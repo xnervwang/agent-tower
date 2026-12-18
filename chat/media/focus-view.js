@@ -211,10 +211,12 @@
         continue;
       }
       /* A write that made its file, and a later change to a file the turn made, are a file created; a file edited
-         before stays edited. */
+         before stays edited. Claude Code's result says it created the file; OpenCode's says nothing of it, and its
+         engine marks the result instead (src/opencode/mapper.js, display.created). */
       if (kind === 'edited') {
         const has = (k) => did.has(k) && did.get(k).targets.has(targets[0]);
-        const made = WRITES.test(str(it.name)) && /\bcreated\b/i.test(str(it.result));
+        const marked = !!it.display && typeof it.display === 'object' && it.display.created === true;
+        const made = WRITES.test(str(it.name)) && (marked || /\bcreated\b/i.test(str(it.result)));
         if ((made || has('created')) && !has('edited')) kind = 'created';
       }
       const d = did.get(kind) || { targets: new Set(), tools: new Set() };

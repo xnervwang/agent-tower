@@ -248,8 +248,8 @@ const STYLES = Object.freeze([
      under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
      questions it replaces there. */
   ['media', 'claude-ask-room.css'],
-  /* The second answer under a Claude Code question card's main button, after chat.css and claude-look.css, whose rules
-     for the card's answers it replaces for it. */
+  /* The second answer ("Yes, and don't ask again") under a Claude Code question card's main button, after chat.css and
+     claude-look.css, whose rules for the card's answers this file overrides. */
   ['media', 'claude-ask-always.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
@@ -315,8 +315,8 @@ const STYLES = Object.freeze([
   /* The list of the files a Grep or a Glob found under its row, after chat.css, claude-row-look.css and
      claude-call-box.css, whose rules for the call's box it replaces there. */
   ['media', 'claude-search-count.css'],
-  /* A WebSearch's row: its box without OUT, the sites and limits under its head, the rows of its list of pages, after
-     claude-search-count.css, whose list it adds rows to. */
+  /* A WebSearch's row: its box without the OUT label, the sites of its pages and its site limits under its head and the
+     rows of its page list, after claude-search-count.css, whose list it adds rows to. */
   ['media', 'claude-web-search.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for
@@ -407,8 +407,8 @@ const STYLES = Object.freeze([
   /* A background command's row, a subagent's call row and a background task's end on a Claude Code page, after
      chat.css, claude-row-look.css and claude-look.css, whose rules for them it replaces and whose inks it uses. */
   ['media', 'claude-running-rows.css'],
-  /* A subagent's steps under its call's row on a Claude Code page, after claude-running-rows.css, whose row it adds
-     to, and claude-look.css, whose inks it uses. */
+  /* The steps a subagent takes, drawn under the row of the call that started it on a Claude Code page, after
+     claude-running-rows.css, whose row it adds to, and claude-look.css, whose inks it uses. */
   ['media', 'claude-agent-steps.css'],
   /* The box of a call that moved the session into a worktree or out of it on a Claude Code page, after chat.css, whose
      rules for a call's box it replaces there. */
@@ -474,7 +474,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-user-marks.js'],
   /* The rail kept off an open request on every agent's page, before codex-timeline.js and chat.js, which use it. */
   ['media', 'rail-over.js'],
-  /* What a page clears at the message box once it is sent its whole view again, before chat.js, which calls it. */
+  /* The rail of a narrow Claude Code or OpenCode page drawn while it is in use, before chat.js, which makes it. */
+  ['media', 'rail-peek.js'],
+  /* Clears the cards docked at the message box when a reset sends the page its whole view again; before chat.js, which
+     calls it. */
   ['media', 'reset-dock.js'],
   ['media', 'codex-timeline.js'],
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
@@ -590,7 +593,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-bg-started.js'],
   /* What a Claude Code Grep or Glob found, at its row's right, which chat.js reads as window.ClaudeSearchCount. */
   ['media', 'claude-search-count.js'],
-  /* A Claude Code WebSearch's row besides its count, which chat.js reads as window.ClaudeWebSearch. */
+  /* A Claude Code WebSearch's row besides its result count, which chat.js reads as window.ClaudeWebSearch. */
   ['media', 'claude-web-search.js'],
   /* A Claude Code NotebookEdit's row's name and link, which chat.js reads as window.ClaudeNotebookRow. */
   ['media', 'claude-notebook-row.js'],
@@ -604,7 +607,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-perch.js'],
   /* After claude-command-cap.js, whose view of a card it uses; chat.js reads it as window.ClaudeAskRoom. */
   ['media', 'claude-ask-room.js'],
-  /* The second answer of a Claude Code question's card, which chat.js reads as window.ClaudeAskAlways. */
+  /* The second answer ("Yes, and don't ask again") of a Claude Code question's card, which chat.js reads as
+     window.ClaudeAskAlways. */
   ['media', 'claude-ask-always.js'],
   ['media', 'claude-pointer-leads.js'],
   /* Tab through the row under the message box in the order it is seen; it listens on the page for itself. */
@@ -670,7 +674,7 @@ const SCRIPTS = Object.freeze([
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
   /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
-     Code panel gives the rows of calls it draws no row of its own for, which chat.js reads as window.ClaudeToolNames. */
+     Code panel gives calls it draws in a plain tool row, which chat.js reads as window.ClaudeToolNames. */
   ['media', 'claude-agent-steps.js'],
   ['media', 'claude-tool-names.js'],
   /* The output of a command the program ran itself (such as /model), drawn as a note with its time and Copy, which

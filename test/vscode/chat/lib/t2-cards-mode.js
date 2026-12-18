@@ -19,16 +19,16 @@
  * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so this step puts the pages' storage of
  * it and the extension's file back as it found them, for the later steps that look at the line.
  *
- * Then, with no mode used last (the window tests' handle api.test.claudeLastMode, put back at the end), on a program
- * whose Default model's row leaves supportsAutoMode out while another model runs auto mode
- * (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new conversation starts in
- * Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto greyed with "Not available
- * for the selected model" in place of its line, a click on which picks nothing; Shift+Tab in the message box goes
- * round the three, skipping Auto, each press sent while the program has yet to answer the ones before it (the stand-in
- * keeps its answers to set_permission_mode until the presses are done, CLAUDE_STAND_IN_HOLD), and the page stays on
- * Manual, where the presses came round to, as the answers come; and the next conversation, once the program has listed
- * its models, starts in Manual too. On the stand-in's own list, where no model says it runs auto mode, the menu has no
- * Auto at all.
+ * Then the step clears the mode used last (the window tests' handle api.test.claudeLastMode; the mode is put back at
+ * the end) and runs a program whose Default model's row in its model list leaves supportsAutoMode out while another
+ * model runs auto mode (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new
+ * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto
+ * greyed with "Not available for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab
+ * in the message box goes round the three, passing over Auto, each press sent while the program has yet to answer the
+ * ones before it (the stand-in keeps its answers to set_permission_mode until the presses are done,
+ * CLAUDE_STAND_IN_HOLD), and the page stays on Manual, where the presses came round to, as the answers come; and the
+ * next conversation, once the program has listed its models, starts in Manual too. On the stand-in's built-in model
+ * list (no profile), where no model says it runs auto mode, the menu has no Auto at all.
  */
 const fs = require('fs');
 const path = require('path');
@@ -164,15 +164,15 @@ function readModes() {
   return [...(window.__t2Modes || []), sel ? sel.dataset.current || '' : ''];
 }
 
-/* TM6 to TM9: auto mode on a model whose row omits supportsAutoMode, and on a program that names no model's
-   support for it (the header). */
+/* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program none of whose models says it
+   runs auto mode (see the file's header comment). */
 async function modelOff(t) {
   const { call, check, shot, until, sleep } = t;
   const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
   const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
   if (!check(lastWas !== null, 'the window tests\' handle for the mode used last is there', lastWas)) return;
   const noLast = () => ext('return api.test.claudeLastMode(arg);', '').catch(() => false);
-  /* Reads the page once the program has reported its mode (the page's value is '' until then). */
+  /* The page once the program has said its mode (the page's mode value is '' till then). */
   const said = (f) => until(async () => { const m = await f.evaluate(readMode); return m.mode ? m : null; }, 30000, 300);
   const openMenu = async (f) => {
     await C.tap(f, '.mode-pick:has(#mode)');
@@ -230,17 +230,17 @@ async function modelOff(t) {
     await conv.close();
     conv = null;
 
-    // TM8. The next conversation, once the program has listed its models: not started in auto mode either.
+    // TM8. The next conversation, after the program has listed its models, does not start in auto mode either.
     await noLast();
     conv = await C.open(t, { channel: 'Stand-in auto model', profile: 't2-cards-auto-model' });
     if (!conv) return;
     ({ f } = conv);
     const next = await said(f);
-    check(!!next && next.mode === 'default' && !next.line, 'once the program has listed its models, the next conversation on that model starts in Manual too', next || await f.evaluate(readMode));
+    check(!!next && next.mode === 'default' && !next.line, 'the next conversation on that model starts in Manual too', next || await f.evaluate(readMode));
     await conv.close();
     conv = null;
 
-    // TM9. A program that names no model's support for auto mode: no Auto in the menu at all.
+    // TM9. A program none of whose models says it runs auto mode has no Auto in the menu at all.
     await noLast();
     conv = await C.open(t, { channel: 'Stand-in no auto', profile: '' });
     if (!conv) return;
@@ -248,7 +248,7 @@ async function modelOff(t) {
     const plain = await said(f);
     const rows = plain ? await openMenu(f) : null;
     check(!!plain && plain.mode === 'default' && !!rows && same(rows.menu.map((r) => [r.mode, r.off]), [['default', false], ['acceptEdits', false], ['plan', false]]),
-      'when none of the models the program lists says it runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
+      'where no model in the program\'s list runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
     if (rows) await closeMenu(f);
   } finally {
     if (conv) await conv.close().catch(() => {});

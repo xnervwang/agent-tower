@@ -77,14 +77,14 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
-test('while Edit message\'s box is open in your message, the buttons shown on pointing at it are not there on any page, and back once it closes', () => {
+test('while Edit message\'s box is open in your message, the buttons that show under the pointer are hidden on every page, and come back once it closes', () => {
   assert.strictEqual(rule(`${P} .msg.user:has(> .edit-box) > .user-actions`), 'display: none;', 'the row takes no room, as Codex\'s panel shows only Cancel and Send then');
   /* The rule keys on where the page puts the box: right after the message's own box, inside the message, and taken out
      again on Send's redraw, Cancel or Esc (media/chat.js openEdit). */
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   const a = page.indexOf('  function openEdit(entry) {');
   const edit = page.slice(a, page.indexOf('\n  function editFailed(m) {', a));
-  assert.ok(a > 0 && edit.includes("const box = el('div', 'edit-box');") && edit.includes('entry.box.after(box);'), 'the box is a child of the message, beside its own box');
+  assert.ok(a > 0 && edit.includes("const box = el('div', 'edit-box');") && edit.includes('entry.box.after(box);'), 'the edit box is a child of the message, next to the message\'s own box');
   assert.ok(edit.includes('const close = () => { box.remove();'), 'closing it takes it out of the message');
   /* The page's row of buttons is in the message too, after its box (media/chat.js create). */
   assert.ok(page.includes('entry.el.append(box, actions);'));
@@ -96,7 +96,9 @@ test('the pinned copy leaves 35px on its right for a 24px arrow in the text colo
      with the page's background. */
   assert.match(fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8'), /\nbody:not\(\[data-agent="Codex"\]\) #pinned \{\n  top: 10px;/);
   const place = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-pin-place.css'), 'utf8');
-  assert.match(place, /\nbody:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -11px;\n  height: 11px;\n\}/);
+  /* The strip over it starts at the log's top, 11px over its box, and reaches down to 2px under it and across the whole
+     log, the pin and 2px round it cut out of it, so that its edges, a high contrast theme's frame among them, are drawn. */
+  assert.match(place, /\nbody:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -11px;\n  bottom: -3px;\n  left: calc\(-1 \* var\(--pin-l\) - var\(--pin-bl\)\);\n  right: calc\(-1 \* var\(--pin-r\) - 1px\);\n  height: auto;\n  clip-path: polygon\(/);
   assert.match(place, /\nbody\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\n  top: -11px;\n\}/);
   assert.strictEqual(rule(`${P} #pinned > .pin-more`), 'position: absolute; right: 5px; bottom: calc(var(--vscode-chat-font-size, 13px) * 0.75 - 5px); width: 24px; height: 24px; color: var(--at-fg);');
 });

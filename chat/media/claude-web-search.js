@@ -5,26 +5,26 @@
 'use strict';
 /*
  * A WebSearch call's row on a Claude Code page, as the Claude Code panel's new look draws it (media/chat.js fill(),
- * claude-web-search.css). Its count of the pages it found, which folds their list under the row, is
- * claude-search-count.js's; this file draws the rest:
+ * claude-web-search.css). The search's count of the pages it found, which folds their list under the row, comes from
+ * claude-search-count.js; this file draws the rest:
  *
  * - The row has no input box in any state: its query is in its head.
- * - A search that ended without a list of pages (the program's account lists none) shows what it gave the model in its
- *   box from the start (opensAtOnce), without the program's first line, which repeats the query, without its reminder
- *   to the model at the end and without empty lines (bodyText); a text it cannot read so is shown as it is. A first
- *   line in words other than the program's own is taken for one only where its query is the one the program's account
- *   says the call ran (the engine's display.query), as the panel's is. A click on that box opens the whole result in an
- *   editor (boxOpens), as the panel's does. The box has no OUT over it, which a screen reader still reads
- *   (claude-web-search.css).
- * - A search whose result is not an error but says it failed in the program's words ("Web search error: <code>", the
- *   engine's `failed`) is a failed call's row, whose box shows its text read the same way; a result the program marked
- *   an error is shown as it is, as the panel's is.
- * - While the count folds the list, the sites the pages are on show under the head (claude-search-count.js sitesOf),
- *   " · " between them, the dots not read out, the first site's whole name its hover; the line goes once the row
- *   opens on the list.
- * - The sites a search keeps to or keeps off (its input's allowed_domains and blocked_domains) are a line of their own
- *   under the head, in the words of the look the page has: "Only on a, b · Not on c", or "Allowed: a, b · Blocked: c"
- *   in the older look (limitsOf). A declined search shows neither line.
+ * - A search that ended without a list of pages (the program's record of the call lists none) shows what it gave the
+ *   model in its output box from the start (opensAtOnce), without the program's first line, which repeats the query,
+ *   without its reminder to the model at the end and without empty lines (bodyText); a text that cannot be read this
+ *   way is shown unchanged. A first line worded differently from the program's usual one (bodyText) counts as the
+ *   program's only when its query is the one the program's record says the call ran (the engine's display.query), as on
+ *   the panel. A click on that box opens the whole result in an editor (boxOpens), as on the panel. The box has no OUT
+ *   label over it, though a screen reader still reads the label (claude-web-search.css).
+ * - A search whose result is not an error but says in the program's words that it failed ("Web search error: <code>",
+ *   the engine's `failed`) gets a failed call's row, whose box shows its text read the same way; a result the program
+ *   marked as an error is shown unchanged, as on the panel.
+ * - While the count folds the list, the pages' sites show under the head (claude-search-count.js sitesOf) with " · "
+ *   between them; a screen reader skips the dots, and the first site's whole name shows on hover. The line goes away
+ *   once the row opens on the list.
+ * - The sites a search is limited to or excludes (its input's allowed_domains and blocked_domains) get a line of their
+ *   own under the head, worded for the page's look: "Only on a, b · Not on c", or "Allowed: a, b · Blocked: c" in the
+ *   older look (limitsOf). A declined search shows neither line.
  *
  * The tests require this file; the page loads it as window.ClaudeWebSearch before chat.js.
  */
@@ -37,9 +37,9 @@
   const ROW = 'web-search';
   /* What the program ends a search's text with, for the model. */
   const REMINDER = 'REMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks.';
-  /* The farthest the end of the first line may be past the query in it for that line to be the program's. */
+  /* How far past the query the first line may run and still count as the program's. */
   const LINE_PAST = 60;
-  /* The most a site's name is long before the first one under a folded row is cut at its start. */
+  /* The longest first site name under a folded row that is not cut at its start. */
   const SITE_LONG = 24;
 
   const isSearch = (item) => !!item && item.kind === 'tool' && item.name === 'WebSearch';
@@ -49,13 +49,13 @@
       return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
     } catch (_) { return {}; }
   };
-  /* The query a WebSearch's input `raw` (its JSON) asks for, '' for none. */
+  /* The query in WebSearch input `raw` (its JSON); '' for none. */
   const queryOf = (raw) => (typeof inputOf(raw).query === 'string' ? inputOf(raw).query : '');
 
-  /* What a search's text `text` for query `query` says after the program's first line, without the reminder at its end
-     and with no empty lines; '' where that first line is not the program's or nothing else is left. A first line in
-     other words than "Web search results for query: …" counts only where `ran`, the query the program's account says
-     the call ran, is `query`. */
+  /* Search text `text` for query `query` after the program's first line, without the reminder at its end and with no
+     empty lines; '' when that first line is not the program's or nothing else is left. A first line worded other than
+     "Web search results for query: …" counts only when `ran`, the query the program's record says the call ran,
+     equals `query`. */
   function bodyText(text, query, ran = '') {
     const t = String(text || '');
     const q = String(query || '');
@@ -71,17 +71,17 @@
     return kept.replace(/\n+/g, '\n');
   }
 
-  /* What call `item`'s box shows of its result `result`: a WebSearch's that ended, but for one the program marked an
-     error, as bodyText() reads it with the query the engine says it ran (display.query); else, and where that leaves
-     nothing, the result as it is. */
+  /* What call `item`'s box shows of its result `result`. For a WebSearch that ended, unless the program marked the
+     result an error, it is the text bodyText() keeps, read with the query the engine says it ran (display.query);
+     otherwise, or when that leaves nothing, the result unchanged. */
   function shownText(item, result) {
     if (!isSearch(item) || !(item.state === 'done' || (item.state === 'error' && item.failed === true))) return result;
     const ran = item.display && typeof item.display.query === 'string' ? item.display.query : '';
     return bodyText(result, queryOf(item.input), ran) || result;
   }
 
-  /* The line of the sites a WebSearch's input `raw` keeps to or keeps off, in the new look's words or the older look's;
-     '' for none. */
+  /* The line naming the sites WebSearch input `raw` is limited to or excludes, worded for the new look or the older
+     one; '' for none. */
   function limitsOf(raw, newLook) {
     const v = inputOf(raw);
     const [only, not] = newLook ? ['Only on', 'Not on'] : ['Allowed:', 'Blocked:'];
@@ -91,13 +91,14 @@
     return [a.length ? `${only} ${a.join(', ')}` : '', b.length ? `${not} ${b.join(', ')}` : ''].filter(Boolean).join(' \u00b7 ');
   }
 
-  /* Whether call `item`'s row opens on its own once it has ended: a WebSearch done whose count does not fold a list
-     (`listed`), not declined. */
+  /* Whether call `item`'s row opens by itself once it ends: a finished WebSearch whose count folds no list
+     (`o.listed` is false) and that was not declined. */
   const opensAtOnce = (item, o = {}) => isSearch(item) && item.state === 'done' && !o.listed && !o.declined;
-  /* Whether a click on call `item`'s output box opens its whole result in an editor, however much of it shows. */
+  /* Whether a click on call `item`'s output box opens the whole result in an editor, even when the box shows only
+     part. */
   const boxOpens = (item) => isSearch(item) && item.state === 'done';
 
-  /* The sites `sites` under a folded row, written into line `line`. */
+  /* Writes sites `sites` into line `line` under a folded row. */
   function writeSites(line, sites, doc) {
     const key = sites.join('\n');
     if (line.dataset.sites === key) return;
@@ -121,8 +122,8 @@
   }
 
   /* Draws the lines under WebSearch call `item`'s head in chat.js entry `entry` (its el, head and bodyBox): the sites
-     `o.sites` while its count folds them, the limits of its input; neither for one declined (`o.declined`). `o.newLook`
-     is whether the page has the new look, `o.doc` its document. */
+     `o.sites` while its count folds the list of pages, the limits of its input; neither for one declined
+     (`o.declined`). `o.newLook` is whether the page has the new look, `o.doc` its document. */
   function paint(entry, item, o = {}) {
     if (!entry || !entry.el || !entry.bodyBox || !isSearch(item)) return;
     const doc = o.doc || entry.el.ownerDocument;

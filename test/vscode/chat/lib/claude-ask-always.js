@@ -5,20 +5,20 @@
 'use strict';
 /*
  * The second answer of Claude Code's question card, "Yes, and don't ask again" under Submit answer, as the Claude Code
- * panel's card has it when the program's request suggests something to keep (media/claude-ask-always.js,
+ * panel's card has it when the program's request suggests a permission update to keep (media/claude-ask-always.js,
  * media/claude-ask-always.css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
- * helper/stand-in-turns/claude-ask-always.js, one question headed Branch, whose last line says what the program was
- * told):
- *   the button     on its own row right under the main button, as wide as it and its words where the main button's
- *                  start, not cut, inside the card and over "Esc to cancel"; it can be pressed before any answer is
- *                  picked; in Dark Modern, Light Modern, Default High Contrast, Default High Contrast Light, and on a
- *                  page 300px wide
+ * helper/stand-in-turns/claude-ask-always.js, which asks one question headed Branch and whose last line says what the
+ * program was told):
+ *   the button     on its own row right under the main button, as wide as the main button and its words starting where
+ *                  the main button's do, not cut, inside the card and over "Esc to cancel"; it can be pressed before
+ *                  any answer is picked; in Dark Modern, Light Modern, Default High Contrast, Default High Contrast
+ *                  Light, and on a page 300px wide
  *   what it sends  allow, the answer picked and the stand-in's suggestion as the permission update, from a click and
  *                  from Enter with the focus on it; with nothing picked, allow with no answers and the same update;
  *                  Submit answer on the same card keeps nothing
- *   none           a request that suggests nothing, as the program's own questions are, has no such button
- * Each click and key is followed by waiting for the card to show it, or for the turn's last line; the theme, the layout
- * and the channel setting are put back as they were.
+ *   none           a request that suggests nothing, like the program's own questions, has no such button
+ * After each click and key the step waits for the card to show the result, or for the turn's last line. The theme, the
+ * layout and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { widthTo } = require('./editor-room');
@@ -35,7 +35,7 @@ const THEMES = Object.freeze([
   ['Default High Contrast', 'vscode-high-contrast', 'hc'],
   ['Default High Contrast Light', 'vscode-high-contrast-light', 'hcl'],
 ]);
-/* What the program is told, as the turn's last line says it, for the answer `picked` (none for '') and `kept`. */
+/* The turn's last line when the program is told the answer `picked` (none for '') and `kept`. */
 const told = (picked, kept) => toldLine({ behavior: 'allow', updatedInput: { questions: ASK.questions, ...(picked ? { answers: { [BRANCH.question]: picked } } : {}) }, ...(kept ? { updatedPermissions: kept } : {}) });
 
 /* In the page: the open question card, its main button, its second answer while shown and the hint under them. */
@@ -78,19 +78,19 @@ async function run(t) {
     /* How many times line `line` is in the log. */
     const times = async (line) => { const s = await c.state().catch(() => null); return s ? s.log.split(line).length - 1 : 0; };
     let last = '';
-    /* A new turn's card, once `test` holds of it. */
+    /* A new turn's card, once `test(card)` is true. */
     const ask = async (words, test) => {
       await c.send(`[turn:claude-ask-always] ${words}`);
       const r = await until(async () => { const x = await now(); return x && x.request && x.request !== last && test(x) ? x : null; }, 30000, 200);
       if (r) last = r.request;
       return r || now();
     };
-    /* Waits for the turn to end with line `line` once more than the `before` times it was in the log. */
+    /* Waits for the turn to end on line `line`. */
     const endsWith = async (line, before) => until(async () => { const s = await c.state().catch(() => null); return s && s.status === 'idle' && s.log.split(line).length - 1 > before ? s : null; }, 30000, 300);
     const toldNow = async () => { const s = await c.state().catch(() => null); const m = s && s.log.match(/Told: \{[^`]*?\}(?= |$)/g); return m ? m[m.length - 1] : s && s.log.slice(-600); };
     const pick = (name) => c.f.locator(`${CARD} label.q-option`, { hasText: name }).first().click();
     const press = () => c.f.locator(`${CARD} .perm-actions button.q-always`).click();
-    /* The layout checks of card `r` in place `where`. */
+    /* The layout checks of card `r`, `where` naming the theme or width in the report. */
     const laidOut = (r, where) => {
       const a = r && r.always, m = r && r.main;
       check(!!a && a.words === WORDS, `${where}: the card has "${WORDS}"`, r);
@@ -104,9 +104,9 @@ async function run(t) {
     // A1. Dark Modern: the button; a click on it after an answer is picked.
     await inTheme(THEMES[0]);
     let r = await ask('Ask one question.', (x) => !!x.always);
-    if (!check(!!r && !!r.always, 'the turn asks one question, its card with a second answer under the main button', r)) return;
+    if (!check(!!r && !!r.always, 'the turn asks one question, and its card has a second answer under the main button', r)) return;
     laidOut(r, 'Dark Modern');
-    check(!!r.always && r.always.enabled && !!r.main && !r.main.enabled, 'with no answer picked the main button waits and the second answer can be pressed', r);
+    check(!!r.always && r.always.enabled && !!r.main && !r.main.enabled, 'with no answer picked the main button is disabled and the second answer is enabled', r);
     await shot('claude-ask-always-01-dark', { features: ['claude-ask-always'], part: EDITOR,
       expect: `A Claude Code tab in Dark Modern, the question card "${BRANCH.question}" over the message box with its answers main, release and Other; under them the grey "Submit answer" bar, and right under it, the same width, the words "${WORDS}" on the card's ground, starting where "Submit answer" starts; "Esc to cancel" under that. Not: the two side by side, the words cut, or the second answer missing.` });
     let want = told('main', KEPT);
@@ -166,7 +166,7 @@ async function run(t) {
     await press();
     check(!!(await endsWith(want, before)), `on the narrow page too it tells the program ${want.slice(6)}`, await toldNow());
 
-    // A6. A request that suggests nothing, as the program's own questions are.
+    // A6. A request that suggests nothing.
     r = await ask('none', (x) => !!x.main);
     check(!!r && !!r.main && !r.always, 'a request that suggests nothing to keep has no second answer, only Submit answer', r);
     want = told('main', null);

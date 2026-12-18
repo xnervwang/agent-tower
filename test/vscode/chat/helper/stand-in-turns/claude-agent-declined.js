@@ -7,9 +7,9 @@
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-agent-declined]`, used by the window
  * test of a declined subagent on a Claude Code page (lib/claude-agent-declined.js): the model calls Agent, whose call
  * fails of itself (the subagent ran out of turns), then calls Agent again, and the user declines that call, then a
- * third time, and the user stops that call; the model then ends its turn. Each call's result is an error, sent and kept in the transcript as Claude Code 2.1.352 sends and
- * keeps it: the declined one with the program's account "User rejected tool use" and its entry saying the user
- * refused it. The ids and words are made up.
+ * third time, and the user stops that call; the model then ends its turn. Each call's result is an error, as Claude
+ * Code 2.1.352 sends it and keeps it in the transcript: the declined one with the program's account
+ * "User rejected tool use" and its tool_result_meta entry saying the user refused it. The ids and words are made up.
  */
 const RUN = Object.freeze({
   failing: Object.freeze({ description: 'Check the other readers', prompt: 'Find each place that reads a whole file at once.', subagent_type: 'general-purpose' }),

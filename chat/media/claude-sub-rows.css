@@ -55,8 +55,8 @@ body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret {
     stroke: transparent;
   }
 }
-/* A subagent's row has its caret in its title, the row's button (claude-running-rows.js), so this one after the title
-   is not drawn there: the row shows one caret, as the panel's. */
+/* A subagent's row has its caret in its title, the row's button (claude-running-rows.js), so it does not get the caret
+   an Agent row has after its title, as on the panel. */
 body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret {
   display: none;
 }
@@ -78,8 +78,7 @@ body:not([data-agent="Codex"]) #tools #subBtn.runs {
 body:not([data-agent="Codex"]) #tools #subBtn:focus-visible {
   outline-offset: 1px;
 }
-/* On a Claude Code or OpenCode page it has no margin: the row's gap
-   alone separates it from its neighbours. */
+/* On a Claude Code or OpenCode page it has no margin: the row's gap alone separates it from its neighbours. */
 body:not([data-agent="Codex"]) #tools #subBtn {
   margin: 0;
 }

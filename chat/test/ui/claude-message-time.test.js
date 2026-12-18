@@ -106,7 +106,7 @@ test('the page measures the delays of the rows drawn before the message moved fr
   const cc = draw('Claude Code');
   assert.deepEqual(cc.drawn, ['5s', ''], 'drawn from the time the page sent the message; the call, its time a span, has none');
   assert.deepEqual([cc.retimed, cc.after, cc.call], [true, ['2s', '', ''], '00:00:07→00:00:08'],
-    "measured again from the time the program recorded it, the call's time line as it was written with still no delay, another turn's rows untouched");
+    "measured again from the time the program recorded it; the call's time line still shows no delay, and another turn's rows keep theirs");
   const other = draw('OpenCode');
   assert.deepEqual([other.retimed, other.after], [false, ['5s', '', '']], "another agent's page leaves the delays as they were");
   const P = pageTime('Claude Code');

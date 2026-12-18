@@ -4,11 +4,12 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for lib/claude-worktree-follow.js.
-   `[turn:claude-worktree-follow] enter` calls EnterWorktree, which moves the session into the worktree NAME under the
-   folder's .claude/worktrees, and answers ENTERED; `[turn:claude-worktree-follow] leave` calls ExitWorktree and answers
-   LEFT. EnterWorktree's result ends, as the program's does, with the sentence that the session now works in the
-   worktree (TAIL). As Claude Code does, each turn is also written to the session's transcript, its records carrying the
-   folder the session works in after the call: the worktree's, then the folder's own. The ids and words are made up. */
+   `[turn:claude-worktree-follow] enter` calls EnterWorktree, which moves the session into the worktree NAME under
+   .claude/worktrees in the folder the session starts in, and answers ENTERED; `[turn:claude-worktree-follow] leave`
+   calls ExitWorktree and answers LEFT. EnterWorktree's result ends, as the program's does, with the sentence that the
+   session now works in the worktree (TAIL). As Claude Code does, each turn is also written to the session's transcript,
+   its records carrying the folder the session works in after the call: the worktree on entering, then the folder itself
+   on leaving. The ids and words are made up. */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -19,7 +20,8 @@ const ENTERED = 'Now working in the worktree.';
 const LEFT = 'Back in the folder.';
 const TAIL = ' The session is now working in the worktree. Use ExitWorktree to leave mid-session, or exit the session to be prompted.';
 const treeOf = (cwd) => path.join(cwd, '.claude', 'worktrees', NAME);
-/* What each call's result says before TAIL: the worktree it moved into, or the folder it works in again. */
+/* What each call's result says (on entering, ahead of TAIL): the worktree the session moved into, or the folder it
+   works in again. */
 const saidOf = (enter, now) => (enter ? `Switched to worktree ${NAME} at ${now}.` : `Left the worktree; working in ${now} again.`);
 
 function play(ctx, words) {

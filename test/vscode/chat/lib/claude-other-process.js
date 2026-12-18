@@ -124,18 +124,18 @@ async function run(t) {
       rows: sl ? await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => [r.dataset.key, (r.querySelector('.sl-title') || {}).textContent,
         (r.closest('.sl-section') || { dataset: {} }).dataset.key])).catch((e) => String(e)) : null })) return;
     const hoverText = () => sl.evaluate(() => { const x = document.querySelector('.sl-hover'); return x && !x.classList.contains('sl-hidden') ? x.textContent : ''; }).catch(() => '');
-    /* What the engine and the list have of the row, and the row under the pointer, for a list or a hover that does not
-       say what it should. */
+    /* For the report when the list or hover checks below fail: what the engine and the session list hold of the row,
+       and which row is under the pointer. */
     let hoveredAt = null;
     const seen = async () => ({ hover: await hoverText(), hoveredAt, runP: { pid: runP.pid, alive: alive(runP.pid) }, programs: programsOf(P).map((pid) => [pid, alive(pid)]), tabs: await tabs(w).catch(() => null),
       engine: await rowOf(P).then((r) => r && { live: r.live, status: r.status, elsewhere: r.elsewhere, procs: r.procs }).catch((e) => String(e)),
       list: await sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => { const b = r.getBoundingClientRect();
         return [(r.closest('.sl-section') || { dataset: {} }).dataset.key, r.dataset.key, (r.querySelector('.sl-title') || {}).textContent, Math.round(b.top), Math.round(b.height), r.className, r.matches(':hover')]; })).catch((e) => String(e)) });
     /* The row was listed while its tab was open. The tab's closing and the claude -p run reach the list in a later
-       listing, which on a loaded machine comes seconds later: Recently closed, hidden while it is empty, shows above
-       Ungrouped with the row in it, and the row there is drawn open elsewhere. A pointer put on the row before that is
-       left on the row below it once Recently closed moves the rows down, so the pointer goes to the row once the list
-       draws both. */
+       listing, seconds later on a loaded machine: Recently closed, hidden while it is empty, then shows above Ungrouped
+       and holds a row for the conversation, and its row outside Recently closed is drawn as open elsewhere. A pointer
+       put on that row before then would end up on the row below once Recently closed pushes the rows down, so the
+       pointer goes to that row only once the list shows both changes. */
     const settled = await until(() => sl.evaluate((s) => (!!document.querySelector(`.sl-section[data-key="closed"]:not(.sl-hidden) ${s}`)
       && [...document.querySelectorAll(`.sl-section:not([data-key="closed"]) ${s}`)].some((r) => r.classList.contains('sl-elsewhere'))) || null, rowSel).catch(() => null), 30000, 250);
     if (!check(!!settled, 'claude-other-process: the session list puts Parser summary under Recently closed and draws its row open elsewhere', settled ? {} : await seen())) return;

@@ -326,3 +326,35 @@ test('picking Full access in the approval menu asks the host and leaves the butt
     assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f3', ok: false }, 'and answer no');
   } finally { p.restore(); }
 });
+
+test('on a conversation\'s page the dialog before Full access keeps the focus among its three controls, and Esc closes it wherever the focus is', () => {
+  const p = page();
+  try {
+    const doc = global.document;
+    const had = { keydown: (doc.listeners.keydown || []).length, focusin: (doc.listeners.focusin || []).length };
+    p.hear({ type: 'cxChromeFullAccess', id: 'f9', words: HOME.FULL_ACCESS_WORDS, cyber: false });
+    const d = doc.body.querySelector('.cx-fa');
+    const [learn, cancel, ok] = ['.cx-fa-learn', '.cx-fa-cancel', '.cx-fa-confirm'].map((s) => d.querySelector(s));
+    assert.equal(doc.activeElement, learn, 'Learn more has the focus as it opens');
+    /* The dialog's own listeners, those it added to the page's document as it opened. */
+    const mine = (type) => (doc.listeners[type] || []).slice(had[type]);
+    assert.equal(mine('keydown').length, 1);
+    const press = (key, shiftKey = false) => {
+      const ev = { key, shiftKey, target: doc.activeElement, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopPropagation() {} };
+      for (const fn of mine('keydown')) fn(ev);
+      return ev;
+    };
+    const names = new Map([[learn, 'Learn more'], [cancel, 'Cancel'], [ok, 'Confirm']]);
+    const went = (key, shift) => { const ev = press(key, shift); return [names.get(doc.activeElement) || 'outside', ev.defaultPrevented]; };
+    assert.deepEqual([went('Tab'), went('Tab'), went('Tab')], [['Cancel', true], ['Confirm', true], ['Learn more', true]], 'Tab goes round them, from Confirm on to Learn more');
+    assert.deepEqual([went('Tab', true), went('Tab', true), went('Tab', true)], [['Confirm', true], ['Cancel', true], ['Learn more', true]], 'Shift+Tab back round them, from Learn more back to Confirm');
+    const box = doc.getElementById('input');
+    box.focus();
+    for (const fn of mine('focusin')) fn({ type: 'focusin', target: box });
+    assert.equal(doc.activeElement, learn, 'a focus that comes to rest outside it is brought back to the control that had it');
+    doc.activeElement = doc.body;
+    press('Escape');
+    assert.equal(doc.body.querySelector('.cx-fa'), null, 'Esc closes it with the focus nowhere in it');
+    assert.deepEqual(p.posted.filter((m) => m.type === 'fullAccessAnswer').pop(), { type: 'fullAccessAnswer', id: 'f9', ok: false }, 'and answers no');
+  } finally { p.restore(); }
+});

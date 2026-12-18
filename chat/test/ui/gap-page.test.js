@@ -1013,3 +1013,11 @@ test('on Codex\'s page a note goes to a region named Notifications alt+T at the 
   assert.match(reauth, /t\.hidden = i >= VISIBLE;/, 'past three the oldest wait, hidden');
   assert.match(fs.readFileSync(path.join(ROOT, 'media', 'codex-mcp-reauth.css'), 'utf8'), /\.cx-toasts \{[^}]*top: 8px;[^}]*left: 50%;[^}]*gap: 8px;/, 'at the top in the middle, 8px apart');
 });
+
+test('when the message box grows or shrinks and the log follows its end, the pin is placed again in the same frame, before it is drawn, not a frame later', () => {
+  assert.match(PAGE, /const sized = new ResizeObserver\(\(\) => \{ seenSize = `\$\{log\.clientWidth\}x\$\{log\.clientHeight\}`; gutter\(\); floatH\(\); if \(stick\) scrollEnd\(\); placePinNow\(\); \}\);/,
+    'the observer of the log, the bottom bar and the status line places the pin itself');
+  const now = /function placePinNow\(\) \{([\s\S]*?)\n  \}/.exec(PAGE);
+  assert.ok(now, 'placePinNow');
+  assert.match(now[1], /if \(pinFrame\) \{ cancelAnimationFrame\(pinFrame\); pinFrame = 0; \}\s*updatePin\(\);/, 'a placing waiting for the next frame is dropped, and the pin placed now');
+});

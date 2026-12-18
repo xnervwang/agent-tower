@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Which failed calls' rows say Failed on a Claude Code page, as the Claude Code panel's new look marks them
- * (media/claude-edit-failure.js failedWord): every call that failed of its own, but the ones whose row says how it ended
- * in words of its own, and none the program refused or stopped. A failed Glob's, Grep's, Skill's, WebFetch's or
- * WebSearch's row shows the result alone, without the call's input, as the panel's card of one does; any other keeps
- * its input, and its result's OUT label with it (claude-edit-failure.css).
+ * (media/claude-edit-failure.js failedWord): every call that failed by itself, except those whose rows show their own
+ * word for how they ended, such as a command's exit code, and none that the program refused or stopped. A failed Glob,
+ * Grep, Skill, WebFetch or WebSearch row shows the result alone, without the call's input, as the panel's card for such
+ * a call does; any other failed call keeps its input, and its result's OUT label with it (claude-edit-failure.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,7 +29,7 @@ test('a failed call of any tool says Failed on a Claude Code page', () => {
   assert.equal(E.failedWord(call('Glob')), 'Failed', 'a Claude Code page is the default');
 });
 
-test('a call whose row says how it ended in its own words gets no Failed', () => {
+test('a call whose row has its own end word gets no Failed', () => {
   /* A command's exit code, a question's and a plan's own rows, a subagent's own pill (claude-running-rows.js). */
   for (const name of ['Bash', 'PowerShell', 'TaskOutput', 'AskUserQuestion', 'ExitPlanMode', 'Agent', 'Task']) {
     assert.equal(E.failedWord(call(name), 'Claude Code'), '', name);
@@ -51,7 +51,7 @@ test('a call the program refused, withheld or stopped is not Failed', () => {
     'File is covered by a Read deny rule in your permission settings and cannot be written.']) {
     assert.equal(E.failedWord(call('Read', { result: words })), '', words);
   }
-  assert.equal(E.failedWord(call('Glob', { result: 'Glob failed: Cancelled: parallel tool call Bash(ls) errored' })), 'Failed', 'only a result that is that sentence');
+  assert.equal(E.failedWord(call('Glob', { result: 'Glob failed: Cancelled: parallel tool call Bash(ls) errored' })), 'Failed', 'with "Glob failed: " before the cancellation sentence it still says Failed');
 });
 
 test('an OpenCode page and a Codex page keep their rows', () => {
@@ -73,7 +73,7 @@ function row() {
   return { el, classes, bodyBox, inBox, outBox, diffBox };
 }
 
-test('a failed Glob, Grep, Skill, WebFetch or WebSearch shows its result alone', () => {
+test('a failed search, fetch or skill call shows its result alone', () => {
   for (const name of ['Glob', 'Grep', 'Skill', 'WebFetch', 'WebSearch']) {
     const r = row();
     E.paint(r, call(name), 'Claude Code');
@@ -84,7 +84,7 @@ test('a failed Glob, Grep, Skill, WebFetch or WebSearch shows its result alone',
   }
 });
 
-test('any other failed call keeps its input, and its row says so', () => {
+test('any other failed call keeps its input, and its row is marked as showing it', () => {
   for (const name of ['ToolSearch', 'LSP', 'mcp__tracker__get_issue', 'Monitor']) {
     const r = row();
     E.paint(r, call(name), 'Claude Code');
@@ -92,14 +92,14 @@ test('any other failed call keeps its input, and its row says so', () => {
     assert.equal(r.inBox.hidden, false, `${name}: its input stays`);
     assert.ok(r.classes.has('ef-with-input'), name);
   }
-  /* One whose input another part hid (an MCP call's under Request, a list's) is not drawn as having it. */
+  /* A call whose input box another part of the page hid is not marked as showing its input. */
   const hid = row();
   hid.inBox.hidden = true;
   E.paint(hid, call('mcp__tracker__get_issue'), 'Claude Code');
   assert.ok(!hid.classes.has('ef-with-input'));
 });
 
-test('a row drawn again once it did not fail gets its marks taken off', () => {
+test('a row painted again for a call that went through loses the failure marks', () => {
   const r = row();
   E.paint(r, call('ToolSearch'), 'Claude Code');
   assert.ok(r.classes.has('ef-failed') && r.classes.has('ef-with-input'));
@@ -109,20 +109,19 @@ test('a row drawn again once it did not fail gets its marks taken off', () => {
   const g = row();
   E.paint(g, call('Glob', { state: 'done' }), 'Claude Code');
   assert.equal(g.inBox.hidden, false);
-  /* A row without an input box, as a Read's check gives it, is painted too. */
+  /* A row with no input box at all is painted too. */
   const bare = row();
   delete bare.inBox;
   E.paint(bare, call('Read'), 'Claude Code');
   assert.ok(bare.classes.has('ef-failed') && !bare.classes.has('ef-with-input'));
 });
 
-test('the result alone has no OUT label nor the panel\'s spacing when the input shows; the box is red in a high contrast theme', () => {
+test('the OUT label and spacing of a result shown alone, and the red box in a high contrast theme', () => {
   const rule = (sel) => { const i = CSS.indexOf(`${sel} {`); assert.ok(i >= 0, `${sel} has a rule`); return CSS.slice(i, CSS.indexOf('}', i)); };
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   assert.ok(!/\.tool\.ef-failed \.tool-out > \.tool-row-label \{/.test(CSS), 'no rule hides the label of a row that shows its input');
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.tool\.ef-failed > \.tool-body,/);
-  /* No rule over the words where they are the first thing in the box, the hidden input's row before them; a list above
-     them keeps it. */
+  /* With the input's row hidden the words are first in the box and get no top border; a list above them keeps it. */
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out').includes('border-top: none;'));
 });

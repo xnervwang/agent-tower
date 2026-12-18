@@ -105,8 +105,8 @@ async function run(t) {
   let size = null;
   try {
     PX = await SP.screenPx(page);
-    /* The window sized with its scale kept, which page.setViewportSize would set to 1 (screen-px.js sizer); first its
-       own size and scale, which a step before this one may have left otherwise. */
+    /* The window is sized through screen-px.js's sizer, which keeps its device scale (page.setViewportSize would reset
+       it to 1); the sizer first restores the window's own size and scale, which an earlier step may have changed. */
     size = await SP.sizer(page, check);
     await size.back();
     await k.standIn('Stand-in start scroll', 'claude-look-sizes', log);
@@ -222,8 +222,8 @@ async function run(t) {
         `(${name}) at its end the empty page's top ${PANEL.fade.top}px fade out and its bottom does not`, e && e.mask);
       await pointerAway(page, f, until);
       const end = ended ? await thumbOf() : null;
-      /* At the end its foot is within two screen pixels where a screen pixel is more than a page pixel: the track's
-         margins and the thumb's length and place are each laid on whole screen pixels. */
+      /* In a zoomed-out window the thumb's foot at the end may be up to two screen pixels off: the track's margins and
+         the thumb's length and place are each laid on whole screen pixels. */
       check(!!end && end.found && SP.near(end.bottom, PANEL.thumb.bottom, 1, PX > 1 ? 2 * PX : 0.5) && near(end.width, PANEL.thumb.width),
         `(${name}) at its end the thumb stops ${PANEL.thumb.bottom}px over the empty page's bottom, as the panel's`, end);
       if (name === 'light') {
