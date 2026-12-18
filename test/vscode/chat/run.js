@@ -5610,6 +5610,10 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Codex page whose parts neither move and come back within a moment nor move while nothing on it changed, through
+       a turn, its cards, a sub-agent, a goal, the model popup, attachments, typing, widths, the side bar, the theme and
+       the conversations it opens, on the stand-in app-server (lib/cx-jumps.js, lib/jump-watch.js). */
+    if (!real && step('cx-jumps')) await require('./lib/cx-jumps').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
