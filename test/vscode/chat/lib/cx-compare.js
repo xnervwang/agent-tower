@@ -180,12 +180,25 @@ function writeConfig(file, url) {
   const lines = kept.split('\n');
   const firstTable = lines.findIndex((l) => /^\s*\[/.test(l));
   const top = (firstTable < 0 ? lines : lines.slice(0, firstTable)).filter((l) => !/^\s*(model|model_provider|model_reasoning_effort)\s*=/.test(l));
+  /* Nor does Codex send anything of its own off the machine: no metrics, and no sync of the plugin directory, which it
+     fetches from GitHub. A table of that name already there keeps its other keys. */
+  const own = { otel: 'metrics_exporter = "none"', features: 'plugins = false' };
+  const seen = new Set();
   const tables = (firstTable < 0 ? [] : lines.slice(firstTable).join('\n').split(/\n(?=\s*\[)/))
-    .filter((t) => !new RegExp(`^\\s*\\[(model_providers\\.${PROVIDER}|analytics)\\]`).test(t));
+    .filter((t) => !new RegExp(`^\\s*\\[(model_providers\\.${PROVIDER}|analytics)\\]`).test(t))
+    .map((t) => {
+      const name = (/^\s*\[([^\]]+)\]/.exec(t) || [])[1];
+      if (!Object.prototype.hasOwnProperty.call(own, name)) return t;
+      seen.add(name);
+      const [head, ...rest] = t.split('\n');
+      const key = own[name].split(' ')[0];
+      return [head, own[name], ...rest.filter((l) => !new RegExp(`^\\s*${key}\\s*=`).test(l))].join('\n');
+    });
+  for (const name of Object.keys(own)) if (!seen.has(name)) tables.push(`[${name}]\n${own[name]}`);
   fs.writeFileSync(file, [
     `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', ...top.filter((l) => l.trim()), '',
     `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the comparisons"', `base_url = "${url}"`, 'wire_api = "responses"',
-    'requires_openai_auth = false', '', '[analytics]', 'enabled = false', '', ...tables.map((t) => t.replace(/\s+$/, '')), ''].join('\n'));
+    'requires_openai_auth = false', '', '[analytics]', 'enabled = false', '', ...tables.map((t) => t.trim()).filter(Boolean).flatMap((t) => [t, ''])].join('\n'));
 }
 
 /*
@@ -618,4 +631,4 @@ async function run(t) {
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
 }
 
-module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };
+module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };
