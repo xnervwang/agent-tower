@@ -35,10 +35,10 @@ const DAY = 86400e3;
 
 /* Each agent's shapes and their default share of its conversations. A shape names what a conversation looks like on
    disk; generate.js documents each one. Children (a subagent's transcript, a background session) come with their
-   parents and are not counted here. */
+   parents and are not counted here. A shape whose share is 0 comes only when --mix gives it one. */
 const SHAPES = Object.freeze({
   claude: { plain: 0.5, 'print-run': 0.14, 'prose-tool-tail': 0.08, 'stop-hook-tail': 0.07, 'mid-turn': 0.05, subagent: 0.05, 'compacted': 0.04,
-    'bg-job': 0.03, 'commands-only': 0.02, empty: 0.02 },
+    'bg-job': 0.03, 'commands-only': 0.02, empty: 0.02, long: 0 },
   codex: { plain: 0.45, 'prose-tool-tail': 0.1, 'stop-hook-tail': 0.08, 'mid-turn': 0.07, subagent: 0.08, exec: 0.08, 'compacted': 0.05,
     archived: 0.06, empty: 0.03 },
   opencode: { plain: 0.5, 'prose-tool-tail': 0.12, subagent: 0.12, 'compacted': 0.08, archived: 0.1, empty: 0.08 },
@@ -100,6 +100,7 @@ function fitBefore(times, limit, floor = -Infinity) {
 function turnCount(r, shape) {
   switch (shape) {
     case 'compacted': return r.int(40, 140);
+    case 'long': return r.int(150, 260);
     case 'prose-tool-tail': case 'print-run': case 'exec': return 1;
     case 'commands-only': return r.int(1, 3);
     case 'empty': return 0;

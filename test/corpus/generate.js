@@ -71,6 +71,8 @@
  *   print-run         Claude Code: a `claude -p` run (a background row)
  *   exec              Codex: a `codex exec` run (a background row)
  *   commands-only     Claude Code: slash commands only, no prompt, so no title
+ *   long              Claude Code: 150 to 260 turns never compacted, thousands of lines on a page; none by default
+ *                     (--mix claude:long=<share>)
  *   archived          Codex, OpenCode: archived by the agent
  *   empty             never sent a message (Claude Code: no transcript, only the engine's unsent.json; Codex: a named
  *                     rollout with no turn; OpenCode: a session with no message)
