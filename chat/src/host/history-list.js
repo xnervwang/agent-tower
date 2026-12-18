@@ -9,14 +9,15 @@
  * title bar or the Session History command. The sidebar's page without a conversation has the list too.
  *
  * The rows are the session list's, from Agent Tower's core (sessionHistory in src/host.js, src/session-history.js), so
- * the list holds what the Conversations view holds in this window, of every agent. A page gets them while its list is
- * open, and again whenever they change.
+ * the list holds what the Conversations view holds in this window, of every agent, the archived conversations apart.
+ * A page gets them while its list is open, and again whenever they change.
  *
  * Messages, in the chat page's way (media/chat.js and src/ui/chat-panel.js):
  *   page -> host  historyReady              the list's script has loaded; a show asked for before then goes now
  *                 historyOpen, historyClose the list opened or closed: rows are sent while it is open
  *                 historyPick { key }       open that row's conversation
  *                 historyArchive { key }    archive it, as the session list's Archive button does
+ *                 historyUnarchive { key }  unarchive it, as the session list's Unarchive button does
  *   host -> page  historyShow { at, toggle } open the list, at the page's 'top' or at its 'bottom', above the message
  *                                           box; with `toggle`, close it when it is open
  *                 historyRows { list }      the rows: the core's snapshot, with `self` the page's own conversation
@@ -80,7 +81,8 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
   const post = (p, msg) => { Promise.resolve().then(() => p.webview.postMessage(msg)).catch(() => {}); };
   const sendRows = (p) => {
     const got = snapshot();
-    const list = Object.assign({ rows: [], total: 0, running: 0, waiting: 0, sources: [], logos: {}, restricted: false }, got || {}, { self: p.self() || '' });
+    const list = Object.assign({ rows: [], total: 0, archived: [], archivedTotal: 0, running: 0, waiting: 0, sources: [], logos: {}, restricted: false }, got || {},
+      { self: p.self() || '' });
     const json = JSON.stringify(list);
     if (json === p.posted) return;
     p.posted = json;
@@ -105,7 +107,8 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
 
   async function pick(p, key) {
     const got = snapshot();
-    const row = got && Array.isArray(got.rows) ? got.rows.find((r) => r && r.key === key) : null;
+    const all = got ? [...(Array.isArray(got.rows) ? got.rows : []), ...(Array.isArray(got.archived) ? got.archived : [])] : [];
+    const row = all.find((r) => r && r.key === key) || null;
     const where = p.where() === 'sidebar' ? 'sidebar' : 'tab';
     if (row && routeOf(row, ownId()) === 'chat') return openChat(row.id, where);
     const f = feed();
@@ -137,6 +140,11 @@ function createHistoryList({ core, ownId = () => '', openChat, log = () => {}, n
       case 'historyArchive': {
         const f = feed();
         if (key && f) Promise.resolve().then(() => f.archive(key)).catch((e) => log(`history list: archiving ${key}: ${(e && e.message) || e}`));
+        break;
+      }
+      case 'historyUnarchive': {
+        const f = feed();
+        if (key && f && typeof f.unarchive === 'function') Promise.resolve().then(() => f.unarchive(key)).catch((e) => log(`history list: unarchiving ${key}: ${(e && e.message) || e}`));
         break;
       }
       default:
