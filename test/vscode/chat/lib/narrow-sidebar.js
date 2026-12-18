@@ -488,9 +488,9 @@ async function run(t) {
      starting where the row starts; two lines, and a third only for the pill "3 lines", whole, with `withPill`. */
   const PARTS = ['model', 'attach', 'slashBtn', 'ring', 'send-group'];
   const MENU_PARTS = ['infoBtn', 'focusBtn', 'sound'];
-  const placed = (r) => MENU_PARTS.every((n) => r.lines.some((l) => l.includes(n)) || (r.folded.includes(n) && r.moreLine >= 0));
+  const inRowOrMenu = (r) => MENU_PARTS.every((n) => r.lines.some((l) => l.includes(n)) || (r.folded.includes(n) && r.moreLine >= 0));
   const smooth = (r, withPill) => !!r && !!r.rough && !r.rough.problems.length && !r.rough.cut.length && PARTS.every((n) => r.lines.some((l) => l.includes(n)))
-    && placed(r) && !r.modelCut && r.modeCut === 0 && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut && r.count <= 3 : r.pillLine < 0 && r.count === 2);
+    && inRowOrMenu(r) && !r.modelCut && r.modeCut === 0 && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut && r.count <= 3 : r.pillLine < 0 && r.count === 2);
   /* Opens the … button's menu where it shows and reads it: the names it lists, then closes it with Esc. */
   const menuRead = () => f.evaluate(async () => {
     const more = document.getElementById('toolsMore'), menu = document.getElementById('toolsMenu');
@@ -587,7 +587,7 @@ async function run(t) {
     /* + and / at the bottom with the mode whole and the send button; the ring and the page's own buttons the mode needs,
        the leftmost first, on the model's line, the rest in the … button's menu; two lines. */
     const oc262 = (r) => !!r && r.count === 2 && r.buttons === 1 && r.lines[r.model][0] === 'model' && !r.modelCut && r.modeCut === 0 && r.pillLine < 0
-      && r.first === 'attach' && r.last === 'send-group' && ordered(r) && r.ringLine === r.model && placed(r);
+      && r.first === 'attach' && r.last === 'send-group' && ordered(r) && r.ringLine === r.model && inRowOrMenu(r);
     const r12 = (await row(oc262)) || await f.evaluate(rowNow);
     console.log(`  note  narrow side bar: an OpenCode page ${r12.composer}px wide in "${r12.mode}": data-lowered "${r12.lowered}", lines ${JSON.stringify(r12.lines)}`);
     check(oc262(r12),
