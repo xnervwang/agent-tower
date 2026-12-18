@@ -16,12 +16,12 @@
  *   TB2  Less pressed: the log is at its end again with no scroll, and the button is hidden
  *   TB3  Add pressed: a row twice the log's height after it, the log where it was, the button shows
  *   TB4  Take pressed: the log is at its end again with no scroll, and the button is hidden
- * What is put in is taken out again; the channels are put back as they were.
+ * The OpenCode page is pictured after TB2. What is put in is taken out again; the channels are put back as they were.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { kit } = require('./t1-menu');
+const { kit, EDITOR } = require('./t1-menu');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -78,9 +78,9 @@ function takeProbe() {
   for (const e of [...document.querySelectorAll('#log > .tbr-probe')]) e.remove();
 }
 
-/* t: { page, call, check, until, sleep, folder, root } */
+/* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { page, call, check, until, sleep, folder, root } = t;
+  const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const claudeWas = await k.channels();
   const codexWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
@@ -143,6 +143,10 @@ async function run(t) {
         await f.click('#log > .tbr-row > .tbr-less');
         const less = await f.evaluate(readEnd);
         check(less.top === start.top && less.atEnd && !less.shown, `${what}, TB2: the row made short again with a click kept to itself, as Show less keeps it, leaves the log at its end with no scroll, and the button hidden`, { start, more, less });
+        if (agent === 'opencode') {
+          await shot('to-bottom-resize-01-folded', { features: ['to-bottom-resize'], part: EDITOR,
+            expect: 'An OpenCode chat tab scrolled to its end after a row near the end grew and was made short again: above the message box a short row with four small buttons More, Less, Add and Take, and no round button with a down arrow over the bottom of the log. Not: the round Jump to bottom button showing although the log is at its end.' });
+        }
         await f.click('#log > .tbr-row > .tbr-add');
         const add = await f.evaluate(readEnd);
         check(add.top === start.top && !add.atEnd && add.shown, `${what}, TB3: a row put in after it with a click that goes on to the log leaves the log where it was, and the button shows`, { start, add });

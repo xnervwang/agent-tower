@@ -4297,10 +4297,10 @@ async function main() {
     /* Jump to bottom on each agent's page once the log's rows change height with no scroll: a row grown and made short
        again, a row put in and taken out, the clicks that shrink them kept to themselves as Show less keeps its own
        (lib/to-bottom-resize.js). */
-    if (!real && step('to-bottom-resize')) await require('./lib/to-bottom-resize').run({ page, call, check, until, sleep, folder: p.folder, root });
+    if (!real && step('to-bottom-resize')) await require('./lib/to-bottom-resize').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* An option written as inline code in a reply's table, `--month`, kept on one line on each agent's page in a narrow
        reply, as the Claude Code panel keeps it (lib/option-code-whole.js). */
-    if (!real && step('option-code-whole')) await require('./lib/option-code-whole').run({ page, call, check, until, sleep, folder: p.folder, root });
+    if (!real && step('option-code-whole')) await require('./lib/option-code-whole').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

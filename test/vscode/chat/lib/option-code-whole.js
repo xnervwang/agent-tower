@@ -17,12 +17,13 @@
  *        option, the code breaking before the option instead
  *   OW3  at each of those widths a code longer than the line, 120 letters with no space, still breaks, and the reply
  *        is no wider than its column
- * What is put in is taken out again with the tabs; the channels are put back as they were.
+ * The OpenCode page is pictured after OW1. What is put in is taken out again with the tabs; the channels are put back
+ * as they were.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { kit } = require('./t1-menu');
+const { kit, EDITOR } = require('./t1-menu');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const CODEX_STAND_IN = path.join(REPO, 'test', 'fake-codex-app-server.js');
@@ -83,6 +84,18 @@ function readBreaks(widths) {
     }
     return null;
   };
+  /* The codes of `codes` whose drawn words reach past the right edge of `body`, and by how much. */
+  const pastEdge = () => {
+    const edge = body.getBoundingClientRect().right;
+    const out = [];
+    for (const c of codes) {
+      const r = document.createRange();
+      r.selectNodeContents(c);
+      const right = Math.max(...[...r.getClientRects()].map((x) => x.right), ...[...c.getClientRects()].map((x) => x.right));
+      if (right > edge + 0.5) out.push({ code: c.textContent.slice(0, 24), by: Math.round((right - edge) * 10) / 10 });
+    }
+    return out;
+  };
   const bad = [];
   for (const wide of widths) {
     body.style.maxWidth = `${wide}px`;
@@ -100,15 +113,27 @@ function readBreaks(widths) {
         if (a && b && Math.abs(a.top - b.top) > 1) bad.push({ wide, code: words.slice(0, 40), after: words.slice(m.index, last + 2) });
       }
     }
-    if (body.scrollWidth > body.clientWidth + 1) bad.push({ wide, wider: body.scrollWidth - body.clientWidth });
+    if (body.scrollWidth > body.clientWidth + 1) bad.push({ wide, wider: body.scrollWidth - body.clientWidth, past: pastEdge() });
+  }
+  /* For the notes: the widths at which the reply is wider than its column once the codes are drawn as they were
+     before keepOptions (their marks taken off), which says whether a width found here was so already. */
+  const before = [];
+  for (const c of codes) {
+    c.removeAttribute('data-whole');
+    for (const g of [...c.querySelectorAll('[data-hyphens]')]) g.replaceWith(document.createTextNode(g.textContent));
+    c.normalize();
+  }
+  for (const wide of widths) {
+    body.style.maxWidth = `${wide}px`;
+    if (body.scrollWidth > body.clientWidth + 1) before.push({ wide, wider: body.scrollWidth - body.clientWidth, past: pastEdge() });
   }
   body.style.maxWidth = '';
-  return { codes: codes.map((c) => c.textContent.slice(0, 40)), bad };
+  return { codes: codes.map((c) => c.textContent.slice(0, 40)), bad, unmarked: before };
 }
 
-/* t: { page, call, check, until, sleep, folder, root } */
+/* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
-  const { page, call, check, until, sleep, folder, root } = t;
+  const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const claudeWas = await k.channels();
   const codexWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
@@ -165,12 +190,18 @@ async function run(t) {
       const options = r.codes.filter((c) => /^--/.test(c.words));
       check(options.length === 3 && options.every((c) => c.whole && c.lines === 1) && r.codes.some((c) => c.words === 'report.csv' && !c.whole) && r.box <= r.reply + 1,
         `${what}, OW1: ${WIDE}px wide, each option in the table's first column is kept whole on one line, a code that is not an option is not marked, and the table's box is no wider than the reply`, r);
+      if (agent === 'opencode') {
+        await f.evaluate(() => { const r = document.querySelector('#log > [data-id="ow-reply"]'); if (r) r.scrollIntoView({ block: 'center' }); }).catch(() => {});
+        await shot('option-code-whole-01-table', { features: ['option-code-whole'], part: EDITOR,
+          expect: `An OpenCode chat tab with a reply drawn ${WIDE}px wide: "The export takes these options:", a table of three rows whose first column holds --month, --out and --sep, each on one line in its code fill, the table in a rounded box no wider than the reply; under it a paragraph with code in it. Not: --month broken into "--" and "month" on two lines.` });
+      }
       const widths = [];
       for (let w = 140; w <= 440; w += 4) widths.push(w);
       const b = await f.evaluate(readBreaks, widths).catch((e) => ({ error: String(e) }));
       const breaks = (b && b.bad) || [];
       check(!!b && !b.error && b.codes.length === 3 && !breaks.some((x) => x.code),
         `${what}, OW2: from 140 to 440px wide, an option on its own is never broken, and no line of a longer code ends after the hyphens that start an option`, { codes: b && b.codes, bad: breaks.filter((x) => x.code).slice(0, 6), error: b && b.error });
+      if (b && b.unmarked) console.log(`  note  ${what}: with the codes' marks taken off the reply is wider than its column at ${b.unmarked.length} of ${widths.length} widths ${JSON.stringify(b.unmarked.slice(0, 4))}`);
       check(!!b && !b.error && !breaks.some((x) => x.wider),
         `${what}, OW3: at each of those widths a code longer than the line still breaks, and the reply is no wider than its column`, breaks.filter((x) => x.wider).slice(0, 6));
     }
