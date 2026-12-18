@@ -86,12 +86,12 @@ test('each of General\'s rows writes its setting, a value it does not take is le
 test('Codex pages have their own Show context usage setting, which falls back to the shared one until it is set', async () => {
   const shared = make({ 'agentTower.chat.contextMeter': false });
   await shared.s.onMessage({ type: 'ready' });
-  assert.equal(shared.section('general').data.contextMeter, false, 'unset, it reads the shared setting');
+  assert.equal(shared.section('general').data.contextMeter, false, 'unset, the shared setting applies');
   const own = make({ 'agentTower.chat.contextMeter': false, 'agentTower.chat.codex.contextMeter': true });
   await own.s.onMessage({ type: 'ready' });
-  assert.equal(own.section('general').data.contextMeter, true, 'set, Codex pages\' own wins');
+  assert.equal(own.section('general').data.contextMeter, true, 'set, the Codex setting wins');
   await own.s.onMessage({ type: 'setGeneral', key: 'contextMeter', value: false });
-  assert.deepEqual(own.control.state.configWrites.map((w) => [w[0], w[1]]), [['agentTower.chat.codex.contextMeter', false]], 'a change writes only the Codex setting, not the shared one');
+  assert.deepEqual(own.control.state.configWrites.map((w) => [w[0], w[1]]), [['agentTower.chat.codex.contextMeter', false]], 'a change writes only the Codex setting');
   const index = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(index, /else if \(e\.affectsConfiguration\(`\$\{brand\.prefix\}\.codex\.contextMeter`\)\) for \(const c of chats\) c\.postView\(\);/, 'a change to the Codex setting reaches open pages at once');
   assert.match(index, /return PAGE_PARTS\.filter\(\(k\) => \(k === 'contextMeter' && engine === 'codex' \? !codexContextMeter\(c\) : c\.get\(k, true\) === false\)\);/, 'a Codex page reads it for its meter');

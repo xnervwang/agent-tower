@@ -63,7 +63,7 @@ test('in a wider box\'s row the pill ends the left part, right before the spacer
   assert.match(OWN, /if \(pillEl && spacerEl && pillEl\.parentNode === toolsRow && pillEl\.nextElementSibling !== spacerEl\) spacerEl\.before\(pillEl\);/);
 });
 
-test('the map that holds only a goal, blocked or paused, dots its pill grey', () => {
+test('the pill\'s dot is grey when the map holds only a goal, blocked or paused', () => {
   for (const status of ['blocked', 'paused', 'active']) {
     const map = { type: 'agentMap', shown: true, me: { title: 't', dot: 'stopped' }, goal: { status }, background: [], detached: [], runs: [], subagents: [], wakeups: [] };
     assert.equal(C.mapDot(map, 0, 0, 'Codex'), 'idle', status);

@@ -7,7 +7,7 @@
  * The stand-in app-server's answers for test/vscode/chat/lib/cx-scope.js, loaded through FAKE_CODEX_EXTRA:
  *
  *   thread/start    numbers its threads after the process's own id, so that the stand-ins of two windows started with
- *                   the same settings never give two conversations the same id, just as two Codex app-servers never do
+ *                   the same settings never give two conversations the same id
  *   turn/start      saves the message's words for its thread in the JSON file FAKE_SCOPE_STATE, and leaves the turn to
  *                   the stand-in
  *   collaborationMode/list   Codex's two presets, Plan and Default, which give a conversation plan mode

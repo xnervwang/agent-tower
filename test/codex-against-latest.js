@@ -20,9 +20,8 @@
  * taken from it, into a temporary folder, and nothing is installed. It is run with a CODEX_HOME of its own, as
  * `codex app-server generate-json-schema --experimental`, since the engine asks for the experimental API; its tool
  * handlers are read from the program itself. Each run of it goes through test/vscode/lib/codex-net-guard.js. Its
- * CODEX_HOME names a model provider on this machine, which the guard checks before codex starts, and codex's
- * connections go to the guard's proxy, which refuses any to another machine; a refused connection makes the check fail
- * with 2.
+ * CODEX_HOME names a model provider on this machine, and codex's connections go to the guard's proxy, which refuses any
+ * to another machine; a refused connection makes the check fail with 2.
  *
  * The first line names the build: "codex <version> from …", or "schema in <dir>". Exits 1 when a name is in no list or
  * the engine handles one the build no longer has, and 2 when the check could not run.

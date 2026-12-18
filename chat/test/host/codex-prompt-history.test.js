@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* The messages sent in Codex conversations, for Up on a Codex page with no message of its own (src/host/codex-prompt-history.js). */
+/* The messages sent in Codex conversations, kept for Up (src/host/codex-prompt-history.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');

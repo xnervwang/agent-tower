@@ -4,24 +4,23 @@
 
 'use strict';
 /*
- * cx-ask-live: a question that Codex's model asks with request_user_input, on the real codex program. That program, of
- * the version test/codex-protocol.json records and taken from npm (test/codex-against-latest.js fromNpm), runs the
- * conversation; the model behind it is a stand-in on 127.0.0.1 named in the config.toml of the window's Codex home, with
- * features.default_mode_request_user_input and tools.experimental_request_user_input.enabled on, so that Codex offers
- * the tool in its default mode. Codex 0.177 and later ask such a question without blocking (isBlocking false), and
- * answer it themselves when nobody does.
+ * cx-ask-live: a question that Codex's model asks with request_user_input, on the real codex program. That program runs
+ * the conversation; the model behind it is a stand-in on 127.0.0.1 named in the config.toml of the window's Codex home,
+ * with features.default_mode_request_user_input and tools.experimental_request_user_input.enabled on, so that Codex
+ * offers the tool in its default mode. Codex 0.177 and later ask such a question without blocking (isBlocking false),
+ * and answer it themselves when nobody does.
  *
- * Once in a tab and once in the side bar, in a new conversation: the message ASK_MESSAGE, which the stand-in answers by
+ * Once in a tab and once in the side bar, a new conversation is sent ASK_MESSAGE, which the stand-in answers by
  * searching for the tool and then calling it with QUESTION and its two options; the page shows a card over the message
  * box with the question, both options and Submit answer, and no "Couldn't show this part" anywhere; once Staging is
- * picked and submitted, Codex sends the answer to the model in its next request, and the stand-in's reply to it, REPLY,
- * ends the turn and the card is gone.
+ * picked and submitted, Codex sends the answer to the model in its next request, and the stand-in's reply to it ends
+ * the turn and the card is gone.
  *
  * The step puts back what it changes: agentTower.chat.codex.channels, the colour theme and config.toml.
  *
  * The channel's program is the one test/vscode/lib/codex-net-guard.js puts in place of that codex (t.codexGuard, from
  * run.js), made once config.toml is written: it checks that configuration before codex starts and sends codex's
- * connections to the guard's proxy, and on Windows, where it is codex itself, the channel's env carries the proxy.
+ * connections to the guard's proxy. On Windows that program is codex itself, and the channel's env carries the proxy.
  */
 const fs = require('fs');
 const http = require('http');
@@ -39,7 +38,7 @@ const QUESTION = 'Which config should I change?';
 const OPTIONS = [{ label: 'Staging', description: 'The staging config' }, { label: 'Production', description: 'The production config' }];
 const PICK = 'Staging';
 const REPLY = `Changing the ${PICK} config.`;
-/* What a page shows where a part of it could not be drawn (chat.js's error boundary). */
+/* Text that chat.js's error boundary puts where it could not draw a part. */
 const BROKEN = /Something went wrong|Couldn.t show this part|Error rendering content/;
 
 /*
@@ -110,8 +109,6 @@ function outputOf(body, callId) {
   } catch (_) { return ''; }
 }
 
-/* Queues on `model` the three answers of one question's turn: a search for the tool, the call that asks the question,
-   and the reply to the answer. Returns the call's id, for outputOf. */
 function queueQuestion(model, n) {
   const callId = `call_ask_${n}`;
   model.state.queue = [
@@ -127,10 +124,10 @@ function queueQuestion(model, n) {
   return callId;
 }
 
-/* The config.toml of the window's Codex home for the step: the stand-in as the model's provider, the two switches that
-   offer request_user_input in the default mode, and the window's folder trusted. Nothing reaches beyond this machine:
-   analytics off, no sync of the official plugin directory (features.plugins, which each app-server start otherwise does
-   from github.com, api.github.com and chatgpt.com), and no metrics exported. */
+/* The step's config.toml in the window's Codex home: the stand-in as the model's provider, the two switches that offer
+   request_user_input in the default mode, and the window's folder trusted. Analytics, metrics export and the sync of the
+   official plugin directory (features.plugins, which each app-server start otherwise does from github.com,
+   api.github.com and chatgpt.com) are off, so that nothing reaches beyond this machine. */
 function config(model, folder) {
   return [
     `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', '',
@@ -178,7 +175,6 @@ async function run(t) {
   const kept = fs.existsSync(file) ? fs.readFileSync(file) : null;
   const channelsWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("codex.channels").globalValue;');
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
-  /* Sets a setting to `value`, or clears it when `value` is undefined. */
   const setTo = (section, key, value) => call(`await vscode.workspace.getConfiguration(arg[0]).update(arg[1], arg.length > 2 ? arg[2] : undefined, vscode.ConfigurationTarget.Global); return true;`,
     value === undefined ? [section, key] : [section, key, value]);
   const theme = (id) => setTo('', 'workbench.colorTheme', id);
@@ -197,7 +193,7 @@ async function run(t) {
     await theme('Default Dark Modern');
     await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     const tab = await frameWith(page, 'body[data-agent="Codex"] #input', 45000);
-    if (check(!!tab, 'a new Codex conversation opens in a tab on codex itself')) await ask(t, model, tab, 'tab', 1);
+    if (check(!!tab, 'a new Codex conversation opens in a tab')) await ask(t, model, tab, 'tab', 1);
 
     /* ---- in the side bar, light ---- */
     await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
@@ -213,7 +209,7 @@ async function run(t) {
       }
       return null;
     }, 30000) : null;
-    if (check(!!side, 'a new Codex conversation opens in the side bar on codex itself', { id })) await ask(t, model, side, 'side', 2);
+    if (check(!!side, 'a new Codex conversation opens in the side bar', { id })) await ask(t, model, side, 'side', 2);
   } finally {
     await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
     await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
@@ -229,8 +225,7 @@ async function run(t) {
    question (isOther). */
 const withOptions = (card) => OPTIONS.every((o) => card.options.some((x) => x.includes(o.label)));
 
-/* Asks the question in page `chat` and checks how it is drawn, answered and followed by the reply; `where` is 'tab'
-   or 'side'. */
+/* `where` is 'tab' or 'side'. */
 async function ask(t, model, chat, where, n) {
   const { check, shot, until } = t;
   const callId = queueQuestion(model, n);
@@ -248,10 +243,10 @@ async function ask(t, model, chat, where, n) {
   check(/Codex answers this itself/.test(shown.card.self), `${where}: the card says Codex answers the question itself if nobody does`, shown.card.self);
   if (where === 'tab') {
     await shot('cx-ask-live-tab', { features: ['codex-question-live'], part: '#workbench\\.parts\\.editor',
-      expect: `Right above the message box a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says Something went wrong or Couldn't show this part.` });
+      expect: `Right above the message box a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
   } else {
     await shot('cx-ask-live-side', { features: ['codex-question-live'],
-      expect: `In the side bar, light theme, right above the message box the same question card: "${QUESTION}", Staging and Production, Submit answer. Nothing says Something went wrong or Couldn't show this part.` });
+      expect: `In the side bar, light theme, right above the message box the same question card: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
   }
   const answered = () => model.seen.some((s) => s.turn && outputOf(s.body, callId));
   await chat.click(`#dock .question .q-option:has-text("${PICK}")`, { timeout: 8000 }).catch(() => {});

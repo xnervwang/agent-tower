@@ -10,14 +10,15 @@
  *
  *   many      `many` conversations of the first folder, newer than the sub-agents, so that the list reads the newest
  *             SYNC_READS of them before it answers and the others after it (src/engines/codex/session-list.js)
- *   held      the oldest of `many` past SYNC_READS: the ones the list reads after it answers
+ *   held      the oldest of `many` past SYNC_READS, which the list reads after it answers
  *   other     `other` conversations of the second folder, the newest of all, so that Codex gives them with the newest
  *             conversations of the machine to a window of the first folder
  *   parent, kid      a conversation of the first folder and a sub-agent it spawned
  *   orphan    a sub-agent of the first folder whose conversation is not there
  *
  * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt }) returns the ids of what it writes,
- * the first folder's from `start` and the second folder's from `otherAt` (by default after the first folder's);
+ * the first folder's conversations dated from `start` and the second folder's from `otherAt` (by default after the
+ * first folder's last);
  * orphan({ codexHome, folder, at }) writes one such orphan in `folder` for generate.js (the shape subagent-orphan of its
  * manifest).
  * Each file's modification time is the time of its last line, as Codex leaves it.

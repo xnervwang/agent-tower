@@ -65,8 +65,6 @@ test('your message on a Codex page has the shared fill and the strong ink, its t
   assert.equal(rule('body .msg.user:not(.peer) .bubble, body #pinned:not(.peer) .pinned-text').color, 'var(--own-text, var(--at-ink-strong))');
   assert.equal(rule('body:not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before').width, '0');
   assert.match(rule('body .msg.user .fold-clip.folded')['mask-image'], /calc\(100% - 1\.2em\)/);
-  /* Show more's rules are claude-own-message.css's, on body[data-agent], which a Codex page has too; chat.css has
-     none of its own. */
   assert.equal(rule('body .msg.user .fold-more'), null);
   const own = fs.readFileSync(path.join(MEDIA, 'claude-own-message.css'), 'utf8');
   assert.match(own, /\nbody\[data-agent\] \.msg\.user \.fold-more \{\n\s*position: absolute;\n\s*right: -3px;\n\s*bottom: -4px;\n\s*margin: 0;\n\}/);
