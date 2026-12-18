@@ -5324,6 +5324,10 @@ async function main() {
     /* The box over the context ring kept off a request waiting for its answer, on a Claude Code, a Codex and an OpenCode
        page, and closed at once as the keyboard's focus moves on (lib/ring-box-asks.js). */
     if (!real && step('ring-box-asks')) await require('./lib/ring-box-asks').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
+    /* Select All in the message box kept from VS Code, so that no select all of its own comes back and takes in the next
+       key typed, as an @ typed at once into the box just emptied, on a Claude Code, a Codex and an OpenCode page
+       (lib/box-select-all.js). */
+    if (!real && step('box-select-all')) await require('./lib/box-select-all').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */

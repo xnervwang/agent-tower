@@ -16737,9 +16737,13 @@
     if (!(document.body.dataset.off || '').split(' ').includes('scrollToBottomOnSend')) stick = true;
   }
 
+  const MAC_KEYS = /Mac/.test(navigator.platform || '');
   input.addEventListener('keydown', (e) => {
     const composing = e.isComposing || e.keyCode === 229;
     if (e.key !== 'Escape') escAt = 0;
+    /* The platform's Select All selects the box's words, as the browser does, and goes no further (C.selectAllKey): sent
+       on to VS Code it comes back as a second select all that takes in the next key typed. */
+    if (C.selectAllKey(e, MAC_KEYS)) { e.stopPropagation(); return; }
     else if (!composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
       const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
       escAt = twice.last;
