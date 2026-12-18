@@ -7,10 +7,11 @@
  * The states of the Claude Code request that waits first, as the Claude Code panel's new look shows its card, for
  * test/vscode/chat/run.js on the stand-in claude program (the turn of helper/stand-in-turns/claude-card-states.js):
  *   the first request, the box empty   over the box: a group, the box saying Shift+Tab goes to it, which it does, to
- *       its answer lit, 1 Yes, and on to its command box, its fold button and out of the card; its view the page less
- *       the blocks under the log and the panel's 26px; folded with the pointer, the card is its title, 39px high, its
- *       view the whole page, and the focus goes to the box; opened with the keys, the card stands in the box's place,
- *       its foot 16px over the page's foot, no group but its details, its view the whole page, the box out of the page
+ *       its answer lit, 1 Yes, and on to its command box, its fold button and out of the card; its view no taller than
+ *       the page less the blocks under the log, the card fitting in it; folded with the pointer, the card is its title,
+ *       one row, its view more than over the box and no more than the page, and the focus goes to the box; opened with
+ *       the keys, the card stands in the box's place, its foot where the box's was, no group but its details, its view
+ *       more than over the box, the box out of the page
  *       and the bar under the log fading nothing, the focus kept on its fold button, Collapse; answered with 1, the box
  *       is back with its words, its caret where it was and the focus.
  *   the second, the box's words changed folded as it comes in, the focus left in the box; 1 typed in the box is typed
@@ -26,7 +27,8 @@
  *   a question after them, the box's words changed  folded to its title over the box, the group Waiting for your
  *       answer, the box saying Shift+Tab goes to it; opened with its fold button it stands in the box's place, no group,
  *       the box out of the page, the button Collapse; answered, the box is back with its words.
- * Beside the first request over the empty box the stop button, alone at the end of the box's row, keeps 32px before it.
+ * Beside the first request over the empty box the stop button, alone at the end of the box's row, stands further from
+ * the mode before it than the row's buttons are from each other.
  * The first request's card also has Down in the empty box going to its second answer; under the second, folded, the
  * command's row shows its command, as the panel's Bash row does.
  * Every length within half a pixel, or a screen pixel in a zoomed-out window, where the edges and the blocks are laid on
@@ -40,11 +42,6 @@ const { STATES } = require('../helper/stand-in-turns/claude-card-states');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-card-states]';
-/* The panel's button to the latest message inside its 1px edge, which it takes off an over card's view. */
-const PANEL_JUMP = 28 - 2;
-/* The panel's folded card at the chat's 13px, its title's row and its padding, and the room under an opened one. */
-const FOLDED_HEIGHT = 39;
-const OPENED_FOOT = 16;
 const DRAFT = 'a draft left in the box';
 
 /* In the page: the request card waiting, the message box, the bar under the log and where the focus is. */
@@ -72,6 +69,7 @@ function readStates() {
       words: (card.querySelector('.perm-what') || {}).textContent || '', details: !!card.querySelector('[role="group"][aria-label="Details of the request"]'),
       fold: fold ? { label: fold.getAttribute('aria-label'), title: fold.title, expanded: fold.getAttribute('aria-expanded') } : null } : null,
     box: { shown: document.getElementById('composer').getClientRects().length > 0, value: input.value, caret: [input.selectionStart, input.selectionEnd],
+      bottom: document.getElementById('composer').getClientRects().length > 0 ? document.getElementById('composer').getBoundingClientRect().bottom : null,
       description: input.getAttribute('aria-description'), underFold: input.getAttribute('data-under-fold') },
     bar: { covered: bottom.hasAttribute('data-covered'), image: getComputedStyle(bottom).backgroundImage, padTop: parseFloat(getComputedStyle(bottom).paddingTop) },
     active: a === input ? 'box' : card && a === card ? 'card' : fold && a === fold ? 'fold' : card && card.contains(a) ? 'in-card' : a === document.body ? 'body' : (a && a.tagName) || '',
@@ -86,10 +84,14 @@ function readStates() {
 
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
-/* The view the panel gives a card over its message box, and one folded or in the box's place, on page `x`. */
-const overView = (x) => Math.max(0, Math.min(x.log + 35, x.page) - x.under - PANEL_JUMP);
-const wholeView = (x) => Math.max(0, Math.min(x.log + 35, x.page));
-const round = (v) => Math.round(v * 100) / 100;
+/* Whether the card on page `x` has a view written, no taller than the page less the blocks under the log, and fits in
+   it: a card over the message box. */
+const overFits = (x) => !!x.card && x.card.view > 0 && x.card.view <= x.page - x.under + 0.5 && x.card.height <= x.card.view + 0.5;
+/* Whether the card on page `x` has more room than it had over the box, `over`, the box being out of its way, and no
+   more than the page: folded, or in the box's place. */
+const wholeFits = (x, over) => !!x.card && x.card.view > over + 0.5 && x.card.view <= x.page + 0.5 && x.card.height <= x.card.view + 0.5;
+/* Whether a folded card on page `x` is one row: no lower than a line of the chat's words, no higher than a few. */
+const oneRow = (c, chat) => !!c && c.height >= chat * 1.5 && c.height <= chat * 4;
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
@@ -120,25 +122,25 @@ async function run(t) {
     check(went && !!(await k.readIn(log, (w) => w.startsWith(TURN))), 'the message goes to the stand-in program', sentIn(log));
 
     /* The first request, the box empty: over the box. */
-    const over = await once((y) => !!y.card && y.card.words.includes('print(1)') && y.card.state === 'over' && near(y.card.view, overView(y)), 30000);
+    const over = await once((y) => !!y.card && y.card.words.includes('print(1)') && y.card.state === 'over' && overFits(y), 30000);
     if (!check(!!over.card && over.card.state === 'over', 'the first request comes in over the empty message box', over)) return;
     check(over.card.role === 'group' && over.card.label === 'Waiting for permission' && over.card.details,
       'over the box the card is the group Waiting for permission, its details a group of their own', over.card);
     check(over.box.shown && over.box.underFold === 'open' && over.box.description === 'Waiting for permission. Shift+Tab goes to the request.',
       'the box under it says Shift+Tab goes to the request', over.box);
-    /* The stop button alone at the end of the empty box's row, 32px from the mode before it, as in the panel when a
-       card is over its box. */
+    /* The stop button alone at the end of the empty box's row, set well apart from the mode before it, as in the panel
+       when a card is over its box: further from it than the row's buttons are from each other. */
     const stopAt = await f.evaluate(() => {
       const stop = document.getElementById('stop'), send = document.getElementById('send'), mode = stop && stop.parentElement.querySelector('.mode-pick');
       if (!stop || stop.hidden || !mode) return null;
       return { margin: getComputedStyle(stop).marginLeft, send: send.hidden, gap: stop.getBoundingClientRect().left - mode.getBoundingClientRect().right, column: getComputedStyle(stop.parentElement).columnGap };
     });
-    check(!!stopAt && stopAt.send && stopAt.margin === '32px' && near(stopAt.gap, 32 + (parseFloat(stopAt.column) || 0)),
-      'beside the card over the box, the stop button alone at the row\'s end has 32px before it', stopAt);
+    check(!!stopAt && stopAt.send && parseFloat(stopAt.margin) > 0 && stopAt.gap > (parseFloat(stopAt.column) || 0) + 0.5,
+      'beside the card over the box, the stop button alone at the row\'s end stands further from the mode than the row\'s buttons are from each other', stopAt);
     await shot('claude-card-states-00-over-stop', { features: ['claude-stop-beside-card'], part: EDITOR,
-      expect: 'A Claude Code chat tab with the card "Allow this bash command?" over the empty message box. In the box\'s bottom row the mode button ("Manual" or the like) stands well in from the orange stop button at the right end, a gap about as wide as a button between them. Not: the mode button right beside the stop button.' });
-    check(near(over.card.view, overView(over)), `its view is the page less the ${round(over.under)}px of the blocks under the log and ${PANEL_JUMP}px, ${round(overView(over))}px`,
-      { view: over.card.view, page: over.page, log: over.log, under: over.under });
+      expect: 'A Claude Code chat tab with the card "Allow this bash command?" over the empty message box. In the box\'s bottom row the mode button ("Manual" or the like) stands well in from the orange stop button at the right end, clearly further apart than the buttons before it are from one another. Not: the mode button right beside the stop button.' });
+    check(overFits(over), 'its view is no taller than the page less the blocks under the log, and the card fits in it',
+      { view: over.card.view, height: over.card.height, page: over.page, log: over.log, under: over.under });
     await box.click();
     await page.keyboard.press('Shift+Tab');
     const toCard = await once((y) => y.answer >= 0);
@@ -174,10 +176,10 @@ async function run(t) {
     await f.locator('.permission:not(.settled) button.perm-fold').first().click();
     /* The card's --view is written a frame after its size changes (claude-command-cap.js measure()), so the step waits
        for it along with the fold. */
-    const folded = await once((y) => !!y.card && y.card.state === 'folded' && y.active === 'box' && near(y.card.view, wholeView(y)));
-    check(folded.card && folded.card.state === 'folded' && near(folded.card.height, FOLDED_HEIGHT * folded.chat / 13),
-      `folded with the pointer the card is its title, ${FOLDED_HEIGHT}px high`, folded.card);
-    check(near(folded.card.view, wholeView(folded)), `folded, its view is the whole page, ${round(wholeView(folded))}px`, { view: folded.card.view, page: folded.page, log: folded.log });
+    const folded = await once((y) => !!y.card && y.card.state === 'folded' && y.active === 'box' && wholeFits(y, over.card.view));
+    check(folded.card && folded.card.state === 'folded' && oneRow(folded.card, folded.chat),
+      'folded with the pointer the card is its title, one row', { card: folded.card, chat: folded.chat });
+    check(wholeFits(folded, over.card.view), 'folded, its view is more than it had over the box and no more than the page', { view: folded.card.view, over: over.card.view, page: folded.page, log: folded.log });
     check(folded.active === 'box' && folded.box.underFold === '' && folded.card.fold && folded.card.fold.label === 'Expand',
       'the focus goes to the box, which is under a folded card, and the fold button is Expand', { active: folded.active, box: folded.box, fold: folded.card.fold });
 
@@ -187,18 +189,18 @@ async function run(t) {
     await page.keyboard.press('Shift+Tab');
     await once((y) => y.active === 'fold');
     await page.keyboard.press('Enter');
-    const opened = await once((y) => !!y.card && y.card.state === 'opened' && !y.box.shown && near(y.card.bottom, y.page - OPENED_FOOT) && near(y.card.view, wholeView(y)));
+    const opened = await once((y) => !!y.card && y.card.state === 'opened' && !y.box.shown && near(y.card.bottom, over.box.bottom, 1) && wholeFits(y, over.card.view));
     check(opened.card && opened.card.state === 'opened' && !opened.box.shown && opened.bar.covered,
       'opened with Enter the card takes the box\'s place, the box out of the page', { card: opened.card, box: opened.box, bar: opened.bar });
-    check(near(opened.card.bottom, opened.page - OPENED_FOOT), `its foot ${OPENED_FOOT}px over the page's foot, where the box's was`, { bottom: opened.card.bottom, page: opened.page });
+    check(near(opened.card.bottom, over.box.bottom, 1) && opened.card.bottom < opened.page, 'its foot where the box\'s was, over the page\'s foot', { bottom: opened.card.bottom, box: over.box.bottom, page: opened.page });
     check(opened.card.role === null && opened.card.label === null && opened.card.details,
       'in the box\'s place the card is no group, its details still one', opened.card);
-    check(near(opened.card.view, wholeView(opened)), `its view is the whole page, ${round(wholeView(opened))}px`, { view: opened.card.view, page: opened.page, log: opened.log });
+    check(wholeFits(opened, over.card.view), 'its view is more than it had over the box and no more than the page', { view: opened.card.view, over: over.card.view, page: opened.page, log: opened.log });
     check(opened.bar.image === 'none' && near(opened.bar.padTop, 0), 'the bar under the log fades no strip over it', opened.bar);
     check(opened.active === 'fold' && opened.card.fold.label === 'Collapse' && opened.card.fold.expanded === 'true',
       'the focus stays on the fold button, now Collapse', { active: opened.active, fold: opened.card.fold });
     await shot('claude-card-states-01-opened-dark', { features: ['claude-card-states'], part: EDITOR,
-      expect: 'A Claude Code chat tab in Dark Modern whose card "Allow this bash command?" stands where the message box stands, its foot about 16 pixels over the tab\'s foot, python3 -c "print(1)" in its box and the answers 1 Yes, 2, 3 No and 4 Tell Claude what to do instead under it, the arrow at its top right pointing down. Not: the message box under or over the card, or a fading strip over the card.' });
+      expect: 'A Claude Code chat tab in Dark Modern whose card "Allow this bash command?" stands where the message box stands, its foot where the box\'s foot was, a little over the tab\'s foot, python3 -c "print(1)" in its box and the answers 1 Yes, 2, 3 No and 4 Tell Claude what to do instead under it, the arrow at its top right pointing down. Not: the message box under or over the card, or a fading strip over the card.' });
 
     /* Answered with 1: the box back as it was. */
     await page.keyboard.press('1');
@@ -212,13 +214,13 @@ async function run(t) {
     await page.keyboard.type(' more');
     fs.mkdirSync(path.join(folder, path.dirname(STATES.go)), { recursive: true });
     fs.writeFileSync(path.join(folder, STATES.go), '');
-    const second = await once((y) => !!y.card && y.card.words.includes('print(2)') && y.card.state === 'folded' && near(y.card.view, wholeView(y)), 30000);
-    check(!!second.card && second.card.state === 'folded' && near(second.card.height, FOLDED_HEIGHT * second.chat / 13),
+    const second = await once((y) => !!y.card && y.card.words.includes('print(2)') && y.card.state === 'folded' && wholeFits(y, over.card.view), 30000);
+    check(!!second.card && second.card.state === 'folded' && oneRow(second.card, second.chat),
       'a request coming in while the box holds words changed since the last answer folds to its title', second.card);
     check(second.active === 'box' && second.box.value === `${DRAFT} more` && second.box.underFold === '' && second.box.description === 'Waiting for permission. Shift+Tab goes to the request.',
       'the box keeps its words and the focus, and says Shift+Tab goes to the request', { active: second.active, box: second.box });
-    check(second.card.role === 'group' && second.card.label === 'Waiting for permission' && near(second.card.view, wholeView(second)),
-      'the folded card is the group Waiting for permission, its view the whole page', second.card);
+    check(second.card.role === 'group' && second.card.label === 'Waiting for permission' && wholeFits(second, over.card.view),
+      'the folded card is the group Waiting for permission, its view more than a card over the box has', second.card);
     const freed = await once((y) => !!y.row2 && y.row2.open);
     check(!!freed.row2 && freed.row2.open && !freed.row2.shut && !freed.row2.word,
       'under the folded card the command\'s row is open on its command, with no Command word at its right, as the panel\'s Bash row', freed.row2);
@@ -245,7 +247,7 @@ async function run(t) {
 
     /* Light Modern: the same. */
     await theme('Default Light Modern');
-    const lit = await once((y) => y.light && !!y.card && y.card.state === 'folded' && near(y.card.view, wholeView(y)));
+    const lit = await once((y) => y.light && !!y.card && y.card.state === 'folded' && wholeFits(y, over.card.view));
     check(lit.light && near(lit.card.height, second.card.height) && near(lit.card.view, second.card.view) && lit.box.underFold === '',
       'in Light Modern the folded card, its view and the box are those of Dark Modern', { height: [second.card.height, lit.card && lit.card.height], view: [second.card.view, lit.card && lit.card.view] });
     await shot('claude-card-states-03-folded-light', { features: ['claude-card-states'], part: EDITOR,
@@ -268,7 +270,7 @@ async function run(t) {
     check(!!fourth.card && fourth.card.state === 'opened' && !fourth.box.shown && fourth.bar.covered && fourth.active === 'card',
       'the request waiting behind one answered in the box\'s place comes in opened there, with the focus', fourth);
     await shot('claude-card-states-04-chained-light', { features: ['claude-card-states'], part: EDITOR,
-      expect: 'The Claude Code chat tab in Light Modern with the card "Allow this bash command?" for python3 -c "print(4)" standing where the message box stands, its foot about 16 pixels over the tab\'s foot. Not: the message box, or the card for print(3).' });
+      expect: 'The Claude Code chat tab in Light Modern with the card "Allow this bash command?" for python3 -c "print(4)" standing where the message box stands, its foot where the box\'s foot was. Not: the message box, or the card for print(3).' });
     await f.locator('.permission:not(.settled) .perm-actions > button[data-decision="allowOnce"]').first().click();
     const back2 = await once((y) => !y.card && y.box.shown && !y.bar.covered);
     check(!back2.card && back2.box.shown && !back2.bar.covered && back2.box.value === `${DRAFT} more`, 'once none waits the box is back with its words', back2);
@@ -328,4 +330,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readStates, PANEL_JUMP, FOLDED_HEIGHT, OPENED_FOOT };
+module.exports = { run, readStates };

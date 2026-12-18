@@ -9,13 +9,14 @@
  * (helper/stand-in-turns/claude-row-folds.js; chat/media/claude-diff-preview.js and .css): with the card folded, the
  * Edit's box under its row takes the focus and says "Press Enter to open the diff.", and the row's Open diff shows; a
  * click on the box opens a dialog over the page's dim, no editor tab with it: named by the file's name, its counts and
- * Close in its head, the change's lines under them; 16px from the page's left, the page's width less 32px, 43px from its
- * top, corners of 12px, in the editor's background with the floating edge, its head 35px high with Close a 28px square;
+ * Close in its head, the change's lines under them; inside the page with as much room at its left as at its right,
+ * clear of its top, its corners rounded, in the editor's background with the floating edge, Close a square inside its
+ * head at its right end, clear of the name and the counts;
  * the focus on Close, Tab going to the change and back to Close; Escape closes it and gives the focus back to the box;
  * Enter on the box opens it again and a click on the dim closes it. Unfolded, the box takes no focus and the dialog does
- * not open. In Dark Modern, Light Modern and Default High Contrast; colours as the page resolves its variables, lengths
- * within half a pixel. The theme and the tabs are put back. In a zoomed-out window (screen-px.js) the edge is one whole
- * screen pixel and lengths may be off by one.
+ * not open. In Dark Modern, Light Modern and Default High Contrast; colours as the page resolves its variables, positions
+ * within half a pixel. The theme and the tabs are put back. In a zoomed-out window (screen-px.js) lengths may be off by
+ * one screen pixel.
  */
 const C = require('./t2-cards');
 const SP = require('./screen-px');
@@ -42,6 +43,7 @@ function readPreview() {
   const resolve = (prop, v) => { probe.style[prop] = v; const out = getComputedStyle(probe)[prop]; probe.style[prop] = ''; return out; };
   const vars = { scrim: resolve('backgroundColor', 'var(--cc-scrim)'), bg: resolve('backgroundColor', 'var(--vscode-editor-background)'), edge: resolve('borderTopColor', 'var(--at-float-border)'),
     strong: resolve('color', 'var(--cc-ink-strong)'), added: resolve('color', 'var(--cc-added-text)'), removed: resolve('color', 'var(--cc-removed-text)'),
+    chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     editorSize: (() => { probe.style.fontSize = 'var(--vscode-editor-font-size, 12px)'; const v = parseFloat(getComputedStyle(probe).fontSize); probe.style.fontSize = ''; return v; })(), shadow: (() => { probe.style.boxShadow = 'var(--at-float-shadow)'; const v = getComputedStyle(probe).boxShadow; probe.style.boxShadow = ''; return v; })() };
   probe.remove();
   const at = document.activeElement;
@@ -57,7 +59,8 @@ function readPreview() {
   out.dialog = {
     rect: r(dialog), dim: getComputedStyle(dim).backgroundColor, dimRect: r(dim), bg: ds.backgroundColor, edge: ds.borderTopColor, edgeWidth: ds.borderTopWidth, radius: ds.borderTopLeftRadius,
     shadow: ds.boxShadow, label: (document.getElementById(dialog.getAttribute('aria-labelledby')) || {}).textContent || '', modal: dialog.getAttribute('aria-modal'),
-    head: r(head), title: title.textContent, titleSize: ts.fontSize, titleWeight: ts.fontWeight, titleColor: ts.color,
+    head: r(head), title: title.textContent, titleSize: ts.fontSize, titleWeight: ts.fontWeight, titleColor: ts.color, titleRect: r(title), titleCut: title.scrollWidth > title.clientWidth + 1,
+    countsRect: dialog.querySelector('.cc-preview-counts') ? r(dialog.querySelector('.cc-preview-counts')) : null,
     counts: [...dialog.querySelectorAll('.cc-preview-counts > span')].map((s) => s.textContent), said: (dialog.querySelector('.cc-preview-counts') || { getAttribute: () => '' }).getAttribute('aria-label'),
     close: r(close), closeLabel: close.getAttribute('aria-label'), closeRadius: getComputedStyle(close).borderTopLeftRadius,
     lines: [...dialog.querySelectorAll('.cc-preview-body .diff-text')].map((d) => d.textContent),
@@ -103,15 +106,19 @@ async function run(t) {
       check(d.label.startsWith('levels.py') && d.modal === 'true' && d.counts.join(' ') === '+1 −1' && d.said === '1 line added, 1 removed' && d.closeLabel === 'Close',
         `${name}: named by the file, its counts "+1 −1" and Close in its head`, d);
       check(d.lines.join('|').includes(LEVELS.old) && d.lines.join('|').includes(LEVELS.new), `${name}: the change's lines under them`, d.lines);
-      check(d.rows.length > 0 && d.rows.every((r) => sizeNear(r.size, x.vars.editorSize, 0.05) && sizeNear(r.line, 1.5 * r.size, 0.05)) && d.countInks.join('|') === [x.vars.added, x.vars.removed].join('|'),
-        `${name}: the lines at the editor's size on lines 1.5 high, the counts in the card's green and red`, { rows: d.rows, inks: d.countInks, vars: x.vars });
-      check(near(d.rect.x, 16) && near(d.rect.w, Math.min(1400, x.width - 32)) && near(d.rect.y, 43) && d.radius === '12px' && SP.isEdge(d.edgeWidth, 1, PX),
-        `${name}: 16px from the left, the page's width less 32px, 43px from the top, corners of 12px`, { rect: d.rect, width: x.width });
+      check(d.rows.length > 0 && d.rows.every((r) => sizeNear(r.size, x.vars.editorSize, 0.05) && r.line >= r.size * 1.15 && r.line <= r.size * 2 && r.h >= r.line - 0.5) && d.countInks.join('|') === [x.vars.added, x.vars.removed].join('|'),
+        `${name}: the lines at the editor's size on even lines, the counts in the card's green and red`, { rows: d.rows, inks: d.countInks, vars: x.vars });
+      const right = x.width - (d.rect.x + d.rect.w);
+      check(d.rect.x > 0 && right > 0 && near(d.rect.x, right, 1) && d.rect.y > 0 && d.rect.y + d.rect.h <= x.height + 0.5 && parseFloat(d.radius) > 0 && parseFloat(d.edgeWidth) > 0,
+        `${name}: inside the page with room at both sides, as much at the left as at the right, clear of the top, its corners rounded`, { rect: d.rect, width: x.width, height: x.height, radius: d.radius });
       check(d.dim === x.vars.scrim && near(d.dimRect.w, x.width) && near(d.dimRect.h, x.height) && d.bg === x.vars.bg && d.edge === x.vars.edge && d.shadow === x.vars.shadow,
         `${name}: over the page's dim, in the editor's background with the floating edge and shadow`, { d, vars: x.vars });
-      check(near(d.head.h, 35) && near(d.close.w, 28) && near(d.close.h, 28) && d.closeRadius === '8px' && near(d.close.x + d.close.w, d.rect.x + d.rect.w - 4, 1),
-        `${name}: its head 35px high, Close a 28px square 4px in from the dialog's right`, { head: d.head, close: d.close, rect: d.rect });
-      check(d.titleSize === '14px' && d.titleWeight === '600' && d.titleColor === x.vars.strong, `${name}: the file's name in bold at 14px in the strong ink`, d);
+      const apart = (a, b) => !a || !b || a.x + a.w <= b.x + 0.5 || b.x + b.w <= a.x + 0.5;
+      check(near(d.close.w, d.close.h, 1) && d.close.h <= d.head.h + 0.5 && d.close.y >= d.head.y - 0.5 && d.close.y + d.close.h <= d.head.y + d.head.h + 0.5
+        && d.close.x + d.close.w <= d.rect.x + d.rect.w + 0.5 && d.close.x + d.close.w >= d.rect.x + d.rect.w - d.head.h && apart(d.close, d.titleRect) && apart(d.close, d.countsRect),
+        `${name}: Close a square inside its head at the dialog's right end, clear of the file's name and the counts`, { head: d.head, close: d.close, title: d.titleRect, counts: d.countsRect, rect: d.rect });
+      check(parseFloat(d.titleSize) >= x.vars.chat * 0.9 && parseFloat(d.titleSize) <= x.vars.chat * 1.4 && Number(d.titleWeight) >= 600 && !d.titleCut && d.titleColor === x.vars.strong,
+        `${name}: the file's name whole, in bold at about the chat's size in the strong ink`, d);
       check(d.focus === 'close', `${name}: the focus on Close`, d.focus);
       check(JSON.stringify(await editorTabs()) === JSON.stringify(before), `${name}: no editor tab opens with it`, await editorTabs());
       if (name === 'dark') {

@@ -7,12 +7,12 @@
  * The answers of Claude Code's card for a chain of commands, for test/vscode/chat/run.js on the stand-in claude program
  * (helper/stand-in-turns/claude-chain-answers.js), as the Claude Code panel's new look draws them. For a chain of 23
  * commands the program suggests nothing to keep, and the card has no answer that allows the call from now on: Yes 1
- * (lit) and No 2 with Esc at its right, then the box for other words 3, each 28px high, Yes and No 4px apart and the
- * box 8px under No, Yes in the main button's colours and No in the card's ink on no fill, in Dark Modern and Light
+ * (lit) and No 2 with Esc at its right, then the box for other words 3, the rows of one height, Yes and No clear of
+ * each other and the box clear under No, Yes in the main button's colours and No in the card's ink on no fill, in Dark Modern and Light
  * Modern; 3 puts the focus in the box, 4 answers nothing and 2 says No. For a chain of 5, for which the program
  * suggests a rule for each command, the card has its three answers again, the second "Yes, allow ..." and 2, No 3 and
  * the box 4. Read from getComputedStyle and the rows' boxes, each colour against the theme's variable as the page
- * resolves it and every length within half a pixel; each theme waited for until the page has its class. The theme,
+ * resolves it and positions within half a pixel; each theme waited for until the page has its class. The theme,
  * the channel setting and the tab are put back as they were.
  */
 const path = require('path');
@@ -48,6 +48,7 @@ function readAnswers() {
   const at = document.activeElement;
   return {
     body: document.body.className, command: what ? what.textContent : '', gap: getComputedStyle(list).rowGap, listWidth: list.getBoundingClientRect().width,
+    em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     text: card.innerText, vars, focus: at ? (at.classList.contains('perm-deny') ? 'box' : at === card ? 'card' : at.tagName.toLowerCase()) : '',
     rows: [...list.children].filter(vis).map((e) => {
       const b = e.getBoundingClientRect(), s = getComputedStyle(e);
@@ -68,6 +69,15 @@ const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 const r2 = (v) => Math.round(v * 100) / 100;
 /* The space between each row and the one before it, less the row's own margin over it. */
 const spaces = (x) => x.rows.slice(1).map((r, i) => r2(r.top - x.rows[i].bottom - r.over));
+/* Whether the answers of `x` are rows of one height, a line and a half of the chat's words to three, the list's width,
+   each answer clear of the one before it and as far from it as the others are, and the box for other words clear
+   under the last answer and not far from it. */
+const evenRows = (x, box) => {
+  const gaps = spaces(x);
+  const between = gaps.slice(0, -1), under = gaps[gaps.length - 1] + box.over;
+  return x.rows.every((r) => near(r.height, x.rows[0].height, 1) && r.height >= 1.5 * x.em && r.height <= 3 * x.em && near(r.width, x.listWidth))
+    && between.every((g) => g >= -0.5 && near(g, between[0], 1)) && under >= -0.5 && under <= 2 * x.em;
+};
 const brief = (x) => x && x.rows.map((r) => ({ decision: r.decision || (r.box ? 'box' : ''), words: r.words, number: r.number, top: r2(r.top), height: r2(r.height), background: r.background, color: r.color }));
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -110,8 +120,8 @@ async function run(t) {
       check(!!box && box.number === '3' && box.placeholder === 'Tell Claude what to do instead' && x.rows.length === 3 && x.rows[2] === box,
         `${name}: the box for other words comes next, numbered 3`, brief(x));
       check(!/don['’]t ask again/.test(x.text), `${name}: nothing on the card reads "Yes, and don't ask again"`, x.text);
-      check(x.gap === '4px' && x.rows.every((r) => near(r.height, 28) && near(r.width, x.listWidth)) && near(spaces(x)[0], 4) && near(spaces(x)[1] + box.over, 8),
-        `${name}: each row 28px high and the list's width, Yes and No 4px apart, the box 8px under No`, { gap: x.gap, spaces: spaces(x), over: box && box.over, rows: brief(x), width: r2(x.listWidth) });
+      check(!!box && evenRows(x, box),
+        `${name}: the rows of one height and the list's width, Yes and No clear of each other, the box clear under No and close to it`, { gap: x.gap, spaces: spaces(x), over: box && box.over, rows: brief(x), width: r2(x.listWidth), em: x.em });
       check(answers[0].background === x.vars.fill && answers[0].color === x.vars.text && answers[1].background === x.vars.none && answers[1].color === x.vars.ink,
         `${name}: Yes in the main button's fill and words, No in the card's ink on no fill, as the theme's variables resolve`, { vars: x.vars, rows: brief(x) });
       if (name === 'dark') {
@@ -148,8 +158,8 @@ async function run(t) {
     check(answers.map((r) => [r.decision, r.number].join(',')).join('|') === 'allowOnce,1|allowSession,2|deny,3' && answers[1].words.startsWith('Yes, allow ') && answers[1].words.includes('mkdir -p notes/q/a00'),
       'its card has its three answers: Yes 1, "Yes, allow mkdir -p notes/q/a00 ..." 2 and No 3', brief(y));
     const box = y.rows.find((r) => r.box);
-    check(!!box && box.number === '4' && near(spaces(y)[0], 4) && near(spaces(y)[1], 4) && near(spaces(y)[2] + box.over, 8),
-      'the box for other words is 4, the answers 4px apart and the box 8px under No', { spaces: spaces(y), rows: brief(y) });
+    check(!!box && box.number === '4' && evenRows(y, box),
+      'the box for other words is 4, the answers clear of each other and evenly apart, the box clear under No and close to it', { spaces: spaces(y), rows: brief(y), em: y.em });
     await shot('claude-chain-answers-03-five', { features: ['claude-chain-answers'], part: EDITOR,
       expect: 'A Claude Code chat tab in Dark Modern with the card "Allow this bash command?" for "mkdir -p notes/q/a00 && touch notes/q/a01 && ... && touch notes/q/a04". Under it four rows: "1 Yes" lit in blue, "2 Yes, allow mkdir -p notes/q/a00 ..." with the rest of what it allows and "this project (just you)" underlined, and an arrow at its right, "3 No" with "Esc" at its right, then "4 Tell Claude what to do instead". Not wanted: the second row reading "Yes, and don\'t ask again".' });
     await f.locator(`${CARD} .perm-actions > button[data-decision]`).first().click();

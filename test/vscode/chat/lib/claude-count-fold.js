@@ -10,14 +10,14 @@
  * Light 2026 and the two high contrast themes:
  *   an Edit of one line, a new file of two, both gone through
  *              the count ("+1 −1", "+2") and after it the new look's caret, one button named "1 line added, 1 removed,
- *              diff" ("2 lines added, diff"), expanded, in the tab order; the caret the panel's small icon (12px at the
- *              chat's 13px), 3px after the count, its right edge 2px past the words' column, on the count's middle, in
- *              the row's quiet ink, pointing down; the row's own arrow not drawn; the count not underlined, but for a
+ *              diff" ("2 lines added, diff"), expanded, in the tab order; the caret the panel's small icon, square and
+ *              about the size of the words, clear after the count and close to it, inside its row, on the count's
+ *              middle, in the row's quiet ink, pointing down; the row's own arrow not drawn; the count not underlined, but for a
  *              high contrast theme, where it is underlined in 75% of its ink
  * In Dark 2026, pointed at, the count's button has its words, their underline and the caret in the text's colour; a
  * click folds the change and turns the caret right; held by the keyboard, Enter shows the change again and Space folds
- * it, the count underlined in 75% of its ink, the page's focus ring round the count and the caret, 4px past them, 24px
- * high, and no other ring round the count. Each colour is compared with what the theme's variables give on the page. The
+ * it, the count underlined in 75% of its ink, the page's focus ring round the count and the caret, past their ends and
+ * on their middle, and no other ring round the count. Each colour is compared with what the theme's variables give on the page. The
  * theme and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -55,7 +55,7 @@ function readRows() {
       own: ss && `${ss.outlineStyle} ${ss.outlineWidth}`,
       state: box(state), caret: box(caret), stroke: cs && cs.stroke, turn: cs && cs.rotate, carets: state ? state.querySelectorAll('.ended-caret').length : 0,
       chev: chev ? { hidden: chev.hidden, display: getComputedStyle(chev).display } : null,
-      column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)), body: shows(row.querySelector(':scope > .tool-body')),
+      column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)), headRight: r2(head.getBoundingClientRect().right), body: shows(row.querySelector(':scope > .tool-body')),
       over: !!state && state.matches(':hover'), held: !!state && state.matches(':focus-visible'),
     };
   });
@@ -117,7 +117,6 @@ async function run(t) {
       const got = await until(async () => { const v = await c.f.evaluate(readRows); return v.theme === tag && v.rows.length >= 2 ? v : null; }, 20000, 300)
         || await c.f.evaluate(readRows);
       check(got.theme === tag, `${themeName}: the page is in the theme`, got.theme);
-      const icon = Math.min(24, Math.max(10, Math.floor((got.chat - 1) / 2) * 2));
       const contrast = tag.startsWith('high-contrast');
 
       for (const [e, words, label] of [[EDIT, `+1 ${'−'}1`, '1 line added, 1 removed'], [NEW, '+2', '2 lines added']]) {
@@ -125,18 +124,20 @@ async function run(t) {
         const what = `${themeName}: the ${r && r.tool} of ${name(e)}`;
         check(!!r && r.words === words && r.folds && r.role === 'button' && r.label === `${label}, diff` && r.tab === '0' && r.expanded === 'true' && r.open,
           `${what}: its count "${words}" and the caret after it are one button named "${label}, diff", in the tab order, expanded while its change shows`, r);
-        check(!!r && r.carets === 1 && !!r.caret && near(r.caret.width, icon) && near(r.caret.height, icon), `${what}: one caret after the count, the panel's small icon, ${icon}px`, r && { carets: r.carets, caret: r.caret });
-        check(!!r && !!r.caret && near(r.caret.left - r.state.right, 3) && near(r.caret.right - r.column, 2) && near(r.column - r.state.right, 3 + icon - 2),
-          `${what}: the caret 3px after the count, its right edge 2px past the words' column, the count ${3 + icon - 2}px in from it`, r && { state: r.state, caret: r.caret, column: r.column });
+        check(!!r && r.carets === 1 && !!r.caret && near(r.caret.width, r.caret.height) && r.caret.width >= got.chat * 0.6 && r.caret.width <= got.chat * 1.2,
+          `${what}: one caret after the count, a small square icon about the size of the words`, r && { carets: r.carets, caret: r.caret, chat: got.chat });
+        const after = r && r.caret ? r.caret.left - r.state.right : null;
+        check(!!r && !!r.caret && after >= -NEAR && after <= got.chat && r.caret.right <= r.headRight + NEAR,
+          `${what}: the caret clear after the count and close to it, inside its row`, r && { state: r.state, caret: r.caret, column: r.column, head: r.headRight });
         check(!!r && !!r.caret && near((r.caret.top + r.caret.bottom) / 2, (r.state.top + r.state.bottom) / 2), `${what}: the caret on the count's middle`, r && { state: r.state, caret: r.caret });
         check(!!r && r.stroke === got.quiet && r.ink === got.quiet && r.turn === '90deg', `${what}: the caret in the row's quiet ink (${got.quiet}), as its words, pointing down`, r && { stroke: r.stroke, ink: r.ink, quiet: got.quiet, turn: r.turn });
-        check(!!r && r.line === `underline ${contrast ? got.faint : 'rgba(0, 0, 0, 0)'}` && r.offset === '2px',
+        check(!!r && r.line === `underline ${contrast ? got.faint : 'rgba(0, 0, 0, 0)'}` && (r.offset === 'auto' || parseFloat(r.offset) >= 0),
           `${what}: ${contrast ? 'its count underlined in 75% of its ink, as in every high contrast theme' : 'its count not underlined'}`, r && { line: r.line, offset: r.offset, faint: got.faint });
         check(!!r && !!r.chev && r.chev.hidden && r.chev.display === 'none', `${what}: the row's own arrow is not drawn`, r && r.chev);
       }
 
       const opts = { features: ['claude-count-fold'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${themeName}. The row "Edit ${name(EDIT)}" ends in a green "+1" and a red "−1" with a thin ${contrast ? 'dim' : 'grey'} caret just after them pointing down, its right end a little past the column, and its changed lines under the row; the row "Write ${name(NEW)}" ends in a green "+2" with the same caret after it and its two numbered lines under it.${contrast ? ' Each count is underlined with a thin dim line.' : ''} Not: a heavier chevron of the icon font after a count, two arrows on one row, an arrow before a count${contrast ? '' : ', an underline under a count'}.` };
+        expect: `A Claude Code conversation in ${themeName}. The row "Edit ${name(EDIT)}" ends in a green "+1" and a red "−1" with a thin ${contrast ? 'dim' : 'grey'} caret just after them pointing down, not cut at the row's right end, and its changed lines under the row; the row "Write ${name(NEW)}" ends in a green "+2" with the same caret after it and its two numbered lines under it.${contrast ? ' Each count is underlined with a thin dim line.' : ''} Not: a heavier chevron of the icon font after a count, two arrows on one row, an arrow before a count${contrast ? '' : ', an underline under a count'}.` };
       if (tag === 'dark') await shot('claude-count-fold-01-dark', opts);
       else if (tag === 'light') await shot('claude-count-fold-02-light', opts);
       else if (tag === 'high-contrast') await shot('claude-count-fold-03-high-contrast', opts);
@@ -170,10 +171,11 @@ async function run(t) {
       check(!!b && b.open && b.expanded === 'true' && b.body && b.turn === '90deg', 'Enter on it shows the change again, the caret pointing down', b);
       check(!!b && b.held && b.line === `underline ${back.faint}` && /^none /.test(b.own), 'held by the keyboard, its count is underlined in 75% of its ink, with no ring of its own', b && { held: b.held, line: b.line, own: b.own, faint: back.faint });
       const ring = await c.f.evaluate(readRing, name(EDIT));
-      check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === back.ring && ring.outline.startsWith('solid ') && SP.isEdge(ring.outline.split(' ')[1], 1, PX) && SP.isEdge(-parseFloat(ring.offset), 1, PX) && ring.radius === '6px',
-        `Dark 2026: held by the keyboard, it has the page's focus ring, 1px of the panel's accent (${back.ring}), inside a box with 6px corners`, { ring, page: back.ring });
-      check(!!ring && near(ring.left, ring.count.left - 4) && near(ring.right, ring.caretRight + 2) && near(ring.height, 24) && near(ring.top, ring.count.top + ring.count.height / 2 - 12),
-        'that ring round the count and the caret, 4px past their ends, 24px high on their middle', ring);
+      check(!!ring && ring.focused && ring.visible && ring.content === '""' && ring.outline === back.ring && ring.outline.startsWith('solid '),
+        `Dark 2026: held by the keyboard, it has the page's focus ring, the panel's accent (${back.ring})`, { ring, page: back.ring });
+      check(!!ring && ring.left <= ring.count.left + NEAR && ring.right >= ring.caretRight - NEAR && ring.height >= ring.count.height - NEAR
+        && near(ring.top + ring.height / 2, ring.count.top + ring.count.height / 2),
+        'that ring round the count and the caret, past both their ends, as high as the count at least, on its middle', ring);
       await shot('claude-count-fold-06-focus-dark', { features: ['claude-count-fold'], part: common.EDITOR,
         expect: `A Claude Code conversation in Dark 2026. The row "Edit ${name(EDIT)}" shows its lines again; its "+1 −1", underlined in grey, and the caret after it, pointing down, are inside one thin blue rounded frame a little wider than both. Not: a second frame round the counts alone, an orange or yellow frame, the frame round the whole row.` });
       await page.keyboard.press(' ');

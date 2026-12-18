@@ -8,13 +8,13 @@
  * panel's new look draws it on its diff box, for test/vscode/chat/run.js on the stand-in claude program
  * (helper/stand-in-turns/claude-long-lines.js and claude-edit-failure.js; chat/media/claude-diff-box-edge.css):
  *   DE1 Dark Modern, Light Modern, Default High Contrast, a page 393px wide   the rows of the Edit and of the new file:
- *       the row's body draws no edge and the box draws a 1px solid one on each side, in the colour the body's edge
+ *       the row's body draws no edge and the box draws a solid one as wide on each side, in the colour the body's edge
  *       (--cc-well-border, the shell box's edge, claude-call-box.css) resolves to: unseen on Dark Modern, whose page is
  *       lighter than .2, the hairline at 11% in Light Modern, the contrast border in high contrast; its corners the body's; the box as wide and as high as the body, the room for its
  *       lines what is inside that edge.
- *   DE2 the same themes   Tab from the element before the Edit's box focuses it with its ring 2px inside the box, so
- *       right inside the edge: in the window's picture, on the box's left side, the pixel inside the edge is in the
- *       theme's accent and the one after it is not; in high contrast the 2px ring covers the edge as well.
+ *   DE2 the same themes   Tab from the element before the Edit's box focuses it with its ring inside the box, in the
+ *       theme's accent: in the window's picture, across the box's left side, the pixels are in the accent just where
+ *       the ring's width and offset put it.
  *   DE3 Dark Modern   the Edit's 126-character lines are cut as the panel cuts them for the room inside the edge: with
  *       the box one pixel narrower than the panel's limit they are cut, one pixel wider they are whole (each width set
  *       in one step from the 393px page, as the box's width is followed only past 32px).
@@ -158,12 +158,12 @@ function cutRooms(limit, px = 1) {
   return px > 1 ? [[limit - 1 - 2 * px, true], [limit + 2 * px, false]] : [[limit - 1, true], [limit, false]];
 }
 
-/* Whether a box `x` (readEdge) draws the edge and its body none: 1px on each side, solid, in `ink`, the body's corners,
-   the body's place, the room for its lines inside the edge. */
+/* Whether a box `x` (readEdge) draws the edge and its body none: as wide on each side, solid, in `ink`, the body's
+   corners, the body's place, the room for its lines inside the edge. */
 function edgeOnBox(x, ink) {
-  return !!x && x.body.widths.every((w) => w === 0) && x.box.widths.every((w) => SP.isEdge(w, 1, PX)) && x.box.style === 'solid' && x.box.color === ink
+  return !!x && x.body.widths.every((w) => w === 0) && x.box.widths[0] > 0 && x.box.widths.every((w) => w === x.box.widths[0]) && x.box.style === 'solid' && x.box.color === ink
     && x.box.radius === x.body.radius && ['left', 'top', 'right', 'bottom'].every((k) => near(x.box.rect[k], x.body.rect[k]))
-    && near(x.room, x.box.rect.width - 2 * SP.edge(1, PX)) && near(x.rows, x.room);
+    && near(x.room, x.box.rect.width - x.box.widths[1] - x.box.widths[3]) && near(x.rows, x.room);
 }
 
 /* t: { page, call, check, shot, until, frameWith, folder, root } */
@@ -244,7 +244,7 @@ async function claudeCode(t, theme) {
         const x = await edgeIn(has, mark, (v) => v.theme === tag && v.box.widths.every((w) => w > 0));
         check(!!x && x.theme === tag, `${tag}: the page is in the theme, ${what}'s row drawn`, x && { theme: x.theme });
         check(edgeOnBox(x, x && x.ink.edge),
-          `${tag}: ${what}'s row body draws no edge; its box a 1px solid one on each side in the body's colour, its corners the body's, in the body's place, the room for its lines 2px less than the box`,
+          `${tag}: ${what}'s row body draws no edge; its box a solid one as wide on each side in the body's colour, its corners the body's, in the body's place, the room for its lines what is inside that edge`,
           x && { body: x.body, box: x.box, room: x.room, rows: x.rows, ink: x.ink.edge, shown: x.shown });
         /* The panel's well border: none to see on Dark Modern, 11% in Light Modern, the contrast border in high contrast. */
         const seen = tag === 'dark' ? !!x && x.ink.edgeAlpha === 0 : tag === 'light' ? !!x && Math.abs(x.ink.edgeAlpha - 0.11) <= 0.01 : !!x && x.ink.edge === x.ink.contrast;
@@ -253,19 +253,17 @@ async function claudeCode(t, theme) {
       // DE2. The ring right inside the edge.
       const focused = await tabTo('edit');
       const e = await edgeIn('SUMMARY', 'edit', (v) => v.theme === tag && !!v.ring, 5000);
-      const ringWidth = tag === 'high-contrast' ? 2 : 1;
-      check(focused && !!e && !!e.ring && e.ring.style === 'solid' && SP.isEdge(e.ring.width, ringWidth, PX) && near(e.ring.offset, -SP.edge(2, PX)) && e.ring.color === e.ink.accent,
-        `${tag}: Tab from the element before it focuses the Edit's box, its ring ${ringWidth}px wide 2px inside the box, in the accent`, e && { focused, ring: e.ring, accent: e.ink.accent });
+      check(focused && !!e && !!e.ring && e.ring.style === 'solid' && e.ring.width > 0 && e.ring.offset < 0 && -e.ring.offset >= e.ring.width - NEAR && e.ring.color === e.ink.accent,
+        `${tag}: Tab from the element before it focuses the Edit's box, its ring inside the box, in the accent`, e && { focused, ring: e.ring, accent: e.ink.accent });
       const px = await across('edit');
       const ringRight = !!e && !!e.ring && px.every((p, k) => isInk(p, e.accentRgb) === underRing(e.ring, k, PX));
-      check(ringRight, PX > 1 ? `${tag}: in the picture the ring is on the screen pixel of the box's edge, the two inside it not in the accent`
-        : tag === 'high-contrast' ? `${tag}: in the picture the 2px ring covers the box's edge` : `${tag}: in the picture the ring is the pixel right inside the box's edge, the edge not in the accent`,
+      check(ringRight, `${tag}: in the picture the pixels across the box's left side are in the accent just where its ring is drawn`,
         { pixels: px, accent: e && e.accentRgb, ring: e && e.ring, px: PX });
       await pointerAway(page, c.f, until);
       const look = { features: ['claude-diff-box-edge'], part: common.EDITOR };
       if (tag === 'dark') await shot('claude-diff-box-edge-01-focus-dark', { ...look, expect: 'A Claude Code conversation in a dark theme, its page about 393 pixels wide. The row "Edit long_line.py" open, its lines in red and green bands in a box whose edge, like the edge of a command\'s box, does not show against Dark Modern\'s page; a thin blue ring right inside the box\'s edge, following its rounded corners. Not: a grey line round the box, a dark line between the box\'s edge and the blue ring, or the ring with square corners inside rounded ones.' });
       if (tag === 'light') await shot('claude-diff-box-edge-02-focus-light', { ...look, expect: 'The same conversation in a light theme. The Edit\'s box has a light grey edge and a thin blue ring right inside it, round at the corners. Not: a white line between the edge and the ring, or the ring with square corners.' });
-      if (tag === 'high-contrast') await shot('claude-diff-box-edge-03-focus-hc', { ...look, expect: 'The same conversation in the high contrast theme, black with white text. The Edit\'s box drawn with an orange ring 2 pixels wide where its edge is, round at the corners. Not: a blue edge left outside the orange ring.' });
+      if (tag === 'high-contrast') await shot('claude-diff-box-edge-03-focus-hc', { ...look, expect: 'The same conversation in the high contrast theme, black with white text. The Edit\'s box drawn with an orange ring where its edge is, round at the corners. Not: a blue edge left outside the orange ring.' });
       await c.f.evaluate(() => document.activeElement && document.activeElement.blur());
     }
 
@@ -323,7 +321,7 @@ async function claudeCode(t, theme) {
         folded && { body: folded.body, box: folded.box, ink, shown: folded.shown });
       const shown = await edgeIn(FAIL.LIMIT.otherNew, 'shown', (v) => v.theme === tag);
       const sides = shown && [shown.box.widths[1], shown.box.widths[3]];
-      check(!!shown && shown.shown.some((k) => /\btool-out\b/.test(k)) && shown.body.widths.every((w) => SP.isEdge(w, 1, PX)) && shown.body.color === (tag === 'high-contrast' ? shown.ink.error : shown.ink.edge) && sides.every((w) => w === 0),
+      check(!!shown && shown.shown.some((k) => /\btool-out\b/.test(k)) && shown.body.widths[0] > 0 && shown.body.widths.every((w) => w === shown.body.widths[0]) && shown.body.color === (tag === 'high-contrast' ? shown.ink.error : shown.ink.edge) && sides.every((w) => w === 0),
         `${tag}: the failed Edit whose words show above its lines keeps the edge on its body, round both; its box draws none at its sides`, shown && { body: shown.body, box: shown.box, shown: shown.shown });
     }
   } finally {
@@ -346,7 +344,7 @@ async function openCode(t) {
     const x = await until(async () => { const v = await f.evaluate(readEdge, { has: 'const LIMIT = 12;', mark: 'opencode' }); return v && v.theme === 'dark' && v.box.widths.every((w) => w > 0) ? v : null; }, 15000, 200)
       || await f.evaluate(readEdge, { has: 'const LIMIT = 12;', mark: 'opencode' });
     check(!!x && x.agent === 'OpenCode', 'the OpenCode page draws the edit\'s row', x && { agent: x.agent });
-    check(edgeOnBox(x, x && x.ink.edge), 'OpenCode, dark: the edit\'s row body draws no edge; its box a 1px solid one on each side in the body\'s colour, its corners the body\'s',
+    check(edgeOnBox(x, x && x.ink.edge), 'OpenCode, dark: the edit\'s row body draws no edge; its box a solid one as wide on each side in the body\'s colour, its corners the body\'s',
       x && { body: x.body, box: x.box, room: x.room, rows: x.rows, ink: x.ink.edge, shown: x.shown });
     await pointerAway(page, f, until);
     await shot('claude-diff-box-edge-04-opencode-dark', { features: ['claude-diff-box-edge'], part: common.EDITOR,

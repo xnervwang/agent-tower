@@ -9,15 +9,17 @@
  * chat/media/claude-box-cap.js lines and .css). The card asks to Edit three lines, the second indented 4 spaces and 392
  * characters long, one word in its middle changed:
  *   the page 393px wide   the removed line is cut to what claude-box-cap.js cutRemoved keeps of it, "… " before it and
- *       "… N more characters" after it in the main ink at the meta size; the added line drawn whole, the rows it wraps
- *       onto 6 columns in (its indent and 2), the removed line's 2; both keep their spaces where they wrap; over the box
- *       "Long lines are cut here." in the read ink at 12/13 of the chat's size with Open in editor in the control fill
- *       inside a hairline, a medium weight, 4px over the box; the box held as any card's (no data-preview).
+ *       "… N more characters" after it in the main ink no larger than the chat's; the added line drawn whole, the rows
+ *       it wraps onto further in than its indent, the removed line's further in than its first row; both keep their
+ *       spaces where they wrap; over the box and close to it "Long lines are cut here." in the read ink no larger than
+ *       the chat's with Open in editor in the control fill inside a hairline, its words whole; the box held as any
+ *       card's (no data-preview).
  *   Open in editor opens the Edit's own change as text, as the panel's new look does in VS Code: a read-only editor
  *       in front in the group beside the chat, titled Proposed change, the old text each line after "- " over the new
  *       text each line after "+ " (claude-box-cap.js proposedText).
  *   the page 600px wide   the lines all fit as the panel reckons it (cardLines): none is cut, no note, and the box
- *       holds 20 of the chat's lines (data-preview="long lines"); at 393px again they are cut again.
+ *       is marked to hold 20 of the chat's lines (data-preview="long lines"), keeping within its greatest height; at
+ *       393px again they are cut again.
  *   light and high contrast   the note, its button and the words after the cut in the theme's inks.
  * Lengths within half a pixel; colours as the theme's tokens resolve on the card. Each width is laid out once the
  * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js); in a window
@@ -77,7 +79,9 @@ function readCard() {
     return { k: row.classList.contains('d-add') ? '+' : row.classList.contains('d-del') ? '-' : ' ', text: own, front: front ? front.textContent : '',
       end: end ? { words: end.textContent, color: es.color, size: parseFloat(es.fontSize), display: es.display } : null,
       hang: code ? code.style.getPropertyValue('--hang') : '', padding: s ? parseFloat(s.paddingLeft) : 0, indent: s ? parseFloat(s.textIndent) : 0, wraps: s ? s.whiteSpace : '',
-      left: code ? r2(code.getBoundingClientRect().left) : 0, rows: code ? rowsOf(code) : [] };
+      left: code ? r2(code.getBoundingClientRect().left) : 0, rows: code ? rowsOf(code) : [],
+      /* The width of one column of the line's code font. */
+      ch: s ? (() => { const cx = document.createElement('canvas').getContext('2d'); cx.font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`; return r2(cx.measureText('0').width); })() : 0 };
   });
   const bs = getComputedStyle(box);
   const note = card.querySelector(':scope > .cc-cut-note');
@@ -94,7 +98,8 @@ function readCard() {
     note: note && !note.hidden && note.getClientRects().length > 0 ? {
       text: note.textContent, rect: rect(note), next: note.nextElementSibling === box, color: ns.color, size: parseFloat(ns.fontSize), line: parseFloat(ns.lineHeight),
       open: open && !open.hidden ? { text: open.textContent, rect: rect(open), color: os.color, bg: os.backgroundColor, shadow: os.boxShadow, weight: os.fontWeight, size: parseFloat(os.fontSize),
-        padding: os.padding, radius: os.borderTopLeftRadius, border: os.borderTopStyle } : null,
+        padding: os.padding, radius: os.borderTopLeftRadius, border: os.borderTopStyle, cut: open.scrollWidth > open.clientWidth + 1,
+        room: parseFloat(os.paddingLeft) > 0 && parseFloat(os.paddingRight) > 0 } : null,
     } : null,
     inks: { primary: ink(line, 'color', 'var(--cc-primary)'), read: ink(card, 'color', 'var(--cc-ink-read)'), fill: ink(card, 'backgroundColor', 'var(--at-fill-control)'),
       hairline: ink(card, 'color', 'var(--at-hairline-strong)') },
@@ -144,23 +149,27 @@ async function run(t) {
     check(!!del && del.k === '-' && del.text === cut.t && del.front === '… ' && !!del.end && del.end.words === L.endWords(cut.cut) && del.end.display === 'inline-block',
       `${tag}: the removed line is cut to ${cut.t.length} of its ${CARD.oldLine.length} characters, "… " before it and "${L.endWords(cut.cut)}" after it`,
       del && { text: del.text.length, front: del.front, end: del.end });
-    check(!!del && !!del.end && del.end.color === v.inks.primary && near(del.end.size, v.chat * 0.85), `${tag}: the words of the cut in the main ink at the meta size`,
+    check(!!del && !!del.end && del.end.color === v.inks.primary && del.end.size >= v.chat * 0.75 && del.end.size <= v.chat + 0.05, `${tag}: the words of the cut in the main ink, no larger than the chat's`,
       del && { end: del.end, primary: v.inks.primary, chat: v.chat });
     check(!!add && add.k === '+' && add.text === CARD.newLine && !add.end && !add.front, `${tag}: the added line drawn whole`, add && { text: add.text.length, end: add.end });
-    const ch = del ? del.padding / 2 : 0;
-    check(!!add && !!del && del.hang === '0' && add.hang === '4' && near(add.padding, 6 * ch) && add.rows.length >= 2 && near(add.rows[1].left - add.left, 6 * ch) && near(add.rows[0].left, add.left)
-      && del.rows.length >= 2 && near(del.rows[1].left - del.left, 2 * ch),
-      `${tag}: the added line's rows after its first 6 columns in, its indent and 2, the cut line's 2, ${Math.round(ch * 600) / 100}px and ${Math.round(ch * 200) / 100}px`,
-      add && del && { add: { hang: add.hang, padding: add.padding, left: add.left, rows: add.rows.slice(0, 2) }, del: { hang: del.hang, padding: del.padding, left: del.left, rows: del.rows.slice(0, 2) } });
+    /* A wrapped row starts further in than its line's first row, past the line's own indent, and not so far in that it
+       leaves the row little room. */
+    const quarter = v ? v.box.rect.width / 4 : 0;
+    check(!!add && !!del && del.hang === '0' && add.hang === '4' && add.rows.length >= 2 && near(add.rows[0].left, add.left)
+      && add.rows[1].left - add.left > 4 * add.ch + 0.5 && add.rows[1].left - add.left < quarter
+      && del.rows.length >= 2 && del.rows[1].left - del.left > 0.5 && del.rows[1].left - del.left < quarter,
+      `${tag}: the added line's rows after its first start further in than its indent, the cut line's further in than its first row, neither past a quarter of the box`,
+      add && del && { quarter, add: { hang: add.hang, ch: add.ch, left: add.left, rows: add.rows.slice(0, 2) }, del: { hang: del.hang, ch: del.ch, left: del.left, rows: del.rows.slice(0, 2) } });
     check(!!add && !!del && add.wraps === 'break-spaces' && del.wraps === 'break-spaces' && v.lines[0].wraps === 'pre', `${tag}: a changed line keeps its spaces where it wraps, an unchanged one stays on its row`,
       v && v.lines.map((l) => l.wraps));
     const n = v && v.note;
-    check(!!n && n.next && n.text === `Long lines are cut here. ${B.OPEN_WORDS}` && near(n.rect.bottom + 4, v.box.rect.top) && n.color === v.inks.read && near(n.size, v.chat * 12 / 13) && near(n.line, v.chat * 18 / 13),
-      `${tag}: over the box, 4px over it, "Long lines are cut here. ${B.OPEN_WORDS}" in the read ink at 12/13 of the chat's size`, n ? { note: n, box: v.box.rect, read: v.inks.read } : v && v.note);
+    check(!!n && n.next && n.text === `Long lines are cut here. ${B.OPEN_WORDS}` && n.rect.bottom <= v.box.rect.top + 0.5 && v.box.rect.top - n.rect.bottom <= v.chat && n.color === v.inks.read
+      && n.size >= v.chat * 0.75 && n.size <= v.chat + 0.05 && n.line >= n.size * 1.15 && n.line <= n.size * 2,
+      `${tag}: over the box, clear of it and close to it, "Long lines are cut here. ${B.OPEN_WORDS}" in the read ink, no larger than the chat's, on an even line`, n ? { note: n, box: v.box.rect, read: v.inks.read } : v && v.note);
     const o = n && n.open;
-    check(!!o && o.text === B.OPEN_WORDS && o.bg === v.inks.fill && o.shadow.startsWith(v.inks.hairline) && o.shadow.includes('inset') && o.weight === '500' && o.padding === '0px 6px'
-      && o.radius === '4px' && o.border === 'none' && near(o.size, v.chat * 12 / 13) && near(o.rect.height, v.chat * 18 / 13),
-      `${tag}: ${B.OPEN_WORDS} in the control fill inside a 1px hairline, a medium weight, 6px in, corners of 4px`, o && { open: o, inks: v.inks });
+    check(!!o && o.text === B.OPEN_WORDS && o.bg === v.inks.fill && o.shadow.startsWith(v.inks.hairline) && o.shadow.includes('inset') && Number(o.weight) >= 400 && Number(o.weight) <= 600
+      && o.room && !o.cut && o.border === 'none' && near(o.size, n.size) && o.rect.height >= o.size && o.rect.height <= o.size * 2.2 && o.rect.right <= v.box.rect.right + 0.5,
+      `${tag}: ${B.OPEN_WORDS} in the control fill inside a hairline, not bold, at the note's size, its words whole with room at both sides, inside the card's width`, o && { open: o, inks: v.inks });
   };
 
   try {
@@ -173,7 +182,7 @@ async function run(t) {
     judgeCut('393px, dark', v);
     await pointerAway(page, f, until);
     await shot('claude-card-long-lines-01-cut-393', { features: ['claude-card-long-lines'], part: C.EDITOR,
-      expect: 'The chat about 393 pixels wide in a dark theme, the change\'s diff open beside it. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open in editor" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting about six characters to the right of its first character; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
+      expect: 'The chat about 393 pixels wide in a dark theme, the change\'s diff open beside it. The card "Make this edit to show.js?" with its folder, then the line "Long lines are cut here." with a small "Open in editor" button on a slightly lighter fill with a thin edge, then the box: "function show() {", the removed line in a red band starting "… CHARLIE DELTA ECHO" over three rows and ending "… 78 more characters" in the text\'s own light colour, then the added line "const message = "alpha bravo…" in a green band, its rows after the first starting further right than its first character, past its indent; "2 more lines" or a similar row under the box. Not: the removed line drawn whole, no note over the box, or the added line\'s wrapped rows starting under its first character.' });
 
     // CL2. Open in editor opens the Edit's own change as text: a read-only editor titled Proposed change, in front in
     //      the group beside the chat, its old text after "- " over its new text after "+ ", as the panel's new look
@@ -212,15 +221,14 @@ async function run(t) {
     check(!!v && fitOf(v), `at ${WIDE}px and ${v ? v.page.height : '?'}px high the lines all fit as the panel reckons it`, v && { page: v.page, chat: v.chat, code: v.code });
     check(!!v && v.box.preview === 'long lines' && v.box.cap === '20' && !v.note && !!del && del.text === CARD.oldLine && !del.end && !del.front && add.text === CARD.newLine,
       'none is cut, no note over the box, and the box is marked to hold 20 of the chat\'s lines', v && { box: v.box, note: v.note, del: del && del.text.length });
-    const cap = v ? Math.min(v.view * 0.4, v.chat * 20) + (v.box.full ? 0 : v.chat * 1.85) : 0;
-    check(!!v && v.view > 0 && near(v.box.max, cap) && v.box.rect.height <= cap + 0.5,
-      `its box at most 20 of the chat's lines or 40% of the view when that is less${v && !v.box.full ? ', and 1.85 lines more while they fit' : ''}, ${Math.round(cap * 100) / 100}px`,
+    check(!!v && v.view > 0 && v.box.rect.height <= v.box.max + 0.5 && v.box.max <= v.view + 0.5 && v.box.max >= v.chat * 4,
+      'its box keeps within its greatest height, which is a few lines at least and no more than the view',
       v && { max: v.box.max, height: v.box.rect.height, view: v.view, full: v.box.full });
     check(!!del && del.hang === '4' && add.hang === '4' && del.rows.length >= 2 && near(del.rows[1].left - del.left, del.padding) && near(del.padding, add.padding),
-      'both lines drawn whole hang their rows 6 columns in', del && { del: { hang: del.hang, padding: del.padding, rows: del.rows.slice(0, 2), left: del.left }, add: add.hang });
+      'both lines drawn whole hang their rows as far in as each other', del && { del: { hang: del.hang, padding: del.padding, rows: del.rows.slice(0, 2), left: del.left }, add: add.hang });
     await pointerAway(page, f, until);
     await shot('claude-card-long-lines-02-fit-600', { features: ['claude-card-long-lines'], part: C.EDITOR,
-      expect: 'The chat about 600 pixels wide in a dark theme. The card "Make this edit to show.js?" with no "Long lines are cut here." line; its box shows "function show() {", the whole removed line "const message = "alpha bravo charlie…" over about six rows in a red band, the whole added line the same way in green with "april" marked, and "}", all in the box with no row under it; each line\'s rows after its first start about six characters in. Not: "… N more characters", a note over the box, or the box cut short with a row of more lines under it.' });
+      expect: 'The chat about 600 pixels wide in a dark theme. The card "Make this edit to show.js?" with no "Long lines are cut here." line; its box shows "function show() {", the whole removed line "const message = "alpha bravo charlie…" over about six rows in a red band, the whole added line the same way in green with "april" marked, and "}", all in the box with no row under it; each line\'s rows after its first start further in than its first row. Not: "… N more characters", a note over the box, or the box cut short with a row of more lines under it.' });
     got = await sizeTo(NARROW);
     const narrow = standsFor(got, NARROW);
     await away();

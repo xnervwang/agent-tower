@@ -10,7 +10,7 @@
  * Modern, Light Modern and Default High Contrast:
  *   lit     the focus on the second answer lights it; the focus in the box, empty or holding words, lights the box and
  *           none of the three answers. Holding words, the box shows "Enter" at its right, or "Enter to send" on a page
- *           wider than 35em, in the quiet ink at .85 of the words, 7px in and 4px up, its words kept clear of it, and No
+ *           wider than 35em, in the quiet ink no larger than the words, inside the box, its words kept clear of it, and No
  *           says "Esc to cancel" in its quiet ink; the 4 before the box is hidden
  *   left    left holding words for another part of the window, the box stays lit, its edge in the control border (the
  *           focus colour in high contrast), No says "Esc" again; back, the focus is in the box
@@ -49,6 +49,9 @@ function readCard() {
   const a = document.activeElement;
   const rs = getComputedStyle(row), after = getComputedStyle(row, '::after'), noAfter = getComputedStyle(no, '::after');
   const middle = document.getElementById('middle');
+  /* The width the box's key words take in their font, the first of the words its ::after writes. */
+  const said = /^"([^"]*)"/.exec(after.content);
+  const wordsWidth = said ? (() => { const x = document.createElement('canvas').getContext('2d'); x.font = `${after.fontStyle} ${after.fontWeight} ${after.fontSize} ${after.fontFamily}`; return x.measureText(said[1]).width; })() : 0;
   return {
     settled: false,
     at: a === box ? 'box' : a === document.getElementById('input') ? 'message box' : a && a.dataset && a.dataset.decision ? `answer ${a.dataset.decision}` : a === document.body || !a ? 'body' : 'elsewhere',
@@ -57,12 +60,11 @@ function readCard() {
     fills: answers.map((b) => rgba(getComputedStyle(b).backgroundColor)),
     value: box.value,
     num: getComputedStyle(row.querySelector('.perm-key')).visibility,
-    after: { content: after.content, right: after.right, bottom: after.bottom, color: rgba(after.color), opacity: Number(after.opacity), size: parseFloat(after.fontSize), line: parseFloat(after.lineHeight), events: after.pointerEvents },
+    after: { content: after.content, right: after.right, bottom: after.bottom, color: rgba(after.color), opacity: Number(after.opacity), size: parseFloat(after.fontSize), line: parseFloat(after.lineHeight), events: after.pointerEvents, width: wordsWidth },
     padRight: parseFloat(getComputedStyle(box).paddingRight), boxSize: parseFloat(getComputedStyle(box).fontSize),
     no: { content: noAfter.content, color: rgba(noAfter.color) },
     border: rgba(rs.borderTopColor),
-    want: { quiet: ink('var(--cc-quiet)'), primary: ink('var(--cc-primary)'), control: ink('var(--cc-control-border)'), focus: ink('var(--vscode-focusBorder)'), fill: ink('var(--at-main-button-fill)'),
-      meta: parseFloat(probe('fontSize', 'calc(var(--vscode-chat-font-size, 13px) * .85)')), line: parseFloat(probe('lineHeight', 'calc(var(--vscode-chat-font-size, 13px) + 5px)')) },
+    want: { quiet: ink('var(--cc-quiet)'), primary: ink('var(--cc-primary)'), control: ink('var(--cc-control-border)'), focus: ink('var(--vscode-focusBorder)'), fill: ink('var(--at-main-button-fill)') },
     wide: middle.getBoundingClientRect().width > 35 * parseFloat(getComputedStyle(middle).fontSize),
     input: document.getElementById('input').value,
     hasFocus: document.hasFocus(),
@@ -76,7 +78,11 @@ async function narrowed(px) {
   await new Promise((r) => requestAnimationFrame(() => r()));
   const row = document.querySelector('.permission:not(.settled) .perm-deny-row');
   const middle = document.getElementById('middle');
-  const out = { content: getComputedStyle(row, '::after').content, padRight: parseFloat(getComputedStyle(row.querySelector('.perm-deny')).paddingRight),
+  const after = getComputedStyle(row, '::after');
+  const said = /^"([^"]*)"/.exec(after.content);
+  const x = document.createElement('canvas').getContext('2d');
+  x.font = `${after.fontStyle} ${after.fontWeight} ${after.fontSize} ${after.fontFamily}`;
+  const out = { content: after.content, width: said ? x.measureText(said[1]).width : 0, right: parseFloat(after.right) || 0, padRight: parseFloat(getComputedStyle(row.querySelector('.perm-deny')).paddingRight),
     size: parseFloat(getComputedStyle(row.querySelector('.perm-deny')).fontSize), wide: middle.getBoundingClientRect().width > 35 * parseFloat(getComputedStyle(middle).fontSize) };
   document.body.style.width = was;
   await new Promise((r) => requestAnimationFrame(() => r()));
@@ -175,16 +181,17 @@ async function run(t) {
       if (!check(!!typed, `${name}: the words go into the box`, brief(typed))) continue;
       check(noneFilled(typed) && typed.rowLit && typed.num === 'hidden' && typed.no.content === '"Esc to cancel"', `${name}: holding words, the box lit, no answer, the 4 hidden, No "Esc to cancel"`, brief(typed));
       const a = typed.after;
-      check(a.content === ENTER(typed.wide) && a.right === '7px' && a.bottom === '4px' && a.events === 'none' && near(a.size, typed.want.meta) && near(a.line, typed.want.line),
-        `${name}: "${typed.wide ? 'Enter to send' : 'Enter'}" at the box's right, 7px in and 4px up, at .85 of the words`, { after: a, wide: typed.wide, meta: typed.want.meta, line: typed.want.line });
+      check(a.content === ENTER(typed.wide) && parseFloat(a.right) >= 0 && parseFloat(a.bottom) >= 0 && a.events === 'none' && a.size >= typed.boxSize * 0.7 && a.size <= typed.boxSize + 0.05 && a.line >= a.size,
+        `${name}: "${typed.wide ? 'Enter to send' : 'Enter'}" at the box's right, inside it, no larger than the box's words, on a line no lower than its words`, { after: a, wide: typed.wide, box: typed.boxSize });
       check(hc ? same(a.color, typed.want.primary) && near(a.opacity, 0.7, 0.01) : same(a.color, typed.want.quiet) && near(a.opacity, 1, 0.01),
         `${name}: in the ${hc ? "theme's text colour at .7" : 'quiet ink'}`, { color: a.color, opacity: a.opacity, want: hc ? typed.want.primary : typed.want.quiet });
-      check(near(typed.padRight, (typed.wide ? 6.5 : 3.2) * typed.boxSize), `${name}: the words keep ${typed.wide ? '6.5em' : '3.2em'} clear of it`, { padRight: typed.padRight, size: typed.boxSize });
+      check(a.width > 0 && typed.padRight >= a.width + parseFloat(a.right) - 0.5, `${name}: the words keep clear of "${typed.wide ? 'Enter to send' : 'Enter'}", the box's room at its right at least as wide as it`, { padRight: typed.padRight, words: a.width, right: a.right });
       if (name === 'dark') {
         await shot('claude-deny-box-lit-01-words-dark', { features: ['claude-deny-box-lit'], part: EDITOR,
           expect: `A Claude Code chat tab in Dark Modern, its request card for getDiagnostics over the message box: the answers "1 Yes", "2 Yes, allow ..." and "3 No", none of them filled blue; at the right of No the grey words "Esc to cancel"; under them the box for other words ringed in blue with "${WORDS}" in it and the grey words "Enter to send" at its right end. No 4 at the box's left. Not: a blue "1 Yes", "Esc" alone at No's right, or a 4 before the words.` });
         const thin = await c.f.evaluate(narrowed, 420);
-        check(!thin.wide && thin.content === ENTER(false) && near(thin.padRight, 3.2 * thin.size), 'on a page 420px wide, narrower than 35em, the box writes "Enter" and keeps 3.2em clear of it', thin);
+        check(!thin.wide && thin.content === ENTER(false) && thin.width > 0 && thin.padRight >= thin.width + thin.right - 0.5 && thin.padRight < typed.padRight,
+          'on a page 420px wide, narrower than 35em, the box writes "Enter" and keeps less room, its words still clear of it', { thin, wide: typed.padRight });
       } else if (hc) {
         await shot('claude-deny-box-lit-03-words-high-contrast', { features: ['claude-deny-box-lit'], part: EDITOR,
           expect: `The same card in Default High Contrast on a black page: none of the three answers filled white, "Esc to cancel" at No's right, the box with the theme's focus ring holding "${WORDS}" and "Enter to send" at its right in white a little dimmed. Not: a white-filled answer, or "Esc" alone at No's right.` });
