@@ -10,7 +10,9 @@
  * and then in order, a Codex tab by its resource; a tab no conversation is found for stays. On no nothing moves.
  * Asked while the extensions Agent Tower replaces were installed, or with no tab to ask about then, it asks once more at
  * the first start after they have gone, and not after that. The command asks whether asked before or not, and says so
- * when the window has no tab to move or none it can tell the conversation of.
+ * when the window has no tab to move or none it can tell the conversation of, with an OK button so that VS Code shows the
+ * notice whole. A move is written down before the tabs close; one a reload cuts short while it waits for Claude Code's
+ * processes is finished at the next start, in the groups the tabs were in, and nothing is left written down.
  */
 const path = require('path');
 
@@ -84,6 +86,42 @@ module.exports = async ({ eq, root }) => {
     await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: () => '', chatTabs: () => [], open: async (id) => { opened.push(id); } });
     eq(opened.length + f.closed.length, 0, 'answered no, nothing is closed or opened');
     eq(f.store.get(m.ASKED), true, 'and it is not asked again');
+  }
+
+  /* A move a reload cuts short. */
+  {
+    const f = fake('Move to Agent Tower');
+    const opened = [];
+    let waited = 0;
+    const gone = new Error('the extension host went away');
+    const cut = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => true, titleOf: (id) => titles[id] || '',
+      chatTabs: () => [], open: async (id, col) => { opened.push(`${id}@${col}`); }, wait: async () => { if (++waited > 2) throw gone; } }).catch((e) => e);
+    eq([cut === gone, f.closed.join(', '), opened.length], [true, 'Build the page, Fix the tests, Codex thread', 0],
+      'the window reloading while the move waits for Claude Code\'s processes leaves the tabs closed and nothing open here');
+    eq(m.pendingOf(f.state).map((p) => `${p.session}@${p.viewColumn}`), ['S-BUILD@1', 'S-FIX@2', '01a2fa4e-0000-7000-8000-000000000001@2'],
+      'the move was written down before the tabs closed, each conversation with its group');
+    /* The next start: the tabs are gone, as VS Code does not restore a closed one. */
+    f.vscode.window.tabGroups.all = [{ viewColumn: 1, tabs: [{ label: 'notes.md', input: { uri: uri('file:///w/notes.md') } }] }];
+    const askedBefore = f.asked.length;
+    const next = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => [], alive: () => false, titleOf: () => '', chatTabs: () => [],
+      open: async (id, col) => { opened.push(`${id}@${col}`); }, wait: async () => {} });
+    eq([opened, m.pendingOf(f.state), f.store.get(m.PENDING), next.resumed, f.asked.length - askedBefore],
+      [['S-BUILD@1', 'S-FIX@2', '01a2fa4e-0000-7000-8000-000000000001@2'], [], undefined, 3, 0],
+      'the next start opens each of them here in its group, says nothing, and leaves nothing written down');
+    const after = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => [], alive: () => false, titleOf: () => '', chatTabs: () => [],
+      open: async (id) => { opened.push(id); }, wait: async () => {}, force: true });
+    eq([opened.length, after.resumed, f.asked.slice(askedBefore).map((a) => a.msg.endsWith(m.NONE))], [3, 0, [true]], 'and the start after that opens nothing again');
+  }
+  {
+    /* Cut short before the tabs closed: VS Code restored the Claude Code tab, which is closed first. */
+    const f = fake(undefined);
+    await f.state.update(m.PENDING, [{ session: 'S-FIX', viewColumn: 2, engine: 'claude', label: 'Fix the tests' }]);
+    const order = [];
+    f.vscode.window.tabGroups.close = async (tabs) => { order.push(...tabs.map((t) => `close ${t.label}`)); };
+    const r = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => procs, alive: () => false, titleOf: (id) => titles[id] || '', chatTabs: () => [],
+      open: async (id, col) => { order.push(`open ${id}@${col}`); }, wait: async () => {}, foundWaitMs: 0 });
+    eq([order.slice(0, 2), r.resumed, m.pendingOf(f.state)], [['close Fix the tests', 'open S-FIX@2'], 1, []],
+      'a conversation written down whose official tab is back is closed there first, then opened here in its group');
   }
 
   /* One conversation an official tab of this window holds, as the session list reaches it. */
@@ -205,6 +243,7 @@ module.exports = async ({ eq, root }) => {
     const r = await m.offer({ vscode: f.vscode, state: f.state, panelProcesses: () => [], alive: () => false, titleOf: () => '', chatTabs: () => [], open: async () => {}, force: true });
     eq([r.asked, r.none, f.asked.length, !!(f.asked[0] && f.asked[0].opts && f.asked[0].opts.modal)], [false, true, 1, false], 'the command says so in a notification');
     eq(f.asked[0].msg.endsWith(m.NONE), true, 'that there is nothing to move');
+    eq([f.asked[0].opts, ...f.asked[0].items].filter((x) => typeof x === 'string'), [m.OK], 'with an OK button, so that VS Code shows the whole sentence rather than one line cut short');
   }
   {
     const f = fake(undefined);
@@ -214,5 +253,6 @@ module.exports = async ({ eq, root }) => {
       force: true, wait: async () => { waits++; } });
     eq([r.asked, r.missed, waits], [false, ['Build the page'], 5], 'the command waits a few seconds for a Claude Code tab\'s process, not the start\'s 45');
     eq(f.asked.length === 1 && f.asked[0].msg.endsWith(m.missedText(['Build the page'])), true, 'and says which tab it could not tell the conversation of');
+    eq([f.asked[0].opts, ...f.asked[0].items].filter((x) => typeof x === 'string'), [m.OK], 'with an OK button, so that it is shown whole');
   }
 };
