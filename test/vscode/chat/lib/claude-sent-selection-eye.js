@@ -96,7 +96,7 @@ async function run(t) {
     await closeFile();
     await until(async () => ((await fileTabs()) === 0 ? true : null), 5000, 200);
     const card = c.f.locator('#log .msg.user', { hasText: word }).locator('.att-card.att-selection').first();
-    if (how === 'Enter') { await card.focus(); await c.f.keyboard.press('Enter'); } else await card.locator('.att-name').click({ timeout: 8000 }).catch(() => {});
+    if (how === 'Enter') { await card.focus(); await card.press('Enter'); } else await card.locator('.att-name').click({ timeout: 8000 }).catch(() => {});
     return !!await until(async () => ((await fileTabs()) > 0 ? true : null), 10000, 200);
   };
   try {
