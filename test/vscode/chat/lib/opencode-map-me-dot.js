@@ -102,6 +102,8 @@ async function run(t) {
       && Math.abs(task.dot - rows.me.dot) <= 1 && (task.nums == null || task.nums < task.go - 16),
       "the command's row under Work left running stands in the column of the conversation's row: its chevron ends where the conversation's does and its dot is on the same line down, its time just before its chevron",
       rows);
+    await shot('opencode-map-me-dot-00-work', { features: ['opencode-map-me-dot'], part: oc.EDITOR,
+      expect: "An OpenCode chat tab with the Agent map open near its top: this conversation's row with a green ring and a chevron at its right, then under the heading WORK LEFT RUNNING the row of the background command sleep 600, its dot under the ring and its chevron right under the conversation's chevron, as wide as the conversation's row. No error is shown." });
     await shutMap();
 
     await c.play(ASK, DONE, 'Start a subagent that asks.');
