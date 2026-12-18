@@ -6725,8 +6725,8 @@ exports.handle = (method, p, fake) => {
     };
     /* Scrolls the log of page `f` so that its last innermost element whose words start with `words` (a row's head, such
        as a turn's Edited a.txt) ends at the foot of the part of the log that shows, as cxScrollToAside reads it, and
-       reads { ok, row, view, at }: ok when the row is whole in that part and the point in its middle is its own, no part
-       of the bottom bar over it. */
+       reads { ok, row, view, at }: ok when the row is whole in that part and the point in its middle is the log's (the
+       row's own, or the card's that holds it), no part of the bottom bar over it. */
     const cxRowAtFoot = (f, words) => f.evaluate(async (w) => {
       const log = document.getElementById('log');
       const dock = document.getElementById('dock');
@@ -6746,7 +6746,7 @@ exports.handle = (method, p, fake) => {
       const v = view();
       const r = el.getBoundingClientRect();
       const hit = document.elementFromPoint((r.left + Math.min(r.right, r.left + 80)) / 2, (r.top + r.bottom) / 2);
-      const own = !!hit && (hit === el || el.contains(hit));
+      const own = !!hit && log.contains(hit) && !hit.closest('#bottom');
       return { ok: r.bottom <= v.bottom + 0.5 && r.top >= v.top - 0.5 && own, row: [Math.round(r.top), Math.round(r.bottom)], words: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60),
         view: [Math.round(v.top), Math.round(v.bottom)], at: hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')}` : null, scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
     }, words).catch((e) => ({ error: String(e) }));
@@ -7028,7 +7028,7 @@ exports.handle = (method, p, fake) => {
         const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
         check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
         const foot = f ? await cxRowAtFoot(f, 'Edited a.txt') : null;
-        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box, the point in its middle its own and not the bottom bar\'s', foot);
+        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box, the point in its middle the log\'s and not the bottom bar\'s', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
         await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, its Edited a.txt among it, is scrolled under the bottom bar's fading top and the bar, which stand over the log's foot. Only one such notice line.` },
