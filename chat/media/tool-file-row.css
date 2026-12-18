@@ -22,9 +22,9 @@ body:not([data-agent="Codex"]) .tool-lead {
    leaves less, its lines then wrapping between words; the row's other parts, its state, counts and buttons, stay at the
    end of its first line, as the panel keeps them in cells of their own. The run is never wider than the row, so that a
    part that takes no room (the arrow, an empty state; claude-row-look.css) stays on that first line rather than going
-   onto a line of its own under a run that wraps, which would add an empty line to the row. The name, a space in its
-   run and 3px, then the words, as the panel's "Grep " and its 3px margin. A Read's range follows its file's name in the
-   run, with the space before it kept, and wraps between its words. */
+   onto a line of its own under a run that wraps. The name, a space in its run and 3px, then the words, as the panel's
+   "Grep " and its 3px margin. A Read's range follows its file's name in the run, with the space before it kept, and
+   wraps between its words. */
 body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead {
   display: flow-root;
   flex: 0 1 auto;

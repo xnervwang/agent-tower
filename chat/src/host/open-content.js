@@ -100,8 +100,9 @@ function partWraps({ tool, part, text } = {}) {
   return PROSE_TOOLS.has(key) || readsAsProse(text) || isJsonValue(text);
 }
 
-/* The tools Claude Code's panel knows as its own (Claude Code 2.1.352). It names one in the words of its name split apart,
-   "NotebookEdit" as "Notebook edit", unless SAID names it, and puts any other tool of such a name in brackets, "[bash]". */
+/* The tools Claude Code's panel knows as its own (Claude Code 2.1.352). It shows such a tool's name split into words,
+   "NotebookEdit" as "Notebook edit", unless SAID names it, and puts any other tool of such a name in brackets,
+   "[bash]". */
 const CORE_TOOLS = new Set(['Agent', 'Artifact', 'AskUserQuestion', 'Bash', 'ClaudeDesign', 'CronCreate', 'CronDelete', 'CronList', 'Edit',
   'EndConversation', 'EnterPlanMode', 'EnterWorktree', 'ExitPlanMode', 'ExitWorktree', 'Glob', 'Grep', 'ListAgents', 'ListMcpResourcesTool', 'LSP',
   'Monitor', 'NotebookEdit', 'OfferChromeSetup', 'PowerShell', 'Projects', 'propose_skills', 'PushNotification', 'Read', 'ReadMcpResourceDirTool',
@@ -130,9 +131,9 @@ function spoken(name) {
 const OWN_NAMES = new Set([...CORE_TOOLS, ...[...CORE_TOOLS].map(spoken), ...CALLED.values(), 'Chart', ...SAID.values()].map((n) => n.toLowerCase()));
 const ownName = (name) => OWN_NAMES.has(name.toLowerCase()) || /^(?:\w+ notebook cell|Claude in .+|Chrome\b.*)$/i.test(name);
 
-/* The name the Claude Code panel gives tool `name` in the title of a call's part (Claude Code 2.1.352): an MCP
-   server's tool as "<tool> (<Server>)", TaskOutput as Task, the panel's own words for a tool (CALLED, SAID), one of its
-   own tools in words ("Web fetch"), any other tool of a name that is the panel's own in brackets, a name in capitalised
+/* The name the Claude Code panel gives tool `name` in the title of a call's part (Claude Code 2.1.352): an MCP server's
+   tool as "<tool> (<Server>)", TaskOutput as Task, the panel's own words for a tool (CALLED, SAID), one of its own
+   tools in words ("Web fetch"), any other tool whose name is one of the panel's own in brackets, a name in capitalised
    words run together ("FooBar") in words, and any other name as it is. */
 function claudeToolName(name) {
   const n = String(name || '');
@@ -183,7 +184,7 @@ function freeName(vscode, title) {
   return name;
 }
 
-/* Words the Claude Code panel's new look labels a tab with in place of its title: a folded command's, Command. */
+/* Labels the Claude Code panel's new look puts on a tab instead of its title: Command for a folded command. */
 const LABELS = new Map([['command', 'Command'], ['code', 'Code']]);
 
 /* Opens `text` titled `title`, wrapped where `wraps` says; false when there is nothing to open or the editor cannot.

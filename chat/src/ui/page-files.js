@@ -245,8 +245,8 @@ const STYLES = Object.freeze([
      under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
      questions it replaces there. */
   ['media', 'claude-ask-room.css'],
-  /* The second answer under a Claude Code question card's main button, after chat.css and claude-look.css, whose rules
-     for the card's answers it replaces for it. */
+  /* The second answer under a Claude Code question card's main button, after chat.css and claude-look.css, overriding
+     their rules for the card's answers on this one. */
   ['media', 'claude-ask-always.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
@@ -312,8 +312,8 @@ const STYLES = Object.freeze([
   /* The list of the files a Grep or a Glob found under its row, after chat.css, claude-row-look.css and
      claude-call-box.css, whose rules for the call's box it replaces there. */
   ['media', 'claude-search-count.css'],
-  /* A WebSearch's row: its box without OUT, the sites and limits under its head, the rows of its list of pages, after
-     claude-search-count.css, whose list it adds rows to. */
+  /* A WebSearch's row: its box without OUT, the sites and limits under its head, and the rows of the list of pages it
+     found, after claude-search-count.css, whose list it adds rows to. */
   ['media', 'claude-web-search.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for

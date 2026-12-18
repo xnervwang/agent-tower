@@ -1637,9 +1637,9 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 /* As in the Claude Code panel's new look and on Codex's page, they show under the last reply of the conversation's last
    turn (.last-reply, chat.js markLines), under another while the pointer or the focus is on it or it is bookmarked, and
-   else not, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them, the last
-   reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still coming in.
-   Each rule is on body[data-agent], which every chat page's body has: it weighs as much as the
+   are hidden otherwise, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them,
+   the last reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still
+   coming in. Each rule is on body[data-agent], which every chat page's body has: it weighs as much as the
    body:not([data-agent="Codex"]) that the rules for these buttons in the claude-*.css sheets after this one start with,
    so that those still win. */
 body[data-agent] .msg.reply > .reply-acts > .reply-act {
@@ -9639,12 +9639,12 @@ body #log > #status {
 }
 /* Under a reply the line's words sit 10px closer to the rows above them, in each of its looks. As a plain line it is a
    row 20px high, 4px into the room over it, and so takes 16px of the log's height, the room the reply keeps under it
-   once the turn ends (data-log-end), so that the turn's rows stay where they were when the line goes at the turn's end,
-   as the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place. With a retry's note under it,
-   it stands 6px into that room; while it compacts, 1px under the reply (claude-log-gaps.css puts it 11px under any
-   other row): a note or a compaction coming and going moves the line's words and the rows over it together. The line
-   ends where the log's rows end, its words over the bar's fading strip. On a Codex page it is a row 20px high, the room
-   of the turn's figures that come in its place (.figures-row). */
+   once the turn ends (data-log-end), so that the turn's rows stay where they were when the line goes, as the Claude
+   Code panel puts its row of Copy and Bookmark in its spinner row's place. With a retry's note under it, it stands 6px
+   into that room; while it compacts, 1px under the reply (claude-log-gaps.css puts it 11px under any other row): a note
+   or a compaction coming and going moves the line's words and the rows over it together. The line ends where the log's
+   rows end, its words over the bar's fading strip. On a Codex page it is a row 20px high, the room of the turn's
+   figures that come in its place (.figures-row). */
 body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
   min-height: 20px;
   margin-top: -4px;
@@ -10984,12 +10984,12 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     height: 4px;
     margin-bottom: calc(-1 * var(--tools-row-gap));
   }
-  /* On a Claude Code or OpenCode page the pill keeps its words whole, a file's name or a selection's lines: where the
-     line it would share cannot hold them all, it moves to a line of its own, and is cut short only if that one is too
-     narrow as well. The panel's chip is cut short down to 52px instead, but its line holds only the model's name and
-     its readings, where this one holds this extension's own buttons too, and the chip would be cut there to "3 …"
-     while the panel's chip shows its words in full. A selection's pill that has a line of its own gives up its last
-     word where that brings it back after the model's name (composer-fit.js). */
+  /* On a Claude Code or OpenCode page the pill shows a file's name or a selection's lines in full: where the line it
+     would share cannot hold them all, it moves to a line of its own, and is cut short only if that one is too narrow as
+     well. The panel's chip is cut short down to 52px instead, but its line holds only the model's name and its
+     readings, where this one holds this extension's own buttons too, and the chip would be cut there to "3 …" while the
+     panel's chip shows its words in full. A selection's pill that has a line of its own gives up its last word where
+     that brings it back after the model's name (composer-fit.js). */
   body:not([data-agent="Codex"]) #tools .ctx-pill:is(.ctx-file, .ctx-selection) {
     flex: 0 1 auto;
   }
@@ -11054,7 +11054,7 @@ body .question.settled.decision-answered > .perm-title {
 }
 /* On an OpenCode page an answered question's row keeps its question after "Question", and the line under its title
    says what was answered ("Answered: Config: Staging"), as OpenCode Agent Plus writes the row; the button at the right
-   that folds the box is its arrow alone, since the line under the title already says Answered. */
+   that folds the box is its arrow alone. */
 body[data-agent="OpenCode"] .question.settled .perm-title .perm-summary:not(:empty) {
   display: inline;
 }

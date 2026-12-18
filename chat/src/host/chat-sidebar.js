@@ -68,10 +68,10 @@ const HISTORY = 'agentTower.chat.sidebarHistory';
 /* While the view shows Codex's sign-in page (the home page's homeInfo.signIn): its title bar then has no Session History
    and no New Session (package.json), as Codex's own view has none before a sign-in. */
 const SIGN_IN = 'agentTower.chat.sidebarSignIn';
-/* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: its title bar then has no
-   Close button (package.json; the command stays in the Command Palette), only Session History and New Session, as the
-   Claude Code panel's sidebar has, so that the view's name keeps its room there and nothing of the view's is beside
-   VS Code's own close. A … menu for the button would take the same room as the button: VS Code draws one for any
+/* True while the view is narrower than NARROW_BELOW pixels, as its page measures itself: the title bar then drops its
+   Close button (package.json; the command stays in the Command Palette), keeping only Session History and New Session,
+   as the Claude Code panel's sidebar has, so that the view's name keeps its room there and nothing of the view's is
+   beside VS Code's own close. A … menu for the button would take the same room as the button: VS Code draws one for any
    item of the title bar's menu. */
 const NARROW = 'agentTower.chat.sidebarNarrow';
 const NARROW_BELOW = 400;
@@ -475,7 +475,7 @@ window.addEventListener('message', (ev) => {
 window.addEventListener('focus', () => vscode.postMessage({ type: 'pageFocused' }));
 /* The box takes the keyboard's focus as the page loads only when the page has it already, and when VS Code gives the
    page the focus with nothing on it focused, as the chat page's box does (media/chat.js focusBack): the view restored
-   as the window reloads would otherwise take the focus from the part of the window that has it. */
+   as the window reloads would otherwise take the focus away from wherever it is in the window. */
 const homeFocus = () => { const a = document.activeElement; if (!a || a === document.body || a === document.documentElement) box.focus(); };
 window.addEventListener('focus', () => setTimeout(homeFocus, 0));
 if (document.hasFocus()) box.focus();
@@ -617,7 +617,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   };
   /* A page's word that its history list opened or closed; any page the view loads starts with it closed. */
   const historyHeard = (m) => { if (m && (m.type === 'historyOpen' || m.type === 'historyClose' || m.type === 'historyReady')) markHistory(m.type === 'historyOpen'); };
-  /* The page's width, as the conversation's page in the view says it ({ type: 'sideWidth', width }, media/chat.js):
+  /* The page's width, as the conversation page in the view reports it ({ type: 'sideWidth', width }, media/chat.js):
      the context key is set only when the width crosses NARROW_BELOW. */
   let narrow = null;
   const widthHeard = (m) => {

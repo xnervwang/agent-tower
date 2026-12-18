@@ -92,7 +92,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       # The checks run with the public model endpoints blocked, as in check.yml; the job fails before they run if the
-      # block is not in place. Packing and the uploads after them reach the network as usual: the block is taken out
+      # block is not in place. Packing and the uploads that follow use the network as usual: the block is taken out
       # first.
       - name: Block the model endpoints
         run: node test/netblock/block.js

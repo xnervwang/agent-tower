@@ -35,11 +35,11 @@
  * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
  * runs only that conversation. A conversation that has had no message, and was never handed one, is closed at once when
  * the last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens
- * it again has the engine open it again, as after the idle close. The host uses the `pending` list alone to check for
- * work: Claude Code starts MCP servers on stdio at startup, and counting them would keep the conversation open forever
+ * it again has the engine open it, as after the idle close. The host uses the `pending` list alone to check for work:
+ * Claude Code starts MCP servers on stdio at startup, and counting them would keep the conversation open forever
  * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits;
- * stop() stops each turn that runs and the commands each conversation left running in the background, waits a few
- * seconds for them to end, and then closes everything at once.
+ * stop() stops every running turn and the background commands each conversation left, waits a few seconds for them to
+ * end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -575,7 +575,8 @@ function createHost(deps) {
   /* Whether `rec` is to be closed at once: a window has attached to it since it opened here (`shown`) and the last one
      has left, while it has had no message (unspoken()) and none was handed to it, no turn runs and no work goes on. One
      no window has attached to (a supervisor's --open before its first message, one taken on from an earlier host) is
-     left to the idle close, and so is every one while the host stops or hands over, which keeps what it hands on. */
+     left to the idle close, and so is every one while the host stops or hands over: a handover keeps what it passes
+     on. */
   const leftUnspoken = (rec) => !closing && rec.shown === true && !rec.clients.size && !rec.receipts.size && !rec.handed.length && unspoken(rec)
     && turnOver(rec.conv) && !busy(rec);
   function reviewLeft(rec) {
@@ -743,7 +744,7 @@ function createHost(deps) {
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
       /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
       userAt: 0, otherAt: 0,
-      /* Whether a window has attached to it since it opened here (leftUnspoken). */
+      /* Set once a window attaches to it (leftUnspoken). */
       shown: false,
       /* Whether it has had a message (SPOKE): from its history, the events an earlier host took, or what its engine says
          of its last message and reply. */

@@ -36,7 +36,7 @@
  *              waiting for a later pass; the fourth notice is the last. A row's schedule ends once something wakes the
  *              conversation, the row stops waiting outside, or it is no longer the same row (number and title)
  *   limit      it and another conversation sent each other as many messages in ten minutes as Agent Tower allows, and
- *              the next one was refused (src/messages.js limitNotices, the first refusal of the pair in that time): the
+ *              the next one was refused, the pair's first refusal in that time (src/messages.js limitNotices): the
  *              lead of either conversation is told of each refusal record once, while the record is less than
  *              LIMIT_FRESH_MS old; a supervisor that leads both is told once
  *

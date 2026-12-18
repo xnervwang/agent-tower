@@ -72,7 +72,7 @@ function pictureOf(msg) {
   return { dataUrl, name, title, width, height };
 }
 
-/* The page of a tab that shows image `url` named `name`, `w` by `h` pixels where it fits. */
+/* The HTML of a tab that shows image `url`, named `name`, at `w` by `h` pixels where that fits. */
 function imagePage(url, name, w, h) {
   return `<!DOCTYPE html>
 <html lang="en">

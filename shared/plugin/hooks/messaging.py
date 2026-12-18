@@ -396,8 +396,8 @@ def _current(pairs, now):
 
 
 def count_message(a, b, now_ms=None, home=None, titles=None):
-    """Counts one message from the conversation with key `a` to the one with key `b`, unless the two have sent each other
-    the limit in the last ten minutes. `titles` gives the two conversations' titles by key, for the refusal record.
+    """Counts one message from the conversation keyed `a` to the one keyed `b`, unless the two have sent each other the
+    limit in the last ten minutes. `titles` gives the two conversations' titles by key, for the refusal record.
 
     Returns (counted, n, limit, retry_at); `retry_at`, for a refused message, is when the earliest message that keeps the
     pair at its limit is ten minutes old, and None otherwise."""
@@ -435,7 +435,7 @@ def _write_pairs(home, limit, pairs):
 
 
 def wait_words(ms):
-    """How long until `ms` from now, in words, in the same words as Agent Tower's src/messages.js waitWords()."""
+    """How long until `ms` from now, in the same words as Agent Tower's src/messages.js waitWords()."""
     s = max(1, -(-int(ms) // 1000))
     if s < 60:
         return "in %d second%s" % (s, "" if s == 1 else "s")

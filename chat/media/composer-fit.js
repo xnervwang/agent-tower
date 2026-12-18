@@ -92,7 +92,8 @@
    * once it went up), `em8` 8em of its words' size, `rest` while it still says words after its count, and `restWidth`
    * the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
    * `whole` where the mode keeps its words whole (a Claude Code or OpenCode page): there its words cut at all take
-   * those buttons up and then the / button, where elsewhere only the mode cut by more than it shows takes the / button.
+   * those buttons up and then the / button, while on other pages only a mode cut by more than it shows takes the /
+   * button up.
    */
   function next(m, taken) {
     const has = (s) => taken.includes(s);
@@ -176,7 +177,7 @@
    * Whether a box `width` wide that fits on one line keeps the narrow box's lines. `parts` are its row's parts (rowKey
    * without the width); `last` is { width, parts }, the width at which the row last needed the lines and its parts then,
    * or null once it has left them. Only a box wider than that by less than LINES_SLACK keeps them; one no wider, which
-   * fits on one line all the same, goes onto one line.
+   * fits on one line all the same, takes it.
    */
   function stays(last, width, parts) {
     return !!last && last.parts === parts && width > last.width && width < last.width + LINES_SLACK;

@@ -777,9 +777,9 @@ function commandOfInput(input) {
   return v && typeof v.command === 'string' ? v.command : '';
 }
 
-/* The prompt call `item` shows alone in its box on a page of `engine`, the whole of it from the call's input: a Claude
-   Code Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view
-   keeps of another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
+/* The prompt that call `item` shows alone in its box on a page of `engine`, whole, from the call's input: a Claude Code
+   Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view keeps of
+   another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
 function promptOfCall(item, engine) {
   const claude = engine === 'claude';
   if (!item || (claude ? !/^(Agent|Task)$/.test(String(item.name || '')) : typeof item.prompt !== 'string')) return '';
@@ -1191,9 +1191,10 @@ class ChatPanel {
     let focusOn = false;
     /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
     try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
-    /* A Codex page that opens on a conversation's messages holds back the whole page until they are drawn and the message
-       box's row with them ('rows'), Codex's mark in its middle meanwhile, as Codex's page opens one: its first frame is
-       then the page as it stays, not its header without the title, an empty log and an empty message box. */
+    /* A Codex page that opens on a conversation's messages holds back the whole page, with Codex's mark in its middle,
+       until they are drawn and the message box's row with them ('rows'), as Codex's own page opens a conversation: its
+       first frame is then the page as it stays, not its header without the title, an empty log and an empty message
+       box. */
     const wholePage = engine === 'codex' && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');

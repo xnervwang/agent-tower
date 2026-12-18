@@ -215,7 +215,7 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    /* Named as in the Supervisor box (listedName), and only then by its session id. */
+    /* Named as the Supervisor box names it (listedName), falling back to its session id. */
     rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),

@@ -16,14 +16,14 @@
  * resolve, a tab in front of its group or one shown before it was renamed: rather than make its page there, a tab of
  * the same conversation whose resource carries the title opens in the same group and place, with the restored tab's
  * pinned, preview and sticky state, in front of its group and with the focus left where it was, and the old tab closes;
- * the new one gets the page, so the page is made once. What the restored tab's saved state held for its conversation,
- * read from it first by a stub page, not the chat page, goes to the new tab's page. Both tabs are in the group from the
- * moment the new one opens until the old one closes, the old one under the name its resource carries and the new one
- * under the title; how long is logged. From then on the tab's resource carries the title, and the next reload shows it
- * from the first frame. A tab is looked at the first time this extension host is asked to resolve its resource, which
- * for one it did not open itself is one VS Code restored, and once only; one whose resource carries the title already,
- * or whose title is not known, gets its page where it is, and so does one the new tab could not be put in place of. A
- * tab this extension host opens has its title in its resource already, or is a new conversation's, which has none yet.
+ * only the new one ever gets a page. What the restored tab's saved state held for its conversation, read from it first
+ * by a stub page, not the chat page, goes to the new tab's page. Both tabs are in the group from the moment the new one
+ * opens until the old one closes, the old one under the name its resource carries and the new one under the title; how
+ * long is logged. From then on the tab's resource carries the title, and the next reload shows it from the first frame.
+ * A tab is looked at the first time this extension host is asked to resolve its resource, which for one it did not open
+ * itself is one VS Code restored, and once only; one whose resource carries the title already, or whose title is not
+ * known, gets its page where it is, as does one the new tab could not replace. A tab this extension host opens has its
+ * title in its resource already, or is a new conversation's, which has none yet.
  *
  * deps:
  *   vscode               the API: window.tabGroups (all, close), commands.executeCommand
@@ -50,7 +50,7 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
   const { vscode } = deps;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const key = (uri) => String(uri && typeof uri.toString === 'function' ? uri.toString() : uri);
-  /* The resources this extension host was asked to resolve a tab of, and the chat tabs there were as it started. */
+  /* The tab resources this extension host was asked to resolve, and the chat tabs that were open when it started. */
   const seen = new Set();
   const atStart = new Set();
   try {
@@ -71,8 +71,8 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     const uri = deps.uriOf(id, title);
     const nk = key(uri);
     const focused = group.isActive === true;
-    /* The group with the focus as the tab is put in place: VS Code can give the focus to the group the new tab opens in
-       even when told to leave it where it is. */
+    /* The group that has the focus when the tab is put in place: VS Code can give the focus to the new tab's group even
+       when told to leave it where it is. */
     const focusAt = (vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0;
     let state = null;
     try { state = readState ? await readState() : null; } catch (_) { state = null; }
@@ -119,7 +119,7 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     take(uri, keep, readState) {
       const k = key(uri);
       const restored = atStart.has(k);
-      /* Why a tab that was there as the window opened gets its page where it is. */
+      /* The reason logged when a tab that was open as the window opened gets its page in place. */
       const left = (why) => { if (restored) log(`the restored tab of ${deps.sessionOf(uri) || k} gets its page under ${JSON.stringify(deps.nameOf(uri))}: ${why}`); return false; };
       if (seen.has(k)) return false;
       seen.add(k);

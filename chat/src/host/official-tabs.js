@@ -22,7 +22,7 @@
  * Code's processes to end, is finished at the next start. A tab whose conversation has no record, such as a Claude Code
  * tab no message was sent in, has nothing to open here: a new conversation of its agent opens in its group instead
  * (`hasRecord`, `openNew`). A Codex tab of a new chat names no conversation, and its resource stays the same once a
- * message starts one in it, so it is not one of these and stays where it is, like any tab no conversation is found for.
+ * message starts one in it, so it is not one of these and stays where it is.
  *
  * A Claude Code panel tab names no conversation, so the conversations are those of the processes Claude Code's panel
  * started in this extension host (entrypoint claude-vscode, a descendant of this process), matched to the tabs by
@@ -37,9 +37,8 @@ const OLD_SEEN = 'officialTabs.oldExtensionsSeen';
 /* Workspace state: a build that keeps OLD_SEEN has started in this workspace (BUILD_MARK). */
 const MARK = 'officialTabs.keptBy';
 /* Workspace state: the conversations whose tabs a move has closed but which it has not opened here yet, [{ session,
-   viewColumn, engine, label }]. A window reloaded in the seconds a move waits for Claude Code's processes to end, as
-   one is when the user follows the notice to reload after uninstalling an extension, would otherwise leave them open
-   nowhere: the next start opens them (resume()). */
+   viewColumn, engine, label }]. When a reload cuts a move short while it waits for Claude Code's processes to end, as
+   the reload the notice asks for after uninstalling an extension can, the next start opens them (resume()). */
 const PENDING = 'officialTabs.pending';
 const BUILD_MARK = 2;
 const noticeTime = require('../shared/notice-time');
@@ -325,7 +324,7 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
     return { resumed, asked: false, moved: 0, missed: unmatched };
   }
   const busy = tabs.filter((t) => t.busy).length;
-  /* The ones with no message yet, which get a new conversation each (moveTabs()). */
+  /* How many of the tabs have no record, as one no message was sent in; each gets a new conversation (moveTabs()). */
   const fresh = openNew ? tabs.filter((t) => !hasRecord(t.engine, t.session)).length : 0;
   const claude = tabs.filter((t) => t.engine === 'claude').length;
   const where = [claude ? `${plural(claude, 'tab')} in Claude Code's panel` : '', tabs.length - claude ? `${plural(tabs.length - claude, 'tab')} in Codex's page` : '']

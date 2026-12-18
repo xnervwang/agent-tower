@@ -1495,7 +1495,7 @@ function leftRunning(s, id, status, at, outcome) {
    kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
    agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
-   itself; a Pasted text's words and the text that went for a selection, as `text`. */
+   itself; and as `text`, the words of a Pasted text or the text sent for a selection. */
 const ATTACHMENT_DATA_MAX = 12e6;
 const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
@@ -2725,8 +2725,8 @@ function reduce(s, ev, now) {
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
-      /* A result not marked an error that the engine says failed in the program's own words (Claude Code's `failed`)
-         ends the call as an error does. */
+      /* A result that is not marked an error but that the engine says failed, by the program's own words (Claude
+         Code's `failed`), ends the call as an error does. */
       const patch = {
         state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,

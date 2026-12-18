@@ -34,7 +34,7 @@ const askText = (names) => `${ASK_HEAD} Choose which ${listOf(names)} features r
 /* The same words on the chat pages' card (chat/media/token-ask.js), its question as the title. */
 const ASK_DETAIL = `${ASK_HEAD} You can change this later from the token mode entry in the status bar.`;
 const cardWords = (names) => ({ title: `Choose which ${listOf(names)} features run`, detail: ASK_DETAIL });
-/* What the card's buttons send (chat/src/host/token-ask.js): Choose a Mode..., Learn More and Not now. */
+/* The picks the card's Choose a Mode..., Learn More and Not now send, in that order (chat/src/host/token-ask.js). */
 const PICKS = Object.freeze(['choose', 'more', 'later']);
 /* Beside the Conversations entry, which has 100. */
 const PRIORITY = 99;
@@ -196,9 +196,9 @@ function create(host, opts = {}) {
   migrate();
   if (typeof vscode.workspace.onDidGrantWorkspaceTrust === 'function') subs.push(vscode.workspace.onDidGrantWorkspaceTrust(() => migrate()));
 
-  /* The first-install notice, shown once, only without the chat pages. When several windows start together, only the one
-     that creates this client's marker file in the shared folder asks. The marker names this extension too: other
-     extensions that share the folder ask for their own setting under the same machine id. */
+  /* The first-install notice, shown once and only when the chat pages are not running. When several windows start
+     together, only the one that creates this client's marker file in the shared folder asks. The marker names this
+     extension too: other extensions that share the folder ask for their own setting under the same machine id. */
   const ask = async () => {
     if (opts.chat || closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
     if (!users().length) return '';
@@ -286,13 +286,13 @@ function create(host, opts = {}) {
 
   /*
    * The ask on the chat pages, in place of the notice. Nothing is asked as a window opens, reloads or installs this
-   * extension: the first message a chat page of the window sends puts the ask up (raiseAsk(), from
+   * extension: the first message sent from any chat page of the window puts the ask up (raiseAsk(), from
    * chat/src/host/token-ask.js), as a card over the message box of every chat page of the window, and the message goes
-   * without waiting for an answer. Choose a Mode... opens the list of modes; a mode picked there, or Not now, answers it
-   * for good, here and in the windows that look again (on their next message, or once they take the focus). Learn More
-   * opens the handbook and leaves the card up. A mode set in the user settings meanwhile, from the status bar or by
-   * hand, answers it as well. pageAsk() is { title, detail, busy } while it is up, `busy` while its list is open, and
-   * null otherwise; onDidChangeAsk(fn) calls fn whenever that may differ.
+   * without waiting for an answer. Choose a Mode... opens the list of modes; a mode picked there, or Not now, answers
+   * it for good, here and in the windows that look again (on their next message, or once they take the focus). Learn
+   * More opens the handbook and leaves the card up. A mode set in the user settings meanwhile, from the status bar or
+   * by hand, answers it as well. pageAsk() is { title, detail, busy } while it is up, `busy` while its list is open,
+   * and null otherwise; onDidChangeAsk(fn) calls fn whenever that may differ.
    */
   let raised = false, picking = false;
   const askers = new Set();
@@ -345,7 +345,7 @@ function create(host, opts = {}) {
     if (!raised || picking || !e.affectsConfiguration(tokenMode.SETTING) || inspect(tokenMode.SETTING).globalValue === undefined) return;
     settle('a mode was set in the user settings, which answers the ask on the chat pages').catch(() => {});
   }));
-  /* Answered in another window: the card goes once this one is looked at again. */
+  /* Answered in another window: this window's card goes when it next checks. */
   if (typeof vscode.window.onDidChangeWindowState === 'function') subs.push(vscode.window.onDidChangeWindowState((s) => { if (raised && s && s.focused) asked(); }));
 
   /* While the chat pages run, one more line says what reaches their Codex conversations, which the first one, the

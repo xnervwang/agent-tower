@@ -19,7 +19,7 @@
  */
 const ASK_MESSAGE = 'tokenAsk';
 const ANSWER_MESSAGE = 'tokenAskAnswer';
-/* The page's word that it has loaded, and the one it sends a message with (chat/media/chat.js). */
+/* The message types the page posts once it has loaded and when it sends a message (chat/media/chat.js). */
 const PAGE_READY = 'ready';
 const SEND = 'send';
 const PICKS = Object.freeze(['choose', 'more', 'later']);

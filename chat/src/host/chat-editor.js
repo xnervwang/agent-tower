@@ -161,7 +161,7 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            as it let go of the conversation first, to be sent once the conversation opens here
  *   engineOf(sessionId)      optional: the conversation's engine id, for an error that does not name it
  *   renameRestored(uri, keep, readState)
- *                            optional: whether the tab of `uri` is one VS Code restored that is put under a resource
+ *                            optional: whether the tab of `uri` is a restored tab that is moved under a resource
  *                            carrying its title before it has a page (src/host/restored-front.js): its page is not made
  *                            here then, unless keep() is called; readState() resolves with the saved state VS Code
  *                            restored the tab with, read by a stub page, or null
@@ -278,7 +278,8 @@ class ChatEditorProvider {
       if (known && panel.title !== known) panel.title = known;
       await this.open(id, tab);
     };
-    /* A restored tab whose resource does not carry its title gives way to one that does, which makes the page. */
+    /* A restored tab whose resource does not carry its title gives way to a tab whose resource does, and that tab makes
+       the page. */
     let renamed = false;
     try {
       renamed = !!(this.deps.renameRestored && this.deps.renameRestored(document.uri,

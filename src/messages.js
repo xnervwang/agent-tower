@@ -272,7 +272,7 @@ function waitWords(ms) {
 }
 
 /* Why a message was not sent: the pair is at its limit, and can send again in `waitMs`. Python's
-   messaging.limit_reason() gives the same reason in the same words. */
+   messaging.limit_reason() gives the same reason. */
 const limitReason = (n, max, other, waitMs) => `this conversation and "${other}" have sent each other ${n} message${n === 1 ? '' : 's'} `
   + `in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now ${max}). `
   + `They can message each other again ${waitWords(waitMs)}`;
@@ -328,7 +328,7 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
  * with no window showing it, so that a message reaches it, and `unstarted` (optional) for one that takes no message
  * yet, which the list leaves out; `showsSender(sourceId, sessionId)` whether this window shows that conversation;
  * `claiming()` whether this window may take requests now (not in Restricted Mode, not closing); `domain` this machine's
- * pid domain; `countNow()` the clock a message is counted by (the pairs' clock).
+ * pid domain; `countNow()` the clock a message is counted by.
  */
 function createMessages({ home, registry, deliver, index = () => [], showsSender = () => false, max = () => DEFAULT_MAX,
   claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, elsewhereLaterMs = ELSEWHERE_LATER_MS,
