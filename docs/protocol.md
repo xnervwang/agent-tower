@@ -725,6 +725,7 @@ The session list is a webview view in an activity bar container of Agent Tower's
 | --- | --- |
 | `sessionId` | As for Conversations |
 | `title` | As for Conversations |
+| `prompt` | Optional. The conversation's first message from the user, up to 300 characters, when `title` is something else, such as a name the user gave it or a title its agent made. The chat pages' history list finds the conversation by it as well as by its title |
 | `cwd` | The conversation's folder |
 | `createdAt` | When it started, in epoch milliseconds |
 | `lastActiveAt` | When it last had a message, in epoch milliseconds. Not a file's modification time, nor a time a rename or another change of its metadata moves: the list shows it, and orders the rows of each group and of Ungrouped by it (Sections, Order and Open rows, below) |

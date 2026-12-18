@@ -1042,7 +1042,8 @@ function originOf(t) {
 /*
  * A thread of thread/list as a row of the session list. `lastUserAt` is when its last turn started, which Codex keeps as
  * recencyAt; when the user last wrote and when the last reply landed take a request of their own
- * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` for the rows it reads them for). `branch` is
+ * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` for the rows it reads them for, and gives a
+ * row it is to read them for and has not yet `detail: false` with no `lastUserAt`). `branch` is
  * the one Codex recorded when the conversation started. A thread whose status is 'notLoaded' (Codex keeps it on disk only)
  * is idle, as is every status but active.
  */
@@ -1053,9 +1054,10 @@ function sessionInfoOf(t) {
   const waiting = flags.includes('waitingOnApproval') ? 'permission' : flags.includes('waitingOnUserInput') ? 'question' : '';
   const status = st.type === 'active' ? (waiting ? 'waiting' : 'working') : 'idle';
   const origin = originOf(t);
+  const first = wordsOf(requestOf(previewTitle(t.preview))).trim();
   const info = {
     id: String(t.id),
-    title: String(origin.nickname || t.name || wordsOf(requestOf(previewTitle(t.preview))).trim() || '').split('\n')[0].slice(0, 200),
+    title: String(origin.nickname || t.name || first || '').split('\n')[0].slice(0, 200),
     cwd: String(t.cwd || ''),
     createdAt: secondsToMs(t.createdAt),
     lastActiveAt: secondsToMs(t.recencyAt) || secondsToMs(t.updatedAt),
@@ -1068,6 +1070,12 @@ function sessionInfoOf(t) {
   /* Codex has named it, from its first message or by a rename; its title is otherwise the start of that message. When
      it did is the row's namedAt (items.js, from Codex's session index). */
   if (typeof t.name === 'string' && t.name.trim()) info.named = true;
+  /* With a name for its title (a subagent's nickname, or a name Codex gave it or you did), its first message as one
+     line of at most 200 characters, so that the history list's search finds it by that too. */
+  if ((origin.nickname || info.named) && first) {
+    const line = first.replace(/\s+/g, ' ').trim();
+    info.prompt = line.length > 200 ? line.slice(0, 199) + '…' : line;
+  }
   const branch = t.gitInfo && typeof t.gitInfo.branch === 'string' ? t.gitInfo.branch : '';
   if (branch) info.branch = branch.slice(0, 200);
   if (waiting) info.waitingFor = { kind: waiting, tool: '' };

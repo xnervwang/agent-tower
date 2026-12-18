@@ -75,12 +75,12 @@ const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
-const { createModels, visibleModels } = require('./src/host/models');
+const { createModels, visibleModels, KEPT_KEY: OPENCODE_KEPT } = require('./src/host/models');
 const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-wanted');
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
 const { createProviderConfig } = require('./src/host/provider-config');
-const { historyFor, keepEarlier } = require('./src/host/history');
+const { historyFor, hasMessages, keepEarlier } = require('./src/host/history');
 const { ChatEditorProvider, tabTitle } = require('./src/host/chat-editor');
 const { createHeldPage } = require('./src/host/held-page');
 const chatSidebar = require('./src/host/chat-sidebar');
@@ -516,7 +516,7 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel() });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel(), memo: context.globalState });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* `made` keeps a session this window has just created until its chat tab opens it. `folders` keeps the folder of each
@@ -640,15 +640,19 @@ function start(context, log, gate, channel, core) {
          ran with, and the page lists the models once they come. */
       const listing = models.list().catch(() => null);
       if ((inner.engine || 'opencode') !== 'codex') await listing;
+      /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
+         wants. A conversation that has had no turn yet, whatever else its history holds (its options, its model), when
+         the model setting names none of OpenCode's (it is empty, or names another agent's model, which the conversation
+         was not started with, newConversationId), takes the OpenCode model picked last (models.js keptListed), or else
+         asks before its first message. */
+      const fresh = (inner.engine || 'opencode') === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events);
+      const keptModel = fresh ? models.keptListed() : null;
       const conv = withModelChoice(inner, {
-        /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
-           wants. A conversation that has had no turn yet asks, whatever else its history holds (its options, its model),
-           when the model setting names none of OpenCode's: it is empty, or names another agent's model, which the
-           conversation was not started with (newConversationId). */
-        needsChoice: (inner.engine || 'opencode') === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events),
-        choose: () => models.pick(undefined, { agent: 'opencode' }),
+        needsChoice: fresh && !keptModel,
+        choose: () => models.pick(undefined, { agent: 'opencode', firstMessage: true }),
         tell,
       });
+      if (keptModel) await Promise.resolve().then(() => conv.setModel(keptModel)).catch((e) => log(`starting ${id} on the OpenCode model picked last failed: ${(e && e.message) || e}`));
       if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
@@ -743,6 +747,28 @@ function start(context, log, gate, channel, core) {
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
   const memo = context.globalState && typeof context.globalState.get === 'function' ? context.globalState : null;
+  /* The bookmarks of a conversation whose last page was closed, by the records their replies follow
+     (src/ui/fork-marks.js), so that the page it opens in next has them again: in the global state, every window's and
+     after a reload, for the CLOSED_MARKS_MAX conversations closed last. */
+  const CLOSED_MARKS = 'agentTower.chat.closedBookmarks';
+  const CLOSED_MARKS_MAX = 200;
+  const closedMarks = {
+    keep(id, chat) {
+      if (!memo || !id || !chat || typeof chat.marksToCarry !== 'function') return;
+      let marks = [];
+      try { marks = chat.marksToCarry(); } catch (_) { marks = []; }
+      const all = { ...(memo.get(CLOSED_MARKS) || {}) };
+      delete all[id];
+      if (marks.length) all[id] = marks;
+      const ids = Object.keys(all);
+      for (const old of ids.slice(0, Math.max(0, ids.length - CLOSED_MARKS_MAX))) delete all[old];
+      Promise.resolve(memo.update(CLOSED_MARKS, all)).catch(() => {});
+    },
+    give(id) {
+      const marks = memo && id ? (memo.get(CLOSED_MARKS) || {})[id] : null;
+      if (Array.isArray(marks) && marks.length) require('./src/ui/fork-marks').hold(id, marks);
+    },
+  };
   /* The slash commands each agent listed last, for its folder and channel (ChatPanel's commandsStore). */
   const knownCommands = require('./src/host/known-commands');
   const commandsStore = context.workspaceState && typeof context.workspaceState.get === 'function' ? knownCommands.createCommandsStore({ state: context.workspaceState }) : null;
@@ -1059,10 +1085,29 @@ function start(context, log, gate, channel, core) {
     /* Its Claude in Chrome beside them: /chrome, the dialog's data and changes, and the offer to install the extension
        (src/host/claude-chrome.js). */
     if (clExtras) require('./src/host/claude-chrome').addChrome(clExtras, { vscode, conversation: conv, post: (m) => chat.post(m), log, memo });
+    /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
+       saved history. With messages in it, the page is built for them. */
+    const twinFirst = [...chats].find((c) => !c.disposed && c.conversation === conv);
+    /* The events kept for the first page count too: a conversation whose messages all came while the window reloaded has
+       none in its saved history. */
+    const lateFirst = !twinFirst && typeof conv.seeLate === 'function' ? conv.seeLate() : [];
+    const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved) || (lateFirst.length > 0 && hasMessages(historyFor(lateFirst)));
+    /* The folder its worktree bar is asked for (worktreeOf below): when it is not the workspace's, the conversation may
+       be in a worktree, and the page holds its log back until git has said. */
+    const barFolder = (conv.engine === 'claude' && claudeFolderNow(entry.id, conv.cwd)) || conv.cwd;
+    /* The bookmarks its last page had when its tab was closed, for the page made now (closedMarks below). */
+    if (!twinFirst) closedMarks.give(conv.id);
+    /* The new conversation this page asked for (/new, a Codex page's new chat) while it is
+       being started. Asked for again meanwhile, as by a double click, it starts no second one, which would open in
+       front of the first and leave the first empty: the page gets the first. Once it has started, New starts another.
+       Not in newConversationId, which a supervisor asking for several new conversations at once calls once for each. */
+    let newFromPage = null;
     const chat = new ChatPanel({
       panel,
       extensionUri: context.extensionUri,
       conversation: conv,
+      opensOnMessages,
+      worktreeMaybe: outsideFolder(barFolder),
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
       recent: () => recentConversations(conv.id),
@@ -1125,7 +1170,10 @@ function start(context, log, gate, channel, core) {
         return list;
       },
       runPageCommand: (name, text) => {
-        if (name === 'new') return newConversationId({ engine: conv.engine || 'opencode', waits: true });
+        if (name === 'new') {
+          if (!newFromPage) newFromPage = newConversationId({ engine: conv.engine || 'opencode', waits: true }).finally(() => { newFromPage = null; });
+          return newFromPage;
+        }
         /* The history list above the message box, which the history button also opens and closes; without the
            session list's rows, the Command Palette's Open Conversation. */
         if (name === 'history') return history.available() ? history.show(panel.webview, { at: 'bottom', toggle: true }) : pickConversation();
@@ -1297,7 +1345,9 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine }));
+      if (![...chats].some((c) => c !== chat && !c.disposed && c.conversation === conv)) closedMarks.keep(conv.id, chat);
+      chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
     return chat;
   }
 
@@ -2279,6 +2329,13 @@ function start(context, log, gate, channel, core) {
   }
   /* The paths are compared as the platform names folders (worktree-in.js): on Windows the transcript's folder and
      git's can differ in the drive letter's case and the separators. */
+  /* Whether folder `cwd` is not the workspace's, so that it may be a worktree of its repository (worktreeOf). */
+  function outsideFolder(cwd) {
+    const home = folder();
+    if (!cwd || !home) return false;
+    const real = (p) => { try { return fs.realpathSync(p); } catch (_) { return p; } };
+    return !sameFolder(real(cwd), real(home));
+  }
   async function worktreeOf(cwd) {
     const home = folder();
     if (!cwd || !home) return null;
@@ -3936,6 +3993,9 @@ function start(context, log, gate, channel, core) {
          mode instead ('' to forget it), so that a test step can start from the state a window has when nothing was
          chosen before it. */
       claudeLastMode: (mode) => (mode === undefined ? String(context.globalState.get(CLAUDE_MEMO.lastMode) || '') : Promise.resolve(context.globalState.update(CLAUDE_MEMO.lastMode, mode || undefined)).then(() => true)),
+      /* The same for the OpenCode model new OpenCode conversations take while the model setting names none of OpenCode's
+         (src/host/models.js KEPT_KEY). */
+      openCodeKept: (model) => (model === undefined ? String(context.globalState.get(OPENCODE_KEPT) || '') : Promise.resolve(context.globalState.update(OPENCODE_KEPT, model || undefined)).then(() => true)),
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),

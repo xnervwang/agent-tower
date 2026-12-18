@@ -16,7 +16,8 @@
  *                         blue #5aa9ff (#2a78cc): your message's bar, the message box's edge with
  *                         the focus in it, the context ring's arc and its outline once the context runs low, a running
  *                         call's dot and ring, the working line's dots, a checked box, an answered option, the box of a
- *                         message you edit and the flash of one you jump to, Compacting and a todo in progress
+ *                         message you edit and the flash of one you jump to, Compacting and a todo in progress, and on a
+ *                         Codex page the bar of the account and usage meter
  *   the page's tint       the icon's orange #ff8a5b, green or blue 18% (12% in a light theme) into your message's own
  *                         fill (the text colour 10%, 7% in a light theme, into the page's ground): your message's fill;
  *                         none in high contrast
@@ -239,6 +240,11 @@ function readColors(want) {
   if (model) put('modelPill', over(cs(model).color));
   const ringBtn = add(document.body, '<button style="outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder))">x</button>');
   put('focusRing', over(cs(ringBtn).outlineColor));
+  /* A Codex page's account and usage meter: its bar in the page's green, not the theme's chart blue. */
+  if (want.agent === 'Codex') {
+    const meter = add(document.body, '<div class="cx-meter-track"><span class="cx-meter-fill" style="width: 50%"></span></div>');
+    put('meterFill', over(cs(meter.firstElementChild).backgroundColor), hc ? undefined : want.mark);
+  }
   made.forEach((e) => e.remove());
   return out;
 }

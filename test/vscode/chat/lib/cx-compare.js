@@ -1,0 +1,446 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * One Codex conversation pictured twice in the same window, for test/vscode/chat/run.js: in Codex's own page (the
+ * official extension openai.chatgpt, installed into the run's profile at OFFICIAL) and in Agent Tower's Codex page,
+ * each in an editor tab of the same width, with a picture of each at the start and at each place a case names.
+ *
+ * The step cx-compare runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent
+ * Tower and calls prepare() before the window starts, which writes the run's CODEX_HOME. A run of every step leaves it
+ * out, saying so, since it needs the official extension from the marketplace.
+ *
+ * A case is a made-up conversation, written by a module of test/vscode/chat/compare/ (every .js file there; each
+ * exports cases({ cwd, now }) returning a list of cases):
+ *
+ *   { name, rollouts: [{ id, lines }, ...], ready, marks: [{ name, text }, ...], live: [...], note }
+ *
+ * `name` is lower-case letters, digits and hyphens. `rollouts` are Codex rollout files, each an id and its lines (the
+ * objects of each JSONL line); the first is the conversation opened, any others are conversations it names (the one it
+ * was forked from, say). Each is written twice under CODEX_HOME/sessions: as given for Codex's page, and with every
+ * one of the case's ids changed (towerId()) for Agent Tower's, so that neither app-server holds a conversation the other
+ * opens. `ready` is a text the conversation shows once drawn, by default the text of its first user message; each
+ * mark's `text` is a text to scroll to before a picture named after the mark; `live` are steps done on each page after
+ * that, as the user would (live() below). Anything else of the conversation that
+ * has to be on disk (an image a message names) the module writes itself, under `cwd`, the window's folder, which every
+ * conversation's cwd should be.
+ *
+ * AGENT_TOWER_CHAT_CX_COMPARE, a regular expression, takes only the cases whose `<module>/<name>` it matches (the
+ * module's file name without .js), e.g. user-side/ or ^user-side/steer.
+ *
+ * Every turn the app-server sends to a model goes to a stand-in on 127.0.0.1 (startModel()), named in CODEX_HOME's
+ * config.toml with requires_openai_auth = false, so that neither page asks anyone to sign in. Pictures and what each
+ * page shows as text go to <out>/compare/<module>/<name>/: official.png and tower.png, official-<mark>.png and
+ * tower-<mark>.png, and a .txt of each page's visible text beside each picture; <out>/compare/index.json lists them,
+ * with whatever did not come.
+ *
+ * Other steps can use the same parts: openOfficial(t, id), openTower(t, id), scrollToText(t, frame, text),
+ * picture(t, file), close(t).
+ */
+const fs = require('fs');
+const http = require('http');
+const path = require('path');
+const shotPlace = require('./shot-place');
+const { until } = require('./window');
+
+const ROOT = path.join(__dirname, '..', '..', '..', '..');
+const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
+const STEP = 'cx-compare';
+/* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
+   id@version, or a .vsix). */
+const OFFICIAL = 'openai.chatgpt@26.1215.22330';
+const EDITOR = '#workbench\\.parts\\.editor';
+const MODEL = 'gpt-5.5';
+const PROVIDER = 'compare';
+/* How long a page may take to draw a conversation. */
+const OPEN_MS = 90000;
+
+const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim() || OFFICIAL;
+/* Whether this run takes the step: only when the steps were picked and it is one of them. */
+const wanted = (picked) => !!picked && picked.has(STEP);
+
+/* The id of a conversation's copy for Agent Tower's page: its last group's first two digits made "ee". */
+function towerId(id) {
+  const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-)([0-9a-f]{2})([0-9a-f]{10})$/i.exec(String(id));
+  if (!m || m[2].toLowerCase() === 'ee') throw new Error(`a case's conversation id must be a UUID whose last group does not start with "ee": ${id}`);
+  return `${m[1]}ee${m[3]}`;
+}
+
+/* Every case of the modules in CASES whose `<module>/<name>` AGENT_TOWER_CHAT_CX_COMPARE matches, with the module's
+   name. */
+function casesOf({ cwd, now }) {
+  const only = process.env.AGENT_TOWER_CHAT_CX_COMPARE ? new RegExp(process.env.AGENT_TOWER_CHAT_CX_COMPARE) : null;
+  const out = [];
+  for (const file of fs.readdirSync(CASES).filter((f) => f.endsWith('.js')).sort()) {
+    const mod = file.slice(0, -3);
+    for (const c of require(path.join(CASES, file)).cases({ cwd, now })) {
+      if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.name)) throw new Error(`${file}: case name ${JSON.stringify(c.name)} is not lower-case and hyphenated`);
+      if (only && !only.test(`${mod}/${c.name}`)) continue;
+      out.push({ ...c, module: mod, key: `${mod}/${c.name}` });
+    }
+  }
+  return out;
+}
+
+/* The text of the first user message of a rollout's lines. */
+function firstUserText(lines) {
+  const ev = lines.find((l) => l.type === 'event_msg' && l.payload && l.payload.type === 'user_message');
+  return ev ? String(ev.payload.message || '').split('\n')[0] : '';
+}
+
+/* Writes `lines` as the rollout of `id` under `home`, dated by its first line. */
+function writeRollout(home, id, lines) {
+  const first = lines[0] && lines[0].timestamp ? new Date(lines[0].timestamp) : new Date();
+  const day = path.join(home, 'sessions', String(first.getUTCFullYear()), String(first.getUTCMonth() + 1).padStart(2, '0'), String(first.getUTCDate()).padStart(2, '0'));
+  fs.mkdirSync(day, { recursive: true });
+  const stamp = first.toISOString().slice(0, 19).replace(/:/g, '-');
+  const file = path.join(day, `rollout-${stamp}-${id}.jsonl`);
+  fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  fs.utimesSync(file, first, first);
+  return file;
+}
+
+/*
+ * A stand-in for the model behind Codex: POST .../responses is answered with a streamed reply, after hold() until
+ * release(). Each request takes the first of state.queue when there is one, else `state.reply(body)`: a string is the
+ * reply's text (by default "Done."); { status, body, headers } is an HTTP answer of that status with that JSON body
+ * (an error of the API, such as 429 with a usage limit, 401 or 400); { cut: true } starts the stream and drops the
+ * connection, as a stream that breaks. Anything else gets 404, so that Codex goes without a model list.
+ */
+function startModel() {
+  let held = null;
+  const waiting = [];
+  const seen = [];
+  const state = { reply: () => 'Done.', queue: [] };
+  const sse = (res, type, payload) => res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...payload })}\n\n`);
+  const answer = (res, body) => {
+    const id = `resp_${seen.length}`;
+    const next = state.queue.length ? state.queue.shift() : state.reply(body);
+    if (next && typeof next === 'object' && next.status) {
+      res.writeHead(next.status, { 'Content-Type': 'application/json', ...(next.headers || {}) });
+      res.end(JSON.stringify(next.body || { error: { message: `status ${next.status}` } }));
+      return;
+    }
+    if (next && typeof next === 'object' && next.cut) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+      sse(res, 'response.created', { response: { id } });
+      res.socket.destroy();
+      return;
+    }
+    const text = String(next && typeof next === 'object' ? next.text : next);
+    const message = { type: 'message', id: `msg_${seen.length}`, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] };
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+    sse(res, 'response.created', { response: { id } });
+    sse(res, 'response.output_item.added', { output_index: 0, item: { ...message, content: [] } });
+    sse(res, 'response.output_text.delta', { output_index: 0, content_index: 0, item_id: message.id, delta: text });
+    sse(res, 'response.output_item.done', { output_index: 0, item: message });
+    sse(res, 'response.completed', { response: { id, usage: { input_tokens: 1200, input_tokens_details: { cached_tokens: 0 }, output_tokens: 20,
+      output_tokens_details: { reasoning_tokens: 0 }, total_tokens: 1220 } } });
+    res.end();
+  };
+  const server = http.createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      seen.push({ method: req.method, url: req.url, bytes: body.length });
+      if (req.method !== 'POST' || !/\/responses$/.test(req.url.replace(/\?.*/, ''))) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        res.end('{"error":{"message":"not served here"}}');
+        return;
+      }
+      if (held) waiting.push(() => answer(res, body)); else answer(res, body);
+    });
+  });
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
+    server.unref();
+    resolve({ url: `http://127.0.0.1:${server.address().port}/v1`, seen, state,
+      hold: () => { held = true; }, release: () => { held = null; while (waiting.length) waiting.shift()(); },
+      turns: () => seen.filter((s) => s.method === 'POST' && /\/responses/.test(s.url)).length, close: () => server.close() });
+  }));
+}
+
+/*
+ * Before the window starts: the model stand-in, CODEX_HOME's config.toml naming it, and both copies of every case.
+ * Resolves to { cases, model, stop }.
+ */
+async function prepare({ codexHome, folder, now = Date.now() }) {
+  const model = await startModel();
+  fs.mkdirSync(codexHome, { recursive: true });
+  fs.writeFileSync(path.join(codexHome, 'config.toml'), [
+    `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', '',
+    `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the comparisons"', `base_url = "${model.url}"`, 'wire_api = "responses"',
+    'requires_openai_auth = false', '', '[analytics]', 'enabled = false', ''].join('\n'));
+  /* And the metrics exporter and the plugins feature off, which test/vscode/lib/codex-net-guard.js adds where they are
+     not set: a codex start otherwise fetches the curated plugins from GitHub. */
+  require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
+  const cases = casesOf({ cwd: folder, now });
+  for (const c of cases) {
+    const ids = c.rollouts.map((r) => r.id);
+    c.officialId = ids[0];
+    c.towerId = towerId(ids[0]);
+    c.ready = c.ready || firstUserText(c.rollouts[0].lines);
+    for (const r of c.rollouts) {
+      /* Codex lists only the conversations of the provider it runs with. */
+      for (const l of r.lines) if (l.type === 'session_meta' && l.payload) l.payload.model_provider = PROVIDER;
+      writeRollout(codexHome, r.id, r.lines);
+      const text = ids.reduce((s, id) => s.split(id).join(towerId(id)), JSON.stringify(r.lines));
+      writeRollout(codexHome, towerId(r.id), JSON.parse(text));
+    }
+  }
+  console.log(`  note  cx-compare: ${cases.length} case(s) written to ${codexHome} for ${official()}; the model stand-in at ${model.url}`);
+  return { cases, model, stop: () => model.close() };
+}
+
+/* What a page's frame shows as text, and how tall its tallest scroller is, so that a page still drawing can be told
+   from one at rest. */
+const restOf = (frame) => frame.evaluate(() => {
+  const scrollers = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 4);
+  return `${(document.body && document.body.innerText || '').length}:${scrollers.map((e) => e.scrollHeight).join(',')}`;
+}).catch(() => '');
+/* Resolves once `frame` reads the same three times in a row, a quarter of a second apart, or after `ms`. */
+async function settled(frame, ms = 15000) {
+  let last = null, same = 0;
+  return until(async () => {
+    const now = await restOf(frame);
+    same = now === last ? same + 1 : 0;
+    last = now;
+    return same >= 2;
+  }, ms, 250);
+}
+
+/* The frame of the page of Codex's own extension on screen whose text holds `ready`. */
+async function officialFrame(page, ready, ms = OPEN_MS) {
+  return until(async () => {
+    for (const f of page.frames()) {
+      const outer = f.parentFrame();
+      if (!outer || !/[?&]extensionId=openai\.chatgpt(&|$)/.test(outer.url())) continue;
+      try {
+        const el = await outer.frameElement();
+        if (!el || !(await el.isVisible())) continue;
+        if (await f.evaluate((t) => !!document.body && document.body.innerText.includes(t), ready)) return f;
+      } catch (_) { /* a frame going away */ }
+    }
+    return null;
+  }, ms, 500);
+}
+
+/* The frame of Agent Tower's chat page of conversation `id` on screen once its log holds `ready`. */
+async function towerFrame(page, id, ready, ms = OPEN_MS) {
+  return until(async () => {
+    for (const f of page.frames()) {
+      try {
+        if (!(await f.$(`body[data-conversation=${JSON.stringify(String(id))}] #log`))) continue;
+        const outer = f.parentFrame();
+        const el = outer ? await outer.frameElement() : null;
+        if (el && !(await el.isVisible())) continue;
+        if (await f.evaluate((t) => (document.getElementById('log').innerText || '').includes(t), ready)) return f;
+      } catch (_) { /* a frame going away */ }
+    }
+    return null;
+  }, ms, 500);
+}
+
+/* Closes every editor and leaves one editor group, so that each page is drawn alone and as wide. */
+const close = (t) => t.call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => false);
+
+/* Opens conversation `id` in a tab of Codex's own page, by the route its own tabs are restored from. */
+async function openOfficial(t, id, ready) {
+  await close(t);
+  await t.call('const uri = vscode.Uri.from({ scheme: "openai-codex", authority: "route", path: "/local/" + arg }); await vscode.commands.executeCommand("vscode.openWith", uri, "chatgpt.conversationEditor", vscode.ViewColumn.One); return true;', id).catch(() => false);
+  const f = await officialFrame(t.page, ready);
+  if (f) { await dismissDialogs(t.page); await settled(f); }
+  return f;
+}
+
+/* Opens conversation `id` in Agent Tower's chat page. */
+async function openTower(t, id, ready) {
+  await close(t);
+  await t.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
+  const f = await towerFrame(t.page, id, ready);
+  if (f) { await dismissDialogs(t.page); await settled(f); }
+  return f;
+}
+
+/* In the page: marks the log (the tallest scroller, or the one Codex's own page names as its timeline) with
+   data-cx-compare-log and the element of the log on screen that holds `want` with data-cx-compare-hit; resolves to
+   { log, hit, height }. Only text inside a scroller counts, so a title in the page's header is not taken for the row. */
+const LOOK = (want) => {
+  const scrolls = (e) => e.scrollHeight > e.clientHeight + 20 && /(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY);
+  const log = document.querySelector('[data-app-action-timeline-scroll]') || [...document.querySelectorAll('*')].filter(scrolls).sort((a, b) => b.clientHeight - a.clientHeight)[0];
+  for (const e of document.querySelectorAll('[data-cx-compare-log], [data-cx-compare-hit]')) { e.removeAttribute('data-cx-compare-log'); e.removeAttribute('data-cx-compare-hit'); }
+  if (log) log.setAttribute('data-cx-compare-log', '');
+  let hit = null;
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n && !hit; n = w.nextNode()) {
+    if (!n.nodeValue.includes(want)) continue;
+    const el = n.parentElement;
+    if (!el || !el.getClientRects().length) continue;
+    for (let e = el; e && e !== document.body; e = e.parentElement) if (e === log || scrolls(e)) { hit = el; break; }
+  }
+  if (hit) hit.setAttribute('data-cx-compare-hit', '');
+  return { log: !!log, hit: !!hit, height: log ? log.scrollHeight : 0, top: log ? log.scrollTop : 0, max: log ? log.scrollHeight - log.clientHeight : 0 };
+};
+
+/*
+ * Scrolls `frame` until an element of its log holds `text`, and puts that element in the middle of the log, with the
+ * wheel of the pointer over the log as the user would scroll. A page that holds only its latest turns and reads older
+ * ones as its log nears the top (Codex's own page, and Agent Tower's Codex page) is wheeled up until the text comes or
+ * the log has neither grown nor moved for two seconds; one that draws only the rows near what is in view is then wheeled
+ * down from its top, most of the log's height at a time. Resolves to whether it was found.
+ */
+async function scrollToText(t, frame, text) {
+  const look = () => frame.evaluate(LOOK, text).catch(() => ({ log: false, hit: false }));
+  let at = await look();
+  if (!at.log) return false;
+  const box = await frame.$('[data-cx-compare-log]').then((h) => h && h.boundingBox()).catch(() => null);
+  if (!box) return false;
+  await t.page.mouse.move(box.x + box.width / 2, box.y + Math.min(box.height / 2, 200));
+  const step = Math.max(200, Math.round(box.height * 0.7));
+  /* Up, until the text is drawn or the log stops moving and growing. */
+  for (let i = 0; !at.hit && i < 200; i++) {
+    const before = at;
+    await t.page.mouse.wheel(0, -step * 3);
+    at = await until(async () => { const now = await look(); return now.hit || now.height !== before.height || now.top !== before.top ? now : null; }, 2000, 150) || await look();
+    if (!at.hit && at.height === before.height && at.top === before.top) break;
+  }
+  /* Down, from the top. */
+  for (let i = 0; !at.hit && i < 400; i++) {
+    const before = at;
+    await t.page.mouse.wheel(0, step);
+    at = await until(async () => { const now = await look(); return now.hit || now.top !== before.top ? now : null; }, 2000, 150) || await look();
+    if (!at.hit && at.top === before.top) break;
+  }
+  if (!at.hit) return false;
+  await frame.evaluate(() => { const e = document.querySelector('[data-cx-compare-hit]'); if (e) e.scrollIntoView({ block: 'center' }); }).catch(() => {});
+  await settled(frame, 5000);
+  return true;
+}
+
+/* Answers Cancel to a dialog VS Code draws over the window, such as Agent Tower's question whether to trust the work
+   plan hooks it installs in Codex, which would sit over both pages in every picture. Resolves to the dialogs closed. */
+async function dismissDialogs(page) {
+  let n = 0;
+  for (let i = 0; i < 3; i++) {
+    const box = page.locator('.monaco-dialog-box').first();
+    if (!(await box.isVisible().catch(() => false))) break;
+    const text = (await box.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200);
+    const cancel = box.locator('.dialog-buttons a.monaco-button, .dialog-buttons .monaco-button', { hasText: /^(Cancel|Close|Not now)$/ }).first();
+    if (await cancel.isVisible().catch(() => false)) await cancel.click().catch(() => {});
+    else await page.keyboard.press('Escape').catch(() => {});
+    await until(async () => !(await box.isVisible().catch(() => false)), 5000, 200);
+    console.log(`  note  cx-compare: answered Cancel to the dialog "${text}"`);
+    n++;
+  }
+  return n;
+}
+
+/* A picture of the editor area to `file` (of the whole window when the part cannot be cut out), the whole window
+   beside it as <file>-window.png, and the visible text of `frame` as <file>.txt. */
+async function picture(t, file, frame) {
+  const { page } = t;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  await dismissDialogs(page);
+  await page.mouse.move(2, 2).catch(() => {});
+  await shotPlace.overlayScroll(page);
+  const full = file.replace(/\.png$/, '-window.png');
+  await page.screenshot({ path: full });
+  const el = await page.$(EDITOR);
+  const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
+  if (!cut.image) fs.copyFileSync(full, file);
+  if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
+  return file;
+}
+
+/* The message box of a page: Agent Tower's #input, or the editable box of Codex's own page nearest its bottom. Marks it
+   with data-cx-compare-box and resolves to its selector, or '' when there is none. */
+async function boxOf(frame, side) {
+  if (side === 'tower') return (await frame.$('#input')) ? '#input' : '';
+  const ok = await frame.evaluate(() => {
+    const all = [...document.querySelectorAll('[contenteditable="true"], textarea')].filter((e) => e.getClientRects().length);
+    all.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
+    for (const e of document.querySelectorAll('[data-cx-compare-box]')) e.removeAttribute('data-cx-compare-box');
+    if (all[0]) all[0].setAttribute('data-cx-compare-box', '');
+    return !!all[0];
+  }).catch(() => false);
+  return ok ? '[data-cx-compare-box]' : '';
+}
+
+/*
+ * A case's `live` steps, done on one page in order, each as the user would:
+ *   { send: text, keys }   types `text` in the message box and presses `keys` (by default ['Enter'])
+ *   { press: key }         presses a key with the focus in the message box (Escape stops a turn)
+ *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
+ *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
+ *   { wait: text }         waits until the page shows `text`
+ *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
+ * Returns what did not come, as lines.
+ */
+async function live(t, frame, side, steps, dir, got) {
+  const missing = [];
+  const { model } = t.prepared;
+  for (const s of steps) {
+    if (s.respond) model.state.queue.push(...s.respond);
+    if (s.hold) model.hold();
+    if (s.release) model.release();
+    if (s.send !== undefined || s.press) {
+      const box = await boxOf(frame, side);
+      if (!box) { missing.push(`${side}: no message box for ${JSON.stringify(s.send || s.press)}`); continue; }
+      await frame.click(box, { timeout: 10000 }).catch(() => {});
+      if (s.send !== undefined) await t.page.keyboard.type(String(s.send), { delay: 5 });
+      for (const k of s.press ? [s.press] : (s.keys || ['Enter'])) await t.page.keyboard.press(k);
+    }
+    if (s.wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), s.wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(s.wait)} on the page`);
+    if (s.picture) { await settled(frame, 8000); got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame)); }
+  }
+  model.release();
+  model.state.queue.length = 0;
+  return missing;
+}
+
+/* Both pictures of case `c`, of each of its marks and of its live steps; returns what was written and what did not
+   come. */
+async function pair(t, c, dir) {
+  const got = { case: c.key, note: c.note || '', official: {}, tower: {}, missing: [] };
+  for (const [side, open, id] of [['official', openOfficial, c.officialId], ['tower', openTower, c.towerId]]) {
+    const frame = await open(t, id, c.ready);
+    if (!frame) { got.missing.push(`${side}: the page did not show ${JSON.stringify(c.ready)} within ${OPEN_MS / 1000} s`); await picture(t, path.join(dir, `${side}.png`)); continue; }
+    got[side].start = path.relative(dir, await picture(t, path.join(dir, `${side}.png`), frame));
+    for (const m of c.marks || []) {
+      if (!(await scrollToText(t, frame, m.text))) { got.missing.push(`${side}: ${m.name}: no ${JSON.stringify(m.text)} on the page`); continue; }
+      got[side][m.name] = path.relative(dir, await picture(t, path.join(dir, `${side}-${m.name}.png`), frame));
+    }
+    if (c.live) got.missing.push(...await live(t, frame, side, c.live, dir, got));
+  }
+  await close(t);
+  return got;
+}
+
+/* t: { page, call, check, shot, out, prepared } */
+async function run(t) {
+  const { check, shot, out, prepared } = t;
+  if (!prepared) {
+    console.log(`  note  cx-compare is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${official()} from the marketplace`);
+    return;
+  }
+  const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
+  if (!check(!!installed, `Codex's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
+  console.log(`  note  cx-compare: Codex's own extension ${installed}`);
+  const index = { official: installed, cases: [] };
+  for (const c of prepared.cases) {
+    const dir = path.join(out, 'compare', c.module, c.name);
+    const got = await pair(t, c, dir);
+    index.cases.push(got);
+    for (const m of got.missing) console.log(`  note  cx-compare ${c.key}: ${m}`);
+    console.log(`  note  cx-compare ${c.key}: ${dir}`);
+    fs.writeFileSync(path.join(out, 'compare', 'index.json'), JSON.stringify(index, null, 2));
+  }
+  const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
+  check(both === index.cases.length, `each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
+    index.cases.filter((g) => g.missing.length).map((g) => ({ case: g.case, missing: g.missing })));
+  await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR,
+    expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
+}
+
+module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };

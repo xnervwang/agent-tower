@@ -93,10 +93,10 @@ function normInfo(s) {
   if (s.open === true) out.open = true;
   if (typeof s.engine === 'string' && s.engine) out.engine = s.engine;
   if (typeof s.channel === 'string' && s.channel) out.channel = s.channel;
-  /* The session list's fields an engine gives for its row (src/engines/codex/session-list.js, goals.js, elsewhere.js);
-     engine-source.js toSession() makes the Session's of them. */
+  /* The session list's fields an engine gives for its row (src/engines/codex/session-list.js, goals.js, elsewhere.js;
+     `prompt`, src/engines/contract.js listSessions); engine-source.js toSession() makes the Session's of them. */
   if (['user', 'background', 'subagent'].includes(s.kind)) out.kind = s.kind;
-  for (const k of ['parentId', 'branch', 'worktree']) if (typeof s[k] === 'string' && s[k]) out[k] = s[k];
+  for (const k of ['parentId', 'branch', 'worktree', 'prompt']) if (typeof s[k] === 'string' && s[k]) out[k] = s[k];
   if (s.unseen === true) out.unseen = true;
   /* Its engine runs a program of its own now, shown in a window or not (src/engines/contract.js listSessions). */
   if (s.live === true) out.live = true;

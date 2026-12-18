@@ -104,6 +104,10 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     const info = mapper.sessionInfoOf({ id: 'x', name: null, preview: 'First line\nsecond', cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'active', activeFlags: ['waitingOnUserInput'] } });
     eq([info.title, info.createdAt, info.lastActiveAt, info.status, info.waitingFor], ['First line', 1797000000000, 1797000100000, 'waiting', { kind: 'question', tool: '' }],
       'a listed thread has the first line of its preview as title, its times in milliseconds, and the status waiting while a question to the user is open');
+    const renamed = mapper.sessionInfoOf({ id: 'r', name: 'Panel pixel', preview: 'Why is the\npanel one pixel off?', cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'idle' } });
+    const long = mapper.sessionInfoOf({ id: 'l', name: 'Long', preview: 'x'.repeat(300), cwd: '/w', createdAt: 1797000000, updatedAt: 1797000100, status: { type: 'idle' } });
+    eq([renamed.title, renamed.prompt, 'prompt' in info, long.prompt.length, long.prompt.endsWith('…')], ['Panel pixel', 'Why is the panel one pixel off?', false, 200, true],
+      'a named thread also gives its first message as one line of at most 200 characters for the history list\'s search, and one titled by that message does not');
   }
 
   /* ── a conversation another process holds ── */

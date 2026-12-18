@@ -363,6 +363,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     kind: ['background', 'subagent'].includes(row.kind) ? row.kind : 'user',
   };
   if (row.parentId) out.parentId = String(row.parentId);
+  /* Its first message from the user, when its title is another (src/engines/contract.js listSessions `prompt`). */
+  const prompt = typeof row.prompt === 'string' ? row.prompt.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  if (prompt && prompt !== out.title) out.prompt = prompt;
   if (steward === true) out.steward = true;
   if (row.branch) out.branch = String(row.branch).slice(0, 200);
   if (row.worktree) out.worktree = String(row.worktree).slice(0, 100);
@@ -449,6 +452,10 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     out.activity = 'stopped';
     out.running = false;
   }
+  /* Its engine has not read when its last turn ended and its last reply landed yet (Codex's, src/engines/codex/
+     session-list.js): nothing unread is counted until it has. One that runs, waits or has work running, as Codex's own
+     list, its marks or this window says, keeps the dot that shows it. */
+  if (row.detail === false && !here && !host && out.activity === 'stopped') out.detail = false;
   return out;
 }
 

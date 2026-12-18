@@ -40,7 +40,7 @@ test('a remark is one line of at most 240 characters that starts no block, as th
   assert.equal(P.remarkShape(null), false);
 });
 
-test("a reply's text is a remark once a call of its turn follows it, on a Claude Code or OpenCode page only", () => {
+test("a reply's text is a remark once a call of its turn follows it, on a Claude Code page only", () => {
   const fn = PAGE.slice(PAGE.indexOf('function remarkRows('), PAGE.indexOf('function remarkRows(') + 1400);
   assert.ok(fn.startsWith('function remarkRows('), 'the page finds them');
   assert.match(fn, /call: n\.matches\('\.tool, \.question'\), reply: \(item && item\.replyId\) \|\| '', turn: item \? item\.turn : undefined,/, 'calls and questions, with their reply and turn');
@@ -48,7 +48,8 @@ test("a reply's text is a remark once a call of its turn follows it, on a Claude
   assert.match(fn, /return new Set\(P\.remarkPicks\(rows\)\.map\(\(i\) => list\[i\]\)\);/, 'picked as P.remarkPicks reads them');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't1' }]), [0], 'a call of its turn right after it');
   assert.deepEqual(P.remarkPicks([{ remark: true, turn: 't1' }, { call: true, turn: 't2' }]), [], 'a call of another turn');
-  assert.match(PAGE, /const remarks = AGENT === 'Codex' \? new Set\(\) : remarkRows\(shown\);/, "a Codex page's timeline is its own");
+  assert.match(PAGE, /const remarks = AGENT === 'Codex' \|\| AGENT === 'OpenCode' \? new Set\(\) : remarkRows\(shown\);/,
+    "a Codex page's timeline is its own, and an OpenCode page's replies stay replies, so that a call coming after one moves none of its words");
   assert.match(PAGE, /if \(n\.classList\.contains\('reply'\)\) n\.classList\.toggle\('remark', remark\);/);
   assert.match(PAGE, /if \(row && !n\.classList\.contains\('reply'\)\) steps\.push\(n\);\n\s*else if \(remark\) steps\.push\(n\);\n\s*else \{ closeSteps\(\);/,
     'it joins the steps the line runs through, where any other reply ends them');

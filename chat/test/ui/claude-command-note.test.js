@@ -147,7 +147,7 @@ test('a note\'s time is the hour on a twelve-hour clock and the minutes', () => 
 });
 
 test('a turn whose command the program answered with a note shows no figures, as one that only compacted', () => {
-  assert.match(PAGE, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && \(it\.otherKind === 'promptBlocked' \|\| \(it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true\)\)\)\)\) return false;/);
+  assert.match(PAGE, /if \(it\.kind !== 'compaction' && !\(it\.kind === 'other' && \(it\.otherKind === 'promptBlocked' \|\| \(it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true \|\| it\.commandResult === true\)\)\)\)\) return false;/);
 });
 
 test('the /clear a new session shows offers nothing to fork, rewind or edit, and the session still has nothing to fork', () => {
@@ -182,7 +182,7 @@ test('a command\'s answer in no form is drawn as a reply of its own: its time an
 test('its words are a reply\'s, 20px in, as far under your message as a reply\'s, after a dash in the quiet ink level with their first line, and its turn has no figures', () => {
   assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.command-answer'), 'position: relative; margin-top: 0; padding: 14.5px 0 0 20px; font-size: var(--vscode-chat-font-size, 13px); line-height: 1.5; color: var(--at-ink-read);');
   assert.equal(rule('body:not([data-agent="Codex"]) .notice.level-local.command-answer::before'), 'content: ""; position: absolute; left: 3px; top: calc(14.5px + var(--vscode-chat-font-size, 13px) * 0.75 - 0.75px); width: 7px; height: 0; border-top: 1.5px solid var(--at-ink-quiet);');
-  assert.match(PAGE, /it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true\)/);
+  assert.match(PAGE, /it\.otherKind === 'localCommand' && \(!!it\.noteForm \|\| it\.commandAnswer === true \|\| it\.commandResult === true\)/);
 });
 
 test('an answer shows its lines without the spaces they start with, as the panel\'s Markdown does, the spaces between words kept; a note as said', () => {

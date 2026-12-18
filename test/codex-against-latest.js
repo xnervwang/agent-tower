@@ -19,7 +19,9 @@
  * from npm: the package of this machine's platform, used only when its sha512 is the one npm records. Only the program is
  * taken from it, into a temporary folder, and nothing is installed. It is run with a CODEX_HOME of its own, as
  * `codex app-server generate-json-schema --experimental`, since the engine asks for the experimental API; its tool
- * handlers are read from the program itself.
+ * handlers are read from the program itself. Each run of it goes through test/vscode/lib/codex-net-guard.js: its
+ * CODEX_HOME names a model provider on this machine, the guard checks that before it starts, and its connections go to
+ * the guard's proxy, which refuses any beyond this machine; one refused makes the check fail with 2.
  *
  * The first line names the build: "codex <version> from …", or "schema in <dir>". Exits 1 when a name is in no list or
  * the engine handles one the build no longer has, and 2 when the check could not run.
@@ -37,6 +39,7 @@ const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
 const { execFileSync } = require('child_process');
 const known = require('../src/engines/codex/protocol-known');
+const codexNetGuard = require('./vscode/lib/codex-net-guard');
 
 const REGISTRY = 'https://registry.npmjs.org';
 const PACKAGE = '@openai/codex';
@@ -258,13 +261,22 @@ async function main(argv = process.argv.slice(2)) {
       const env = { ...process.env, CODEX_HOME: path.join(work, 'codex-home'), TMPDIR: tmpDir, TMP: tmpDir, TEMP: tmpDir };
       fs.mkdirSync(env.CODEX_HOME);
       fs.mkdirSync(tmpDir);
+      codexNetGuard.writeLocalConfig(env.CODEX_HOME);
+      const guard = await codexNetGuard.start({ dir: path.join(work, 'codex-net-guard') });
+      Object.assign(env, guard.env());
       const run = (args, timeout) => {
+        const ok = codexNetGuard.checkConfig({ codexHome: env.CODEX_HOME, cwd: process.cwd(), args, env });
+        if (!ok.ok) throw new Error(`codex ${args.join(' ')} not started: ${ok.problems.join('; ')}`);
+        let out;
         try {
-          return execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout });
+          out = execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout });
         } catch (e) {
           const said = String(e.stderr || '').trim().split('\n').pop();
           throw new Error(`codex ${args.join(' ')} failed: ${String(e.message).split('\n')[0]}${said ? ` (${said})` : ''}`);
         }
+        const tried = guard.events().filter((e) => e.kind !== 'local' && e.kind !== 'window');
+        if (tried.length) throw new Error(`codex ${args.join(' ')}: ${tried.map(codexNetGuard.describe).join('; ')}`);
+        return out;
       };
       const version = (/(\d+\.\d+\.\d+\S*)/.exec(run(['--version'], 30000)) || [])[1] || 'unknown';
       console.log(`codex ${version} from ${from}`);
@@ -272,6 +284,7 @@ async function main(argv = process.argv.slice(2)) {
       run(['app-server', 'generate-json-schema', '--experimental', '--out', out], 120000);
       const handlers = known.toolHandlersOfFile(program);
       found = { ...known.readSchema(out), tools: known.questionTools(handlers) };
+      guard.stop();
       if (opt.fixture) {
         fs.writeFileSync(path.resolve(opt.fixture), fixtureText(fixtureOf(out, handlers, version)));
         console.log(`fixture written to ${opt.fixture}`);
@@ -290,4 +303,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { npmPlatform, integrityOk, pickProgram, fixtureOf, fixtureText, main };
+module.exports = { npmPlatform, integrityOk, pickProgram, fromNpm, fixtureOf, fixtureText, main };

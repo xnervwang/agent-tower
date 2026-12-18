@@ -280,7 +280,7 @@ button:disabled {
   cursor: default;
 }
 button:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .secondary, .danger {
@@ -735,7 +735,7 @@ button:focus-visible, select:focus-visible, textarea:focus-visible {
   font: inherit;
 }
 .text:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .list {
