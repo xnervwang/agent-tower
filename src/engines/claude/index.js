@@ -49,7 +49,7 @@
  * pick's included (conversation.js), a million; a conversation whose newest reply had none gets it once it is known
  * (conversation.js windowsChanged).
  *
- * A folder's list also has the conversations of the other working trees of the folder's Git repository, the main one
+ * A folder's list also has the conversations of the other working trees of its Git repository, the main one
  * and the linked ones wherever they are (worktrees.js), as the lists of the other agents have them. A row has the Git
  * branch its conversation's last message was written on (`branch`), and, listed for a folder, the name of the Claude
  * Code worktree of that folder it runs in (`worktree`, sessions.js worktreeOf), or of the other working tree it is in.
