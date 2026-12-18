@@ -534,12 +534,12 @@ async function run(t) {
   await viaUi('agentTower.chat.toggleFocusView', () => page.keyboard.press('Control+Alt+KeyF'));
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
-  check(!!on && set === true && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.replies >= 1 && on.pressed === 'true'
+  check(!!on && set === true && on.users === on.allUsers && on.tools === 0 && on.thinking === before.thinking && on.replies >= 1 && on.pressed === 'true'
     && (real || (before.early.join() === 'true' && on.early.join() === 'true')),
-  'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and every reply, a turn\'s earlier reply too, and hides tool rows and thinking', { before, on, set });
+  'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and every reply, a turn\'s earlier reply too, and the thoughts with words, and hides tool rows', { before, on, set });
   await toUser(3);
   await picture('g07-focus-view-dark', { features: ['focus view'], part: EDITOR,
-    expect: 'Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn\'s figures, if any), a reply written between two calls too; each run of a turn\'s tool calls has one folded row in their place, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; no thinking rows, open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
+    expect: 'Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn\'s figures, if any), a reply written between two calls too; each run of a turn\'s tool calls has one folded row in their place, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; a thinking row only where the thought has words, no open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
   await chat.click('#focusBtn');
   await chat.hover('#log').catch(() => {});
   const off = await until(async () => { const f = await focusOf(); return !f.on && (await read('focusView')) === false ? f : null; }, 10000);
