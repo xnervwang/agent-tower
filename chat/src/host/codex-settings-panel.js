@@ -49,6 +49,7 @@ const path = require('path');
 const crypto = require('crypto');
 const brand = require('../brand');
 const { HOOK_LAYERS } = require('../../media/codex-settings');
+const { codexContextMeter } = require('./codex-settings');
 
 const VIEW_TYPE = 'agentTower.codexSettings';
 const TITLE = 'Codex Settings';
@@ -72,7 +73,8 @@ const BROWSE = 'https://chatgpt.com/plugins';
 const GENERAL = Object.freeze({
   reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
   followUp: { key: 'codex.followUpQueueMode', values: ['queue', 'steer'], fallback: 'queue' },
-  contextMeter: { key: 'contextMeter', values: [true, false], fallback: true },
+  /* Codex pages' own, which falls back on the setting every agent's pages share until it is set (codexContextMeter). */
+  contextMeter: { key: 'codex.contextMeter', values: [true, false], fallback: true },
 });
 /* Send message's setting, and the older switch it falls back on while that setting is not there. */
 const ENTER = 'codex.composerEnterBehavior';
@@ -211,7 +213,7 @@ function createCodexSettings(deps) {
     const three = declared(ENTER);
     const set = three && typeof c.inspect === 'function' ? c.inspect(ENTER) : null;
     const chosen = set && (set.globalValue !== undefined || set.workspaceValue !== undefined || set.workspaceFolderValue !== undefined) ? c.get(ENTER) : '';
-    return { reviewDelivery: own(GENERAL.reviewDelivery), followUp: own(GENERAL.followUp), contextMeter: own(GENERAL.contextMeter) !== false,
+    return { reviewDelivery: own(GENERAL.reviewDelivery), followUp: own(GENERAL.followUp), contextMeter: codexContextMeter(c),
       send: SENDS.includes(chosen) ? chosen : c.get(CTRL_ENTER, false) === true ? 'cmdAlways' : 'enter', threeSends: three, language: 'auto',
       /* The shortcuts' modifier is ⌘ on macOS, as Codex's page writes them for the platform its host runs on. */
       platform: process.platform };

@@ -71,7 +71,7 @@ const { createChannels } = require('../src/engines/channels');
 const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { folderTest } = require('../src/folders');
-const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require('./src/host/codex-settings');
+const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings, codexContextMeter } = require('./src/host/codex-settings');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
@@ -906,7 +906,11 @@ function start(context, log, gate, channel, core) {
     },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
-    partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
+    /* A Codex page's context meter follows Codex's own setting (src/host/codex-settings.js codexContextMeter). */
+    partsOff: (engine) => {
+      const c = vscode.workspace.getConfiguration(brand.prefix);
+      return PAGE_PARTS.filter((k) => (k === 'contextMeter' && engine === 'codex' ? !codexContextMeter(c) : c.get(k, true) === false));
+    },
     /* The words of the working line for a conversation of `engine` (agentTower.chat.spinnerVerbs). */
     workingVerbs: (engine) => {
       const verbs = require('./src/host/working-verbs');
@@ -923,7 +927,7 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
-    else if ([...PAGE_PARTS, 'spinnerVerbs', 'transcriptWidth'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
+    else if ([...PAGE_PARTS, 'codex.contextMeter', 'spinnerVerbs', 'transcriptWidth'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `Agent Tower: "${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); the colour of your own messages is left as the page draws it.`);

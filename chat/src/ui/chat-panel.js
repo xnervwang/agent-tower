@@ -2534,9 +2534,9 @@ ${files.scripts}
       try { px = [768, 960, 1280].includes(this.view.width()) ? this.view.width() : 1280; } catch (_) { px = 1280; }
       this.post({ type: 'width', px });
     }
-    /* The parts of the page its settings turn off (view.partsOff(), chat/index.js PAGE_PARTS). */
+    /* The parts of the page its settings turn off (view.partsOff(engine), chat/index.js PAGE_PARTS), for its agent. */
     let off = [];
-    try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff() : []; } catch (_) { off = []; }
+    try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff(this.conversation && this.conversation.engine) : []; } catch (_) { off = []; }
     this.post({ type: 'parts', off: (Array.isArray(off) ? off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)) });
     /* The conversation, for what the page's right-click menu does on it (chat/index.js). */
     this.post({ type: 'menuOf', id: this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '' });

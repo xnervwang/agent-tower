@@ -78,9 +78,20 @@ test('each of General\'s rows writes its setting, a value it does not take is le
   await t.s.onMessage({ type: 'setGeneral', key: 'followUp', value: 'sideways' });
   await t.s.onMessage({ type: 'setGeneral', key: 'tokenMode', value: 'x' });
   assert.deepEqual(t.control.state.configWrites.map((w) => [w[0], w[1]]), [['agentTower.chat.codex.reviewDelivery', 'detached'], ['agentTower.chat.codex.followUpQueueMode', 'steer'],
-    ['agentTower.chat.contextMeter', false], ['agentTower.chat.codex.composerEnterBehavior', 'cmdAlways'], ['agentTower.chat.codex.composerEnterBehavior', 'cmdIfMultiline']]);
+    ['agentTower.chat.codex.contextMeter', false], ['agentTower.chat.codex.composerEnterBehavior', 'cmdAlways'], ['agentTower.chat.codex.composerEnterBehavior', 'cmdIfMultiline']]);
   assert.deepEqual(t.section('general').data.send, 'cmdIfMultiline', 'Send message writes the three-way setting, so all three choices are kept');
   assert.deepEqual(Object.keys(GENERAL), ['reviewDelivery', 'followUp', 'contextMeter']);
+});
+
+test('Show context usage is Codex pages\' own: it follows the setting every page shares until it has a value of its own', async () => {
+  const shared = make({ 'agentTower.chat.contextMeter': false });
+  await shared.s.onMessage({ type: 'ready' });
+  assert.equal(shared.section('general').data.contextMeter, false, 'unset, it reads the shared setting');
+  const own = make({ 'agentTower.chat.contextMeter': false, 'agentTower.chat.codex.contextMeter': true });
+  await own.s.onMessage({ type: 'ready' });
+  assert.equal(own.section('general').data.contextMeter, true, 'set, Codex pages\' own wins');
+  await own.s.onMessage({ type: 'setGeneral', key: 'contextMeter', value: false });
+  assert.deepEqual(own.control.state.configWrites.map((w) => [w[0], w[1]]), [['agentTower.chat.codex.contextMeter', false]], 'and a change writes it alone, the shared one left as it is');
 });
 
 test('peek reads a section for the tabs\' counts without making it the one shown; Learn more goes only to Codex\'s docs', async () => {

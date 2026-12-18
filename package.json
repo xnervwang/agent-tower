@@ -2053,6 +2053,11 @@
           "scope": "application",
           "markdownDescription": "How much turn detail Codex shows in a Codex conversation's log."
         },
+        "agentTower.chat.codex.contextMeter": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. Changes take effect at once."
+        },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
           "enum": ["inline", "detached"],

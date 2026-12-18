@@ -104,6 +104,16 @@ function codexSettings(vscode, { zone } = {}) {
   };
 }
 
+/* Whether Codex pages show the context meter, `c` the agentTower.chat settings: agentTower.chat.codex.contextMeter,
+   which Codex Settings' Show context usage sets for Codex pages alone, once it has a value of its own; until then the
+   setting every agent's pages share, agentTower.chat.contextMeter. */
+function codexContextMeter(c) {
+  let own = null;
+  try { own = typeof c.inspect === 'function' ? c.inspect('codex.contextMeter') : null; } catch (_) { own = null; }
+  const set = !!own && [own.globalValue, own.workspaceValue, own.workspaceFolderValue].some((v) => typeof v === 'boolean');
+  try { return set ? c.get('codex.contextMeter') !== false : c.get('contextMeter', true) !== false; } catch (_) { return true; }
+}
+
 /* The settings codexSettings() reads, under agentTower.chat. */
 const OWN = Object.freeze(['codex.contextWindow', 'codex.skillsListBudget', 'codex.disabledSkills', 'codex.reviewDelivery', 'codex.followUpQueueMode',
   'tellCodexYourTimeZone']);
@@ -122,4 +132,4 @@ function onDidChangeSettings(vscode, fn) {
   return { dispose: () => { for (const s of subs.splice(0)) { try { s.dispose(); } catch (_) { /* gone */ } } } };
 }
 
-module.exports = { codexSettings, onDidChangeSettings, affects, followUpModeOf, extensionPathOf, KEYS };
+module.exports = { codexSettings, onDidChangeSettings, affects, followUpModeOf, extensionPathOf, codexContextMeter, KEYS };

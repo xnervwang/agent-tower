@@ -96,6 +96,7 @@ const WINDOW = Object.freeze([
   'agentTower.chat.userMessageEdge',
   'agentTower.chat.infoButton',
   'agentTower.chat.contextMeter',
+  'agentTower.chat.codex.contextMeter',
   'agentTower.chat.contextShare',
   'agentTower.chat.cost',
   'agentTower.chat.modelName',
