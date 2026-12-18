@@ -19,7 +19,9 @@ const kit = require('./t7-bg-kit');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const ID = '4d1c7a2e-5b3f-4c6d-8e9a-0b1c2d3e4f5a';
 const TURNS = 300;
-const OPEN_MS = 3000;
+/* What a 300-turn conversation's first open in a window took on the Linux test machine (c7a.2xlarge) was about 1.5 s, with
+   room for a slower machine. */
+const OPEN_MS = 2000;
 /* The words of the conversation's last reply, as long() writes it. */
 const LAST = `Step ${TURNS} done`;
 

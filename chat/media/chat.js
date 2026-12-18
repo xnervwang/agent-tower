@@ -4349,6 +4349,19 @@
     schedulePin();
     return true;
   }
+  /* After a reset the rows at the end of the log go in first, LATEST_ROWS at a time until they are twice as tall as the
+     log or the slice's time is up; the rows above them go in over the frames after (drawFrame). Put in at once, a long
+     conversation's rows would all be laid out before its first frame, most of them out of sight. A log of no height (a
+     page not shown) takes them by the slice's time alone. */
+  const LATEST_ROWS = 40;
+  function showLatest() {
+    const until = performance.now() + SLICE_MS;
+    while (staged.lastChild && performance.now() < until) {
+      const n = staged.children.length;
+      showStaged(until, n > LATEST_ROWS ? staged.children[n - LATEST_ROWS] : undefined);
+      if (log.clientHeight > 0 && log.scrollHeight >= 2 * log.clientHeight) break;
+    }
+  }
   /* True while a reset's rows are made a slice at a time (makeRows): the staged rows go into the log once the last is
      made, in the order the rows of a reset made at once would. */
   let makingRows = false;
@@ -6075,8 +6088,14 @@
     entry.more.hidden = !folded;
     entry.less.hidden = !(long && entry.unfolded);
   }
+  /* The extension says the length with every view it sends. The same length again changes nothing: the rows in the log
+     were folded at it as they went in (showStaged), and the property holds it, or is not set while the length is the
+     default the style sheet falls back to. Set again, it would have the whole page's style worked out anew and every
+     folded message measured again, before a long conversation's rows are drawn. */
   function setFold(lines) {
-    foldAt = P.foldLines(lines);
+    const next = P.foldLines(lines);
+    if (next === foldAt) return;
+    foldAt = next;
     document.body.style.setProperty('--fold-lines', String(foldAt));
     paintFolds(ordered.filter((e) => e.clip));
     schedulePin();
@@ -17627,7 +17646,7 @@
         else if (back && placeRow(back.entry, back.offset)) stick = false;
         else {
           stick = true;
-          showStaged(performance.now() + SLICE_MS);
+          showLatest();
           scrollEnd();
         }
         /* The latest rows are in the log by now, so a page that came without its empty page shows none. */
