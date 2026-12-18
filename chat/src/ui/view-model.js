@@ -1113,7 +1113,8 @@ function questionReplyOf(ev) {
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
-   itself, when known. An ordinary question carries none. */
+   itself, when known; `grant`, from Claude Code, for one whose card offers a second answer under Submit answer, as a
+   request offers it ({ allowSession?, places? }). An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -1129,6 +1130,13 @@ function questionWait(ev) {
   /* `source`: the request of Codex's program the question came from, 'requestUserInput' or 'elicitation' (an MCP
      server's form), which picks its chime (chimeOf). */
   if (ev.source === 'requestUserInput' || ev.source === 'elicitation') out.source = ev.source;
+  const g = ev.grant && typeof ev.grant === 'object' && !Array.isArray(ev.grant) && !ev.settled ? ev.grant : null;
+  if (g) {
+    out.grant = {
+      ...(g.allowSession && typeof g.allowSession === 'object' && !Array.isArray(g.allowSession) ? { allowSession: g.allowSession } : {}),
+      ...(Array.isArray(g.places) ? { places: g.places.filter((x) => x && typeof x === 'object') } : {}),
+    };
+  }
   return out;
 }
 

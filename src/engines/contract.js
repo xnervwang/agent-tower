@@ -984,6 +984,9 @@
  *                    Codex's page answers such a form with Accept (accept, with the answers), Deny (decline) or Cancel
  *                    (cancel), none of which stops the turn. Its `serverTitle`, when Codex has listed the server, is the
  *                    title the server gives itself (serverInfo), by which Codex's page names it.
+ *                    Its `grant`, from Claude Code, marks a question whose card offers a second answer under Submit
+ *                    answer, as on a request: { allowSession?, places? } as a PermissionRequest carries them, which
+ *                    respondQuestion's `always` gives.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
@@ -1077,6 +1080,7 @@
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true, timedOut?: true } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string }, source?: 'requestUserInput' | 'elicitation',
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
+ *     grant?: { allowSession?: object, places?: object[] },
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true, answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
@@ -1249,7 +1253,9 @@
  *                    with Esc, as Claude Code's card tells its program. Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
- *   respondQuestion  answers a `question` event; false when that request is no longer open.
+ *   respondQuestion  answers a `question` event; false when that request is no longer open. With `always`, on a
+ *                    question that carries a `grant`, it is its second answer: it allows with the answers given so far
+ *                    and keeps what the grant names, where `destination` says when it is one of the grant's `places`.
  *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
  *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.
@@ -1447,7 +1453,7 @@
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
  *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string, byEscape?: boolean }): boolean,
- *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
+ *   respondQuestion(requestId: string, answer: { action: 'accept', content: object, always?: true, destination?: string } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,

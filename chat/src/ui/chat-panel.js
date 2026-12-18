@@ -2817,8 +2817,12 @@ ${files.scripts}
     if (msg.action === 'accept') {
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
-      if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
-      answer = { action: 'accept', content };
+      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none needed, as
+         Claude Code's card does, with the place its grant is kept in when the page names one. */
+      const always = msg.always === true && !!item.grant;
+      if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
+      const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
+      answer = { action: 'accept', content, ...(always ? { always: true, ...(destination ? { destination } : {}) } : {}) };
     }
     Promise.resolve().then(() => this.conversation.respondQuestion(requestId, answer)).then((ok) => {
       if (ok === false) this.post({ type: 'questionErrors', requestId, errors: ['The question is no longer open.'] });
