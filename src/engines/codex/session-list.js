@@ -10,7 +10,8 @@
  * matching a link and its target alike), for the `codex exec` runs and sub-agents there, and for the ones Codex
  * archived, which Codex lists only when asked for them. The folders below the window's that conversations were started
  * in are read from Codex's state database (state-db.js) and asked for by name too, so that an older conversation of a
- * sub-folder is listed whatever the newest ones on the machine are.
+ * sub-folder is listed whatever the newest ones on the machine are. Codex takes about as long for each folder a request
+ * names, so the folders are asked for FOLDERS_PER_LIST to a request, the requests at once.
  *
  * Each row is SessionInfo (src/engines/contract.js) and these:
  *   kind        'user', 'subagent' (with `parentId`, the conversation that spawned it, and its nickname as title), or
@@ -128,6 +129,9 @@ const MAX_WALK_UP = 64;
 const CHANGED = /read state changed/i;
 /* Folders below the window's asked for by name at most, from the state database. */
 const MAX_SUBFOLDERS = 200;
+/* Folders one thread/list asks for at most: Codex takes about as long for each folder a request names, so the folders
+   are split over requests that run at once. */
+const FOLDERS_PER_LIST = 25;
 /* The kinds Show Status counts, in its order. */
 const COUNTED_KINDS = Object.freeze(['user', 'subagent', 'guardian', 'other', 'background']);
 
@@ -378,13 +382,16 @@ function create(api) {
       { max: NEWEST_ARCHIVED_PAGES, params: { sourceKinds: LIST_SOURCES, archived: true } },
     ];
     if (scope.dirs.length) {
-      /* With the folders below them that Codex's state database names (belowOf). */
-      const cwd = [...scope.dirs, ...below];
-      asked.push(
-        { max: FOLDER_PAGES, params: { sourceKinds: LIST_SOURCES, cwd } },
-        { max: BACKGROUND_PAGES, params: { sourceKinds: BACKGROUND_SOURCES, cwd } },
-        { max: FOLDER_PAGES, params: { sourceKinds: ALL_SOURCES, cwd, archived: true } },
-      );
+      /* With the folders below them that Codex's state database names (belowOf), FOLDERS_PER_LIST to a request. */
+      const all = [...scope.dirs, ...below];
+      for (let i = 0; i < all.length; i += FOLDERS_PER_LIST) {
+        const cwd = all.slice(i, i + FOLDERS_PER_LIST);
+        asked.push(
+          { max: FOLDER_PAGES, params: { sourceKinds: LIST_SOURCES, cwd } },
+          { max: BACKGROUND_PAGES, params: { sourceKinds: BACKGROUND_SOURCES, cwd } },
+          { max: FOLDER_PAGES, params: { sourceKinds: ALL_SOURCES, cwd, archived: true } },
+        );
+      }
     }
     const lists = await Promise.all(asked.map((a) => pages(s, a.max, a.params, readStates).then((list) => {
       if (a.params.archived) for (const t of list) if (t && t.id) archived.add(String(t.id));
