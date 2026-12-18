@@ -330,7 +330,7 @@ async function run(t) {
     const last = lastOf(drawn);
     const heights = [...new Set(drawn.map((x) => x.diff))];
     check(!!last && heights.length === 1, `${what}: the edit's row keeps its height from the frame it is first drawn`, { heights, frames: drawn.length });
-    check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: the log stays within ${NEAR}px of its end`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
+    check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: and the log stays within ${NEAR}px of its end`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
     check(!flowOf(s).length, `${what}: nothing overlaps or leaves the page`, flowOf(s).slice(0, 3));
     if (picture) await picture();
   };
@@ -409,7 +409,7 @@ async function run(t) {
       const moved = lines.filter((x) => Math.abs(x.reply.off - lastLine.reply.off) > SAME);
       check(!!lastLine && lastLine.reply.acts && !moved.length, "when the turn ends and the reply gets Copy, Bookmark and its usage, the reply's first line does not move",
         { moved: moved.slice(0, 2).map((x) => ({ t: x.t, off: x.reply.off })), last: lastLine && lastLine.reply });
-      check(!!lastLine && !seenOff(s.filter((x) => x.reply && x.reply.acts)).length && lastLine.end <= NEAR, `and the log stays within ${NEAR}px of its end`, { last: lastLine && lastLine.end, off: offRuns(s.filter((x) => x.reply && x.reply.acts)) });
+      check(!!lastLine && !seenOff(s.filter((x) => x.reply && x.reply.acts)).length && lastLine.end <= NEAR, `the log stays within ${NEAR}px of its end`, { last: lastLine && lastLine.end, off: offRuns(s.filter((x) => x.reply && x.reply.acts)) });
       check(!flowOf(s).length, 'nothing on the page overlaps or leaves it on any frame', flowOf(s).slice(0, 3));
       check(!s.some((x) => x.implement), 'Implement this plan? never shows on an OpenCode page', s.filter((x) => x.implement).length);
       await away();
