@@ -18,11 +18,11 @@
  * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet, a
  * reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program
  * announces, which the working line shows with a note under it until the retry starts; on the others the working line
- * standing while the turn goes on), the turn ending, and the page at rest again. Then, still read on every frame, two
- * elements are put past the page's right and bottom edges, which gives the page room to scroll the way any part
- * sticking out of the frame for a while would, and scrolled into view with scrollIntoView() and focus(); then they are
- * removed. The page stays put through that too. Each page is read at 393 pixels wide and at the editor area's width,
- * in a dark and in a light theme:
+ * standing while the turn goes on), the turn ending, and the page at rest again. Then two elements are put past the
+ * page's right and bottom edges, which gives the page room to scroll the way any part sticking out of the frame for a
+ * while would, and scrolled into view with scrollIntoView() and focus(); then they are removed. The page stays put
+ * through that too. Each page is read at 393 pixels wide and at the editor area's width, in a dark and in a light
+ * theme:
  *   claude-page-steady     a Claude Code page on the stand-in claude program, its turn helper/stand-in-turns/
  *                          claude-page-steady.js
  *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn driven

@@ -167,7 +167,7 @@ async function steps(t, reloaded) {
     // TR4. The background subagent.
     const agent = tool('Agent');
     check(!!agent && agent.endWords === 'Stopped' && !!agent.endBox && !!agent.head && agent.endBox.right >= agent.head.right - 40 && !agent.gaps.length,
-      'the background subagent\'s Stopped is at the right of its row, with no empty bar in the row', agent);
+      'the background subagent\'s Stopped is at the right of its row, with no empty bar in it', agent);
     const end = r.notices[0] || '';
     const times = [...end.matchAll(/\b(\d\d):(\d\d)(?::\d\d)?\b/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
     const said = (r.replies.find((y) => y.includes(LINES.bgSaid)) || '');

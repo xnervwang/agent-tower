@@ -264,7 +264,7 @@ async function run(t) {
       for (const c of convs) {
         check(c.opened, `old-bg-open ${set.name}: the old conversation "${c.kind}" opens in a tab of its own`, c);
         check(!c.received.length && !!c.page && !c.page.turnRan && !c.page.resultShown,
-          `old-bg-open ${set.name}: opening the old conversation "${c.kind}" sends its program no message and adds no message to its page`, c);
+          `old-bg-open ${set.name}: opening the old conversation "${c.kind}" sends its program no message, and no new message appears on its page`, c);
       }
       if (si === 0) {
         const done = convs.find((c) => c.kind === 'done-days-ago');
