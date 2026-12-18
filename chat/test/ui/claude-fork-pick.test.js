@@ -27,7 +27,7 @@ test('the page /fork row runs when picked on a Claude Code or OpenCode page, not
   assert.equal(X.runsWhenPicked(fork, 'Codex'), false, "Codex's page forks from its own menu");
 });
 
-test('by this rule only /copy, Report a problem and Sandbox run at once', () => {
+test('besides the page\'s /fork, by this rule only /copy, Report a problem and Sandbox run at once', () => {
   assert.equal(X.runsWhenPicked({ page: false, name: 'fork', run }, 'Claude Code'), false, "an agent's command named fork is the agent's");
   assert.equal(X.runsWhenPicked({ page: true, name: 'goal', args: true, run }, 'Claude Code'), false, '/goal waits for its objective');
   assert.equal(X.runsWhenPicked({ page: true, name: 'copy', args: true, run }, 'Claude Code'), true, '/copy copies the last response when picked, as the panel runs it');

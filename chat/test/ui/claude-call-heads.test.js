@@ -265,7 +265,7 @@ test('the page loads the sheet after the ones whose rules it replaces and the sc
 test("a failed command's row keeps Copy command, the arrow and the exit code apart", () => {
   const scoped = HEADS.slice(HEADS.indexOf('@supports (anchor-scope: all) {'));
   assert.match(scoped, /^@supports \(anchor-scope: all\) \{\n[\s\S]*?\.tool\.cc-shell > \.tool-head:has\(> \.exit-code:not\(\[hidden\]\)\) \{\n\s*anchor-scope: --row-end, --row-name, --row-folder;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) \.tool\.cc-shell > \.tool-head:not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\) > \.exit-code:not\(\[hidden\]\) \{\n\s*anchor-name: --row-end;/,
-    'Copy command is placed by the exit code, which comes after the arrow');
+    'Copy command is placed by the exit code, which comes after the arrow in the row\'s markup');
   assert.ok(PAGE.indexOf("el('span', 'chev'), entry.exit,") > 0, 'the exit code after the arrow, so that the row\'s last part carries the --row-end anchor');
   const shut = 'body:not([data-agent="Codex"]) .tool.cc-shell.shut-row:not(.open) > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden])))';
   const rule = (sel) => { const i = HEADS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return HEADS.slice(i, HEADS.indexOf('}', i)); };
