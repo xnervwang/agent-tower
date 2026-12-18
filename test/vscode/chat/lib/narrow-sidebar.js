@@ -40,7 +40,9 @@
  * they fit; then as many of the page's own buttons as the mode needs, the leftmost first, the mode whole. 262 pixels
  * wide the same, more of them gone up, + and / at the bottom beside the whole mode and the send button. 289 pixels
  * wide, its stop and send buttons both shown as while a turn runs with words typed, the mode whole; and a turn that
- * starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as it was.
+ * starts a subagent, whose filter's pill comes onto the model's line, last there, leaves the buttons' line as it was;
+ * with that pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide no part of the row is cut short or over another
+ * and the mode is whole.
  * 286 and 289 pixels wide, the model's name as narrow as "Fake Large Low" or as wide as "Fake Small Default", as when
  * the side bar goes to another conversation: the row takes as many lines either way, the buttons' line the same. Its model menu, opened there as wide as the box, keeps its left edge on the model button's as the side
  * bar is dragged to 786 pixels and back to 541, as the panel's menu keeps to its button. Then the history list in the
@@ -630,7 +632,22 @@ async function run(t) {
     check(sameButtons && r16.subLine >= 0 && r16.subLine < r16.buttons && r16.modeCut === 0 && ordered(r16),
       `with a subagent in the conversation, the subagent filter's pill is over the buttons' line, on the model's line or one over it, and the buttons' line is as it was before: no button moves between the lines and the mode stays whole`, { before: r16a, after: r16 });
     await picture('ns16-opencode-side-subagent-dark', { features: ['narrow side bar message box'],
-      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page whose last turn ran a subagent ("The helper looked: the notes do not name a retry delay."). Under the message box's field: at the bottom + and / at the left, the mode Ask before edits, whole, and the send button; over them the model's name, the ring and the buttons gone up, and the pill "All · 1" last, on that line or on a line of its own over it. No part overlaps another.` });
+      expect: `The secondary side bar, ${SIDE} pixels wide, with an OpenCode page whose last turn ran a subagent ("The helper looked: the notes do not name a retry delay."). Under the message box's field: at the bottom + and / at the left, the mode Ask before edits, whole, and the send button; over them the model's name, the ring and the buttons gone up, and the pill "Agents · 1" last, on that line or on a line of its own over it. No part overlaps another.` });
+
+    // NS16b. The pill saying "Agents · 1" at 400, 300, 262 and 240 pixels: no part cut short or over another, the mode
+    // whole, + and / first on the buttons' line.
+    const withAgents = [];
+    for (const w of [400, 300, 262, NARROWER]) {
+      const got = await widthTo(w);
+      await sleep(300);
+      const r = (await row((x) => x.subLine >= 0 && x.modeCut === 0)) || await f.evaluate(rowNow);
+      const rough = await f.evaluate(roughNow).catch(() => null);
+      const label = await f.evaluate(() => { const b = document.getElementById('subBtn'); return b && !b.hidden ? b.textContent.replace(/\s+/g, ' ').trim() : ''; });
+      withAgents.push({ side: got, label, lines: r.lines, modeCut: r.modeCut, ordered: ordered(r), problems: rough ? rough.problems : null, cut: rough ? rough.cut : null });
+    }
+    await widthTo(SIDE);
+    check(withAgents.every((x) => /^Agents · 1$/.test(x.label) && x.modeCut === 0 && x.ordered && x.problems && !x.problems.length && x.cut && !x.cut.length),
+      'with the subagent filter\'s pill saying "Agents · 1", 400, 300, 262 and 240 pixels wide the row has no part cut short or over another, the mode whole and + and / first on the buttons\' line', withAgents);
   }
 
   // NS7. The history list over the side bar's page, with words that match none of its rows.
