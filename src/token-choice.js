@@ -187,6 +187,14 @@ function create(host, opts = {}) {
   const ask = async () => {
     if (closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
     if (!users().length) return '';
+    /* A mode the user's settings already hold, such as the one carried over from Agent Plus's agentPlus.tokenMode
+       (chat/src/host/plus-settings.js), was chosen already. */
+    if (inspect(tokenMode.SETTING).globalValue !== undefined) {
+      start = 'asked';
+      await memento.update(START_KEY, 'asked');
+      say(`token mode: ${tokenMode.SETTING} is set already, so nothing is asked`);
+      return '';
+    }
     const mine = claimAsk(`token-mode:agent-tower:${(vscode.env && vscode.env.machineId) || ''}`, opts.home);
     start = 'asked';
     await memento.update(START_KEY, 'asked');

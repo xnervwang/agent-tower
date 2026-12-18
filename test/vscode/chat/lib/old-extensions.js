@@ -4,15 +4,18 @@
 
 'use strict';
 /*
- * The extensions Agent Tower replaces, as their users have them: the newest release of each on the two marketplaces,
- * for the switch path of the chat window test (lib/corpus-switch.js).
+ * The extensions Agent Tower replaces, as their users have them, for the switch paths of the chat window test
+ * (lib/corpus-switch.js).
  *
- * latest() asks the Visual Studio Marketplace (its extensionquery API, the one VS Code's gallery uses) and Open VSX
- * (its REST API) for the newest version of each id that is not a pre-release, and takes the higher of the two;
- * AGENT_TOWER_OLD_VERSIONS (id@version, comma-separated) gives the versions instead, for a run that has to repeat
- * another. installArgs() says what to give `code --install-extension` for each: id@version, which VS Code fetches from
- * the Visual Studio Marketplace with the official extensions they depend on; fetchVsix() downloads the same version
- * from Open VSX instead, for a machine whose VS Code cannot reach the first.
+ * full() gives the last full release of each (FULL): the ones with their own conversation list and data. Every release
+ * after them (Agent Plus 1.28.0, Claude Code Plus 1.35.0, Codex Plus 1.29.0, OpenCode Agent Plus 1.23.0) is a shell that
+ * depends on Agent Tower and keeps only its settings, so a switch that starts from one writes none of the data the
+ * switch is to carry over. latest() asks the Visual Studio Marketplace (its extensionquery API, the one VS Code's
+ * gallery uses) and Open VSX (its REST API) for the newest version of each id that is not a pre-release, and takes the
+ * higher of the two. For either, AGENT_TOWER_OLD_VERSIONS (id@version, comma-separated) gives the versions instead,
+ * for a run that has to repeat another. `code --install-extension id@version` fetches a version from the Visual Studio
+ * Marketplace with the official extensions it depends on; fetchVsix() downloads the same version from Open VSX instead,
+ * for a version or a machine the first does not serve.
  */
 const fs = require('fs');
 const https = require('https');
@@ -22,6 +25,9 @@ const path = require('path');
 const IDS = Object.freeze(['xnervwang.agent-plus', 'xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus']);
 const OFFICIAL = Object.freeze(['anthropic.claude-code', 'openai.chatgpt']);
 const TIMEOUT_MS = 30000;
+/* The last full release of each of IDS (see the top of this file). */
+const FULL = Object.freeze({ 'xnervwang.agent-plus': '1.27.0', 'xnervwang.claude-code-plus': '1.34.1', 'xnervwang.codex-plus': '1.28.1',
+  'xnervwang.opencode-agent-plus': '1.22.0' });
 
 function request(url, { method = 'GET', body = null, headers = {} } = {}) {
   return new Promise((resolve, reject) => {
@@ -74,11 +80,20 @@ async function fromOpenVsx(ids) {
  * The version of each of IDS to install: { versions: { id: version }, markets: { marketplace, openvsx }, from }, `from`
  * saying where the versions came from. Throws when neither marketplace answers and AGENT_TOWER_OLD_VERSIONS is not set.
  */
+/* The versions AGENT_TOWER_OLD_VERSIONS gives, in latest()'s form, or null when it is not set. */
+function given(env) {
+  if (!env.AGENT_TOWER_OLD_VERSIONS) return null;
+  const versions = Object.fromEntries(env.AGENT_TOWER_OLD_VERSIONS.split(',').map((x) => x.trim().split('@')).filter((x) => x.length === 2).map(([i, v]) => [i.toLowerCase(), v]));
+  return { versions, markets: {}, from: 'AGENT_TOWER_OLD_VERSIONS' };
+}
+
+/* The last full release of each of IDS, in latest()'s form. */
+function full(env = process.env) {
+  return given(env) || { versions: { ...FULL }, markets: {}, from: 'the last full releases' };
+}
+
 async function latest(env = process.env) {
-  if (env.AGENT_TOWER_OLD_VERSIONS) {
-    const versions = Object.fromEntries(env.AGENT_TOWER_OLD_VERSIONS.split(',').map((x) => x.trim().split('@')).filter((x) => x.length === 2).map(([i, v]) => [i.toLowerCase(), v]));
-    return { versions, markets: {}, from: 'AGENT_TOWER_OLD_VERSIONS' };
-  }
+  if (given(env)) return given(env);
   const markets = { marketplace: {}, openvsx: {} };
   const errors = [];
   try { markets.marketplace = await fromMarketplace(IDS); } catch (e) { errors.push(`Visual Studio Marketplace: ${e.message}`); }
@@ -103,4 +118,4 @@ async function fetchVsix(id, version, dir) {
   return file;
 }
 
-module.exports = { IDS, OFFICIAL, latest, fetchVsix, newer };
+module.exports = { IDS, OFFICIAL, FULL, full, latest, fetchVsix, newer };
