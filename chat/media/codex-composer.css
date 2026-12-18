@@ -1979,3 +1979,14 @@ body[data-agent="Codex"] #tools .model-pill #model {
   line-height: 26px;
   border-radius: 6px;
 }
+/* While a new conversation's page holds its first message back (codex-composer.js setHold), the send button is Codex's
+   spinner in place of its arrow, and takes no click as a send of its own: what is sent then waits in the box. */
+body[data-agent="Codex"] #send[data-cx-reading] {
+  cursor: default;
+}
+body[data-agent="Codex"] #send[data-cx-reading] > :not(.cx-send-reading) {
+  display: none;
+}
+body[data-agent="Codex"] #send > .cx-send-reading {
+  font-size: 14px;
+}

@@ -248,6 +248,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listed.close();
   }
   {
+    /* VS Code cuts a quick pick's placeholder at the box's edge with no ellipsis, so the words stay short enough for it. */
+    const said = [['Agent Tower'], ['Codex', 'Agent Tower'], ['Claude Code Plus', 'Agent Tower'], ['Agent Tower window test source', 'Agent Tower'], ['A', 'B', 'C']]
+      .map((names) => choice.placeholderOf(names));
+    eq([said[0], said[1], said.every((p) => p.length <= choice.PLACEHOLDER_MAX), said[3], said[4]],
+      ['What Agent Tower may add to the agent\'s context', 'What Codex and Agent Tower may add to the agent\'s context', true,
+        'What each extension may add to the agent\'s context', 'What each extension may add to the agent\'s context'],
+      'the list\'s box names the extensions while that is at most 60 characters, and says each extension otherwise');
+  }
+  {
     const home = tmp('shared-two');
     const a = noticeHost({ home }), b = noticeHost({ home });
     await until(() => logged(a, ANSWERED)() && logged(b, LEFT)());

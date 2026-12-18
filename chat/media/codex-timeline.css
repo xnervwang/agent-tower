@@ -1827,6 +1827,27 @@ body.cx-tl #log .changes-card .changes-head {
   min-height: 64px;
   padding: 0 12px;
 }
+/* On a card too narrow for its title and both buttons on one line, as in a narrow side bar, the head goes onto two lines
+   as on Codex's page: the icon and the title with its counts on the first, Undo and View changes at the right of the
+   second, so that the title keeps its words and the buttons stay inside the card. */
+body.cx-tl #log .changes-card .changes-box {
+  container: cx-changes / inline-size;
+}
+@container cx-changes (width < 400px) {
+  body.cx-tl #log .changes-card .changes-head {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding-block: 12px 10px;
+  }
+  body.cx-tl #log .changes-card .changes-head > .changes-words {
+    flex: 1 1 calc(100% - 50px);
+  }
+  body.cx-tl #log .changes-card .changes-head > .changes-undo:not([hidden]),
+  body.cx-tl #log .changes-card .changes-head > .changes-undo[hidden] + .changes-view,
+  body.cx-tl #log .changes-card .changes-head:not(:has(> .changes-undo)) > .changes-view {
+    margin-left: auto;
+  }
+}
 body.cx-tl #log .changes-card .changes-icon {
   flex: none;
   width: 40px;
@@ -2122,8 +2143,19 @@ body.cx-tl #log .forked-from .forked-link:hover {
   border-radius: 6px;
   background: color-mix(in srgb, var(--vscode-errorForeground) 10%, transparent);
 }
+/* A thinking row says how long the model thought in its words (Thought for 12s), and an answered request's time is
+   when it was asked and when it was answered: the seconds after your message that a row's time line gives would sit
+   beside them as a second length of time, so these give the time alone (chat.js stampIn). */
+body[data-agent="Codex"] details.reasoning > summary > .elapsed,
+body[data-agent="Codex"] .cx-ranged .meta > .time + .elapsed {
+  display: none;
+}
+/* At the top right of the result, over the end of its first line, so that it takes no line of its own: shown only
+   while the pointer is over the result, it would otherwise leave an empty band under it. */
 .cx-mcp-raw {
-  align-self: flex-end;
+  position: absolute;
+  top: 4px;
+  right: 4px;
   display: inline-flex;
   padding: 2px;
   color: var(--muted);

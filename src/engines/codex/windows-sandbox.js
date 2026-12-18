@@ -32,9 +32,11 @@
  * sandbox is ready, or nothing is known of it, it is told that this is over.
  *
  * What is kept back, as Codex's page keeps its submit back: while a setup runs, every message; while the sandbox is not
- * ready or its readiness could not be read, every message of a conversation that does not run read only. The
+ * ready or its readiness could not be read, every message of a conversation that does not run read only. Whether it
+ * runs read only is known once the conversation's permission choices have been read (its requirements may leave Read
+ * only out): until then nothing is said to be kept back, and what starts a turn waits for them. The
  * conversation's own send(), sendNotice(), editMessage(), resumeTurn(), resumeInterrupted() and retrySafetyBuffered()
- * wait for the reading and then refuse: send() resolves with a turnEnd of error { kind: 'unavailable', message,
+ * wait for the readings and then refuse: send() resolves with a turnEnd of error { kind: 'unavailable', message,
  * windowsSandbox: true } (src/host/send-blocked.js says it in the page's dialog), the notice and the resumes with null,
  * the others reject with the message.
  *
@@ -235,6 +237,7 @@ function create(api) {
     const st = stateOf(name);
     if (st.unsupported) return '';
     if (PENDING.has(st.phase)) return WORDS.required;
+    if (c && typeof c._picksPending === 'function' && c._picksPending()) return '';
     if (readOnly(policyOf(c))) return '';
     if (st.readError) return WORDS.readinessError;
     const req = requirementOf(st);
@@ -375,8 +378,8 @@ function create(api) {
     return viewOf(name, c);
   }
 
-  /* Wraps conversation `c`'s calls that start a turn, so that each waits for the readiness and is kept back while it
-     says so (GATED). */
+  /* Wraps conversation `c`'s calls that start a turn, so that each waits for the readiness and for the conversation's
+     permission choices, and is kept back while they say so (GATED). */
   function gate(c) {
     if (!c || c._windowsSandboxGated) return;
     c._windowsSandboxGated = true;
@@ -388,6 +391,7 @@ function create(api) {
         if (applies()) {
           const name = channelOf(c);
           try { await ensureReadiness(name); } catch (_) { /* said by the reading */ }
+          if (typeof c._picksRead === 'function') await c._picksRead();
           tellConversation(c);
           why = blockNow(name, c);
         }
