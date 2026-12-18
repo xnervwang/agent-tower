@@ -1457,11 +1457,12 @@
   /* What Try again under a failed turn sends, of `items` (the log's items in order), as the Claude Code panel's new look
      sends it: "Try again" while every turn so far is a message of yours that ended in an error (with its notices and
      its figures, which a failed turn's row does not draw), and once a turn did not,
-     the panel's words asking the agent to go on from where it was cut off, which its hover gives. */
+     the panel's words asking the agent to go on from where it was cut off, which its hover gives. An item the page does
+     not draw (`hidden`, such as a reply that only said the error again) is not counted. */
   const AGAIN_WORDS = 'Try again';
   const AGAIN_GO_ON = 'The server or the connection failed. Continue from where you left off. This doesn\u2019t approve anything new.';
   function againWords(items) {
-    const list = (Array.isArray(items) ? items : []).filter((it) => it && typeof it === 'object');
+    const list = (Array.isArray(items) ? items : []).filter((it) => it && typeof it === 'object' && it.hidden !== true);
     const failed = new Set(list.filter((it) => it.kind === 'notice' && it.turnError === true).map((it) => it.turn));
     const onlyFailed = list.every((it) => (it.kind === 'user' ? !it.sender && !it.supervisor && !it.wakeup && failed.has(it.turn)
       : it.kind === 'notice' || it.kind === 'aside' || it.kind === 'figures'));
@@ -1801,12 +1802,12 @@
 
   /* The conversation as Markdown, as Codex's own page copies it with Copy as Markdown: your messages and the agent's
      replies in order, each under a heading with who wrote it; its narration between calls, its reasoning and its calls are
-     left out. `agent` names the agent's headings. */
+     left out, and so is what the page does not draw (`hidden`). `agent` names the agent's headings. */
   function conversationMarkdown(items, agent) {
     const out = [];
     let last = '';
     for (const it of items || []) {
-      if (!it) continue;
+      if (!it || it.hidden === true) continue;
       const who = it.kind === 'user' && !it.sender ? 'You' : it.kind === 'text' && it.phase !== 'commentary' ? String(agent || 'Agent') : '';
       const text = who ? String(it.text || '').trim() : '';
       if (!text) continue;

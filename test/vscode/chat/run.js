@@ -5166,6 +5166,10 @@ async function main() {
     /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
        again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code turn that ends in an API error shows the error's words once, in its failed row, for each kind of
+       failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a
+       transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
+    if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
     /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
     if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the

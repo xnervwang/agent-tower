@@ -392,6 +392,7 @@ const NEEDS = {
   'claude-call-box': [],
   'claude-reply-tail': [],
   'claude-failed-rows': [],
+  'claude-api-error-once': [],
   'claude-ask-keys-fold': [],
   'claude-ask-room': [],
   'claude-call-marks': [],
