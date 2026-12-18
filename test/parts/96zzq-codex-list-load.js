@@ -64,13 +64,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const ids = (rows) => rows.map((r) => r.id).sort();
   const turnTaking = createEngine({ channels: () => [channel], env: process.env, listReuseMs: 0 });
   try {
-    const a1 = await turnTaking.listSessions({ folders: [dirA] });
+    /* The stand-in lists A's sub-agent in /w (test/fake-codex-app-server.js), so the first window has /w too: the engine
+       lists only the rows of a window's folders. */
+    const a1 = await turnTaking.listSessions({ folders: [dirA, '/w'] });
     const readA = readsOf(A);
     const b1 = await turnTaking.listSessions({ folders: [dirB] });
-    const a2 = await turnTaking.listSessions({ folders: [dirA] });
-    eq([readA > 0, readsOf(A), ids(a1), ids(a2)], [true, readA, [A, B, KID].sort(), [A, B, KID].sort()],
-      'a window listing again after another window listed other folders reads neither the sub-agents nor the turns again');
-    eq([ids(b1), ids(await turnTaking.listSessions({ folders: [dirB] }))], [[A, B].sort(), [A, B].sort()],
+    const a2 = await turnTaking.listSessions({ folders: [dirA, '/w'] });
+    eq([readA > 0, readsOf(A), ids(a1), ids(a2)], [true, readA, [A, KID].sort(), [A, KID].sort()],
+      'a window listing again after another window listed other folders reads neither the sub-agents nor the turns again, and lists only its own folder\'s rows');
+    eq([ids(b1), ids(await turnTaking.listSessions({ folders: [dirB] }))], [[B], [B]],
       'a listing has only the sub-agents of its own folders\' conversations, though those of the other folders are kept');
   } finally { await turnTaking.dispose(); }
   const forgetting = createEngine({ channels: () => [channel], env: process.env, listReuseMs: 0, listCacheMs: 0 });

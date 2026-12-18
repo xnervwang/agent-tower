@@ -276,6 +276,6 @@ test('the link keeps its dim words without an underline, lights them under the p
   assert.deepEqual([value(hover, 'color'), value(hover, 'text-decoration')], ['var(--vscode-foreground)', 'none']);
   assert.equal(value(rule(TL, '.cx-hook-link:focus'), 'outline'), 'none', 'a click leaves no ring');
   const ring = rule(TL, '.cx-hook-link:focus-visible');
-  assert.deepEqual([value(ring, 'outline'), value(ring, 'outline-offset')], ['1px solid var(--vscode-focusBorder)', '1px']);
+  assert.deepEqual([value(ring, 'outline'), value(ring, 'outline-offset')], ['1px solid var(--at-theme-accent, var(--vscode-focusBorder))', '1px']);
   assert.ok(TL.indexOf('.cx-hook-link:focus {') < TL.indexOf('.cx-hook-link:focus-visible {'), 'the keyboard focus rule comes after, so it wins');
 });

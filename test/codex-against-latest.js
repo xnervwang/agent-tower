@@ -303,4 +303,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { npmPlatform, integrityOk, pickProgram, fixtureOf, fixtureText, main };
+module.exports = { npmPlatform, integrityOk, pickProgram, fromNpm, fixtureOf, fixtureText, main };
