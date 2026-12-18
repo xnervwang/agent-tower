@@ -10,7 +10,9 @@
  * the engine's own trustFolder(), since the page would otherwise ask first. New Claude Code Conversation opens a tab, a
  * message typed in its box starts the stand-in's turn, and once the turn has ended the page has a row for each of its
  * calls, Bash, Read and Agent, named by the tool and by the command's description, the file or the subagent, the
- * Bash row open on its command and what it printed, as Claude Code's panel shows a Bash row. No part of the log is drawn as one that could not be shown (Something
+ * Bash row open on its command and what it printed, as Claude Code's panel shows a Bash row, and under the Agent row, with
+ * nothing opened, the subagent's own words on a row of the log's line, as the panel's new look draws a subagent's
+ * messages while the turn that waits for it runs. No part of the log is drawn as one that could not be shown (Something
  * went wrong, Couldn't show this part.), and the page logs no error while it draws the turn. The channel setting and the
  * tab are put back as they were.
  */
@@ -41,7 +43,11 @@ function readPage() {
   const rows = [...document.querySelectorAll('#log .tool:not(.other)')].map((r) => ({
     name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')), dir: text(r.querySelector('.tool-dir')),
     state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', shown: r.getClientRects().length > 0 && !r.classList.contains('turn-hidden'),
-    open: r.classList.contains('open'), shownText: (r.innerText || '').replace(/\s+/g, ' ').trim() }));
+    open: r.classList.contains('open'), shownText: (r.innerText || '').replace(/\s+/g, ' ').trim(),
+    steps: [...r.querySelectorAll(':scope > .agent-steps > .agent-step')].filter((s) => s.getClientRects().length > 0).map((s) => ({
+      cls: s.className, text: (s.innerText || '').replace(/\s+/g, ' ').trim(), left: Math.round(s.getBoundingClientRect().left),
+      dot: (() => { const d = getComputedStyle(s, '::before'); return { width: d.width, radius: d.borderRadius }; })() })),
+    nameLeft: Math.round((r.querySelector('.tool-head .tool-name') || r).getBoundingClientRect().left) }));
   return { agent: document.body.dataset.agent || '', status: document.body.dataset.status || '', rows,
     broken: [...document.querySelectorAll('.part-broken')].map(text), log: text(document.getElementById('log')), errors: (window.__claudeBashErrors || []).slice() };
 }
@@ -105,8 +111,16 @@ async function run(t) {
     // CB3. The Bash row is open on its command and what it printed, with no click.
     check(!!bash && bash.open && bash.shownText.includes(TURN.bash.command) && bash.shownText.includes(TURN.bash.output),
       'the Bash row is open on its command and what it printed', bash);
+
+    // CB4. Under the Agent row, with nothing opened, the subagent's words on a row of their own, a grey dot on the log's
+    // line in front of them and their start where the call's name starts.
+    const step = sub && sub.steps.length === 1 ? sub.steps[0] : null;
+    check(!!step && step.cls.includes('step-text') && step.text === TURN.agent.reply && !sub.open,
+      `under the Agent row, without opening it, the subagent's words "${TURN.agent.reply}" on a row of their own`, sub);
+    check(!!step && Math.abs(step.left - sub.nameLeft) <= 2 && step.dot.width === '7px' && step.dot.radius === '50%',
+      'that row starts where the call\'s name starts, with a dot on the log\'s line in front of it', sub && { steps: sub.steps, nameLeft: sub.nameLeft });
     await shot('cb1-claude-tool-rows', { features: ['claude tool rows'], part: '#workbench\\.parts\\.editor',
-      expect: `A Claude Code chat tab: the message "${ASK}", the reply "${TURN.opening}", then three call rows, each with a green dot on the line down the left side and its time over it: "Bash" with "${TURN.bash.description}", open on its command "${TURN.bash.command}" and its output "${TURN.bash.output}" under it; "Read" with "${TURN.read.file}" in the colour of links; "Agent" with "${TURN.agent.description}" on one line, how long the subagent took or "Finished" and a small scroll icon at its right, its start and end times under it and no box under it; and at the end the reply "${TURN.closing}". No red card saying "Something went wrong" anywhere.` });
+      expect: `A Claude Code chat tab: the message "${ASK}", the reply "${TURN.opening}", then three call rows, each with a green dot on the line down the left side and its time over it: "Bash" with "${TURN.bash.description}", open on its command "${TURN.bash.command}" and its output "${TURN.bash.output}" under it; "Read" with "${TURN.read.file}" in the colour of links; "Agent" with "${TURN.agent.description}" on one line, how long the subagent took or "Finished" and a small scroll icon at its right, its start and end times under it and no box under it, and below it, after a gap, a grey dot on the same line down the left side with the subagent's words "${TURN.agent.reply}" in the text's colour, the line running from the Agent row's dot to that grey dot; and at the end the reply "${TURN.closing}". No red card saying "Something went wrong" anywhere.` });
   } finally {
     page.off('console', onConsole);
     if (id) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);

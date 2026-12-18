@@ -76,7 +76,7 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row. A subagent running in the background doesn't show them there, and they don't appear again when you reopen the conversation.
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
@@ -96,6 +96,10 @@ These calls have rows named as in Claude Code's panel:
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13`. If the result doesn't say when, the row opens on the call's fields and its result |
 | `CronCreate` | `Schedule` | Its prompt and its schedule. The row opens on the call's fields and its result |
 | `TaskStop` | `Stop task` | The task and the stopped command's description. The row opens on the result, listed one field per line, and the command it stopped says **Stopped** |
+| `EnterWorktree` | `Enter worktree` | The worktree's name. The row opens on its result |
+| `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep`. The row opens on its result |
+
+Other calls are named as in Claude Code's panel too, such as `Send message` or `Create task`.
 
 When you type a command such as `/cost` in a message, its output appears under the message in a box, with the columns lined up. After you pick a model with `/model`, a line across the log says `Switched to` and the model.
 
@@ -117,7 +121,7 @@ Use the subagent filter under the message box to see all rows, only the main age
 
 ### Copy and export
 
-Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. The copy and bookmark buttons stay visible under the last reply. Hover over an earlier reply to see them there.
+Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. Each block of a reply has the copy and bookmark buttons, at the right end of the line with its time; in a very narrow conversation they sit on a row of their own under that line. They stay visible under the last reply once its turn ends. Hover over any other block to see them there.
 
 Type `/copy` to copy the latest reply or `/copy 2` for the one before it. As in Claude Code, `/copy N` counts each text block in a reply separately.
 
@@ -237,7 +241,7 @@ After you submit, the conversation row takes its name from the questions, showin
 
 ## Permission modes
 
-Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings. Press Shift+Tab in the message box to move to the next mode.
+Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings or the selected model doesn't support it. If Claude Code doesn't say that any of its models support auto mode, the menu leaves **Auto** out. Press Shift+Tab in the message box to move to the next mode.
 
 | Mode | Its line in the menu |
 | --- | --- |
