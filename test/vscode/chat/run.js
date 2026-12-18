@@ -5030,6 +5030,13 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* Esc on a waiting Claude Code question card, the focus on an option or in its Other box, on cards of one and two
+       questions, in a tab and in the secondary side bar: the program is answered as Claude Code's panel answers it, a
+       denial that asks to interrupt, with no interrupt request besides; the question's row says Declined; the turn ends
+       as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when it stops,
+       and so again once the conversation is opened from its transcript, on the stand-in claude program
+       (lib/claude-ask-escape.js). */
+    if (!real && step('claude-ask-escape')) await require('./lib/claude-ask-escape').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
        in the folder after it, and on a row of Claude's plan file, named "plan", the plan file's whole path, in a dark
        and a light theme, on the stand-in claude program (lib/claude-file-name-tip.js). */
