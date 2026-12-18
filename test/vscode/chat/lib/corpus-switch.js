@@ -48,8 +48,10 @@
  *   3  update    Agent Tower from its .vsix and the newest release of each old extension (latest(), from Open VSX, which
  *                has them all) installed with VS Code's command line, Agent Tower first as the newest releases depend
  *                on it; both windows reloaded. Passes when each is at its newest release and Agent Tower starts and
- *                gathers their data, and when window S-A then says once, in one notice, that they are installed beside
- *                Agent Tower, which replaces them, with its button to uninstall them.
+ *                gathers their data, and when the two windows then say once between them, in one notice, that they
+ *                are installed beside Agent Tower, which replaces them, with its button to uninstall them: the window
+ *                whose start gathers asks, and the other, kept off by the migration's lock, does not (which of the two
+ *                that is depends on which starts first).
  *   4, 5, 6 as parts 5, 6 and 7 above, with the model, the entry and the cache checked as above: here the newest
  *   release of Codex Plus takes its copy's registration out of config.toml itself and leaves the cache. What came
  *   over is for corpus-closed-carry, run after it on these windows.
@@ -299,17 +301,22 @@ async function run(t, { shells = false } = {}) {
     keep('updated', { newest, installs, list: a.code(['--list-extensions', '--show-versions']).out.split('\n') });
     check(installs.every((x) => x.status === 0), 'corpus-switch: Agent Tower and the newest release of each old extension install with VS Code\'s command line', installs);
     await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((x) => x.catch(() => null)));
-    /* Every toast of S-A from now on, read each second while Agent Tower starts and gathers: one hides into the
-       notification center after a while. */
+    /* Every toast of both windows from now on, read each second while Agent Tower starts and gathers: one hides into
+       the notification center after a while. */
+    const wins = [['S-A', a], ['S-B', b]].filter(([, w]) => w);
     const seen = new Map();
     let most = 0, watching = true;
     const watcher = (async () => {
       while (watching) {
-        const asking = (await toasts(a.page)).filter((x) => x.buttons.some((label) => ASKS.test(label)));
-        most = Math.max(most, asking.length);
-        for (const x of asking) if (!seen.has(x.text)) seen.set(x.text, x);
-        const d = await dialogAway(a.page, MOVE);
-        if (d) old.dialogs.push(d);
+        let now = 0;
+        for (const [label, w] of wins) {
+          const asking = (await toasts(w.page)).filter((x) => x.buttons.some((l) => ASKS.test(l)));
+          now += asking.length;
+          for (const x of asking) if (!seen.has(`${label} ${x.text}`)) seen.set(`${label} ${x.text}`, { ...x, window: label });
+          const d = await dialogAway(w.page, MOVE);
+          if (d) old.dialogs.push(d);
+        }
+        most = Math.max(most, now);
         await sleep(1000);
       }
     })();
@@ -322,17 +329,20 @@ async function run(t, { shells = false } = {}) {
     await sleep(WARN_WATCH_MS);
     watching = false;
     await watcher;
-    const center = await centerOf(a.page, a.call);
-    const asked = [...new Map([...seen.values(), ...center.filter((x) => x.buttons.some((label) => ASKS.test(label)))].map((x) => [x.text, x])).values()];
-    const inCenter = center.filter((x) => x.buttons.some((label) => ASKS.test(label))).length;
+    const center = [];
+    for (const [label, w] of wins) for (const x of await centerOf(w.page, w.call)) center.push({ ...x, window: label });
+    const asksIn = (x) => x.buttons.some((l) => ASKS.test(l));
+    const asked = [...new Map([...seen.values(), ...center.filter(asksIn)].map((x) => [`${x.window} ${x.text}`, x])).values()];
+    const inCenter = center.filter(asksIn).length;
+    const asker = (wins.find(([label]) => asked.some((x) => x.window === label)) || wins[0])[1];
     keep('tower', { exts: at, switchover: gathered, asked, most, inCenter, center, toasts: await toasts(a.page) });
     check(!!(at[TOWER] && at[TOWER].active) && oldExt.IDS.every((id) => at[id] && at[id].version === newest.versions[id]),
       'corpus-switch: after a reload each old extension is at its newest release and Agent Tower runs beside them', at);
     check(!!gathered, 'corpus-switch: Agent Tower\'s first start gathers the old extensions\' data (~/.agent-tower/switchover.json has a gather)', gathered);
     check(asked.length === 1 && most <= 1 && inCenter <= 1,
-      'corpus-switch: window S-A offers once, in one notice, to uninstall the old extensions (Uninstall Them), as a toast or in the notification center', { asked, most, inCenter });
-    await t.shot('corpus-switch-shells-01-warned', { on: a.page, features: ['corpus-switch-shells'],
-      expect: 'Window S-A after the old extensions were updated to their newest releases beside Agent Tower and the window reloaded: one warning at the bottom right that they are installed beside Agent Tower, which replaces them, with Uninstall Them. Not: two such warnings, Agent Plus\'s conversation list in the side bar, an error.' });
+      'corpus-switch: the two windows offer once between them, in one notice, to uninstall the old extensions (Uninstall Them), as a toast or in the notification center', { asked, most, inCenter });
+    await t.shot('corpus-switch-shells-01-warned', { on: asker.page, features: ['corpus-switch-shells'],
+      expect: 'The window that asks, after the old extensions were updated to their newest releases beside Agent Tower and the windows reloaded: one warning at the bottom right that they are installed beside Agent Tower, which replaces them, with Uninstall Them. Not: two such warnings, Agent Plus\'s conversation list in the side bar, an error.' });
   } else {
     /* 3. The official panels' tabs come back after a reload. */
     await a.reload().catch(() => null);
@@ -373,8 +383,12 @@ async function run(t, { shells = false } = {}) {
      question about the conversations open in the official panels is answered as it asks, Move to Agent Tower. */
   const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
-  /* The notice may have hidden into the notification center by now: its button is clicked there then. */
-  const clicked = await pressAsk(a.page, a.call);
+  /* The notice may have hidden into the notification center by now: its button is clicked there then. It is in the
+     window whose start gathered, S-A or S-B. */
+  const clicked = await (async () => {
+    for (const [label, w] of [['S-A', a], ['S-B', b]].filter(([, x]) => x)) { const where = await pressAsk(w.page, w.call); if (where) return `${where} of ${label}`; }
+    return '';
+  })();
   if (!clicked) {
     await a.call(`for (const id of arg) { try { await vscode.commands.executeCommand("workbench.extensions.uninstallExtension", id); } catch (_) { /* not installed */ } } return true;`,
       ['xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus', 'xnervwang.agent-plus'], 120000).catch(() => {});
