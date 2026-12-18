@@ -86,8 +86,13 @@ async function run(t) {
     await v.page.keyboard.press('Enter').catch(() => {});
     await sleep(3000);
     await keep('02-sent');
-    await newChat();
-    const fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes(PROBE)).pop() || null, 30000);
+    /* Another chat on the same page, through its header's New chat, as the user starts one. */
+    await chat.f.locator('button[aria-label="New chat"]').first().click({ timeout: 10000 }).catch(() => {});
+    let fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes(PROBE)).pop() || null, 15000);
+    if (!fresh) {
+      await newChat();
+      fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes(PROBE)).pop() || null, 15000);
+    }
     if (fresh) {
       const b2 = fresh.f.locator('[contenteditable="true"], textarea').first();
       await b2.click({ timeout: 10000 }).catch(() => {});
