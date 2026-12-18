@@ -466,26 +466,30 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * With 'keep', a first install (config.toml has no entry for it) while config.toml sets another copy of the plugin not
  * to be loaded keeps this one from loading too: the user turned the work plan off in that copy, and this one takes its
  * place. Before staging, the plans of the other copies config.toml sets not to be loaded and no installed extension
- * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), and the links
- * left by earlier moves go once they are old (dropOldLinks).
+ * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), the links
+ * left by earlier moves go once they are old (dropOldLinks), and Codex's cache of the copies the extensions Agent Tower
+ * replaces installed goes once no codex program can run them (dropOldCaches, not waited for; a window's pass looks too,
+ * chat/src/host/codex-work-plan.js, since it may not start Codex at all).
  * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key, and then
  * those other copies' registration is taken out of config.toml (plugin-strays.js dropOffStrays). Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
  * Codex's cache must hold this copy; otherwise it throws, naming what is wrong.
  * Once it is read back as asked, the plans no registration points to come into its plan directory (takeLeftPlans).
  * Resolves to { version, stage, python, loaded, home }, with takeLeftPlans's keys when it took any.
+ * `cacheStarts` stands in for codex-starts.js codexStarts in the checks.
  * `python` in the answer is what the copy was fitted to (fitOf). On Linux and macOS this machine's Python file, named
  * `machine`, is written first (keepRecord), and the other machines' files decide whether a machine with no Python strips
  * the copy.
  */
 async function install({ server, home, stage, source = SOURCE, python = SHIPPED_PYTHON, load = true, agentTowerHome,
-  platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere } = {}) {
+  platform = process.platform, machine = pythons.machineName(), installed = strayCopies.installedHere, cacheStarts } = {}) {
   const where = homeOf(server, home);
   const before = await readConfig(server);
   const into = stage || names.stageDir(agentTowerHome);
   const release = await stageLock(into);
   try {
     try { strayCopies.takeOverPlans(where, strayCopies.offStrays(before, installed), { platform }); strayCopies.dropOldLinks(where, before); } catch (_) { /* tried again at the next install */ }
+    strayCopies.dropOldCaches(where, before, { starts: cacheStarts }).catch(() => { /* tried again at the next install */ });
     const offElsewhere = loadStateOf(before) === 'no entry'
       && Object.keys(before.plugins).some((id) => names.isOtherCopy(id) && loadStateOf(before, id) === 'not loaded');
     keepRecord({ home: where, python, machine, platform });

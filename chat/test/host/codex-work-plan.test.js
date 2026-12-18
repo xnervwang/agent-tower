@@ -46,7 +46,7 @@ function files(...dirs) {
 }
 
 /* `docs` holds the text document providers the plan registers, by scheme, and `bar` each status bar message. */
-function make({ config: cfg = {}, find = async () => PY, download, wanted, timing = {} } = {}) {
+function make({ config: cfg = {}, find = async () => PY, download, wanted, timing = {}, cacheStarts = async () => [] } = {}) {
   const home = tmp(), codexHome = tmp(), storage = tmp();
   const { vscode, control } = fake.create();
   Object.assign(control.state.config, cfg);
@@ -60,7 +60,7 @@ function make({ config: cfg = {}, find = async () => PY, download, wanted, timin
   vscode.window.setStatusBarMessage = (text, ms) => { bar.push([text, ms]); return { dispose() {} }; };
   const plan = createCodexWorkPlan({ vscode, storage, open: f.open, find, home, env: { ...process.env, CODEX_HOME: codexHome },
     zone: () => 'America/Los_Angeles', log: process.env.CXW_LOG ? (l) => console.error(l) : undefined, ...(download ? { download } : {}),
-    ...(wanted ? { wanted } : {}), ...timing });
+    ...(wanted ? { wanted } : {}), ...timing, cacheStarts });
   return { home, codexHome, storage, vscode, control, plan, f, shown, docs, bar };
 }
 const said = (t, text) => t.control.state.said.filter((s) => s.message.includes(text));
@@ -96,6 +96,44 @@ test('a pass in a Codex that loads no other copy of the plugin installs it and d
   assert.equal('takeOver' in t.plan, false, 'there is no take-over to run');
   await t.plan.sync();
   assert.equal(t.f.names().filter((n) => n === 'installPlugin').length, 1, 'a later pass finds Codex\'s copy current and does not install it again');
+  t.plan.dispose();
+});
+
+test('each pass looks at Codex Plus\'s copy left in Codex\'s cache, from config.toml\'s text, before anything that starts Codex', async () => {
+  let starts = [];
+  const t = make({ cacheStarts: async () => starts });
+  const cache = path.join(t.codexHome, 'plugins', 'cache', 'codex-plus', 'agent-work-plan', '1.0.0');
+  fs.mkdirSync(cache, { recursive: true });
+  const record = path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', 'cache-left-codex-plus.json');
+  await t.plan.start();
+  await t.plan.whenIdle();
+  const at = JSON.parse(fs.readFileSync(record, 'utf8')).at;
+  assert.equal(at > 0 && fs.existsSync(cache), true, 'the first pass writes down when it found nothing in config.toml naming it, and leaves the cache');
+  starts = [at - 1, at + 1];
+  await t.plan.sync();
+  assert.equal(fs.existsSync(cache), true, 'a later pass leaves it while a codex program started before that time runs');
+  starts = [at + 1];
+  await t.plan.sync();
+  for (let i = 0; i < 50 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(fs.existsSync(path.join(t.codexHome, 'plugins', 'cache', 'codex-plus')), false, 'and removes it once every one running started after it');
+  t.plan.dispose();
+});
+
+test('a codex program that started before and ends after the pass: the next tick removes the cached copy, with no pass between', async () => {
+  let starts = [];
+  const t = make({ cacheStarts: async () => starts, timing: { everyMs: 50 } });
+  const cache = path.join(t.codexHome, 'plugins', 'cache', 'codex-plus');
+  fs.mkdirSync(path.join(cache, 'agent-work-plan', '1.0.0'), { recursive: true });
+  fs.mkdirSync(path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower'), { recursive: true });
+  fs.writeFileSync(path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', 'cache-left-codex-plus.json'), JSON.stringify({ at: 1000 }));
+  starts = [999];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.equal(fs.existsSync(cache), true, 'the pass leaves it while that program runs');
+  const opens = t.f.opens;
+  starts = [2000];
+  for (let i = 0; i < 100 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([fs.existsSync(cache), t.f.opens === opens], [false, true], 'a tick removes it once that program has ended, starting no Codex');
   t.plan.dispose();
 });
 

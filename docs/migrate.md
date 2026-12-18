@@ -13,6 +13,10 @@ The first time Agent Tower starts on a machine where the old extensions left dat
 - The model and effort saved for each Claude Code conversation
 - The old extensions' VS Code storage folders
 
+Agent Tower keeps its conversation records in two folders on your machine: `~/.agent-tower/engines/claude` for Claude Code and `~/.agent-tower/engines/codex` for Codex. All VS Code windows and profiles share these folders with the Agent Tower background process that runs conversations. The records include the model, effort and permission mode you chose for each Claude Code conversation, which conversations you started from Agent Tower, and the approval mode you chose for new Codex conversations.
+
+Agent Tower copies the old extensions' Claude Code and Codex records directly into these folders. These include Agent Plus's files from its storage folder in each VS Code profile and from `~/.agent-plus/engines`, along with the model and effort Claude Code Plus saved for each conversation. The copy adds only missing entries and files. Existing conversation entries stay unchanged, including entries for Claude Code or Codex conversations you opened in Agent Tower before the copy finished. A model you chose in Agent Tower before the copy ran stays selected. If Agent Tower already has a file, it keeps it even if the old extension's copy is newer. The rest of Agent Plus's VS Code storage folder goes into Agent Tower's storage folder in the same profile.
+
 The copy runs in a separate process at a lower priority, so you can keep working in the window. Agent Tower does not change or delete the old extensions' folders, and the extensions keep working while you have them installed.
 
 OpenCode Agent Plus keeps its files in `~/.opencode-agent-plus` or the folder named by `OPENCODE_AGENT_PLUS_HOME`. Agent Tower copies the work plans and the files that OpenCode conversations saved there. It can also use the copy of OpenCode that OpenCode Agent Plus downloaded.

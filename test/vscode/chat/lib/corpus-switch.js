@@ -26,10 +26,20 @@
  *                window is answered first and what it said is kept: Agent Tower's question about the conversations
  *                open in the official panels with Move to Agent Tower, any other one with Escape.
  *   6  reload    both windows are reloaded.
+ *   7  cache     with Codex Plus's copy of the work plan plugin in Codex's cache (put there by its release with the
+ *                plugin, or by the step when that does not come within a minute), the copy goes once no codex program
+ *                started before Agent Tower found its registration gone (src/engines/codex/plugin-strays.js
+ *                dropOldCaches): after the reload of part 6, or else after one more of both windows.
+ *
+ * Part 2 also puts the model of one conversation as Claude Code Plus keeps it, and Agent Plus's entry for another, in
+ * their storage folders of the profile; once Agent Tower has gathered they must be in the Claude engine's folder for
+ * the machine, ~/.agent-tower/engines/claude, which the engine reads as it runs (src/switchover/gather.js
+ * gatherChoices), and not in Agent Tower's storage folder of the profile.
  *
  * After each part the state is read and written to <out>/corpus-switch.json under that part's name: the extensions
  * installed and active, Agent Plus's list and its Recently closed, the official tabs, the switchover record, Agent Tower's
- * list. Checks are made only where a part could not be done; what came over is for corpus-closed-carry.
+ * list. Checks are made only where a part could not be done, and for the model, the entry and the cache above; what
+ * else came over is for corpus-closed-carry.
  *
  * run(t, { shells: true }) is the step corpus-switch-shells, the way of a user whose old extensions the marketplaces
  * updated to their newest releases, the shells that depend on Agent Tower and keep only their settings, after they had
@@ -38,9 +48,13 @@
  *   3  update    Agent Tower from its .vsix and the newest release of each old extension (latest(), from Open VSX, which
  *                has them all) installed with VS Code's command line, Agent Tower first as the newest releases depend
  *                on it; both windows reloaded. Passes when each is at its newest release and Agent Tower starts and
- *                gathers their data, and when window S-A then says once, in one notice, that they are installed beside
- *                Agent Tower, which replaces them, with its button to uninstall them.
- *   4, 5 as parts 5 and 6 above. What came over is for corpus-closed-carry, run after it on these windows.
+ *                gathers their data, and when the two windows then say once between them, in one notice, that they
+ *                are installed beside Agent Tower, which replaces them, with its button to uninstall them: the window
+ *                whose start gathers asks, and the other, kept off by the migration's lock, does not (which of the two
+ *                that is depends on which starts first).
+ *   4, 5, 6 as parts 5, 6 and 7 above, with the model, the entry and the cache checked as above: here the newest
+ *   release of Codex Plus takes its copy's registration out of config.toml itself and leaves the cache. What came
+ *   over is for corpus-closed-carry, run after it on these windows.
  *
  * run() resolves with { a, b, home, folder, old, close() } (old: what part 2 wrote, by agent), or null without a corpus.
  */
@@ -55,6 +69,11 @@ const REPO = path.join(__dirname, '..', '..', '..', '..');
 const GROUP = 'Corpus group';
 const COLORS = ['purple', 'green'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* The model part 2 gives each of the two conversations, which no corpus conversation has. */
+const PLUS_MODEL = 'claude-sonnet-corpus-switch-plus';
+const AP_MODEL = 'claude-haiku-corpus-switch-agent-plus';
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+const writeJson = (f, d) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(d)); };
 
 /* The session list of extension `extId` in window `page` (Agent Plus's and Agent Tower's draw the same rows):
    { sections: { <key>: [[source, id]] }, rows } or null when it is not drawn. */
@@ -245,10 +264,31 @@ async function run(t, { shells = false } = {}) {
   old.agentPlusClosed = ((apList && apList.sections.closed) || []);
   keep('agent-plus-list', { closedNow, byOrder, list: apList, tabs: await tabsOf(a.call) });
   check(old.agentPlusClosed.length > 0, 'corpus-switch: Agent Plus\'s list has the conversations closed in the official panels under Recently closed', apList);
+  /* The model Claude Code Plus kept for one conversation, and Agent Plus's entry for another. */
+  const globalStorage = path.join(a.profile.user, 'User', 'globalStorage');
+  const picked = { plus: cl[10] || '', ap: cl[11] || '' };
+  if (picked.plus) writeJson(path.join(globalStorage, 'xnervwang.claude-code-plus', 'models', `${picked.plus}.json`), { v: 1, model: PLUS_MODEL, at: Date.now() });
+  if (picked.ap) {
+    const f = path.join(globalStorage, 'xnervwang.agent-plus', 'claude', 'claude-choices.json');
+    writeJson(f, { ...(readJson(f) || {}), [picked.ap]: { model: AP_MODEL, at: Date.now() } });
+  }
+  keep('picked', picked);
+  const codexHome = path.join(home, '.codex');
+  const oldCache = path.join(codexHome, 'plugins', 'cache', 'codex-plus');
+  const leftRecord = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', 'cache-left-codex-plus.json');
   if (!shells) await t.shot('corpus-switch-01-old', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-switch'],
     expect: 'Window S-A with the old extensions: Agent Plus\'s conversation list in the side bar with Recently closed, a group named Corpus group, a pinned row and coloured titles. Not: Agent Tower\'s list, an error.' });
 
   const recordFile = path.join(home, '.agent-tower', 'switchover.json');
+  /* Codex Plus installs its copy into Codex's cache after it starts, not at once; when its install does not get
+     there (two windows' app-servers starting at once can fail it), a copy of the same shape stands in, as what
+     Agent Tower looks at is the folder and config.toml. */
+  let cacheBefore = !!await until(() => (fs.existsSync(oldCache) ? true : null), 60000, 1000);
+  if (!cacheBefore) {
+    writeJson(path.join(oldCache, 'agent-work-plan', '1.0.0', '.codex-plugin', 'plugin.json'), { name: 'agent-work-plan', version: '1.0.0', hooks: './hooks/hooks.json' });
+    cacheBefore = fs.existsSync(oldCache);
+    note(`corpus-switch: Codex Plus put no copy of the work plan plugin in Codex's cache within a minute; a copy of the same shape stands in${cacheBefore ? '' : ' (it could not be written)'}`);
+  }
   if (shells) {
     /* 3. The newest releases from the marketplaces, the shells, with Agent Tower first, which they depend on. */
     let newest;
@@ -261,17 +301,22 @@ async function run(t, { shells = false } = {}) {
     keep('updated', { newest, installs, list: a.code(['--list-extensions', '--show-versions']).out.split('\n') });
     check(installs.every((x) => x.status === 0), 'corpus-switch: Agent Tower and the newest release of each old extension install with VS Code\'s command line', installs);
     await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((x) => x.catch(() => null)));
-    /* Every toast of S-A from now on, read each second while Agent Tower starts and gathers: one hides into the
-       notification center after a while. */
+    /* Every toast of both windows from now on, read each second while Agent Tower starts and gathers: one hides into
+       the notification center after a while. */
+    const wins = [['S-A', a], ['S-B', b]].filter(([, w]) => w);
     const seen = new Map();
     let most = 0, watching = true;
     const watcher = (async () => {
       while (watching) {
-        const asking = (await toasts(a.page)).filter((x) => x.buttons.some((label) => ASKS.test(label)));
-        most = Math.max(most, asking.length);
-        for (const x of asking) if (!seen.has(x.text)) seen.set(x.text, x);
-        const d = await dialogAway(a.page, MOVE);
-        if (d) old.dialogs.push(d);
+        let now = 0;
+        for (const [label, w] of wins) {
+          const asking = (await toasts(w.page)).filter((x) => x.buttons.some((l) => ASKS.test(l)));
+          now += asking.length;
+          for (const x of asking) if (!seen.has(`${label} ${x.text}`)) seen.set(`${label} ${x.text}`, { ...x, window: label });
+          const d = await dialogAway(w.page, MOVE);
+          if (d) old.dialogs.push(d);
+        }
+        most = Math.max(most, now);
         await sleep(1000);
       }
     })();
@@ -284,17 +329,20 @@ async function run(t, { shells = false } = {}) {
     await sleep(WARN_WATCH_MS);
     watching = false;
     await watcher;
-    const center = await centerOf(a.page, a.call);
-    const asked = [...new Map([...seen.values(), ...center.filter((x) => x.buttons.some((label) => ASKS.test(label)))].map((x) => [x.text, x])).values()];
-    const inCenter = center.filter((x) => x.buttons.some((label) => ASKS.test(label))).length;
+    const center = [];
+    for (const [label, w] of wins) for (const x of await centerOf(w.page, w.call)) center.push({ ...x, window: label });
+    const asksIn = (x) => x.buttons.some((l) => ASKS.test(l));
+    const asked = [...new Map([...seen.values(), ...center.filter(asksIn)].map((x) => [`${x.window} ${x.text}`, x])).values()];
+    const inCenter = center.filter(asksIn).length;
+    const asker = (wins.find(([label]) => asked.some((x) => x.window === label)) || wins[0])[1];
     keep('tower', { exts: at, switchover: gathered, asked, most, inCenter, center, toasts: await toasts(a.page) });
     check(!!(at[TOWER] && at[TOWER].active) && oldExt.IDS.every((id) => at[id] && at[id].version === newest.versions[id]),
       'corpus-switch: after a reload each old extension is at its newest release and Agent Tower runs beside them', at);
     check(!!gathered, 'corpus-switch: Agent Tower\'s first start gathers the old extensions\' data (~/.agent-tower/switchover.json has a gather)', gathered);
     check(asked.length === 1 && most <= 1 && inCenter <= 1,
-      'corpus-switch: window S-A offers once, in one notice, to uninstall the old extensions (Uninstall Them), as a toast or in the notification center', { asked, most, inCenter });
-    await t.shot('corpus-switch-shells-01-warned', { on: a.page, features: ['corpus-switch-shells'],
-      expect: 'Window S-A after the old extensions were updated to their newest releases beside Agent Tower and the window reloaded: one warning at the bottom right that they are installed beside Agent Tower, which replaces them, with Uninstall Them. Not: two such warnings, Agent Plus\'s conversation list in the side bar, an error.' });
+      'corpus-switch: the two windows offer once between them, in one notice, to uninstall the old extensions (Uninstall Them), as a toast or in the notification center', { asked, most, inCenter });
+    await t.shot('corpus-switch-shells-01-warned', { on: asker.page, features: ['corpus-switch-shells'],
+      expect: 'The window that asks, after the old extensions were updated to their newest releases beside Agent Tower and the windows reloaded: one warning at the bottom right that they are installed beside Agent Tower, which replaces them, with Uninstall Them. Not: two such warnings, Agent Plus\'s conversation list in the side bar, an error.' });
   } else {
     /* 3. The official panels' tabs come back after a reload. */
     await a.reload().catch(() => null);
@@ -318,25 +366,51 @@ async function run(t, { shells = false } = {}) {
     await t.shot('corpus-switch-02-tower', { on: a.page, features: ['corpus-switch'],
       expect: 'Window S-A just after Agent Tower was installed beside the old extensions: a notice that their data came over, with Uninstall Them and Keep Them for Now. Not: an error notice.' });
   }
+  /* The model and the entry of part 2, in the Claude engine's folder for the machine once Agent Tower has gathered. */
+  if (picked.plus && picked.ap) {
+    const machineFile = path.join(home, '.agent-tower', 'engines', 'claude', 'claude-choices.json');
+    const towerFile = path.join(globalStorage, TOWER, 'claude', 'claude-choices.json');
+    const got = await until(() => { const d = readJson(machineFile); return d && d[picked.plus] && d[picked.ap] ? d : null; }, 60000, 1000);
+    const inTower = readJson(towerFile) || {};
+    const seen = { plus: got && got[picked.plus], ap: got && got[picked.ap], towerStorage: { plus: inTower[picked.plus] || null, ap: inTower[picked.ap] || null } };
+    keep('engine-choices', seen);
+    check(!!got && got[picked.plus].model === PLUS_MODEL && got[picked.ap].model === AP_MODEL,
+      'corpus-switch: the model Claude Code Plus kept for a conversation and Agent Plus\'s entry for another are in the Claude engine\'s folder for the machine after the gather', seen);
+    check(!seen.towerStorage.plus && !seen.towerStorage.ap, 'corpus-switch: and not in Agent Tower\'s storage folder of the profile', seen);
+  } else note('corpus-switch: the corpus has too few Claude Code conversations to give two of them a model; that check is not made');
 
   /* 5 (corpus-switch-shells: 4). The old extensions go: with the notice's button when it is there. Agent Tower's
      question about the conversations open in the official panels is answered as it asks, Move to Agent Tower. */
   const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
-  /* The notice may have hidden into the notification center by now: its button is clicked there then. */
-  const clicked = await pressAsk(a.page, a.call);
+  /* The notice may have hidden into the notification center by now: its button is clicked there then. It is in the
+     window whose start gathered, S-A or S-B. VS Code says the uninstalls are done in a notice that offers Reload
+     Window (old-extensions.js uninstall()), in the window they were started from; when that does not come within a
+     minute of a click, the click did not take, and they are uninstalled with the command, as when there is no
+     button. */
+  const both = [['S-A', a], ['S-B', b]].filter(([, x]) => x);
+  const doneNotice = async () => {
+    for (const [label, w] of both) {
+      const text = await w.page.locator('.notification-list-item').filter({ hasText: /uninstalled|Reload Window/i }).first().innerText({ timeout: 1000 }).catch(() => null);
+      if (text) return `${label}: ${text}`;
+    }
+    return null;
+  };
+  let clicked = '';
+  for (const [label, w] of both) { const where = await pressAsk(w.page, w.call); if (where) { clicked = `${where} of ${label}`; break; } }
+  let said = clicked ? await until(doneNotice, 60000, 1000) : null;
+  if (clicked && !said) { note(`corpus-switch: the button of Agent Tower's notice (${clicked}) uninstalled nothing within a minute; the uninstall command is used`); clicked = ''; }
   if (!clicked) {
     await a.call(`for (const id of arg) { try { await vscode.commands.executeCommand("workbench.extensions.uninstallExtension", id); } catch (_) { /* not installed */ } } return true;`,
       ['xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus', 'xnervwang.agent-plus'], 120000).catch(() => {});
+    said = await until(doneNotice, 60000, 1000);
   }
-  /* VS Code says the uninstalls are done in a notice that offers Reload Window (old-extensions.js uninstall()). */
-  const said = await until(() => a.page.locator('.notification-list-item').filter({ hasText: /uninstalled|Reload Window/i }).first().innerText().catch(() => null), 60000, 1000);
   keep('uninstalled', { clicked, said, dialogs: old.dialogs, list: a.code(['--list-extensions', '--show-versions']).out.split('\n') });
 
   /* 6 (corpus-switch-shells: 5). Both windows reloaded. */
   await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
   const left = await until(async () => { const x = await extsOf(a.call, oldExt.IDS); return oldExt.IDS.every((id) => x[id] === null) ? x : null; }, 60000) || await extsOf(a.call, oldExt.IDS);
-  check(oldExt.IDS.every((id) => left[id] === null), `corpus-switch: after the reload none of the old extensions is there${clicked ? ` (uninstalled with the button of Agent Tower\'s notice, from the ${clicked})` : ' (Agent Tower\'s notice had no button to click: uninstalled through the uninstall command)'}`, { left, said, dialogs: old.dialogs });
+  check(oldExt.IDS.every((id) => left[id] === null), `corpus-switch: after the reload none of the old extensions is there${clicked ? ` (uninstalled with the button of Agent Tower\'s notice, from the ${clicked})` : ' (uninstalled through the uninstall command: no button of Agent Tower\'s notice to click, or a click that did not take)'}`, { left, said, dialogs: old.dialogs });
   const up = await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
   await a.call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
   const towerList = await until(() => listOf(a.page, TOWER), 60000);
@@ -351,6 +425,33 @@ async function run(t, { shells = false } = {}) {
     expect: 'Window S-A after the newest releases of the old extensions were uninstalled from Agent Tower\'s warning and the window reloaded: Agent Tower\'s conversation list in the side bar. Not: Agent Plus\'s list, a warning about the old extensions, an error.' });
   else await t.shot('corpus-switch-03-after', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-switch'],
     expect: 'Window S-A after the old extensions were uninstalled and the window reloaded: Agent Tower\'s conversation list in the side bar. Not: Agent Plus\'s list, an error.' });
+
+  /* 7 (corpus-switch-shells: 6). Codex Plus's copy in Codex's cache: a window's pass may have taken it already, once
+     the uninstall changed config.toml and the reload above started every codex program anew; else it is noted, and
+     goes after one more. */
+  if (cacheBefore) {
+    const first = await until(() => (!fs.existsSync(oldCache) ? 'gone' : fs.existsSync(leftRecord) ? 'noted' : null), 90000, 1000);
+    const at = Number((readJson(leftRecord) || {}).at) || 0;
+    let gone = first === 'gone';
+    if (first === 'noted') {
+      await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
+      await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
+      gone = !!await until(() => (!fs.existsSync(oldCache) ? true : null), 30000, 1000);
+      /* A codex program of the window before the reload can still be ending when the window's first pass looks; a
+         change to config.toml has the window look again at once, rather than at its next ten-minute tick. */
+      if (!gone) {
+        try { fs.appendFileSync(path.join(codexHome, 'config.toml'), '\n'); } catch (_) { /* no config.toml */ }
+        gone = !!await until(() => (!fs.existsSync(oldCache) ? true : null), 60000, 1000);
+      }
+    }
+    const starts = await require(path.join(REPO, 'src', 'engines', 'codex', 'codex-starts.js')).codexStarts();
+    const older = Array.isArray(starts) && at ? starts.filter((ms) => !(ms > at)).length : null;
+    const cache = { first, at, gone, starts, older, left: fs.existsSync(leftRecord) };
+    keep('codex-cache', cache);
+    check(!!first, 'corpus-switch: once Codex Plus is gone, Agent Tower notes when it first found its copy in Codex\'s cache with nothing in config.toml naming it, or has removed the copy already', cache);
+    check(gone || (older !== null && older > 0), `corpus-switch: ${first === 'gone' ? 'the copy is gone from Codex\'s cache after the switch' : `after another reload the copy is gone from Codex's cache${gone ? '' : ', or a codex program started before that time still runs'}`}`, cache);
+    if (!gone) note(`corpus-switch: Codex Plus's copy stays in Codex's cache: ${older === null ? 'the starts of the codex programs could not be told' : `${older} codex program(s) started before ${new Date(at).toISOString()} still run`}`);
+  } else check(false, 'corpus-switch: Codex\'s cache holds a copy of Codex Plus\'s work plan plugin to look at', { oldCache });
 
   const ext = (w) => Object.assign(w, { ext: (body, arg, ms) => w.call(`${CHAT} ${body}`, arg, ms) });
   return { a, b: b ? ext(b) : null, home, folder, old, record, listOf,
