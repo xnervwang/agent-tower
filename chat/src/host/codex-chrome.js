@@ -153,6 +153,22 @@ function noteHeard(id, turns) {
 }
 
 /*
+ * Where conversation `conversation`'s folder is, for its page's Work locally row: { git } whether the folder is in a git
+ * repository, and { started } where the conversation says whether it has started (a thread Codex keeps: one opened
+ * from its record, or one a message was sent in), which the page cannot tell before its first state. The page's HTML
+ * carries it (src/ui/chat-panel.js), so that the row is as it will stay from the page's first frame, and
+ * 'cxChromeWhere' says it again with the branch once the page has loaded.
+ */
+function whereOf(conversation) {
+  const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
+  let git = false;
+  try { git = !!cwd && inRepository(cwd); } catch (_) { git = false; }
+  let started = null;
+  try { if (conversation && typeof conversation.hasThread === 'function') started = !!conversation.hasThread(); } catch (_) { started = null; }
+  return { git, ...(started === null ? {} : { started }) };
+}
+
+/*
  * deps: { conversation, engine() (Codex's engine or null), post(msg), vscode, log, memo (the extension's global state,
  * which keeps Recent models), tiers() (the speeds the account has for the conversation's model, [{ id, name }], and
  * which is in use: { tiers, selected }), git (src/host/git-info.js, made here when not given) }. Returns
@@ -282,19 +298,14 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     say({ type: 'cxChromeCompacted', seq, outcome: failed === null ? 'started' : 'failed', reason: String(failed || '').slice(0, 200) });
   }
 
-  /* Work locally: whether the folder is in a git repository, the branch checked out there, and, where the conversation
-     says, whether it has started (a thread Codex keeps: one opened from its record, or one a message was sent in), which
-     the page cannot tell before its first state. */
+  /* Work locally: where the folder is (whereOf) and the branch checked out there. */
   const gitInfo = git || createGitInfo();
   async function sendWhere() {
     const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
-    let inRepo = false;
+    const at = whereOf(conversation);
     let branch = '';
-    try { inRepo = !!cwd && inRepository(cwd); } catch (_) { inRepo = false; }
-    if (inRepo) { try { branch = str(await gitInfo.branchOf(cwd)); } catch (_) { branch = ''; } }
-    let started = null;
-    try { if (conversation && typeof conversation.hasThread === 'function') started = !!conversation.hasThread(); } catch (_) { started = null; }
-    say({ type: 'cxChromeWhere', git: inRepo, branch, ...(started === null ? {} : { started }) });
+    if (at.git) { try { branch = str(await gitInfo.branchOf(cwd)); } catch (_) { branch = ''; } }
+    say({ type: 'cxChromeWhere', git: at.git, branch, ...('started' in at ? { started: at.started } : {}) });
   }
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
@@ -434,4 +445,4 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
   };
 }
 
-module.exports = { createCodexChrome, deeplinkOf, serverForPage, authForPage, turnExtrasOf, hiddenForPage, UPGRADE_URL };
+module.exports = { createCodexChrome, whereOf, deeplinkOf, serverForPage, authForPage, turnExtrasOf, hiddenForPage, UPGRADE_URL };
