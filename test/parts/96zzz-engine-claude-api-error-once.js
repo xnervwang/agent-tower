@@ -93,8 +93,8 @@ module.exports = async ({ eq, tmp, root }) => {
     /* A reply the program does not mark, then the turn's error with the same words. */
     const plain = pageOf(mapped([requesting(), ...said(words), failedResult(words, status)]));
     eq(rows(plain, words), ['failed'], `${what}: a reply with the same words as the turn's error shows once, as the turn's failed row`);
-    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under it sends the same words as under the marked failure`);
-    eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves those words out, as it does for a marked failure`);
+    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under the failed row sends the same words as under the marked failure`);
+    eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves the error\'s words out, as it does for a marked failure`);
 
     /* Replayed, from the record the program keeps of the failed call. */
     const kept = { isApiErrorMessage: true, error, ...(status ? { apiErrorStatus: status } : {}) };
@@ -106,9 +106,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const [, WORDS, , STATUS] = FAILURES[4];
   const OTHER = 'I will look at the build first.';
   const before = pageOf(mapped([requesting(), ...said(OTHER), failedResult(WORDS, STATUS)]));
-  eq([rows(before, OTHER), rows(before, WORDS)], [['reply'], ['failed']], 'a reply with other words before the turn\'s error stays, and the error is its failed row');
+  eq([rows(before, OTHER), rows(before, WORDS)], [['reply'], ['failed']], 'a reply with other words before the turn\'s error stays, and the error shows as the turn\'s failed row');
   const notLast = pageOf(mapped([requesting(), ...said(WORDS), calls(2), failedResult(WORDS, STATUS)]));
-  eq(rows(notLast, WORDS), ['reply', 'failed'], 'a reply with the error\'s words that the turn went on after, with a call, stays: it is not the turn\'s last row');
+  eq(rows(notLast, WORDS), ['reply', 'failed'], 'a reply with the error\'s words that the turn went on after, with a tool call, stays: it is not the turn\'s last row');
   const fine = pageOf(mapped([requesting(), ...said(WORDS), goodResult(WORDS)]));
   eq(rows(fine, WORDS), ['reply'], 'a reply with those words in a turn that does not end in an error stays a reply');
   const oldReplay = pageOf(await historyOf(transcript('api-once-unmarked', [typed(ID(11), null, 'Say hello.', 0),

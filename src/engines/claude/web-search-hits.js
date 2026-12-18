@@ -7,8 +7,9 @@
  * The pages a Claude Code WebSearch call found, for the count at the right of its row and for the list of pages that a
  * click on the count shows or hides under the row on a Claude Code page (chat/media/claude-search-count.js), as the
  * Claude Code panel's new look lists them. They come from the program's account of the call (tool_use_result while it
- * runs, toolUseResult in a transcript), not from its text: the account's `results` hold a block for each search the
- * call ran, `content` the pages it found ({ title, url }), and after them the words the program wrote about them.
+ * runs, toolUseResult in a transcript), not from the call's result text: the account's `results` hold a block for each
+ * search the call ran, `content` the pages it found ({ title, url }), and after those blocks the words the program
+ * wrote about the pages.
  *
  * No page is listed when none of the account's results is a page, or when its results say a search failed (a string
  * that starts "Web search error"): the row then shows, in its box, what the call gave the model, as the panel's row
@@ -29,7 +30,7 @@
  *   query    the query the account says the call ran; the page leaves out the result's first line as the program's own
  *            when that line names this query (chat/media/claude-web-search.js bodyText): only for a call of the
  *            conversation's own, not a subagent's, where no plugin rewrote the result and the account is one the panel
- *            reads as the program ran it (no mayBeRewritten), at most QUERY_MOST characters; '' for none.
+ *            reads as the program ran it (no mayBeRewritten), '' for none or for one longer than QUERY_MOST characters.
  *
  * replayedAccount() is the account as the panel rebuilds it when it reads the conversation's transcript: its own
  * history reader keeps the pages unless a plugin rewrote the result, marks them mayBeMasked unless the transcript says
@@ -42,7 +43,7 @@ const TEXT_MOST = 500;
 const QUERY_MOST = 500;
 /* From this version of the program on, the panel reads a call's query from the transcript. */
 const TRUSTED_FROM = Object.freeze({ release: [2, 1, 332], pre: ['dev', 20261123, 't104053'] });
-/* The program's last line for a failed search, in the text with the query taken out. */
+/* The program's last line for a failed search, in the text with the call's query taken out (failedByWords()). */
 const ERROR_END = /\n\nWeb search error: \w+$/m;
 const LINKS = '\n\nLinks: [';
 /* The Unicode bidirectional control characters, which the panel writes as escapes before it compares a query. */
@@ -72,8 +73,8 @@ const carried = (text, hits) => hits.every((h) => [h.title, h.url].every((s) => 
 /*
  * The pages a WebSearch's row lists: the pages of account `meta` (hitsOf), none where a plugin rewrote the result or
  * the call ran a query other than its input's, and none where a plugin may have screened the result and its `text` does
- * not carry them all. `entries` are the call's tool_result_meta entries, `input` the call's input and `masked` whether,
- * from what else the engine knows, a plugin may have screened the result.
+ * not carry them all. `entries` are the call's tool_result_meta entries, `input` the call's input and `masked` whether
+ * the caller knows that a plugin may have screened the result.
  */
 function shownHits(meta, { text = '', input = null, entries = null, masked = false } = {}) {
   const list = entriesOf(entries);
@@ -142,8 +143,8 @@ function trustedVersion(v) {
   return true;
 }
 
-/* The account of a WebSearch call as the panel has it from transcript record `r` (see above); null for a record
-   without one. */
+/* The account of a WebSearch call as the panel has it from transcript record `r` (see above); null for a record without
+   an account (toolUseResult). */
 function replayedAccount(r) {
   const rec = isObject(r) ? r : {};
   const meta = isObject(rec.toolUseResult) ? rec.toolUseResult : null;

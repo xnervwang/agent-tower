@@ -818,7 +818,7 @@ function createEngine(ctx = {}) {
    * manual mode where auto mode cannot run (the settings turn it off, or the model or the account cannot run it). A
    * program that never listed a model that runs auto mode (supportsAutoMode) is not asked: one that does not know the
    * mode would not start with it. Nor is a program whose row for the conversation's model does not run auto mode
-   * (autoOnStart(), and extras.js autoMode() once the program has answered).
+   * (autoOnStart(), and extras.js autoMode() once the program has answered initialize).
    */
   const autoByDefault = (cwd, channelName) => {
     let s = null;
@@ -837,7 +837,7 @@ function createEngine(ctx = {}) {
   /* Whether a new conversation in folder `cwd` runs auto mode on the model it starts on, by the models channel
      `channelName`'s program listed last: `model`, else the one Claude Code's settings name, else Default, read as
      Claude Code's panel reads that model's row (program-dialogs.js runsAuto()). False also when no model runs auto
-     mode; null before the program listed any, or when that model has no row. */
+     mode; null before the program listed any, or, where some model runs it, when that model has no row. */
   const autoOnStart = (channelName, cwd, model) => {
     const listed = autoListed(channelName);
     if (listed !== true) return listed;

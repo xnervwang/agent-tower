@@ -5,12 +5,12 @@
 'use strict';
 /*
  * A Claude Code question (AskUserQuestion) the user cancels or declines on its card (src/engines/claude/conversation.js
- * respondQuestion): the program gets the answer Claude Code's own panel gives, a denial with the panel's words, an
- * interrupt and the user's rejection, and nothing else is sent; the program decides how the turn then ends, so a
- * program that goes on after the denial ends the turn normally, with no Interrupted row, and one that stops there ends
- * it once as stopped. A page redrawn from the transcript shows the turn's end as it was shown while the conversation
- * ran. It runs with one question and with two, each cancelled and declined. The program is a stand-in in this process,
- * with made-up ids.
+ * respondQuestion): the program gets the answer Claude Code's own panel gives, a denial with the panel's words,
+ * `interrupt: true` and the user's rejection as its classification, and nothing else is sent; the program decides how
+ * the turn then ends, so a program that goes on after the denial ends the turn normally, with no Interrupted row, and
+ * one that stops there ends it once as stopped. A page redrawn from the transcript shows the turn's end as it was shown
+ * while the conversation ran. The checks run with one question and with two, each cancelled and declined. The program
+ * is a stand-in in this process, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -155,7 +155,7 @@ module.exports = async ({ eq, tmp, root }) => {
       eq(drawn(goes.evs), { ends: ['endTurn'], question: 'dismissed', replies: ['No answer, so I stopped.'] },
         `${qname}, ${action}: the page then shows the question as dismissed and the reply after it, with no Interrupted row`);
       eq(stops.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['aborted'],
-        `${qname}, ${action}: a program that stops there ends the turn once, as stopped`);
+        `${qname}, ${action}: a program that stops at the denial ends the turn once, as stopped`);
       eq(drawn(stops.evs).ends, ['aborted'], `${qname}, ${action}: the page draws one Interrupted row under that turn`);
       const goesAgain = await replayed(questions, goes.response.message, 'goes on', `${qname.replace(/ /g, '-')}-${action}-goes`);
       const stopsAgain = await replayed(questions, stops.response.message, 'stops', `${qname.replace(/ /g, '-')}-${action}-stops`);

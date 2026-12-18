@@ -297,7 +297,7 @@ const INPUT_CHANGERS = new Set(['mod', 'settings-hook', 'permission-answer']);
 
 /* Whether a transcript record's executedInput `x` says the call ran with input other than its own, as Claude Code's
    panel reads it: its sources are a non-empty list, and every entry is one of INPUT_CHANGERS. The program writes only
-   that list there; anything else says no change. */
+   that list in executedInput; anything else says no change. */
 function inputChangedOf(x) {
   const sources = x !== undefined && x !== null ? Object(x).sources : undefined;
   return Array.isArray(sources) && sources.length > 0 && sources.every((s) => INPUT_CHANGERS.has(s));
@@ -729,8 +729,8 @@ function thoughtOf(ms, content) {
 }
 
 /*
- * { besideWords: true } for a call in a message whose `content` also holds words of the model's (a text that is not
- * empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
+ * { besideWords: true } for a tool call in a message whose `content` also holds words of the model's (a text that is
+ * not empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
  * row, and its Focus view keeps a row that holds words whole, with each call in it. The program sends each block of a
  * model call as a message of its own, so a call stays in view only where a message holds more than one block.
  */
@@ -901,8 +901,8 @@ function permissionOf(req) {
 
 /*
  * What the second answer of can_use_tool request `req` grants, as permissionOf() and the question of an AskUserQuestion
- * request (conversation.js askPermission()) carry it: { allowSession?, places? }, `allowSession` absent for a grant it cannot name; null when
- * the panel offers no second answer (offersAllowSession()).
+ * request (conversation.js askPermission()) carry it: { allowSession?, places? }, `allowSession` absent when
+ * allowSessionOf() cannot name the grant; null when the panel offers no second answer (offersAllowSession()).
  */
 function grantOffer(req) {
   if (!offersAllowSession(req)) return null;
@@ -1108,7 +1108,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
-  /* The input of each WebSearch call by its id (webSearchOf()). */
+  /* The input of each WebSearch call by its id, for webSearchOf() to read with the call's result. */
   const searchInputs = new Map();
   /* The held messages from other sessions told as held (heldLineOf()). */
   const heldShown = new Set();
@@ -1425,8 +1425,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const words = addedFilesOf(userText(shown));
       const ev = { type: 'userMessage', text: words.words, at, messageId: msg.uuid || undefined };
       if (msg.isSynthetic || text.startsWith(NOTICE_HEAD)) ev.synthetic = true;
-      /* The editor's file, the images, the documents and the files that went after the words of the message, as a
-         replay of the transcript gives them. */
+      /* The editor's file, the images, the documents and the files and selections added after the words of the message,
+         as a replay of the transcript gives them. */
       const attached = [...ideContextOf(content), ...imageAttachmentsOf(content), ...documentAttachmentsOf(shown), ...words.added];
       if (attached.length) ev.attachments = attached;
       out.push(ev);
@@ -1487,8 +1487,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
         else {
           /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though
-             the program gives its call an error for a result; so does a subagent whose call the user declined, or whose
-             call was cut short (agentStopped()), as the Claude Code panel's agent map counts it. */
+             the program gives its call an error for a result. A subagent whose Agent call the user declined, or whose
+             Agent call was cut short (agentStopped()), ends stopped too, as the Claude Code panel's agent map counts
+             it. */
           const how = work.endOf(id);
           const stopped = !!how && how.outcome === 'stopped';
           const status = stopped || (b.is_error === true && agentStopped(ev.content)) ? 'stopped' : b.is_error === true ? 'failed' : 'done';

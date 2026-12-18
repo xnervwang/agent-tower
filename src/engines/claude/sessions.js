@@ -1291,8 +1291,9 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
  * and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at once: the names from the
  * process up from a fresh table, else null, having started a run without waiting for it; onTable(fn) hears when a run
  * brought a table, so that a list that said only "a terminal" is read again. parentOf(pid) also answers at once. It
- * gives the parent from a fresh table that has the process (0 for none), undefined while a run that may bring it is
- * under way, and 0 when no run starts. A process started since the table was read is not in it.
+ * gives the parent from a fresh table that has the process (0 for none), undefined while a run that may bring the
+ * process into the table is under way, and 0 when no run starts. A process started since the table was read is not in
+ * it.
  */
 const WIN_TABLE_MS = 60000;
 const MAX_ANCESTORS = 32;
@@ -1350,9 +1351,9 @@ function createWindowsAncestry({ run = (script) => require('./winprocs').runPowe
       for (let q = pid, n = 0; q && n < MAX_ANCESTORS && table.has(q); n++) { out.push(table.get(q).name); q = windowsParent(table, q); }
       return out;
     },
-    /* Call it only when a move of the official tabs needs it (chat/src/host/official-tabs.js), never from code that
-       runs on a timer: a pid the fresh table lacks, such as one that has exited, starts a run over the whole table on
-       every call. */
+    /* Call parentOf() only when a move of the official tabs needs it (chat/src/host/official-tabs.js), never from code
+       that runs on a timer: a pid the fresh table lacks, such as one that has exited, starts a run over the whole table
+       on every call. */
     parentOf(pid) {
       if (table && now() - at < tableMs && table.has(pid)) return windowsParent(table, pid);
       read();

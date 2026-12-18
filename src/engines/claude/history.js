@@ -8,17 +8,17 @@
  *
  * The transcript is read from its end, CHUNK bytes at a time and without blocking, and only the records the replay uses
  * are parsed; a record longer than LINE_MAX is read for its first HEAD_KEEP bytes only. historyOf() opens a
- * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes whole, its compactions and the turns
- * before them too, and of a longer one what follows its last compaction, from that compact_boundary record on; one with
- * no compaction in its last READ_MAX bytes whole up to that size, and beyond it as its last TURNS turns (or `turns`,
- * when asked for). When the transcript holds more, the replay begins with { type: 'earlierHistory', before }, and
- * historyOf(file, { before }) gives the turns before that point as the panel's Show older messages reads them: back to
- * the start of the turn in which EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes, are behind, so
- * that a long turn comes whole; never past a compaction, whose compact_boundary record such a page begins with; and no
- * further back than EARLIER_MAX bytes, where the page begins within a turn, at a record after which no tool result is
- * cut off from its call. The messages a compaction kept (preservedMessages) come where the transcript has them, before
- * its compact_boundary record, as in the replay of the whole. A replay that begins within a turn gives the rest of that
- * turn as a turn the agent did not begin on its own.
+ * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes (5 MiB) whole, its compactions and
+ * the turns before them too, and of a longer one what follows its last compaction, from that compact_boundary record
+ * on; one with no compaction in its last READ_MAX bytes whole up to that size, and beyond it as its last TURNS turns
+ * (or `turns`, when asked for). When the transcript holds more, the replay begins with { type: 'earlierHistory', before
+ * }, and historyOf(file, { before }) gives the turns before that point as the panel's Show older messages reads them:
+ * back to the start of the turn in which EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes, are
+ * behind, so that a long turn comes whole; never past a compaction, whose compact_boundary record such a page begins
+ * with; and no further back than EARLIER_MAX bytes, where the page begins within a turn, at a record after which no
+ * tool result is cut off from its call. The messages a compaction kept (preservedMessages) come where the transcript
+ * has them, before its compact_boundary record, as in the replay of the whole. A replay that begins within a turn gives
+ * the rest of that turn as a turn the agent did not begin on its own.
  *
  * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. A turn's
  * figures, the context in use after its last model call with its window and the cost, come as a `usage` event before
@@ -249,7 +249,7 @@ function documentsOf(rec) {
   return documentAttachmentsOf(shownContentOf(rec));
 }
 
-/* The files and selections added after the words of a user record, which the message showed as cards while it ran
+/* The files and selections added after the words of a user record, which the live conversation showed as cards
    (attachments.js addedFilesOf()). */
 function addedOf(rec) {
   return addedFilesOf(userText(shownContentOf(rec))).added;
@@ -894,7 +894,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
-  /* The input of each WebSearch call by its id (web-search-hits.js webSearchOf()). */
+  /* The input of each WebSearch call by its id, for web-search-hits.js webSearchOf() to read with the call's result. */
   const searchInputs = new Map();
   /* The calls that may run a command or a monitor in the background, by id: { kind, title, command, taskId, output,
      ended }; and those whose result named their task, by the task's id. */
@@ -1065,9 +1065,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         continue;
       }
       const compacted = compaction && /^\/compact(?:\s|$)/.test(shown.trim()) ? compaction : null;
-      /* A compaction the program made as this message was sent goes between the previous turn and this one. Claude
-         Code's panel draws its line there, and a replay that starts from that compaction puts it after the page of
-         older turns. */
+      /* A compaction the program made as this message (not a /compact) was sent goes between the previous turn and this
+         one. Claude Code's panel draws its line there, and a replay that starts from that compaction puts it after the
+         page of older turns. */
       end('endTurn', before);
       release();
       if (!compacted) flushCompaction();
@@ -1183,8 +1183,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (why) Object.assign(ev, why);
         /* A call that ran with input other than its own, failed or not, as while it ran (mapper.js). */
         if (entry && entry.input_changed === true) ev.inputChanged = true;
-        /* What a WebSearch's result says beyond its words, as while it ran (mapper.js), from its account as the Claude Code
-           panel reads it from the transcript (web-search-hits.js replayedAccount()). */
+        /* What a WebSearch's result says beyond its words (whether it failed, its pages and its query), as while it ran
+           (mapper.js), from its account as the Claude Code panel reads it from the transcript (web-search-hits.js
+           replayedAccount()). */
         const web = tools.get(id) === 'WebSearch'
           ? webSearchOf({ text: ev.content, meta: single ? replayedAccount(r) : null, input: searchInputs.get(id), entries: entry, isError: ev.isError })
           : null;
@@ -1323,7 +1324,7 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
     /* `replayed`: the rows of a reopened turn show no figures of it, only the delay and the model over them; its reply
-       keeps them. */
+       keeps the figures. */
     const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}), replayed: true };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));

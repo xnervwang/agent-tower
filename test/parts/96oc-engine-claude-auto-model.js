@@ -19,9 +19,9 @@ const { PassThrough } = require('stream');
 
 /*
  * The stand-in's spawn: it answers initialize with `models` and the mode it was started in, get_settings with the model
- * it applies (the one passed with --model, else `named`, the one its settings name, else Default, as the model its row
- * resolves to), and switches its mode when asked. `starts` holds each start's arguments, `asked` each mode it was asked
- * to switch to.
+ * it applies (the one passed with --model, else `named`, the one its settings name, else Default; it reports the model
+ * the matching row resolves to), and switches its mode when asked. `starts` holds each start's arguments, `asked` each
+ * mode it was asked to switch to.
  */
 function scripted(models, named = 'default') {
   const starts = [];
@@ -102,7 +102,7 @@ module.exports = async ({ eq, tmp }) => {
   };
   const startedIn = (start) => (start.args.includes('--permission-mode') ? start.args[start.args.indexOf('--permission-mode') + 1] : '');
 
-  /* With OLDER_DEFAULT, a first conversation is not switched to auto mode. */
+  /* Default's row leaves the field out and a newer model runs auto mode: a first conversation is not switched to it. */
   {
     const { engine, fake } = engineOf('auto-model-first', OLDER_DEFAULT);
     try {
@@ -153,7 +153,7 @@ module.exports = async ({ eq, tmp }) => {
     } finally { await engine.dispose(); }
   }
 
-  /* With NONE_SAY, auto mode is left out with no reason. */
+  /* No model row has the field: auto mode is left out with no reason. */
   {
     const { engine, fake } = engineOf('auto-model-none', NONE_SAY);
     try {

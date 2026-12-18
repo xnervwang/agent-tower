@@ -7,8 +7,9 @@
  * What the Claude Code engine gives the session list (src/engines/claude/index.js listSessions, sessions.js), as the
  * other agents give it: where Claude Code's panel of another window has a conversation open, the times of a transcript
  * whose last record is longer than its tail, the folders a list reads and the other working trees of their repository,
- * the parent of a `claude --bg` session, the conversations Agent Tower made, and all the conversations of a large
- * folder. It runs on made-up transcripts, session records and ids, in Claude Code folders that belong to the check.
+ * the parent of a `claude --bg` session, the conversations Agent Tower made, and every conversation of a folder with
+ * hundreds of them. The check runs on made-up transcripts, session records and ids, in Claude Code folders that belong
+ * to the check.
  */
 const fs = require('fs');
 const path = require('path');
@@ -128,7 +129,8 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const lead = ID(60), seen = ID(61), unseen = ID(62), stranger = ID(63);
     conversation(t.config, folder, lead, at(1));
     for (const [id, m] of [[seen, 2], [unseen, 3], [stranger, 4]]) conversation(t.config, folder, id, at(m), { entrypoint: 'sdk-cli', sessionKind: 'bg' }, 'Background work');
-    /* The first job's process was seen and its session id kept; the second is known only from its job record. */
+    /* Of the two jobs added below, the first's process was seen and its session id kept; the second is known only from
+       its job record. */
     const launches = createLaunches({ dir: t.storageDir });
     launches.add('0a0b0c0d', lead, { pid: 4242, procStart: '77', sessionId: seen });
     launches.add('1a1b1c1d', lead);
@@ -149,7 +151,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const first = ID(70);
     sent.add(first);
     for (let i = 0; i < 2500; i++) sent.add(ID(100000 + i));
-    eq([sent.all().has(first), sent.all().size], [true, 2501], 'a conversation that got a message from here stays on record after 2500 more');
+    eq([sent.all().has(first), sent.all().size], [true, 2501], 'a conversation that got a message from here stays on record after 2500 more conversations are added');
     /* Its transcript is shaped like one a `claude -p` run writes, yet the list still has it as the user's. */
     const folder = path.join(t.work, 'app');
     fs.mkdirSync(folder, { recursive: true });
@@ -207,7 +209,8 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const ids = many(t, folder, 40, 400000, Date.now() - 86400000);
     const heard = new Promise((resolve) => t.engine.onDidChangeSessions(resolve));
     const first = await t.engine.listSessions({ folders: [folder] });
-    /* The change is announced once the rest is read; the wait is only a bound in case it never comes. */
+    /* The change is announced once the listing has read the transcripts it left out; the wait is only a bound in case it
+       never comes. */
     await Promise.race([heard, wait(20000)]);
     const next = await t.engine.listSessions({ folders: [folder] });
     eq([first.length, next.length, ids.every((id) => next.some((r) => r.id === id))], [0, 40, true],
@@ -265,15 +268,15 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     make(other);
     eq([Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), Object.keys(readJson(path.join(dataDir, 'claude-choices.json')) || {}).sort(),
       fs.existsSync(path.join(dataDir, 'reply-figures', `${B}.json`))], [[A, B].sort(), [A, B].sort(), true],
-      'both profiles\' storage folders are merged into the engine\'s machine-wide folder entry by entry, losing neither');
-    /* The merge runs once: later writes to a profile's folder stay in that folder, and the engine keeps its own entries. */
+      'both profiles\' storage folders are merged into the engine\'s machine-wide folder entry by entry, and no entry of either is lost');
+    /* A profile's folder is merged only once: later writes to a profile's folder stay in that folder, and the engine keeps its own entries. */
     json(path.join(plain, 'claude-sent.json'), { [A]: 1000, [C]: 3000 });
     const { createSentIds } = require(path.join(root, 'src', 'engines', 'claude', 'sent-ids.js'));
     createSentIds({ dir: dataDir }).add(D);
     make(plain);
     eq(Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), [A, B, D].sort(), 'a profile\'s folder merged before is not merged again');
-    /* The conversation host's engine has no storage folder from a window, so it uses the engine's folder; both engines
-       therefore list a conversation made here the same way. */
+    /* The conversation host's engine has no storage folder from a window, so it uses the engine's folder; the window's
+       engine and the host's engine therefore list a conversation made here the same way. */
     const t = setup('data-list', { storageDir: other, dataDir });
     const folder = path.join(t.work, 'app');
     fs.mkdirSync(folder, { recursive: true });

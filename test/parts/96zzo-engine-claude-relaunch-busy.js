@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * When a conversation's channel would now start a different program (src/engines/claude/conversation.js launchChanged),
- * the conversation keeps its process while it has work and lets it go once it has none: a turn with a long command in
- * the foreground runs to its end, and the command is not cut off; a message sent during that turn, which the program
- * runs as its next turn, runs too; a question to the user keeps the process until it is answered and its turn has
- * ended; none of them is killed. A channel that starts the same program through another path to its folder (a link to
- * the folder) is no change, while a link with another name is a different program; a channel changed and changed back
- * while the conversation had something to do keeps the process. The log says what changed.
+ * When a conversation's channel would now start the program differently (another program, arguments or environment;
+ * src/engines/claude/conversation.js launchChanged), the conversation keeps its process while it has work and lets it
+ * go once it has none: a turn with a long command in the foreground runs to its end, and the command is not cut off; a
+ * message sent during that turn, which the program runs as its next turn, runs too; a question to the user keeps the
+ * process until it is answered and its turn has ended; none of them is killed. A channel that starts the same program
+ * through another path to its folder (a link to the folder) is no change, while a link to the program file under
+ * another name is a different program; a channel changed and changed back while the conversation had something to do
+ * keeps the process. The log says what changed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -211,8 +212,8 @@ async function refusalsPart(h) {
 }
 
 /* A program that has not read the turns another process added to the transcript (conversation.js catchUp) is stopped
-   only once the work it runs has ended; a message sent in the meantime goes to the next program instead, which reads the
-   transcript as it is then. */
+   only once the work it runs has ended; a message sent in the meantime goes to the program started next instead, which
+   reads the transcript as it is then. */
 async function stalePart(h) {
   const { eq, wait, tmp, root } = h;
   const { createConversation } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
@@ -248,7 +249,7 @@ async function stalePart(h) {
     await c.catchUp();
     await wait(500);
     eq([!!bg, c.running(), c.pid() === pid, lines.some((l) => /another process added to its transcript; it goes once the work it runs has ended/.test(l))], [true, true, true, true],
-      'a program with a command running in the background keeps running when another process adds to its transcript, and the log says it will stop once the command has ended');
+      'a program with a command running in the background keeps running when another process adds to the conversation\'s transcript, and the log says it will stop once the command has ended');
     const next = c.send('after the terminal');
     await wait(600);
     eq(ran().filter((r) => r.pid === pid).map((r) => r.ran), ['fgkeep'], 'a message sent meanwhile is not written to the program that does not know the terminal\'s turn');

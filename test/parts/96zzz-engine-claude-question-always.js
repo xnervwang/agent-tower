@@ -5,14 +5,14 @@
 'use strict';
 /*
  * The second answer of a Claude Code question's card, "Yes, and don't ask again" under Submit answer, which the Claude
- * Code panel offers on its question card under the same terms as on any request: only when the program's request
- * suggests something to keep (permission_suggestions) and does not ask to leave that answer out. The question event
- * then carries the grant (src/engines/claude/conversation.js askPermission, mapper.js grantOffer), the page's question
- * item keeps it (chat/src/ui/view-model.js), the host passes the answer on with whatever answers were given so far,
- * even none (chat/src/ui/chat-panel.js answerQuestion), and the program gets the answer the panel's card gives: allow,
- * the call's input with the answers (or as it was, with none), and the suggestions as the permission updates, without a
- * switch of mode when rules are suggested and kept where the card says. The program is a stand-in in this process, with
- * made-up ids.
+ * Code panel offers on its question card under the same terms as on a permission request's card: only when the
+ * program's request suggests something to keep (permission_suggestions) and does not ask to leave that answer out. The
+ * question event then carries a `grant` (src/engines/claude/conversation.js askPermission, mapper.js grantOffer), the
+ * page's question item keeps it (chat/src/ui/view-model.js), the host passes the answer on with whatever answers were
+ * given so far, even none (chat/src/ui/chat-panel.js answerQuestion), and the program gets the answer the panel's card
+ * gives: allow, the call's input with the answers (or as it was, with none), and the suggestions as the permission
+ * updates, without a switch of mode when rules are suggested and kept where the card says. The program is a stand-in in
+ * this process, with made-up ids.
  */
 const path = require('path');
 const { EventEmitter } = require('events');
@@ -69,7 +69,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const questions = [
     { question: 'Which file name?', header: 'Name', multiSelect: false, options: [{ label: 'notes.txt', description: 'Plain notes' }, { label: 'todo.txt', description: 'A list of tasks' }] },
   ];
-  /* What the stand-in claude program suggests keeping for a request that names nothing (test/vscode/chat/helper/
+  /* What the stand-in claude program suggests keeping for a request whose suggestion names no rule (test/vscode/chat/helper/
      claude-stand-in.js UNNAMED), and a suggestion that names the tool and a switch of mode beside it. */
   const UNNAMED = [{ type: 'addRules', rules: [], behavior: 'allow', destination: 'session' }];
   const NAMED = [{ type: 'addRules', rules: [{ toolName: 'AskUserQuestion' }], behavior: 'allow', destination: 'localSettings' },
@@ -146,8 +146,8 @@ module.exports = async ({ eq, tmp, root }) => {
   {
     const r = await askTurn({}, { action: 'accept', content: picked, always: true });
     eq([r.grant, 'grant' in (itemOf(r.evs) || {})], [undefined, false],
-      'a request with no suggestion, as the program sends for its questions, carries no grant and its card no second answer');
-    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'a second answer on such a card keeps nothing');
+      'a request with no suggestion, as Claude Code sends for its questions, carries no grant and its card no second answer');
+    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'a reply that asks to keep something anyway keeps nothing');
   }
   {
     const r = await askTurn({ permission_suggestions: UNNAMED, suppress_always_allow_rule: true }, { action: 'accept', content: picked });
@@ -173,7 +173,7 @@ module.exports = async ({ eq, tmp, root }) => {
     ask(plain, { values: {}, always: true });
     await new Promise((r) => setTimeout(r, 20));
     eq(told.map(([, a]) => a), [{ action: 'accept', content: {}, always: true, destination: 'session' }, { action: 'accept', content: { q0: 'todo.txt' }, always: true }],
-      'the second answer is passed on with whatever answers were given so far, even none, and with a place only when it names one of the places');
+      'the second answer is passed on with whatever answers were given so far, even none, and with `destination` only when it is one of the places (\'session\' here, not \'elsewhere\')');
     eq(posted.map((m) => m.type), ['questionErrors', 'questionErrors'],
       'Submit answer with a question unanswered still says what is missing, and so does a second answer on a question that offers none');
   }

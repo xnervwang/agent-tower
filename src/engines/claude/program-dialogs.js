@@ -310,10 +310,10 @@ const runsAuto = (row) => (row.supportsAutoMode ?? false) !== false;
  * `nudge` is the mode the user is in when the program offers to make auto mode the default ('' when it does not, and
  * 'bypassLaunch' for its offer to use auto mode instead of bypassing permissions); `available` is 'available',
  * 'settings' (the settings turn auto mode off), 'model' (the model's row does not run it, runsAuto()) or 'unknown' (no
- * answer yet, or no row for the model). `unavailable` holds the words Claude Code's mode menu shows for auto mode then.
- * It is '' while auto mode is available or unknown, where no model's row says it runs auto mode, and while the model is
- * `provisional` (the one the settings name, before the program has said which it runs), as Claude Code's panel holds
- * auto mode unknown until then.
+ * answer yet, or no row for the model). `unavailable` holds the words Claude Code's mode menu shows for auto mode for a
+ * 'settings' or 'model' result. It is '' while auto mode is available or unknown, where no model's row says it runs
+ * auto mode, and while the model is `provisional` (the one the settings name, before the program has said which it
+ * runs), as Claude Code's panel holds auto mode unknown until then.
  *
  * `bypassSwitch`, while the settings ask to start in Bypass permissions and the program started in another mode in its
  * place (bypass_auto_switch, switchedOf()), is what Claude Code's panel asks when Bypass permissions is chosen then

@@ -76,7 +76,7 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row. A subagent running in the background doesn't show them there, and they don't appear again when you reopen the conversation.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row. A background subagent's row doesn't show its messages or calls, and when you reopen the conversation, no subagent's row shows its messages or calls.
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
@@ -86,13 +86,13 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
-For a `WebSearch` call, the `Web search` row ends with a count of the pages the search found, such as `6 results`. Click the count to see a list of page titles, each linked to its page. The row lists no pages if a plugin rewrote the result or the search ran a different query. If the result ends with `Web search error: <code>`, the row marks the search as failed.
+For a `WebSearch` call, the `Web search` row ends with a count of the pages the search found, such as `6 results`. Click the count to see a list of page titles, each linked to its page. The row lists no pages if a plugin rewrote the result or the search ran a query other than the one in the call. If the result ends with `Web search error: <code>`, the row marks the search as failed.
 
-Rows use the same names as in Claude Code's panel, such as `Send message` or `Create task`. The rows for these calls show more detail:
+Rows use the same names as in Claude Code's panel, such as `Send message` or `Create task`. The rows for the following calls show more detail:
 
 | Call | Row | What the row shows | Starts open on |
 | --- | --- | --- | --- |
-| `TodoWrite` | `Update todos` | How many items are done, such as `1 of 2 done` | |
+| `TodoWrite` | `Update todos` | How many items are done, such as `1 of 2 done` | Doesn't start open |
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13` | The call's fields and its result, if the result doesn't say when it wakes |
 | `CronCreate` | `Schedule` | Its prompt and its schedule | The call's fields and its result |
 | `TaskStop` | `Stop task` | The task and the stopped command's description; the command it stopped says **Stopped** | The result, listed one field per line |
@@ -233,7 +233,7 @@ Pick an answer and the card moves to the next question after 0.3 seconds. Select
 
 Use Left and Right to move between questions. **Next question** takes you to one you haven't answered yet. The card shows your progress, for example `1 of 2 answered`. When you're ready to send your answers, select **Submit answers** at the end of the card.
 
-When Claude Code includes a suggested permission with its questions, the card shows **Yes, and don't ask again** below **Submit answers**. If the suggestion names a rule, the button shows what you would allow and where Claude Code would save the permission, for example `Yes, allow AskUserQuestion for this project (just you)`. Selecting the button sends the answers you've picked so far and keeps the suggested permission.
+When Claude Code includes a suggested permission with its questions, the card shows **Yes, and don't ask again** below **Submit answers**. If the suggestion names a rule, the button shows what you would allow and where Claude Code would save the permission, for example `Yes, allow AskUserQuestion for this project (just you)`. Selecting **Yes, and don't ask again** sends the answers you've picked so far and keeps the suggested permission.
 
 After you submit, the conversation row takes its name from the questions, showing `2 questions` if you had two. It holds the form with your answers ticked. If you close the card with its **x**, the row says `Dismissed`. Reloading doesn't change the row.
 
@@ -366,7 +366,7 @@ Detached commands and `claude --bg` sessions run as separate processes. They kee
 
 Your conversation receives background-work notices in the All features [token mode](token-costs.md). Interface and Essential token modes skip these notices. In Custom token mode, you can turn off `agentTower.chat.claude.detachedEndNotices`; the setting is on by default.
 
-Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker it started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. A change triggers a notice only while the conversation is open in a tab. Each change gets one notice, even if you have the conversation open in several windows. Opening a conversation never starts a turn. The [Agent map](chat.md#agent-map) still shows sessions that ended and commands that stopped before you opened the conversation. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
+Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker it started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. In all three cases, the conversation receives a notice only while it's open in a tab. Each change gets one notice, even if you have the conversation open in several windows. Opening a conversation never starts a turn. The [Agent map](chat.md#agent-map) still shows sessions that ended and commands that stopped before you opened the conversation. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
 
 ### The background process
 
@@ -401,7 +401,7 @@ In `agentTower.chat.claude.channels`, you list one channel for each way you want
 
 New conversations use the first channel in your list. The default has one entry with `name` set to `Claude Code` and no other fields.
 
-If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. Unless you stop the work, you can't switch while a command or subagent is running in the background, a message is queued for Claude Code, or a question needs your answer. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
+If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. Before you can switch, each of these conditions must end on its own or you must stop it: a command or subagent is running in the background, a message is queued for Claude Code, or a question is waiting for your answer. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
 
 When you change how a channel starts Claude Code (its `program`, `args` or `env`, `claudeCode.environmentVariables`, or the [process wrapper](#environment-variables-and-the-process-wrapper)), the conversation's running `claude` finishes its turn, waits for answers to open questions and handles messages you sent during the turn. It also waits for background commands and subagents to finish. If `claude` starts a turn on its own when background work ends, it completes that turn. Then `claude` stops, and your next message starts it with the new settings. Changing `program` to another path to the same program does not trigger a restart, for example if one path goes through `/home/you` and the other goes through the folder it links to. The same wait applies when you trust a conversation's folder and Claude Code restarts to read the folder's settings.
 
