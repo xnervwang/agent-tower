@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Quiet replies and turns that are not the user's: a turn whose reply after its last tool call is a dash, [[quiet]] or
- * nothing is hidden on the page with its calls, plays no chime and leaves the conversation read, as Claude Code Plus
- * reads one; a turn a scheduled prompt started plays no chime and counts as nobody's, as one another session's message
+ * nothing is hidden on the page with its calls, plays no chime and leaves the conversation read;
+ * a turn a scheduled prompt started plays no chime and counts as nobody's, as one another session's message
  * started does.
  */
 const test = require('node:test');
@@ -48,11 +48,11 @@ test('a turn that answers with quiet replies only marks its figures quiet, and t
 test('a turn whose reply after its last tool call is quiet is quiet, and its calls are hidden with the reply', () => {
   const s = run(turn({ type: 'text', delta: 'Reading it.' }, { type: 'toolCall', id: 'c1', name: 'Bash', input: { command: 'steward-peek.py' } },
     { type: 'toolResult', id: 'c1', output: 'ok' }, { type: 'text', delta: '[[quiet]]' }));
-  assert.deepEqual([figuresOf(s).quiet, vm.head(s).quietEnd], [true, true], 'as Claude Code Plus reads only what follows the last tool call');
+  assert.deepEqual([figuresOf(s).quiet, vm.head(s).quietEnd], [true, true], 'only what follows the last tool call counts');
   assert.deepEqual(s.items.filter((it) => it.kind === 'tool').map((it) => it.quietTurn), [true], 'its call carries quietTurn');
   assert.deepEqual(s.items.filter((it) => it.kind === 'text').map((it) => [it.text, it.quiet === true]), [['Reading it.', false], ['[[quiet]]', true]],
     'the text before the call still shows');
-  assert.equal(vm.isQuietReply('  '), true, 'an empty reply is quiet, as Claude Code Plus reads one');
+  assert.equal(vm.isQuietReply('  '), true, 'an empty reply is quiet');
 });
 
 test('a turn whose reply after its last tool call says something, that asked the user, or with no reply at all is not quiet', () => {
@@ -169,7 +169,7 @@ test('a turn a scheduled prompt or another session\'s message started ends with 
   }
 });
 
-test('a Codex conversation\'s turn that a notice began, or that answered quietly, still ends with the chime, as in Codex Plus', () => {
+test('a Codex conversation\'s turn that a notice began, or that answered quietly, still ends with the chime', () => {
   const NOTICE = 'Agent Tower notice, not a message from the user: the detached command sleep 60 ended.';
   const noticed = (engine) => run([{ type: 'ui.agent', engine }, { type: 'userMessage', text: NOTICE, synthetic: true, at: T0 },
     { type: 'turnStart', turnId: 't1', at: T0 }, { type: 'text', delta: 'Noted.' }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: T0 + 10 }]);

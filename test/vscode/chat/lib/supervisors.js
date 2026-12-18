@@ -261,7 +261,7 @@ async function run(t) {
       return { body: m.querySelector('.bubble').textContent, full: by ? by.textContent : '',
         source: from ? from.dataset.source : '', session: from ? from.dataset.session : '', bar: getComputedStyle(box).borderLeftColor,
         ownBar: own ? getComputedStyle(own).borderLeftColor : '', fill: getComputedStyle(box).backgroundColor, ownFill: own ? getComputedStyle(own).backgroundColor : '',
-        /* Claude Code Plus's purple for a supervisor's message: the light one in a light theme, the other in any other. */
+        /* The purple for a supervisor's message: the light one in a light theme, the other in any other. */
         purple: document.body.classList.contains('vscode-light') ? 'rgb(124, 58, 237)' : 'rgb(192, 132, 252)',
         line: document.getElementById('log').textContent.includes('Sent by the supervisor'), replies: [...document.querySelectorAll('#log .msg.reply')].map((r) => r.textContent),
         status: document.body.dataset.status };

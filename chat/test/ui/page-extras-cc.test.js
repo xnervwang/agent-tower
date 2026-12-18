@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for what the chat page adds as Claude Code Plus does in the Claude Code panel: a line for each turn's hidden
+ * Tests for what the chat page adds beyond what the Claude Code panel has: a line for each turn's hidden
  * calls in Focus view, the , and . keys that step between your messages, a larger view of an image in a reply, and
  * the colour of your own messages. The logic that runs without the page (media/chat.js's ChatPage), the page's
  * wiring and styles, and what the panel sends the page.
@@ -155,7 +155,7 @@ test('the view opens over the page from a click on a reply\'s image, and Esc or 
     'before the link a linked image would follow; one drawn smaller than it is, and on a Codex page any image');
   assert.match(PAGE, /imageView\.shown\.src = img\.currentSrc \|\| img\.src;/, 'the same data: URL the reply shows');
   assert.match(PAGE, /box\.setAttribute\('role', 'dialog'\);\n\s*box\.setAttribute\('aria-modal', 'true'\);/);
-  assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own, as Claude Code Plus has none');
+  assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own');
   assert.match(PAGE, /box\.title = 'Click or press Esc to close';/);
   assert.match(PAGE, /imageView\.box\.focus\(\{ preventScroll: true \}\);/);
   assert.match(PAGE, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/);
@@ -190,7 +190,7 @@ test('the view is as large as the panel allows, on the editor background dimmed,
 
 /* ---------- the colour of your own messages ---------- */
 
-test('agentTower.chat.userMessageColor is a string, empty by default, as Claude Code Plus\'s userMessageColor', () => {
+test('agentTower.chat.userMessageColor is a string, empty by default', () => {
   const p = PKG.contributes.configuration.properties['agentTower.chat.userMessageColor'];
   assert.equal(p.type, 'string');
   assert.equal(p.default, '', 'empty keeps the look the page has');
@@ -235,7 +235,7 @@ test('the panel sends the colour with the view, checked, and the extension sends
   assert.match(INDEX, /const color = e\.affectsConfiguration\(`\$\{brand\.prefix\}\.userMessageColor`\);\n\s*if \(color \|\| e\.affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[^\n]*for \(const c of chats\) c\.postView\(\);/,
     'every page gets it again as it changes');
   assert.match(INDEX, /if \(typed && !require\('\.\/src\/ui\/chat-panel'\)\.ownColor\(typed\)\) \{\n\s*noticeTime\.warning\(vscode, `Agent Tower: "\$\{typed\}" is not a CSS colour \(use for example #90EE90, lightgreen, rgb\(144,238,144\) or var\(--vscode-charts-green\)\); the colour of your own messages is left as the page draws it\.`\);/,
-    'named by the extension, and saying what happens to the colour, as Codex Plus says it');
+    'named by the extension, and saying what happens to the colour');
 });
 
 test("the page colours your messages' words and their pinned copy with it, and keeps the theme's colour without it", () => {

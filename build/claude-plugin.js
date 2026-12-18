@@ -6,9 +6,8 @@
 /*
  * Makes the work plan plugin for Claude Code that the chat pages install (chat/claude-plugin/agent-work-plan) from
  * Agent Tower's shared files. The scripts and the vendored skillfind are copied as they are. Each skill's SKILL.md is
- * rendered from its template with Claude Code's fill (shared/build/sync-shared.js render), and the data folder Claude
- * Code Plus's plugin gets is named in it as the one Agent Tower's plugin gets. hooks.json, plugin-host.json and the two
- * manifests are the plugin's own and are not made here.
+ * rendered from its template with Claude Code's fill (shared/build/sync-shared.js render). hooks.json, plugin-host.json
+ * and the two manifests are the plugin's own and are not made here.
  *
  *   node build/claude-plugin.js           write the made files
  *   node build/claude-plugin.js --check   exit 1 if a made file differs from what would be written
@@ -18,7 +17,6 @@ const path = require('path');
 const { render } = require('../shared/build/sync-shared');
 
 const PLUGIN = 'chat/claude-plugin/agent-work-plan';
-const CC_PLUS_DATA = 'agent-work-plan-claude-code-plus';
 const DATA = 'agent-work-plan-agent-tower';
 
 const HOOKS = ['plan_path.py', 'claude_data.py', 'source_ids.py', 'plan_common.py', 'plan-row.py', 'retitle.py', 'messaging.py',
@@ -44,8 +42,7 @@ const FILES = Object.freeze([
 /** What the file at `f.path` should hold. */
 function made(root, f) {
   if (!f.fill) return fs.readFileSync(path.join(root, f.from));
-  const text = render(fs.readFileSync(path.join(root, f.from), 'utf8'), fs.readFileSync(path.join(root, f.fill), 'utf8'));
-  return Buffer.from(text.split(CC_PLUS_DATA).join(DATA));
+  return Buffer.from(render(fs.readFileSync(path.join(root, f.from), 'utf8'), fs.readFileSync(path.join(root, f.fill), 'utf8')));
 }
 
 /** The made files that differ from what would be written, or are missing. */
@@ -71,7 +68,7 @@ function write(root) {
   return changed;
 }
 
-module.exports = { PLUGIN, DATA, CC_PLUS_DATA, FILES, made, check, write };
+module.exports = { PLUGIN, DATA, FILES, made, check, write };
 
 if (require.main === module) {
   const root = path.join(__dirname, '..');

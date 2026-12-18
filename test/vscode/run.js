@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Usage: node test/vscode/run.js <Agent Tower .vsix> [--out <dir>] [--vscode <executable>] [--local] [--look]
+ * Usage: node test/vscode/run.js <Agent Tower .vsix> [--out <dir>] [--vscode <executable>] [--local] [--look] [--corpus <dir>]
  *
  * Downloads the newest stable VS Code (unless --vscode names one), installs the .vsix into a profile of its own, and
  * runs ui.js against that install: it opens real windows with this extension and the stand-in source in source/,
@@ -24,6 +24,10 @@
  * AGENT_TOWER_UI_STEPS, a regular expression of step names, runs only the steps it picks (ui.js). One that picks none of
  * them runs nothing, fetches no VS Code and passes, with its summary line all the same.
  *
+ * --corpus <folder> (or AGENT_TOWER_TEST_CORPUS) gives a conversation corpus (lib/corpus.js): it is copied into the
+ * temporary root as the home folder, and moved to that path, before VS Code starts; Claude Code's, Codex's and Agent
+ * Tower's folders are then the corpus's. The folder given is not changed.
+ *
  * With --look every step also saves a close view and the whole window at twice the pixel density, listed in look.json.
  *
  * Needs @vscode/test-electron and playwright-core, which the workflow installs; on Linux a display (xvfb-run).
@@ -34,6 +38,7 @@ const os = require('os');
 const path = require('path');
 
 const steps = require('./lib/steps');
+const corpusHome = require('./lib/corpus');
 const { windowStage } = require('./lib/stage');
 
 const HERE = __dirname;
@@ -93,6 +98,7 @@ async function fetchStage() {
   const out = path.resolve(OUT || path.join(root, 'out'));
   const p = profileOf(root);
   for (const d of [p.exts, p.user, p.folder, p.control, p.home, p.plans, out]) fs.mkdirSync(d, { recursive: true });
+  if (CORPUS) console.log(`  note  ${corpusHome.said(CORPUS, corpusHome.install(CORPUS, p.home))}`);
   for (const k of ['APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME']) {
     const d = cleanEnv(root)[k];
     if (d && d.startsWith(p.home)) fs.mkdirSync(d, { recursive: true });
@@ -176,6 +182,7 @@ function keepLogs(user, to) {
   }
 }
 
+const CORPUS = corpusHome.given(args);
 const STAGE = flag('--stage');
 const OUT = flag('--out');
 const VSCODE = flag('--vscode');

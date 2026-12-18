@@ -16,9 +16,8 @@
  * and a Collapse row after them folds them again. While a call that can move to the background runs, a Run in
  * background button stays under the row, as the panel keeps one there, and says beside it why a move did not happen.
  *
- * The working line's right end says which call runs and since when, as Claude Code Plus writes it beside the panel's
- * spinner (clockWords), and the Focus button says what is on screen and what a click does, in Claude Code Plus's
- * words (buttonLabel).
+ * The working line's right end says which call runs and since when (clockWords), and the Focus button says what is on
+ * screen and what a click does (buttonLabel).
  */
 (function (root, factory) {
   const api = factory();
@@ -305,7 +304,7 @@
   }
 
   /*
-   * The working line's right end in Focus view, as Claude Code Plus writes it beside the panel's spinner: the call
+   * The working line's right end in Focus view: the call
    * running, or how many, how long and since when; else the last call and how long ago it ended; else that the turn has
    * made none yet. { long, short }: the short for a line with no room for the long. `calls` are the turn's own calls,
    * `turnAt` when your message went, `dur` writes a span of milliseconds, `clock` a time of day, `nameOf` a call's name.
@@ -327,7 +326,7 @@
     return { long: `no tool call yet this turn${turnAt > 0 ? ` (${ago(turnAt)} since your message)` : ''}`, short: 'no tool yet' };
   }
 
-  /* The Focus button's name and hover, as Claude Code Plus words them: what is on screen, then what a click does. */
+  /* The Focus button's name and hover: what is on screen, then what a click does. */
   const BUTTON = Object.freeze({
     off: 'Showing thinking and tool calls - click for Focus view: your messages and every reply, tool calls folded',
     on: 'Focus view is on: your messages and every reply, tool calls folded - click to show thinking and tool calls',
@@ -534,7 +533,7 @@
 
   /* The working line's right end (`box`, holding a long and a short span): the long words where they fit between
      `floor` (the right edge of the line's words, plus room) and the line's right edge `right`, else the short, else
-     nothing, as Claude Code Plus places its clock. */
+     nothing. */
   function fitClock(box, long, short, floor, right) {
     long.hidden = false;
     short.hidden = false;

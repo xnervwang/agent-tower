@@ -99,7 +99,7 @@ function readPage() {
       const box = r.querySelector('.user-box'), by = r.querySelector('.relay-by');
       return { kind: r.classList.contains('supervisor') ? 'relayed' : 'user', words: text(r.querySelector('.bubble')), by: text(by),
         likeOwn: !!own && style(box).backgroundColor === style(own).backgroundColor,
-        /* Claude Code Plus's purple for a supervisor's message: the light one in a light theme, the other in any other. */
+        /* The purple for a supervisor's message: the light one in a light theme, the other in any other. */
         purpleBar: style(box).borderLeftColor === (document.body.classList.contains('vscode-light') ? 'rgb(124, 58, 237)' : 'rgb(192, 132, 252)'),
         purple: r.querySelectorAll('.sup-own').length };
     }

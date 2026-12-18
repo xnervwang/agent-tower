@@ -485,7 +485,7 @@ function publishDiffs() {
   if (changeBars) changeBars.refresh();
 }
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
-   instruction files, skills or memory files change between turns, as Claude Code Plus counts it. */
+   instruction files, skills or memory files change between turns. */
 const CONTEXT_FRESH_MS = 20000;
 /* The id of the view's latest compaction that completed, '' for none. */
 function lastCompaction(state) {
@@ -795,8 +795,8 @@ async function findFile(ref, roots) {
   return '';
 }
 
-/* The colour agentTower.chat.userMessageColor gives your own messages, as Claude Code Plus takes its setting of that
-   name: a plain CSS colour (#90EE90, lightgreen, rgb(144,238,144)) or a theme colour (var(--vscode-charts-green)); ''
+/* The colour agentTower.chat.userMessageColor gives your own messages: a plain CSS colour (#90EE90, lightgreen,
+   rgb(144,238,144)) or a theme colour (var(--vscode-charts-green)); ''
    for anything else, so nothing else reaches the page's styles. media/chat.js checks it the same way. */
 function ownColor(value) {
   const v = String(value == null ? '' : value).trim();
@@ -1131,8 +1131,9 @@ class ChatPanel {
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
-       conversation's title (chat.js paintPageHead), and Bookmarks, Session history and New session. In the sidebar the
-       view's title bar has the last two, and a Codex page there draws Codex's own header (codex-chrome.js). */
+       conversation's title (chat.js paintPageHead) and Bookmarks; the conversation list and the tab's title bar open
+       the folder's other conversations and start a new one. In the sidebar a Codex page draws Codex's own header
+       (codex-chrome.js). */
     /* A Claude Code or OpenCode conversation's header is the panel's new look's (claude-page-head.js), its title a
        button that renames the conversation. In the sidebar it is the panel's there: the title and Bookmarks. A Codex
        one's in a tab is the same, renaming it through Codex; a Codex sub-agent's, whose page heads it with the
@@ -3151,7 +3152,7 @@ ${files.scripts}
         const own = typeof this.conversation.id === 'string' ? this.conversation.id : '';
         const unknown = msg.from === 'planBar' ? PLAN_BAR_SUPERVISOR_UNKNOWN : SUPERVISOR_UNKNOWN;
         Promise.resolve().then(() => this.supervisor.open(sessionId, title, own, sourceId)).then((r) => {
-          /* In Codex Plus's words, as information: the page cannot reach it, and nothing went wrong here. */
+          /* As information: the page cannot reach it, and nothing went wrong here. */
           if (r === 'nowhere') Promise.resolve(noticeTime.info(this.vscode, unknown)).catch(() => {});
         }, (err) => this.showError(err));
         break;

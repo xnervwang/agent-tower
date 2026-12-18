@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The context over a Claude Code call's row is a share of the window, as under its reply and as Claude Code Plus writes
- * it over the panel's tool calls. A conversation's first turn learns its model's window only from the program's result
- * at the turn's end: until then a call shows no share, as Claude Code Plus writes none with no window, and once the
+ * The context over a Claude Code call's row is a share of the window, as under its reply. A conversation's first turn
+ * learns its model's window only from the program's result at the turn's end: until then a call shows no share, and
+ * once the
  * window is known each call of the turn shows its share of the context as it stood at that call (view-model
  * callFigures, the 'usage' reducer).
  */

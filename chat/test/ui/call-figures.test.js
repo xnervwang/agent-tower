@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The figures over each tool call, as Claude Code Plus writes them over the panel's tool calls: the context share, the
+ * The figures over each tool call: the context share, the
  * cost and the model with its effort as they stood in the turn, taken again with the usage of the reply that made the
  * call (view-model callFigures), drawn at the end of the call's time line on every agent's page (chat.js
  * callFiguresInto).
@@ -23,7 +23,7 @@ const CODEX_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css')
 const rows = (engine, events) => vm.reduceAll([{ type: 'ui.agent', engine }, ...events], vm.initialState(), 9000).items
   .filter((it) => it.kind === 'tool' || it.kind === 'figures').map((it) => (it.kind === 'tool' ? [it.name, it.callFigures] : ['reply', it.text]));
 
-test("a Claude Code call carries its reply's context share, the cost so far and the model, as Claude Code Plus writes them over it", () => {
+test("a Claude Code call carries its reply's context share, the cost so far and the model", () => {
   const usage = (contextUsed, more = {}) => ({ type: 'usage', input: 10, output: 5, contextUsed, contextWindow: 1000000, ...more });
   assert.deepEqual(rows('claude', [
     { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'medium' },

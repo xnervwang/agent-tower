@@ -6,7 +6,7 @@
 /*
  * A Claude Code conversation's quiet replies on Agent Tower's session list, for test/vscode/chat/run.js on the fake
  * backend: a turn that answers only a dash or [[quiet]] after its last tool call has nothing to read, so its row is not
- * marked unread and its last reply stays the one before, as Claude Code Plus counts it. The stand-in claude program
+ * marked unread and its last reply stays the one before. The stand-in claude program
  * (helper/claude-stand-in.js) plays turns of stand-in-turns/t4-context-reply.js, each of which waits until the step has
  * put an untitled editor in front of the conversation's tab, so that nobody looks at the reply as it lands.
  *

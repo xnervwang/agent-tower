@@ -2021,9 +2021,11 @@
 
     /* ---- the header ---- */
     /* In a tab the page has the header every page has there (#pageHead, src/ui/chat-panel.js), as the Claude Code panel
-       has one: its title and its buttons are the page's own (chat.js), and Codex's More and Settings, which that panel
-       has no counterpart of, go first among its buttons. A sub-agent's page has the back button before its title there,
-       and the title is the sub-agent's mark and name. Elsewhere (the sidebar) the page draws Codex's own header. */
+       has one: its title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that panel
+       has no counterpart of, go first among its buttons. Codex's Recent chats and New chat have no place there: the
+       conversation list shows Codex's conversations, those in progress among them, and starts a new one. A sub-agent's
+       page has the back button before its title there, and the title is the sub-agent's mark and name. Elsewhere (the
+       sidebar) the page draws Codex's own header, with all four of its buttons. */
     const shared = $('pageHead');
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
@@ -2077,35 +2079,21 @@
       const middle = $('middle');
       if (middle && middle.parentNode) middle.parentNode.insertBefore(bar, middle);
     }
-    /* The button that opens the history list: the shared header's, else Recent chats. */
-    const historyBtn = shared && sharedActs ? $('headHistory') || recentBtn : recentBtn;
-    if (historyBtn !== recentBtn) historyBtn.append(recentSaid);
     /* A sub-agent's page (childHead), else null. */
     let child = null;
     tip(backBtn, () => ['Back'], { around: true });
     /* The history list's rows as the host last sent them ('historyRows', which a Codex page gets while its list is
        closed too), for Recent chats' count of the conversations in progress (runningCount). */
     let historyRows = null;
-    /* The shared header's drawn clock and the spinner that takes its place (paintRecent). */
-    let headMark = null;
-    let headSpin = null;
     function paintRecent() {
+      /* In a tab Recent chats is not on the page (the header above). */
+      if (shared && sharedActs) return;
       const h = deps.head();
       const n = runningCount(historyRows, !!h && h.status !== 'idle');
-      /* The shared header's button keeps its own name; the count is said by the live line in it. */
-      if (historyBtn === recentBtn && recentBtn.getAttribute('aria-label') !== recentLabel(n)) recentBtn.setAttribute('aria-label', recentLabel(n));
+      if (recentBtn.getAttribute('aria-label') !== recentLabel(n)) recentBtn.setAttribute('aria-label', recentLabel(n));
       if (recentSaid.textContent !== recentLive(n)) recentSaid.textContent = recentLive(n);
-      /* While any conversation is in progress, Recent chats turns into a spinner, as on Codex's page. In the shared
-         header the spinner takes the place of the button's clock icon (src/ui/claude-page-head.js), which comes back
-         once none is. */
-      if (!headMark) headMark = historyBtn.querySelector('.head-mark');
-      if (headMark) {
-        if (!headSpin) { headSpin = icon('loading'); headSpin.className += ' codicon-modifier-spin cx-head-spin'; }
-        const [want, was] = n > 0 ? [headSpin, headMark] : [headMark, headSpin];
-        if (!want.isConnected && was.isConnected) was.replaceWith(want);
-        return;
-      }
-      const ic = historyBtn.querySelector('.codicon');
+      /* While any conversation is in progress, Recent chats turns into a spinner, as on Codex's page. */
+      const ic = recentBtn.querySelector('.codicon');
       const cls = n > 0 ? 'codicon codicon-loading codicon-modifier-spin' : 'codicon codicon-history';
       if (ic && ic.className !== cls) ic.className = cls;
     }

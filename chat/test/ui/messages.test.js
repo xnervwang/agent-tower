@@ -275,7 +275,7 @@ test("another conversation's message shows all its words, as one member's messag
   assert.match(CSS, /#log \.msg\.user\.peer > \.peer-mark \{[^}]*background: var\(--peer-bar, var\(--vscode-descriptionForeground\)\);[^}]*border-radius: 50%;/, 'the mark in the sender\'s colour');
 });
 
-test('Show more on a folded message is in sight without the pointer on it, as on Claude Code Plus', () => {
+test('Show more on a folded message is in sight without the pointer on it', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const rule = CSS.slice(CSS.indexOf('\n.msg.user .fold-more {'), CSS.indexOf('}', CSS.indexOf('\n.msg.user .fold-more {')));
   assert.ok(rule.includes('position: absolute;'));

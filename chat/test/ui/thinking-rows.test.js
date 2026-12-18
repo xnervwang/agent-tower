@@ -76,7 +76,7 @@ test('a reasoning event that says how long the model thought gives its row that 
   assert.equal(P.thoughtLabel(false, r.durationMs), 'Thought for 4s');
 });
 
-test("a thinking row has its time, its delay after your message and the model before its words, as Claude Code Plus writes them; so do your messages and their pinned copy", () => {
+test("a thinking row has its time, its delay after your message and the model before its words; so do your messages and their pinned copy", () => {
   const vm = require('../../src/ui/view-model.js');
   const st = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-sonnet-5-5', effort: 'medium' },
     { type: 'reasoning', delta: 'Let me see', at: 1100 }, { type: 'reasoning', delta: ' more', at: 1200 }], vm.initialState(), 1300);

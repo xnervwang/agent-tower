@@ -16,7 +16,7 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 
 /* Each image is read whole into the extension host and sent to the page as a data: URL a third larger, which the page
-   keeps while it shows it: MAX_BYTES, Claude Code Plus's limit, keeps that bounded on every page. A Codex
+   keeps while it shows it: MAX_BYTES keeps that bounded on every page. A Codex
    conversation's page reads a picture you sent up to CODEX_MAX_BYTES. */
 const MAX_BYTES = 8 * 1024 * 1024;
 const CODEX_MAX_BYTES = 32 * 1024 * 1024;
@@ -44,8 +44,8 @@ function fileOf(src, platform = process.platform) {
   return src.startsWith('/') ? src : null;
 }
 
-/* Three of the reasons a file is not shown as an image, in the words of Claude Code Plus (under the Claude Code panel's
-   replies) on a Claude Code conversation's page and of OpenCode Agent Plus on the other pages. */
+/* Three of the reasons a file is not shown as an image, worded one way on a Claude Code conversation's page and
+   another way on the other pages. */
 const WORDS = Object.freeze({
   claude: Object.freeze({
     extension: () => `This is not ${NAMES} file.`,

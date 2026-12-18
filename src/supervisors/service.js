@@ -46,7 +46,7 @@ const GONE_MS = 10 * 60000;
 /* A conversation keeps its place on a full list for this long after it joined. */
 const JUST_TICKED_MS = 60 * 60000;
 const MAX_TITLE = 200;
-/* Why a conversation in each of these states is not archived, in Claude Code Plus's words. */
+/* Why a conversation in each of these states is not archived. */
 const BUSY_NOW = Object.freeze({ working: 'it is working', waiting: 'it is waiting for the user', background: 'it is running background work' });
 
 function create(deps) {
@@ -83,8 +83,7 @@ function create(deps) {
   /* A supervisor is alive while it is open: a window shows it or its agent goes on in the conversation host
      (src/host.js openAnywhere, which a window's session table and the host's both give as `open`); one that is not
      gives up its leads once DEAD_AFTER_MS has passed. */
-  /* An archived supervisor is gone at once, open or not, as in Claude Code Plus (its row's `archived`, from the session
-     list). */
+  /* An archived supervisor is gone at once, open or not (its row's `archived`, from the session list). */
   const archivedNow = (s) => !!(byKey.get(s) && byKey.get(s).archived === true);
   const goneNow = (s) => {
     if (archivedNow(s)) return 'archived';
@@ -97,11 +96,11 @@ function create(deps) {
   });
 
   /* The conversations on supervisor `s`'s list that may give up their place, the longest idle first. A conversation keeps
-     its place, as in Claude Code Plus, while it is open, at work, waiting for the user or running background work, while
+     its place while it is open, at work, waiting for the user or running background work, while
      background work it started (`work`, as its engine reports it) runs, while its plan asks the user a question (read
      from its plan, or from the list's record of it for one the session table does not have), and for an hour after it
-     joined. Another agent's conversation (Codex, OpenCode) keeps its place whether it is open or not, as Claude Code Plus
-     lets only Claude Code ones give theirs up. With All on, no conversation gives up its place. */
+     joined. Another agent's conversation (Codex, OpenCode) keeps its place whether it is open or not: only
+     Claude Code ones give theirs up. With All on, no conversation gives up its place. */
   const asksUser = (file) => { try { return !!file && notices.planOf(file).asks.length > 0; } catch (_) { return false; } };
   const roomOf = (s) => {
     const t = table.read(dir)[s];
@@ -252,7 +251,7 @@ function create(deps) {
   /*
    * Moves the conversations in `ids` that supervisor `asker` leads, or that have no lead, to conversation `to`, which
    * relay.js has checked the user asked for in `asker` (with `auto`, the one conversation `asker` moves on its own, its
-   * reason `reason`), as Claude Code Plus does (table.js transfer): `to` leads them, becoming a supervisor if it was not
+   * reason `reason`), through table.js transfer: `to` leads them, becoming a supervisor if it was not
    * one, and is told in one notice that lists them; a full list of `to` makes room as a tick does (roomOf). Answers as
    * steward-relay.py --transfer reads it: { outcome: 'submitted', results: [{ key, title, outcome, reason }], targetLine }.
    */
@@ -280,8 +279,8 @@ function create(deps) {
       targetLine: moved.length ? `${who(to)} ${out.supervisor ? '' : 'is a supervisor now and '}leads ${moved.length === 1 ? 'it' : 'them'}; Agent Tower sent it one notice that lists ${moved.length === 1 ? 'it' : 'them'}.${made}` : '' };
   };
 
-  /* A conversation at work, waiting for the user or running background work is not archived, as Claude Code Plus leaves
-     it, each with its reason; the others go to deps.archive. */
+  /* A conversation at work, waiting for the user or running background work is not archived,
+     each with its reason; the others go to deps.archive. */
   const archiveIdle = async (asker, list2) => {
     refresh();
     const busy = new Map(list2.filter((k) => BUSY_NOW[(byKey.get(k) || {}).activity]).map((k) => [k, BUSY_NOW[byKey.get(k).activity]]));
@@ -367,7 +366,7 @@ function create(deps) {
       return { outcome: table.read(dir)[s] ? 'ticked' : 'refused', reason: '' };
     },
     setSwitch,
-    /* As Claude Code Plus does: past the list's limit the rest are ticked one by one, each in the place of a conversation
+    /* Past the list's limit the rest are ticked one by one, each in the place of a conversation
        that gives up its own (roomOf), until none can; { outcome: 'ticked' } or 'full' with how many were left out. */
     selectAll: (s, list2) => {
       const t = table.read(dir)[s];
