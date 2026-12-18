@@ -461,6 +461,8 @@ If the hooks are new or have changed since you last trusted them, VS Code asks `
 
 Agent Tower uses the same `CODEX_HOME` as Codex's own page and the terminal. In all three, you have the same Codex conversations, `config.toml`, `AGENTS.md`, skills and plugins.
 
+A message you sent from Codex's own page shows on the chat page as that page drew it: your words, with a card for each file or selection you attached. The context of your editor that Codex's page sent along with it, such as the active file and the open tabs, is not shown.
+
 On its first start, Agent Tower copies your [settings from Codex Plus](#settings-from-codex-plus). Some features and settings do not come over. Agent Tower also copies Codex's archive, sections and pins once per project, the first time the Conversations sidebar lists that project. See [What the conversation list brings over](#what-the-conversation-list-brings-over).
 
 Before copying, Agent Tower backs up every file it is about to change to `~/.agent-tower-migration/<time>/`. It then copies Codex's work plans from each `CODEX_HOME` into Agent Tower's plugin data folder in that same `CODEX_HOME`. This includes the `agent-work-plan-plans-<time>` folder that Codex Plus leaves when you uninstall it.
