@@ -2837,8 +2837,9 @@ ${files.scripts}
     if (msg.action === 'accept') {
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
-      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none needed, as
-         Claude Code's card does, with the place its grant is kept in when the page names one. */
+      /* The second answer ("Yes, and don't ask again") of a question that offers one (`grant`) sends the answers given
+         so far, as Claude Code's card does, and `destination`, where to keep the grant, when the page names one of
+         GRANT_PLACES. */
       const always = msg.always === true && !!item.grant;
       if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
@@ -2879,8 +2880,8 @@ ${files.scripts}
        (src/engines/claude/conversation.js modelSelection, media/composer.js claudeCurrent). */
     let selection = '';
     try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
-    /* While a model picked in the page is being set, the conversation's choice is still the one from before the pick: the
-       list checks the pick (setModel). */
+    /* While a model picked in the page is being set, the conversation still reports the earlier model; the list marks
+       the pick as chosen meanwhile (setModel). */
     if (this.pickingModel && (this.conversation.engine || '') === 'claude') selection = this.pickingModel;
     this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
     this.pickResolves(selection);
@@ -3505,15 +3506,14 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
         this.settingModel = (this.settingModel || 0) + 1;
-        /* The model the list checks until the pick is set, the latest pick's (postModels). */
         this.pickingModel = model.id;
         const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
           () => {
             settled();
             this.dispatch({ type: 'ui.model', model });
-            /* A Claude Code page's list checks the conversation's choice as it is once the pick is set, rather than the
-               pick a list given meanwhile checked. */
+            /* Once the pick is set, a Claude Code page gets its list again, marking the conversation's choice as it
+               now is. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
           },
           (err) => {
@@ -4090,10 +4090,10 @@ ${files.scripts}
   /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
      conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
      request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is
-     made the active one again, once. VS Code may have done so already, before the open answered: that is checked at
-     once too, as Claude Code's panel checks its diff's place once it opened and again as the conversation's view state
-     changes. A request answered in the diff's title bar no longer waits there: closing its tab makes the conversation
-     the active editor, and that is left as it is. */
+     made the active one again, once. VS Code may have made the conversation the active editor already, before the open
+     answered: that is checked at once too, as Claude Code's panel checks its diff's place once it opened and again as
+     the conversation's view state changes. A request answered in the diff's title bar no longer waits there: closing
+     its tab makes the conversation the active editor, and that is left as it is. */
   keepDiffAhead(right) {
     if (this.aheadWatch) this.aheadWatch();
     if (typeof this.panel.onDidChangeViewState !== 'function') return;
@@ -4104,8 +4104,8 @@ ${files.scripts}
       if (timer) { this.clearTimer(timer); timer = null; }
       if (this.aheadWatch === stop) this.aheadWatch = null;
     };
-    /* `now` for the check as the watch starts: only once the diff's group is known not to be the active one, so that
-       the once is kept for a hand back still to come. */
+    /* `now` is the check made as the watch starts: it reactivates only when the diff's group is known not to be the
+       active one, so that the single reactivation is not spent before VS Code hands the active place back. */
     const check = (now) => {
       if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
       if (answeredInDiff.has(right.path)) { stop(); return; }

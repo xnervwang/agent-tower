@@ -1488,8 +1488,8 @@
   /* What Try again under a failed turn sends, of `items` (the log's items in order), as the Claude Code panel's new look
      sends it: "Try again" while every turn so far is a message of yours that ended in an error (with its notices and
      its figures, which a failed turn's row does not draw), and once a turn did not,
-     the panel's words asking the agent to go on from where it was cut off, which its hover gives. An item the page does
-     not draw (`hidden`, such as a reply that only said the error again) is not counted. */
+     the panel's words asking the agent to go on from where it was cut off, which the button shows on hover. An item
+     the page does not draw (`hidden`, such as a reply that only said the error again) is not counted. */
   const AGAIN_WORDS = 'Try again';
   const AGAIN_GO_ON = 'The server or the connection failed. Continue from where you left off. This doesn\u2019t approve anything new.';
   function againWords(items) {
@@ -3557,19 +3557,20 @@
   /* What a Grep or a Glob found, at its row's right, a button that opens its whole result or folds the list of files it
      found under the row (claude-search-count.js). */
   const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
-  /* A WebSearch's row as the panel draws it: no input box, what a search that lists no page gave the model from the
-     start, the sites its pages are on and the sites it keeps to under the head (claude-web-search.js). */
+  /* A WebSearch's row as the panel draws it: no input box, what a search that lists no page gave the model, shown open
+     from the start, and under the head the sites its pages are on and the sites it is limited to or kept off ("Only
+     on", "Not on") (claude-web-search.js). */
   const WS = AGENT === 'Claude Code' && window.ClaudeWebSearch ? window.ClaudeWebSearch : null;
   /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
   const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
   /* A background command's row and a subagent's call row as the Claude Code panel's new look draws them, on a Claude
      Code page that uses that look (claude-running-rows.js). */
   const CLR = AGENT === 'Claude Code' && window.ClaudeRunningRows ? window.ClaudeRunningRows : null;
-  /* A subagent's steps under its call's row while the turn that waits for it runs, as the Claude Code panel's new look
-     draws a subagent's own messages, on a Claude Code page (claude-agent-steps.js). */
+  /* A subagent's steps under the row of the call that started it while the turn that waits for it runs, as the Claude
+     Code panel's new look draws a subagent's own messages (claude-agent-steps.js). */
   const CAS = AGENT === 'Claude Code' && window.ClaudeAgentSteps ? window.ClaudeAgentSteps : null;
-  /* The names the Claude Code panel's new look gives the rows of calls it draws no row of its own for, and the row of a
-     call that moves the session into a worktree or out of it, on a Claude Code page (claude-tool-names.js). */
+  /* The names the Claude Code panel's new look gives calls it draws in a plain tool row ("Send message", "Create
+     task"), and the row of a call that moves the session into a worktree or out of it (claude-tool-names.js). */
   const TN = AGENT === 'Claude Code' && window.ClaudeToolNames ? window.ClaudeToolNames : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
@@ -3583,7 +3584,8 @@
   const CG = AGENT !== 'Codex' && window.ClaudeCardGroups ? window.ClaudeCardGroups : null;
   /* The figure on the top edge of an open request card on a Claude Code page in the new look (claude-perch.js). */
   const PERCH = AGENT === 'Claude Code' && window.ClaudePerch ? window.ClaudePerch : null;
-  /* The second answer of a Claude Code question's card, under its main button (media/claude-ask-always.js). */
+  /* The second answer ("Yes, and don't ask again") of a Claude Code question's card, under its main button
+     (media/claude-ask-always.js). */
   const AAL = AGENT === 'Claude Code' && window.ClaudeAskAlways ? window.ClaudeAskAlways : null;
   /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
      (claude-ended-fold.js). */
@@ -3620,8 +3622,8 @@
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
-  /* What the page clears at the message box once it is sent its whole view again: the cards docked over the box, the
-     states of the request cards, and the rail (reset-dock.js). */
+  /* What the page clears at the message box once a reset sends it its whole view again: the cards docked over the box,
+     the states of the request cards, and the rail, the strip of buttons beside the scrollbar (reset-dock.js). */
   const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
@@ -5272,7 +5274,8 @@
     }
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
-    /* Under the main button, the card's second answer when its request suggests something to keep (ClaudeAskAlways). */
+    /* Under the main button, the card's second answer when its request suggests a permission update to keep
+       (ClaudeAskAlways). */
     const always = typeof AAL !== 'undefined' ? AAL : null;
     if (always) entry.askAlways = always.make(el, entry, () => answerAsk(entry, true, { always: true }));
     put(entry.hint, 'Esc to cancel');
@@ -5382,12 +5385,13 @@
     pick.click();
     return pick.checked;
   }
-  /* Answers question `entry` with what its form holds (`accepting`), or cancels it; `opts.always`, its second answer
-     (ClaudeAskAlways), sends what it holds as it is and keeps what the request suggests. */
+  /* Answers question `entry` with what its form holds (`accepting`), or cancels it. With `opts.always`, the card's
+     second answer (ClaudeAskAlways), it sends the form's answers as they stand and keeps what the request suggests. */
   function answerAsk(entry, accepting, opts) {
     if (!entry || !entry.values || !entry.item) return;
     const always = accepting && !!opts && opts.always === true && !!entry.askAlways;
-    /* The second answer neither waits for the answers nor goes on to the next question, as on the panel's card. */
+    /* The second answer neither waits for every question to be answered nor moves on to the next question, as on the
+       panel's card. */
     if (always && (entry.sent || entry.askAlways.hidden || entry.askAlways.disabled)) return;
     if (!always) {
       if (accepting && entry.ccTabs && entry.submit.disabled) return;
@@ -5434,7 +5438,7 @@
   function showOutput(entry, result) {
     const it = entry.item || {};
     /* A WebSearch's text without the program's first line and its reminder to the model (claude-web-search.js; WS is
-       undeclared where a check runs this on its own). */
+       undeclared where a unit check runs this function on its own). */
     if (typeof WS !== 'undefined' && WS && it.name === 'WebSearch') result = WS.shownText(it, result);
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
@@ -5660,8 +5664,8 @@
     /* A NotebookEdit is named for what it does to the cell, its words the notebook's path and the cell's id, split as a
        file's are into its name and folder (NBR). */
     if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.words, notebook: h }; }
-    /* A subagent of a kind of its own is named for that kind, "Explore agent", a dot then before its description
-       (CLR.kindName, claude-running-rows.css). */
+    /* A subagent of a type other than the default ones is named for its type, "Explore agent", with a dot between
+       that name and its description (CLR.kindName, claude-running-rows.css). */
     if ((item.name === 'Agent' || item.name === 'Task') && CLR && NEW_LOOK) {
       const kind = CLR.kindName(item);
       if (kind) return { name: kind, summary: String(item.summary || ''), agentKind: true };
@@ -5672,8 +5676,9 @@
     if (says) return { name: says.name, summary: says.summary, says };
     const mcp = mcpRow(item);
     if (mcp) return mcp;
-    /* An EnterWorktree's and an ExitWorktree's row, "Enter worktree" and its words, its box opened once the call ended,
-       listing the input's other fields and the result without the program's sentence after it (TN.worktreeRow). */
+    /* The row of an EnterWorktree or ExitWorktree call: "Enter worktree" and its words, its box opened once the call
+       ended, listing the input's other fields and the result without the program's sentence after it
+       (TN.worktreeRow). */
     const wt = TN ? TN.worktreeRow(item) : null;
     if (wt) return { name: wt.name, summary: wt.summary, worktree: wt };
     const cloud = CLOUD ? CLOUD.ownRow(item) : null;
@@ -8982,7 +8987,7 @@
         fromSubagent(entry.from, item.subagent);
         /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
         entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
-        /* A worktree call's box has its result in the text's type (claude-tool-names.css). */
+        /* A worktree call's box shows its result in the chat's text font (claude-tool-names.css). */
         entry.el.classList.toggle('worktree-row', !!own && !!own.worktree && !asking);
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
@@ -9024,8 +9029,9 @@
            or not, as the Claude Code panel's row of a Write's text does (WF.linesWord, claude-write-lines.css). */
         const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
         entry.state.classList.toggle('write-lines', !!lines);
-        /* A failed call's row says Failed at its right, as the Claude Code panel's new look does (claude-edit-failure.js
-           failedWord): on a Claude Code page any call but those whose row says how it ended in its own words. */
+        /* A failed call's row says Failed at its right, as the Claude Code panel's new look does
+           (claude-edit-failure.js failedWord). On a Claude Code page every failed call gets it, except those whose row
+           already says how it ended. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
         /* A Read's lines at its row's right (claude-read-lines.js). */
@@ -9061,7 +9067,7 @@
         /* A card of findings says how many, or No findings. */
         else if (review && review.view) entry.state.textContent = review.view.label;
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
-        /* A NotebookEdit with no cell's lines to count says what it did (NBR.head). */
+        /* A NotebookEdit's row with no cell lines to count shows in its state what the call did (NBR.head). */
         else if (own && own.notebook && own.notebook.end && item.state === 'done') entry.state.textContent = own.notebook.end;
         /* What a done Grep or Glob found (SCT). */
         else if (entry.countEnd) entry.state.textContent = entry.countEnd.words;
@@ -9177,17 +9183,16 @@
         if (listed) entry.inBox.hidden = true;
         /* Nor a wake-up's or a job's input with no field left once its row's words say them (claude-call-says.js). */
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
-        /* Nor a WebSearch's, whose query is in its head; its count's sites and its limits go under the head, and one that
-           lists no page opens on what it gave the model, once, as the panel shows it (claude-web-search.js; WS is
-           undeclared where a check runs this on its own). */
+        /* Nor a WebSearch's, whose query is in its head. The sites its pages are on and the sites it is limited to or
+           kept off go under the head, and a search that lists no page opens once on what it gave the model, as the
+           panel shows it (claude-web-search.js; WS is undeclared where a unit check runs this function on its own). */
         if (typeof WS !== 'undefined' && WS && item.name === 'WebSearch') {
           entry.inBox.hidden = true;
           WS.paint(entry, item, { sites: listed ? SCT.sitesOf(entry.countEnd.hits || []) : [], declined: !!declined, newLook: NEW_LOOK, doc: document });
           if (!entry.shownOnce && prompt == null && WS.opensAtOnce(item, { listed, declined: !!declined })) { entry.shownOnce = true; setOpen(entry, true); }
         }
-        /* Nor a NotebookEdit's: its input is the cell its row shows, as the panel's has no box of it. */
+        /* Nor a NotebookEdit's: its row already shows the cell its input writes; the panel's has no input box. */
         if (own && own.notebook) entry.inBox.hidden = true;
-        /* Nor a worktree call's with no field but the one its row's words say. */
         if (own && own.worktree && !own.worktree.fields) entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
@@ -9235,8 +9240,8 @@
         entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')
           || (!!problems && problems.none) || (!!own && !!own.entered && item.state === 'done') || (reviewed && !review.view.output);
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
-        /* A NotebookEdit that went through has no box of the program's sentence either, with a cell's lines to show or
-           none. */
+        /* A NotebookEdit that went through has no output box for the program's sentence either, whether or not it has
+           cell lines to show. */
         if (own && own.notebook && item.state === 'done') entry.outBox.hidden = true;
         /* On a Claude Code or OpenCode page the words you gave when you declined the call are a box of their own under
            its command, in the text's type, as the panel's new look draws them (claude-log-gaps.css), not its output. */
@@ -9375,8 +9380,8 @@
         if (CLR && NEW_LOOK) { CLR.paintBg(entry, item); paintAgentRow(entry, item); }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
-        /* A failed edit's or write's words go above its change, and a failed search's or fetch's show without its input
-           (claude-edit-failure.js), before the line below may fold them. */
+        /* The words of a failed edit or write go above its change, and those of a failed search or fetch show without
+           its input (claude-edit-failure.js), before claude-tool-notes.js below may fold them. */
         if (EF) EF.paint(entry, item, AGENT);
         /* A failed call whose words are for the model folds them under the Claude Code panel's line (claude-tool-notes.js). */
         if (AGENT === 'Claude Code' && window.ClaudeToolNotes) window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) });
@@ -12622,8 +12627,8 @@
     const child = item && item.child;
     const id = String((child && child.childId) || (item && item.toolId) || '');
     const sub = child && agentMap && id ? listOf(agentMap.subagents).find((x) => x && String(x.id) === id) : null;
-    /* The row's own word for how the call ended, as the row's state says it (P.outcomeOf), after which the row has none
-       of the subagent's. */
+    /* The word the row's state shows for how the call ended (P.outcomeOf), such as Declined; with it the row shows
+       nothing of what the subagent was at. */
     const blocked = CL ? CL.blockOf(item) : null;
     CLR.paintAgent(entry, item, {
       said: blocked ? '' : (P.outcomeOf(AGENT, item) || {}).label || '',
@@ -17659,7 +17664,7 @@
       }
       heard = null;
       foldWatch.disconnect();
-      /* What the view before it put at the message box goes, before its rows are forgotten (reset-dock.js). */
+      /* Clears what the previous view put at the message box, before its rows are forgotten (reset-dock.js). */
       if (resetDock) resetDock.before(m.items);
       nodes.clear();
       ordered.length = 0;
@@ -17684,7 +17689,7 @@
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();
-        /* The rail measured in the next frame, once the view is drawn where it is shown (reset-dock.js). */
+        /* The rail is measured in the next frame, once the view is laid out (reset-dock.js). */
         if (resetDock) resetDock.after();
         if (m.head) applyHead(m.head);
         noteAsks();

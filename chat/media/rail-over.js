@@ -127,8 +127,8 @@
       if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
       else keep();
     }
-    /* Measured in the next frame whatever was painted: after the page drew a whole view again, whose requests may be
-       gone with none of them painted. */
+    /* Measures the rail in the next frame even when no request was painted, as after the page drew a whole view
+       again. */
     function measure() {
       if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
       if (frame) return;
