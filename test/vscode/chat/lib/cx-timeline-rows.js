@@ -1001,14 +1001,16 @@ async function cards(t) {
   const undoArrow = drawnOver.undo && { ...ICONS.against(ICONS.maskSvg(drawnOver.undo.mask), 'undo'), ...drawnOver.undo };
   check(!!undoArrow && undoArrow.glyph === 'codicon-discard' && undoArrow.same && undoArrow.content === '""' && square(undoArrow) && !!look.undo && parseFloat(undoArrow.height) <= look.undo.at.h,
     'Undo\'s arrow is Codex\'s, turning back to the left, square and no taller than Undo', undoArrow && { ...undoArrow, mask: undefined });
-  /* Narrow, the title and the counts give up their room before Undo and View changes, cut at the card's edge rather
-     than folded onto a second line: at 192px (a 262px page) and at 276px (346) the head keeps its height and the words
-     do not run under the buttons, and at 276px the title still shows, cut short. */
+  /* Narrow, the head goes onto two lines as on Codex's page: the icon and the title with its counts on the first, Undo
+     and View changes at the right of the second, so that the title keeps its words and the buttons stay inside the
+     card, at 192px (a 262px page) and at 276px (346); wide enough for all of it, at 520px, the head is one line as
+     high as before. */
   const narrowCard = async (w) => chat.evaluate((width) => {
     const c = document.querySelector('#log .changes-card');
     const box = c.querySelector('.changes-box');
     box.style.width = `${width}px`;
     const words = c.querySelector('.changes-words');
+    const title = c.querySelector('.changes-title');
     const add = c.querySelector('.changes-counts .n-add');
     const del = c.querySelector('.changes-counts .n-del');
     const view = c.querySelector('.changes-view');
@@ -1016,19 +1018,26 @@ async function cards(t) {
     view.hidden = false;
     const b = box.getBoundingClientRect();
     const undo = c.querySelector('.changes-undo:not([hidden])');
-    const out = { words: Math.round(words.getBoundingClientRect().width), oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1,
-      head: Math.round(c.querySelector('.changes-head').getBoundingClientRect().height), viewIn: view.getBoundingClientRect().left < b.right, undo: !!undo,
-      wordsRight: words.getBoundingClientRect().right, buttonsLeft: (undo || view).getBoundingClientRect().left };
+    const buttons = [undo, view].filter(Boolean).map((x) => x.getBoundingClientRect());
+    const wr = words.getBoundingClientRect();
+    const out = { words: Math.round(wr.width), titleWhole: title.scrollWidth <= title.clientWidth + 1 && title.getBoundingClientRect().width > 0,
+      oneLine: Math.abs(add.getBoundingClientRect().top - del.getBoundingClientRect().top) <= 1,
+      head: Math.round(c.querySelector('.changes-head').getBoundingClientRect().height), undo: !!undo,
+      below: buttons.every((r) => r.top >= wr.bottom - 0.5), beside: buttons.every((r) => r.left >= wr.right - 0.5),
+      inside: buttons.every((r) => r.left >= b.left - 0.5 && r.right <= b.right + 0.5) };
     box.style.width = '';
     view.hidden = wasHidden;
     return out;
   }, w);
   const n262 = await narrowCard(192);
   const n346 = await narrowCard(276);
-  check(n262.oneLine && Math.abs(n262.head - look.head) <= 1 && n262.wordsRight <= n262.buttonsLeft + 0.5 && n262.viewIn,
-    'on a 192px card the title and the counts are not folded and the head keeps its height, the words end before the buttons, and View changes still starts inside the card', { n262, head: look.head });
-  check(n346.words > 0 && n346.oneLine && Math.abs(n346.head - look.head) <= 1 && n346.wordsRight <= n346.buttonsLeft + 0.5,
-    'on a 276px card the title is cut short, the counts stay on one line, the head keeps its height and the words end before the buttons', { n346, head: look.head });
+  const wide = await narrowCard(520);
+  check(n262.titleWhole && n262.oneLine && n262.below && n262.inside,
+    'on a 192px card the title keeps its words, the counts stay on one line, and Undo and View changes go under them, inside the card', { n262, head: look.head });
+  check(n346.titleWhole && n346.oneLine && n346.below && n346.inside,
+    'on a 276px card the title keeps its words, the counts stay on one line, and Undo and View changes go under them, inside the card', { n346, head: look.head });
+  check(wide.titleWhole && wide.beside && wide.inside && Math.abs(wide.head - look.head) <= 1,
+    'on a 520px card the title, Undo and View changes are on one line and the head keeps its height', { wide, head: look.head });
   /* The line it was forked with (1005). */
   await pointerAway(chat);
   const fork = await chat.evaluate(() => {
@@ -1807,8 +1816,16 @@ async function live(t) {
   if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for a turn it runs live')) return;
   await opened.chat.fill('#input', LIVE);
   await opened.chat.press('#input', 'Enter');
-  /* The first message starts the conversation in place of the one that waited for it: its page may be another. */
-  const frameOf = () => frameWith(page, 'body[data-agent="Codex"] #log details.reasoning', 2000).catch(() => null);
+  /* The first message starts the conversation in place of the one that waited for it: its page may be another, and
+     other steps' Codex pages may still be open. The page is the one whose log has LIVE as your message. */
+  const frameOf = async () => {
+    for (const f of page.frames()) {
+      try {
+        if (await f.evaluate((w) => !!document.getElementById('log') && [...document.querySelectorAll('#log .msg.user')].some((u) => u.textContent.includes(w)), LIVE)) return f;
+      } catch (_) { /* a frame going away */ }
+    }
+    return null;
+  };
   const thinking = await until(async () => {
     const f = await frameOf();
     const r = f ? await f.evaluate(readLive) : null;
