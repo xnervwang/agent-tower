@@ -26,9 +26,9 @@
  *                      through until then); the page's notes as toasts in one place, newest first, three at a time; the
  *                      button back to the end of a long log, round and over the middle of the box, marked with a dot
  *                      that stands out once rows come in below.
- *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
- *                      first answer; a click on the second's card leaves the focus in the box, where Enter answers that
- *                      one; a click the third; then
+ *   cx-composer-turn   a turn, in Codex's default mode, that asks to run three commands: Enter in the empty box answers
+ *                      the first request with its first answer; a click on the second's card leaves the focus in the
+ *                      box, where Enter answers that one; a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
  *                      Keep manual approvals putting the box back; the Status card with the conversation's id; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
@@ -88,10 +88,13 @@ function letAsk(n) {
 function requests() {
   try { return fs.readFileSync(standDir().log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
 }
-/* Codex for the window is the stand-in, from now until leave(). */
-async function standIn(t) {
+/* Codex for the window is the stand-in, from now until leave(): its conversations in Codex's Read only mode, or in the
+   mode `mode` names (FAKE_CODEX_MODE), such as auto, Codex's default, the one in which Codex's panel counts approvals
+   toward its suggestion of Approve for me. */
+async function standIn(t, { mode = '' } = {}) {
   const s = standDir();
-  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go } };
+  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go,
+    ...(mode ? { FAKE_CODEX_MODE: mode } : {}) } };
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global); return true;', [channel]);
 }
 /* Closes the `tabs` chat tabs in front and gives the window its own Codex back. */
@@ -791,7 +794,7 @@ async function pageStep(t) {
 
 async function turn(t) {
   const { page, ext, check, shot, until, sleep, frameWith } = t;
-  await standIn(t);
+  await standIn(t, { mode: 'auto' });
   /* Keep manual approvals, chosen below, is kept for every Codex conversation of this VS Code; the step puts it back as
      it found it, so that a later step (cx-frame) still sees Codex's suggestion of Approve for me. */
   const keptManual = typeof ext === 'function' ? await ext('return api.test.keepManualApprovals();').catch(() => null) : null;

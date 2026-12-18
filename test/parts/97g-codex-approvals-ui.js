@@ -39,15 +39,15 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
 
   /* One conversation as a chat tab has it: the window's wrapper, the host's part, what the part posts, and the page's
      model of what the conversation sent. */
-  async function tab() {
-    const inner = await engine.createSession('/w');
+  async function tab(eng = engine) {
+    const inner = await eng.createSession('/w');
     const conv = withModelChoice(inner, { needsChoice: false });
     const evs = [];
     let state = vm.initialState();
     conv.on((ev) => { evs.push(ev); state = vm.reduce(state, ev, Date.now()); });
     const page = [];
     let commandsChanged = 0;
-    const part = composerPart.createCodexComposer({ conversation: conv, engine: () => engine, post: (m) => page.push(m), vscode, memo, onCommands: () => { commandsChanged++; } });
+    const part = composerPart.createCodexComposer({ conversation: conv, engine: () => eng, post: (m) => page.push(m), vscode, memo, onCommands: () => { commandsChanged++; } });
     part.onMessage({ type: 'codexReady' });
     return { inner, conv, evs, page, part, items: () => state.items, head: () => vm.head(state), changes: () => commandsChanged,
       last: (type) => [...page].reverse().find((m) => m.type === type), done: () => { part.dispose(); conv.dispose(); } };
@@ -110,26 +110,31 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     });
 
     await section('the suggestion of Approve for me', async () => {
-      const t = await tab();
-      const end = t.conv.send('three');
-      for (let i = 1; i <= 3; i++) {
-        await until(() => t.evs.filter((e) => e.type === 'permission').length >= i);
-        t.conv.respondPermission(t.evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
-      }
-      await end;
-      const nudge = t.items().find((it) => it.kind === 'other' && it.otherKind === 'autoReviewNudge');
-      eq(nudge && [nudge.title, CX.nudgeText(nudge.text)], ['Want fewer approval prompts?', 'Codex can automatically approve eligible actions while it works. This may use more credits.'],
-        'the third approval by hand gives the row the page draws with its buttons');
-      eq(t.last('codexNudge'), { type: 'codexNudge', off: false }, 'the page is told the user has not chosen to keep manual approvals');
-      await t.conv.setOption('mode', 'auto-review');
-      eq((t.conv.options().find((o) => o.id === 'mode') || {}).value, 'auto-review', 'Approve for me puts the conversation in that mode');
-      t.part.onMessage({ type: 'codexNudgeOff' });
-      await wait(10);
-      eq([t.last('codexNudge'), kept.get(composerPart.NUDGE_OFF_KEY)], [{ type: 'codexNudge', off: true }, true], 'Keep manual approvals is kept');
-      t.done();
-      const u = await tab();
-      eq(u.last('codexNudge'), { type: 'codexNudge', off: true }, 'and another conversation\'s page is told so');
-      u.done();
+      /* The stand-in reports Codex's default mode, the one mode in which Codex's panel counts approvals. */
+      const auto = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extras, FAKE_CODEX_LOG: log, FAKE_CODEX_MODE: 'auto' } }], env: process.env });
+      try {
+        const t = await tab(auto);
+        await t.inner._picksRead();
+        const end = t.conv.send('three');
+        for (let i = 1; i <= 3; i++) {
+          await until(() => t.evs.filter((e) => e.type === 'permission').length >= i);
+          t.conv.respondPermission(t.evs.filter((e) => e.type === 'permission')[i - 1].requestId, 'allowOnce');
+        }
+        await end;
+        const nudge = t.items().find((it) => it.kind === 'other' && it.otherKind === 'autoReviewNudge');
+        eq(nudge && [nudge.title, CX.nudgeText(nudge.text)], ['Want fewer approval prompts?', 'Codex can automatically approve eligible actions while it works. This may use more credits.'],
+          'the third approval by hand gives the row the page draws with its buttons');
+        eq(t.last('codexNudge'), { type: 'codexNudge', off: false }, 'the page is told the user has not chosen to keep manual approvals');
+        await t.conv.setOption('mode', 'auto-review');
+        eq((t.conv.options().find((o) => o.id === 'mode') || {}).value, 'auto-review', 'Approve for me puts the conversation in that mode');
+        t.part.onMessage({ type: 'codexNudgeOff' });
+        await wait(10);
+        eq([t.last('codexNudge'), kept.get(composerPart.NUDGE_OFF_KEY)], [{ type: 'codexNudge', off: true }, true], 'Keep manual approvals is kept');
+        t.done();
+        const u = await tab();
+        eq(u.last('codexNudge'), { type: 'codexNudge', off: true }, 'and another conversation\'s page is told so');
+        u.done();
+      } finally { await auto.dispose(); }
     });
 
     await section('a cybersecurity stop and a precaution', async () => {
