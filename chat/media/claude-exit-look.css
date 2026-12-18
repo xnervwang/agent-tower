@@ -3,8 +3,8 @@
    All rights reserved. */
 
 /* The box over the log of a Claude Code or OpenCode page once its program quits while a turn runs (chat.js applyExit),
-   laid out as the Claude Code panel's new look lays out its error banner, after chat.css and claude-row-look.css,
-   whose rules for the box it adds to, and claude-error-ink.css, whose error colour it takes. A Codex page keeps
+   laid out like the error banner of the Claude Code panel's new look, after chat.css and claude-row-look.css, whose
+   rules for the box it adds to, and claude-error-ink.css, whose error colour it takes. A Codex page keeps
    chat.css's. */
 
 /* The error mark 16px across, its left 11px in from the box's edge and its top level with the top of the words' first
@@ -23,9 +23,9 @@ body:not([data-agent="Codex"]) .exit-close {
   margin: calc(0.7 * var(--vscode-chat-font-size, 13px) * 12 / 13 - 12px) 0 0 -2px;
 }
 
-/* The error mark in the panel's ink for an error's mark, worked out from its error colour (claude-error-ink.css): at a
-   lightness of .7 to .78 and a chroma of at least .14; in a dark theme .65 to .68 and at least .19; in a light theme
-   at most .55 light; in a high contrast light one the error's words' colour. */
+/* The error mark in the colour the panel gives an error's mark, worked out from the page's error colour
+   (claude-error-ink.css) with a lightness and chroma range for each kind of theme; in a high contrast light theme, the
+   colour of the error's words. */
 body:not([data-agent="Codex"]) .exit-box > .codicon-error {
   color: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
 }
@@ -73,16 +73,15 @@ body:not([data-agent="Codex"]) .exit-acts {
 body:not([data-agent="Codex"]) .exit-detail {
   margin-bottom: 7px;
 }
-/* In a light theme the output's well is the page's well as the panel's is where it is (claude-look.css --cc-well): 3%
-   black in an editor tab, the editor's background in the side bar. A dark theme keeps chat.css's well of an error's
-   output, a high contrast theme its own. */
+/* In a light theme the output sits on the page's own well colour (claude-look.css --cc-well), as on the panel, where it
+   depends on where the page is: 3% black in an editor tab, the editor's background in the side bar. A dark theme keeps
+   chat.css's well of an error's output, a high contrast theme its own. */
 body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-detail {
   --at-well: var(--cc-well);
 }
 
-/* Show logs and Troubleshooting at the panel's secondary size, 12/13 of the chat's text, in its quiet ink on a notice
-   (its quiet ink 65% over its reading ink), underlined 2px under the words in 75% of that ink (all of it in a high
-   contrast theme), and while pointed at in the strong ink, underlined in all of it. */
+/* Show logs and Troubleshooting in the panel's secondary size and the quiet ink it uses on a notice, underlined in a
+   fainter shade of that ink except in a high contrast theme; under the pointer in the strong ink. */
 body:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help) {
   color: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);

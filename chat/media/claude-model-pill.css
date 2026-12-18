@@ -65,12 +65,13 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #tools .model-pill #model:is
   outline-offset: -1px;
 }
 
-/* The mode button beside the send button, as the panel draws its own: the ghost button's fill under the pointer and
-   while its menu is open, which keeps the keys on it (chat.js openModeMenu), and the fill's edge inside it while the
-   menu is open, unless the mode's own edge is there (.auto-edit). In a high contrast theme a dashed ring of the focus
-   colour goes round it under the pointer, unless it has the keyboard's focus. The keyboard's ring, on its select, is
-   drawn round the whole button, 2px inside it, as on the model button; the select draws none of its own, not even the
-   ring the webview's own sheet gives a select with the focus from the pointer. */
+/* The mode button beside the send button, drawn as the panel draws its own: the ghost button's fill under the pointer
+   and while its menu is open (the open menu leaves the keyboard focus on the button, chat.js openModeMenu), and the
+   fill's border inside it while the menu is open, unless the mode's own border is there (.auto-edit). In a high
+   contrast theme a dashed ring of the focus colour goes round it under the pointer, unless it has the keyboard's focus.
+   The keyboard's ring, on its select, is drawn round the whole button, 2px inside it, as on the model button; the
+   select draws none of its own, not even the ring the webview's default stylesheet draws on a select focused by a
+   click. */
 body:not([data-agent="Codex"]) #tools .mode-pick:is(:hover, [aria-expanded="true"]) {
   background: var(--cc-ghost-hover);
 }

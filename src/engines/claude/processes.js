@@ -184,9 +184,9 @@ function epochSeconds(v) {
  * Whether `now`, a start time startOf() read, and `kept`, one Claude Code kept as procStart, are those of the same
  * process: true, false, or null when that cannot be told (either is missing, or they are in forms that cannot be
  * compared). Times in the same form are the same or not: on Linux both are clock ticks since boot. On macOS startOf()
- * gives seconds since the epoch and Claude Code keeps ps's lstart in UTC, also when TZ names another zone ("Thu Dec 17
- * 23:19:21 2026"), which only left-running.js startsMatch() reads; here a `kept` in seconds or milliseconds since the
- * epoch is compared to within START_SLACK_S, and one in any other form tells nothing, so that the pid decides.
+ * gives seconds since the epoch and Claude Code keeps ps's lstart in UTC ("Thu Dec 17 23:19:21 2026"), which only
+ * left-running.js startsMatch() reads; here a `kept` in seconds or milliseconds since the epoch is compared to within
+ * START_SLACK_S, and one in any other form tells nothing, so that the pid decides.
  */
 function sameStart(now, kept, platform = process.platform) {
   if (now === undefined || now === null || now === '' || kept === undefined || kept === null || kept === '') return null;

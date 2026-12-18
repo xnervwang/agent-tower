@@ -6,7 +6,7 @@
    draws its notice lines there: an info sign in the panel's blue, the words with their title in the strong ink, a × on
    the right, and Learn more a small bordered button floated to the right end of the words' last line, or of a line of
    its own where that line has no room for it. With the longer description the link goes under the words, Show less at
-   its right. In a high contrast theme the line is a box of its own over the message box. */
+   its right. */
 .cl-mode-line {
   /* The panel's info sign: its banner tint, at a lightness of .72 in a dark theme. */
   --cl-info-mark: oklab(from #4a63af .72 a b);

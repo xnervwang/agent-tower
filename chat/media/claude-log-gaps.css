@@ -11,10 +11,10 @@ body:not([data-agent="Codex"]) .tool.open:not(.has-prompt):has(.started-line)[da
   padding-bottom: 5px;
 }
 
-/* The working line that says the model call is retried, or that the conversation is compacted, the failed reply's
-   line and the line of a finished compaction stand as far under your message as the panel's: 20.75px from its box to
-   the working line's words while it retries (whose words then start at the line's top), about 21px while it compacts,
-   and 30px to the wavy line of a finished compaction. */
+/* The working line that says the model call is retried or the conversation is being compacted, the failed reply's line
+   and the line of a finished compaction sit as far under your message as on the panel: 20.75px from the message box to
+   the words of the retrying line (which then start at the line's top), about 21px while compacting, and 30px to the
+   wavy line of a finished compaction. */
 body:not([data-agent="Codex"]) #log > .msg.user + #status[data-retry-note] {
   margin-top: 12.75px;
 }
@@ -108,7 +108,7 @@ body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch {
 body:not([data-agent="Codex"]) #worktreeBar > .codicon-git-branch::before {
   content: none;
 }
-/* In a high contrast theme the card's words lean a little more to the strong ink, as the panel's do there. */
+/* In a high contrast theme the card's words are a little closer to the strong ink, as the panel's are there. */
 body.vscode-high-contrast:not([data-agent="Codex"]) #worktreeBar {
   color: color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong));
 }

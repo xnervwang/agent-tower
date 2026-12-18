@@ -24,7 +24,7 @@ body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] {
   padding: 0;
   scrollbar-gutter: auto;
 }
-/* The list holds the fades at its ends (claude-menu-look.css), drawn in its fill, the menu's. */
+/* The list holds the fades at its ends (claude-menu-look.css), drawn in its fill, which it inherits from the menu. */
 body:not([data-agent="Codex"]) #menu[data-kind="slash"][data-filter] > .menu-list {
   flex: 1 1 auto;
   min-height: 0;

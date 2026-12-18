@@ -78,8 +78,8 @@
     function paint() {
       let empty = false;
       try { empty = typeof deps.empty === 'function' && deps.empty() === true; } catch (_) { empty = false; }
-      /* The figure on the box of a conversation with nothing in it yet comes and goes with the same emptiness
-         (claude-perch.js paintBox). */
+      /* The figure on the box (claude-perch.js paintBox) shows under the same condition, while the conversation is
+         empty. */
       const perch = typeof window !== 'undefined' ? window.ClaudePerch : null;
       if (perch && deps.form) perch.paintBox(deps.form, { on: empty, doc: deps.form.ownerDocument });
       const mode = typeof deps.mode === 'function' ? String(deps.mode() || '') : '';

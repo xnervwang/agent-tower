@@ -25,7 +25,7 @@
  *   takes the tall room: a command given the room at the top, or, with the chat's text larger than 13px, a card over its
  *   room in a view under 600px times that scale (offOf). Nor in a high contrast theme (claude-perch.css). It hides while
  *   less than 97% of it is in sight (`data-cut`).
- * - The message box of a conversation with nothing in it yet has a figure of its own (paintBox; the line over the box,
+ * - The message box of an empty conversation has a figure of its own (paintBox; the line over the box,
  *   media/claude-permission-mode.js, paints it as it paints itself): the panel's, 24 by 16 of its own pixels in frames
  *   (BOX_FRAMES), on the box's top 20px in from its right edge, in a high contrast theme too. It greets 1.6s after it
  *   shows and when clicked, and falls asleep after a minute with the page focused and nothing pressed, a z over its
@@ -246,10 +246,10 @@
     boxesAgain(doc);
     return s.el;
   }
-  /* The figure that sits on the message box of a conversation with nothing in it yet, as the panel's new look draws it
-     (paintBox, claude-perch.css): 24 by 16 of its own pixels, two to a cell, so 36 by 24 at a scale of 1. Each frame is
-     its body, its shade, its eyes and what is drawn around it (the z over its head as it sleeps), as paths in its own
-     pixels; the frames are the Claude Code extension's own (ThirdPartyNotices.txt). */
+  /* The figure that sits on the message box of an empty conversation, as the panel's new look draws it (paintBox,
+     claude-perch.css): 24 by 16 of its own pixels, two to a cell, so 36 by 24 at a scale of 1. Each frame is its body,
+     its shade, its eyes and what is drawn around it (the z over its head as it sleeps), as paths in its own pixels; the
+     frames are the Claude Code extension's own (ThirdPartyNotices.txt). */
   const BOX_FRAMES = Object.freeze([
     ['M4 0h16v2h-16zM4 2h2v2h-2zM8 2h8v2h-8zM18 2h2v2h-2zM0 4h24v4h-24zM4 8h16v4h-16zM4 12h2v4h-2zM8 12h2v4h-2zM14 12h2v4h-2zM18 12h2v4h-2z', '', 'M6 2h2v2h-2zM16 2h2v2h-2z', ''],
     ['M4 1h16v2h-16zM4 3h20v2h-20zM4 5h2v2h-2zM8 5h16v1h-16zM8 6h7v1h-7zM18 6h6v1h-6zM1 7h19v3h-19zM2 10h18v1h-18zM4 11h16v2h-16zM4 13h2v3h-2zM8 13h2v3h-2zM14 13h2v3h-2zM18 13h2v3h-2z', '', 'M6 5h2v2h-2zM15 6h3v1h-3z', ''],
@@ -300,10 +300,11 @@
   const GREET = Object.freeze([[0, 4], [1, 1], [2, 1], [1, 1], [2, 2], [3, 1], [4, 2], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [13, 1], [14, 1], [15, 1], [16, 1], [17, 2], [18, 1], [19, 1], [0, 2]]);
   const SLEEP = Object.freeze([[0, 4], [20, 2], [21, 2], [22, 2], [23, 5], [24, 5], [25, 1], [26, 4], [27, 2], [23, 3], [24, 5], [25, 3], [26, 2], [27, 4], [23, 1], [24, 5], [25, 5]]);
   const WAKE = Object.freeze([[0, 1], [28, 2], [29, 2], [30, 3], [29, 2], [31, 3], [29, 2], [32, 2], [0, 2], [33, 2], [34, 2], [35, 3], [34, 2], [35, 3], [34, 2], [33, 2], [0, 2], [36, 1], [37, 2], [38, 2], [37, 2], [39, 2], [37, 2], [36, 2], [0, 2], [40, 1], [41, 2], [42, 2], [41, 2], [42, 2], [41, 2], [43, 1], [44, 1], [0, 7]]);
-  /* GREET, SLEEP and WAKE are its moves, each step a frame and how many twelfths of a second it stays. It greets
-     GREET_AFTER after it shows and when it is clicked; after SLEEP_AFTER with the page focused and nothing pressed it lies
-     down and sleeps, the steps from SLEEP_LOOP on over and over, and after SLEEP_FOR more it stays on the last one; a key
-     or a press wakes it (WAKE). With the page not focused it does not fall asleep, and a sleep stops where it is. */
+  /* GREET, SLEEP and WAKE are its moves: each step is a frame and the number of twelfths of a second it stays. The
+     figure greets GREET_AFTER ms after it appears and whenever it is clicked. With the page focused and nothing pressed
+     for SLEEP_AFTER ms it lies down and sleeps, repeating the steps from SLEEP_LOOP on; SLEEP_FOR ms later it holds the
+     last one. A key or a press wakes it (WAKE). While the page is not focused it does not fall asleep, and a sleep
+     under way stops where it is. */
   const SLEEP_LOOP = 4;
   const GREET_AFTER = 1600;
   const SLEEP_AFTER = 60000;
@@ -402,9 +403,9 @@
   /* Whether a request card on page `doc` has its figure: the box's figure gives way to it, as the panel's does to an
      open request. */
   const cardsOn = (doc) => [...perches.values()].some((s) => s.doc === doc);
-  /* Lays the box figure out: its cell; the box's top and right edges as the box the figure is laid out in (its offset
-     parent, which need not be the message box) has them, inside its edges; and not drawn (data-off) while the log has
-     less room over the box than its height. */
+  /* Lays the box figure out: its cell size; the message box's top and right edges, measured inside the edges of the
+     figure's offset parent (which need not be the message box); and data-off while the log has less room over the box
+     than the figure's height or something stands over the box. */
   function measureBox(box, s) {
     const win = s.doc.defaultView;
     const cell = cellOf(win && win.devicePixelRatio);
@@ -442,7 +443,7 @@
          with what is over the box. */
       const R = doc.defaultView && doc.defaultView.ResizeObserver;
       if (typeof R === 'function') s.sizes = new R(() => { if (s.el.isConnected) measureBox(box, s); });
-      /* What comes over the box, or is shown or hidden there, in the bar it stands in. */
+      /* Elements added to, removed from, shown or hidden in the box's parent, which may come to stand over the box. */
       const M = doc.defaultView && doc.defaultView.MutationObserver;
       if (typeof M === 'function' && box.parentNode) {
         s.over = new M(() => { if (s.el.isConnected) measureBox(box, s); });
@@ -463,15 +464,15 @@
     measureBox(box, s);
     return s.el;
   }
-  /* Takes box figure `s` off its box and stops its moves. */
+  /* Removes box figure `s` from its box and stops its animation. */
   function hideBox(s) {
     if (s.play) s.play.end();
     s.play = null;
     if (s.sizes) s.sizes.disconnect();
     s.el.remove();
   }
-  /* Paints the box figures of page `doc` again with what they were last painted with: a request card's figure came or
-     went, or the page changed size. */
+  /* Repaints the box figures of page `doc` with their last options, after a request card's figure came or went or the
+     page changed size. */
   function boxesAgain(doc) {
     for (const [box, s] of [...boxes]) if (s.doc === doc) paintBox(box, s.o);
   }

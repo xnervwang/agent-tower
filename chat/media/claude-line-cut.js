@@ -52,8 +52,9 @@
   const AROUND = 60;
   /* How far a cut looks for a space to move to. */
   const WORD = 16;
-  /* The characters cut off a line's end that its changed characters are still told from (its `follows`), and at most
-     how many more it keeps for those it is longer than the line across from it. */
+  /* How many of the characters cut off a line's end it keeps (its `follows`) for working out which of its characters
+     changed, and the most extra characters it keeps, one for each character it is longer than the line across from
+     it. */
   const FOLLOWS = 200;
   const FOLLOWS_MORE = 1000;
   /* The most columns of indent the rows a line wraps onto keep. */
@@ -103,9 +104,9 @@
    * Cuts each row of `list` (copies, cut in place) to `limit` characters as the panel does, `across(r)` the row across
    * from row r among them, if any. A row's `cut` is then [characters cut off its start, characters cut off its end,
    * what the end cut off holds: 'changed', 'hidden', 'both' or undefined] and its `t` the text left. A row with one
-   * across from it, cut where the two do not end alike, keeps in its `follows` the first FOLLOWS characters of what its
-   * end lost (with what it kept from an earlier cut), and as many more as it is longer than that row, FOLLOWS_MORE at
-   * most: the characters it changed are told from them too (claude-card-diff.js changedIn).
+   * across from it, cut where the two do not end alike, keeps in its `follows` the first FOLLOWS characters its end
+   * lost (followed by what it kept from an earlier cut), plus one more for each character it is longer than that row,
+   * up to FOLLOWS_MORE; claude-card-diff.js changedIn includes them when it works out which characters changed.
    */
   function cutTo(list, across, limit) {
     const texts = list.map((r) => [textOf(r), across(r) ? textOf(across(r)) : undefined]);

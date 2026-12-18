@@ -12,13 +12,13 @@
  * Claude Code reply's code blocks take the same kinds and colours (blockHtml). The
  * tests require this file; the page loads it as window.ClaudeCardDiff before chat.js.
  *
- * - The characters a changed line changed (changedIn): a removed line and an added line of the same run are paired
- *   when they look alike (partners), the two are cut into words, runs of spaces and single other characters, and the
- *   pieces of one that the other lacks are marked, the marks between which only spaces lie joined. A single word
- *   changed into another that keeps most of its letters marks the letters that differ. Two lines that keep less than
- *   half of what they say are not alike enough, and none of theirs is marked. A line a call's row cuts short is told by
- *   what it shows and what its end lost that it keeps (media/claude-line-cut.js), so that the same line can be marked on
- *   a narrow row and not on a wide one, as the panel's new look marks it.
+ * - The characters a changed line changed (changedIn): a removed line and an added line of the same run are paired when
+ *   they look alike (partners), the two are cut into words, runs of spaces and single other characters, and the pieces
+ *   of one that the other lacks are marked, the marks between which only spaces lie joined. A single word changed into
+ *   another that keeps most of its letters marks the letters that differ. Two lines that keep less than half of what
+ *   they say are not alike enough, and none of theirs is marked. A line that a call's row cuts short is compared by
+ *   what the row shows of it plus the characters it keeps from its cut-off end (media/claude-line-cut.js), so the same
+ *   line can be marked on a narrow row and not on a wide one, as on the panel's new look.
  * - Its code in colour (codeOf): the lines of each side, the old one without the added lines and the new one without
  *   the removed ones, are coloured by highlight.js in the language the file's name gives (languageOf), as one text so
  *   that what runs over a line end is coloured on both; each piece takes the kind of code it is (kindOf), the names and
@@ -203,7 +203,8 @@
     }
     const solid = (t) => t.replace(/\s/g, '').length;
     const half = (...texts) => 0.5 * Math.max(...texts.map(solid));
-    /* Whether the lines as shown keep half of what they show, for two of which either is cut short. */
+    /* Whether the shown text of the two lines has at least half of the longer one's characters in common; checked when
+       either line is cut short. */
     const shownAlike = () => {
       const p = diffPieces(piecesOf(textOf(was)), piecesOf(textOf(now)));
       return !!p && p.filter((x) => !x.added && !x.removed).reduce((n, x) => n + x.value.join('').trim().length, 0) >= half(textOf(was), textOf(now));
@@ -468,8 +469,8 @@
   }
 
   /* What draws the rows of a change of file `path` (media/chat.js drawChange): given the change's rows, a function that
-     fills the text span of row `i`, in the coloured pieces `tokens` where given (colorsOf's) and else its own, with the
-     characters `marked` marked where given (changePainter's marksOf) and else those marksOf gives. */
+     fills the text span of row `i` with the coloured pieces `tokens` (colorsOf's) or, without them, its own colouring,
+     and marks the characters `marked` (changePainter's marksOf) or, without them, those marksOf finds. */
   function painter(hl, path, doc) {
     const language = languageOf(hl, path);
     return (rows) => {
@@ -534,10 +535,10 @@
   /* What draws the rows of change `change` ({ path, rows }) on a call's row or a request card (media/chat.js
      drawChange), as painter does those of one file: each stretch of the rows (stretchesOf), as the Claude Code panel's
      new look colours each stretch between those of a diff by itself, coloured and marked by itself, in the language of
-     its file. The function it gives for the rows fills the text span of row `i`, in the coloured pieces `tokens` and
-     with the characters `marked` marked where given; its colorsOf(shown) gives those of rows `shown` as a call's row
-     draws them (colorsOf above), and its marksOf(shown, index) the characters each of the rows changed, by index, told
-     as rows `shown` draw rows `index` of them (marksOf above, as the panel's new look tells a line it cuts short). */
+     its file. The function it gives for the rows takes the same arguments as painter's. Its colorsOf(shown) gives the
+     colours of rows `shown` as a call's row draws them (colorsOf above), and its marksOf(shown, index) gives, by index,
+     the characters each row changed, worked out from the rows as drawn, `shown`, where `index` gives the change's row
+     each of them draws (marksOf above). */
   function changePainter(hl, change, doc) {
     const path = change && typeof change.path === 'string' ? change.path : '';
     return (rows) => {

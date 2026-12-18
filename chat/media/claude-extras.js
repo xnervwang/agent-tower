@@ -1119,15 +1119,15 @@
   function styleShown(name, list) {
     return name === 'default' && !(Array.isArray(list) ? list : []).some((o) => o !== name && String(o).toLowerCase() === 'default') ? 'Default' : bidiSafe(name);
   }
-  /* The rows of the Output styles menu the keys go through, as the panel's menu has them: each style of `styles`, then
-     Build a custom style; none while the styles are not read yet. A row is { kind: 'style', name } or { kind: 'build' }. */
+  /* The rows of the Output styles menu the keys go through: each style of `styles`, then Build a custom style; none
+     while the styles are not read yet. A row is { kind: 'style', name } or { kind: 'build' }. */
   function styleRows(styles) {
     return Array.isArray(styles) ? [...styles.map((name) => ({ kind: 'style', name })), { kind: 'build' }] : [];
   }
   const sameStyleRow = (a, b) => (!a || !b ? a === b : a.kind === b.kind && (a.kind === 'build' || a.name === b.name));
-  /* The row the menu lights after key `key` with row `lit` lit among `rows`, as the panel's menu moves it: Down and Up
-     one row, round from the last to the first and back, Home and End to the first and the last; null for a key that
-     moves nothing, or with no rows. From no row lit, Down lights the first and Up the last. */
+  /* Which of `rows` key `key` moves the highlight to from row `lit`: Down and Up one row, wrapping from the last to the
+     first and back, Home and End to the first and the last; null for a key that moves nothing, or with no rows. With no
+     row highlighted, Down goes to the first and Up to the last. */
   function styleStep(rows, lit, key) {
     const list = Array.isArray(rows) ? rows : [];
     if (!list.length) return null;
@@ -4796,15 +4796,15 @@
       if (!s.moved) s.lit = s.styles && s.styles.includes(s.current) ? { kind: 'style', name: s.current } : null;
       paintStyleMenu();
     }
-    /* Picks style `name` for this folder, as the panel's menu does: the menu closes at once, and says so on the page
-       when the program could not take it. */
+    /* Picks style `name` for this folder: the menu closes at once, and a notice on the page says so when the program
+       could not take it. */
     function pickStyle(name) {
       closeStyleMenu();
       change('outputStyleSet', { name }).catch((err) => {
         if (typeof deps.notice === 'function') deps.notice(`Couldn’t switch the output style: ${String((err && err.message) || err).split('\n')[0]}`);
       });
     }
-    /* Build a custom style: the menu closes and the dialog opens on the form's first step, with the styles the menu read. */
+    /* Opens Build a custom style with the styles the menu already read. */
     function buildStyle() {
       const data = styleMenu && styleMenu.data;
       closeStyleMenu();
@@ -4817,7 +4817,8 @@
       if (r.kind === 'build') buildStyle();
       else if (Array.isArray(m.styles) && m.styles.includes(r.name)) pickStyle(r.name);
     }
-    /* The menu's keys, before the message box and the page have them, while the focus is in the box or the menu. */
+    /* The menu's keys, handled on the document in the capture phase, before the message box and the page get them,
+       while the focus is in the box or the menu. */
     const onStyleKey = (e) => {
       const m = styleMenu;
       if (!m || e.isComposing || e.keyCode === 229) return;

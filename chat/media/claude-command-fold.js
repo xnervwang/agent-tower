@@ -15,8 +15,8 @@
  *   editor at the right (footOf).
  * - Show more shows the whole command (shownRows), under Show less, which folds it again.
  * - Over its permission request's card folded to its title (lifted), it shows LIFTED_ROWS rows the same way, with Show
- *   more under them once more than one row more is hidden, as the panel's Bash row does then. A shorter command shows
- *   all its rows there too, as it does anywhere.
+ *   more under them once two or more rows are hidden, as the panel's Bash row does then. A shorter command shows all
+ *   its rows there too, as it does anywhere.
  *
  * A command of several lines whose box opens in an editor on a click whatever it shows, as the panel's does (opens:
  * longer than LONG characters, or of more than OPEN_LINES lines), each line a row block of its own in the box
@@ -31,8 +31,8 @@
  *   between show. A single line in between shows rather than a count of it.
  * - A command of MANY lines or fewer with a line longer than CUT characters has the row under it, with Show more, while
  *   its lines hide more than one row between them (cutRows); a single hidden row is shown with them (`--spare`).
- * - Over its permission request's card folded to its title (lifted), each line shows LIFTED_ROWS rows while the lines
- *   are folded (`--rows` on the pre), the rows it hides counted from that.
+ * - Over a lifted card, each line shows LIFTED_ROWS rows while the lines are folded (`--rows` on the pre), and the rows
+ *   it hides are counted from that.
  * - Each press of the count shows more of the lines it counts (revealed): STEP rows of them, then three times that,
  *   then seven times, each line counted by the rows it takes at the box's width (columnsOf), up to the share of a
  *   line that takes many (sharersOf); all of them once REST would be left at most. Every line then shows all its

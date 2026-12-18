@@ -102,8 +102,8 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::before {
   content: '(';
 }
-/* The pattern 3px and a space of the words' font after the search's name, as the panel's name keeps 3px after it and
-   a space before its pattern: the head's 6px less 3, and the space before the opening quote. */
+/* The pattern starts 3px plus a space after the search's name, as on the panel: the head's 6px gap less 3, then a space
+   in the words' font before the opening quote. */
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:has(> .tool-pattern:first-child) {
   margin-inline-start: -3px;
 }

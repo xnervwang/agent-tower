@@ -73,8 +73,8 @@ body:not([data-agent="Codex"]) #tools #subBtn.runs {
 body:not([data-agent="Codex"]) #tools #subBtn:focus-visible {
   outline-offset: 1px;
 }
-/* On a Claude Code or OpenCode page it has no margin of its own, as Claude Code Plus's button beside the mode has
-   none: the row's gap alone parts it from its neighbours. */
+/* On a Claude Code or OpenCode page it has no margin of its own, as Claude Code Plus's button beside the mode has none:
+   the row's gap alone separates it from its neighbours. */
 body:not([data-agent="Codex"]) #tools #subBtn {
   margin: 0;
 }
@@ -89,10 +89,10 @@ body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row > .m
   overflow-wrap: normal;
 }
 
-/* A subagent's or a task's row in a Claude Code or OpenCode conversation's agent map laid out in two lines, as the
-   Claude Code panel's new look lays out a child row: the title taking the room its time leaves on the first line, then
-   a break, and the second line, which gives way first and is cut with an ellipsis, with the tokens at the right after
-   it. On a narrow page the title keeps the room the tokens took in a column of their own. */
+/* In the agent map of a Claude Code or OpenCode conversation, a subagent's or task's row is laid out in two lines, like
+   a child row on the Claude Code panel's new look: the title takes the width its time leaves on the first line; the
+   second line, which gives way first and is cut with an ellipsis, has the tokens at its right. On a narrow page the
+   title keeps the width that the tokens took in their own column. */
 body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-card.map-row {
   display: flex;
   flex-flow: row wrap;
