@@ -119,6 +119,24 @@ test('each pass looks at Codex Plus\'s copy left in Codex\'s cache, from config.
   t.plan.dispose();
 });
 
+test('a codex program that started before and ends after the pass: the next tick removes the cached copy, with no pass between', async () => {
+  let starts = [];
+  const t = make({ cacheStarts: async () => starts, timing: { everyMs: 50 } });
+  const cache = path.join(t.codexHome, 'plugins', 'cache', 'codex-plus');
+  fs.mkdirSync(path.join(cache, 'agent-work-plan', '1.0.0'), { recursive: true });
+  fs.mkdirSync(path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower'), { recursive: true });
+  fs.writeFileSync(path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', 'cache-left-codex-plus.json'), JSON.stringify({ at: 1000 }));
+  starts = [999];
+  await t.plan.start();
+  await t.plan.whenIdle();
+  assert.equal(fs.existsSync(cache), true, 'the pass leaves it while that program runs');
+  const opens = t.f.opens;
+  starts = [2000];
+  for (let i = 0; i < 100 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([fs.existsSync(cache), t.f.opens === opens], [false, true], 'a tick removes it once that program has ended, starting no Codex');
+  t.plan.dispose();
+});
+
 test('a copy from another marketplace that no installed extension keeps has its registration taken out, and this copy is installed instead of holding back', async () => {
   const t = make();
   t.f.st.others = [OTHER_ID];

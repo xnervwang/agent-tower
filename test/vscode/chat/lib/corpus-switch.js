@@ -315,7 +315,13 @@ async function run(t) {
     if (first === 'noted') {
       await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
       await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
-      gone = !!await until(() => (!fs.existsSync(oldCache) ? true : null), 90000, 1000);
+      gone = !!await until(() => (!fs.existsSync(oldCache) ? true : null), 30000, 1000);
+      /* A codex program of the window before the reload can still be ending when the window's first pass looks; a
+         change to config.toml has the window look again at once, rather than at its next ten-minute tick. */
+      if (!gone) {
+        try { fs.appendFileSync(path.join(codexHome, 'config.toml'), '\n'); } catch (_) { /* no config.toml */ }
+        gone = !!await until(() => (!fs.existsSync(oldCache) ? true : null), 60000, 1000);
+      }
     }
     const starts = await require(path.join(REPO, 'src', 'engines', 'codex', 'codex-starts.js')).codexStarts();
     const older = Array.isArray(starts) && at ? starts.filter((ms) => !(ms > at)).length : null;
