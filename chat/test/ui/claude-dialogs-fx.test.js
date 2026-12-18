@@ -273,7 +273,7 @@ test('/output-style opens the Output styles menu over the message box, no dialog
   assert.equal(list.getAttribute('aria-labelledby'), byClass(menu, 'cl-style-head').id);
   assert.equal(list.querySelectorAll('.cl-style-build').length, 0, 'Build a custom style stands under the list, below a line');
   assert.ok(byClass(byClass(menu, 'cl-style-build-section'), 'cl-style-build'));
-  assert.equal(list.getAttribute('aria-owns'), rows[3].id, 'the list owns it all the same');
+  assert.equal(list.getAttribute('aria-owns'), rows[3].id, 'the list still owns it through aria-owns');
   assert.equal(p.input.getAttribute('aria-controls'), list.id);
   assert.equal(p.input.getAttribute('aria-activedescendant'), rows[0].id);
 });
@@ -307,7 +307,7 @@ test('in the Output styles menu Down, Up, Home and End light a row from the mess
   assert.equal(ev.defaultPrevented && ev.stopped, true, 'Enter picks rather than sends');
   assert.equal(p.menu(), null, 'the menu is gone after Enter');
   assert.deepEqual(p.strip(p.ops().pop()), { kind: 'outputStyleSet', name: 'Learning' });
-  assert.equal(p.input.getAttribute('aria-activedescendant'), null, 'the box names no row once it is gone');
+  assert.equal(p.input.getAttribute('aria-activedescendant'), null, 'the box drops aria-activedescendant once the menu is gone');
   assert.equal(p.input.getAttribute('aria-controls'), null);
   p.answer({ ok: false, error: { message: 'no such style\nmore' } });
   await settle();

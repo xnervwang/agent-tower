@@ -239,7 +239,7 @@ test('the line over the box calls paintBox with whether the conversation is empt
   }
 });
 
-test('its look: 12 cells by 8 with its foot on the box\'s top 20px in from its right edge, the shade and the z, drawn in high contrast', () => {
+test('its look: 12 cells by 8, its bottom on the box\'s top 20px in from the right edge, the shade and the z, also in a high contrast theme', () => {
   assert.deepEqual(rule(`${B} #composer > .cc-perch-box`), {
     position: 'absolute', top: 'calc(var(--cc-perch-top, 0px) - 8 * var(--cc-cell, 3px))', right: 'calc(var(--cc-perch-right, 0px) + 20px)', 'z-index': '1',
     width: 'calc(12 * var(--cc-cell, 3px))', height: 'calc(8 * var(--cc-cell, 3px))', 'pointer-events': 'none',
