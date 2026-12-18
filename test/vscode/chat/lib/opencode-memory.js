@@ -8,7 +8,7 @@
  * that holds, for test/vscode/chat/run.js on the run's fake backend (lib/opencode-turns.js). Each part changes one
  * thing in one conversation, or one setting, and reads it back in another conversation, in the settings, after the
  * tab is shown again, after its page or the window reloads, or after the tab is closed and the conversation opened again:
- *   LM1  the model menu: agentTower.chat.openCodeModels (window scope) set to show lists OpenCode's own free model,
+ *   LM1  the model menu: agentTower.chat.openCodeModels (application scope) set to show lists OpenCode's own free model,
  *        auto leaves it out; the menu has no list of models used recently, as Codex's page has; a model picked in one
  *        conversation is that conversation's, agentTower.chat.model and another conversation's model staying as they
  *        were
@@ -17,7 +17,7 @@
  *   LM3  the settings of the OpenCode program and of Amazon Bedrock are of machine scope, and no setting holds the
  *        Bedrock key, which the secret storage keeps (Set Amazon Bedrock API Key)
  *   LM4  the time zone a page reports is written for the work plan plugin
- *   LM5  agentTower.chat.attachOpenFile and agentTower.chat.attachSelection (window scope, shared by the three agents'
+ *   LM5  agentTower.chat.attachOpenFile and agentTower.chat.attachSelection (application scope, shared by the three agents'
  *        pages): on, a message goes with the file open beside the conversation and with its selection; off, without
  *   LM6  the commands of the / list are kept in the workspace's state, a record for OpenCode of its own
  *   LM7  agentTower.sentOnce in the pages' local storage: set by a message sent from an OpenCode page, read by other
@@ -143,7 +143,9 @@ async function run(t) {
     // LM1. The model menu.
     await part('LM1', async () => {
       const sc = await scopes(['agentTower.chat.openCodeModels']);
-      check(sc['agentTower.chat.openCodeModels'] === 'window', 'agentTower.chat.openCodeModels is of window scope', sc);
+      /* A user setting: while conversations run in the background one OpenCode process serves every window and starts
+         with it (docs/opencode.md). */
+      check(sc['agentTower.chat.openCodeModels'] === 'application', 'agentTower.chat.openCodeModels is a user setting, of application scope', sc);
       const menuIds = async (f) => {
         if (await f.evaluate(() => document.getElementById('modelMenu').hidden)) await f.click('#model');
         await f.waitForSelector('#modelMenu [data-model-id]', { state: 'attached', timeout: 10000 }).catch(() => {});
@@ -250,7 +252,8 @@ async function run(t) {
     // LM5. The file open beside the conversation, and its selection, with a message.
     await part('LM5', async () => {
       const sc = await scopes(['agentTower.chat.attachOpenFile', 'agentTower.chat.attachSelection']);
-      check(Object.values(sc).every((s) => s === 'window'), 'agentTower.chat.attachOpenFile and agentTower.chat.attachSelection are of window scope', sc);
+      /* User settings, as the Claude Code extension's settings of the same effect are (docs/settings.md). */
+      check(Object.values(sc).every((s) => s === 'application'), 'agentTower.chat.attachOpenFile and agentTower.chat.attachSelection are user settings, of application scope', sc);
       const notes = path.join(folder, 'notes.txt');
       await call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preserveFocus: false, preview: false }); return true;', notes);
       await sleep(500);
