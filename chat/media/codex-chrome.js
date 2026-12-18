@@ -1365,6 +1365,8 @@
    * on the home page), and `words` a class the bar and the words take too, as the page's own words have it.
    */
   const MODEL_STATE_WORDS = Object.freeze({ loading: 'Loading model…', unavailable: 'Could not load models', retry: 'Retry loading models' });
+  /* The words the page is written with in the model pill, and that chat.js gives it while the models load. */
+  const MODEL_LOADING_WORDS = 'Loading models…';
   /* The model button's name for a screen reader once the models are listed, the Claude Code panel's. */
   const MODEL_BUTTON_NAME = 'Switch model or effort';
   /* Codex's arrows going round, the icon of Retry loading models where the button shows its icon alone. */
@@ -2631,8 +2633,8 @@
       /* The page's first frame draws the pill as it is while the models load, rather than the words the page is
          written with ("Loading models…"), which would show for a frame, a little narrower, before the first paint
          turned them into the loading bar: the pill would widen and then narrow to the model's name. A pill chat.js
-         has drawn already (its .model-name) is left as it is. */
-      if (!$('model').querySelector('.model-name')) modelPillState($('model'), modelsState);
+         has drawn already with a model's name is left as it is. */
+      if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
     function paintModel(btn, { current = '', known = null, effort = null, loading = false } = {}) {

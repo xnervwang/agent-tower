@@ -21,7 +21,10 @@ const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'cha
 test('the page is written with words in the model pill, which a Codex page turns into its loading bar as it starts', () => {
   assert.match(PANEL, /<button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…<\/button>/, 'the words the page is written with');
   assert.match(OWN, /let modelsState = 'loading';/, 'the models load as the page starts');
-  assert.match(OWN, /if \(!\$\('model'\)\.querySelector\('\.model-name'\)\) modelPillState\(\$\('model'\), modelsState\);/,
-    'the pill drawn in its state at once where chat.js has not drawn it yet');
-  assert.ok(OWN.indexOf("if (!$('model').querySelector('.model-name')) modelPillState") > OWN.indexOf("let modelsState = 'loading';"), 'after the state is known');
+  assert.match(OWN, /const MODEL_LOADING_WORDS = 'Loading models…';/, 'the words chat.js and the page give the pill while the models load');
+  const at = OWN.indexOf("if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);");
+  assert.ok(at > 0, 'the pill drawn in its state at once where chat.js has not drawn a model\'s name in it');
+  assert.ok(at > OWN.indexOf("let modelsState = 'loading';"), 'after the state is known');
+  const CHAT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  assert.match(CHAT, /const name = loading \? 'Loading models…' :/, 'chat.js gives the pill those words while the models load');
 });
