@@ -6,7 +6,7 @@ You can see how many conversations need you across all VS Code windows on this m
 
 ## The status bar count
 
-Look for the speech-bubble icon on the right of the status bar. The entry reads `1 conversation needs you` or `N conversations need you`, on your theme's warning background. When none need you, it reads `Conversations M`, where `M` is the number of running conversations in this workspace, in the status bar's own colours.
+Look for the speech-bubble icon on the right of the status bar. The entry reads `1 conversation needs you` or `N conversations need you`, its icon and words in your theme's chart blue. When none need you, it reads `Conversations M`, where `M` is the number of running conversations in this workspace, in the status bar's own colours.
 
 A conversation needs you while it waits for you to approve a tool call, answer a question, make a choice, or review its plan. It also needs you if [a message from another conversation](messages.md#messages-held-for-you-to-review) is in its message box waiting for you to review and send it.
 

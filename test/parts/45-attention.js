@@ -290,9 +290,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     seen.push(bell());
     await turn(true);
     seen.push(bell());
-    const W = undefined, BG = 'statusBarItem.warningBackground';
-    eq(seen, [[1, W, BG], [1, W, BG], [1, W, BG], [2, W, BG], [2, W, BG]],
-      'turning the notifications off leaves the count as it was, on the theme\'s warning background, and a conversation that starts to wait while they are off is counted');
+    const B = 'charts.blue', W = undefined;
+    eq(seen, [[1, B, W], [1, B, W], [1, B, W], [2, B, W], [2, B, W]],
+      'turning the notifications off leaves the count as it was, in the theme\'s chart blue with no background, and a conversation that starts to wait while they are off is counted');
     b.close();
   }
 
