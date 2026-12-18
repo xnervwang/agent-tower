@@ -595,6 +595,7 @@ const NEEDS = {
   'turn-end-pill': [],
   'narrow-row-frames': [],
   'cx-compare': [],
+  'cx-compare-work-items': [],
   'cx-jumps-compare': [],
   'cx-row-fold': [],
   'cx-approval-typed': [],

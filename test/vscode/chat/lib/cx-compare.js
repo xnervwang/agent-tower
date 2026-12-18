@@ -8,9 +8,10 @@
  * official extension openai.chatgpt, installed into the run's profile at OFFICIAL) and in Agent Tower's Codex page,
  * each in an editor tab of the same width, with a picture of each at the start and at each place a case names.
  *
- * The step cx-compare runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent
- * Tower and calls prepare() before the window starts, which writes the run's CODEX_HOME. A run of every step leaves it
- * out, saying so, since it needs the official extension from the marketplace.
+ * The cases are shared between two steps (PARTS), cx-compare and cx-compare-work-items, each run(t, step) for its own.
+ * Either runs only when AGENT_TOWER_CHAT_UI_STEPS names it: run.js then installs OFFICIAL beside Agent Tower and calls
+ * prepare() before the window starts, which writes the run's CODEX_HOME with the cases of both. A run of every step
+ * leaves them out, saying so, since they need the official extension from the marketplace.
  *
  * A case is a made-up conversation, written by a module of test/vscode/chat/compare/ (every .js file there; each
  * exports cases({ cwd, now }) returning a list of cases):
@@ -49,6 +50,10 @@ const { until } = require('./window');
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CASES = path.join(ROOT, 'test', 'vscode', 'chat', 'compare');
 const STEP = 'cx-compare';
+/* The two steps the cases are shared between, each the modules of compare/ whose cases it pictures, so that a run on a
+   slower machine can give each its own window: cx-compare the conversations as written (jumps, row-fold, user-side),
+   cx-compare-work-items the work items, most of them with a turn run on the model stand-in. */
+const PARTS = Object.freeze({ [STEP]: (mod) => mod !== 'work-items', 'cx-compare-work-items': (mod) => mod === 'work-items' });
 /* The official Codex extension the comparisons run against; AGENT_TOWER_CHAT_CODEX_OFFICIAL names another (an
    id@version, or a .vsix). */
 const OFFICIAL = 'openai.chatgpt@26.1215.22330';
@@ -59,8 +64,8 @@ const PROVIDER = 'compare';
 const OPEN_MS = 90000;
 
 const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim() || OFFICIAL;
-/* Whether this run takes the step: only when the steps were picked and it is one of them. */
-const wanted = (picked) => !!picked && picked.has(STEP);
+/* Whether this run takes either step: only when the steps were picked and one of them is. */
+const wanted = (picked) => !!picked && Object.keys(PARTS).some((p) => picked.has(p));
 
 /* Every UUID in a rollout's text: the conversation's, its turns' and its items'. Agent Tower's copy has each of them
    changed by towerId(), so that the two copies share no id. */
@@ -942,30 +947,37 @@ async function recentMarks(t) {
   await close(t);
 }
 
-async function run(t) {
+/* `part` the step (PARTS) whose cases it pictures. */
+async function run(t, part = STEP) {
   const { check, shot, out, prepared } = t;
   if (!prepared) {
-    console.log(`  note  cx-compare is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${official()} from the marketplace`);
+    console.log(`  note  ${part} is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${official()} from the marketplace`);
     return;
   }
   const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
   if (!check(!!installed, `Codex's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
-  console.log(`  note  cx-compare: Codex's own extension ${installed}`);
+  console.log(`  note  ${part}: Codex's own extension ${installed}`);
   const index = { official: installed, cases: [] };
-  for (const c of prepared.cases) {
+  /* index.json lists the cases of both steps: what the other step wrote there stays. */
+  const indexFile = path.join(out, 'compare', 'index.json');
+  let others = [];
+  try { others = JSON.parse(fs.readFileSync(indexFile, 'utf8')).cases.filter((g) => !PARTS[part](String(g.case).split('/')[0])); } catch (_) { /* none yet */ }
+  for (const c of prepared.cases.filter((x) => PARTS[part](x.module))) {
     const dir = path.join(out, 'compare', c.module, c.name);
     const got = await pair(t, c, dir);
     index.cases.push(got);
     for (const m of got.missing) console.log(`  note  cx-compare ${c.key}: ${m}`);
     console.log(`  note  cx-compare ${c.key}: ${dir}`);
-    fs.writeFileSync(path.join(out, 'compare', 'index.json'), JSON.stringify({ ...index, model: prepared.model.seen }, null, 2));
+    fs.mkdirSync(path.dirname(indexFile), { recursive: true });
+    fs.writeFileSync(indexFile, JSON.stringify({ ...index, cases: [...others, ...index.cases], model: prepared.model.seen }, null, 2));
   }
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
-  check(both === index.cases.length, `each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
+  check(both === index.cases.length, `${part}: each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
     index.cases.filter((g) => g.missing.length).map((g) => ({ case: g.case, missing: g.missing })));
+  const last = 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.';
+  if (part !== STEP) { await shot('cx-compare-work-items-last', { features: ['codex compare'], part: EDITOR, expect: last }); return; }
   await recentMarks(t);
-  await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR,
-    expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
+  await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR, expect: last });
 }
 
-module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, OFFICIAL };
+module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, areaOf, differ, MOVING, STEP, PARTS, OFFICIAL };
