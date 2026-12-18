@@ -354,7 +354,7 @@ p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
 .who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child{white-space:pre}
 .who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto;align-self:center}
-.crown{display:inline-flex;margin-left:.3em;vertical-align:-.15em}.crown svg{width:15px;height:15px;margin:0 -2px;fill:none;stroke:var(--vscode-charts-yellow,#cca700);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.crown{display:inline-flex;margin-left:6px;vertical-align:-.15em}.crown svg{width:15px;height:15px;margin:0 0 0 -2px;fill:none;stroke:var(--vscode-charts-yellow,#cca700);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
 .crown svg path:last-child{fill:var(--vscode-charts-yellow,#cca700)}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:0 1 auto;min-width:0;max-width:100%}.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
