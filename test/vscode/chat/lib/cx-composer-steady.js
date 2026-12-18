@@ -13,15 +13,16 @@
  * wide as the editor area, and 4 pixels wider than the narrowest page whose row under the box is on one line (where a
  * part that comes into the row finds no room), in a dark and in a light theme, the page is read on every frame from the
  * empty box before the message to a while after the turn has ended, without touching the box: the box's bottom edge and
- * the top of its row of buttons each move by no more than a screen pixel (a page pixel, or one screen pixel of a zoomed
- * window), and no room opens in the box under the send button's line or under the box; on the page as wide as the
- * editor area, where the row has room for it, the agent map's pill says "1 terminal" while that command runs. Then the
- * same, with a turn that runs one unified exec command, while the host's map has a pill of its own: first a paused
- * goal's ("goal paused", set with /goal and paused in a turn of test/fake-codex/goals.js), then, the goal cleared, a
- * command an earlier turn left running ("1 terminal"); on the page as wide as the editor area the pill counts the
- * turn's command with its own ("1 terminal · goal paused", "2 terminals"). The box grows only as the user types,
- * attaches or widens the page; nothing else the turn shows is to make it taller or shorter. The theme, the layout and
- * the channel setting go back as they were, and the tab closes.
+ * the top of its row of buttons each move by no more than a page pixel (in a zoomed-out window, where a screen pixel
+ * is larger, by no more than one screen pixel), and no room opens in the box under the send button's line or under the
+ * box; on the page as wide as the editor area, where the row has room for it, the agent map's pill says "1 terminal"
+ * while that command runs. Then the same, with a turn that runs one unified exec command, while the host's map has a
+ * pill of its own: first a paused goal's ("goal paused", set with /goal and paused in a turn of
+ * test/fake-codex/goals.js), then, the goal cleared, a command an earlier turn left running ("1 terminal"); on the page
+ * as wide as the editor area the pill counts the turn's command with its own ("1 terminal · goal paused",
+ * "2 terminals"). The box changes height only as the user types or attaches something, or as the page's width changes;
+ * nothing else the turn shows is to make it taller or shorter. The theme, the layout and the channel setting go back as
+ * they were, and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');
