@@ -1697,12 +1697,12 @@
           "maximum": 1440,
           "markdownDescription": "How long, in minutes, a closed temporary conversation is kept before it is deleted from disk, unless you choose **Keep**. Temporary conversations stay out of the **Conversations** list."
         },
-        "agentTower.messages.maxInARow": {
+        "agentTower.messages.maxPerTenMinutes": {
           "type": "integer",
-          "default": 5,
-          "minimum": 1,
-          "maximum": 100,
-          "markdownDescription": "How many messages two conversations can send each other in a row before the next one is refused; messages through Agent Tower and through Claude Code's `SendMessage` both count. The count starts again once you write in either conversation."
+          "default": 30,
+          "minimum": 0,
+          "maximum": 1000,
+          "markdownDescription": "How many messages two conversations can send each other in any 10 minutes before the next one is refused; messages in both directions, through Agent Tower and through Claude Code's `SendMessage`, count. The sender is told how long until it can send again, which is when the earliest of those messages is 10 minutes old, and a supervisor that leads either conversation gets a notice. `0` sets no limit."
         },
         "agentTower.chat.model": {
           "type": "string",

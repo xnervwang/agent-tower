@@ -4,7 +4,7 @@
 # Source: agent-tower shared/plugin/hooks/messaging.py; sync-shared.js copies it, so edit it there.
 
 """Messages between conversations through Agent Tower, as its docs/protocol.md describes them: the first line Agent Tower
-puts before a message, the requests a conversation writes, and the count of messages each pair has sent in a row.
+puts before a message, the requests a conversation writes, and the messages each pair has sent in the last ten minutes.
 
 The first line is
 
@@ -24,7 +24,6 @@ import re
 import time
 
 import plan_agent as A
-import source_ids
 from plan_common import LOCK_SUFFIX, SESSION_NAME, write_atomic
 
 PREFIX = 'Message from "'
@@ -120,7 +119,6 @@ MESSAGES_DIR = "messages"
 PAIRS_FILE = "pairs.json"
 FORMAT = 1
 KEY = re.compile(r"^[0-9a-z]{12,40}$")
-DEFAULT_MAX = 5
 # The window that takes a request checks with the sender's extension that this conversation made it (up to about 10
 # seconds), then hands the message over, which settles within about 40 seconds.
 MESSAGE_WAIT = 15.0
@@ -300,20 +298,39 @@ def request_message(kind, session_id, to="", text="", home=None, via="command", 
 """<shared folder>/messages/pairs.json, written whole under the lock <pairs.json>.lock (a directory, as plan_lock makes
 one), by Agent Tower for its own channel and by steward-send-guard.py for Claude Code's SendMessage:
 
-  {"format": 1, "max": N, "pairs": [{"a": KEY, "b": KEY, "n": N, "reset": TIME, "at": TIME}]}
+  {"format": 2, "max": N, "pairs": [{"a": KEY, "b": KEY, "sent": [TIME], "notice": {"at", "n", "until", "from", "titles"}}]}
 
-`max` is the agentTower.messages.maxInARow setting, which a window writes when it starts taking requests and when the
-setting changes. A pair is the two keys in either order; `n` counts its messages since `reset`, the latest user message
-of either conversation counted so far, and `at` is when it last sent one. Times are epoch milliseconds.
+`max` is the agentTower.messages.maxPerTenMinutes setting, which a window writes when it starts taking requests and when
+the setting changes; 0 is no limit. A pair is the two keys in either order; `sent` holds the times of the messages it sent
+in the last ten minutes, and `notice`, the record of its first refusal in that time, which Agent Tower's supervisors read
+to tell the lead of either conversation (src/supervisors/notices.js). Times are epoch milliseconds. A file of another
+format reads as empty.
 """
+PAIRS_FORMAT = 2
+DEFAULT_MAX = 30
+MAX_LIMIT = 1000
+WINDOW = 10 * 60 * 1000
 PAIRS_LOCK_STALE = 10.0
 PAIRS_LOCK_WAIT = 2.0
-PAIRS_KEEP = 7 * 24 * 3600 * 1000
 MAX_PAIRS = 1000
+MAX_TITLE = 200
 
 
 def _pairs_path(home=None):
     return os.path.join(messages_dir(home), PAIRS_FILE)
+
+
+def _time(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else 0
+
+
+def _notice(v):
+    if not isinstance(v, dict) or not _time(v.get("at")) > 0:
+        return None
+    titles = v.get("titles") if isinstance(v.get("titles"), dict) else {}
+    return {"at": _time(v.get("at")), "n": _time(v.get("n")), "until": _time(v.get("until")),
+            "from": v.get("from") if isinstance(v.get("from"), str) else "",
+            "titles": dict((k, t[:MAX_TITLE]) for k, t in titles.items() if isinstance(t, str))}
 
 
 def read_pairs(home=None):
@@ -323,19 +340,15 @@ def read_pairs(home=None):
             d = json.load(fh)
     except (OSError, ValueError):
         d = {}
-    d = d if isinstance(d, dict) and d.get("format", FORMAT) == FORMAT else {}
+    d = d if isinstance(d, dict) and d.get("format") == PAIRS_FORMAT else {}
     limit = d.get("max")
-    limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 1 else DEFAULT_MAX
+    limit = limit if isinstance(limit, int) and not isinstance(limit, bool) and 0 <= limit <= MAX_LIMIT else DEFAULT_MAX
     pairs = []
     for p in d.get("pairs") if isinstance(d.get("pairs"), list) else []:
         if isinstance(p, dict) and isinstance(p.get("a"), str) and isinstance(p.get("b"), str):
-            pairs.append({"a": p["a"], "b": p["b"], "n": _count(p.get("n")), "reset": _count(p.get("reset")),
-                          "at": _count(p.get("at"))})
+            sent = sorted(t for t in (_time(x) for x in (p.get("sent") if isinstance(p.get("sent"), list) else [])) if t > 0)
+            pairs.append({"a": p["a"], "b": p["b"], "sent": sent[-MAX_LIMIT:], "notice": _notice(p.get("notice"))})
     return {"max": limit, "pairs": pairs}
-
-
-def _count(v):
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else 0
 
 
 def _lock(home=None):
@@ -368,81 +381,72 @@ def _unlock(home=None):
         pass
 
 
-def count_message(a, b, user_at, now_ms=None, home=None):
-    """Counts one message between the conversations with keys `a` and `b`, unless the pair has reached its limit.
+def _current(pairs, now):
+    """The pairs as of `now`, as Agent Tower's src/messages.js current() keeps them."""
+    out = []
+    for p in pairs:
+        sent = [t for t in p["sent"] if now - t < WINDOW]
+        notice = p["notice"] if p["notice"] and now - p["notice"]["at"] < WINDOW else None
+        if sent or notice:
+            out.append({"a": p["a"], "b": p["b"], "sent": sent, "notice": notice})
 
-    Returns (counted, n, limit)."""
+    def last(p):
+        return max(p["sent"][-1] if p["sent"] else 0, p["notice"]["at"] if p["notice"] else 0)
+    return sorted(out, key=last)[-MAX_PAIRS:]
+
+
+def count_message(a, b, now_ms=None, home=None, titles=None):
+    """Counts one message from the conversation with key `a` to the one with key `b`, unless the two have sent each other
+    the limit in the last ten minutes. `titles` gives the two conversations' titles by key, for the refusal record.
+
+    Returns (counted, n, limit, retry_at); `retry_at`, for a refused message, is when the earliest message that keeps the
+    pair at its limit is ten minutes old, and None otherwise."""
     now = int(time.time() * 1000) if now_ms is None else now_ms
+    titles = titles if isinstance(titles, dict) else {}
     held = _lock(home)
     try:
         d = read_pairs(home)
-        pairs = [p for p in d["pairs"] if now - p["at"] < PAIRS_KEEP]
+        pairs = _current(d["pairs"], now)
         entry = next((p for p in pairs if {p["a"], p["b"]} == {a, b}), None)
         if entry is None:
-            entry = {"a": a, "b": b, "n": 0, "reset": 0, "at": now}
+            entry = {"a": a, "b": b, "sent": [], "notice": None}
             pairs.append(entry)
-        if user_at > entry["reset"]:
-            entry["n"], entry["reset"] = 0, user_at
-        if entry["n"] >= d["max"]:
-            return False, entry["n"], d["max"]
-        entry["n"] += 1
-        entry["at"] = now
-        pairs = sorted(pairs, key=lambda p: p["at"])[-MAX_PAIRS:]
-        try:
-            write_atomic(_pairs_path(home), json.dumps({"format": FORMAT, "max": d["max"], "pairs": pairs}))
-        except OSError:
-            pass
-        return True, entry["n"], d["max"]
+        n = len(entry["sent"])
+        if d["max"] > 0 and n >= d["max"]:
+            retry_at = entry["sent"][n - d["max"]] + WINDOW
+            if not entry["notice"]:
+                entry["notice"] = {"at": now, "n": n, "until": retry_at, "from": a,
+                                   "titles": dict((k, str(titles.get(k) or "")[:MAX_TITLE]) for k in (a, b))}
+                _write_pairs(home, d["max"], pairs)
+            return False, n, d["max"], retry_at
+        entry["sent"] = sorted(entry["sent"] + [now])[-MAX_LIMIT:]
+        _write_pairs(home, d["max"], pairs)
+        return True, len(entry["sent"]), d["max"], None
     finally:
         if held:
             _unlock(home)
 
 
-def limit_reason(n, limit, other):
-    return ("this conversation and \"%s\" have sent each other %d message%s in a row since the user last wrote in "
-            "either of them. The limit is the agentTower.messages.maxInARow setting, now %d"
-            % (other, n, "" if n == 1 else "s", limit))
-
-
-def last_user_at(key, home=None, now_ms=None):
-    """The latest `lastUserAt` for conversation `key` in the attention files of Agent Tower's live windows, in epoch
-    milliseconds, or 0."""
-    return last_users_at([key], home, now_ms)[key]
-
-
-def last_users_at(keys, home=None, now_ms=None):
-    """last_user_at() for each of `keys`, as a dict, from one reading of the attention files."""
-    now = time.time() * 1000 if now_ms is None else now_ms
-    folder = os.path.join(home or shared_home(), "attention")
-    best = dict.fromkeys(keys, 0)
-    # The attention files may list an OpenCode conversation under its other id.
-    asked = {}
-    for k in keys:
-        asked.setdefault(source_ids.canonical_key(k), []).append(k)
+def _write_pairs(home, limit, pairs):
     try:
-        names = os.listdir(folder)
+        write_atomic(_pairs_path(home), json.dumps({"format": PAIRS_FORMAT, "max": limit, "pairs": pairs}))
     except OSError:
-        return best
-    for name in names:
-        if not name.endswith(".json"):
-            continue
-        try:
-            with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                d = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        at = d.get("at") if isinstance(d, dict) else None
-        if not isinstance(at, (int, float)) or isinstance(at, bool) or not now - at < 60000 \
-                or not isinstance(d.get("items"), list):
-            continue
-        for it in d["items"][:200]:
-            mine = asked.get(source_ids.canonical_key("%s:%s" % (it.get("sourceId"), it.get("sessionId")))) \
-                if isinstance(it, dict) else None
-            v = it.get("lastUserAt") if mine else None
-            if isinstance(v, (int, float)) and not isinstance(v, bool):
-                for key in mine:
-                    best[key] = max(best[key], v)
-    return best
+        pass
+
+
+def wait_words(ms):
+    """How long until `ms` from now, in words, as Agent Tower's src/messages.js waitWords() says it."""
+    s = max(1, -(-int(ms) // 1000))
+    if s < 60:
+        return "in %d second%s" % (s, "" if s == 1 else "s")
+    m = -(-s // 60)
+    return "in about %d minute%s" % (m, "" if m == 1 else "s")
+
+
+def limit_reason(n, limit, other, wait_ms):
+    return ("this conversation and \"%s\" have sent each other %d message%s in the last 10 minutes, the most the "
+            "agentTower.messages.maxPerTenMinutes setting allows (now %d). They can message each other again %s"
+            % (other, n, "" if n == 1 else "s", limit, wait_words(wait_ms)))
 
 
 """The text a conversation gets back for its request: message.py prints it, and an agent's own tool can return it."""
@@ -459,8 +463,8 @@ def describe(result, how):
     who = "%s (%s)" % (_quote(title), key) if key else _quote(title)
     count = result.get("count")
     limit = result.get("max")
-    in_row = (" That is message %d of the %d the two conversations may send in a row." % (count, limit)
-              if isinstance(count, int) and isinstance(limit, int) and count > 0 else "")
+    in_row = (" That is message %d of the %d the two conversations may send each other in 10 minutes." % (count, limit)
+              if isinstance(count, int) and isinstance(limit, int) and count > 0 and limit > 0 else "")
     if outcome == "listed":
         return _listing(result, how)
     if outcome == "submitted":
@@ -504,9 +508,8 @@ def _listing(result, how):
         else:
             lines.append("%s: cannot be messaged (%s)" % (head, c.get("reason") or "no way to reach it"))
     limit = result.get("max")
-    if isinstance(limit, int):
+    if isinstance(limit, int) and limit > 0:
         # A blank line keeps the closing note out of the last item when a page renders the list as Markdown.
         lines.append("")
-        lines.append("Two conversations may send each other at most %d messages in a row; the count starts again when the user "
-                     "writes in either." % limit)
+        lines.append("Two conversations may send each other at most %d messages in any 10 minutes." % limit)
     return "\n".join(lines)

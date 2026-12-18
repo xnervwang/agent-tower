@@ -145,16 +145,4 @@ print(json.dumps(steward.managed_note(sys.argv[2], "${S(6)}", table, "")))`, hom
     eq(typeof r === 'string' && !/is now/.test(r) && r.length > 0, true,
       'after the move the conversation is not told its lead changed');
   }
-
-  /* ── The attention files ── */
-  {
-    const h = home(SWITCHED);
-    fs.mkdirSync(path.join(h, 'attention'), { recursive: true });
-    fs.writeFileSync(path.join(h, 'attention', 'w1.json'), JSON.stringify({ format: 1, at: Date.now(),
-      items: [{ sourceId: 'opencode-plus', sessionId: 'ses_Managed07', lastUserAt: 1234 }] }));
-    eq(py(`
-import messaging as m
-print(json.dumps(m.last_users_at(["${NEW}", "${OLD}"])))`, h), { [NEW]: 1234, [OLD]: 1234 },
-    "a window that still lists an OpenCode conversation under the earlier id gives its last message's time for a key in either form");
-  }
 };

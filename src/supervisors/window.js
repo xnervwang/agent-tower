@@ -288,6 +288,7 @@ function create(deps) {
       dir, pid: process.pid, now: deps.now, log: say, sessions: sessionsNow, actsFor: (k) => !hostKeeps && showsKey(k),
       lastTyped: (k) => typedLast.of(k), latestOf: (k, before) => typedLast.latest(k, before), typedAt: (k, at) => typedLast.typedAt(k, at), knows: (k, at) => typedLast.knows(k, at),
       arrivedAt: (k) => typedLast.arrivedAt(k),
+      limits: () => require('../messages').limitNotices(shared),
       deliver: async (k, text, o) => {
         if (o && o.show === true) await showFirst(k);
         return call('deliver', Object.assign({}, target(k), { text }), no('nothing in this window delivers it'));
