@@ -1488,8 +1488,8 @@
   /* What Try again under a failed turn sends, of `items` (the log's items in order), as the Claude Code panel's new look
      sends it: "Try again" while every turn so far is a message of yours that ended in an error (with its notices and
      its figures, which a failed turn's row does not draw), and once a turn did not,
-     the panel's words asking the agent to go on from where it was cut off, which its hover gives. An item the page does
-     not draw (`hidden`, such as a reply that only said the error again) is not counted. */
+     the panel's words asking the agent to go on from where it was cut off, which the button shows on hover. An item
+     the page does not draw (`hidden`, such as a reply that only said the error again) is not counted. */
   const AGAIN_WORDS = 'Try again';
   const AGAIN_GO_ON = 'The server or the connection failed. Continue from where you left off. This doesn\u2019t approve anything new.';
   function againWords(items) {
@@ -5387,7 +5387,8 @@
   function answerAsk(entry, accepting, opts) {
     if (!entry || !entry.values || !entry.item) return;
     const always = accepting && !!opts && opts.always === true && !!entry.askAlways;
-    /* The second answer neither waits for the answers nor goes on to the next question, as on the panel's card. */
+    /* The second answer neither waits for every question to be answered nor moves on to the next question, as on the
+       panel's card. */
     if (always && (entry.sent || entry.askAlways.hidden || entry.askAlways.disabled)) return;
     if (!always) {
       if (accepting && entry.ccTabs && entry.submit.disabled) return;
@@ -5673,8 +5674,8 @@
     const mcp = mcpRow(item);
     if (mcp) return mcp;
     /* The row of an EnterWorktree or ExitWorktree call: "Enter worktree" and its words, its box opened once the call
-       ended, listing the input's other fields and the result without the program's sentence after it (TN.worktreeRow).
-       */
+       ended, listing the input's other fields and the result without the program's sentence after it
+       (TN.worktreeRow). */
     const wt = TN ? TN.worktreeRow(item) : null;
     if (wt) return { name: wt.name, summary: wt.summary, worktree: wt };
     const cloud = CLOUD ? CLOUD.ownRow(item) : null;
@@ -9026,7 +9027,7 @@
         const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
         entry.state.classList.toggle('write-lines', !!lines);
         /* A failed call's row says Failed at its right, as the Claude Code panel's new look does (claude-edit-failure.js
-           failedWord): on a Claude Code page any call but those whose row says how it ended in its own words. */
+           failedWord). On a Claude Code page that is every call except those whose row already says how it ended. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
         /* A Read's lines at its row's right (claude-read-lines.js). */
@@ -9186,7 +9187,7 @@
           WS.paint(entry, item, { sites: listed ? SCT.sitesOf(entry.countEnd.hits || []) : [], declined: !!declined, newLook: NEW_LOOK, doc: document });
           if (!entry.shownOnce && prompt == null && WS.opensAtOnce(item, { listed, declined: !!declined })) { entry.shownOnce = true; setOpen(entry, true); }
         }
-        /* Nor a NotebookEdit's: its input is the cell its row shows, as the panel's has no box of it. */
+        /* Nor a NotebookEdit's: its row already shows the cell its input writes; the panel's has no input box. */
         if (own && own.notebook) entry.inBox.hidden = true;
         /* Nor a worktree call's whose input holds only the field its row already shows. */
         if (own && own.worktree && !own.worktree.fields) entry.inBox.hidden = true;

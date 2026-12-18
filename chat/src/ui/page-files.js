@@ -246,7 +246,7 @@ const STYLES = Object.freeze([
      questions it replaces there. */
   ['media', 'claude-ask-room.css'],
   /* The second answer under a Claude Code question card's main button, after chat.css and claude-look.css, whose rules
-     for the card's answers this file overrides for that card. */
+     for the card's answers this file overrides. */
   ['media', 'claude-ask-always.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
@@ -312,7 +312,7 @@ const STYLES = Object.freeze([
   /* The list of the files a Grep or a Glob found under its row, after chat.css, claude-row-look.css and
      claude-call-box.css, whose rules for the call's box it replaces there. */
   ['media', 'claude-search-count.css'],
-  /* A WebSearch's row: its box without OUT, the sites and limits under its head, the rows of its list of pages, after
+  /* A WebSearch's row: its box without OUT, the sites and limits under its head and the rows of its page list, after
      claude-search-count.css, whose list it adds rows to. */
   ['media', 'claude-web-search.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
@@ -471,7 +471,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-user-marks.js'],
   /* The rail kept off an open request on every agent's page, before codex-timeline.js and chat.js, which use it. */
   ['media', 'rail-over.js'],
-  /* What a page clears at the message box once it is sent its whole view again, before chat.js, which calls it. */
+  /* Clears what stands at the message box once the page gets its whole view again; before chat.js, which calls it. */
   ['media', 'reset-dock.js'],
   ['media', 'codex-timeline.js'],
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,

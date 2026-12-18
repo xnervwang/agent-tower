@@ -23,7 +23,7 @@
  * whose Default model's row leaves supportsAutoMode out while another model runs auto mode
  * (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new conversation starts in
  * Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto greyed with "Not available
- * for the selected model" in place of its line, a click on which picks nothing; Shift+Tab in the message box goes
+ * for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab in the message box goes
  * round the three, passing over Auto; and the next conversation, once the program has listed its models, starts in
  * Manual too. On the stand-in's own list, where no model says it runs auto mode, the menu has no Auto at all.
  */
@@ -143,8 +143,8 @@ async function run(t) {
 const MODEL_OFF = 'Not available for the selected model';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program that names no model's
-   support for it (the header). */
+/* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program none of whose models says
+   it runs auto mode (the header). */
 async function modelOff(t) {
   const { call, check, shot, until, sleep } = t;
   const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
@@ -196,7 +196,7 @@ async function modelOff(t) {
     await conv.close();
     conv = null;
 
-    // TM8. The next conversation, once the program has listed its models: not started in auto mode either.
+    // TM8. The next conversation, after the program has listed its models, does not start in auto mode either.
     await noLast();
     conv = await C.open(t, { channel: 'Stand-in auto model', profile: 't2-cards-auto-model' });
     if (!conv) return;
@@ -206,7 +206,7 @@ async function modelOff(t) {
     await conv.close();
     conv = null;
 
-    // TM9. A program that names no model's support for auto mode: no Auto in the menu at all.
+    // TM9. A program none of whose models says it runs auto mode has no Auto in the menu at all.
     await noLast();
     conv = await C.open(t, { channel: 'Stand-in no auto', profile: '' });
     if (!conv) return;

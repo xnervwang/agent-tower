@@ -2837,9 +2837,8 @@ ${files.scripts}
     if (msg.action === 'accept') {
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
-      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none required, as
-         Claude Code's card does, and `destination`, where to keep the grant, when the page names one of GRANT_PLACES.
-         */
+      /* The second answer of a question that offers one (`grant`) sends the answers given so far, as Claude Code's
+         card does, and `destination`, where to keep the grant, when the page names one of GRANT_PLACES. */
       const always = msg.always === true && !!item.grant;
       if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
@@ -3506,15 +3505,14 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
         this.settingModel = (this.settingModel || 0) + 1;
-        /* Until the pick is set, the list checks the latest pick (postModels). */
         this.pickingModel = model.id;
         const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
           () => {
             settled();
             this.dispatch({ type: 'ui.model', model });
-            /* A Claude Code page's list checks the conversation's choice as it is once the pick is set, rather than the
-               pick a list given meanwhile checked. */
+            /* Once the pick is set, a Claude Code page gets its list again, checking the conversation's choice as it
+               now is (a list sent meanwhile checked the pick). */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
           },
           (err) => {

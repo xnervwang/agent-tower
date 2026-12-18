@@ -5053,8 +5053,8 @@ async function main() {
     /* Esc on a waiting Claude Code question card, the focus on an option or in its Other box, on cards of one and two
        questions, in a tab and in the secondary side bar: the program gets the answer Claude Code's panel sends, a
        denial that asks to interrupt, and no separate interrupt request; the question's row says Declined; the turn's
-       end follows the program, with its reply and no Interrupted row when it goes on and one Interrupted row when it stops,
-       and so again once the conversation is opened from its transcript, on the stand-in claude program
+       end follows the program: its reply and no Interrupted row when the program goes on, one Interrupted row when it
+       stops; and so again once the conversation is opened from its transcript, on the stand-in claude program
        (lib/claude-ask-escape.js). */
     if (!real && step('claude-ask-escape')) await require('./lib/claude-ask-escape').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
@@ -5987,8 +5987,8 @@ async function main() {
        rail clear of the scrollbar and of the card (lib/rail-clear.js). */
     if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What stands at the message box or right above it on a Claude Code and an OpenCode page once the page is sent its
-       whole view again: a request answered, gone, still waiting or another conversation's, and the page reloaded while
-       the stand-in claude program's requests wait (lib/dock-reset.js). */
+       whole view again: the request answered, gone or still waiting, or another conversation's request, and the page
+       reloaded while the stand-in claude program's requests wait (lib/dock-reset.js). */
     if (!real && step('dock-reset')) await require('./lib/dock-reset').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the

@@ -95,11 +95,11 @@ function page() {
   return { doc, box, bar, cards, said, filled, states, ask, toggle, reset };
 }
 
-test('sent a view with no request, the page fills none of its old cards again, and the box and the bar are as with no request', () => {
+test('sent a view with no request, the page fills none of its old cards again', () => {
   const p = page();
   const a = p.ask('dr-a1');
   assert.equal(p.states.stateOf('dr-a1'), S.OVER);
-  assert.ok(p.box.hasAttribute('aria-description'), 'over the box, the box says the request waits');
+  assert.ok(p.box.hasAttribute('aria-description'), 'while the card is over the box, the box says the request waits');
   p.filled.length = 0;
   p.reset([]);
   assert.equal(p.filled.includes(a), false, 'the previous view\'s card is not filled again: a question\'s would go back over the box');
@@ -136,7 +136,7 @@ test('sent the view with its request still waiting, the new card keeps the state
   assert.equal(p.bar.hasAttribute(S.COVERED), true);
   assert.equal(p.said.length, said, 'a screen reader hears nothing new of a request that was already waiting');
   p.toggle(b);
-  assert.equal(p.states.stateOf('dr-a3'), S.FOLDED, 'and the new card is the one its fold button folds');
+  assert.equal(p.states.stateOf('dr-a3'), S.FOLDED, 'and its fold button folds the new card');
 });
 
 test('sent another conversation whose own request waits, it comes in as any request does, not in the place the other card was', () => {
@@ -210,7 +210,7 @@ test('as a reset comes, each question card docked over the box leaves it, lettin
   assert.deepEqual(forgot, [['dr-m1', 'dr-p1', 'dr-q1']], 'and the states forget the cards, given the ids of every request the view names, waiting or answered');
 });
 
-test('the room the page held for a question docked over the box is let go of as the reset takes the card: the body is no longer held', () => {
+test('when the reset takes a question card docked over the box, the page\'s body is no longer held for it', () => {
   const R = resetDock();
   const body = { classList: classes() };
   const win = { MutationObserver: class { observe() {} disconnect() {} }, addEventListener() {}, removeEventListener() {}, setTimeout: () => 1, requestAnimationFrame: () => 1 };
@@ -269,7 +269,7 @@ test('a request the page took away without painting it, as a reset does: measure
     s.gone();
     ro.measure();
     assert.equal(s.rail.classList.contains('rail-by'), false, 'the rail back');
-    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '', 'and kept off no request');
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '', 'and no longer kept off a request');
     assert.equal(s.card.classList.contains('rail-by'), false);
   } finally {
     delete global.document;
@@ -286,14 +286,14 @@ test('chat.js clears the dock in its reset alone, before it forgets its rows, an
   assert.ok(start > 0 && end > start);
   const reset = PAGE.slice(start, end);
   const before = reset.indexOf('if (resetDock) resetDock.before(m.items);');
-  assert.ok(before > 0 && before < reset.indexOf('nodes.clear();'), 'before the rows are forgotten, which the cards are found by');
+  assert.ok(before > 0 && before < reset.indexOf('nodes.clear();'), 'before it forgets the rows, which it needs to find the cards');
   assert.match(reset, /if \(PM\) PM\.refresh\(\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(resetDock\) resetDock\.after\(\);\n\s*if \(m\.head\) applyHead\(m\.head\);/,
     'after the rows are made, so the rail is measured in the next frame, once the view is laid out');
   assert.ok(reset.indexOf('resetDock.after()') > reset.indexOf('log.replaceChildren();'));
   assert.equal(PAGE.split('resetDock.before(').length, 2, 'and nowhere else');
   assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'no card is taken out of the dock by a selector of its own');
   assert.match(PAGE, /const resetDock = window\.ResetDock \? window\.ResetDock\.create\(\{ dock, entries: \(\) => nodes\.values\(\), states: CS, rail: RO, room: window\.ClaudeAskRoom \|\| null, perch: PERCH, doc: document \}\) : null;/);
-  assert.ok(PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const CS = ') && PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const PERCH = '), 'made once the parts it clears are');
+  assert.ok(PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const CS = ') && PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const PERCH = '), 'made after the parts it clears');
   assert.match(PAGE, /else if \(RO && \(item\.kind === 'permission' \|\| item\.kind === 'question' \|\| item\.kind === 'dialog'\)\) RO\.request\(entry\);/,
     'a dialog card (an MCP server\'s form, Continue or Stop) keeps the rail off it as a request\'s does');
   assert.ok(at('reset-dock.js') > at('rail-over.js') && at('reset-dock.js') < at('chat.js'), 'the page loads it after rail-over.js and before chat.js');

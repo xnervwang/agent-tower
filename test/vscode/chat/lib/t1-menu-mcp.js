@@ -24,7 +24,7 @@
  * The working folder's row ends 8px below its content, a rule's Remove is 24px high, Memory's chevrons sit 6px from a
  * row's edge and its switch is 32px by 18px, and Add hook is 24.2px high. Last, in a second conversation whose program
  * does not answer mcp_status (profile t1-menu-picks), /mcp says Couldn't load servers: with the program's words and Try
- * again, with Add server in the title bar and Learn more about MCP, the panel's page on MCP, at the end, as the panel's
+ * again, with Add server in the title bar and Learn more about MCP at the end, as the panel's
  * dialog has them; Add server opens the form with the focus in its Name box, and its back button goes back to the
  * failure. The channel setting and the tab are put back as they were.
  */
@@ -334,7 +334,7 @@ async function run(t) {
     await k.standIn('Stand-in MCP unread', 't1-menu-picks', unread);
     const c2 = await k.open();
     id = c2.id;
-    if (check(!!c2.f, 'a second conversation opens, on a program that does not answer mcp_status', c2.id)) {
+    if (check(!!c2.f, 'a second conversation opens', c2.id)) {
       const g = c2.f;
       check(!!await until(() => (startsIn(unread).length ? true : null), 30000), 'its stand-in program starts once the page is up', startsIn(unread));
       await g.fill('#input', '/mcp');
@@ -343,7 +343,7 @@ async function run(t) {
       if (check(!!failed && failed.failed === 'Couldn’t load servers: Unsupported: mcp_status' && failed.retry, '/mcp says Couldn\'t load servers: with the program\'s words, and Try again',
         failed || await g.evaluate(readUnread))) {
         check(failed.add === 'Add server', 'Add server is in the title bar beside the failure', failed);
-        check(failed.link === 'Learn more about MCP' && failed.href === 'https://code.claude.com/docs/en/mcp', 'Learn more about MCP, the panel\'s page on MCP, ends the dialog', failed);
+        check(failed.link === 'Learn more about MCP' && failed.href === 'https://code.claude.com/docs/en/mcp', 'Learn more about MCP ends the dialog and links to the page the panel links to', failed);
         await g.locator('.cl-dialog-head-slot .cl-hook-add').first().click({ timeout: 5000 });
         const form = await until(async () => { const x = await g.evaluate(readForm); return x && x.boxes.length >= 4 ? x : null; }, 5000);
         check(!!form && form.title === 'Add MCP server' && form.nameFocused, 'Add server opens the Add MCP server form with the focus in its Name box', form || await g.evaluate(readForm));

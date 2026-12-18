@@ -1537,9 +1537,9 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-/* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
-   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and live text is not
-   appended to the text of a replayed step. */
+/* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
+   subagent under its call's row only as they come (media/claude-agent-steps.js), and live text is not appended to the
+   text of a replayed step. */
 function childStep(c, e, replayed = false) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
@@ -1907,14 +1907,14 @@ function changeOf(name, input, engine = '') {
   return null;
 }
 
-/* The file name that sets how a cell's lines are coloured, by the cell's kind; a code cell is coloured as cell.py. */
+/* The file name that sets how a cell's lines are coloured, by the cell's kind. */
 const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
 /*
  * The cell a Claude Code NotebookEdit writes, as the Claude Code panel's new look draws it under the call's row: the
  * cell's new source, its lines numbered from 1 and counted at the row's right ("1 line": `whole`, `lines` and
- * `uncounted`, as claude-count-lead.js writes them), or for a cell the call inserts its lines added; `colorPath` the
- * file name its lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call
- * deletes, and for an empty source, which have no lines.
+ * `uncounted`, as claude-count-lead.js writes them), or, for a cell the call inserts, its lines marked as added;
+ * `colorPath` the file name its lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a
+ * cell the call deletes, and for an empty source, which have no lines.
  */
 function cellChange(input, engine) {
   const where = typeof input.notebook_path === 'string' ? input.notebook_path : '';
