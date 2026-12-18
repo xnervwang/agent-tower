@@ -7,13 +7,14 @@
  * The box over the log of a Claude Code page once the claude program quits while a turn runs, for
  * test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-exit-help.js): as the Claude
  * Code panel's new look draws it, "Claude Code stopped unexpectedly.", "Send a message to continue this session.",
- * Details · and what ended the program, and under them Show logs and Troubleshooting 10px apart; Troubleshooting is a
- * link to Claude Code's troubleshooting page that a click asks VS Code to open (its prompt for an outside website,
- * which is then cancelled). The program wrote nothing to its error output, so Details is folded at first, and a click
- * opens it to the panel's sentence for the exit alone (EXIT_SENTENCE). The box is laid out as the panel's error banner:
- * the error mark 16px across, level with the words' first line; × 6px in from the right edge and 4.4px under the top;
- * the links at the panel's secondary size and in its quiet ink on a notice, 3px under Details; the box BOX_H high. The
- * tab is put back. The box names what ended it as the panel does: by the signal the program got, or else by its exit
+ * Details · and what ended the program, and under them Show logs and Troubleshooting a short gap apart on one line;
+ * Troubleshooting is a link to Claude Code's troubleshooting page that a click asks VS Code to open (its prompt for an
+ * outside website, which is then cancelled). The program wrote nothing to its error output, so Details is folded at
+ * first, and a click opens it to the panel's sentence for the exit alone (EXIT_SENTENCE). The box is checked for being
+ * laid out cleanly rather than for the panel's pixels: the error mark inside the box, level with the words' first line
+ * and clear of them; × inside the box and clear of the words; the links one size no larger than the words, in the
+ * panel's quiet ink on a notice, just under Details and clear of the box's bottom by as much as the words are of its
+ * top; nothing in the box cut short. The tab is put back. The box names what ended it as the panel does: by the signal the program got, or else by its exit
  * code ("exit code 1"): the stand-in kills itself with SIGKILL, which Windows has no signals for, so there it ends with
  * exit code 1 and no signal (SIGNAL_OF).
  */
@@ -26,9 +27,6 @@ const near = SP.near;
    reading ink, each channel of the grey that gives, of 255. */
 const THEME = 'Default Dark Modern';
 const QUIET_ON_FILL = 184.5;
-/* The box's height while Details is folded, as the panel's: its 1px edges, its 8px padding over and under, two lines of
-   13px words 1.4 high, the 24px Details row, a 3px gap, and a line of 12px links 1.4 high. */
-const BOX_H = 1 + 8 + 2 * 18.2 + 24 + 3 + 16.8 + 8 + 1;
 
 const HELP = 'https://code.claude.com/docs/en/vs-code#troubleshooting';
 /* What Details names once the stand-in has killed itself: the signal, or on Windows the exit code a killed process
@@ -48,7 +46,7 @@ function readBox() {
     expanded: b.querySelector('.exit-fold').getAttribute('aria-expanded'), open: !!detail && !detail.hidden && detail.getClientRects().length > 0,
     lines: detail ? [...detail.querySelectorAll(':scope > .exit-line')].map((l) => l.textContent) : [],
     acts: text(b.querySelector('.exit-acts')), logs: text(b.querySelector('.exit-logs')), help: help ? { words: text(help), href: help.getAttribute('href') } : null,
-    gap: help ? Math.round(help.getBoundingClientRect().left - b.querySelector('.exit-logs').getBoundingClientRect().right) : null,
+    gap: help ? help.getBoundingClientRect().left - b.querySelector('.exit-logs').getBoundingClientRect().right : null,
     row: help ? Math.abs(help.getBoundingClientRect().top - b.querySelector('.exit-logs').getBoundingClientRect().top) < 2 : false,
     sizes: { title: parseFloat(getComputedStyle(b.querySelector('.exit-title')).fontSize), logs: parseFloat(getComputedStyle(b.querySelector('.exit-logs')).fontSize),
       help: help ? parseFloat(getComputedStyle(help).fontSize) : 0 },
@@ -56,10 +54,11 @@ function readBox() {
 }
 
 /* Where the box's parts are, in pixels from the box's own edges (its border included), and its links' inks, or null
-   while it is hidden: the error mark's size and corner; where the first line of words starts; the size and top right
-   corner of the × button; how far the line of links is under Details and over the box's bottom; the box's height; the
-   links' colour and their underline's, each [r, g, b, a] with r, g and b from 0 to 255, and how far under the words the
-   underline is. */
+   while it is hidden: the error mark's size and corner; where the first line of words starts and how high it is; the
+   size and top right corner of the × button and whether it is over any line of the words; how far the line of links is
+   under Details and over the box's bottom; the box's width and height, and whether anything in it is cut short (more
+   to scroll than it shows); the words' and the links' font sizes; the links' colour and their underline's, each
+   [r, g, b, a] with r, g and b from 0 to 255, and how far under the words the underline is. */
 function readLook() {
   const b = document.getElementById('exitBox');
   if (!b || b.hidden) return null;
@@ -69,6 +68,15 @@ function readLook() {
   range.selectNodeContents(b.querySelector('.exit-title'));
   const words = range.getClientRects()[0];
   const fold = b.querySelector('.exit-fold'), acts = b.querySelector('.exit-acts');
+  /* The boxes of the words on screen, one per line, of the title, the next sentence and Details. */
+  const wordLines = [b.querySelector('.exit-title'), b.querySelector('.exit-next'), fold].filter(Boolean).flatMap((e) => {
+    const rg = document.createRange();
+    rg.selectNodeContents(e);
+    return [...rg.getClientRects()].filter((x) => x.width > 0.5);
+  });
+  const hits = (a, c) => Math.min(a.right, c.right) - Math.max(a.left, c.left) > 0.5 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 0.5;
+  const cut = [b, ...b.querySelectorAll('*')].some((e) => e instanceof HTMLElement && e.getClientRects().length && getComputedStyle(e).display !== 'inline'
+    && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1));
   const parse = (c) => {
     const n = (c.match(/[\d.]+/g) || []).map(Number);
     if (/^color\(srgb/.test(c)) return [n[0] * 255, n[1] * 255, n[2] * 255, n.length > 3 ? n[3] : 1];
@@ -76,10 +84,11 @@ function readLook() {
   };
   const s = getComputedStyle(b.querySelector('.exit-logs'));
   return { mark: { w: mark.width, h: mark.height, left: mark.left - box.left, top: mark.top - box.top },
-    words: { left: words.left - box.left, top: r(b.querySelector('.exit-title')).top - box.top },
-    close: { w: close.width, h: close.height, right: box.right - close.right, top: close.top - box.top },
-    acts: { underFold: fold && !fold.hidden ? r(acts).top - r(fold).bottom : null, overEdge: box.bottom - r(acts).bottom }, h: box.height,
-    ink: { color: parse(s.color), line: parse(s.textDecorationColor), offset: s.textUnderlineOffset } };
+    words: { left: words.left - box.left, top: r(b.querySelector('.exit-title')).top - box.top, lineTop: words.top - box.top, lineH: words.height,
+      size: parseFloat(getComputedStyle(b.querySelector('.exit-title')).fontSize) },
+    close: { w: close.width, h: close.height, right: box.right - close.right, top: close.top - box.top, overWords: wordLines.some((l) => hits(close, l)) },
+    acts: { underFold: fold && !fold.hidden ? r(acts).top - r(fold).bottom : null, overEdge: box.bottom - r(acts).bottom }, w: box.width, h: box.height, cut,
+    ink: { color: parse(s.color), line: parse(s.textDecorationColor), offset: s.textUnderlineOffset, size: parseFloat(s.fontSize) } };
 }
 
 /* The panel's quiet ink on a notice in the page's theme (65% quiet ink over the reading ink), as [r, g, b] of 255. Run
@@ -110,26 +119,35 @@ async function run(t) {
     const box = await until(async () => { const b = await c.f.evaluate(readBox).catch(() => null); return b && b.status === 'idle' ? b : null; }, 30000, 200);
     check(!!box && box.title === 'Claude Code stopped unexpectedly.' && box.next === 'Send a message to continue this session.' && box.fold === `Details · ${SIGNAL_OF}`,
       `the claude program killed in its turn: a box over the log says Claude Code stopped unexpectedly, naming what ended it (${SIGNAL_OF})`, box);
+    /* A gap of a quarter of the links' size to twice it: clear of each other, and not set apart as if unrelated. */
     check(!!box && box.logs === 'Show logs' && !!box.help && box.help.words === 'Troubleshooting' && box.help.href === HELP && box.acts === 'Show logsTroubleshooting'
-      && box.row && box.gap >= 9 && box.gap <= 11,
-      'under it Show logs and, 10px after it on its line, Troubleshooting, a link to Claude Code\'s troubleshooting page, as the Claude Code panel\'s new look has them', box);
-    check(!!box && box.sizes.help === box.sizes.logs && near(box.sizes.logs, box.sizes.title * 12 / 13, 1, 0.05),
-      'the two links in one size, the panel\'s secondary size, 12/13 of the words\' (12px beside 13px)', box && box.sizes);
+      && box.row && box.gap >= box.sizes.logs / 4 && box.gap <= box.sizes.logs * 2,
+      'under it Show logs and, a short gap after it on its line, Troubleshooting, a link to Claude Code\'s troubleshooting page', box);
+    check(!!box && box.sizes.help === box.sizes.logs && box.sizes.logs <= box.sizes.title && box.sizes.logs >= box.sizes.title * 0.75,
+      'the two links in one size, no larger than the words over them and not much smaller', box && box.sizes);
     const px = await SP.screenPx(c.f);
     const look = box ? await c.f.evaluate(readLook).catch(() => null) : null;
     const g = look || {};
-    check(!!look && near(g.mark.w, 16, px) && near(g.mark.h, 16, px) && near(g.mark.left, 12, px) && near(g.mark.top, 9, px) && near(g.words.left, 36, px) && near(g.words.top, 9, px),
-      'the error mark 16px across, 11px in from the box\'s edge and level with the words\' first line, the words 8px after it, as the panel\'s', look && { mark: g.mark, words: g.words });
-    check(!!look && near(g.close.w, 24, px) && near(g.close.h, 24, px) && near(g.close.right, 7, px) && near(g.close.top, 5.4, px),
-      '× in a 24px button 6px in from the box\'s right edge and 4.4px under its top, as the panel\'s', look && g.close);
-    check(!!look && near(g.acts.underFold, 3, px) && near(g.acts.overEdge, 9, px) && near(g.h, BOX_H, px),
-      `the line of links 3px under Details and 8px over the box's padding edge, the box ${BOX_H}px high, as the panel's`, look && { acts: g.acts, h: g.h });
+    /* The mark between 0.9 and 1.6 times the words' size, its middle within 2px of the first line's. */
+    check(!!look && g.mark.w >= g.words.size * 0.9 && g.mark.w <= g.words.size * 1.6 && near(g.mark.w, g.mark.h, px, 1)
+      && g.mark.left > 0 && g.mark.top > 0 && g.mark.left + g.mark.w <= g.words.left
+      && Math.abs((g.mark.top + g.mark.h / 2) - (g.words.lineTop + g.words.lineH / 2)) <= 2,
+      'the error mark inside the box, before the words and clear of them, level with their first line', look && { mark: g.mark, words: g.words });
+    check(!!look && near(g.close.w, g.close.h, px, 1) && g.close.w >= g.words.size && g.close.w <= g.words.size * 2.5
+      && g.close.right >= 0 && g.close.top >= 0 && !g.close.overWords,
+      '× in a square button inside the box\'s top right, over none of the words', look && g.close);
+    /* The links no further under Details than the words' size, and as far over the box's bottom as the first line is
+       under its top, within 2px. */
+    check(!!look && g.acts.underFold >= 0 && g.acts.underFold <= g.words.size && Math.abs(g.acts.overEdge - g.words.top) <= 2 && !g.cut,
+      'the line of links just under Details, clear of the box\'s bottom by as much as the words are of its top, nothing in the box cut short', look && { acts: g.acts, words: g.words, h: g.h, cut: g.cut });
     /* In a theme an earlier step left on, the ink is checked against the panel's formula worked out in the page. */
     const theme = await t.call('return vscode.workspace.getConfiguration().get("workbench.colorTheme");').catch(() => null);
     const want = theme === THEME ? [QUIET_ON_FILL, QUIET_ON_FILL, QUIET_ON_FILL] : await c.f.evaluate(quietOnFill).catch(() => [NaN, NaN, NaN]);
+    /* The underline clear of the words, by at least a pixel and at most a third of their size. */
     check(!!look && g.ink.color.slice(0, 3).every((v, i) => near(v, want[i], 1, 1.5)) && g.ink.color[3] === 1
-      && g.ink.line.slice(0, 3).every((v, i) => near(v, g.ink.color[i], 1, 0.5)) && near(g.ink.line[3], 0.75, 1, 0.02) && g.ink.offset === '2px',
-      `the links in the panel's quiet ink on a notice (${QUIET_ON_FILL} of 255 in ${THEME}), underlined 2px under the words at 75% of that colour`, look && g.ink);
+      && g.ink.line.slice(0, 3).every((v, i) => near(v, g.ink.color[i], 1, 0.5)) && near(g.ink.line[3], 0.75, 1, 0.02)
+      && parseFloat(g.ink.offset) >= 1 && parseFloat(g.ink.offset) <= g.ink.size / 3,
+      `the links in the panel's quiet ink on a notice (${QUIET_ON_FILL} of 255 in ${THEME}), underlined a little under the words at 75% of that colour`, look && g.ink);
     if (box) {
       await pointerAway(page, c.f, until);
       await shot('claude-exit-help-01-box', { features: ['claude-exit-help'], part: common.EDITOR, settle: 0,

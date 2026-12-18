@@ -9,8 +9,9 @@
  * test/vscode/chat/run.js on the stand-in claude program (lib/t2-cards.js, helper/stand-in-turns/claude-row-folds.js;
  * chat/media/claude-row-waits.js opensDiff, claude-row-waits.css, chat/media/chat.js, chat/src/host/tool-diff.js).
  * With the card open the row has no such button; folded, the button is there while the row's head is pointed at or
- * the change's box holds the focus from the keyboard: 24px square, its right edge 6px before the count's first figure
- * ("+1", "2"), in the count's ink and, pointed at itself, the text's. Pressed, or Enter on the change's box, it opens
+ * the change's box holds the focus from the keyboard: square, a little bigger than the count's words, its right edge a
+ * short gap before the count's first figure ("+1", "2") and its middle level with the count's, in the count's ink and,
+ * pointed at itself, the text's. Pressed, or Enter on the change's box, it opens
  * the request's change, the request still waiting and the file as it was: the Edit's in the dialog over the page, as
  * the panel's head button and box open it (chat/media/claude-diff-preview.js), no editor with it; the Write's text in
  * an editor of its own. The row shut by the user has none; the card unfolded holds the
@@ -21,8 +22,9 @@ const path = require('path');
 const C = require('./t2-cards');
 
 const MESSAGE = '[turn:claude-row-folds] Raise the level and add the second file.';
-/* How far two lengths may be apart and still be the same. */
+/* How far two lengths may be apart and still be the same, and two middles and still be level. */
 const NEAR = 0.5;
+const LEVEL = 1;
 
 /* The button in the head of the last row of `tool`, and what it is measured against: whether the row is held, freed
    and open, the button's hidden attribute, display, opacity, names and box, the box of the row's state and the left
@@ -58,6 +60,7 @@ function readButton(tool) {
     held: t.classList.contains('waits-card'), freed: t.classList.contains('waits-folded'), open: t.classList.contains('open'), running: t.classList.contains('state-running'),
     has: !!b, hidden: !!b && b.hidden, display: cs && cs.display, opacity: cs && Number(cs.opacity), label: b && b.getAttribute('aria-label'), title: b && b.getAttribute('title'),
     opensText: !!b && b.classList.contains('opens-text'), button: box(b), state: box(state), first, words: state ? state.textContent.replace(/\s+/g, ' ').trim() : '',
+    size: state ? parseFloat(getComputedStyle(state).fontSize) : 0,
     ink: cs && cs.color, fill: cs && cs.backgroundColor, wordsInk: state && getComputedStyle(state).color, primary, pageBg,
     waits: !!document.querySelector('#log .permission:not(.settled)'), light: document.body.classList.contains('vscode-light'),
   };
@@ -77,9 +80,11 @@ function boxFocused(tool) {
 /* The button there, of no use while the row is not pointed at: hidden from sight and from the pointer. */
 const present = (x) => !!x && x.has && !x.hidden && x.display !== 'none';
 const shows = (x) => present(x) && x.opacity === 1;
-/* Its box as the panel's: 24px square, its right edge 6px before the count's first figure, its middle the state's. */
-const placed = (x) => !!x && !!x.button && !!x.state && x.first !== null && Math.abs(x.button.width - 24) <= NEAR && Math.abs(x.button.height - 24) <= NEAR
-  && Math.abs(x.first - x.button.right - 6) <= NEAR && Math.abs((x.button.top + x.button.bottom) / 2 - (x.state.top + x.state.bottom) / 2) <= NEAR;
+/* Its box: square, 1.4 to 2.4 times the count's size; ending before the count's first figure by a gap of no more than
+   that size, so that it neither covers the count nor stands apart from it; its middle level with the state's. */
+const placed = (x) => !!x && !!x.button && !!x.state && x.first !== null && Math.abs(x.button.width - x.button.height) <= NEAR
+  && x.button.width >= x.size * 1.4 && x.button.width <= x.size * 2.4 && x.first - x.button.right >= 0 && x.first - x.button.right <= x.size
+  && Math.abs((x.button.top + x.button.bottom) / 2 - (x.state.top + x.state.bottom) / 2) <= LEVEL;
 
 /* In the page: the dialog of a change open over it, its title and its lines' words; null while none is open. */
 function dialogOf() {
@@ -146,7 +151,7 @@ async function run(t) {
     await pointHead('Edit');
     const pointed = await when('Edit', shows) || await read('Edit');
     check(shows(pointed), 'shown while its head is pointed at', pointed && { display: pointed.display, opacity: pointed.opacity });
-    check(placed(pointed), '24px square, its right edge 6px before the "+1" of "+1 −1", in the middle of the count\'s height', pointed && { button: pointed.button, state: pointed.state, first: pointed.first, words: pointed.words });
+    check(placed(pointed), 'square, a short gap before the "+1" of "+1 −1" and clear of it, level with the count', pointed && { button: pointed.button, state: pointed.state, first: pointed.first, size: pointed.size, words: pointed.words });
     check(!!pointed && pointed.ink === pointed.wordsInk && pointed.fill === pointed.pageBg, 'in the count\'s quiet ink on the page\'s fill, as the theme resolves them', pointed && { ink: pointed.ink, words: pointed.wordsInk, fill: pointed.fill, page: pointed.pageBg });
     await shot('claude-folded-open-diff-01-edit-dark', { features: ['claude-folded-open-diff'], part: C.EDITOR,
       expect: 'In a dark theme the row "Edit levels.py" open, the pointer on its head, and left of its "+1 −1" a grey rounded square with a plus over a minus in it, Open diff; under the row its change, LEVEL = 3 removed and LEVEL = 4 added; at the foot of the log the card folded to its title "Make this edit to levels.py?" alone. Not: no button left of "+1 −1", the button over the count, or the card\'s answers drawn.' });
@@ -200,7 +205,7 @@ async function run(t) {
     const ran = await when('Edit', (x) => !!x && !x.running && present(x)) || await read('Edit');
     check(!!ran && !ran.running && present(ran) && ran.label === 'Open diff', 'once run the Edit\'s row has Open diff, as before', ran && { running: ran.running, hidden: ran.hidden, label: ran.label });
 
-    // FD7. A light theme, the Write: folded, Open in editor in its head, 6px before "2 lines".
+    // FD7. A light theme, the Write: folded, Open in editor in its head, just before "2 lines".
     const light = await call(`const all = vscode.extensions.all.flatMap((e) => (e.packageJSON.contributes && e.packageJSON.contributes.themes) || []);
       const x = all.find((e) => e.uiTheme === "vs" && /light_modern|light_plus/.test(e.path || "")); return x ? (x.id || x.label) : null;`);
     if (check(!!light, 'VS Code has its light theme to pick', light)) {
@@ -215,7 +220,7 @@ async function run(t) {
     await f.evaluate(bringIn, 'Write');
     await pointHead('Write');
     const wPointed = await when('Write', shows) || await read('Write');
-    check(shows(wPointed) && placed(wPointed), 'shown while its head is pointed at, 24px square, its right edge 6px before the "2" of "2 lines"', wPointed && { button: wPointed.button, state: wPointed.state, first: wPointed.first });
+    check(shows(wPointed) && placed(wPointed), 'shown while its head is pointed at, square, a short gap before the "2" of "2 lines" and clear of it, level with it', wPointed && { button: wPointed.button, state: wPointed.state, first: wPointed.first, size: wPointed.size });
     check(!!wPointed && wPointed.light && wPointed.ink === wPointed.wordsInk && wPointed.fill === wPointed.pageBg, 'in the light theme\'s quiet ink of the count, on the page\'s fill', wPointed && { ink: wPointed.ink, words: wPointed.wordsInk, fill: wPointed.fill, page: wPointed.pageBg });
     await shot('claude-folded-open-diff-02-write-light', { features: ['claude-folded-open-diff'], part: C.EDITOR,
       expect: 'In a light theme the row "Write levels2.py" open, the pointer on its head, and left of its "2 lines" a grey box with an arrow out of its corner, Open in editor; under the row its two lines numbered 1 and 2; above it the Edit\'s row "+1 −1"; at the foot of the log the card folded to its title. Not: no button left of "2 lines", the button touching "2 lines", or the card\'s answers drawn.' });

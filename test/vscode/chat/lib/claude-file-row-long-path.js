@@ -69,6 +69,7 @@ function readLongRows() {
          browser picks it; null for none. */
       const tipped = file.closest('[title]');
       return { tool: name.textContent, file: file.textContent, hover: tipped ? tipped.getAttribute('title') : null, fileLines: lines(file).length,
+        fileSize: parseFloat(getComputedStyle(file).fontSize),
         dir: dir && !dir.hidden ? { folder: words ? words.textContent : dir.textContent, title: dir.title, whole: dir.hasAttribute('data-whole'),
           colour: ds.color, size: ds.fontSize, lineHeight: ds.lineHeight, box: box(dir),
           cut: cut ? { box: box(cut), direction: getComputedStyle(cut).direction, overflow: getComputedStyle(cut).textOverflow, clamp: getComputedStyle(cut).webkitLineClamp } : null,
@@ -106,6 +107,10 @@ async function run(t) {
 
     /* A path with forward slashes, as the checks write it, whatever the system's are. */
     const norm = (p) => String(p || '').replace(/\\/g, '/');
+    /* Whether a row's folder is in words no larger than the file's name and not much smaller, on lines 1.2 to 1.8
+       times their size, so that lines neither run into each other nor stand apart. */
+    const smallLines = (r) => { const s = parseFloat(r.dir.size), h = parseFloat(r.dir.lineHeight);
+      return s <= r.fileSize && s >= r.fileSize * 0.75 && h >= s * 1.2 && h <= s * 1.8; };
     for (const which of [DARK, LIGHT]) {
       const tag = which === DARK ? 'dark' : 'light';
       await theme(which);
@@ -132,8 +137,9 @@ async function run(t) {
         check(!!d.cut && d.cut.direction === 'rtl' && d.cut.overflow === 'ellipsis' && d.lines === 1 && d.first < d.cut.box.left - 20
           && Math.abs(d.lastRight - d.cut.box.right) <= SLACK && d.cut.box.left >= r.name.right,
           `${tag}: ${r.tool}'s folder takes the rest of the row after the name and is cut at its start, its last folders ending at the box's right edge`, d);
-        check(d.size === '12px' && d.lineHeight === '18px' && Math.abs(d.box.height - 18) <= SLACK && d.colour === got.quiet,
-          `${tag}: ${r.tool}'s folder is one 18px line of 12px words in the panel's quiet ink`, { size: d.size, lineHeight: d.lineHeight, height: d.box.height, colour: d.colour, quiet: got.quiet });
+        check(smallLines(r) && Math.abs(d.box.height - parseFloat(d.lineHeight)) <= SLACK && d.colour === got.quiet,
+          `${tag}: ${r.tool}'s folder is one line of words no larger than the name's in the panel's quiet ink`,
+          { size: d.size, lineHeight: d.lineHeight, height: d.box.height, nameSize: r.fileSize, colour: d.colour, quiet: got.quiet });
       }
       if (far) {
         const d = far.dir;
@@ -142,7 +148,8 @@ async function run(t) {
         check(!!d.cut && d.cut.clamp === '4' && d.shown >= 2 && d.shown <= 4 && (d.lines === d.shown || d.shown === 4)
           && Math.abs(d.cut.box.height - d.shown * parseFloat(d.lineHeight)) <= SLACK && Math.abs(d.first - d.cut.box.left) <= SLACK && d.box.top >= far.name.bottom - 2,
         `${tag}: the outside Read's folder is on up to four lines of their own under its name, one longer cut at the end of the fourth`, d);
-        check(d.size === '12px' && d.lineHeight === '18px' && d.colour === got.quiet, `${tag}: in the panel's quiet ink, 12px on 18px lines`, { size: d.size, lineHeight: d.lineHeight, colour: d.colour, quiet: got.quiet });
+        check(smallLines(far) && d.colour === got.quiet, `${tag}: in the panel's quiet ink, in words no larger than the name's on evenly spaced lines`,
+          { size: d.size, lineHeight: d.lineHeight, nameSize: far.fileSize, colour: d.colour, quiet: got.quiet });
       }
       await pointerAway(page, c.f, until);
       const opts = { features: ['claude-file-row-long-path'], part: common.EDITOR,

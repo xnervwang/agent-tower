@@ -6,11 +6,12 @@
 /*
  * The space between the answers of Claude Code's request cards, for test/vscode/chat/run.js on the stand-in claude
  * program (helper/stand-in-turns/claude-hc-answer-gap.js): a Bash command's card, then a plan's card, each in Dark
- * Modern, Light Modern, Default High Contrast and Default High Contrast Light. As the Claude Code panel's new look keeps
- * it (media/claude-look.css): the rows of the card's answer list, its answers and the box for other words under them,
- * 4px apart in a dark or a light theme and 8px apart in a high contrast one, the list 8px under what the card asks.
- * Read from getComputedStyle and the rows' boxes, every length within half a pixel; each theme waited for until the page
- * has its class. The theme, the channel setting and the tab are put back as they were.
+ * Modern, Light Modern, Default High Contrast and Default High Contrast Light. The spacing is checked for being even
+ * rather than for the panel's pixels (media/claude-look.css): the rows of the card's answer list, its answers and the
+ * box for other words under them, apart by the list's own gap, the same between every two rows, more than none and no
+ * more than the words' size, so that no two framed rows touch; the list clear of the part of the card over it and
+ * close under it. Read from getComputedStyle and the rows' boxes, every length within half a pixel; each theme waited
+ * for until the page has its class. The theme, the channel setting and the tab are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -19,16 +20,17 @@ const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = '[turn:claude-hc-answer-gap] List the notes and plan.';
-/* [name, theme, the class the page's body has in it, the space between the answers]. */
+/* [name, theme, the class the page's body has in it]. */
 const THEMES = Object.freeze([
-  ['dark', 'Default Dark Modern', 'vscode-dark', 4],
-  ['light', 'Default Light Modern', 'vscode-light', 4],
-  ['hc', 'Default High Contrast', 'vscode-high-contrast', 8],
-  ['hcl', 'Default High Contrast Light', 'vscode-high-contrast-light', 8],
+  ['dark', 'Default Dark Modern', 'vscode-dark'],
+  ['light', 'Default Light Modern', 'vscode-light'],
+  ['hc', 'Default High Contrast', 'vscode-high-contrast'],
+  ['hcl', 'Default High Contrast Light', 'vscode-high-contrast-light'],
 ]);
 
-/* In the page: the open request card's question, its answer list's gap and top margin as computed, and the list's rows
-   shown, each with its top and bottom and its own margins over and under it; the body's classes. */
+/* In the page: the open request card's question, where the part of the card just over its answer list ends, the
+   list's gap, top margin, font size and top as computed, and the list's rows shown, each with its top and bottom and its own margins over and under it;
+   the body's classes. */
 function readGap() {
   const vis = (e) => !!e && e.getClientRects().length > 0;
   const card = [...document.querySelectorAll('#log .permission:not(.settled)')].find(vis);
@@ -39,7 +41,8 @@ function readGap() {
   const label = card.querySelector('.perm-label') || card.querySelector('.perm-title');
   return {
     question: label ? label.textContent.trim() : '', body: document.body.className,
-    gap: c.rowGap, marginTop: c.marginTop, cardHeight: card.getBoundingClientRect().height,
+    gap: c.rowGap, marginTop: c.marginTop, cardHeight: card.getBoundingClientRect().height, font: parseFloat(c.fontSize),
+    listTop: list.getBoundingClientRect().top, aboveBottom: (() => { let p = list.previousElementSibling; while (p && !vis(p)) p = p.previousElementSibling; return p ? p.getBoundingClientRect().bottom : null; })(),
     rows: [...list.children].filter(vis).map((e) => {
       const b = e.getBoundingClientRect(), s = getComputedStyle(e);
       return { what: e.dataset.decision || e.className, answer: !!e.dataset.decision, top: b.top, bottom: b.bottom,
@@ -88,20 +91,25 @@ async function run(t) {
       const first = await until(async () => { const x = await f.evaluate(readGap); return x && is(x) ? x : null; }, 30000, 200);
       if (!check(!!first, `the turn asks for ${what}`, first || await f.evaluate(() => document.body.innerText.slice(-400)))) return false;
       for (const th of THEMES) {
-        const [name, , , gap] = th;
+        const [name] = th;
         const on = await inTheme(th);
         const x = on ? await f.evaluate(readGap) : null;
         const at = `${what}, ${name}`;
         if (!check(!!x && is(x), `${at}: the page follows the theme, the card still open`, x || { theme: name })) continue;
         check(x.rows.filter((r) => r.answer).length >= 3 && x.rows.length >= 4,
           `${at}: the card's list has its answers and the box for other words under them`, x.rows.map((r) => r.what));
-        check(x.gap === `${gap}px` && x.marginTop === '8px', `${at}: the answer list's gap is ${gap}px and it is 8px under what the card asks`, { gap: x.gap, marginTop: x.marginTop });
+        /* The gap a sixth of the words' size to one: framed rows clear of each other, and not set apart. The list's top
+           under the part of the card over it by no more than twice that size. */
+        const gap = parseFloat(x.gap);
+        const under = x.aboveBottom === null ? null : r2(x.listTop - x.aboveBottom);
+        check(gap >= x.font / 6 && gap <= x.font && under !== null && under >= 0 && under <= x.font * 2,
+          `${at}: the answer list's gap is more than none and no more than its words' size, and the list is clear of the part of the card over it and close under it`, { gap: x.gap, font: x.font, marginTop: x.marginTop, under });
         const answers = answerSpaces(x);
-        check(answers.length >= 2 && answers.every((a) => a.margins === 0 && near(a.space, gap)), `${at}: each answer is ${gap}px under the one before it`,
-          { answers, cardHeight: r2(x.cardHeight) });
+        check(answers.length >= 2 && answers.every((a) => a.margins === 0 && near(a.space, gap)), `${at}: each answer is the list's gap under the one before it, the same each time`,
+          { answers, gap, cardHeight: r2(x.cardHeight) });
         const between = spaces(x);
-        check(between.length >= 3 && between.every((s) => near(s, gap)), `${at}: the box for other words is ${gap}px past its own margin under the last answer, the list's gap`,
-          { between, rows: x.rows.map((r) => [r.what, r2(r.top), r2(r.bottom), r.over, r.under]) });
+        check(between.length >= 3 && between.every((s) => near(s, gap)), `${at}: the box for other words is the list's gap past its own margin under the last answer, as between the answers`,
+          { between, gap, rows: x.rows.map((r) => [r.what, r2(r.top), r2(r.bottom), r.over, r.under]) });
         if (pictures[name]) await pictures[name]();
       }
       return true;

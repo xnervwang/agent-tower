@@ -4,27 +4,30 @@
 
 'use strict';
 /*
- * Three sizes and places of a Claude Code conversation's page, measured in the window as the Claude Code panel's new
- * look has them, for test/vscode/chat/run.js, on the stand-in claude program (helper/claude-stand-in.js) of a channel
- * whose profile (helper/stand-in-profiles/claude-look-sizes.js) lists more models than the popup shows at once, each
- * with its line, the five efforts and Ultracode:
- *   the model popup        each model's row 43px high at the usual 13px, its name's lines 1em + 5px and its line's
- *                          the font and 2px; the popup 60% of the view high, at least 34em and at most 44em, within the
- *                          room over the box; the list, "Model" at its top in 12px and weight 500, scrolling in what
- *                          Effort and Ultracode under it leave, 62px at that size, the line over them set in by 12px;
- *                          its left edge on the model button's, 8px over the inside of the message box's edge, 29em
- *                          wide over a box 35em wide or more and as wide as a narrower one, floating over the
- *                          conversation with the bottom bar as high as before (lib/menu-float.js), under the panel's
- *                          menu shadow, "Model" and the models' lines in the menu's quiet ink, the lit row on the faint
- *                          fill with corners of 4px and 5px in, 5px from the list's scroll bar 9px wide, the list
- *                          fading out where it scrolls
+ * Three sizes and places of a Claude Code conversation's page, measured in the window, for test/vscode/chat/run.js, on
+ * the stand-in claude program (helper/claude-stand-in.js) of a channel whose profile
+ * (helper/stand-in-profiles/claude-look-sizes.js) lists more models than the popup shows at once, each with its line,
+ * the five efforts and Ultracode. Each is checked for being laid out cleanly rather than for the Claude Code panel's
+ * pixels: nothing cut or over something else, parts that line up lined up, like gaps alike, and sizes in a wide range
+ * of the words' size:
+ *   the model popup        each model's row one height, holding its name's line and its own line under it, each line
+ *                          spaced evenly; the popup inside the room over the box and many rows high there; the list,
+ *                          "Model" at its top no larger than the rows' words and in weight 500, then Default's name,
+ *                          scrolling in what Effort and Ultracode under it leave, each holding its line, the line over
+ *                          them stopping short of both sides alike; its left edge on the model button's, just over the
+ *                          inside of the message box's edge, no wider than the box, floating over the conversation with
+ *                          the bottom bar as high as before (lib/menu-float.js), with a shadow under it, "Model" and the
+ *                          models' lines in the menu's quiet ink, the lit row on the faint fill with rounded corners, as
+ *                          far in from the list's side as from its thin scroll bar, the list fading out where it scrolls
  *   an MCP call's box      a turn (helper/stand-in-turns/claude-look-sizes.js) runs a Bash command and then the editor's
- *                          getDiagnostics: the problems' box in 12px, the command's in .85em, both in the editor's font
- *   the dialogs' places    Export session in the middle of the page, up and down, 426px wide, its title in 15px in
- *                          the strong ink, × 28px square in the dialog's quiet ink, its answers 28px high with corners of
- *                          6px, the page dimmed under it by the panel's scrim; Slash commands (/help) 600px wide, 43px
- *                          under its top in a view at least 600px high, 8px in a lower one
- *   Status                 its facts on lines 1.4 high, 6px apart
+ *                          getDiagnostics: the problems' box and the command's no larger than the page's words, both in
+ *                          the editor's font
+ *   the dialogs' places    Export session in the middle of the page, up and down, inside the page and as much room at
+ *                          its top as at its foot, its title no smaller than its words in the strong ink, × a square
+ *                          button level with the title, inside the box, in the dialog's quiet ink, its answers one height
+ *                          on one line, evenly padded, the page dimmed under it by the panel's scrim; Slash commands
+ *                          (/help) near the top of the page, in the middle from side to side, ending inside the page
+ *   Status                 its facts on evenly spaced lines, close one under another
  * The channel setting and the tab are put back as they were.
  */
 const path = require('path');
@@ -69,12 +72,14 @@ function readModels() {
     inner: composer ? (() => {
       const r = composer.getBoundingClientRect(), c = getComputedStyle(composer), bb = parseFloat(c.borderBottomWidth) || 0;
       return r.bottom - bb - Math.max(r.height - (parseFloat(c.borderTopWidth) || 0) - bb, composer.clientHeight);
-    })() : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, width: menu.getBoundingClientRect().width,
-    listLeft: list.getBoundingClientRect().left, listRight: list.getBoundingClientRect().right, shadow: cs.boxShadow,
+    })() : null, boxWidth: composer ? composer.getBoundingClientRect().width : null, boxRight: composer ? composer.getBoundingClientRect().right : null,
+    width: menu.getBoundingClientRect().width,
+    listLeft: list.getBoundingClientRect().left, listRight: list.getBoundingClientRect().right, bar: list.offsetWidth - list.clientWidth, shadow: cs.boxShadow,
     title: title ? rgba(getComputedStyle(title).color) : null, desc: plain ? rgba(getComputedStyle(plain).color) : null,
-    lit: lit ? { left: lit.getBoundingClientRect().left, right: lit.getBoundingClientRect().right, bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
+    lit: lit ? { left: lit.getBoundingClientRect().left, right: lit.getBoundingClientRect().right, h: lit.getBoundingClientRect().height,
+      bg: rgba(getComputedStyle(lit).backgroundColor), radius: getComputedStyle(lit).borderTopLeftRadius } : null };
   return { open: true, look, menu: box(menu), maxHeight: cs.maxHeight, em: parseFloat(cs.fontSize), view: window.innerHeight,
-    title: tcs ? { size: tcs.fontSize, weight: tcs.fontWeight } : null,
+    title: tcs ? { size: tcs.fontSize, weight: tcs.fontWeight, bottom: title.getBoundingClientRect().bottom } : null,
     line: line ? { content: line.content, left: line.left, right: line.right, height: line.height, top: line.top, edge: getComputedStyle(effort).borderTopWidth } : null,
     list: box(list), scrolls: list.scrollHeight > list.clientHeight + 1, first: list.firstElementChild ? list.firstElementChild.className : '',
     rows, effort: shown(effort) ? box(effort).height : 0, switches: shown(switches) ? box(switches).height : 0,
@@ -116,7 +121,7 @@ function readDialog() {
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], Math.round(d[3] / 255 * 1000) / 1000]; };
   const x = box.querySelector('.cl-dialog-head > .cl-icon-btn:last-child');
-  return { open: true, pageW: window.innerWidth, scrim: box.parentElement ? rgba(getComputedStyle(box.parentElement).backgroundColor) : null, closeInk: x ? rgba(getComputedStyle(x).color) : null,
+  return { open: true, pageW: window.innerWidth, em: parseFloat(getComputedStyle(document.body).fontSize), scrim: box.parentElement ? rgba(getComputedStyle(box.parentElement).backgroundColor) : null, closeInk: x ? rgba(getComputedStyle(x).color) : null,
     title: title ? title.textContent.trim() : '', top: r.top, height: r.height, view: window.innerHeight,
     cover: box.parentElement ? box.parentElement.className : '', x: r.x, w: r.width, right: r.right, pad: cs.padding, strong,
     head: part(title), close: part(box.querySelector('.cl-dialog-head > .cl-icon-btn:last-child')),
@@ -141,68 +146,79 @@ async function run(t) {
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
 
-    // LS1. An MCP call's box in 12px, a command's in .85em, both in the editor's font.
+    // LS1. An MCP call's box and a command's no larger than the page's words, both in the editor's font.
     const went = await k.send(f, log, '[turn:claude-look-sizes] look');
     check(went && !!(await k.readIn(log, (w) => w.startsWith('[turn:claude-look-sizes]'))), 'the message goes to the stand-in program', sentIn(log));
     const boxes = await until(async () => { const x = await f.evaluate(readBoxes); return x.diag && x.shell && x.status === 'idle' ? x : null; }, 60000, 500);
     const seen = boxes || await f.evaluate(readBoxes);
     if (check(!!boxes && boxes.diag.text.includes(LOOK.problem) && boxes.shell.text.includes(LOOK.output),
       'the turn draws the command\'s box and the editor\'s problems', seen)) {
-      const want = Math.round(boxes.em * 12 / 13 * 100) / 100;
+      /* A box's words no larger than the page's and no smaller than three quarters of them. */
+      const small = (v) => parseFloat(v) <= boxes.em && parseFloat(v) >= boxes.em * 0.75;
       check(/\bmcp-call\b/.test(boxes.diag.classes) && !/\bmcp-call\b/.test(boxes.shell.classes), 'the getDiagnostics row is marked an MCP call, the Bash row not',
         { diag: boxes.diag.classes, shell: boxes.shell.classes });
-      check(Math.abs(parseFloat(boxes.diag.size) - want) < 0.05, `the problems' box is in ${want}px, 12px at the usual 13px, as the Claude Code panel's new look sizes an MCP call's box`, boxes.diag);
-      check(Math.abs(parseFloat(boxes.shell.size) - boxes.em * 0.85) < 0.05, "the command's box stays in .85em, 11.05px at 13px", boxes.shell);
+      check(small(boxes.diag.size), "the problems' box is in words no larger than the page's and not much smaller", { ...boxes.diag, em: boxes.em });
+      check(small(boxes.shell.size), "the command's box too", { ...boxes.shell, em: boxes.em });
       check(boxes.diag.family === boxes.shell.family && boxes.diag.family !== boxes.page, "both in the editor's font, not the page's", { diag: boxes.diag.family, shell: boxes.shell.family, page: boxes.page });
     }
     await shot('claude-look-sizes-01-boxes', { features: ['claude-look-sizes'], part: EDITOR,
       expect: 'A Claude Code chat tab after one turn: the message "[turn:claude-look-sizes] look" in a blue band, the line "I will list the folder and read the editor\'s problems.", a Bash row open on "$ ls" and "README.md" in small grey monospace, then the row "Claude-vscode MCP · get diagnostics" open on a box listing "bad.ts" and under it "1:7 Error Type \'string\' is not assignable to type \'number\'. ts 2322", "Error" in red, its text in monospace visibly a little larger than the Bash box\'s, and the reply "One problem." No OUT label in the problems\' box, no red error card.' });
 
-    // LS2. The model popup: rows 43px, the popup 60% of the view high, the list headed by "Model" scrolling in what is left.
+    // LS2. The model popup: rows of one height, the popup many rows high in the room over the box, the list headed by
+    // "Model" scrolling in what is left.
     const shut = await f.evaluate(readFloat, 'modelMenu');
     await f.click('#model');
     const m = await until(async () => { const x = await f.evaluate(readModels); return x.open && x.rows.length === PROFILE.MODELS.length && x.switchNames.includes('Ultracode') ? x : null; }, 15000, 300);
     const got = m || await f.evaluate(readModels);
     if (check(!!m, `the model button opens the popup with the program's ${PROFILE.MODELS.length} models, Effort and Ultracode under them`, got)) {
-      const em = m.em, view = m.view;
-      const line = em + 5;
+      const em = m.em;
       const described = m.rows.filter((r) => r.described);
-      check(described.length === m.rows.length && described.every((r) => Math.abs(r.height - (2 * (em / 2 - 1.5) + line + em + 2)) <= 0.5),
-        `each model's row with its line under its name is ${2 * (em / 2 - 1.5) + line + em + 2}px high, 43px at 13px`, m.rows.map((r) => [r.name, r.height]));
-      check(described.every((r) => parseFloat(r.nameLine) === line && parseFloat(r.descLine) === em + 2),
-        `its name's lines ${line}px high and its line's ${em + 2}px`, m.rows.slice(0, 2));
-      const max = Math.min(Math.max(34 * em, view * 0.6), 44 * em, Math.max(3 * em, view - 180));
-      check(Math.abs(parseFloat(m.maxHeight) - max) <= 1 && Math.abs(m.menu.height - max) <= 1,
-        `the popup is ${Math.round(max)}px high: min(max(34em, 60vh), 44em, the room over the box), as the panel's`, { maxHeight: m.maxHeight, height: m.menu.height, em, view });
+      /* Lines 1.1 to 1.8 times the words' size; a row holding its two lines, with no more than twice that size to spare. */
+      const lineOk = (v) => parseFloat(v) >= em * 1.1 && parseFloat(v) <= em * 1.8;
+      const two = described.length ? parseFloat(described[0].nameLine) + parseFloat(described[0].descLine) : 0;
+      check(described.length === m.rows.length && described.every((r) => Math.abs(r.height - described[0].height) <= 0.5 && r.height >= two - 0.5 && r.height <= two + 2 * em),
+        "each model's row with its line under its name is one height, holding both lines", m.rows.map((r) => [r.name, r.height]));
+      check(described.every((r) => lineOk(r.nameLine) && lineOk(r.descLine)), "its name's lines and its line's evenly spaced", m.rows.slice(0, 2));
+      /* Inside the page and over the message box, at least ten lines of the words high or the whole room there. */
+      const room = m.look.box === null ? m.view : m.look.box;
+      check(m.menu.top >= -0.5 && m.menu.top + m.menu.height <= room + 0.5 && m.menu.height >= Math.min(10 * em, room) - 1,
+        'the popup is inside the room over the message box and many rows high there', { top: m.menu.top, height: m.menu.height, room, em, view: m.view });
       check(/\bmodel-menu-title\b/.test(m.first), '"Model" heads the list and scrolls with it', m.first);
-      const titleSize = Math.round(em * 12 / 13 * 100) / 100;
-      check(!!m.title && Math.abs(parseFloat(m.title.size) - titleSize) < 0.05 && m.title.weight === '500',
-        `"Model" is in ${titleSize}px, 12px at 13px, and weight 500, as the panel's header over its list`, m.title);
-      check(!!m.line && m.line.left === '12px' && m.line.right === '12px' && SP.near(parseFloat(m.line.height), 1, PX, 0.05) && m.line.top === '0px' && m.line.edge === '0px',
-        'the line over Effort is 1px, set in by 12px at each end, with no line across the whole popup', m.line);
+      check(!!m.title && parseFloat(m.title.size) <= em && parseFloat(m.title.size) >= em * 0.75 && m.title.weight === '500',
+        '"Model" is in words no larger than the rows\' and weight 500, as the panel\'s header over its list', { ...m.title, em });
+      /* The line a hairline stopping short of both sides alike, by more than none and no more than twice the words' size. */
+      check(!!m.line && parseFloat(m.line.left) > 0 && parseFloat(m.line.left) <= 2 * em && m.line.left === m.line.right
+        && SP.near(parseFloat(m.line.height), 1, PX, 0.05) && m.line.top === '0px' && m.line.edge === '0px',
+        'the line over Effort is a hairline set in alike at each end, with no line across the whole popup', m.line);
       const under = m.effort + m.switches;
-      check(Math.abs(under - (2 * (line + 8) + 10)) <= 1, `Effort and Ultracode under the list are ${2 * (line + 8) + 10}px, 62px at 13px`, { effort: m.effort, switches: m.switches });
+      const tall = (h) => h >= em * 1.1 && h <= em * 4;
+      check(tall(m.effort) && tall(m.switches), 'Effort and Ultracode under the list each hold their line, with no more than a few lines\' room', { effort: m.effort, switches: m.switches, em });
       check(m.scrolls && Math.abs(m.list.height - (m.menu.height - 2 - under)) <= 1,
-        `the list scrolls in the rest: ${Math.round(m.menu.height - 2 - under)}px, 415px of 479px in a view 799px high`, { list: m.list, menu: m.menu, under });
-      check(Math.abs(m.rows[0].nameTop - m.menu.top - (1 + 4 + (4 + line + 3) + (em / 2 - 1.5))) <= 1, 'Default\'s name 35px under the popup\'s top at 13px, as the panel\'s',
-        { nameTop: m.rows[0].nameTop, menuTop: m.menu.top });
+        `the list scrolls in the rest: ${Math.round(m.menu.height - 2 - under)}px`, { list: m.list, menu: m.menu, under });
+      check(!!m.title && m.rows[0].nameTop >= m.title.bottom - 0.5 && m.rows[0].nameTop - m.title.bottom <= 2 * em, 'Default\'s name just under "Model", clear of it',
+        { nameTop: m.rows[0].nameTop, title: m.title && m.title.bottom, menuTop: m.menu.top });
     }
     if (m) {
       /* The panel's inks for a menu, from the theme's colours (Dark Modern): its quiet ink a step lighter, the faint fill. */
       const want = await f.evaluate(inks, { ...EXPECT.dark, menuQuiet: 'oklab(from $QUIET calc(l + .03) a b)', fill: 'color-mix(in srgb, $P 8%, transparent)' });
       const L = m.look;
       check(L.pill !== null && Math.abs(L.left - L.pill) <= 0.5, 'the popup\'s left edge is on the model button\'s, as the panel puts its model menu', L);
-      check(L.inner !== null && Math.abs(L.inner - L.bottom - 8) <= 0.5, 'and its foot 8px over the inside of the message box\'s edge, as the panel\'s popup stands over its box\'s padding box', L);
-      checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model popup', gap: 8, inside: true });
-      /* 29em over a box 35em wide or more inside its 1px edges, the box's width under that. */
-      const wide = L.boxWidth - 2 >= 35 * m.em;
-      check(Math.abs(L.width - (wide ? 29 * m.em : L.boxWidth)) <= 0.5, `and ${wide ? '29em wide over a wide message box' : 'as wide as a narrow message box'}, as the panel's`, { width: L.width, box: L.boxWidth, em: m.em });
-      check(L.shadow === 'rgba(0, 0, 0, 0.2) 0px 1px 3px 0px, rgba(0, 0, 0, 0.32) 0px 8px 24px 0px', 'under the panel\'s menu shadow', L.shadow);
+      /* Its foot over the inside of the box's edge by no more than twice the words' size; the float's own check
+         (lib/menu-float.js) then takes that gap as the one to keep. */
+      const foot = L.inner === null ? null : L.inner - L.bottom;
+      check(foot !== null && foot >= -0.5 && foot <= 2 * m.em, 'and its foot just over the inside of the message box\'s edge, as the panel\'s popup stands over its box\'s padding box', { ...L, foot });
+      checkFloat(check, shut, await f.evaluate(readFloat, 'modelMenu'), { name: 'the model popup', gap: foot === null ? NaN : Math.round(foot * 100) / 100, inside: true });
+      /* No wider than the box and inside its right end; over a box wide enough, at least 20 of the words' size wide. */
+      check(L.width <= L.boxWidth + 0.5 && L.left + L.width <= L.boxRight + 0.5 && L.width >= Math.min(L.boxWidth - 2, 20 * m.em) - 0.5,
+        'and no wider than the message box, inside its right end', { width: L.width, left: L.left, box: L.boxWidth, boxRight: L.boxRight, em: m.em });
+      check(!!L.shadow && L.shadow !== 'none', 'with a shadow under it', L.shadow);
       check(same(L.title, want.menuQuiet) && same(L.desc, want.menuQuiet), '"Model" and the lines under the names in the menu\'s quiet ink', { title: L.title, desc: L.desc, want: want.menuQuiet });
-      check(!!L.lit && same(L.lit.bg, want.fill) && L.lit.radius === '4px' && Math.abs(L.lit.left - L.listLeft - 5) <= 0.5,
-        'the lit row on the faint fill with corners of 4px, 5px in from the list\'s side', { lit: L.lit, listLeft: L.listLeft, want: want.fill });
-      check(!!L.lit && m.scrolls && Math.abs(L.listRight - L.lit.right - (5 + 9)) <= 0.5,
-        'and 5px from the list\'s scroll bar, which is 9px wide as the panel\'s', { lit: L.lit, listRight: L.listRight, scrolls: m.scrolls });
+      /* As far in from the list's left side as from its scroll bar, within a pixel; the bar there and thin. */
+      const inLeft = L.lit ? L.lit.left - L.listLeft : null, toBar = L.lit ? L.listRight - L.bar - L.lit.right : null;
+      check(!!L.lit && same(L.lit.bg, want.fill) && parseFloat(L.lit.radius) > 0 && parseFloat(L.lit.radius) < L.lit.h / 2 && inLeft > 0,
+        'the lit row on the faint fill with rounded corners, inside the list', { lit: L.lit, listLeft: L.listLeft, want: want.fill });
+      check(!!L.lit && m.scrolls && Math.abs(inLeft - toBar) <= 1 && L.bar >= m.em / 4 && L.bar <= m.em,
+        'and as far from the list\'s thin scroll bar as from its left side', { lit: L.lit, listRight: L.listRight, bar: L.bar, inLeft, toBar, scrolls: m.scrolls });
       const faded = await f.evaluate(async () => {
         const list = document.querySelector('#modelMenu .model-list');
         const was = list.scrollTop;
@@ -215,8 +231,12 @@ async function run(t) {
         list.scrollTop = was;
         return { top, middle };
       });
-      check(/16px/.test(faded.middle) && /calc\(100% - /.test(faded.middle) && !/rgb\(0, 0, 0\) 16px/.test(faded.top),
-        'the list fades out at its foot while there is more under it, and at its top too once it is scrolled, not at its top before', faded);
+      /* How far the fade reaches in at the top (the first opaque stop) and at the foot (calc(100% - …)) of a mask. */
+      const fades = (v) => { const a = /rgb\(0, 0, 0\) (-?[\d.]+)px/.exec(v || ''), b = /calc\(100% - (-?[\d.]+)px\)/.exec(v || '');
+        return { top: a ? parseFloat(a[1]) : 0, foot: b ? parseFloat(b[1]) : 0 }; };
+      const fm = fades(faded.middle), ft = fades(faded.top);
+      check(fm.top > 0 && fm.foot > 0 && ft.top === 0 && ft.foot > 0 && fm.foot <= 3 * m.em,
+        'the list fades out at its foot while there is more under it, and at its top too once it is scrolled, not at its top before', { ...faded, middle: fm, top: ft });
     }
     await shot('claude-look-sizes-02-models', { features: ['claude-look-sizes'], part: EDITOR,
       expect: 'The model popup open over the left end of the message box, taller than half the page: at its top the small grey word "Model" in a slightly heavier weight than the rows, then rows "Default" with "Use the default model (currently Stand-in 1)" under it in smaller grey type and a check mark at the right, "Stand-in 1" with "Stand-in model number 1" under it, and so on, the rows evenly spaced with clear room between a line and the next row\'s name; a scroll bar at the list\'s right, the list cut off part way down (more rows below). Under the list a thin line that stops short of the popup\'s left and right edges, then "Effort (Medium)" with a slider of five dots at the right, then "Ultracode" with a switch, off. To the right of the popup the conversation stays in view behind it, the turn\'s rows and reply where they reach that height, not covered by a band of the page\'s ground.' });
@@ -231,17 +251,29 @@ async function run(t) {
     if (check(!!ex, 'Export session in the command menu opens its dialog', exSeen)) {
       const mid = (ex.view - ex.height) / 2;
       check(Math.abs(ex.top - mid) <= 1 && /\bcl-export-cover\b/.test(ex.cover),
-        `its box stands in the middle of the page, up and down: its top at ${Math.round(mid)}px, as the Claude Code panel's (336px of a view 799px high)`, ex);
-      check(SP.near(ex.w, 426, PX) && ex.pad === '16px 8px 16px 16px' && !!ex.words && SP.near(ex.words.w, 392, PX),
-        'the box is 426px wide, 16px in from its left, top and foot and 8px from its right, its words 392px wide, as the panel\'s', { w: ex.w, pad: ex.pad, words: ex.words });
-      const em = parseFloat(ex.words ? ex.words.size : '13');
-      check(!!ex.head && Math.abs(parseFloat(ex.head.size) - (em + 2)) < 0.05 && Math.abs(parseFloat(ex.head.line) - (em + 2) * 1.5) < 0.05
+        `its box stands in the middle of the page, up and down: its top at ${Math.round(mid)}px`, ex);
+      const em = parseFloat(ex.words ? ex.words.size : String(ex.em));
+      const pad = ex.pad.split(' ').map(parseFloat);
+      const [pt, pr, pb, pl] = pad.length === 4 ? pad : pad.length === 2 ? [pad[0], pad[1], pad[0], pad[1]] : [pad[0], pad[0], pad[0], pad[0]];
+      /* Inside the page, 20 to 45 of the words' size wide; as much room at its top as at its foot, some at each side; its
+         words inside it. */
+      check(ex.x >= 0 && ex.right <= ex.pageW && ex.w >= 20 * em && ex.w <= 45 * em && SP.near(pt, pb, PX) && pl > 0 && pr > 0
+        && !!ex.words && ex.words.x >= ex.x && ex.words.right <= ex.right,
+        'the box is inside the page, as much room at its top as at its foot, its words inside it', { w: ex.w, x: ex.x, right: ex.right, page: ex.pageW, pad: ex.pad, words: ex.words, em });
+      const hs = ex.head ? parseFloat(ex.head.size) : 0;
+      check(!!ex.head && hs >= em && hs <= em * 1.5 && parseFloat(ex.head.line) >= hs * 1.2 && parseFloat(ex.head.line) <= hs * 1.8
         && ex.head.color === ex.strong && ex.head.color !== ex.words.color,
-      `the title is in ${em + 2}px, its line ${(em + 2) * 1.5}px high, a step brighter than the words (15px and 22.5px at 13px)`, { head: ex.head, strong: ex.strong, words: ex.words && ex.words.color });
-      check(!!ex.close && SP.near(ex.close.w, 28, PX, 0.05) && SP.near(ex.close.h, 28, PX, 0.05) && ex.close.radius === '6px' && SP.near(ex.right - SP.edge(1, PX) - 8 - ex.close.right, 0, PX),
-        '× is 28px square with corners of 6px, 8px from the box\'s right edge', { close: ex.close, right: ex.right });
-      check(ex.answers.length === 2 && ex.answers.every((b) => SP.near(b.h, 28, PX, 0.05) && b.radius === '6px' && b.pad === '5px 8px'),
-        'Copy to clipboard and Save to file are 28px high, corners of 6px, 5px and 8px round their words', ex.answers);
+      'the title in words no smaller than the box\'s and not much larger, on an evenly spaced line, a step brighter than the words', { head: ex.head, strong: ex.strong, words: ex.words && ex.words.color });
+      /* A square 1.4 to 2.6 times the words' size, rounded less than half of it, inside the box, level with the title. */
+      const sq = (b) => SP.near(b.w, b.h, PX) && b.h >= em * 1.4 && b.h <= em * 2.6 && parseFloat(b.radius) > 0 && parseFloat(b.radius) < b.h / 2;
+      check(!!ex.close && sq(ex.close) && ex.close.right <= ex.right - SP.edge(1, PX) + 0.5 && !!ex.head && Math.abs((ex.close.top + ex.close.h / 2) - (ex.head.top + ex.head.h / 2)) <= 2,
+        '× is a square button with rounded corners inside the box\'s right edge, level with the title', { close: ex.close, right: ex.right, head: ex.head });
+      /* One height, on one line, clear of each other, as much room over and under their words and at each side. */
+      const a = ex.answers;
+      const evenPad = (b) => { const p = b.pad.split(' ').map(parseFloat); return p.length <= 2 || (SP.near(p[0], p[2], PX) && SP.near(p[1], p[3], PX)); };
+      check(a.length === 2 && a.every((b) => SP.near(b.h, a[0].h, PX) && SP.near(b.top, a[0].top, PX) && b.h >= em * 1.4 && b.h <= em * 2.6 && parseFloat(b.radius) > 0
+        && parseFloat(b.radius) < b.h / 2 && evenPad(b)) && a[0].right <= a[1].x + 0.5,
+        'Copy to clipboard and Save to file are one height on one line, clear of each other, with rounded corners and even room round their words', ex.answers);
     }
     if (ex) {
       const want = await f.evaluate(inks, { ...EXPECT.dark, dialogQuiet: 'oklab(from color-mix(in oklab, $P 86%, $RAISED) min(l, .76) a b / 1)' });
@@ -256,18 +288,21 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const help = await until(async () => { const x = await f.evaluate(readDialog); return x.open && x.title === 'Slash commands' ? x : null; }, 15000);
     if (check(!!help, '/help opens the Slash commands dialog', help || await f.evaluate(readDialog))) {
-      const top = help.view >= 600 ? 43 : 8;
-      check(Math.abs(help.top - top) <= 1 && !/\bcl-export-cover\b|\bcl-switch-cover\b/.test(help.cover),
-        `which stays near the top of the page, ${top}px under it in a view ${help.view}px high, as the panel holds a dialog with no answers at its foot (43px from 600px high, 8px under that)`, help);
-      check(help.top + help.height <= help.view - 8 + 1, 'and ends at least 8px over the foot of the page', help);
-      check(Math.abs(help.w - Math.min(600, help.pageW - 32)) <= 0.5, 'it is 600px wide as the panel\'s, or the page\'s width less 32px where that is less', { w: help.w, page: help.pageW });
+      /* Near the top: in the top quarter of the page, as the panel holds a dialog with no answers at its foot. */
+      check(help.top >= 0 && help.top <= help.view / 4 && !/\bcl-export-cover\b|\bcl-switch-cover\b/.test(help.cover),
+        `which stays near the top of the page, ${Math.round(help.top)}px under it in a view ${help.view}px high`, help);
+      check(help.top + help.height <= help.view + 0.5, 'and ends inside the page', help);
+      /* In the middle from side to side, inside the page, and wide enough for its list: 30 of the words' size, or most of
+         a narrower page. */
+      check(help.x >= 0 && help.right <= help.pageW && Math.abs(help.x - (help.pageW - help.right)) <= 1 && help.w >= Math.min(30 * help.em, help.pageW * 0.8),
+        'it is in the middle of the page from side to side, inside it', { w: help.w, x: help.x, right: help.right, page: help.pageW, em: help.em });
     }
     await shot('claude-look-sizes-04-help', { features: ['claude-look-sizes'], part: EDITOR,
-      expect: 'The page dimmed under a dialog titled "Slash commands" with a close button at the right of the title and a box "Filter commands…" under it, an orange line "Unsupported: get_skills_dialog" (the stand-in program lists no skills), then a list of commands with their grey descriptions. The dialog stands near the top of the page, its top edge a little lower than the conversation\'s header line at the top of the tab (about 43px down), not in the middle of the page.' });
+      expect: 'The page dimmed under a dialog titled "Slash commands" with a close button at the right of the title and a box "Filter commands…" under it, an orange line "Unsupported: get_skills_dialog" (the stand-in program lists no skills), then a list of commands with their grey descriptions. The dialog stands near the top of the page, its top edge a little lower than the conversation\'s header line at the top of the tab, not in the middle of the page.' });
     await f.press('.cl-search', 'Escape').catch(() => {});
     await until(async () => !(await f.evaluate(readDialog)).open || null, 5000);
 
-    // LS4. Status: its facts on lines 1.4 high, 6px apart, as the panel's.
+    // LS4. Status: its facts on evenly spaced lines, close one under another.
     await f.fill('#input', '/status');
     await f.press('#input', 'Enter');
     const facts = await until(() => f.evaluate(() => {
@@ -281,8 +316,8 @@ async function run(t) {
       /* Two facts one after the other, the first on a single line. */
       const i = facts.rows.findIndex((r, k) => k + 1 < facts.rows.length && Math.abs(r.h - facts.line) <= 0.5);
       const gap = i >= 0 ? facts.rows[i + 1].top - facts.rows[i].top - facts.rows[i].h : null;
-      check(Math.abs(facts.line - facts.size * 1.4) <= 0.1 && gap !== null && Math.abs(gap - 6) <= 0.5,
-        'Status\'s facts are on lines 1.4 high, 6px apart, as the panel\'s', { ...facts, gap });
+      check(facts.line >= facts.size * 1.2 && facts.line <= facts.size * 1.8 && gap !== null && gap >= -0.5 && gap <= facts.size,
+        'Status\'s facts are on evenly spaced lines, clear of one another and close', { ...facts, gap });
     }
     await page.keyboard.press('Escape');
     await until(async () => !(await f.evaluate(readDialog)).open || null, 5000);

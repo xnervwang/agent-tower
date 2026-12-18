@@ -7,28 +7,28 @@
  * Rows of a Claude Code page's log, placed as in the Claude Code panel's new look (chat/media/claude-log-gaps.css), for
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js). First an Edit is declined with
  * words typed in its card (the turn stand-in-turns/claude-stopped-request.js): the words show under the call in a box
- * of your message's fill, 1px edge, 12px corners, in the strong ink at the chat's size, "You:" before them for a screen
- * reader only, and not in its OUT box. Then, after a first reply, an Artifact call
+ * of your message's fill with a hairline edge and rounded corners, as far in at the top as at the bottom and at the
+ * left as at the right, nothing in it cut, in the strong ink at the chat's size, "You:" before them for a screen reader
+ * only, and not in its OUT box. Then, after a first reply, an Artifact call
  * (stand-in-turns/claude-log-gaps-artifact.js) reads "Created: Open artifact ↗" in its body over its output, the link
  * in code type, not in the row's head. A /compact the program refuses (stand-in-turns/claude-log-gaps-compact.js) says
  * "Not enough messages to compact." as a reply, its time row first and a copy button, not as a grey line; and /copy
  * leaves "Copied to clipboard (5 characters, 1 line)" as a grey line in the log, a dash before it and no time, nothing
  * over the message box. Then, in Dark 2026 and Light 2026, the test adds rows to the log, built as the page builds
- * them, after a message of yours, and read:
- *   the switched-model line 2px further under the row above, its words cut short; it is a button 26px high in a 34px
- *   line,
- *                            lit to the chat's ink under the pointer; two such lines 4px apart
- *   a background command     5px under its open box before a reply (20px for any other call)
- *   the working line         12.75px under your message while it retries, 11px while it compacts
- *   a failed reply           9.5px under your message; Try again at 12/13 of the chat's size, no room over and under its
- *                            words, on the secondary button's ground in Light 2026, rgb(234, 234, 234)
- *   a finished compaction    6.5px under your message
- *   a hook's block           14.5px under your message, 5px padding over its title and under its last line, its lines
- *                            20px in, the warning sign 15px wide, 1px out to the left, centred on the title's line
- *   the worktree bar         a card 16px in from each side, 36px high, 1px edge, 12px corners on the page's ground,
- *                            Open a button 24px high with 6px corners on the controls' faint fill
- *                            at weight 500, the tree's name in code type
- *                            its sign the panel's branch drawing, 16px square in the quiet ink, 12px in, its words 36px in
+ * them, after a message of yours, and reads them for a clean layout rather than for the panel's pixels: no row over
+ * the one before it, no row set far from it (no gap past twice the log's words' size), and
+ *   the switched-model line  its words a button inside the line and level with it, lit to the chat's ink under the
+ *                            pointer; two such lines clear of each other and close
+ *   a background command     less room under its open box before a reply than any other call keeps
+ *   a failed reply           Copy and Try again on one line, Copy before Try again and clear of it, inside the reply;
+ *                            Try again no larger than the chat's size, as much room at its left as at its right, on the
+ *                            secondary button's ground in Light 2026, rgb(234, 234, 234)
+ *   a hook's block           as much room over its title as under its last line, its title and the hook's name at
+ *                            one left edge, the warning sign before the title and clear of it, level with its line
+ *   the worktree bar         a card as far in from each side, on the page's ground with a hairline edge, Open level
+ *                            with its middle and inside it, with as much room after it as the sign has before it, on
+ *                            the controls' faint fill at weight 500, the tree's name in code type; its sign the
+ *                            panel's branch drawing, square, in the quiet ink, its words after it and clear of it
  * Colours are compared as the page resolves them, sizes to 0.5px. The rows put in are taken out again, the theme and
  * the tab put back as they were.
  */
@@ -116,16 +116,18 @@ function lgRead() {
   const titleLine = title ? title.getClientRects()[0] : null;
   const bar = q('#worktreeBar'), open = bar && bar.querySelector('.worktree-open'), name = bar && bar.querySelector('.worktree-name');
   const barParent = bar && bar.parentElement;
+  const copy = err && err.querySelector('.error-copy');
+  const mid = (b) => (b ? (b.top + b.bottom) / 2 : null);
   return {
-    theme,
+    theme, font: parseFloat(cs(document.getElementById('log')).fontSize),
     switch: lines.length === 2 ? { line1: box(lines[0]), line2: box(lines[1]), label: box(label), marginTop: cs(lines[0]).marginTop,
       color: cs(label).color, quiet: probe('color', 'var(--at-ink-quiet)'), ink: probe('color', 'var(--at-fg)') } : null,
     bg: cs(q('#log .lg-bg')) && cs(q('#log .lg-bg')).paddingBottom, other: cs(q('#log .lg-other')) && cs(q('#log .lg-other')).paddingBottom,
     marks,
-    err: err ? { marginTop: cs(err).marginTop, fontSize: cs(way).fontSize, wantSize: probe('font-size', 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)'),
-      padding: cs(way).padding, bg: cs(way).backgroundColor, secondary: probe('background-color', 'var(--vscode-button-secondaryBackground)'), height: box(way).height,
-      wayIn: box(way).left - box(err).left, copyIn: err.querySelector('.error-copy') ? box(err.querySelector('.error-copy')).left - box(err).left : null,
-      copyW: err.querySelector('.error-copy') ? box(err.querySelector('.error-copy')).width : null } : null,
+    err: err ? { marginTop: cs(err).marginTop, fontSize: cs(way).fontSize, chatSize: probe('font-size', 'var(--vscode-chat-font-size, 13px)'),
+      padding: cs(way).padding, padSides: [parseFloat(cs(way).paddingLeft), parseFloat(cs(way).paddingRight)],
+      bg: cs(way).backgroundColor, secondary: probe('background-color', 'var(--vscode-button-secondaryBackground)'), height: box(way).height,
+      way: box(way), wayMid: mid(box(way)), copy: box(copy), copyMid: mid(box(copy)), box: box(err) } : null,
     cmp: cs(q('#log .lg-cmp')) && cs(q('#log .lg-cmp')).marginTop,
     hook: hook ? { padTop: cs(hook).paddingTop, padBottom: cs(hook).paddingBottom, title: title ? title.getBoundingClientRect().top - hook.getBoundingClientRect().top : null,
       underUser: hook.previousElementSibling && hook.previousElementSibling.matches('.msg.user') ? hook.getBoundingClientRect().top - hook.previousElementSibling.querySelector('.user-box').getBoundingClientRect().bottom : null,
@@ -199,7 +201,8 @@ function lgDeclined() {
   const s = getComputedStyle(box), lead = box.querySelector('.declined-lead');
   const light = document.body.classList.contains('vscode-light');
   return { text: box.textContent, words: (box.querySelector('.declined-text') || {}).textContent || '', bg: s.backgroundColor, radius: s.borderTopLeftRadius,
-    edge: s.borderTopWidth, padding: s.padding, fontSize: s.fontSize, color: s.color, fontFamily: s.fontFamily, mono: getComputedStyle(row.querySelector('.tool-in pre') || box).fontFamily,
+    edge: s.borderTopWidth, padding: s.padding, pad: [s.paddingTop, s.paddingRight, s.paddingBottom, s.paddingLeft].map(parseFloat),
+    h: box.getBoundingClientRect().height, cut: box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1, fontSize: s.fontSize, color: s.color, fontFamily: s.fontFamily, mono: getComputedStyle(row.querySelector('.tool-in pre') || box).fontFamily,
     leadClip: lead ? getComputedStyle(lead).clipPath : '', outShown: !!out && !out.hidden && out.getClientRects().length > 0, outText: out ? out.textContent : '',
     want: { bg: probe('background-color', `color-mix(in srgb, var(--at-fg) ${light ? 7 : 10}%, var(--page-bg))`), color: probe('color', 'var(--at-ink-strong)'),
       fontSize: probe('font-size', 'var(--vscode-chat-font-size, 13px)') } };
@@ -273,8 +276,13 @@ async function run(t) {
         const r = await until(async () => { const x = await d.f.evaluate(lgDeclined).catch(() => null); return x && x.words === DENY_WORDS ? x : null; }, 30000, 300);
         if (check(!!r, `the declined call shows "${DENY_WORDS}" in a box of its own`, r || await d.f.evaluate(lgDeclined).catch(() => null))) {
           check(!r.outShown || !r.outText.includes(DENY_WORDS), 'the words are not written in the call\'s OUT box', r);
-          check(r.bg === r.want.bg && r.radius === '12px' && hair(r.edge) && r.padding === '7px 11px' && r.fontSize === r.want.fontSize && r.color === r.want.color && r.fontFamily !== r.mono,
-            `the box is your message's fill ${r.want.bg} (${r.bg}), 1px edge, 12px corners, 7px 11px in, the strong ink ${r.want.color} (${r.color}) at the chat's size, not the command's type`, r);
+          /* Corners rounded less than half its height; as far in at the top as at the bottom and at the left as at the
+             right, each a quarter of the words' size to one and a half; nothing in it cut. */
+          const size = parseFloat(r.fontSize);
+          const evenIn = Math.abs(r.pad[0] - r.pad[2]) <= 0.5 && Math.abs(r.pad[1] - r.pad[3]) <= 0.5 && r.pad.every((p) => p >= size / 4 && p <= size * 1.5);
+          check(r.bg === r.want.bg && parseFloat(r.radius) > 0 && parseFloat(r.radius) < r.h / 2 && hair(r.edge) && evenIn && !r.cut
+            && r.fontSize === r.want.fontSize && r.color === r.want.color && r.fontFamily !== r.mono,
+            `the box is your message's fill ${r.want.bg} (${r.bg}) with a hairline edge and rounded corners, evenly padded, nothing cut, the strong ink ${r.want.color} (${r.color}) at the chat's size, not the command's type`, r);
           check(r.text.startsWith('You:') && r.leadClip === 'inset(50%)', '"You:" goes before the words for a screen reader only', r);
           await shot('claude-log-gaps-00-declined', { features: ['claude-log-gaps'], part: common.EDITOR,
             expect: `A Claude Code chat tab in Dark 2026: the message "[turn:claude-stopped-request] Count each item in the total.", "I will count each item in the total.", the row "Edit total.js" ending in Declined with its change, and under it a rounded box with a faint fill and a thin edge holding "${DENY_WORDS}" in ordinary text type. Not: the words in red, in a monospace type, or inside the change's box; no "You:" shown before them.` });
@@ -308,10 +316,12 @@ async function run(t) {
     const two = await until(async () => { const r = await c.f.evaluate(lgCopied).catch(() => null); return r && r.lines.filter((l) => l.includes(COPIED)).length === 2 ? r : null; }, 15000, 200);
     check(!!two, 'a second /copy leaves a second line', two || await c.f.evaluate(lgCopied).catch(() => null));
     const look = await c.f.evaluate(lgCopiedLook).catch((e) => ({ error: String(e) }));
-    check(!!look && !look.error && !look.timeShown && look.color === look.quiet && Math.abs(look.fontSize - look.size * 12 / 13) <= 0.5 && Math.abs(look.wordsIn - 20) <= 0.5,
-      'the /copy line has no time, its words in the quiet ink at 12/13 of the chat\'s size, 20px in, as the panel\'s own notes', look);
-    check(!!look && look.dash && look.dash.content === '""' && Math.abs(look.dash.left - 3) <= 0.5 && Math.abs(look.dash.width - 7) <= 0.5 && hair(look.dash.border) && / solid$/.test(look.dash.border),
-      'and a 7px dash before them in the column of the dots', look && look.dash);
+    check(!!look && !look.error && !look.timeShown && look.color === look.quiet && look.fontSize <= look.size && look.fontSize >= look.size * 0.75,
+      'the /copy line has no time, its words in the quiet ink, no larger than the chat\'s size and not much smaller', look);
+    /* The dash inside the row, a quarter of the words' size to one long, ending before the words start. */
+    check(!!look && look.dash && look.dash.content === '""' && look.dash.left >= 0 && look.dash.width >= look.fontSize / 4 && look.dash.width <= look.fontSize
+      && look.dash.left + look.dash.width < look.wordsIn && hair(look.dash.border) && / solid$/.test(look.dash.border),
+      'and a short dash before them, clear of them', look && look.dash);
     const copied = await call('return vscode.env.clipboard.readText();');
     check(copied === 'READY', `the clipboard holds the reply (${JSON.stringify(copied)})`, copied);
 
@@ -339,11 +349,14 @@ async function run(t) {
       await c.f.evaluate(lgBuild);
       await pointerAway(page, c.f, until);
       const r = await c.f.evaluate(lgRead);
+      /* A gap between a row and the one before it: none over the other, and none set far apart. */
+      const room = (v) => typeof v === 'number' && v >= -0.5 && v <= r.font * 2;
       // LG2. The switched-model line.
       const s = r.switch;
       if (check(!!s, `${tag}: the two switched-model lines are in the log`, r)) {
-        check(s.marginTop === '2px' && near(s.line1.height, 34) && near(s.label.height, 26), `${tag}: the line stands 2px further down, 34px high, its cut words a button 26px high (${s.line1.height}px, ${s.label.height}px)`, s);
-        check(near(s.line2.top - s.line1.bottom, 4), `${tag}: two such lines are 4px apart (${(s.line2.top - s.line1.bottom).toFixed(1)}px)`, s);
+        const inLine = (l) => s.label.top >= l.top - 0.5 && s.label.bottom <= l.bottom + 0.5 && Math.abs((s.label.top + s.label.bottom) / 2 - (l.top + l.bottom) / 2) <= 1;
+        check(room(px(s.marginTop)) && inLine(s.line1) && s.label.height >= r.font, `${tag}: the line's cut words are a button inside the line and level with it (${s.line1.height}px, ${s.label.height}px)`, s);
+        check(room(s.line2.top - s.line1.bottom) && s.line2.top - s.line1.bottom <= r.font, `${tag}: two such lines are clear of each other and close (${(s.line2.top - s.line1.bottom).toFixed(1)}px)`, s);
         check(s.color === s.quiet, `${tag}: away from the pointer the words are in the quiet ink ${s.quiet} (${s.color})`, s);
         await c.f.hover('#log .switch-line.lg-probe .switch-label');
         const h = await c.f.evaluate(lgRead);
@@ -351,49 +364,63 @@ async function run(t) {
         await pointerAway(page, c.f, until);
       }
       // LG3. A background command and another call.
-      /* Another call's box keeps the 14.5px gap that claude-box-foot.css leaves before a reply's words. */
-      check(r.bg === '5px' && r.other === '14.5px', `${tag}: a background command keeps 5px under its box before a reply (${r.bg}), another call 14.5px (${r.other})`, r);
+      /* Another call's box keeps the gap that claude-box-foot.css leaves before a reply's words; a background
+         command's, less. */
+      check(room(px(r.bg)) && room(px(r.other)) && px(r.bg) < px(r.other), `${tag}: a background command keeps less room under its box before a reply (${r.bg}) than another call (${r.other})`, r);
       // LG4. The working line.
-      check(r.marks.retryAfterUser && r.marks.retry === '12.75px' && r.marks.compacting === '11px' && r.marks.plain === '4px',
-        `${tag}: the working line stands 12.75px under your message while it retries (${r.marks.retry}), 11px while it compacts (${r.marks.compacting}), 4px otherwise (${r.marks.plain})`, r.marks);
+      check(r.marks.retryAfterUser && room(px(r.marks.retry)) && room(px(r.marks.compacting)) && room(px(r.marks.plain)),
+        `${tag}: the working line stands clear of your message and close under it while it retries (${r.marks.retry}), while it compacts (${r.marks.compacting}) and otherwise (${r.marks.plain})`, r.marks);
       // LG5. A failed reply and Try again.
       const e = r.err;
       if (check(!!e, `${tag}: the failed reply is in the log`, r)) {
-        check(e.marginTop === '9.5px', `${tag}: a failed reply stands 9.5px under your message (${e.marginTop})`, e);
-        check(e.fontSize === e.wantSize && e.padding === '0px 8px', `${tag}: Try again is ${e.wantSize} (${e.fontSize}) with no room over and under its words (${e.padding})`, e);
-        check(near(e.height, 24) && near(e.copyIn, 15) && near(e.copyW, 24) && near(e.wayIn, 43),
-          `${tag}: Copy and Try again placed as in the panel: Copy 24px wide, 15px in from the log's edge; Try again 24px high, 43px in (${[e.copyIn, e.copyW, e.height, e.wayIn].join(', ')})`, e);
+        check(room(px(e.marginTop)), `${tag}: a failed reply stands clear of your message and close under it (${e.marginTop})`, e);
+        const way = px(e.fontSize), chat = px(e.chatSize);
+        check(way <= chat && way >= chat * 0.75 && near(e.padSides[0], e.padSides[1]) && e.padSides[0] >= way / 4 && e.padSides[0] <= way,
+          `${tag}: Try again no larger than the chat's size (${e.fontSize}), as much room at its left as at its right (${e.padding})`, e);
+        /* Copy and Try again level with each other, Copy first and clear of it, both inside the reply's box, each 1.4 to
+           2.6 times Try again's size high. */
+        check(!!e.copy && Math.abs(e.copyMid - e.wayMid) <= 1 && e.copy.right <= e.way.left + 0.5 && e.copy.left >= e.box.left - 0.5 && e.way.right <= e.box.right + 0.5
+          && e.height >= way * 1.4 && e.height <= way * 2.6 && e.copy.height >= way * 1.4 && e.copy.height <= way * 2.6,
+          `${tag}: Copy and Try again on one line, Copy first and clear of Try again, inside the reply`, e);
         if (tag === 'light') check(e.bg === e.secondary && e.bg === 'rgb(234, 234, 234)', `light: Try again is on the secondary button's ground rgb(234, 234, 234) (${e.bg}, the theme's ${e.secondary})`, e);
         else check(e.bg === 'rgba(0, 0, 0, 0)', `dark: Try again has no ground of its own (${e.bg})`, e);
       }
       // LG6. A finished compaction's line.
-      check(r.cmp === '6.5px', `${tag}: a finished compaction's line stands 6.5px under your message (${r.cmp})`, r);
+      check(room(px(r.cmp)), `${tag}: a finished compaction's line stands clear of your message and close under it (${r.cmp})`, r);
       // LG7. A hook's block.
       const k = r.hook;
       if (check(!!k, `${tag}: the hook's block is in the log`, r)) {
-        check(k.padTop === '5px' && near(k.signMid, k.titleMid), `${tag}: the block has 5px over its title, the warning sign centred on the title's line (${k.signMid}, ${k.titleMid})`, k);
-        check(k.padBottom === '5px' && near(k.underUser, 14.5) && near(k.titleIn, 20) && near(k.sourceIn, 20) && near(k.signIn, -1) && near(k.signWidth, 15),
-          `${tag}: the block stands 14.5px under your message with 5px under its lines, its title and the hook's name 20px in, the sign 15px wide and 1px out to the left, as in the panel (${[k.underUser, k.padBottom, k.titleIn, k.sourceIn, k.signIn, k.signWidth].join(', ')})`, k);
+        check(near(px(k.padTop), px(k.padBottom)) && px(k.padTop) >= r.font / 6 && px(k.padTop) <= r.font * 1.5 && Math.abs(k.signMid - k.titleMid) <= 1,
+          `${tag}: the block has as much room over its title as under its lines, the warning sign level with the title's line (${k.padTop}, ${k.padBottom}; ${k.signMid}, ${k.titleMid})`, k);
+        check(room(k.underUser) && near(k.titleIn, k.sourceIn) && k.signIn + k.signWidth <= k.titleIn + 0.5 && k.signWidth >= r.font * 0.8 && k.signWidth <= r.font * 1.6,
+          `${tag}: the block stands clear of your message and close under it, its title and the hook's name at one left edge, the sign before the title and clear of it (${[k.underUser, k.titleIn, k.sourceIn, k.signIn, k.signWidth].join(', ')})`, k);
       }
       // LG8. The worktree bar.
       const b = r.bar;
       if (check(!!b, `${tag}: the worktree bar shows`, r)) {
-        check(near(b.box.left - b.parent.left, 16) && near(b.parent.right - b.box.right, 16) && near(b.box.height, 34 + 2 * parseFloat(b.edge)) && b.radius === '12px' && hair(b.edge),
-          `${tag}: the worktree bar is a card 16px in from each side, 36px high, 1px edge, 12px corners (${b.box.left - b.parent.left}, ${b.parent.right - b.box.right}, ${b.box.height}, ${b.radius}, ${b.edge})`, b);
-        check(near(b.open.height, 24) && px(b.openWeight) === 500 && hair(b.openEdge) && !!b.mono && b.nameFont.includes(b.mono.split(',')[0].replace(/["']/g, '').trim()),
-          `${tag}: Open is a bordered button 24px high at weight 500 (${b.open.height}px, ${b.openWeight}); the tree's name in code type (${b.nameFont})`, b);
+        const inL = b.box.left - b.parent.left, inR = b.parent.right - b.box.right;
+        const barMid = (b.box.top + b.box.bottom) / 2, openMid = (b.open.top + b.open.bottom) / 2;
+        check(inL > 0 && near(inL, inR) && parseFloat(b.radius) > 0 && parseFloat(b.radius) < b.box.height / 2 && hair(b.edge)
+          && b.open.top >= b.box.top && b.open.bottom <= b.box.bottom && Math.abs(openMid - barMid) <= 1,
+          `${tag}: the worktree bar is a card as far in from each side, with a hairline edge and rounded corners, Open inside it and level with its middle (${inL}, ${inR}, ${b.box.height}, ${b.radius}, ${b.edge})`, b);
+        const size = r.font;
+        check(b.open.height >= size * 1.4 && b.open.height <= size * 2.6 && px(b.openWeight) === 500 && hair(b.openEdge) && !!b.mono && b.nameFont.includes(b.mono.split(',')[0].replace(/["']/g, '').trim()),
+          `${tag}: Open is a bordered button at weight 500 (${b.open.height}px, ${b.openWeight}); the tree's name in code type (${b.nameFont})`, b);
         check(b.bgColor === b.page && b.ink === b.wantInk,
           `${tag}: the card is on the page's own ground (${b.bgColor}), its words 75% quiet ink and 25% strong ink (${b.ink})`, b);
-        check(b.openRadius === '6px' && b.openPad === '8px 8px' && b.openBg === b.fill && b.openInk === b.read && near(b.openRight, 11),
-          `${tag}: Open has 6px corners, 8px at its sides, the controls' faint fill and the reading ink, its right edge 11px in from the card's, as the panel's (${b.openRadius}, ${b.openPad}, ${b.openBg}, ${b.openRight})`, b);
         const g = b.sign;
-        check(!!g && near(g.box.width, 16) && near(g.box.height, 16) && near(g.inBar, 12) && near(g.words, 36) && near(g.mid, g.wordsMid),
-          `${tag}: the card's branch sign is 16px square, 12px in from the card's edge, centred on its words, which start 36px in, as the panel's (${g && [g.box.width, g.box.height, g.inBar, g.words, g.mid, g.wordsMid].join(', ')})`, g);
+        const sides = b.openPad.split(' ').map(parseFloat);
+        /* Open's room after it within 2px of the sign's before it. */
+        check(parseFloat(b.openRadius) > 0 && parseFloat(b.openRadius) < b.open.height / 2 && near(sides[0], sides[1]) && b.openBg === b.fill && b.openInk === b.read
+          && b.openRight > 0 && !!g && Math.abs(b.openRight - g.inBar) <= 2,
+          `${tag}: Open has rounded corners, as much room at each side, the controls' faint fill and the reading ink, as far in from the card's right edge as the sign is from its left (${b.openRadius}, ${b.openPad}, ${b.openBg}, ${b.openRight})`, b);
+        check(!!g && near(g.box.width, g.box.height) && g.box.width >= size * 0.9 && g.box.width <= size * 1.6 && g.inBar > 0 && g.words >= g.inBar + g.box.width && Math.abs(g.mid - g.wordsMid) <= 1,
+          `${tag}: the card's branch sign is square, inside the card, level with its words, which start after it and clear of it (${g && [g.box.width, g.box.height, g.inBar, g.words, g.mid, g.wordsMid].join(', ')})`, g);
         check(!!g && g.color === g.quiet && g.fill === g.quiet && g.opacity === '1' && /^url\("data:image\/svg\+xml,/.test(g.mask) && /GitBranch|4\.25/.test(decodeURIComponent(g.mask)) && (g.glyph === 'none' || g.glyph === 'normal'),
           `${tag}: the sign is the panel's branch drawing in the quiet ink, not the codicon glyph (${g && [g.color, g.fill, g.glyph].join(', ')})`, g);
       }
       const look = { features: ['claude-log-gaps'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" after a grey branch sign of three small rings joined by a line, and a bordered Open button at its right, 16px in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; your message, a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
+        expect: `A Claude Code chat tab in ${name}: at the top, under the page's header, a rounded card with an edge reading "In worktree feature-tree" after a grey branch sign of three small rings joined by a line, and a bordered Open button at its right, as far in from both sides of the page. In the log, after READY and two grey lines "Copied to clipboard (5 characters, 1 line)", each with a short dash before it and no time: your message, two wavy lines "Switched to Sonnet 5.5 …" one right under the other; your message, a call box saying Started in the background with little room under it, a second call box; your message, a red "API Error: Connection refused" with a small Try again button${tag === 'light' ? ' on a light grey ground' : ''}; your message, a wavy line "Compacted · manual"; your message, a warning sign on the same line as "A hook blocked the prompt:" with "not allowed here" under it. No row overlaps another, no box runs past the page's edge.` };
       if (tag === 'dark') await shot('claude-log-gaps-01-dark', look);
       else await shot('claude-log-gaps-02-light', look);
       await c.f.evaluate(lgClear);

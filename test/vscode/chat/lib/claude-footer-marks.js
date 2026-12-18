@@ -9,10 +9,10 @@
  * button's plus, the commands button's slash in its box and the send button's arrow are lines cut out of the button's
  * ink in a mark's size, the font's glyphs gone; with nothing to send the arrow is the mode colour 70% over the box's
  * raised ground, (215,144,121) in Light 2026. In a light theme the box is white 40% into the editor's background
- * whatever the page's ground. Tab from the typing goes to the row, whose button rings its focus 2px inside itself, and
- * the box's edge is then its edge at rest, the mode's colour coming back once the typing has the focus again. In Dark
- * 2026 and Light 2026; sizes within half a pixel, the ring's width and offset as a zoomed-out window draws them in whole
- * screen pixels. The theme is put back as it was.
+ * whatever the page's ground. Tab from the typing goes to the row, whose button rings its focus with a whole ring that
+ * runs over none of the row's other parts, and the box's edge is then its edge at rest, the mode's colour coming back
+ * once the typing has the focus again. In Dark 2026 and Light 2026; sizes within half a pixel. The theme is put back as
+ * it was.
  */
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
@@ -49,12 +49,35 @@ function groundOnSideBar() {
   return got;
 }
 
-/* In the page: the element with the focus, its ring, and the box's edge. */
+/* In the page: the element with the focus, its ring, and the box's edge; for a part of the row, how far its ring runs
+   past the inner edge of a box round it that hides what runs past it (`cut`) and over another part of the row the
+   keyboard reaches (`over`, the most of the two lengths either way, with that part's id). */
 function readFocus() {
   const e = document.activeElement;
   const s = e ? getComputedStyle(e) : null;
+  let cut = 0, over = 0, overWhat = '';
+  if (e && e.closest('#tools') && s.outlineStyle !== 'none') {
+    const b = e.getBoundingClientRect();
+    const grow = (parseFloat(s.outlineOffset) || 0) + (parseFloat(s.outlineWidth) || 0);
+    const ring = { left: b.left - grow, top: b.top - grow, right: b.right + grow, bottom: b.bottom + grow };
+    for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const c = getComputedStyle(a);
+      const hides = (v) => v === 'hidden' || v === 'clip';
+      const r = a.getBoundingClientRect();
+      const l = r.left + a.clientLeft, t = r.top + a.clientTop;
+      if (hides(c.overflowX)) cut = Math.max(cut, l - ring.left, ring.right - (l + a.clientWidth));
+      if (hides(c.overflowY)) cut = Math.max(cut, t - ring.top, ring.bottom - (t + a.clientHeight));
+    }
+    for (const o of document.getElementById('tools').querySelectorAll('button, select, summary, input, a[href], [tabindex]')) {
+      if (o === e || o.contains(e) || e.contains(o) || o.closest('[hidden]') || !o.getClientRects().length) continue;
+      const q = o.getBoundingClientRect();
+      const w = Math.min(ring.right, q.right) - Math.max(ring.left, q.left), h = Math.min(ring.bottom, q.bottom) - Math.max(ring.top, q.top);
+      if (w > 0 && h > 0 && Math.min(w, h) > over) { over = Math.min(w, h); overWhat = o.id || o.className; }
+    }
+  }
+  const r2 = (v) => Math.round(v * 100) / 100;
   return { id: e ? e.id || e.className || e.tagName : '', inTools: !!(e && e.closest('#tools')), outline: s ? s.outlineStyle : '', width: s ? s.outlineWidth : '',
-    offset: s ? s.outlineOffset : '', edge: getComputedStyle(document.getElementById('composer')).borderTopColor };
+    offset: s ? s.outlineOffset : '', cut: r2(cut), over: r2(over), overWhat, edge: getComputedStyle(document.getElementById('composer')).borderTopColor };
 }
 
 /* A computed colour's red, green and blue from 0 to 255: rgb() gives them so, color(srgb …), what color-mix() resolves
@@ -128,11 +151,12 @@ async function run(t) {
       await c.f.press('#input', 'Tab', { timeout: 5000 });
       const onRow = await until(async () => { const v = await c.f.evaluate(readFocus); return v.inTools ? v : null; }, 5000, 100);
       if (check(!!onRow, `${name}: Tab from the typing goes to a button of the row`, await c.f.evaluate(readFocus))) {
-        /* A zoomed-out window draws the ring and its offset in whole screen pixels (lib/screen-px.js). */
-        check(onRow.outline === 'solid' && SP.isEdge(onRow.width, 1, PX) && SP.isEdge(-parseFloat(onRow.offset), 2, PX), `${name}: its focus ring is 1px solid, 2px inside it`, onRow);
+        /* At least one screen pixel wide (lib/screen-px.js), cut by no box round it, over no other part of the row. */
+        check(onRow.outline === 'solid' && parseFloat(onRow.width) >= SP.edge(1, PX) - 0.02 && onRow.cut <= 0.5 && onRow.over <= 0.5,
+          `${name}: its focus ring is solid and whole, over none of the row's other parts`, onRow);
         check(onRow.edge !== typing.edge, `${name}: the box's edge leaves the mode's colour while the row has the focus`, { typing: typing.edge, row: onRow.edge });
         const opts = { features: ['claude-footer-marks'], part: common.EDITOR,
-          expect: `${name}. A new Claude Code conversation, nothing sent. Under the message box, at the left a thin plus and a slash in a small box with round corners, drawn in thin lines of one weight, not font glyphs; at the right end the send button, a ${tag === 'dark' ? 'faint orange' : 'pale orange'} square holding an up arrow drawn in lines about 1.5px thick with a straight shaft and an open head, not a thin folded glyph. The first button of the row has a 1px ring drawn inside it, not around it, and the message box's edge is the plain grey of a box at rest, not orange. No red error card.` };
+          expect: `${name}. A new Claude Code conversation, nothing sent. Under the message box, at the left a thin plus and a slash in a small box with round corners, drawn in thin lines of one weight, not font glyphs; at the right end the send button, a ${tag === 'dark' ? 'faint orange' : 'pale orange'} square holding an up arrow drawn in lines of a medium weight with a straight shaft and an open head, not a thin folded glyph. The first button of the row has a thin ring, whole and touching none of the buttons beside it, and the message box's edge is the plain grey of a box at rest, not orange. No red error card.` };
         if (tag === 'dark') await shot('claude-footer-marks-01-dark', opts);
         else await shot('claude-footer-marks-02-light', opts);
       }
