@@ -262,6 +262,10 @@ async function run(t) {
 
   let side = null;
   let putBack = async () => {};
+  /* The mode new Claude Code conversations start in as the one picked last (api.test.claudeLastMode, where the window
+     has it): the first page below picks Auto, and the one kept before is put back at the end, so that a later step
+     starts where it would have. */
+  const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
   try {
     fs.mkdirSync(dir, { recursive: true });
     for (const n of FILES) fs.writeFileSync(path.join(dir, n), `${n}\n`);
@@ -484,6 +488,11 @@ async function run(t) {
     await engine(engineWas === undefined ? null : engineWas).catch(() => {});
     await k.putBack(was).catch(() => {});
     await putBack();
+    if (typeof lastWas === 'string') {
+      await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
+      const now = await ext('return api.test.claudeLastMode();').catch(() => null);
+      check(now === lastWas, `the mode new conversations start in is put back to the one picked last before the step (${lastWas || 'none'})`, now);
+    }
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch (_) { /* gone */ }
     await sleep(500);
   }
