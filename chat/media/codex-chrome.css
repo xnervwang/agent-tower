@@ -1762,6 +1762,17 @@ body[data-agent="Codex"] #log > .question.cx-rail-by:not(.settled) {
 body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
   width: 100%;
 }
+/* Answered, a choice's row has two columns (chat.css), and words of your own read in the second, where a picked
+   choice's name does, as plain text: left in the third column the box they were written in made one of its own at the
+   row's end, as wide as the box's starting size, and cut the words. */
+body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
+  grid-column: 2;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
 /* With no room for the rail over the bottom bar while a request waits in the message box's place (codex-timeline.js
    keepRailOver), the bar, which stands over the rail, leaves the rail's column as an open request in the log does: what
    it holds ends at the log's column and its ground stops there, so the rail's buttons are whole beside the request and
