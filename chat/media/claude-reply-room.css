@@ -89,8 +89,9 @@ body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room][data-acts-line] {
 }
 /* In a log under 230px (chat.css makes #log the container), too narrow for the line beside the buttons once it has a
    duration of minutes and the context share, the buttons take a row of their own under the line, at its right end and
-   kept whether or not they show, and the line has the row's whole width. The class named twice outweighs the rules
-   above and claude-reply-body.css's under 381px. */
+   kept whether or not they show, the buttons not a pixel into the line's box as claude-reply-tail.css has them on a
+   shared row, and the line has the row's whole width. The class named twice outweighs the rules above,
+   claude-reply-tail.css's and claude-reply-body.css's under 381px. */
 @container (max-width: 229px) {
   body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) {
     --meta-end: 0px;
@@ -100,5 +101,8 @@ body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room][data-acts-line] {
   }
   body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .reply-acts {
     margin-top: 0;
+  }
+  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .reply-acts > .reply-act {
+    margin-block: 0;
   }
 }
