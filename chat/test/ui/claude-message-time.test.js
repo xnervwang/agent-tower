@@ -62,7 +62,8 @@ test('a time for another message, a time that is not a time, and another engine\
 /* A stand-in for the nodes of a row's time line: its text, the node after it, and its classes. */
 function node(cls = '') {
   const n = { textContent: '', cls, next: null, prev: null, isConnected: true };
-  n.classList = { contains: (c) => n.cls.split(' ').includes(c) };
+  n.classList = { contains: (c) => n.cls.split(' ').includes(c),
+    toggle: (c, on) => { n.cls = on ? `${n.cls} ${c}`.trim() : n.cls.split(' ').filter((x) => x !== c).join(' '); return on; } };
   Object.defineProperty(n, 'nextElementSibling', { get: () => n.next });
   n.after = (x) => { x.next = n.next; x.prev = n; n.next = x; };
   n.remove = () => { if (n.prev) n.prev.next = n.next; };
@@ -103,11 +104,11 @@ test('the page measures the delays of the rows drawn before the message moved fr
     return { drawn, retimed, after: [delay(reply), delay(call), delay(later)], call: call.textContent };
   };
   const cc = draw('Claude Code');
-  assert.deepEqual(cc.drawn, ['5s', '6s'], 'drawn from the time the page sent the message');
-  assert.deepEqual([cc.retimed, cc.after, cc.call], [true, ['2s', '3s', ''], '00:00:07→00:00:08'],
-    "measured again from the time the program recorded it, the call's time line as it was written, another turn's rows untouched");
+  assert.deepEqual(cc.drawn, ['5s', ''], 'drawn from the time the page sent the message; the call, its time a span, has none');
+  assert.deepEqual([cc.retimed, cc.after, cc.call], [true, ['2s', '', ''], '00:00:07→00:00:08'],
+    "measured again from the time the program recorded it, the call's time line as it was written with still no delay, another turn's rows untouched");
   const other = draw('OpenCode');
-  assert.deepEqual([other.retimed, other.after], [false, ['5s', '6s', '']], "another agent's page leaves the delays as they were");
+  assert.deepEqual([other.retimed, other.after], [false, ['5s', '', '']], "another agent's page leaves the delays as they were");
   const P = pageTime('Claude Code');
   P.turnSent.set('t1', 1000);
   assert.deepEqual([
