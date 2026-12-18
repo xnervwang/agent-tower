@@ -34,8 +34,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const seq = (evs) => evs.filter((e) => ['userMessage', 'text', 'reasoning', 'toolCall'].includes(e.type))
     .map((e) => (e.type === 'text' ? `T:${e.delta}` : e.type === 'toolCall' ? `C:${e.input.command}` : e.type === 'reasoning' ? `R:${e.delta}` : 'U'));
 
-  /* The turn of the acceptance's picture: four messages, three commands between them, the last two messages with
-     nothing between them but a file change thread/read leaves out too. */
+  /* A turn of four messages with three commands between them, the last two messages with nothing between them but a
+     file change thread/read leaves out too. */
   await section('an older Codex\'s turn', async () => {
     const file = write([[0, 'session_meta', { id: 'th', cwd: '/w' }], ...turnHead('t1', 'Current card grid code store pause handle.'),
       ...think(1000, 'Looking first.'),
