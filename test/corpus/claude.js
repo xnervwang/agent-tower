@@ -93,8 +93,8 @@ function writeClaude({ config, convs, seed }) {
     if (conv.kind === 'background' && conv.parent) {
       const job = jobIdOf(conv, seed, byKey);
       const st = { state: 'done', detail: '', needs: null, tokens: 1000 + (conv.n % 9000), name: conv.prompt.split(' ').slice(0, 5).join(' '), intent: conv.prompt,
-        output: { result: 'Finished.' }, sessionId: id.sessionId, linkScanPath: file, createdAt: Math.round(conv.createdAt), updatedAt: Math.round(conv.updatedAt),
-        firstTerminalAt: Math.round(conv.updatedAt), lastTerminalAt: Math.round(conv.updatedAt) };
+        output: { result: 'Finished.' }, sessionId: id.sessionId, linkScanPath: file, createdAt: iso(conv.createdAt), updatedAt: iso(conv.updatedAt),
+        firstTerminalAt: iso(conv.updatedAt), lastTerminalAt: iso(conv.updatedAt) };
       write(path.join(config, 'jobs', job, 'state.json'), JSON.stringify(st, null, 2) + '\n', conv.updatedAt);
       out.transcripts.get(conv.key).jobId = job;
     }

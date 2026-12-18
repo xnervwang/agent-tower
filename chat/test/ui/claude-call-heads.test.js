@@ -244,7 +244,8 @@ test('the run of a failed command\'s and an MCP call\'s words, and the room its 
 });
 
 test('an MCP call\'s input and result under Request show no IN and no OUT, the input a field to a line, the names in a column', () => {
-  assert.match(HEADS, /\.tool\.mcp-call\.req-open > \.tool-body > :is\(\.tool-in, \.tool-out\) > \.tool-row-label \{\n\s*position: absolute;[\s\S]*?clip-path: inset\(50%\);/);
+  assert.match(HEADS, /:is\(\.tool\.mcp-call\.req-open, \.tool\.call-fields\) > \.tool-body > :is\(\.tool-in, \.tool-out\) > \.tool-row-label \{\n\s*position: absolute;[\s\S]*?clip-path: inset\(50%\);/,
+    'and so does a call whose fields are listed (claude-call-says.js)');
   assert.match(HEADS, /pre\[data-fields\] > \.field \{\n\s*--column: max\(clamp\(0px, \(100vw - 120px - var\(--names\) - 12ch\) \* 999, var\(--names\)\), clamp\(0px, \(100vw - 120px - var\(--all-names\) - 30ch\) \* 999, var\(--all-names\)\)\);\n\s*display: block;\n\s*min-height: 1lh;\n\s*padding-left: var\(--column\);/);
   assert.match(HEADS, /\.field > \.field-name \{\n\s*float: left;\n\s*min-width: var\(--column\);\n\s*margin-left: calc\(-1 \* var\(--column\)\);\n\s*white-space: pre;\n\s*color: var\(--cc-quiet, var\(--at-ink-quiet\)\);/);
   assert.match(HEADS, /\.field > \.field-name > span \{\n\s*font-family: var\(--at-page-font\);/);

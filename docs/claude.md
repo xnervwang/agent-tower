@@ -86,6 +86,10 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
+A `TodoWrite` call is an `Update todos` row that says how many items are done, such as `1 of 2 done`. A `ScheduleWakeup` call is a `Schedule wakeup` row with its reason and when it wakes, such as `10m · until 09:13`. A `CronCreate` call is a `Schedule` row with its prompt and its schedule. If the result doesn't say when, the row opens on the call's fields and its result. A `TaskStop` call is a `Stop task` row with the task and the stopped command's description, and its result listed one field per line; the command it stopped says **Stopped**.
+
+When you type a command such as `/cost` in a message, what it printed appears under it in a box, with its columns lined up. What `/model` set appears as a line across the log, `Switched to` and the model.
+
 ### Replies
 
 A table in a reply sits in a box with rounded corners. If the columns don't all fit, you can scroll sideways inside it.
@@ -127,7 +131,7 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 | **Fork session from here** | Starts a copy of the conversation as it was before this message | Offered |
 | **Rewind code to here** | Puts back the files that Claude Code's checkpoints say changed after this message | Offered |
 | **Fork session and rewind code** | Starts that copy and puts back those files | Offered |
-| **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn to end |
+| **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn, and for the work it left running in the background, to end |
 
 **Rewind code to here** is offered only if Claude Code has a checkpoint for the message and at least one file differs from it.
 
@@ -171,7 +175,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | **Sign in to Claude Code** over the message box | Claude Code found no sign-in: [Sign in](#sign-in) |
 | **Held message from another session** over the message box | A message from another session that Claude Code holds for your review. **Deliver** sends it and **Deny** drops it; the two **Always deliver** answers stop holding such messages, in this session or on this computer |
 | **Session paused**, or an MCP server's form or link | Cards Claude Code asks you to answer in the conversation: switch models or edit your message and try again; fill in what an MCP server asks for, or open its link and continue |
-| `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
+| **Blocked** and `Auto mode: <reason>` on a call's row, and a card with **Continue** and **Stop** | Auto mode refused a call, or asks whether to go on: [Permission modes](#permission-modes) |
 
 ## Permission requests and questions
 
@@ -240,7 +244,7 @@ To choose the permission mode for new Claude Code conversations, set `agentTower
 
 When a new conversation uses auto mode because no other mode was set, you see `Auto mode is now the default` at the top of the message box. The line reads `Auto mode is on` if you choose auto mode or a setting specifies it. Both messages include the mode's description. Click **Learn more** for more detail and a link to Claude Code's documentation on permission modes. If you close the line, it stays closed on this computer.
 
-In auto mode, Claude Code's classifier decides which calls run. If it refuses a call, the call's row says `Auto mode: <reason>`. A card may ask whether to go on. Choose **Continue**, or **Stop** to end the turn.
+In auto mode, Claude Code's classifier decides which calls run. If it refuses a call, the call's row says **Blocked** and `Auto mode: <reason>`. A card may ask whether to go on. Choose **Continue**, or **Stop** to end the turn.
 
 Claude Code may ask **Make auto mode your default permission mode?** above the message box. Choose **Yes** to switch the conversation to auto mode and make it the default in your user settings. The question doesn't appear again after either answer.
 
@@ -310,7 +314,7 @@ Choose **Add server** and enter a command or the server's URL. You can share the
 
 ### MCP calls and the editor's diagnostics
 
-When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. The row opens when the call ends and shows the result. Choose **Request** on the right of the row to see the input Claude Code sent to the tool.
+When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. The row opens when the call ends and shows the result; a result in JSON is listed one field per line. Choose **Request** on the right of the row to see the input Claude Code sent to the tool.
 
 Claude Code can use the editor's `getDiagnostics` tool to read the problems VS Code shows for your files. The model sees the tool as `mcp__claude-vscode__getDiagnostics`, the same name it has in Claude Code's panel. As with other MCP tools, Claude Code asks for permission first in Manual mode: `Allow MCP tool getDiagnostics from claude-vscode?`. The editor's own server, `claude-vscode`, does not appear in the MCP servers dialog.
 
@@ -356,17 +360,19 @@ If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input 
 
 ## Focus view
 
-Focus view keeps your messages and the last reply of each turn visible. It folds each turn's tool calls into one line, but you still see requests that need your input. You get the same Focus view on every agent's chat page.
+Focus view keeps your messages, every reply and the notices sent into the conversation visible. It folds each run of tool calls into one line, so a turn that writes between its calls has a line for each run, and you still see requests that need your input. You get the same Focus view on every agent's chat page.
 
 `agentTower.chat.focusView` is off by default. To toggle Focus view, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
 
-The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click the line to see the turn's rows.
+The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click a line to see that run's rows.
 
 To move a running command to the background, click **Run in background** under the folded line. See [Background work](#background-work).
 
 The right end of the working line shows which call is running and when it started.
 
-![Focus view on a Claude Code conversation, with each turn's calls folded into one line](../images/shots/claude-focus-view.png)
+Focus view also keeps what a command you typed printed, such as the figures of `/cost` and the model `/model` set, the line under a message a hook blocked, and the conversation's latest todo list, after the line of its run. The line counts the calls auto mode blocked and the background commands a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
+
+![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 
 ## Choose how `claude` starts
 
@@ -379,7 +385,9 @@ In `agentTower.chat.claude.channels`, you list one channel for each way you want
 
 New conversations use the first channel in your list. The default has one entry with `name` set to `Claude Code` and no other fields.
 
-If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
+If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. While the conversation still has commands or subagents running in the background, messages it has not started on, or a question waiting for your answer, the switch is refused until those end or you stop them. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
+
+When you change how a channel starts Claude Code (its `program`, `args` or `env`, `claudeCode.environmentVariables`, or the process wrapper), a conversation's running `claude` carries on until it has nothing left to do: its turn, a turn it starts by itself when background work ends, the commands and subagents it runs in the background, messages you sent during the turn, and questions waiting for you all finish first. Then it stops, and your next message starts it as the settings now say. A path that reaches the same program another way, such as `/home/you` and the folder it links to, is not a change. The same wait applies when you trust a conversation's folder and Claude Code restarts to read the folder's settings.
 
 Even after a window reload, reordering your list or adding or removing other channels does not move a conversation off its channel once the conversation has sent its first message or you have picked a channel for it. If you remove the conversation's channel, the conversation continues on the first channel that uses the removed channel's Claude Code configuration folder (`CLAUDE_CONFIG_DIR`) or moves to the first channel in your list if none uses that folder. When the program starts again on your next message, the chat page shows `Couldn’t load this session’s saved history, so it can’t be continued.` if none of the channels in your list has the conversation's history in its configuration folder.
 

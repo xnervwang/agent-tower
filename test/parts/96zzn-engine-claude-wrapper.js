@@ -163,7 +163,7 @@ async function relaunchBackgroundPart({ eq, tmp, wait, root }) {
     chans = [{ name: 'Claude Code', program: process.execPath, args: [fake], env: { CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION: 'true' } }];
     for (const fn of subs) fn();
     await wait(800);
-    eq([c.running(), lines.some((l) => /the program its channel starts changed/.test(l))], [true, false],
+    eq([c.running(), lines.some((l) => /the engine stops it: the program its channel starts changed/.test(l))], [true, false],
       'a channel that now starts the program otherwise does not stop the process while its background command runs');
     await c.stopBackground(bg.id);
     eq(await until(() => !c.running()), true, 'once the background command has ended and no turn follows, the process is let go');

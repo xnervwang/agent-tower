@@ -255,6 +255,10 @@ Earlier Codex Plus releases had their own session list and stored your title col
 
 Later Codex Plus releases passed your title colours to the session list they share with Agent Tower. Those colours come over with the list.
 
+Agent Plus, Claude Code Plus and Codex Plus each kept a list of conversations you recently closed in a workspace. Once per workspace, Agent Tower adds those conversations to [Recently closed](conversations.md#reopen-a-closed-conversation) using the time you closed each one. If you closed a conversation in Agent Tower after that time, it keeps the later closing.
+
+Those lists are in VS Code's workspace state, where VS Code keeps an extension's data for one workspace. In a remote window, VS Code keeps workspace state on your local computer, so Agent Tower on the remote machine cannot find them, and `Recently closed` there starts with only the conversations you close in Agent Tower.
+
 ## Coming from the Claude Code and Codex extensions
 
 If you have the Claude Code or Codex extension installed, Agent Tower runs the `claude` or `codex` program that comes with that extension. Otherwise, it looks for the program elsewhere, starting with `PATH`. Agent Tower reads some of the Claude Code extension's settings but none of the Codex extension's. For differences between Agent Tower chat pages and the extensions' panels, see [Claude Code](claude.md) and [Codex](codex.md).

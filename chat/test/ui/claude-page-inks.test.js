@@ -103,14 +103,12 @@ test("a dark theme's link colours are lifted for the whole page, once", () => {
   }
 });
 
-test("a reply's time line box has the words' line height, the stamp on their baseline with no space added above it and no second space after it", () => {
+test("a call's and a remark's time line box keeps the stamp's own type and line height and the space after it; a reply's is a line under its words", () => {
   const tail = strip(read('claude-reply-tail.css'));
-  const d = decl(tail, 'body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures), body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures');
-  assert.equal(d['line-height'], '1.5');
-  assert.equal(d.margin, 'var(--meta-drop, 0px) 0 0 0');
-  /* The time stamp in it keeps its own font size and line height, and the space after it is 0.7 of its font size
+  assert.ok(!/\.msg\.reply\.tl > \.meta/.test(tail), 'claude-reply-tail.css lays out no reply time line');
+  /* The time stamp keeps its own font size and line height, and the space after it is 0.7 of its font size
      (claude-time-line.css). */
-  const stamp = decl(strip(read('claude-time-line.css')), 'body[data-agent="Claude Code"] :is(.msg.reply, .tool).tl > .meta > .stamp');
+  const stamp = decl(strip(read('claude-time-line.css')), 'body[data-agent="Claude Code"] :is(.reply.remark, .tool.tl).tl > .meta > .stamp');
   assert.equal(stamp.display, 'inline-block');
   assert.equal(stamp['vertical-align'], 'baseline');
   assert.equal(stamp['line-height'], '1.5');
