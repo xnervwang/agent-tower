@@ -264,12 +264,17 @@ function cases({ cwd, now }) {
     [{ items: [search('ask user question input')] }, { items: [call('request_user_input', { questions: [{ id: 'target', header: 'Target', question: 'Which target should the build use?',
       options: [{ label: 'Release (Recommended)', description: 'Optimised, no debug info' }, { label: 'Debug', description: 'With symbols' }] }] }, 'message_user')] }, reply('Built.')],
     'Which target should the build use?', checked(tower('the model\'s question, not blocking as Codex sends it, is a card to answer with its options', ['Which target should the build use?', 'Release (Recommended)', 'Debug', 'Submit answer'], ["Couldn't show this part", 'Something went wrong'])));
-  /* Codex runs a command with PowerShell on Windows, with bash elsewhere: the same sixty lines, one each half second. */
-  const slowTests = process.platform === 'win32' ? '1..60 | ForEach-Object { "slow test $_ passed"; Start-Sleep -Milliseconds 500 }'
+  /* Codex runs a command with PowerShell on Windows, with bash elsewhere: the same sixty lines, one each half second.
+     Elsewhere it runs it in a terminal of its own (unified exec), which the page counts while the turn runs; on Windows
+     it reports the command with no process of its own (source "agent", no processId), so it holds no terminal there. */
+  const WIN = process.platform === 'win32';
+  const slowTests = WIN ? '1..60 | ForEach-Object { "slow test $_ passed"; Start-Sleep -Milliseconds 500 }'
     : 'for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done';
   liveCase('live-command-running', 27, 'Run the slow tests.',
     [{ items: [exec(slowTests, { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
-    { official: 'Running command', tower: 'slow test 6 passed' }, { allow: true, ...afterEnd('The slow tests passed.'), ...checked(tower('a running command shows what it prints as it runs, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
+    { official: 'Running command', tower: 'slow test 6 passed' }, { allow: true, ...afterEnd('The slow tests passed.'),
+      ...checked(WIN ? tower('a running command shows what it prints as it runs', ['slow test 6 passed'])
+        : tower('a running command shows what it prints as it runs, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
     'running in the background', { allow: true, ...afterEnd('running in the background'), ...checked(tower('a command left running as its turn ends says it runs in the background', ['Started in the background', '1 terminal'])) });
