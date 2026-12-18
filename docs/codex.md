@@ -36,7 +36,9 @@ You can add a channel to run another `codex` program or to run the same program 
 
 `agentTower.chat.codex.channels` lists your channels. By default, it has one channel named `Codex`. This is a machine setting. In a Remote-SSH window, set it in the remote machine's settings. For each channel, set `name` and, if you want to start a specific executable, specify it in `program`. If you leave `program` empty, Agent Tower finds one as described in [The Codex program](#the-codex-program). Use `args` for arguments that go before Agent Tower's own arguments and `env` for environment variables to pass to the program.
 
-New conversations use the first channel in the list. If you have more than one channel, the message box shows which channel the conversation uses. You can switch channels under the message box between turns.
+New conversations use the first channel in the list. If you have more than one channel, the message box shows which channel the conversation uses. You can switch channels under the message box between turns, once the commands it left running in background terminals, its subagents and any approval waiting for you have ended.
+
+When you change how a channel starts Codex (its `program`, `args` or `env`), each conversation on it moves to a Codex started with the new settings only when it has nothing left running there: a turn, a command in a background terminal, a subagent, or an approval waiting for you. Until then it stays where it is, so that work is not cut off.
 
 To sign a channel in to its own account, run **Sign In to Claude Code or Codex** and pick that channel ([Sign in](#sign-in)). Once you have several channels, you can check the `Channel` row in the Codex block of Account & usage in the Conversations sidebar ([Usage & billing](#usage--billing)) or pick which channel's settings you see in the [Codex Settings](#codex-settings) tab, and **Log Out of Codex** first asks which channel you want to log out of; its confirmation ends with `on the channel <name>` ([Check the account and log out](#check-the-account-and-log-out)).
 
