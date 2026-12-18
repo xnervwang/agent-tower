@@ -15,6 +15,9 @@
  *                         that nothing past the page's frame gives the page room to scroll, by hand or by a script
  *   the turn's end        the last rows of a log scrolled to its end stay where they were as the working line goes, or
  *                         fail by how far they moved; a log that could not scroll or was not at its end is not judged
+ *   the log at its end    a turn whose log has room left under its last row is told from one whose log is at its end
+ *                         as the message is sent; read in the first, a card that grows before the turn's end and the
+ *                         end itself move the last row both ways, in the second only the end moves it
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -103,7 +106,7 @@ test('a turn whose log\'s last row moves against the bar under it and comes back
   const said = [];
   PS.lastRowStill((ok, what) => { said.push([ok, what]); return ok; }, 'page', watched(once, phases));
   assert.deepEqual(said.map(([ok]) => ok), [true], 'the row moves once as the message comes and once as the turn ends');
-  /* The message drawn at rest for a frame, its row's room under it, before the working line comes under it. */
+  /* The message drawn at rest for a frame, with its row's room below it, before the working line appears there. */
   const late = [...Array(11).fill(0.4), 8.4, ...Array(128).fill(0.4)];
   const again = [];
   PS.lastRowStill((ok, what) => { again.push([ok, what]); return ok; }, 'page', watched(late, phases));
@@ -129,16 +132,61 @@ test("as a turn ends with its log scrolled to its end, its last rows stay where 
   const moved = PS.turnEnd(ending(() => 12));
   assert.deepEqual([moved.pinned, moved.most], [true, 12]);
   assert.deepEqual(moved.rows.find((r) => r.key === 'r2'), { key: 'r2', top: 500, moved: 12, read: 40 });
-  /* Only the readings of a while after the line went count. */
+  /* A row that moves later than AFTER_END_MS after the line went is not counted. */
   const late = PS.turnEnd(ending((i) => (i * 16 > 19 * 16 + PS.AFTER_END_MS + 16 ? 30 : 0)));
   assert.equal(late.most, 0);
   /* A log that does not reach its end, or could not scroll, is not where the rows move. */
   assert.equal(PS.turnEnd(ending(() => 12, 100)).pinned, false);
   const short = readings(40, (i) => ({ phase: i < 20 ? 'ending' : 'after', stat: i < 20, lsc: 0, lsh: 500, lch: 600, tail: [['r1', 200]] }));
   assert.equal(PS.turnEnd(short).pinned, false);
-  /* Without the line shown, or never gone, the end was not read. */
+  /* If the line never showed, or never went, the turn's end was not read. */
   assert.equal(PS.turnEnd(readings(10, () => ({ phase: 'after', stat: false, tail: [] }))).seen, false);
   assert.equal(PS.turnEnd(readings(10, () => ({ phase: 'ending', stat: true, tail: [] }))).seen, false);
+});
+
+/* A turn on a Codex page in a zoomed-out window: the working line under the turn's rows from the message on; 600ms
+   before the turn's end a command's card over it takes its output in and grows 6.71px; at the end the turn's figures
+   come in the working line's place, whose row ends 8px higher in the same room. In a log with 7.52px left under its
+   last row the card's growth moves that row down and the end moves it up; in a log at its end the log follows its end
+   and only the end moves it. */
+const codexTurn = (full) => {
+  const phases = [...Array(10).fill('sending'), ...Array(60).fill('status'), ...Array(40).fill('ending'), ...Array(20).fill('after')];
+  const gap = (i) => (full ? (i < 110 ? 0.81 : 8.84) : (i < 70 ? 7.52 : i < 110 ? 0.81 : 8.84));
+  const got = readings(phases.length, (i) => ({ phase: phases[i], lsh: full ? 1100 : 800, lch: 800, lsc: full ? 300 : 0 }));
+  return { phases, gaps: phases.map((_, i) => gap(i)), got };
+};
+
+test('in a zoomed-out window the last row of a log at its end may stand a screen pixel off its place; two screen pixels is a jump', () => {
+  const phases = [...Array(10).fill('sending'), ...Array(60).fill('streaming'), ...Array(20).fill('after')];
+  /* A window at 0.694 screen pixels per page pixel, as on a macOS runner: the log's scroll offset is a whole number of
+     screen pixels, and the row stands 0.2px, then 1.51px, then 0.2px over the bar as the reply's rows come in. */
+  const wobble = phases.map((_, i) => (i >= 30 && i < 45 ? 1.51 : 0.2));
+  const said = [];
+  PS.lastRowStill((ok, what) => { said.push([ok, what]); return ok; }, 'page', { ...watched(wobble, phases), px: 1.44 });
+  assert.deepEqual(said.map(([ok]) => ok), [true]);
+  const two = phases.map((_, i) => (i >= 30 && i < 45 ? 3.08 : 0.2));
+  const again = [];
+  PS.lastRowStill((ok, what) => { again.push([ok, what]); return ok; }, 'page', { ...watched(two, phases), px: 1.44 });
+  assert.deepEqual(again.map(([ok]) => ok), [false]);
+  const flat = [];
+  PS.lastRowStill((ok, what) => { flat.push([ok, what]); return ok; }, 'page', watched(wobble, phases));
+  assert.deepEqual(flat.map(([ok]) => ok), [false], 'where a screen pixel is a page pixel, 1.31px is a move');
+});
+
+test('a log with room left under its last row is not where that row is held: the turn is checked to start with its log at its end', () => {
+  const room = codexTurn(false);
+  assert.deepEqual(PS.sentAtEnd(room.got), { read: true, at: 0, lsc: 0, lsh: 800, lch: 800, atEnd: false });
+  const said = [];
+  PS.lastRowStill((ok, what) => { said.push([ok, what]); return ok; }, 'page', watched(room.gaps, room.phases));
+  assert.deepEqual(said.map(([ok]) => ok), [false], 'read in a log that is not at its end, the card\'s growth and the end move the row both ways');
+  const full = codexTurn(true);
+  assert.equal(PS.sentAtEnd(full.got).atEnd, true);
+  const again = [];
+  PS.lastRowStill((ok, what) => { again.push([ok, what]); return ok; }, 'page', watched(full.gaps, full.phases));
+  assert.deepEqual(again.map(([ok]) => ok), [true], 'in a log at its end only the turn\'s end moves the row, one way');
+  assert.equal(PS.atEnd({ lsh: 1100, lch: 800, lsc: 290 }), false, 'a log 10px from its end');
+  assert.equal(PS.atEnd({ lsh: 801, lch: 800, lsc: 1 }), false, 'a log that cannot scroll by more than a pixel');
+  assert.deepEqual(PS.sentAtEnd(readings(5, () => ({ phase: 'running', lsh: 1100, lch: 800, lsc: 300 }))), { read: false, atEnd: false }, 'no reading as the message was sent');
 });
 
 test('the page hides the root\'s overflow and clips the body\'s, so nothing past its frame lets it scroll', () => {

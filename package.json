@@ -2500,6 +2500,15 @@
         "when": "isWorkspaceTrusted && !agentTower.chat.otherChatLast && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && !activeEditorGroupEmpty"
       },
       {
+        "command": "agentTower.chat.blurInput",
+        "args": { "otherChat": true },
+        "key": "cmd+escape",
+        "mac": "cmd+escape",
+        "linux": "ctrl+escape",
+        "win": "alt+y",
+        "when": "isWorkspaceTrusted && claude-vscode.sideBarActive && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && (!activeEditorGroupEmpty || !editorAreaFocus)"
+      },
+      {
         "command": "agentTower.chat.insertAtMention",
         "key": "alt+k",
         "mac": "alt+k",

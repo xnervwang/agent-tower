@@ -107,7 +107,7 @@ test("the painter draws a span a line, the text unchanged, and once for the same
 
 test("chat.js draws only a failed command's unfolded output a line at a time, on every page", () => {
   const js = read('chat.js');
-  assert.match(js, /if \(!OL && !FO && shell && it\.state === 'error' && !fold && !\(CL && CL\.blockOf\(it\)\) && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/,
+  assert.match(js, /if \(!OL && !FO && shell && it\.state === 'error' && !ended && !fold && !\(CL && CL\.blockOf\(it\)\) && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/,
     'on every page, where ClaudeFailedOut (claude-failed-out.test.js) does not draw it');
 });
 

@@ -15,7 +15,9 @@
  *   "fail"      fails with a context window error
  *   "edit <f>"  asks to change line 2 of file <f> and reports the change as applied or declined
  *   otherwise   reasons, replies with text, runs a command, changes a file, updates the plan and reports usage
- * FAKE_CODEX_RESUME_POLICY is the JSON of the { approvalPolicy, sandbox } thread/resume reports, and with
+ * thread/start and thread/resume report Codex's Read only settings, or with FAKE_CODEX_MODE those of the mode it names:
+ * auto (Codex's default, approvals on request in the workspace sandbox) or granular. FAKE_CODEX_RESUME_POLICY is the
+ * JSON of the { approvalPolicy, sandbox } thread/resume reports in their place, and with
  * FAKE_CODEX_RESUME_USAGE set the thread's token usage follows the answer at once, as Codex sends it.
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
  * without it), FAKE_CODEX_PREVIEW the preview of the threads it gives (Fix the parser without it), and
@@ -29,14 +31,23 @@
  * earlier app-server and sent no message.
  * FAKE_CODEX_EXTRA names modules, separated by the path delimiter, that answer more methods before these do (one for
  * each part of the engine that needs them, under test/fake-codex/): each exports handle(method, params, fake) and
- * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask }.
+ * returns true when it answered. `fake` is { reply, fail, send, threads, thread, uuid, ask, asking }, asking(cwd) the
+ * settings thread/start reports for a thread in folder `cwd`.
  */
 const fs = require('fs');
 const path = require('path');
 
 const logFile = process.env.FAKE_CODEX_LOG || '';
-/* The approval policy and sandbox thread/start reports, and thread/resume unless FAKE_CODEX_RESUME_POLICY gives others. */
-const ASKING = Object.freeze({ approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+/* The approval policy and sandbox thread/start reports for a thread in folder `cwd`, and thread/resume unless
+   FAKE_CODEX_RESUME_POLICY gives others: Read only's, or those of the mode FAKE_CODEX_MODE names. */
+const GRANULAR = Object.freeze({ granular: { sandbox_approval: false, rules: false, skill_approval: false, request_permissions: true, mcp_elicitations: true } });
+const workspace = (cwd) => ({ type: 'workspaceWrite', writableRoots: [cwd], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false });
+function asking(cwd = '/w') {
+  const mode = process.env.FAKE_CODEX_MODE || '';
+  if (mode === 'auto') return { approvalPolicy: 'on-request', approvalsReviewer: 'user', sandbox: workspace(cwd) };
+  if (mode === 'granular') return { approvalPolicy: GRANULAR, approvalsReviewer: 'user', sandbox: workspace(cwd) };
+  return { approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } };
+}
 const held = process.env.FAKE_CODEX_HELD || '';
 const releasing = process.env.FAKE_CODEX_RELEASING || '';
 let released = false;
@@ -116,7 +127,7 @@ function handle(msg) {
   const reply = (result) => send({ id, result });
   const fail = (message) => send({ id, error: { code: -32600, message } });
   note(method, params);
-  for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask })) return undefined;
+  for (const x of extras) if (x.handle(method, params, { reply, fail, send, threads, thread, uuid, ask, asking })) return undefined;
   switch (method) {
     case 'initialize': return reply({ userAgent: 'fake/0.0.1', codexHome: process.env.CODEX_HOME || '/nowhere', platformFamily: 'unix', platformOs: 'linux' });
     case 'model/list': return reply({ data: [
@@ -126,7 +137,7 @@ function handle(msg) {
       { id: 'gpt-mini', model: 'gpt-mini', displayName: 'GPT Mini', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
         supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }] },
     ], nextCursor: null });
-    case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING }); }
+    case 'thread/start': { const t = thread(uuid(), params.cwd || '/w'); threads.set(t.id, t); return reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...asking(t.cwd) }); }
     case 'thread/resume': {
       if (params.threadId === held) return fail(`failed to acquire thread writer lock: thread ${held} already has an active writer`);
       if (params.threadId === releasing && !released) {
@@ -138,7 +149,7 @@ function handle(msg) {
         items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
       threads.set(t.id, t);
       reply({ thread: params.excludeTurns ? { ...t, turns: [] } : t, model: process.env.FAKE_CODEX_THREAD_MODEL || 'gpt-test', modelProvider: 'test', reasoningEffort: 'high',
-        ...(process.env.FAKE_CODEX_RESUME_POLICY ? JSON.parse(process.env.FAKE_CODEX_RESUME_POLICY) : ASKING) });
+        ...(process.env.FAKE_CODEX_RESUME_POLICY ? JSON.parse(process.env.FAKE_CODEX_RESUME_POLICY) : asking(t.cwd)) });
       /* As Codex does, the thread's token usage right after the answer. */
       if (process.env.FAKE_CODEX_RESUME_USAGE) {
         send({ method: 'thread/tokenUsage/updated', params: { threadId: t.id, turnId: 't0', tokenUsage: {

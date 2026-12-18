@@ -95,8 +95,9 @@ function readCards() {
 }
 
 /* t: { page, call, check, until, sleep, frameWith, root }; `channel` names the channel, `profile` the stand-in's
-   profile (none when ''). Resolves to { id, f, log, close } or null when the conversation did not open. */
-async function open(t, { channel, profile = '' }) {
+   profile (none when ''), `env` more of the stand-in's environment. Resolves to { id, f, log, close } or null when the
+   conversation did not open. */
+async function open(t, { channel, profile = '', env = {} }) {
   const { page, call, check, until, frameWith, root } = t;
   const { setting } = helpers(call);
   const was = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;');
@@ -112,7 +113,7 @@ async function open(t, { channel, profile = '' }) {
     await setting('agentTower.chat.claude.channels', was === undefined ? null : was).catch(() => {});
   };
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
-  await setting('agentTower.chat.claude.channels', [{ name: channel, program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: log, ...(profile ? { CLAUDE_STAND_IN_PROFILE: profile } : {}) } }]);
+  await setting('agentTower.chat.claude.channels', [{ name: channel, program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_LOG: log, ...(profile ? { CLAUDE_STAND_IN_PROFILE: profile } : {}), ...env } }]);
   const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
     return { trusted: t.trusted };`, t.folder);

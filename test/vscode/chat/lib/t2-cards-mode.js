@@ -19,14 +19,19 @@
  * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so this step puts the pages' storage of
  * it and the extension's file back as it found them, for the later steps that look at the line.
  *
- * Then, with no mode used last (the window tests' handle api.test.claudeLastMode, put back at the end), on a program
- * whose Default model's row leaves supportsAutoMode out while another model runs auto mode
- * (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new conversation starts in
- * Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto greyed with "Not available
- * for the selected model" in place of its line, a click on which picks nothing; Shift+Tab in the message box goes
- * round the three, passing over Auto; and the next conversation, once the program has listed its models, starts in
- * Manual too. On the stand-in's own list, where no model says it runs auto mode, the menu has no Auto at all.
+ * Then the step clears the mode used last (the window tests' handle api.test.claudeLastMode; the mode is put back at
+ * the end) and runs a program whose Default model's row in its model list leaves supportsAutoMode out while another
+ * model runs auto mode (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new
+ * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto
+ * greyed with "Not available for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab
+ * in the message box goes round the three, passing over Auto, each press sent while the program has yet to answer the
+ * ones before it (the stand-in keeps its answers to set_permission_mode until the presses are done,
+ * CLAUDE_STAND_IN_HOLD), and the page stays on Manual, where the presses came round to, as the answers come; and the
+ * next conversation, once the program has listed its models, starts in Manual too. On the stand-in's built-in model
+ * list (no profile), where no model says it runs auto mode, the menu has no Auto at all.
  */
+const fs = require('fs');
+const path = require('path');
 const C = require('./t2-cards');
 const LC = require('./claude-mode-line-closed');
 const { CHAT } = require('./window');
@@ -143,15 +148,31 @@ async function run(t) {
 const MODEL_OFF = 'Not available for the selected model';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program that names no model's
-   support for it (the header). */
+/* Starts noting each value the page gives its mode select's data-current, the mode the page holds as in use: the
+   value before each change, and readModes() adds the one it holds now. */
+function watchModes() {
+  const sel = document.getElementById('mode');
+  if (window.__t2ModeWatch) window.__t2ModeWatch.disconnect();
+  window.__t2Modes = [];
+  if (!sel) return false;
+  window.__t2ModeWatch = new MutationObserver((records) => { for (const r of records) window.__t2Modes.push(r.oldValue || ''); });
+  window.__t2ModeWatch.observe(sel, { attributes: true, attributeFilter: ['data-current'], attributeOldValue: true });
+  return true;
+}
+function readModes() {
+  const sel = document.getElementById('mode');
+  return [...(window.__t2Modes || []), sel ? sel.dataset.current || '' : ''];
+}
+
+/* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program none of whose models says it
+   runs auto mode (see the file's header comment). */
 async function modelOff(t) {
   const { call, check, shot, until, sleep } = t;
   const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
   const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
   if (!check(lastWas !== null, 'the window tests\' handle for the mode used last is there', lastWas)) return;
   const noLast = () => ext('return api.test.claudeLastMode(arg);', '').catch(() => false);
-  /* The page once the program has said its mode (the page's value is '' till then). */
+  /* The page once the program has said its mode (the page's mode value is '' till then). */
   const said = (f) => until(async () => { const m = await f.evaluate(readMode); return m.mode ? m : null; }, 30000, 300);
   const openMenu = async (f) => {
     await C.tap(f, '.mode-pick:has(#mode)');
@@ -163,14 +184,17 @@ async function modelOff(t) {
   };
   let conv = null;
   try {
-    // TM6. A first conversation on a model that does not run auto mode, though another model does.
+    // TM6. A first conversation on a model that does not run auto mode, though another model does. Its stand-in
+    // answers set_permission_mode while the file `answers` is there (TM7 takes it away and puts it back).
     await noLast();
-    conv = await C.open(t, { channel: 'Stand-in auto model', profile: 't2-cards-auto-model' });
+    const answers = path.join(t.root, 't2-cards-mode-answers');
+    fs.writeFileSync(answers, 'go');
+    conv = await C.open(t, { channel: 'Stand-in auto model', profile: 't2-cards-auto-model', env: { CLAUDE_STAND_IN_HOLD: `set_permission_mode=${answers}` } });
     if (!conv) return;
     let { f } = conv;
     const first = await said(f);
     check(!!first && first.mode === 'default' && !first.line,
-      'a new conversation on a model whose row leaves supportsAutoMode out starts in Manual, with no auto mode line, though another model runs auto mode', first || await f.evaluate(readMode));
+      'a new conversation on a model whose row omits supportsAutoMode starts in Manual, with no auto mode line, even though another model runs auto mode', first || await f.evaluate(readMode));
     const menu = await openMenu(f);
     const picks = menu ? menu.menu.filter((r) => !r.off).map((r) => r.mode) : [];
     const off = menu ? menu.menu.filter((r) => r.off).map((r) => [r.mode, r.name, r.desc]) : [];
@@ -184,7 +208,10 @@ async function modelOff(t) {
     check(still.mode === 'default' && !!still.menu, 'a click on the greyed Auto picks nothing: the menu stays open and the conversation stays in Manual', still);
     await closeMenu(f);
 
-    // TM7. Shift+Tab in the message box goes round the modes the menu offers, passing over Auto.
+    // TM7. Shift+Tab in the message box goes round the modes the menu offers, skipping Auto, with the program
+    // answering none of the presses until the last: each is sent, and as the answers come the page stays on Manual,
+    // which is also kept as the mode used last.
+    fs.unlinkSync(answers);
     const seen = [];
     for (let i = 0; i < 3; i++) {
       const before = (await f.evaluate(readMode)).mode;
@@ -192,21 +219,28 @@ async function modelOff(t) {
       const m = await until(async () => { const x = await f.evaluate(readMode); return x.mode && x.mode !== before ? x : null; }, 5000, 200);
       seen.push(m ? m.mode : '');
     }
-    check(same(seen, ['acceptEdits', 'plan', 'default']), 'Shift+Tab in the message box goes from Manual to Accept edits, Plan and back to Manual, passing over Auto', seen);
+    check(same(seen, ['acceptEdits', 'plan', 'default']), 'Shift+Tab in the message box goes from Manual to Accept edits, then Plan, then back to Manual, skipping Auto', seen);
+    const watching = await f.evaluate(watchModes);
+    fs.writeFileSync(answers, 'go');
+    const kept = await until(async () => ((await ext('return api.test.claudeLastMode();').catch(() => '')) === 'default' ? true : null), 15000, 200);
+    const shown = await until(async () => { const v = await f.evaluate(readModes); return v.length > 1 && v[v.length - 1] === 'default' ? v : null; }, 5000, 200) || await f.evaluate(readModes);
+    check(watching && !!kept && shown.length > 1 && shown.every((v) => v === 'default') && (await f.evaluate(readMode)).mode === 'default',
+      'with the program answering the three presses only after the last, the page names Manual as each answer comes, never Accept edits or Plan again, and Manual is kept as the mode used last',
+      { kept: !!kept, shown, last: await ext('return api.test.claudeLastMode();').catch(() => null) });
     await conv.close();
     conv = null;
 
-    // TM8. The next conversation, once the program has listed its models: not started in auto mode either.
+    // TM8. The next conversation, after the program has listed its models, does not start in auto mode either.
     await noLast();
     conv = await C.open(t, { channel: 'Stand-in auto model', profile: 't2-cards-auto-model' });
     if (!conv) return;
     ({ f } = conv);
     const next = await said(f);
-    check(!!next && next.mode === 'default' && !next.line, 'the next conversation on that model, the program having listed its models, starts in Manual too', next || await f.evaluate(readMode));
+    check(!!next && next.mode === 'default' && !next.line, 'the next conversation on that model starts in Manual too', next || await f.evaluate(readMode));
     await conv.close();
     conv = null;
 
-    // TM9. A program that names no model's support for auto mode: no Auto in the menu at all.
+    // TM9. A program none of whose models says it runs auto mode has no Auto in the menu at all.
     await noLast();
     conv = await C.open(t, { channel: 'Stand-in no auto', profile: '' });
     if (!conv) return;
@@ -214,7 +248,7 @@ async function modelOff(t) {
     const plain = await said(f);
     const rows = plain ? await openMenu(f) : null;
     check(!!plain && plain.mode === 'default' && !!rows && same(rows.menu.map((r) => [r.mode, r.off]), [['default', false], ['acceptEdits', false], ['plan', false]]),
-      'where no model the program lists says it runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
+      'where no model in the program\'s list runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
     if (rows) await closeMenu(f);
   } finally {
     if (conv) await conv.close().catch(() => {});

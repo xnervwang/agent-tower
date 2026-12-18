@@ -134,9 +134,9 @@ On the last queued message, select **Send now** to stop the agent's current work
 
 In Claude Code and OpenCode, select **+** under the message box, then **Attach file** to open a file dialog. To reference a project file, select **Mention file**, which starts an `@` in the box.
 
-With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
+With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. Claude Code and OpenCode also accept text files and PDFs. Codex accepts files of any type, as its **+** does (see [Codex conversations](codex.md#what-is-different-from-the-codex-extension)). You can attach up to 8 of these files per message, up to 32 MB each and 64 MB total.
 
-The page recognizes text files the same way Claude Code's panel does: by a text file type, an extension used for code, configuration, logs or diffs, a name such as `README` or `LICENSE`, or content that starts as text. Each attached PDF or text file appears as a chip with its name in the message box. Once you send the message, each file appears on it as a card. The card is still there when you reopen the conversation.
+The page recognizes text files the same way Claude Code's panel does: by a text file type, an extension used for code, configuration, logs or diffs, a name such as `README` or `LICENSE`, or content that starts as text. Each attached PDF or text file appears as a chip with its name in the message box. In Codex, each file appears as a square, as a file you add with **+** does. Once you send the message, each file appears on it as a card. The card is still there when you reopen the conversation.
 
 To open a sent image over the page, click its card on your message or focus the card and press Enter. In Claude Code and OpenCode, click the card of an editor selection you sent to open the file at the selection's first line. To see what the agent received, click the card's eye button, **Show the text that was sent**. The text opens in an editor named `Attachment`.
 
@@ -153,6 +153,8 @@ A chat tab shows the conversation title in bold on the left of its header and **
 In Codex, the header also has **Chat actions** and **Settings** before **Bookmarks**. See [Codex](codex.md).
 
 Under the message box, **+**, **/**, the context ring and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. In Codex, the approval mode takes the place of the permission mode.
+
+When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. Buttons that fit on neither line go into the **More actions** (**…**) menu, which lists them by name; in a narrow sidebar it also lists the history and changes buttons.
 
 A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. A folder with no conversations shows a suggestion for what to ask instead.
 
@@ -171,6 +173,8 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
 The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
+
+On a Claude Code or OpenCode page 400 pixels wide or narrower, the conversation uses the full width, as in Claude Code's panel, so the rail covers the right edge of the text. It appears only while you scroll with the mouse wheel or the keyboard, while the pointer is over the scrollbar or the rail, and while one of its buttons has focus.
 
 `/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them. The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it. `/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
 
@@ -196,13 +200,13 @@ A long command output shows some of its lines and a count of the others, such as
 
 If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. The tab is named as in Claude Code's panel, after the tool and the part: `Bash output`, `Bash input`, `Web fetch output`, `Agent prompt` for a subagent's prompt, or `Command` for a folded command.
 
-On a Codex or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command's output in Codex does nothing, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
+On a Codex or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command or its output in Codex opens no editor tab, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
 
 In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 
 #### When something goes wrong
 
-If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. Click a web address in the error text to open it.
+If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. In Claude Code and OpenCode, the bookmark button next to the copy button adds the error to **Bookmarks**, as it does for a reply. Click a web address in the error text to open it.
 
 If the page can't show part of a turn, that part displays `Something went wrong` and `Couldn't show this part.` with the error. The rest of the turn appears as usual. If a conversation opens but its earlier messages can't be read, the top of the page shows `Couldn't load this session's earlier messages.` and a **Retry** button.
 
@@ -383,7 +387,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | **Show MCP Servers** | Shows the MCP servers of the conversation in front and their state: Codex's or Claude Code's, otherwise the output of `opencode mcp list` |
 | **Show Logs** | Opens the **Agent Tower Chat** output channel with what the conversation host and the agents' programs logged, their error output included |
 | **Toggle Focus View** | Turns Focus view on or off in the conversation in front; other conversations keep theirs |
-| **Focus the Message Box** (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), **Back to the Editor** | Move between the editor and the message box of the chat tab you used last. From an editor, the lines you selected go along as an `@` reference; with no chat tab open, a conversation starts. When a tab of Claude Code's own panel was in front more recently than any chat tab, the key is left to Claude Code's panel |
+| **Focus the Message Box** (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), **Back to the Editor** | Move between the editor and the message box of the chat tab you used last, or of a Claude Code conversation in the Agent Tower Chat view once you click into it. From an editor, the lines you selected go along as an `@` reference; with no chat tab open, a conversation starts. When you used Claude Code's own panel more recently, in a tab, the side bar or the bottom panel, the key is left to Claude Code's panel, so it goes back there |
 | **Go to Next Prompt**, **Go to Previous Prompt** (Ctrl+Alt+Down and Ctrl+Alt+Up, Cmd+Alt on macOS, in a chat tab or the Agent Tower Chat view) | Go to your next or previous message. After your last message, **Go to Next Prompt** scrolls to the end |
 | **Focus Last Message** | Puts the keyboard focus on the last message of the chat tab in front, for a screen reader to read |
 | **Insert @-Mention Reference** (Alt+K), **Add to Conversation** | Insert a reference to the file in the editor, with the lines you selected, in the message box of the chat tab you used last. **Add to Conversation** is also in the right-click menus of the Explorer and the Source Control view, for the files you right-click |

@@ -65,6 +65,7 @@ const { createSessionManager, historyFrom } = require('./src/host/session-manage
 const { newFolder } = require('./src/host/new-folder');
 const { createUnsent } = require('./src/host/unsent');
 const { placeChat, lockChatGroup: lockGroupOf, primaryColumn } = require('./src/host/chat-group');
+const { createPageKeys } = require('./src/host/page-keys');
 const { createBackend } = require('./src/host/backend');
 const background = require('./src/host/background');
 const { createChannels } = require('../src/engines/channels');
@@ -151,7 +152,7 @@ const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
-const { createCodexComposer } = require('./src/host/codex-composer');
+const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
 const { createCodexCmds, droppedNote } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -662,13 +663,13 @@ function start(context, log, gate, channel, core) {
       if (keptModel) await Promise.resolve().then(() => conv.setModel(keptModel)).catch((e) => log(`starting ${id} on the OpenCode model picked last failed: ${(e && e.message) || e}`));
       if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
-         in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
-         choose, is not kept. */
+         in Claude Code (src/host/claude-settings.js noteChoice, which a mode reached by Shift+Tab tells when its run of
+         presses began: `cycle`); a change with `keep: false`, which the user did not choose, is not kept. */
       if ((inner.engine || 'opencode') === 'claude') {
         const set = conv.setOption.bind(conv);
         conv.setOption = (optionId, value, o) => Promise.resolve(set(optionId, value)).then((r) => {
           if (o && o.keep === false) return r;
-          Promise.resolve(noteClaudeChoice(context.globalState, optionId, value)).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
+          Promise.resolve(noteClaudeChoice(context.globalState, optionId, value, { cycle: o ? o.cycle : undefined })).catch((e) => log(`keeping the ${optionId} chosen failed: ${(e && e.message) || e}`));
           return r;
         });
       }
@@ -1352,6 +1353,17 @@ function start(context, log, gate, channel, core) {
     const noteFront = () => { if (panel.active) { frontId = entry.id; otherChatLast(false); noteAddTarget(); } };
     noteFront();
     const offFront = panel.onDidChangeViewState(noteFront);
+    /* The page holds the keyboard from its focus to its blur (src/host/page-keys.js). Taking it, it is the chat used
+       last, which Claude Code's panel then gives way to; a Claude Code page, the sidebar's too, is then the one Cmd+Esc
+       from the editor goes back to, as Claude Code's panel goes back to the chat it was used in last. */
+    const offKeys = panel.webview.onDidReceiveMessage((m) => {
+      if (!m || (m.type !== 'pageFocused' && m.type !== 'pageBlurred')) return;
+      if (m.type === 'pageBlurred') { pageKeys.left(chat); return; }
+      pageKeys.took(chat);
+      otherChatLast(false);
+      if (conv.engine === 'claude') { frontId = entry.id; noteAddTarget(); }
+    });
+    panel.onDidDispose(() => { offKeys.dispose(); pageKeys.left(chat); });
     /* A chat tab coming forward puts the sidebar behind it, and a page taking the focus puts its own in front
        (src/host/chat-sidebar.js aheadOne()). */
     {
@@ -1442,10 +1454,15 @@ function start(context, log, gate, channel, core) {
     otherLast = on;
     Promise.resolve(vscode.commands.executeCommand('setContext', CONTEXT_OTHER_CHAT, on)).catch(() => { otherLast = null; });
   }
-  subs.push(vscode.window.tabGroups.onDidChangeTabs(() => {
+  /* A Claude Code panel's tab coming to the front, or its group taking the focus with that tab in front. */
+  const otherTabAhead = () => {
     const t = activeTab();
     if (t && t.input instanceof vscode.TabInputWebview && OTHER_CHAT.test(String(t.input.viewType || ''))) otherChatLast(true);
-  }));
+  };
+  subs.push(vscode.window.tabGroups.onDidChangeTabs(otherTabAhead));
+  if (typeof vscode.window.tabGroups.onDidChangeTabGroups === 'function') subs.push(vscode.window.tabGroups.onDidChangeTabGroups(otherTabAhead));
+  /* Which of the extension's pages has the keyboard (src/host/page-keys.js). */
+  const pageKeys = createPageKeys();
   const frontChat = () => {
     const list = [...chats];
     return list.find((c) => c.conversation && c.conversation.id === frontId) || list[list.length - 1] || null;
@@ -1918,15 +1935,28 @@ function start(context, log, gate, channel, core) {
     /* Shows the /clear and its line on the new conversation's page once that page is open (at most CLEAR_NOTE_MS
        later). */
     noteOn: async (id, text, words) => {
-      const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
-      const until = Date.now() + CLEAR_NOTE_MS;
-      let chat = chatOf();
-      while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
+      const chat = await clearedPage(id);
       if (chat) chat.clearedLines(words, text);
     },
     /* Whether the conversation has had a reply, as its pages here show it (repliedOn). */
-    replied: (id) => repliedOn(pagesOf(id).map((c) => c.state)) });
+    replied: (id) => repliedOn(pagesOf(id).map((c) => c.state)),
+    /* The new conversation's page in front, its message box focused, as the Claude Code panel's after /clear. */
+    focus: async (id) => {
+      const chat = await clearedPage(id);
+      if (!chat) return false;
+      chat.panel.reveal(chat.panel.viewColumn, false);
+      chat.focusInput();
+      return true;
+    } });
   const CLEAR_NOTE_MS = 15000;
+  /* The page of conversation `id` once it is open, at most CLEAR_NOTE_MS from now; null if it does not open by then. */
+  async function clearedPage(id) {
+    const chatOf = () => [...chats].find((c) => !c.disposed && c.conversation && c.conversation.id === id) || null;
+    const until = Date.now() + CLEAR_NOTE_MS;
+    let chat = chatOf();
+    while (!chat && Date.now() < until) { await new Promise((r) => setTimeout(r, 100)); chat = chatOf(); }
+    return chat;
+  }
 
   /* The name of a conversation's agent, for the words the page and the commands show. */
   function engineLabel(id) {
@@ -2848,7 +2878,7 @@ function start(context, log, gate, channel, core) {
   }
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
-  const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
+  const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id), keys: pageKeys,
     memo: context.workspaceState,
     /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
     start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
@@ -3340,7 +3370,13 @@ function start(context, log, gate, channel, core) {
     }),
     /* Back from the chat tab to the file editor last in front. */
     /* src/host/blur-target.js: a file editor or tab, else the first editor group, as Claude Code's panel goes there. */
-    vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async () => {
+    /* `arg` { otherChat: true }: pressed where none of the other Cmd+Esc keys is meant while Claude Code's panel shows a
+       chat (package.json). With none of the extension's pages holding the keyboard it came from that panel, which VS
+       Code sets no context key for: the panel is the chat used last, so that Cmd+Esc in the editor goes back to it
+       through Claude Code's own key. The way to the editor is this one all the same: the panel's own goes to the first
+       editor group, which may hold a chat tab, whose page would then take the keyboard and be the chat used last. */
+    vscode.commands.registerCommand(`${brand.prefix}.blurInput`, async (arg) => {
+      if (arg && arg.otherChat === true && !pageKeys.holder()) otherChatLast(true);
       const to = blurTarget({ last: selection.lastEditor(), visible: vscode.window.visibleTextEditors,
         groups: (vscode.window.tabGroups && vscode.window.tabGroups.all) || [],
         isFileTab: (t) => t.input instanceof vscode.TabInputText && t.input.uri.scheme === 'file' });
@@ -4204,6 +4240,12 @@ function start(context, log, gate, channel, core) {
         marked: context.workspaceState.get(officialTabs.MARK) === officialTabs.BUILD_MARK }),
       /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
       storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),
+      /* Whether Keep manual approvals is kept for every Codex conversation (src/host/codex-composer.js NUDGE_OFF_KEY), set
+         first to `on` when it is given, for a window step that chooses it to leave it as it found it. */
+      keepManualApprovals: async (on) => {
+        if (typeof on === 'boolean') await context.globalState.update(NUDGE_OFF_KEY, on ? true : undefined);
+        return context.globalState.get(NUDGE_OFF_KEY, false) === true;
+      },
       /* The bookmarks this machine keeps for conversation `id` (src/host/bookmark-store.js), null when none were ever kept. */
       keptBookmarks: (id) => bookmarkStore.get(id),
       retitleTabs: (on) => {

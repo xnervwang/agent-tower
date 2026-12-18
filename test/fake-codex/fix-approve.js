@@ -150,8 +150,7 @@ function handle(method, params, fake) {
   if (method === 'thread/start' && process.env.FAKE_FIX_CHATGPT) {
     const t = { ...fake.thread(fake.uuid(), params.cwd || '/w'), modelProvider: 'openai' };
     fake.threads.set(t.id, t);
-    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'openai', reasoningEffort: 'medium', approvalPolicy: 'on-request',
-      sandbox: { type: 'readOnly', networkAccess: false } });
+    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'openai', reasoningEffort: 'medium', ...fake.asking(t.cwd) });
     return true;
   }
   return false;

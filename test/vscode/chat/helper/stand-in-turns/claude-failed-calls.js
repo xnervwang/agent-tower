@@ -5,11 +5,11 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-failed-calls]`, for the window test
    of failed calls' rows (lib/claude-failed-calls.js). The model makes a call of each kind in CALLS, none of them asking
-   first, and each ends in the error the program gives it, as Claude Code 2.1.347 run with stream-json sends them: a
-   Read of a file that is not there, a Glob of a folder that is not there, a Grep whose pattern does not parse, a
-   WebFetch of a page that is gone, a WebSearch whose service did not answer, a TodoWrite with a status the tool does not
-   know, an MCP tool's call the server refused, a Skill that is not there, an LSP call with no server for the file, and a
-   Bash command that exits with 1. The model then replies with DONE. Nothing is written to the disk. */
+   permission first, and each ends in the error the program gives it, as Claude Code 2.1.347 run with stream-json sends
+   them: a Read of a file that is not there, a Glob of a folder that is not there, a Grep whose pattern does not parse,
+   a WebFetch of a page that is gone, a WebSearch whose service did not answer, a TodoWrite with a status the tool does
+   not know, an MCP tool's call the server refused, a Skill that is not there, an LSP call with no server for the file,
+   and a Bash command that exits with 1. The model then replies with DONE. Nothing is written to the disk. */
 const path = require('path');
 
 const DONE = 'Every call failed.';

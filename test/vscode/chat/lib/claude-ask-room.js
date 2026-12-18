@@ -128,8 +128,8 @@ async function run(t) {
   const c = await common.open(t, 'ask-room');
   if (!c) return;
   const EDITOR = common.EDITOR;
-  /* The window sized with its scale kept, which page.setViewportSize would set to 1 (screen-px.js sizer); first its own
-     size and scale, which a step before this one may have left otherwise. */
+  /* The window is sized through screen-px.js's sizer, which keeps its device scale (page.setViewportSize would reset it
+     to 1); the sizer first restores the window's own size and scale, which an earlier step may have changed. */
   const size = await SP.sizer(page, check);
   await size.back();
   try {

@@ -66,7 +66,10 @@ test('activate registers, and starts nothing', async () => {
        front after the chat tab, so it does not take the official panel's keys. */
     assert.ok(/activeCustomEditorId == 'agentTower.chat\.chat'/.test(k.when) || /^isWorkspaceTrusted && (?:editorTextFocus && )?!agentTower\.chat\.otherChatLast\b/.test(k.when)
       || /^isWorkspaceTrusted && \(focusedView == 'agentTower\.chat\.sidebar' \|\| focusedView == 'agentTower\.chat\.sidebarSecondary'\)( && config\.agentTower\.chat\.enableNewConversationShortcut)?( && !agentTower\.chat\.sidebarCodex)?$/.test(k.when)
-      || /^isWorkspaceTrusted && agentTower\.chat\.sideBarActive && agentTower\.chat\.sidebarAhead && !editorFocus && !panelFocus && config\.agentTower\.chat\.enableNewConversationShortcut && !agentTower\.chat\.sidebarCodex$/.test(k.when),
+      || /^isWorkspaceTrusted && agentTower\.chat\.sideBarActive && agentTower\.chat\.sidebarAhead && !editorFocus && !panelFocus && config\.agentTower\.chat\.enableNewConversationShortcut && !agentTower\.chat\.sidebarCodex$/.test(k.when)
+      /* Cmd+Esc where no other key is meant while Claude Code's panel shows a chat: from that panel it goes to a file
+         editor as the panel's own key would, and makes the panel the chat used last (esc-beside-official.test.js). */
+      || (k.command === 'agentTower.chat.blurInput' && !!k.args && k.args.otherChat === true && /^isWorkspaceTrusted && claude-vscode\.sideBarActive && /.test(k.when)),
       `${k.command} works only in a chat tab, the chat view, or where it gives way to the Claude Code panel: ${k.when}`);
   }
   const home = process.env.AGENT_TOWER_CHAT_HOME;

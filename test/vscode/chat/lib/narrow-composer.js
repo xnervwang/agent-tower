@@ -115,9 +115,13 @@ function roughNow() {
       const ctx = document.createElement('canvas').getContext('2d');
       const c = getComputedStyle(sel);
       ctx.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-      most = Math.max(most, ctx.measureText(sel.options[sel.selectedIndex].text).width - sel.clientWidth - 1);
+      /* Against the select's drawn width, as composer-fit.js counts it (cutOf): its words show an ellipsis as soon as
+         they overflow it by a part of a pixel, which its whole-pixel clientWidth can hide. */
+      const inner = sel.getBoundingClientRect().width - n(c.paddingLeft) - n(c.paddingRight) - n(c.borderLeftWidth) - n(c.borderRightWidth);
+      const d = ctx.measureText(sel.options[sel.selectedIndex].text).width - inner;
+      if (d > 1 / 128) most = Math.max(most, d);
     }
-    return most > 0.5 ? r2(most) : 0;
+    return most > 0 ? Math.max(0.01, r2(most)) : 0;
   };
   const cut = [];
   for (const r of rows) for (const e of r.parts) {
@@ -237,9 +241,9 @@ async function run(t) {
   // N2. A style alone widens the model's name, as a theme or the editor's font does: the row is worked out again, and
   // once the style is gone it is the two lines with "3 lines selected" whole again.
   if (narrow) {
-    /* Wide enough that the whole pill no longer fits after the model's name, though it would without its last word:
-       the row then takes the step that leaves the word out (composer-fit.js), where it would otherwise give the pill a
-       line of its own. Without those widths read, wide enough that the pill has no room on its line at all. */
+    /* Wide enough that the whole pill no longer fits after the model's name, though it would without its last word: the
+       row then takes the step that leaves the word out (composer-fit.js), where it would otherwise give the pill a line
+       of its own. When those widths could not be read, wide enough that the pill has no room on its line at all. */
     const room = n.composer - (n.pill.right - n.model.left);
     const fitAt = await chat.evaluate(() => {
       const tools = document.getElementById('tools'), s = getComputedStyle(tools), pill = document.getElementById('ctxPill');

@@ -84,6 +84,8 @@ function node(tag, cls, text) {
     addEventListener: (type, fn) => { on[type] = fn; },
     fire: (type, ev) => on[type](ev),
     getBoundingClientRect: () => e.rect,
+    /* Laid out, as a shown button is, unless the test takes it out of the row. */
+    getClientRects: () => (e.unlaid ? [] : [e.rect]),
     closest: (sel) => (sel === 'button[data-copy]' && e.tagName === 'BUTTON' && e.dataset.copy !== undefined ? e : null),
   };
   return e;
@@ -96,11 +98,13 @@ function boxPart(agent = 'Claude Code') {
   const infoBox = node('div');
   const infoBtn = node('button');
   const dock = node('div');
+  const more = node('button');
   const posted = [];
   const timers = [];
-  const make = new Function('infoBox', 'infoBtn', 'dock', 'el', 'api', 'C', 'window', 'setTimeout', 'AGENT', `${PAGE.slice(from, to)}\nreturn { showInfo, closeInfo };`);
-  const part = make(infoBox, infoBtn, dock, node, { postMessage: (m) => posted.push(m) }, C, { innerWidth: 1082 }, (fn, ms) => timers.push({ fn, ms }), agent);
-  return { ...part, infoBox, infoBtn, dock, posted, timers };
+  const make = new Function('infoBox', 'infoBtn', 'dock', 'el', 'api', 'C', 'window', 'setTimeout', 'AGENT', '$', `${PAGE.slice(from, to)}\nreturn { showInfo, closeInfo };`);
+  const part = make(infoBox, infoBtn, dock, node, { postMessage: (m) => posted.push(m) }, C, { innerWidth: 1082 }, (fn, ms) => timers.push({ fn, ms }), agent,
+    (id) => (id === 'toolsMore' ? more : null));
+  return { ...part, infoBox, infoBtn, dock, more, posted, timers };
 }
 
 const lines = (box) => box.children.map((l) => l.children.map((c) => [c.className, c.textContent]));
@@ -121,6 +125,17 @@ test('the box: a line for each row, label and value, no Copy all; placed when it
   p.showInfo({ type: 'info', rows: [], error: 'gone' });
   assert.deepEqual(lines(p.infoBox), [[]]);
   assert.equal(p.infoBox.children[0].className, 'info-error');
+});
+
+test('with the ℹ button in the … button\'s menu, out of the row, the box opens over the … button', () => {
+  const p = boxPart();
+  p.infoBtn.unlaid = true;
+  p.infoBtn.rect = { left: 0, top: 0 };
+  p.more.rect = { left: 875, top: 751 };
+  p.dock.rect = { left: 16, bottom: 797 };
+  p.infoBox.offsetWidth = 422;
+  p.showInfo({ type: 'info', rows: [{ label: 'Session', value: 's-1' }] });
+  assert.deepEqual([p.infoBox.style.bottom, p.infoBox.style.left], ['52px', '636px'], 'placed from the … button as it is from the ℹ button');
 });
 
 test("a click on a value copies it and the value says 'copied' for 900 ms; a click on the label copies nothing", () => {

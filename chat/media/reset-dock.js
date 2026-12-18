@@ -4,23 +4,25 @@
 
 'use strict';
 /*
- * What a page clears at the message box once it is sent its whole view again ('reset'), as on a reload, after another
- * conversation is shown, or when the extension draws the page anew (media/chat.js calls it there and nowhere else).
- * The view says which requests wait, so nothing drawn for the requests of the view before it may stay:
+ * What a page clears at the message box on a 'reset', when it is sent its whole view again: on a reload, after another
+ * conversation is shown, or when the extension draws the page anew (only the reset in media/chat.js calls it). The new
+ * view lists the requests that wait (permission requests, questions and dialogs), so nothing drawn for the previous
+ * view's requests may stay:
  *
- * - before(items), as the reset comes and before the page forgets its rows: each question card waiting in the dock
- *   above the message box (`.question.docked`, a Claude Code page's question and the cards a Codex page docks like it)
- *   leaves it, letting go of the room the page held for it (claude-ask-room.js, which marks the page's body while it
- *   holds a card) and of the figure on its top edge (claude-perch.js); and the states of a Claude Code page's request
- *   cards (claude-card-states.js) forget the cards they were given, keeping the state of the request that waited first
- *   only while that request is still in the view (`items`).
- * - after(), once the view's rows are drawn: the rail is measured again (rail-over.js), so that it is no longer kept
- *   off a card that is gone, nor left hidden for one.
+ * - before(items), called as the reset arrives, before the page forgets its rows: each question card waiting in the
+ *   dock above the message box (`.question.docked`: a Claude Code page's question card, and the cards a Codex page
+ *   docks the same way) is taken out of it, and the page lets go of the room it held for the card (claude-ask-room.js,
+ *   which marks the page's body while the page holds a card) and of the figure on the card's top edge
+ *   (claude-perch.js); and the states of a Claude Code page's request cards (claude-card-states.js) forget the cards
+ *   they were given, keeping the earliest waiting request's state only while that request is still in the view
+ *   (`items`).
+ * - after(), once the view's rows are drawn: the rail (the strip of buttons beside the scrollbar, rail-over.js) is
+ *   measured again, so that it is no longer kept off a card that is gone, nor left hidden for one.
  *
- * The page loads this file as window.ResetDock before chat.js; the tests require it. create(o): o.dock (the element
- * over the message box that holds the docked cards), o.entries() (the page's entries, { el, form }), and the parts of
- * the page, each may be missing: o.states (a ClaudeCardStates), o.rail (a RailOver), o.room (ClaudeAskRoom),
- * o.perch (ClaudePerch), o.doc.
+ * The page loads this file as window.ResetDock before chat.js; the tests require it. create(o), where any option may be
+ * missing: o.dock (the element over the message box that holds the docked cards), o.entries() (the page's entries, each
+ * { el: its element, form: its form }), o.states (a ClaudeCardStates), o.rail (a RailOver), o.room (ClaudeAskRoom),
+ * o.perch (ClaudePerch) and o.doc (the page's document).
  */
 (function (root, factory) {
   const api = factory();
@@ -40,7 +42,7 @@
   }
 
   function create(o = {}) {
-    /* Card `el` of entry `entry` taken out of the dock, with what was held for it while it was there. */
+    /* Takes card `el` of entry `entry` out of the dock. */
     function release(el, entry) {
       if (el.classList) el.classList.remove('docked', 'q-folded');
       if (o.room && typeof o.room.paint === 'function' && entry && entry.form) o.room.paint(el, entry.form, o.doc);

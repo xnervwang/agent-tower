@@ -4,29 +4,31 @@
 
 'use strict';
 /*
- * Failed calls' rows of every kind on a Claude Code page, as the Claude Code panel's new look draws them
+ * Failed calls' rows of every kind on a Claude Code page, drawn as in the Claude Code panel's new look
  * (chat/media/claude-edit-failure.js and .css), for test/vscode/chat/run.js on the stand-in claude program
  * (helper/stand-in-turns/claude-failed-calls.js): a Read, a Glob, a Grep, a WebFetch, a WebSearch, a TodoWrite, an MCP
  * call, a Skill, an LSP call and a Bash command, each ending in an error.
  *
- * Each row but the Bash command's says Failed at the right of its head in the pill a failed Read has, the same fill,
- * word colour and ring, and its box shows the error's words. A Glob's, a Grep's, a WebFetch's, a WebSearch's and a
- * Skill's box shows those words alone, without the call's input, their OUT label for a screen reader only and no rule
- * over them, as the panel's card of one does, and so does the Read's; the TodoWrite's shows its list and, under a rule,
- * the words; the LSP call's keeps its input above them, with both labels. The Bash command's row says its exit code instead, with no pill. In a high contrast theme, dark or
- * light, each failed row's box has its edge in the error text's colour. In Dark Modern, Light Modern, Default High
- * Contrast and Default High Contrast Light; the theme is put back as it was, and the tab and the channel setting.
+ * Each row but the Bash command's says Failed at the right of its head, in the same pill as a failed Read's row (the
+ * same fill, word colour and ring), and its box shows the error's words. The boxes of the Glob, Grep, WebFetch,
+ * WebSearch and Skill calls show those words alone, without the call's input, their OUT label for a screen reader only
+ * and no rule over them, as the panel's card of one does, and the Read's box has no rule over its words either; the
+ * TodoWrite's shows its list and, under a rule, the words; the LSP call's keeps its input above them, with both its IN
+ * and OUT labels. The Bash command's row says its exit code instead, with no pill. In a high contrast theme, dark or
+ * light, the box of each row that says Failed has its edge in the error text's colour. All of it in Dark Modern, Light
+ * Modern, Default High Contrast and Default High Contrast Light. The theme, the tab and the channel setting are put
+ * back as they were.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 const { CALLS, MCP, DONE } = require('../helper/stand-in-turns/claude-failed-calls');
 
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light'], ['Default High Contrast', 'hc'], ['Default High Contrast Light', 'hcl']]);
-/* The calls whose failed row shows the error's words alone, as the panel's card of one has no input. */
+/* The calls whose failed row shows only the error's words: the panel's card of such a call has no input. */
 const ALONE = Object.freeze(['Glob', 'Grep', 'WebFetch', 'WebSearch', 'Skill']);
 const NAMES = Object.freeze(CALLS.map((c) => c.name));
 
-/* Each failed call's row: its state's words and pill, its marks, what its box shows and the box's edge. */
+/* Each failed call's row: the words and pill of its state, its marks, its box's content and its box's edge. */
 function readRows(names) {
   const log = document.getElementById('log');
   const probe = (prop, expr) => { const e = document.createElement('span'); e.style[prop] = expr; log.append(e); const v = getComputedStyle(e)[prop]; e.remove(); return v; };

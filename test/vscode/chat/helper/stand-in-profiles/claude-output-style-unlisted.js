@@ -4,8 +4,8 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-output-style-menu.js:
-   as claude-output-style-menu.js, the same three output styles with the default in use, but the program lists no
-   slash command of its own, /output-style among them. */
+   as the profile claude-output-style-menu.js, the same three output styles with the default in use, but the program lists no
+   slash commands of its own, so no /output-style either. */
 const listed = require('./claude-output-style-menu');
 
 function control(request, defaults) {

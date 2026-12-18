@@ -126,7 +126,7 @@ async function run(t) {
     const firsts = await c.f.evaluate(() => window.__rootGapFirst || []);
     const tops = settled.rows.filter((r) => !r.folder);
     check(firsts.length >= 4 && TOP_ROWS.every(([tool]) => firsts.some((x) => x.tool === tool && x.link)),
-      'the rows that draw no folder were seen as first drawn, each file\'s name a link from the start, the NotebookEdit\'s too', firsts);
+      'the first drawing of each row with no folder was read, each file\'s name a link from the start, the NotebookEdit\'s too', firsts);
     const moved = firsts.map((x) => { const r = tops.find((y) => y.tool === x.tool && y.file === x.file); return { ...x, now: r ? r.fileStart : null }; })
       .filter((x) => x.now === null || Math.abs(x.now - x.fileStart) > SLACK);
     check(firsts.length >= 4 && !moved.length, 'each of those file names is where it was first drawn, linked or not', { firsts, now: tops.map((r) => [r.tool, r.file, r.fileStart]) });

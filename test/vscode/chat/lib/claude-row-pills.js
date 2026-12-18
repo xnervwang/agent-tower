@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * The row under a Claude Code page's message box with background work, as the Claude Code panel's new look folds its
- * footer then, for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-map-look.js on
- * the background profile of lib/t7-bg-kit.js): two subagents that finished, one in the background and one in the
- * foreground, and a Monitor and a command left in the background, so that the agent map's pill says "2 tasks" and the
- * button that shows one subagent's messages "Agents · 2".
- * First, before the turn, the page 262px wide in plan mode, as the panel's footer with the information,
- * Focus view and sound buttons lays out then: the mode's words keep the room of "Auto" (media/claude-mode-pill.css)
- * and the fitting counts what is cut of them from that room, as the panel counts its held words: the / button and
- * those three go up off the buttons' line exactly where more of that room is cut than shows, the mode then saying
- * "Plan" whole (with this computer's font the cut may be smaller, and then nothing more goes up). Then, in Dark Modern, the chat's group narrowed so that its page is 346, 400 and 262px wide
- * (media/composer-fit.js, media/claude-map-look.css):
+ * How the row under a Claude Code page's message box folds while there is background work, as the Claude Code panel's
+ * new look folds its footer, for test/vscode/chat/run.js on the stand-in claude program
+ * (helper/stand-in-turns/claude-map-look.js on the background profile of lib/t7-bg-kit.js): two subagents that
+ * finished, one in the background and one in the foreground, and a Monitor and a command left in the background, so
+ * that the agent map's pill says "2 tasks" and the button that shows one subagent's messages "Agents · 2".
+ * First, before the turn, the page 262px wide in plan mode, as the panel's footer with the information, Focus view and
+ * sound buttons lays out then: the mode's words keep the room of "Auto" (media/claude-mode-pill.css) and the fitting
+ * counts how much of them is cut off from that room, as the panel counts its held words: the / button and those three
+ * go up off the buttons' line exactly where more of that room is cut than shows, the mode then saying "Plan" whole
+ * (with this computer's font the cut may be smaller, and then nothing more goes up). Then, in Dark Modern, the chat's
+ * group narrowed so that its page is 346, 400 and 262px wide (media/composer-fit.js, media/claude-map-look.css):
  *   lifted        the pill goes up to the model's line ('agents-up', or 'pills' where that line has room for the pill
  *                 though not for 8em), and the subagent button goes up with it: on its line right after it where
  *                 nothing else went up, as the panel takes that button up with its pill; never on the buttons' line
@@ -79,6 +79,8 @@ async function run(t) {
       const words = await c.f.evaluate(() => { const s = document.getElementById('mode'), cs = getComputedStyle(s); const x = document.createElement('canvas').getContext('2d');
         x.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; return { shown: s.clientWidth, auto: x.measureText('Auto').width, mode: document.body.dataset.clMode || '' }; });
       const off = (id) => !!plan.parts[id] && Math.abs(plan.parts[id].mid - plan.buttons) > 3;
+      /* Gone up, or into the … button's menu (composer-fit.js), so not in the row. */
+      const away = (id) => !plan.parts[id] || off(id);
       const menu = /\bmenu\b/.test(plan.lowered);
       /* As the panel picks its menu step: more of the held room cut than shows (composer-fit.js counts 1px less). */
       const cutHeld = words.auto - words.shown - 1;
@@ -87,11 +89,11 @@ async function run(t) {
         `${w}px in plan mode: the / button and its neighbours stay only where no more of the room of "Auto" (${Math.round(words.auto * 100) / 100}px) is cut than shows (data-lowered "${plan.lowered}")`,
         { lowered: plan.lowered, words, cutHeld: Math.round(cutHeld * 100) / 100 });
       if (menu) {
-        check(['slashBtn', 'infoBtn', 'focusBtn', 'sound'].every(off) && words.shown >= words.auto - 0.5,
-          `${w}px in plan mode: with them gone up the mode says "Plan" whole, its words as wide as "Auto"`, { words, parts: plan.parts, buttons: plan.buttons });
+        check(off('slashBtn') && ['infoBtn', 'focusBtn', 'sound'].every(away) && words.shown >= words.auto - 0.5,
+          `${w}px in plan mode: with them gone up or in the … button's menu the mode says "Plan" whole, its words as wide as "Auto"`, { words, parts: plan.parts, buttons: plan.buttons });
       }
       await shot('claude-row-pills-00-plan-262', { features: ['claude-row-pills'], part: kit.EDITOR,
-        expect: 'A Claude Code chat tab narrowed to a strip about 262px wide in a dark theme, an empty group beside it, no message yet. Under the message box either three lines (the Focus view and sound buttons on the top one, the model\'s name with the / button and the ring on the middle one, and + with the mode "Plan" whole and the send button on the lowest) or, with a narrower font, two lines (the model\'s name and the ring over +, /, the information, Focus view and sound buttons, the mode cut short to its icon and a letter or two, and the send button). Not: the mode cut while the / button and its neighbours have gone up, or anything past the box\'s right edge.' });
+        expect: 'A Claude Code chat tab narrowed to a strip about 262px wide in a dark theme, an empty group beside it, no message yet. Under the message box two lines: the model\'s name with the ring after it, and maybe the information button and a … button, over +, / and the information, Focus view and sound buttons that did not go up or into the … button\'s menu, the mode "Plan" and the send button. Not: a third line over the model\'s name, the / button away from +, the mode cut short while the / button has gone up, or anything past the box\'s right edge.' });
       await c.f.evaluate((v) => { const s = document.getElementById('mode'); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }, was);
     }
     check(await c.send('[turn:claude-map-look] List the expense files, then watch the log and wait in the background.'), 'the message goes to the stand-in program', await now());

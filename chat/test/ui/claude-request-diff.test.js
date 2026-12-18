@@ -8,8 +8,8 @@
  * (src/host/claude-request-diff.js, wired in src/ui/chat-panel.js openDiff()): what is typed while its card waits goes
  * into the message box. Its group is the active one all the same, where VS Code draws its title bar's Accept and
  * Reject: in front in another group than the conversation's, through _workbench.diff with its group made the active
- * one; failing that command, through vscode.diff and the focus moved to that group, as before. An OpenCode page's
- * View diff opens as it did.
+ * one; failing that command, through vscode.diff with the focus moved to that group. An OpenCode page opens no diff
+ * by itself, and its View diff opens through vscode.diff and takes the focus.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,8 +38,8 @@ class TabInputCustom { constructor(uri, viewType) { this.uri = uri; this.viewTyp
  * focus unless it preserves the focus; _workbench.diff takes the group's column less one (-1 the active group) and
  * makes the group the active one with activation 1 alone, the focus kept as it says; a focusNthEditorGroup command
  * makes that group the active one with the focus. `workbench` false: _workbench.diff is unknown. `backWhileOpening`:
- * VS Code gives the conversation's group the active place back once, while _workbench.diff has opened the diff but
- * before its answer comes in, so that the page's view state changes before the caller hears that the diff opened.
+ * VS Code gives the conversation's group the active place back once, between _workbench.diff opening the diff and the
+ * command returning, so the page's view state changes before the caller learns that the diff opened.
  */
 function editorArea(vscode, panel, { sidebar = false, files = 1, workbench = true, backWhileOpening = false } = {}) {
   const groups = [];
@@ -197,7 +197,7 @@ test('should VS Code give the conversation\'s group the active place back a mome
   } finally { c.chat.dispose(); }
 });
 
-test('should VS Code give the conversation\'s group the active place back while the diff opens, before the open answers, the diff\'s group is made the active one again', async () => {
+test('if VS Code gives the conversation\'s group the active place back while the diff opens, the diff\'s group is made the active one again', async () => {
   const c = open({ files: 1, backWhileOpening: true });
   try {
     c.ask('k3m6', '/w/file0.txt');
@@ -206,7 +206,7 @@ test('should VS Code give the conversation\'s group the active place back while 
     assert.deepEqual([c.ui.calls[1].opts.preserveFocus, c.ui.calls[1].opts.viewColumn, c.ui.calls[1].opts.preview], [true, 2, false]);
     assert.equal(c.ui.focus(), 'page', 'the focus still in the conversation');
     assert.equal(c.vscode.rec.commands.filter((x) => /^workbench\.action\.focus\w+EditorGroup$/.test(x[0])).length, 0, 'no group is focused');
-    /* That was the once: a later hand back is the user's own. */
+    /* Only that first hand back is undone: a later one is the user's own. */
     c.ui.takeBack();
     for (let i = 0; i < 5; i++) await turnOver();
     assert.equal(c.ui.calls.length, 2);
@@ -221,7 +221,7 @@ test('a diff whose group stays the active one as it opens is not opened again', 
     assert.ok(await until(() => c.ui.calls.length === 1 && c.ui.answersShown('k3m7')), 'it opens by itself, its group the active one');
     for (let i = 0; i < 10; i++) await turnOver();
     assert.deepEqual(c.ui.calls.map((x) => x.id), ['_workbench.diff']);
-    /* The watch is still there for a hand back that comes later. */
+    /* ChatPanel still watches for a hand back that comes later. */
     c.ui.takeBack();
     assert.ok(await until(() => c.ui.calls.length === 2 && c.ui.answersShown('k3m7')), 'the diff\'s group is the active one again');
   } finally { c.chat.dispose(); }
@@ -248,7 +248,7 @@ test('without _workbench.diff, the diff opens through vscode.diff and its group 
   } finally { c.chat.dispose(); }
 });
 
-test('an OpenCode page\'s View diff opens as it did, with the focus, its group then focused', async () => {
+test('an OpenCode page opens no diff by itself, and its View diff opens through vscode.diff and takes the focus', async () => {
   const c = open({ files: 1 }, 'opencode');
   try {
     c.ask('k3m4', '/w/file0.txt');

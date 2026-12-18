@@ -13,8 +13,9 @@
  *
  *   window       agentTower.chat.codex.contextWindow goes with the request that starts a conversation, config.toml
  *                left as it is
- *   model        a model picked on a page of window A goes with that conversation's next turn; a conversation started
- *                in window B afterwards starts on Codex's default, and Codex's configuration is not written
+ *   model        a model picked on a page of window A goes with that conversation's next turn, and is saved with its
+ *                effort to config.toml for the conversations started after it, as Codex's composer saves it; the
+ *                conversation open in window B keeps its own, and the next one window A starts runs the saved model
  *   recent       Recent models on a page of window B lists the model and effort of the turn a conversation of
  *                window A ran at High, which is neither the effort of window B's conversation nor the default of
  *                any model Codex lists
@@ -179,8 +180,13 @@ async function run(t) {
     await say(b.page, y.f, 'Again in window B', 'b');
     const ranY = asked('turn/start').filter((p) => p.threadId === y.id).pop() || {};
     check(textOf(ranY) === 'Again in window B' && ranY.model !== 'gpt-other', "cx-scope: the other window's open conversation keeps its own model", ranY);
+    /* Codex's composer saves a model picked in its model menu, with its effort, to config.toml for the conversations
+       started after it (setDefaultModelConfig); nothing else is written by the pick. */
     const writes = [...asked('config/batchWrite'), ...asked('config/value/write')];
-    check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model does not write it to Codex's configuration", writes);
+    const savedModel = writes.filter((w) => (w.edits || []).some((e) => e.keyPath === 'model' && e.value === 'gpt-other')
+      && (w.edits || []).some((e) => e.keyPath === 'model_reasoning_effort'));
+    check(savedModel.length > 0 && writes.every((w) => savedModel.includes(w)),
+      "cx-scope: a model picked in a conversation is saved with its effort to config.toml for the conversations started after it, as Codex's page saves it", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
     /* GPT Other, the model picked above, takes Low, and Codex lists Low as its default. */
@@ -211,9 +217,16 @@ async function run(t) {
     // 1c. A speed picked in one conversation, with another open beside it.
     const x2 = await startIn({ page, call }, 'a', 'Second in window A');
     if (check(!!x2, 'cx-scope: a second Codex conversation runs a turn in window A')) {
-      /* Both conversations on the model that has a speed: step 1 moved the first one to another model. */
-      await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-test', 'gpt-test']) api.postMessage({ type: 'setModel', id }); });
-      await sleep(1500);
+      const firstX2 = asked('turn/start').find((q) => q.threadId === x2.id) || {};
+      check(firstX2.model === 'gpt-other', "cx-scope: a conversation window A starts after a model is picked runs the model config.toml now names", firstX2);
+      /* Both conversations on the model that has a speed: step 1 moved the first one to another model, which the second
+         started on. */
+      const movedFrom = asked('thread/settings/update').length;
+      for (const f of [x.f, x2.f]) await f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-test', 'gpt-test']) api.postMessage({ type: 'setModel', id }); });
+      const moved = await until(() => {
+        const u = asked('thread/settings/update').slice(movedFrom).filter((q) => q.model === 'gpt-test');
+        return [x.id, x2.id].every((id) => u.some((q) => q.threadId === id)) || null;
+      }, 15000);
       for (const f of [x.f, x2.f]) await f.evaluate(() => { window.__cxScopeSpeeds = null; window.addEventListener('message', (e) => { if (e.data && e.data.type === 'codexSpeeds') window.__cxScopeSpeeds = e.data; }); });
       const before = asked('thread/settings/update').length;
       await x2.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'codexSpeed', tier: 'fast' }));
@@ -224,7 +237,7 @@ async function run(t) {
       const written = asked('config/batchWrite').some((w) => JSON.stringify(w).includes('"service_tier"') && JSON.stringify(w).includes('fast'));
       check(!!own && written && updates.length === 1 && updates[0].threadId === x2.id && !!beside && (!beside.speeds || !beside.speeds.selected),
         'cx-scope: a speed picked in one conversation applies to it and is written to config.toml; the conversation open beside it keeps its own speed on its page',
-        { picked: own && own.speeds, beside: beside && beside.speeds, updates, written });
+        { moved: !!moved, picked: own && own.speeds, beside: beside && beside.speeds, updates, written });
       // 1c'. Recent models, kept for every window: a turn at High in window A, then what window B's page has for it.
       /* What window A writes to the global state reaches window B's when VS Code passes it on, not at once: up to
          RECENT_WAIT_MS. */

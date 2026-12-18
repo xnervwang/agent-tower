@@ -83,7 +83,7 @@ async function run(t) {
   const figuresShown = () => chat.evaluate(() => { const r = [...document.querySelectorAll('#log .figures-row')].pop(); return !!r && getComputedStyle(r).display !== 'none'; });
 
   /* A turn the provider fails: one row with a red dot, the time and delay, the error's first words in red and the rest
-     in the text's colour, Copy and Switch model under it, and no figures, as the Claude Code panel's new look draws a
+     in the text's colour, Copy, Bookmark and Switch model under it, and no figures, as the Claude Code panel's new look draws a
      failed reply. Switch model opens the model list on a click rather than a key, so its lit row has no ring until a
      key moves it, whatever keys came before (the message was sent with Enter). */
   await send('Fail with a model the provider does not serve.');
@@ -95,18 +95,18 @@ async function run(t) {
     return { head: head.textContent, rest: r.querySelector('.error-rest').textContent, headColor: getComputedStyle(head).color,
       restColor: getComputedStyle(r.querySelector('.error-rest')).color, dot: getComputedStyle(r, '::before').backgroundColor,
       time: shown('.meta .time') ? r.querySelector('.meta .time').textContent : '', elapsed: shown('.meta .elapsed') ? r.querySelector('.meta .elapsed').textContent : '',
-      copy: shown('.error-copy'), model: shown('.error-model'), again: shown('.error-again'), errors: document.querySelectorAll('#log .notice.level-error').length };
+      copy: shown('.error-copy'), mark: shown('.error-bookmark'), model: shown('.error-model'), again: shown('.error-again'), errors: document.querySelectorAll('#log .notice.level-error').length };
   }), 20000, 100);
   check(!!failed && failed.head === 'Model not enabled' && /^: The provided model identifier is invalid\./.test(failed.rest) && failed.headColor !== failed.restColor
     && /\d\d:\d\d:\d\d/.test(failed.time) && /^\d+s$/.test(failed.elapsed),
   "a failed turn's error is one row: its time and delay, its first words in red and the rest in the text's colour", failed);
   check(!!failed && reddish(failed.dot) && reddish(failed.headColor) && !reddish(failed.restColor), 'its dot and first words are red, the rest is not', failed);
-  check(!!failed && failed.copy && failed.model && !failed.again, 'under it Copy and Switch model, for a model the provider does not serve', failed);
+  check(!!failed && failed.copy && failed.mark && failed.model && !failed.again, 'under it Copy, Bookmark and Switch model, for a model the provider does not serve', failed);
   check(!(await figuresShown()), 'a failed turn has no figures');
   if (failed) {
     await page.mouse.move(2, 450);
     await shot('r2-turn-error', { features: ['turn error row'],
-      expect: 'Under the user message "Fail with a model the provider does not serve." one row: a red dot, the time and "0s" in small grey type, "Model not enabled" in red and ": The provided model identifier is invalid. (fake backend)" in the text\'s colour; under it a copy icon and a bordered "Switch model" button. No line of figures under the turn.',
+      expect: 'Under the user message "Fail with a model the provider does not serve." one row: a red dot, the time and "0s" in small grey type, "Model not enabled" in red and ": The provided model identifier is invalid. (fake backend)" in the text\'s colour; under it a copy icon, a bookmark icon right next to it and a bordered "Switch model" button. No line of figures under the turn.',
       part: '#workbench\\.parts\\.editor', settle: 0 });
     await chat.click('#log .notice.turn-error .error-model');
     const opened = await until(() => chat.evaluate(() => (document.getElementById('modelMenu').hidden ? null : true)), 5000, 100);

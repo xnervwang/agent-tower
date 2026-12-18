@@ -29,10 +29,14 @@
  * among the box's tools is codex-hooks.js's. Each part says what Codex's says while it loads, fails or finds nothing.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
+  if (node) module.exports = api;
   else root.CodexComposer = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (chromeOf) => {
+  /* The keys and the focus of a dialog over the page while it is open (codex-chrome.js holdDialog, which the page loads
+     after this file, so it is looked up as a dialog opens). Returns the function that lets them go. */
+  const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
   /* A skill being typed: `$` at the start or after a space, then no space up to the caret. */
   function dollarToken(text, caret) {
     const t = String(text || '');
@@ -304,8 +308,10 @@
    * page (codex-home.js) and drawn by the same rules, the "Share feedback dialog" part of codex-composer.css, which the
    * home page embeds: its title with × in the corner, the kinds as round chips, the details it requires, whether
    * Codex's logs go too, a line, the fine print with Learn more, and Submit. As Codex's, it is not modal: a click beside
-   * it does not close it and the page under it stays usable; its title moves it, its corner sizes it (the stylesheet),
-   * a kind once picked stays picked until another is, and Cmd+Enter in the details submits. send({ classification,
+   * it does not close it and the page under it stays usable; while the focus is in it Tab and Shift+Tab go round its
+   * controls and Esc closes it, and with the focus out of it those keys are the page's (holdDialog, modal false); its
+   * title moves it, its corner sizes it (the stylesheet), a kind once picked stays picked until another is, and
+   * Cmd+Enter in the details submits. send({ classification,
    * reason, includeLogs }) is called once Submit is pressed with a kind and details; learn() for Learn more; closed()
    * once the dialog is gone, by ×, Escape, or done() with an answer that went; copy(text) and open(url), when given,
    * copy the report's ID and open a link of the box it turns into. Returns { cover, focus(), close(), done(r) };
@@ -394,9 +400,11 @@
       c.addEventListener('click', () => { kind = k.id; paint(); });
       chips.append(c);
     }
+    let release = null;
     const close = () => {
       if (shut) return;
       shut = true;
+      if (release) release();
       cover.remove();
       if (typeof closed === 'function') closed();
     };
@@ -418,7 +426,7 @@
       e.preventDefault();
       submit.click();
     });
-    box.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !busy) { e.preventDefault(); e.stopPropagation(); close(); } });
+    release = holdDialog(document, box, { modal: false, dismiss: () => { if (!busy) close(); } });
     paint();
     return {
       cover,
@@ -1235,10 +1243,12 @@
 
     /* As Codex's composer has it: its title and what the switches apply to; Use memories, which cannot change once the
        conversation has started (`started`); Generate memories, which Codex sets for this conversation
-       (codexMemoryMode), each waiting while it is set; and Done. Escape and a click beside it close it too. */
+       (codexMemoryMode), each waiting while it is set; and Done. Escape and a click beside it close it too; while it is
+       open the focus stays in it and Esc closes it wherever the focus is (holdDialog), as Codex's dialog. */
     let memBox = null;
     function closeMemories() {
       if (!memBox) return;
+      if (memBox.release) memBox.release();
       memBox.cover.remove();
       memBox = null;
       deps.input.focus();
@@ -1295,10 +1305,10 @@
       box.append(head, rows, foot);
       cover.append(box);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) closeMemories(); });
-      box.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMemories(); } });
-      memBox = { cover, gen, use, started };
+      memBox = { cover, gen, use, started, release: null };
       document.body.append(cover);
       done.focus();
+      memBox.release = holdDialog(document, box, { dismiss: closeMemories });
     }
     function memoriesDone(m) {
       if (!memBox) return;

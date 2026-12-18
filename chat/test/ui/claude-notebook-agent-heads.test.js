@@ -6,12 +6,14 @@
 /*
  * Tests for two call rows of a Claude Code page, as the Claude Code panel's new look draws them:
  *
- *   - a NotebookEdit's card: the cell's new source under the row, numbered from 1, its lines counted at the row's
- *     right ("1 line"), the notebook's name a link whether or not the notebook is there, the source kept under a
- *     failure's words, and no box of the call's raw input (src/ui/view-model.js changeOf, media/claude-notebook-row.js,
- *     media/claude-file-name-link.js, media/claude-edit-failure.js, media/claude-card-diff.js);
- *   - a subagent's call of a kind of its own named for that kind, "Explore agent", with a dot before its description
- *     (media/claude-running-rows.js kindName, media/claude-running-rows.css).
+ *   - a NotebookEdit's card: the cell's new source under the row, numbered from 1, with its line count at the row's
+ *     right ("1 line"). The notebook's name is a link even before the extension finds the file, a failed call keeps
+ *     the source under its error, and the call's raw input gets no box (src/ui/view-model.js changeOf,
+ *     media/claude-notebook-row.js, media/claude-file-name-link.js, media/claude-edit-failure.js,
+ *     media/claude-card-diff.js);
+ *   - a subagent's call of a kind other than the default ones such as general-purpose, named for its kind
+ *     ("Explore agent"), with a dot before its description (media/claude-running-rows.js kindName,
+ *     media/claude-running-rows.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +33,7 @@ const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const ROWS_CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
 const T = 1700000000000;
 
-/* The row of a Claude Code NotebookEdit call of input `input`, after its result `result` (none while it runs). */
+/* The row of a Claude Code NotebookEdit call, after its result if one is given. */
 function notebookRow(input, result) {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   const events = [{ type: 'turnStart', turnId: 't1', at: T }, { type: 'toolCall', id: 'toolu_nb1', name: 'NotebookEdit', input, at: T + 1 }];
@@ -44,12 +46,12 @@ function notebookRow(input, result) {
 
 test('a NotebookEdit shows the cell\'s new source under its row, numbered, and counts its lines', () => {
   const row = notebookRow({ notebook_path: '/w/bench/parse.ipynb', cell_id: 'cell-2', new_source: 'plot(times)' }, { content: 'Updated cell cell-2 with plot(times)' });
-  assert.ok(row.change, 'the row has the cell as its change');
+  assert.ok(row.change, 'the row\'s change is the cell');
   assert.equal(row.change.kind, 'cell');
   assert.deepEqual(row.change.rows, [{ k: ' ', t: 'plot(times)', o: 1, n: 1 }]);
   assert.deepEqual(CLEAD.labelOf(row.change, () => []), { lead: '1 line', parts: [] }, '"1 line" at the row\'s right');
   assert.ok(WF.wholeFile(row.change), 'drawn as a whole text, its lines numbered');
-  assert.equal(WF.linesWord(row.change), '1 line', 'and so while the call runs');
+  assert.equal(WF.linesWord(row.change), '1 line', 'the row says "1 line" while the call runs too');
   const two = notebookRow({ notebook_path: '/w/bench/parse.ipynb', cell_id: 'cell-3', new_source: 'import time\nplot(sizes)\n' });
   assert.deepEqual(two.change.rows.map((r) => [r.t, r.n]), [['import time', 1], ['plot(sizes)', 2]]);
   assert.equal(CLEAD.labelOf(two.change, () => []).lead, '2 lines');
@@ -86,18 +88,18 @@ test('a deleted cell\'s row says Deleted, an emptied one\'s Empty cell, once the
   assert.match(PAGE, /else if \(own && own\.notebook && own\.notebook\.end && item\.state === 'done'\) entry\.state\.textContent = own\.notebook\.end;/);
 });
 
-test('the notebook\'s name is a link before the extension says the notebook is there', () => {
+test('the notebook\'s name is a link before the extension has checked that the notebook exists', () => {
   assert.equal(FL.linksAlways('Claude Code', 'NotebookEdit'), true);
   assert.equal(FL.linksAlways('Codex', 'NotebookEdit'), false);
   assert.equal(FL.tipOf('Claude Code', 'NotebookEdit', { path: '/w/a.ipynb' }, false), '', 'with no hover, as the panel\'s');
 });
 
-test('the row shows no box of the call\'s raw input, nor the program\'s sentence once it went through', () => {
+test('the row shows no box of the call\'s raw input, nor the program\'s result message once the call went through', () => {
   assert.match(PAGE, /\n\s*if \(own && own\.notebook\) entry\.inBox\.hidden = true;\n/, 'no IN box under a NotebookEdit\'s row');
   assert.match(PAGE, /\n\s*if \(own && own\.notebook && item\.state === 'done'\) entry\.outBox\.hidden = true;\n/, 'no OUT box once it went through');
 });
 
-/* Just enough of a row for EF.paint(): its classes, and a body holding its result's box and its change's box. */
+/* Just enough of a row for EF.paint(): its classes and a body with the result box and the change box. */
 function fakeEntry() {
   const classes = new Set();
   const body = { children: [] };
@@ -108,7 +110,7 @@ function fakeEntry() {
   return { el: { classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) } }, bodyBox: body, diffBox, outBox, classes };
 }
 
-test('a failed NotebookEdit keeps the cell\'s lines under its failure\'s words', () => {
+test('a failed NotebookEdit keeps the cell\'s lines under its error', () => {
   const row = notebookRow({ notebook_path: '/w/bench/read.ipynb', cell_id: 'cell-1', new_source: 'plot(sizes)' }, { content: 'Notebook file does not exist.', isError: true });
   assert.equal(row.state, 'error');
   assert.ok(row.change && row.change.rows.length === 1, 'the cell kept as its change');
@@ -122,18 +124,18 @@ test('a failed NotebookEdit keeps the cell\'s lines under its failure\'s words',
   assert.equal(same.diffBox.hidden, true, 'an edit that changes nothing still shows no lines');
 });
 
-test('the page names a NotebookEdit\'s row from its head, as before', () => {
+test('the page names a NotebookEdit\'s row from its head', () => {
   assert.match(PAGE, /if \(item\.name === 'NotebookEdit' && NBR\) \{ const h = NBR\.head\(item\.input\); return \{ name: h\.name, summary: h\.words, notebook: h \}; \}/);
 });
 
-/* ---------- a subagent's call of a kind of its own ---------- */
+/* ---------- a subagent's call of a kind other than the default ---------- */
 
 const agentCall = (input, extra = {}) => ({ kind: 'tool', name: 'Agent', state: 'done', input: JSON.stringify(input), ...extra });
 
-test('a subagent of a kind of its own is named for it, "Explore agent"', () => {
+test('a subagent of a kind other than the default: "Explore agent"', () => {
   assert.equal(CLR.kindName(agentCall({ description: 'Find other slow readers', prompt: 'p', subagent_type: 'Explore' })), 'Explore\u00a0agent');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'Plan' })), 'Plan\u00a0agent');
-  assert.equal(CLR.kindName({ kind: 'tool', name: 'Task', state: 'running', input: { subagent_type: 'code-reviewer' } }), 'code-reviewer\u00a0agent', 'a Task call too, its input an object');
+  assert.equal(CLR.kindName({ kind: 'tool', name: 'Task', state: 'running', input: { subagent_type: 'code-reviewer' } }), 'code-reviewer\u00a0agent', 'a Task call too, whose input is an object');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'code-review-agent' })), 'code-review-agent', 'a kind that ends in "agent" not said twice');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'pkg:explorer.agent' })), 'pkg:explorer.agent');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'superagent' })), 'superagent\u00a0agent', 'as the panel: only a separate word "agent"');
@@ -153,18 +155,18 @@ test('the default kinds, and any name the panel would not show, leave the row "A
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'x'.repeat(64) })), `${'x'.repeat(64)}\u00a0agent`, 'up to 64 characters');
 });
 
-test('the page names the row for its kind, and draws a dot between the name and the description', () => {
+test('chat.js names the row "<kind> agent" and puts a dot after the name when the call has a description', () => {
   assert.match(PAGE, /if \(\(item\.name === 'Agent' \|\| item\.name === 'Task'\) && CLR && NEW_LOOK\) \{\n\s*const kind = CLR\.kindName\(item\);\n\s*if \(kind\) return \{ name: kind, summary: String\(item\.summary \|\| ''\), agentKind: true \};/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('agent-kind', !!own && own\.agentKind === true && !asking\);/);
   assert.match(ROWS_CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-kind > \.tool-head:has\(> \.tool-lead > \.tool-summary:not\(:empty\)\) \.tool-name::after \{\s*content: '\\00a0\\00b7' \/ '';/);
 });
 
-/* ---------- a NotebookEdit's Open in editor ---------- */
+/* ---------- Open in editor on a NotebookEdit's row ---------- */
 
 const WO = require('../../media/claude-write-open.js');
 const { writeText } = require('../../src/host/write-text.js');
 
-/* Just enough of a button for WO.paint(). */
+/* A fake button with the parts WO.paint() touches. */
 function fakeButton() {
   const classes = new Set();
   const attrs = {};
@@ -181,11 +183,11 @@ test('a NotebookEdit\'s row has Open in editor, which opens the cell\'s new sour
   assert.deepEqual(writeText(done), { title: 'Notebook cell', text: 'plot(times)\nshow()' });
   const failed = notebookRow({ notebook_path: '/w/bench/read.ipynb', cell_id: 'cell-1', new_source: 'plot(sizes)' }, { content: 'Notebook file does not exist.', isError: true });
   assert.deepEqual(writeText(failed), { title: 'Notebook cell', text: 'plot(sizes)' }, 'a failed one too');
-  assert.deepEqual(writeText({ ...done, input: '{"notebook_path":"/w/bench/parse.ipynb","new_sou' }), { title: 'Notebook cell', text: 'plot(times)\nshow()' }, 'an input cut short opens the lines the row shows');
+  assert.deepEqual(writeText({ ...done, input: '{"notebook_path":"/w/bench/parse.ipynb","new_sou' }), { title: 'Notebook cell', text: 'plot(times)\nshow()' }, 'with the call\'s input cut short, the button opens the lines the row shows');
   const deleted = notebookRow({ notebook_path: '/w/a.ipynb', cell_id: 'c1', edit_mode: 'delete' }, { content: 'Deleted cell c1' });
   assert.equal(writeText(deleted), null, 'a deleted cell has nothing to open');
   const write = { kind: 'tool', name: 'Edit', state: 'done', change: { kind: 'edit', rows: [{ k: '-', t: 'a' }, { k: '+', t: 'b' }] } };
   const other = fakeButton();
   WO.paint(other, write, { agent: 'Claude Code', wf: WF });
-  assert.equal(other.hidden, true, 'any other row\'s button left to Open diff\'s rule');
+  assert.equal(other.hidden, true, 'an Edit row\'s button stays hidden here');
 });

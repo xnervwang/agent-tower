@@ -14,7 +14,8 @@
  *                       paragraph's left edge as the words do and ending at least 6px before Copy, with the log as it is
  *                       and again 500px wide
  *   a heading first     a reply in the page starting with a heading has its time in the reading ink
- *                       (var(--at-ink-read)) with no letter spacing of the heading's, as it is not on the heading's line
+ *                       (var(--at-ink-read)) with none of the heading's letter spacing, since it is not on the
+ *                       heading's line
  *   an image            4px corner
  * The last two on a reply the page is given in its log for the check and takes out after; sizes to 0.5px. The theme and
  * the channel setting are put back as they were.

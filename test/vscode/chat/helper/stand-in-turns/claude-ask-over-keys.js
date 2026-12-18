@@ -38,8 +38,8 @@ function made(file) {
   });
 }
 
-/* Asks `questions` with AskUserQuestion and settles its call with the answer: 'answered', 'stopped' for a denial that
-   asks to interrupt, or 'declined'. */
+/* Asks `questions` with AskUserQuestion, settles that call with the answer, and returns 'answered', 'stopped' for a
+   denial that asks to interrupt, or 'declined'. */
 async function question(ctx, questions) {
   const id = ctx.id('toolu');
   const input = { questions };

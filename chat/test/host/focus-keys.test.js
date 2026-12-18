@@ -45,6 +45,10 @@ test('Cmd+Esc goes back to the editor from a chat tab and from the chat sidebar'
     /* As the Claude Code panel's blur, whose only condition is !editorTextFocus: wherever none of the focusInput keys
        is meant (no text editor, terminal, list, text box, welcome page or empty group), as in the sidebar's page. */
     'isWorkspaceTrusted && !agentTower.chat.otherChatLast && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && !activeEditorGroupEmpty',
+    /* The same where Claude Code's panel shows a chat, also with an empty editor group and after the panel was in front
+       last: the key may be that panel's, which the command tells by none of the extension's pages holding the
+       keyboard (esc-beside-official.test.js). */
+    'isWorkspaceTrusted && claude-vscode.sideBarActive && !editorTextFocus && !terminalFocus && !listFocus && !textInputFocus && !inputBoxFocus && !inWelcome && (!activeEditorGroupEmpty || !editorAreaFocus)',
   ]);
   /* VS Code takes the last matching binding: the sidebar's message box also matches the list / text box one, which would
      keep the focus in the sidebar, so the sidebar's way back comes after every binding that focuses the message box. */

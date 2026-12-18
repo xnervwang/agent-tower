@@ -9,18 +9,18 @@
  * supervisor in front that leads "Cursor quick", whose reply is not read yet, and observes "Prior method context
  * layer", which is working; two other supervisors, "Manage global move note" and "Flag reduce back find allow value";
  * a conversation with a long title, one whose title is "[turn:corpus-wait] acc-closed-running", and a new one with no
- * message yet. The page's body is made that wide, as a panel that wide is, so its narrow rules apply.
+ * message yet. The page's body is set to that width, as in a panel that wide, so that its narrow rules apply.
  *
  * Passes when, at each width, every row's state or plan ("finished, not read yet", "working") is drawn whole, neither
- * cut nor squeezed to nothing, and every "a supervisor" is too, or gives way only as far as 4em beside a title on one
- * line; nothing of a row is past the page's right edge, and each row's time is beside its title; and the
+ * cut off nor squeezed to nothing, and every "a supervisor" is too, or gives way only as far as 4em beside a title on
+ * one line; no part of a row is past the page's right edge, and each row's time is beside its title; and the
  * Supervisor box names the new conversation "New conversation (Claude Code)", as its row is named, with no option that
  * is only an id. Then at every width from SWEEP's first to its last: no supervisor's crown is on a line by itself, no
- * title is broken between two letters of a word, and where the panel is wider than 420px no supervisor's title wraps
- * while its "a supervisor" still has more than 4em. Last, in the panel's own page at its own size, a list that fits
- * only without a scroll bar, drawn after one that needed the bar, has none (the bar's width would wrap the probe's two
- * boxes onto two lines, which no longer fit then). What was read is written to <out>/supervisor-narrow.json; the page
- * then shows its own list again.
+ * title is broken between two letters of a word, where the panel is wider than 420px no supervisor's title wraps while
+ * its "a supervisor" still has more than 4em, and no part of a row is past the right edge. Last, in the panel's own
+ * page at its own size, a list that fits only without a scroll bar, drawn after one that needed the bar, has none (the
+ * bar's width would wrap the probe's two boxes onto two lines, which no longer fit then). What was read is written to
+ * <out>/supervisor-narrow.json; the page then shows its own list again.
  */
 const fs = require('fs');
 const path = require('path');
@@ -49,7 +49,7 @@ function fixture() {
   return { model, html: view.body(model), fresh: id(6) };
 }
 
-/* In the panel's page: whether it is the Supervisor panel's. */
+/* In the panel's page: whether it is the Supervisor panel. */
 function isPanel() {
   return !!document.getElementById('body') && [...document.querySelectorAll('style')].some((s) => s.textContent.includes('.pick select'));
 }
@@ -183,7 +183,7 @@ async function scrollBack() {
   } finally { apply(was); }
 }
 
-/* In the panel's page: its own list again, as before drawAndRead. */
+/* In the panel's page: puts back its own list, as it was before drawAndRead. */
 function restore() {
   const was = window.__supNarrowWas;
   if (!was) return false;

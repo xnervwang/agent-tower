@@ -233,7 +233,7 @@ test("the line under the title and the rows' second lines are in the dialog's qu
   assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \{[\s\S]*?--cc-dialog-quiet: /, 'claude-look.css gives the quiet ink to both pages');
 });
 
-test("an OpenCode page's background tasks under Work left running stand in the column of this conversation's row", () => {
+test("on an OpenCode page, the background tasks under Work left running line up with this conversation's row", () => {
   /* The page draws them as rows (taskRow) in a section of its own with its heading, which the Claude Code page's line
      (plainHead, map-tasks) does not replace. */
   assert.match(PAGE, /if \(e\.kind === 'command' && MX && AGENT !== 'Codex'\) return taskRow\(e, title, notes\);/);
@@ -242,7 +242,7 @@ test("an OpenCode page's background tasks under Work left running stand in the c
   assert.deepEqual(rule(`${NOT_CODEX} ${ITEM}`), { 'align-self': 'stretch', 'align-items': 'stretch', 'max-width': 'none', margin: '0 -8px' });
   assert.deepEqual(rule(`${NOT_CODEX} .map-work:not(.map-tasks) > .map-item > .map-card.map-row`), { width: 'auto', 'max-width': 'none' },
     'not the 440px of a row elsewhere, which would end its chevron 46px short of this conversation\'s');
-  assert.deepEqual(rule(`${HC} ${ITEM}`), { margin: '0' }, 'in line with the words in a high contrast theme, as the background tasks are there');
+  assert.deepEqual(rule(`${HC} ${ITEM}`), { margin: '0' }, 'in line with the words in a high contrast theme');
   /* Both ends against this conversation's row, from the dialog's inside W wide: its row runs from -8 to W (the tree
      8px out to the left, no room of its own); a section keeps 8px of room at its right (chat.css), which the rows' -8px
      at both sides take back. In a high contrast theme the tree is in line with the words and the background tasks end

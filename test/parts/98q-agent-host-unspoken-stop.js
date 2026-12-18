@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A conversation that has had no message, whose last window leaves, in the conversation host (src/agent-host/host.js
+ * A conversation with no message yet in the conversation host, when its last window goes (src/agent-host/host.js
  * leftUnspoken): the host closes it at once, which stops its program, while one that has had a message stays for the
  * idle time with its program running. First on the fake engine of test/fake-host-engine.js: a tab closed before the
  * first message, then that conversation opened again and sent one; a window gone with both kinds attached; one shown in
- * two windows; one a host module made that no window attached to. Then Claude Code conversations on the stand-in
+ * two windows; one that a host module made and no window attached to. Then Claude Code conversations on the stand-in
  * program of 96b-engine-claude.js, with the engine's own idle stop far off: one whose program started before its first
  * message has it stopped once its tab closes, and one that ran a turn keeps its program.
  */
@@ -45,7 +45,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     fake.engine.createSession = async (...a) => wrap(await createSession(...a));
     fake.engine.session = async (...a) => wrap(await session(...a));
     let api = null;
-    /* The idle close far off, as its half hour is. */
+    /* Idle closing set far enough off not to happen here, as with its default of half an hour. */
     const host = createHost({ d, version: 't', log: (l) => logs.push(l), idleConversationMs: 600000, idleHostMs: 600000,
       makeBackend: () => createRouter({ engines: { opencode: { channels: () => [] } }, loadEngine: () => ({ createEngine: () => fake.engine }) }),
       modules: [(a) => { api = a; return {}; }] });
@@ -64,7 +64,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       a.dispose();
       const closed = await until(() => !host.records.has(key(a.id)), 3000);
       eq([!!closed, fake.live.has(a.id), disposals.get(a.id) || null, logs.includes(`closing ${key(a.id)}: ${WHY}`)], [true, false, { why: WHY }, true],
-        'a conversation whose tab closed before its first message is closed in the host at once, its engine told why, and its object let go of');
+        'a conversation whose tab closed before its first message is closed in the host at once, its engine is told why, and its object is released');
       /* Opened again from its id, as a tab restored after a reload opens it: a new record, which takes a message. */
       const again = await w.session(a.id);
       await again.history();
@@ -72,7 +72,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       again.dispose();
       await wait(300);
       eq([end && end.reason, host.records.has(key(a.id)), fake.live.has(a.id), disposals.has(a.id) && disposals.get(a.id) !== null], ['endTurn', true, true, true],
-        'opened again it goes on as a new record and takes its first message; once it has had one, its tab closed leaves it open in the host');
+        'opened again it goes on as a new record and takes its first message; once it has had one, closing its tab leaves it open in the host');
 
       /* A window gone with a conversation of each kind attached. */
       const w2 = window();
@@ -88,7 +88,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       await wait(300);
       eq([!!gone, fake.live.has(quiet.id), host.records.has(key(spoke.id)), fake.live.has(spoke.id), host.records.has(key(spoke.id)) ? host.records.get(key(spoke.id)).clients.size : -1],
         [true, false, true, true, 0],
-        'a window that goes closes the conversation it showed that had no message, and leaves the one that had a message open in the host with no window');
+        'when a window goes, the host closes the conversation it showed that had no message, and keeps the one with a message open with no window');
 
       /* Shown in two windows, it stays while one of them still shows it. */
       const w3 = window();
@@ -105,7 +105,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const kept = host.records.has(key(x.id));
       y.dispose();
       const left = await until(() => !host.records.has(key(x.id)), 3000);
-      eq([kept, !!left], [true, true], 'one shown in two windows stays open while the second still shows it, and is closed once that one leaves too');
+      eq([kept, !!left], [true, true], 'a conversation shown in two windows stays open while the second window still shows it, and closes once that window goes too');
 
       /* One a host module made, as a supervisor's --open does, that no window attached to. */
       const made = await api.create(base, {});
@@ -167,7 +167,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const took = Date.now() - closedAt;
       const said = engineLog.find((l) => l.startsWith(`claude (pid ${pid}): the engine stops it:`)) || '';
       eq([before, !!stopped, took < 10000, host.records.has(key(a.id)), said.endsWith(WHY)], [[true, true], true, true, false, true],
-        "a Claude Code conversation whose program started before its first message has its program stopped once its tab closes, long before the engine's idle time, the engine told why");
+        "a Claude Code conversation whose program started before its first message has its program stopped once its tab closes, long before the engine's idle time, and the engine's log says why");
 
       /* One that ran a turn keeps its program. */
       const b = await w.createSession(cwd, {});

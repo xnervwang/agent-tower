@@ -1,0 +1,67 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The cards over the message box that ask about a setting step aside for a request, on every agent's page: Agent
+ * Tower's ask for a token mode (token-ask.js) and a Codex page's ask to trust the work plan hooks (codex-composer.js
+ * showTrustAsk), and any card the page docks over the box with the class `dock-yields`. They are no part of the
+ * conversation and can wait, while a request cannot go on until it is answered; stacked over the box with one, they
+ * left a narrow page's request a strip of its own height with a scroll bar inside it, or pushed the page's header out
+ * of the page.
+ *
+ * - While a request waits on the page, an approval, a question or a plan in the log or over the box as rail-over.js
+ *   counts them (ASKS), or a Codex page's Implement this plan? over the box, the dock is marked `data-request-waits`
+ *   (MARK) and dock-yield.css takes those cards out of the page. Each stays where it is, still asking, and is back as
+ *   it was once no request waits: what the user has not answered yet is not lost. The mark follows the requests as
+ *   they come, are answered and go, and as the page draws a whole view again, watching the log and the dock.
+ * - In a page too narrow for those cards to keep their buttons beside their words, dock-yield.css shows the first of
+ *   them alone; the next shows once it is answered.
+ *
+ * The page loads this file as window.DockYield after rail-over.js and before chat.js, which makes one with create({
+ * doc, dock, log }); the tests require it.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./rail-over.js'));
+  else root.DockYield = factory(root.RailOver);
+}(typeof self !== 'undefined' ? self : this, (RailOver) => {
+  /* The requests that wait, as the rail keeps off them, and the plan's Implement this plan? over the box. */
+  const ASKS = `${RailOver.ASKS}, #dock > #implementAsk`;
+  /* The classes of the cards that step aside (dock-yield.css names the same). */
+  const YIELDS = Object.freeze(['tk-ask-wrap', 'cx-trust-ask-wrap', 'dock-yields']);
+  const MARK = 'data-request-waits';
+  /* What a change to which shows, settles or hides a request. */
+  const WATCH = Object.freeze({ childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+
+  /* Whether a request waits in document `doc`: one of ASKS not hidden. */
+  function waits(doc) {
+    if (!doc || typeof doc.querySelectorAll !== 'function') return false;
+    for (const c of doc.querySelectorAll(ASKS)) if (c && !c.hidden) return true;
+    return false;
+  }
+
+  /* o: { doc, dock, log } */
+  function create(o = {}) {
+    const doc = o.doc || (typeof document !== 'undefined' ? document : null);
+    const dock = o.dock || (doc && doc.getElementById ? doc.getElementById('dock') : null);
+    const log = o.log || (doc && doc.getElementById ? doc.getElementById('log') : null);
+    function paint() {
+      if (!dock || typeof dock.setAttribute !== 'function') return false;
+      const on = waits(doc);
+      const was = typeof dock.hasAttribute === 'function' ? dock.hasAttribute(MARK) : false;
+      if (on && !was) dock.setAttribute(MARK, '');
+      else if (!on && was) dock.removeAttribute(MARK);
+      return on;
+    }
+    /* Marked as the requests change, in the same task as the change, before the page is drawn with it. */
+    if (typeof MutationObserver === 'function') {
+      const watch = new MutationObserver(() => { paint(); });
+      for (const n of [log, dock]) if (n) watch.observe(n, WATCH);
+    }
+    paint();
+    return { paint, waiting: () => !!dock && typeof dock.hasAttribute === 'function' && dock.hasAttribute(MARK) };
+  }
+
+  return { ASKS, YIELDS, MARK, WATCH, waits, create };
+}));
