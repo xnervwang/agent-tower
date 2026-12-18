@@ -12,7 +12,8 @@
  *   countdown  the prompt cache's minutes, while it is warm, are left out; the model's tooltip still has them
  *   readings   the context ring, and the cache's watch, go after the model's name
  *   word       the selection's pill says "3 lines" for "3 lines selected"
- *   menu       the / button goes up too, the information, history, Focus view, sound and sub-agent buttons with it
+ *   menu       the / button goes up too, the sub-agent filter and this extension's buttons still on the buttons'
+ *              line with it
  *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
  *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
  *   pills      on a Claude Code page, as agents-up, where the model's line has room for the pill though not for 8em
