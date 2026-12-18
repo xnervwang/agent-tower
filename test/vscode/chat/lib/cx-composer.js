@@ -100,8 +100,16 @@ async function openCodex(t) {
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
   const id = await until(async () => ((await ext('return api.test.chatPages();')) || []).find((x) => !before.has(x)) || null, 20000);
   const chat = id ? await frameWith(page, 'body[data-agent="Codex"] #input', 20000, id) : null;
-  /* The model pill names Codex's model once the page has the stand-in's list. */
-  if (chat) await until(() => chat.evaluate(() => !/Loading/.test(document.getElementById('model').textContent)), 15000);
+  /* The page as it stays once it has opened: the model button named for the stand-in's list, its loading bar (which
+     has no words) gone and the model's name drawn (codex-chrome.js paintModel); the row of buttons no longer held back
+     (body data-opening "tools", chat.js opened()); the placeholder's words drawn over the empty box (paintHint). */
+  if (chat) await until(() => chat.evaluate(() => {
+    const m = document.getElementById('model');
+    const name = m ? m.querySelector('.model-name') : null;
+    const hint = document.querySelector('#input + .cx-input-hint');
+    return m && !m.dataset.cxModelState && m.getAttribute('aria-label') === 'Switch model or effort' && name && name.textContent.trim()
+      && !String(document.body.dataset.opening || '').split(' ').includes('tools') && hint && hint.textContent.trim() ? true : null;
+  }).catch(() => null), 20000);
   return { id, chat };
 }
 
