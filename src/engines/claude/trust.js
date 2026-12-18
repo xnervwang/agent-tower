@@ -175,7 +175,11 @@ function trustFolder(cwd, { env = process.env, platform = process.platform } = {
  * { sources, env, workspaceTrust? }, the setting sources to pass, the variables to add, and the initialize field for a
  * home folder a page trusted. `log(line)` hears the programs stopped once their folder is trusted.
  */
-function create({ env = process.env, channels = () => [], log = () => {} } = {}) {
+/* How long a conversation whose folder became trusted has to have had nothing to do before its program is stopped to
+   start again with the folder's settings (startAgain). */
+const SETTLE_MS = 5000;
+
+function create({ env = process.env, channels = () => [], log = () => {}, settleMs = SETTLE_MS } = {}) {
   const envOf = (channel) => {
     let ch = {};
     try { ch = pick(channels(), String(channel || '')) || {}; } catch (_) { ch = {}; }
@@ -195,9 +199,10 @@ function create({ env = process.env, channels = () => [], log = () => {} } = {})
     leftRunning.set(c, 0);
     c.on((ev) => { if (ev && ev.type === 'pending') leftRunning.set(c, Array.isArray(ev.items) ? ev.items.length : 0); });
   };
-  const free = (c) => c.status === 'idle' && !(leftRunning.get(c) > 0);
-  /* Each of those whose folder is trusted now has its program stopped, at once when no turn runs and nothing it
-     started still runs, else as soon as that is so. */
+  const free = (c) => c.status === 'idle' && !(leftRunning.get(c) > 0) && !(typeof c.hasWork === 'function' && c.hasWork());
+  /* Each of those whose folder is trusted now has its program stopped, at once when it has nothing to do (no turn, no
+     message it was sent, no prompt, nothing it started still running: conversation.js hasWork), else once that has
+     been so for SETTLE_MS, as the program may begin a turn of its own for the end of the work it left running. */
   const startAgain = () => {
     for (const c of [...without]) {
       if (typeof c.running !== 'function' || !c.running()) { without.delete(c); continue; }
@@ -207,9 +212,18 @@ function create({ env = process.env, channels = () => [], log = () => {} } = {})
       without.delete(c);
       const stop = () => { log(`${c.id}: its folder is trusted now, so its program, started with the user's settings alone, stops to start again with the folder's`); c.stop('its folder was trusted'); };
       if (free(c)) { stop(); continue; }
+      let timer = null;
+      const look = () => {
+        timer = null;
+        if (!free(c)) return;
+        off();
+        if (c.running() && !without.has(c)) stop();
+      };
       const off = c.on((ev) => {
         if (!ev || (ev.type !== 'turnEnd' && ev.type !== 'pending')) return;
-        setImmediate(() => { if (!free(c)) return; off(); if (c.running() && !without.has(c)) stop(); });
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(look, settleMs);
+        if (timer.unref) timer.unref();
       });
     }
   };

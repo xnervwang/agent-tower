@@ -42,11 +42,13 @@
   const stripeWords = (row) => (row.stripe === 'closed' && row.runs ? 'Closed here lately, still running' : STRIPE_WORDS[row.stripe] || '');
   /* Where else a row is open, by the icon at its end (src/session-list.js awayOf); the background process's has the
      terminal drawing. AWAY_WORDS is that icon's hover. */
-  const AWAY_PLACES = { window: 'another VS Code window', terminal: 'a terminal or another program', background: 'the Agent Tower background process' };
+  const AWAY_PLACES = { window: 'another VS Code window', terminal: 'a terminal or another program', background: 'the Agent Tower background process',
+    panel: "its agent's own panel in this window" };
   const AWAY_WORDS = Object.fromEntries(Object.entries(AWAY_PLACES).map(([k, place]) => [k, `Open in ${place}`]));
-  /* Where a row is open: this window, the place its icon names, or, for a row whose agent still runs it with no tab
-     open, the background. */
-  const placeOf = (row) => (row.here ? 'this window' : AWAY_PLACES[row.away] || (row.stripe === 'live' ? 'the background' : ''));
+  /* Where a row is open: this window, the place its icon names (for the official panel in this window, the panel its
+     source names, `awayWhere`), or, for a row whose agent still runs it with no tab open, the background. */
+  const placeOf = (row) => (row.here ? 'this window' : (row.away === 'panel' && row.awayWhere) || AWAY_PLACES[row.away] || (row.stripe === 'live' ? 'the background' : ''));
+  const awayWords = (row) => (row.away === 'panel' && row.awayWhere ? `Open in ${row.awayWhere}` : AWAY_WORDS[row.away] || '');
   /* The row's name for a screen reader, in the Claude Code panel's order: what it is doing (Needs input for one waiting
      for the user, else Working and where, Unread for a reply not read, or where it is open while idle; nothing for a
      closed idle one), its title, the worktree it is in and its time, joined by commas. */
@@ -188,8 +190,8 @@
       if (row.away && r._p.away.dataset.away !== row.away) {
         r._p.away.dataset.away = row.away;
         r._p.away.replaceChildren(icon(row.away === 'window' ? 'window' : 'terminal'));
-        r._p.away.title = AWAY_WORDS[row.away] || '';
       }
+      if (row.away && r._p.away.title !== awayWords(row)) r._p.away.title = awayWords(row);
       /* The duration with its unit, 3m in "closed 3m" (Recently closed) or 23d in "23d left" (Archived), goes in
          .sl-time-n, the fixed-width span, so that it lines up with the times of the other rows. */
       if (r._p.time.textContent !== (row.time || '') || r._p.time.dataset.due !== (row.due ? '1' : '')) {
@@ -239,5 +241,5 @@
     return { makeRow, fillRow, markTitle };
   }
 
-  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
+  return { ICONS, ACTS, STRIPE_WORDS, AWAY_WORDS, awayWords, stripeWords, rowName, forkEnd, letterLogo, kit, createRowPainter };
 }));

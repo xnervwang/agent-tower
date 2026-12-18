@@ -26,11 +26,12 @@
  * it different after its look at Codex than before, keeps nothing, and the next pass looks again. The commands, the
  * trust dialog and a change of the settings always go to Codex, and once they have, what was kept is dropped.
  *
- * While Codex's config.toml has Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
- * plugin.js otherCopies), a pass does none of that: a conversation would run both copies' hooks, with two plans and two
- * of every reminder. The row above the plan names the other copy. Every EVERY_MS, once config.toml has changed since
- * that look, a pass looks again, and installs this one when the other is no longer loaded. While this one is not loaded
- * beside it, the plans are the other copy's: plansFrom() names its data folder in Codex's home
+ * Codex's config.toml can have Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
+ * plugin.js otherCopies). A copy no installed extension keeps, and one of an extension Agent Tower replaces, installed
+ * or not, has its registration taken out first (codex-strays.js). This copy is installed and loaded whatever is left;
+ * while another copy is still loaded beside it, a conversation runs both copies' hooks, and the row above the plan says
+ * so and names it. While Codex does not load this copy (the user stopped it, or the token mode) and loads another, the
+ * plans are the other copy's: plansFrom() names its data folder in Codex's home
  * (<home>/plugins/data/<plugin>-<marketplace>, src/engines/codex/plugin-names.js), which the window reads the plans
  * from and never writes in, and onDidChangePlansFrom fires when that changes.
  *
@@ -135,16 +136,15 @@ const msgOf = (e) => String((e && e.message) || e || 'no reason was given');
 /* What a failure said, or '' when it said nothing. */
 const reasonOf = (e) => String((e && e.message) || (typeof e === 'string' ? e : '') || '');
 
-/* What the row above the plan and the commands say while Codex loads another copy of the plugin: `ids`, and whether
-   Codex loads this extension's copy too. */
+/* What the row above the plan says while Codex loads other copies of the plugin, `ids`, and whether it loads this
+   extension's copy too. */
 function othersDetail(ids, oursLoaded) {
   const named = `${ids.join(', ')}, the same work plan plugin from another marketplace`;
   return oursLoaded
     ? `Codex loads ${named}, as well as ${brand.displayName}'s copy, so every Codex conversation runs the hooks of both: two plans and two of `
       + `every reminder. Stop Codex loading one of them; "Stop Loading the Work Plan Plugin in Codex" stops ${brand.displayName}'s.`
-    : `Codex loads ${named}, so ${brand.displayName} does not install or load its own copy beside it: a conversation would run the hooks of `
-      + `both. The plans shown are the ones that copy keeps, and ${brand.displayName} leaves them to it. Once Codex no longer loads it, `
-      + `${brand.displayName} installs its own.`;
+    : `Codex loads ${named}, and not ${brand.displayName}'s copy, so the plans shown are the ones that copy keeps. `
+      + `"Install the Work Plan Plugin into Codex" loads ${brand.displayName}'s copy.`;
 }
 
 /* The data folder Codex gives the copy `id` of the plugin (<plugin>@<marketplace>) in Codex's home `home`, or '' for an
@@ -301,12 +301,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const hooksListed = new vscode.EventEmitter();
   subs.push(hooksListed);
   const hooksKey = () => review.map((h) => `${h && h.key}\u0000${h && h.currentHash}\u0000${h && h.trustStatus}`).sort().join('\n');
-  /* The other copies of the plugin Codex loaded at the last look, and config.toml as it was then: while it is
-     unchanged, so is that answer. */
+  /* The other copies of the plugin Codex loaded at the last look, and whether it loaded this one too. */
   let others = [];
-  /* Whether Codex loaded this copy as well when the other copies held it back. */
-  let heldLoaded = false;
-  let seenConfig = null;
+  let oursLoaded = true;
   let lastSaid = '';
   let disposed = false;
   const problems = { others: null, install: null, python: null, trust: null };
@@ -317,8 +314,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const fault = (line) => { faults++; say(line); };
 
   const trusted = () => vscode.workspace.isTrusted !== false;
-  const blocked = () => others.length > 0;
-  const writable = () => trusted() && !blocked();
+  const writable = () => trusted();
   const ask = (kind, text, ...rest) => (disposed ? Promise.resolve(undefined)
     : Promise.resolve(noticeTime[kind](vscode, text, ...rest)).catch(() => undefined));
   const tell = (text) => { ask('info', text); };
@@ -348,10 +344,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (!trusted()) return null;
     return problems.others || problems.install || problems.python || problems.trust || null;
   }
-  /* The other copies' data folders the plans are read from while they hold this copy back and Codex does not load it
-     beside them; empty otherwise. */
+  /* The other copies' data folders the plans are read from while Codex loads them and not this one; empty otherwise. */
   function plansFrom() {
-    if (!blocked() || heldLoaded) return [];
+    if (oursLoaded || !others.length) return [];
     const home = codexHome || names.codexHomeIn(env);
     return others.map((id) => dataDirOf(id, home)).filter(Boolean);
   }
@@ -410,17 +405,13 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { const st = fs.statSync(path.join(codexHome, 'config.toml')); return `${st.mtimeMs}:${st.size}`; } catch (_) { return 'none'; }
   };
 
-  /* Codex loads other copies of the plugin, `ids`: nothing more is done for this one, and the row says why. */
-  function holdBack(ids, oursLoaded) {
-    others = ids.slice();
-    heldLoaded = !!oursLoaded;
-    seenConfig = configStat();
-    problems.others = othersNotice(others, oursLoaded);
-    problems.install = null;
-    problems.python = null;
-    problems.trust = null;
-    review = [];
-    sayOnce(`the plugin is left alone: Codex loads ${others.join(', ')}`);
+  /* Codex loads other copies of the plugin, `ids` (none: the row has nothing to say about them), and this one too when
+     `loaded`. */
+  function besides(ids, loaded) {
+    others = Array.isArray(ids) ? ids.slice() : [];
+    oursLoaded = loaded !== false;
+    problems.others = others.length ? othersNotice(others, oursLoaded) : null;
+    if (others.length) sayOnce(`Codex loads ${others.join(', ')}${oursLoaded ? ' beside this copy' : ', and not this copy'}`);
   }
 
   /* Resolves to the engine's answer: 'unloaded', 'loaded', 'left', or 'failed'. */
@@ -429,6 +420,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       const r = await e.pluginTokenMode({ unload: interfaceMode(), python });
       if (r !== 'left') say(`the token mode is ${tokenMode.labelOf(tokenMode.modeNow(vscode))}: ${typeof r === 'string' ? r : JSON.stringify(r)}`);
       if (r === 'failed') faults++;
+      if (r === 'unloaded' || r === 'loaded') besides(others, r === 'loaded');
       return r;
     } catch (err) { fault(`following the token mode failed: ${msgOf(err)}`); return 'failed'; }
   }
@@ -485,11 +477,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     sayTaken(st);
     if (st && st.home) codexHome = st.home;
     if (st && Array.isArray(st.others) && st.others.length) st = await codexStrays.settle(e, st, { vscode, python, say, failed: () => { faults++; } });
-    const loadedHere = st && st.load === 'loaded';
-    if (st && Array.isArray(st.others) && st.others.length) { holdBack(st.others, loadedHere); return; }
-    others = [];
-    seenConfig = null;
-    problems.others = null;
+    besides(st && st.others, !!st && st.load === 'loaded');
     heldOff = false;
     if (load !== true && !workPlanRuns()) {
       const versions = st && st.installed && st.installed.versions;
@@ -508,9 +496,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (load === true || !st.installed || !st.installed.current) {
       try {
         const r = await e.installPlugin({ load, python });
-        if (r && r.skipped && Array.isArray(r.others) && r.others.length) { holdBack(r.others, loadedHere); return; }
         if (r && r.skipped) throw new Error(r.skipped);
         say(`installed the plugin ${(r && r.version) || ''} (${(r && r.python) || ''}, ${r && r.loaded ? 'loaded' : 'not loaded'})`);
+        besides(others, !!(r && r.loaded));
         sayTaken(r);
         problems.install = null;
         if (load !== true) fresh = true;
@@ -541,7 +529,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         platform: process.platform, extensions } }) };
     } catch (err) { say(`what a look at Codex goes by could not be read: ${msgOf(err)}`); return null; }
   }
-  const found = () => ({ codexHome, others: others.slice(), heldLoaded, heldOff, listed, review: review.slice() });
+  const found = () => ({ codexHome, others: others.slice(), loaded: oursLoaded, heldOff, listed, review: review.slice() });
   const isHook = (h) => !!h && typeof h === 'object' && typeof h.key === 'string' && typeof h.currentHash === 'string';
   /* The state a pass with findings `f` (found(), above) leaves, as keep() leaves it; false for findings not in that form. */
   function takeUp(f) {
@@ -549,10 +537,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       || !Array.isArray(f.review) || !f.review.every(isHook)) return false;
     keptOnce = true;
     codexHome = f.codexHome;
-    if (f.others.length) { holdBack(f.others, !!f.heldLoaded); return true; }
-    others = [];
-    seenConfig = null;
-    problems.others = null;
+    besides(f.others, f.loaded !== false);
     problems.install = null;
     heldOff = !!f.heldOff;
     review = heldOff ? [] : f.review.slice();
@@ -590,12 +575,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     } else say('what the look goes by changed while Codex was looked at, so what it found is not kept');
   }
 
-  /* One pass; a pass already waiting or running is joined rather than run twice. While another copy of the plugin held
-     this one back and config.toml is as it was then, there is nothing to start Codex for. */
+  /* One pass; a pass already waiting or running is joined rather than run twice. */
   function sync() {
     if (disposed) return Promise.resolve(null);
     if (!trusted()) { note(); return Promise.resolve(null); }
-    if (blocked() && seenConfig !== null && seenConfig === configStat()) { note(); return Promise.resolve(null); }
     if (running) return running;
     running = queued(pass)
       .catch((err) => { say(msgOf(err)); return null; })
@@ -707,7 +690,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       }
       if (pick === SETTINGS) Promise.resolve(vscode.commands.executeCommand(`${brand.prefix}.openCodexSettings`)).catch((err) => say(`opening Codex Settings failed: ${msgOf(err)}`));
       if (pick !== GO) { problems.trust = NOT_TRUSTED; note(); return false; }
-      if (!writable()) { if (command && blocked()) tell(problems.others.detail); return false; }
+      if (!writable()) return false;
       const shown = hooks.map((h) => ({ key: h.key, currentHash: h.currentHash }));
       let r;
       try {
@@ -733,8 +716,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return false;
   }
 
-  /* Looks at Codex again whatever the last look found, and installs the plugin loaded unless another copy holds it
-     back. With no Python, where python.org has a build for this machine, it first offers to download one. */
+  /* Looks at Codex again whatever the last look found, and installs the plugin loaded. With no Python, where python.org
+     has a build for this machine, it first offers to download one. */
   async function installCommand() {
     if (restricted()) return false;
     await locate();
@@ -746,7 +729,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { await run(changing((e) => keep(e, { load: true }))); } catch (err) { problems.install = failedAt(INSTALL_STEP, err); }
     note();
     const problem = planNotice();
-    if (problem && problem !== NOT_TRUSTED) {
+    if (problem && problem !== NOT_TRUSTED && problem !== problems.others) {
       ask('error', `The work plan plugin is not ready in Codex. ${problem.detail || ''}`.trim());
       return false;
     }
@@ -775,7 +758,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { await run(changing((e) => e.setPluginLoaded({ enabled: false }))); } catch (err) { ask('error', `Codex was not told to stop loading the work plan plugin: ${msgOf(err)}`); return false; }
     review = [];
     problems.trust = null;
-    if (blocked()) { heldLoaded = false; problems.others = othersNotice(others, false); }
+    besides(others, false);
     note();
     tell(`${brand.displayName}: Codex will not load the work plan plugin. It stays installed, with its hooks still trusted; run `
       + `"${brand.displayName}: Install the Work Plan Plugin into Codex" to load it again.`);
@@ -784,13 +767,12 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   async function trustCommand() {
     if (restricted()) return false;
-    if (blocked()) { tell(problems.others.detail); return false; }
     return trustFlow({ command: true, modal: true });
   }
 
   function tick() {
     if (!trusted()) { note(); return; }
-    if (!keptOnce || blocked()) sync();
+    if (!keptOnce) sync();
     else note();
   }
 

@@ -6,7 +6,8 @@
 /*
  * Another copy of the work plan plugin that an uninstalled extension left registered in Codex
  * (src/engines/codex/plugin-strays.js): while the extension whose global storage holds its marketplace is installed the
- * copy is left alone and this one holds back; once it is not, the copy's [plugins."<id>"] entry and its marketplace's
+ * copy is kept, unless that extension is one Agent Tower replaces, whose copies are strays installed or not; once it is
+ * not, the copy's [plugins."<id>"] entry and its marketplace's
  * entry go, through Codex's config/batchWrite, with the trust given to its hooks and its files in Codex's cache left
  * where they are, and this extension's copy is then installed. Its plans move into this copy's data folder, its own
  * folder becomes a link to that one, and the link goes a week later. A copy config.toml sets not to be loaded whose
@@ -59,10 +60,15 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       await raw.stop();
       const cache = path.join(home, 'plugins', 'cache', 'codex-plus', 'agent-work-plan');
 
-      const kept = await engine.dropStrayPlugins({ installed: (id) => id === 'xnervwang.codex-plus' });
       const held = await engine.pluginStatus({});
-      eq([kept, held.others, /\[plugins\."agent-work-plan@codex-plus"\]/.test(config())], [{ dropped: [], left: [], moved: [] }, ['agent-work-plan@codex-plus'], true],
-        'while the extension whose storage holds its marketplace is installed, the copy is left registered and this one holds back');
+      const cfgOf = (market, source) => ({ marketplaces: { [market]: { source } }, plugins: { [`agent-work-plan@${market}`]: { enabled: true } } });
+      const otherStore = path.join(path.dirname(path.dirname(storage)), 'someone.other-plans', 'marketplace');
+      eq([held.others, strays.strays(cfgOf('codex-plus', storage), ['agent-work-plan@codex-plus'], () => true),
+        strays.strays(cfgOf('other-plans', otherStore), ['agent-work-plan@other-plans'], (id) => id === 'someone.other-plans'),
+        strays.strays(cfgOf('other-plans', otherStore), ['agent-work-plan@other-plans'], () => false)],
+      [['agent-work-plan@codex-plus'], ['agent-work-plan@codex-plus'], [], ['agent-work-plan@other-plans']],
+      'Codex loads the copy Codex Plus left; as one of an extension Agent Tower replaces it is a stray even while Codex Plus is installed, '
+        + 'while another extension\'s copy is kept as long as that extension is installed');
 
       /* The plans that copy's hooks wrote, in its own data folder. */
       const T1 = '01a2f000-0000-7000-8000-000000000001';
