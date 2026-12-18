@@ -12,7 +12,8 @@
  *   a NotebookEdit     "Edit notebook cell", then "calc.ipynb:c1" as a link, ":c1" in the quiet ink, and its folder;
  *                      a click opens the notebook; under the row the cell's new source numbered, "1  x = 2", "1 line"
  *                      at the row's right, and no box of the call's input or of the program's sentence; one on a
- *                      notebook that is not there linked all the same, Failed, the program's words above the source
+ *                      notebook that is not there linked all the same, Failed, the program's words above the source;
+ *                      Open in editor on the row opens the cell's source in a tab labelled "Notebook cell"
  *   a background Bash  "Started in the background" in its box, its task's id its hover and not written, and Show output
  *                      at the right of the line, named after the command's description, which opens the agent map on
  *                      the task's details; once the command ends Show output is hidden in its room
@@ -55,6 +56,7 @@ function readEntries() {
     const st = r.querySelector(':scope > .tool-head > .tool-state');
     return { words: r.querySelector('.tool-summary').textContent, linked: r.querySelector('.tool-summary').classList.contains('file-link'), state: st ? st.textContent : '',
       diffShown: shown(r.querySelector('.tool-diff')), inShown: shown(r.querySelector('.tool-in')), out: shown(out) ? out.textContent : '',
+      open: r.querySelector('.tool-open-diff') ? { hidden: r.querySelector('.tool-open-diff').hidden, label: r.querySelector('.tool-open-diff').getAttribute('aria-label') } : null,
       lines: [...r.querySelectorAll('.tool-diff .diff-row')].filter(shown).map((x) => [x.querySelector('.diff-n') ? x.querySelector('.diff-n').textContent : '', x.querySelector('.diff-text') ? x.querySelector('.diff-text').textContent : '']) };
   });
   const bg = [...log.querySelectorAll('.tool[data-tool="Bash"]')].pop();
@@ -152,6 +154,14 @@ async function run(t) {
     check(!!gone && gone.words === `gone.ipynb:${ENTRIES.cell}` && gone.linked && gone.state === 'Failed' && gone.out.includes(ENTRIES.goneSaid) && gone.diffShown
       && JSON.stringify(gone.lines) === JSON.stringify([['1', ENTRIES.goneSource]]) && !gone.inShown,
       'an edit of a notebook that is not there: its name a link all the same, Failed, the program\'s words above the cell\'s source, and no box of the call\'s input', gone);
+    check(!!edited.open && !edited.open.hidden && edited.open.label === 'Open in editor', 'the row has Open in editor, as the panel\'s card of a cell', edited.open);
+    await f.locator('#log .tool[data-tool="NotebookEdit"]').last().hover();
+    await f.locator('#log .tool[data-tool="NotebookEdit"] .tool-open-diff').last().click();
+    const cellOpen = await until(async () => ((await tabs()) || []).some((l) => l.trim() === 'Notebook cell') && ((await editorText()) || []).includes('x = 2') || null, 15000, 200);
+    check(!!cellOpen, 'Open in editor opens the cell\'s new source in a tab labelled "Notebook cell"', { tabs: await tabs(), texts: await editorText() });
+    await closeTabs('^Notebook cell');
+    await call('return vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");');
+    await pointerAway(page, f, until);
     await f.locator('#log .tool[data-tool="NotebookEdit"] .tool-summary').last().click();
     const nbOpen = await until(async () => ((await tabs()) || []).find((l) => /^calc\.ipynb\b/.test(l.trim())) || null, 15000, 200);
     check(!!nbOpen, 'a click on the link opens the notebook in a tab of its own', { tabs: await tabs() });
@@ -197,7 +207,7 @@ async function run(t) {
     check(!!ended && ended.link.visibility === 'hidden' && ended.link.w > 0 && ended.link.a.label === null && ended.line === 'Started in the background',
       'once the command ends Show output is hidden, keeps its room and has no name; the words stay', ended || (await read()).background);
   } finally {
-    await closeTabs('^(Grep output|Glob output|calc\\.ipynb)');
+    await closeTabs('^(Grep output|Glob output|calc\\.ipynb|Notebook cell)');
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

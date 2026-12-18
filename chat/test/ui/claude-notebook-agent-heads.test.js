@@ -158,3 +158,34 @@ test('the page names the row for its kind, and draws a dot between the name and 
   assert.match(PAGE, /entry\.el\.classList\.toggle\('agent-kind', !!own && own\.agentKind === true && !asking\);/);
   assert.match(ROWS_CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-kind > \.tool-head:has\(> \.tool-lead > \.tool-summary:not\(:empty\)\) \.tool-name::after \{\s*content: '\\00a0\\00b7' \/ '';/);
 });
+
+/* ---------- a NotebookEdit's Open in editor ---------- */
+
+const WO = require('../../media/claude-write-open.js');
+const { writeText } = require('../../src/host/write-text.js');
+
+/* Just enough of a button for WO.paint(). */
+function fakeButton() {
+  const classes = new Set();
+  const attrs = {};
+  return { hidden: true, title: '', ownerDocument: null, classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)), contains: (c) => classes.has(c) },
+    setAttribute: (k, v) => { attrs[k] = v; }, querySelector: () => null, attrs, classes };
+}
+
+test('a NotebookEdit\'s row has Open in editor, which opens the cell\'s new source titled "Notebook cell"', () => {
+  const done = notebookRow({ notebook_path: '/w/bench/parse.ipynb', cell_id: 'cell-2', new_source: 'plot(times)\nshow()' }, { content: 'Updated cell cell-2 with plot(times)' });
+  const button = fakeButton();
+  assert.equal(WO.paint(button, done, { agent: 'Claude Code', wf: WF }), true);
+  assert.equal(button.hidden, false, 'shown once the call went through, as on the panel\'s card');
+  assert.equal(button.attrs['aria-label'], 'Open in editor');
+  assert.deepEqual(writeText(done), { title: 'Notebook cell', text: 'plot(times)\nshow()' });
+  const failed = notebookRow({ notebook_path: '/w/bench/read.ipynb', cell_id: 'cell-1', new_source: 'plot(sizes)' }, { content: 'Notebook file does not exist.', isError: true });
+  assert.deepEqual(writeText(failed), { title: 'Notebook cell', text: 'plot(sizes)' }, 'a failed one too');
+  assert.deepEqual(writeText({ ...done, input: '{"notebook_path":"/w/bench/parse.ipynb","new_sou' }), { title: 'Notebook cell', text: 'plot(times)\nshow()' }, 'an input cut short opens the lines the row shows');
+  const deleted = notebookRow({ notebook_path: '/w/a.ipynb', cell_id: 'c1', edit_mode: 'delete' }, { content: 'Deleted cell c1' });
+  assert.equal(writeText(deleted), null, 'a deleted cell has nothing to open');
+  const write = { kind: 'tool', name: 'Edit', state: 'done', change: { kind: 'edit', rows: [{ k: '-', t: 'a' }, { k: '+', t: 'b' }] } };
+  const other = fakeButton();
+  WO.paint(other, write, { agent: 'Claude Code', wf: WF });
+  assert.equal(other.hidden, true, 'any other row\'s button left to Open diff\'s rule');
+});
