@@ -28,7 +28,7 @@ test("the step finds the workspace's state database through storageOf, not by th
   assert.doesNotMatch(STEP, /decodeURIComponent\(w\)\.includes\(/);
 });
 
-test('storageOf takes the folder VS Code names with a lower-case drive letter on Windows for the one the runner made', () => {
+test('storageOf matches the folder VS Code names with a lower-case drive letter on Windows to the one the runner made', () => {
   const user = fs.mkdtempSync(path.join(os.tmpdir(), 'oc-memory-win-'));
   const stores = path.join(user, 'User', 'workspaceStorage');
   const put = (d, folder) => {
@@ -54,7 +54,7 @@ test('storageOf takes the folder VS Code names with a lower-case drive letter on
   assert.equal(got, path.join(stores, 'b2'));
 });
 
-test("the record's folder is compared with the step's as one folder, the drive letter in either case", () => {
+test("the record's folder and the step's are compared as the same folder whatever the case of the drive letter", () => {
   assert.match(STEP, /!!rec && samePath\(rec\.folder, folder\) &&/);
   assert.doesNotMatch(STEP, /rec\.folder === folder/);
   const m = /\nconst samePath = \(x, y\) => \{\n[\s\S]*?\n\};\n/.exec(STEP);
@@ -64,9 +64,9 @@ test("the record's folder is compared with the step's as one folder, the drive l
   const win = of(path.win32);
   assert.equal(win('c:\\w\\a\\run\\ws', 'C:\\w\\a\\run\\ws'), true, 'VS Code\'s c:\\ is the runner\'s C:\\');
   assert.equal(win('c:/w/a/run/ws', 'C:\\w\\a\\run\\ws'), true, 'either separator');
-  assert.equal(win('c:\\w\\a\\run\\ws2', 'C:\\w\\a\\run\\ws'), false, 'another folder is not');
-  assert.equal(win('', 'C:\\w\\a\\run\\ws'), false, 'no folder is not');
-  assert.equal(win(undefined, 'C:\\w\\a\\run\\ws'), false, 'a record without a folder is not');
+  assert.equal(win('c:\\w\\a\\run\\ws2', 'C:\\w\\a\\run\\ws'), false, 'another folder is not the same');
+  assert.equal(win('', 'C:\\w\\a\\run\\ws'), false, 'an empty folder is not the same');
+  assert.equal(win(undefined, 'C:\\w\\a\\run\\ws'), false, 'a record without a folder is not the same');
   const posix = of(path.posix);
   assert.equal(posix('/w/a/run/ws', '/w/a/run/ws'), true);
   assert.equal(posix('/w/a/run/WS', '/w/a/run/ws'), false, 'elsewhere the case of the rest still counts');

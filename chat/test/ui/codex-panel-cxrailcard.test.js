@@ -69,6 +69,21 @@ test("a Codex page's rail ends 4px over an open request at the log's foot, and i
   assert.equal(resolve(top, 760, { ...page, '--rail-ask-top': 120 }) - RAIL_H / 2, 4, 'with no room over the request it stays 4px under the log\'s top');
 });
 
+test("a Codex page's rail ends 4px over the bottom bar's top, out of the bar's fading strip, which stands over it; a Claude Code or OpenCode page's goes on into the strip it stands over", () => {
+  const top = CODEX_TOP();
+  /* The log part 760px high; the bar 420px with its 24px fading strip, cards docked over the message box, its top 340px
+     down: tall enough for the bar's term to place the rail. */
+  const page = { '--rail-h': RAIL_H, '--fade': 24, '--float-h': 420, '--box-h': 140 };
+  const at = resolve(top, 760, page);
+  assert.equal(at + RAIL_H / 2, 760 - 420 - 4, "the rail ends 4px over the bar's top");
+  assert.equal(value(rule(CSS, '#bottom'), 'z-index'), '20', 'the bar stands over the rail');
+  assert.equal(value(rule(CSS, '#rail'), 'z-index'), '6', "on a Codex page, whose sheet leaves the rail's z-index as chat.css has it");
+  assert.ok(!/z-index/.test(rule(CHROME, 'body[data-agent="Codex"] #rail') || ''));
+  const other = value(rule(LOOK, 'body:not([data-agent="Codex"]) #rail'), 'top');
+  assert.equal(resolve(other, 760, { ...page, '--mid-top': 0 }) + RAIL_H / 2, 760 - 420 + 24 - 4,
+    "a Claude Code or OpenCode page's rail, drawn over the bar (claude-menu-look.css), ends 4px short of the strip's foot");
+});
+
 test("with no room for the rail over it, a Codex page's rail is hidden by the rule of every agent's page, and its request keeps its width; a Claude Code or OpenCode page's rail reads the same place from its own sheet", () => {
   assert.equal(value(rule(LOOK, 'body #rail.rail-by'), 'visibility'), 'hidden', 'the rail with rail-by is hidden, on every agent\'s page');
   const links = tags({ uri: (k, name) => `${k}/${name}` }).styles;

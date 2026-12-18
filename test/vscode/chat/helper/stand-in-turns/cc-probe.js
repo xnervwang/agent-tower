@@ -13,10 +13,10 @@
  *   stream     the model streams a reply of four paragraphs, a few words at a time, STEP_MS apart, then ends the turn
  *   stoppable  the model says what it is about to do and runs STOPPABLE.command, a long command; an interrupt request
  *              (the profile stand-in-profiles/cc-probe.js hears it: the page's stop button, or Escape) stops it while it
- *              runs, and the turn ends as the program ends a turn stopped during a call: the call's result says it was
- *              stopped while running (STOPPED, its tool_result_meta call_ended stopped_during_run), then the message
- *              INTERRUPT and a result whose terminal reason is aborted_tools; with no interrupt, the command's output
- *              comes once gate `stoppable` opens and the turn ends with STOPPABLE.done
+ *              runs, and the turn ends the way the program ends a turn stopped during a call: the call's result says it
+ *              was stopped while running (STOPPED, its tool_result_meta call_ended stopped_during_run), then the
+ *              message INTERRUPT and a result whose terminal reason is aborted_tools; with no interrupt, the command's
+ *              output comes once gate `stoppable` opens and the turn ends with STOPPABLE.done
  * Each gate is a file in the folder T7_BG_GATES names (t7-bg-kit.js gate()).
  */
 const kit = require('./t7-bg-kit');

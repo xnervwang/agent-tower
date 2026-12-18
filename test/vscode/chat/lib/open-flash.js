@@ -10,8 +10,8 @@
  * the conversation lib/cx-reopentime.js opens) and a Claude Code one on the stand-in claude program
  * (lib/t3-replies-common.js), each with a message and its reply, opened with agentTower.chat.openConversation while no
  * tab shows it. From the command on, the window is recorded frame by frame (the DevTools screencast) and the chat page
- * is read just before each message the host sends it, the first included, and on every animation frame, by a script put
- * in every frame the window loads (earlyRead). On each page:
+ * is read just before each message the host sends it, including the first, and on every animation frame, by a script
+ * put in every frame the window loads (earlyRead). On each page:
  *   - the page is read before its messages are drawn, and then shows them;
  *   - on no frame does it show its empty page (#welcome: the agent's wordmark, its hint and the latest conversations),
  *     which a page shows while it is drawn as a new conversation, until its messages come (chat/src/ui/chat-panel.js
@@ -73,15 +73,16 @@ function readNow() {
 /*
  * In every frame the window loads until `until` (Playwright's addInitScript, before any script of the page runs): once
  * the frame is the chat page of conversation `id`, reads it into window.__openFlash, first just before the page takes
- * the first message the host sends it and then before each, and on every animation frame. VS Code writes a webview's
- * page into a frame that first holds an empty document (document.open), which drops what was listening there, so the
- * reader puts its listener in as the page's scripts put in their first listener for messages, and so before every one
- * of theirs. The page draws its messages only from the host's messages, so the first read is always one from before
- * they are drawn, however late the test finds the frame.
+ * the first message the host sends it and again before each later one, and on every animation frame. VS Code writes a
+ * webview's page into a frame that first holds an empty document (document.open), which drops what was listening there,
+ * so the reader adds its listener at the moment the page's scripts add their first listener for messages, and so ahead
+ * of all of theirs. The page draws its messages only from the host's messages, so the first read is always one from
+ * before they are drawn, however late the test finds the frame.
  */
 function earlyRead(cfg) {
   if (typeof window === 'undefined' || location.protocol === 'vscode-file:' || Date.now() > cfg.until) return false;
-  /* Each conversation's reader once in a frame: a frame loaded while an earlier one's time has not run out has both. */
+  /* Each conversation's reader is put in a frame once; a frame that loads before an earlier reader's time has run out
+     gets both readers. */
   const hooked = window.__openFlashHooks || (window.__openFlashHooks = new Set());
   if (hooked.has(cfg.id)) return false;
   hooked.add(cfg.id);
@@ -117,7 +118,7 @@ async function watch(t, id, go) {
     cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
-  /* The page is read from before the host's first message to it, in whichever frame it loads (earlyRead). */
+  /* Reads the page from before the host sends it its first message, in whichever frame it loads in (earlyRead). */
   await page.addInitScript(earlyRead, { id, read: String(readNow), until: Date.now() + OPEN_MS });
   const t0 = Date.now();
   let found = null;

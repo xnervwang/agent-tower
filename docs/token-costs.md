@@ -41,6 +41,8 @@ The card also appears on chat pages you open in that window until you answer it.
 
 When you pick a mode or choose **Not now**, the card closes on every chat page in that window and does not appear again. In other windows that show the card, it closes when you switch to them. Picking a mode from the status bar or setting `agentTower.tokenMode` in your user settings has the same effect. If your user settings already contain `agentTower.tokenMode`, for example because Agent Tower copied `agentPlus.tokenMode` from Agent Plus, the card never appears.
 
+The card stays hidden on a chat page while you have a command or file change to approve, a question from the agent to answer, or a plan to accept. On a Codex page, this includes the `Implement this plan?` prompt above the message box. Other chat pages in the window keep showing the card, and the unanswered card returns to the same place once no request is waiting on that page.
+
 ## Custom: each feature's own setting
 
 Your per-feature settings apply only in **Custom**. They keep their values while you use another mode.

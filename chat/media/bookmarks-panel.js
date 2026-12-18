@@ -80,11 +80,13 @@
     if (h < 24) return `${h}h ago`;
     return `${Math.floor(h / 24)}d ago`;
   }
-  /* The rows of the list: of `items` ({ id, kind, text, at, hidden }) in their order, the replies whose ids are in
-     `marks` (a Set or an array), each { id, label, at } with `at` 0 when the reply has no time. */
+  /* The rows of the list: of `items` ({ id, kind, text, at, hidden, turnError }) in their order, the replies whose ids
+     are in `marks` (a Set or an array), the error a turn ended with among them, as the Claude Code panel lists a failed
+     reply it has bookmarked, each { id, label, at } with `at` 0 when the reply has no time. */
+  const markable = (it) => it.kind === 'text' || (it.kind === 'notice' && it.turnError === true);
   function rowsOf(items, marks) {
     const set = marks instanceof Set ? marks : new Set(Array.isArray(marks) ? marks : []);
-    return (Array.isArray(items) ? items : []).filter((it) => it && it.kind === 'text' && it.hidden !== true && set.has(it.id))
+    return (Array.isArray(items) ? items : []).filter((it) => it && markable(it) && it.hidden !== true && set.has(it.id))
       .map((it) => ({ id: it.id, label: firstLine(it.text), at: Number.isFinite(it.at) && it.at > 0 ? it.at : 0 }));
   }
   /* The size kept in the saved state, as the panel reads it back: a width and a height, each only when it is a number,

@@ -13,7 +13,7 @@
  * command's words start and Open in editor underlined at the box's right, in the quiet ink, Open in editor in a high
  * contrast theme in the text's colour. In Dark Modern: Show more on
  * the declined one shows the whole command under Show less, which keeps the focus, and Show less folds it again; Open in
- * editor opens the command alone in an editor tab titled command; the subagent's details in the Agent map show its
+ * editor opens the command alone in an editor tab labelled Command; the subagent's details in the Agent map show its
  * report formatted (bold words, a list) under Show as written in a dialog's quiet ink, underlined, which shows the report as
  * written and says Show formatted. The theme is put back.
  */
@@ -156,11 +156,15 @@ async function run(t) {
     const shut = await when((r) => { const x = r.rows[FOLD.declined]; return !!x && x.pre.clamp === '4' && !!x.more && !x.less; });
     check(!!shut && shut.rows[FOLD.declined].more.focused, 'it folds to four rows again, Show more back with the focus', shut && shut.rows[FOLD.declined]);
 
-    // Open in editor: the command alone in a tab titled command.
+    // Open in editor: the command alone in a tab labelled Command, as the Claude Code panel's new look labels a folded
+    // command's tab (src/host/open-content.js LABELS). Tabs an earlier step left open are closed first, so that the
+    // label is not numbered after one of theirs.
+    await call('for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) if (x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content") await vscode.window.tabGroups.close(x); return true;').catch(() => {});
     check(await press(FOLD.declined, '.cmd-open'), 'Open in editor is pressed');
     const tab = await until(() => call(`const e = vscode.window.activeTextEditor;
-      return e && /^command\\b/.test(require("path").basename(e.document.uri.path)) ? { name: require("path").basename(e.document.uri.path), text: e.document.getText() } : null;`), 15000, 200);
-    check(!!tab && tab.text === FOLD.command, 'Open in editor opens the command alone in an editor tab titled command', tab && { name: tab.name, text: tab.text.slice(0, 80) });
+      const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+      return e && e.document.uri.scheme === "agent-tower-content" && t ? { label: t.label.trimEnd(), text: e.document.getText() } : null;`), 15000, 200);
+    check(!!tab && tab.label === 'Command' && tab.text === FOLD.command, 'Open in editor opens the command alone in an editor tab labelled Command', tab && { label: tab.label, text: tab.text.slice(0, 80) });
     if (tab) await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
 
     // The subagent's report in its details.

@@ -326,5 +326,5 @@ test('a narrow view: below NARROW_BELOW pixels, by the width its page reports, i
   const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(page, /if \(document\.documentElement\.dataset\.place === 'sidebar'\) \{[\s\S]{0,400}api\.postMessage\(\{ type: 'sideWidth', width \}\);[\s\S]{0,120}sayWidth\(\);\n\s*window\.addEventListener\('resize', sayWidth\);/);
   const handbook = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');
-  assert.match(handbook, /When the view is narrower than 400 pixels, its title bar has only the history and \*\*\+\*\* buttons/, 'the handbook says so');
+  assert.match(handbook, /When the view is narrower than 400 pixels, the title bar shows only the history and \*\*\+\*\* buttons/, 'the handbook says so');
 });

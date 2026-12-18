@@ -109,7 +109,7 @@ async function run(t) {
   check(!!sup, 'corpus-empty-rows: window A\'s Supervisor panel is drawn about the conversation in front', sup ? sup.head : null);
   check(!!sup && !supListed.length, 'corpus-empty-rows: the Supervisor panel lists none of those conversations', supListed);
   check(!!sup && !supBare.length, 'corpus-empty-rows: no row or group of the Supervisor panel is titled with a bare session id', supBare);
-  check(!!shownRow && shownRow.title === 'New conversation', 'corpus-empty-rows: one with no message open in a tab of window A is a row titled New conversation on the Supervisor panel', shownRow || { shown: shown && shown.id });
+  check(!!shownRow && shownRow.title === 'New conversation', 'corpus-empty-rows: the conversation with no message, open in a tab of window A, has a row titled New conversation on the Supervisor panel', shownRow || { shown: shown && shown.id });
   check(!!shownOption && shownOption.text === 'New conversation (Claude Code)', 'corpus-empty-rows: the Supervisor box names it "New conversation (Claude Code)", as its row is named', shownOption || (sup && sup.options));
   check(!!sup && !bareOptions.length, 'corpus-empty-rows: no option of the Supervisor box is only an id', bareOptions);
   check(!!idle && !!sup && !idleOnPanel, 'corpus-empty-rows: nor does it list a conversation whose tab closed in window B after it answered, which the host keeps idle', { idle, onPanel: idleOnPanel });

@@ -71,9 +71,10 @@ test('the failed row\'s Try again and Copy error under a system line send what a
   assert.match(acts, /api\.postMessage\(\{ type: 'send', text: P\.againWords\(ordered\.map\(\(x\) => x\.item\)\) \}\)/);
 });
 
-test('markLines marks the latest failed row, and only it keeps Copy and the way on at rest', () => {
+test('markLines marks the latest failed row, and only it keeps Copy, Bookmark and the way on at rest', () => {
   assert.match(body('markLines'), /const latest = P\.latestFailure\(kids\.map\(\(n\) => \{[\s\S]*?\}\)\);\n\s*for \(const n of kids\) if \(n\.classList\.contains\('turn-error'\)\) n\.classList\.toggle\('last-fail', n === kids\[latest\]\);/);
   assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\) \.error-way \{\n\s*display: none;\n\}/);
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\) \.error-copy \{\n\s*opacity: 0;\n\}/);
-  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\):is\(:hover, :focus-within\) \.error-copy \{\n\s*opacity: 1;\n\}/);
+  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\) :is\(\.error-copy, \.error-bookmark\) \{\n\s*opacity: 0;\n\}/);
+  /* Under an earlier failed row they show with the pointer or the focus on it, or at rest once it is bookmarked. */
+  assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\):is\(:hover, :focus-within\) :is\(\.error-copy, \.error-bookmark\),\nbody:not\(\[data-agent="Codex"\]\) \.turn-error:not\(\.last-fail\):has\(\.error-bookmark\.on\) :is\(\.error-copy, \.error-bookmark\) \{\n\s*opacity: 1;\n\}/);
 });

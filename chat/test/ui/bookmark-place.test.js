@@ -21,15 +21,17 @@ const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'
 const grab = (re) => { const m = re.exec(PAGE); assert.ok(m, `media/chat.js has ${re}`); return m[0]; };
 
 /* The Bookmark button's hover on a page of agent `agent` (Codex by default) with Bookmarks panel `MP` (null if there
-   is none), pressed if `on`; with `named`, the hover and the screen reader name as a pair. */
-function hover(MP, on, agent = 'Codex', named = false) {
-  const run = new Function('MP', 'marked', 'AGENT', 'named',
-    `${grab(/\n {2}const MARK_TIP = [^\n]*\n/)}${grab(/\n {2}function paintMark\(host\) \{[\s\S]*?\n {2}\}\n/)}
+   is none), pressed if `on`; with `named`, the hover and the screen reader name as a pair. With `given`, the row's item
+   is given to paintMark rather than held by the entry, as a failed row's is while its entry is made (fillTurnError). */
+function hover(MP, on, agent = 'Codex', named = false, given = false) {
+  const run = new Function('MP', 'marked', 'AGENT', 'named', 'given',
+    `${grab(/\n {2}const MARK_TIP = [^\n]*\n/)}${grab(/\n {2}function paintMark\(host, item = host\.item\) \{[\s\S]*?\n {2}\}\n/)}
      const attrs = {};
-     const host = { item: { id: 'i3' }, markBtn: { title: '', classList: { toggle() {} }, setAttribute(k, v) { attrs[k] = v; } } };
-     paintMark(host);
+     const btn = { title: '', classList: { toggle() {} }, setAttribute(k, v) { attrs[k] = v; } };
+     const host = given ? { markBtn: btn } : { item: { id: 'i3' }, markBtn: btn };
+     if (given) paintMark(host, { id: 'i3' }); else paintMark(host);
      return named ? [host.markBtn.title, attrs['aria-label']] : host.markBtn.title;`);
-  return run(MP, new Set(on ? ['i3'] : []), agent, named);
+  return run(MP, new Set(on ? ['i3'] : []), agent, named, given);
 }
 
 /* The rows renderSide lists for `items` with the bookmarks `marked`, on a page of `agent` with the panel `MP`. */
@@ -63,6 +65,7 @@ test('a page in a tab lists your messages behind the rail and its bookmarks only
     assert.deepEqual(hover(panel, false, agent, true), ['Bookmark response', 'Bookmark response'], agent);
     assert.deepEqual(hover(panel, true, agent, true), ['Remove bookmark', 'Remove bookmark'], agent);
     assert.deepEqual(hover(null, false, agent, true), ['Bookmark response', 'Bookmark response'], `${agent}, in the sidebar`);
+    assert.deepEqual(hover(panel, true, agent, true, true), ['Remove bookmark', 'Remove bookmark'], `${agent}, a failed row's Bookmark by the item given`);
   }
 });
 

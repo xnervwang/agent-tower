@@ -18,11 +18,11 @@
  *   tools(at)     for each tool a successful, a failed and a refused call, one tool after another (TOOLS)
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
- *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): a message and
- *                 its answer each, each its own words, later than every other conversation of the folder both by the
- *                 time its file was last written and by the time of its newest record (Claude Code's panel lists by
- *                 the first, Agent Tower's page by the second), the newest two seconds before `now`, each next one a
- *                 minute earlier when the folder leaves room for that
+ *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): each a
+ *                 message and an answer in words of its own, all later than every other conversation of the folder both
+ *                 by the time its file was last written and by the time of its newest record (Claude Code's panel lists
+ *                 by the first, Agent Tower's page by the second); the newest is two seconds before `now` and each next
+ *                 one a minute earlier, when the folder leaves room for that
  *
  * write(home, cwd, id, records) puts a transcript in place, dated by its records; copyAs(home, cwd, from, to) makes
  * `to` from conversation `from` (and its folder of subagent transcripts), every id in it changed; towerId(id) is the id
@@ -211,14 +211,14 @@ function long(id, cwd, at, n = 120) {
   return chain(id, cwd, at, items, 3);
 }
 
-/* The conversations a new conversation's page lists, newest first: an id and the words of its message each, as many
-   as each page lists. */
+/* The conversations a new conversation's page lists, newest first, each with an id and the words of its message; as
+   many as each page lists. */
 const RECENT = Object.freeze([
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c1', 'Rename the config loader to settings'],
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c2', 'Add a retry to the uploader'],
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c3', 'Explain the cache keys in the build'],
 ].map(([id, words]) => Object.freeze({ id, words })));
-/* How far apart they are written, at most and at least, in milliseconds. */
+/* How far apart RECENT's conversations are written, at most and at least, in milliseconds. */
 const RECENT_APART = 60000;
 const RECENT_LEAST = 5000;
 
@@ -262,12 +262,12 @@ function newerThanRecent(home, cwd, recent, now = Date.now()) {
 }
 
 /* Writes RECENT in folder `cwd` under `home`, newest first, later than every other conversation of the folder by both
-   of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart,
-   or closer when the latest other conversation leaves less room between it and the newest (never under RECENT_LEAST
+   of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart, or
+   closer together when the latest other conversation leaves less room before the newest (never less than RECENT_LEAST
    apart), and later than `after` too, a time by which conversations the folder has no transcript of may have been
-   active. Resolves to { ids,
-   at, apart, latest, later }: their ids and times, how far apart they are, the latest time of any other conversation,
-   and the ids of the others still later than the oldest of them (none, unless the folder leaves no room). */
+   active. Resolves to { ids, at, apart, latest, later }: their ids and times, how far apart they are, the latest time
+   of any other conversation, and the ids of any other conversations later than the oldest of them, which there are only
+   when the folder leaves no room. */
 function writeRecent(home, cwd, now = Date.now(), after = 0) {
   const ids = RECENT.map((r) => r.id);
   const dir = projectDir(home, cwd);
