@@ -88,7 +88,7 @@ test('a Claude Code or OpenCode page marks that room as it marks the last replie
 test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page only, after chat.css, with the panel\'s numbers', () => {
   assert.ok(at('claude-reply-room.css') > at('chat.css'), 'loaded after chat.css');
   const ROOMED = `${CC}[data-acts-room]`;
-  /* The last reply keeps the room before it has the buttons, as it streams in. */
+  /* The last reply has the buttons' room while it streams in, before the buttons are added. */
   const KEPT = `${CC}:is([data-acts-room], .last-reply)`;
   const v = (sel, prop) => value(ROOM, sel, prop);
   assert.equal(v(KEPT, 'padding-bottom'), '0', 'the room ends with the row and what is under it');
@@ -103,7 +103,7 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-gap'), '-3px', 'in-turn: 3px into the words\' line');
   assert.equal(v(`${CC}[data-acts-room="in-turn"]`, '--acts-below'), '3px');
   assert.equal(v(`${ROOMED} > .reply-acts`, 'height'), 'var(--acts-height)');
-  assert.equal(v(`${KEPT} > .meta`, 'height'), 'var(--acts-height)', 'the time line is the row: as high as it');
+  assert.equal(v(`${KEPT} > .meta`, 'height'), 'var(--acts-height)', 'the time line is as high as the buttons\' row');
   assert.equal(v(`${KEPT} > .meta`, 'line-height'), 'var(--acts-height)');
   assert.equal(v(`${KEPT} > .meta`, 'margin'), 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px))', 'in the row\'s place under the words, the room under it');
   assert.equal(v(`${KEPT} > .meta`, 'padding-left'), 'var(--meta-start)', 'after the buttons');

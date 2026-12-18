@@ -14,8 +14,6 @@ const path = require('path');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 
-/* Runs the page's modelWaits with `models` as the list the extension sent (null for none), the Claude Code page's
-   model-name module when `claude` is set, and `current` as the model the button names. */
 function waits({ models, claude, current }) {
   const decl = /\n  const modelWaits = \(\) => [^\n]*;\n/.exec(PAGE)[0];
   return new Function('lastModels', 'MN', 'modelSel', `${decl}return modelWaits();`)(models, claude ? {} : null, { dataset: current ? { current } : {} });
@@ -29,7 +27,7 @@ test('the button says Loading models… before the list comes, unless a Claude C
   assert.equal(waits({ models: { list: [] }, claude: false, current: '' }), false, 'and stops waiting once the list came');
 });
 
-test('a newer reply, a pick on the page and an options message repaint the button through modelWaits; Codex\'s header repaints by whether the list came', () => {
+test('a newer reply, a pick on the page and an options message repaint the button through modelWaits', () => {
   assert.match(PAGE, /else if \(MN && MN\.servedKey\(h\.served\) !== \(modelSel\.dataset\.served \|\| ''\)\) paintModelBtn\(modelWaits\(\)\);/, 'a newer reply');
   assert.match(PAGE, /modelSel\.dataset\.servedOff = MN\.servedKey\(head && head\.served\); paintModelBtn\(modelWaits\(\)\); \}/, 'a pick on the page');
   assert.match(PAGE, /optionSels\.effort\.hidden = true;\n\s*paintModelBtn\(modelWaits\(\)\);/, 'an options message');

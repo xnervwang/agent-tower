@@ -6,14 +6,8 @@
 /*
  * The parts of a Claude Code page that its own sheets draw in the page's colours, which chat.css takes from the orange
  * of Agent Tower's icon (--at-page-mark, --at-page-fill, --cc-mark, --cc-clay and the main button's colours), and not
- * in the theme's blue or in the orange the Claude Code panel uses for its own figures (--cc-orange): a switch that is
- * on and the effort slider's fill beside it (claude-look.css), in the page's fill outside a high contrast theme; in a
- * high contrast theme, the context ring's arc (claude-composer-footer.css) and the mark of a running row
- * (claude-running-rows.css), in the page's mark, which chat.css leaves undefined there; the sign-in page's busy mark
- * and its main sign-in button (claude-signin.css); and the Send button of an MCP server's form
- * (claude-mcp-form-card.css), in the main button's colours, its white text at a contrast of 4.5 to 1 or more at rest
- * and under the pointer. The window step claude-page-colors reads the same colours on a Claude Code page in four
- * themes.
+ * in the theme's blue or in the orange the Claude Code panel uses for its own figures (--cc-orange). The window step
+ * claude-page-colors reads the same colours on a Claude Code page in four themes.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -45,7 +39,7 @@ const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 /* color-mix(in srgb, <h> <p>%, black). */
 const toBlack = (h, p) => hex(h).map((v) => v * p / 100);
 
-test('the page\'s colours these parts are drawn in: the icon\'s orange, a deeper one in a light theme, the deeper one under white words', () => {
+test('the page\'s colours: the icon\'s orange, a deeper orange in a light theme, and the deeper orange as the fill under white text', () => {
   assert.deepEqual(MARK, { dark: '#ff8a5b', light: '#c35422' });
   assert.equal(PAGE['--at-page-fill'], '#c35422');
   assert.equal(OUTSIDE_HC['--cc-mark'], '#ff8a5b');
@@ -63,7 +57,7 @@ test('a switch that is on, and the effort slider\'s fill beside it, are in the p
   for (const r of LOOK.filter((x) => /\.switch-track\.on(:not\(\.ultracode\))?$/.test(x.selector) && x.decl.background && x.selector !== on && x.selector !== hcOn)) {
     assert.ok(/ultracode|forced|high-contrast/.test(r.selector) || compare(specificity(r.selector), specificity(on)) < 0, r.selector);
   }
-  /* The slider in the same menu takes the same fill, and the same high contrast one. */
+  /* The effort slider in that menu has the switch's fill, in a high contrast theme too. */
   const slider = 'body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
   assert.equal(of(SLIDER, slider)['--effort-fill'], 'var(--at-page-fill)');
   assert.deepEqual(SLIDER.filter((x) => x.decl['--effort-fill']).map((x) => x.selector), [slider, `body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]`]);

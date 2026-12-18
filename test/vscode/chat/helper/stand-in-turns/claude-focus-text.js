@@ -5,16 +5,14 @@
 'use strict';
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-focus-text]`, for the window test of
- * Focus view with a reply between two runs of calls (lib/claude-focus-text.js): the model runs two commands, calls an
- * MCP tool and writes a file, then writes a long reply of several paragraphs with one more command after it, and ends
- * the turn with a short line, all as FOCUS gives them. Before the last command's result it waits for the step's gate
- * named by `gate=<name>` in the message (t7-bg-kit.js gate()), so that the step can read the page while that command
- * runs.
+ * Focus view with a reply between two runs of calls (lib/claude-focus-text.js). Before the last command's result it
+ * waits for the step's gate named by `gate=<name>` in the message (t7-bg-kit.js gate()), so that the step can read the
+ * page while that command runs.
  *
  * `[turn:claude-focus-text] notice` plays a turn of one short answer instead (FOCUS.started), and once it has ended
  * tells of a background command that finished, as Claude Code does between two turns: a task_notification, then a
- * result of no turn as the program takes up the notice without calling the model, and in the transcript the notice as
- * a user record of a task notification's origin.
+ * result with no turns (num_turns 0), as the program writes when it takes up the notice without calling the model, and
+ * in the transcript the notice as a user record of a task notification's origin.
  */
 const path = require('path');
 const kit = require('./t7-bg-kit');

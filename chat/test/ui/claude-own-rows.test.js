@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The rows of a Claude Code conversation that the Claude Code panel draws in words of its own, and what Focus view keeps
- * of them: the output of a command typed in a message, which a transcript keeps in a record of its own after it
- * (src/engines/claude/history.js, mapper.js localCommandOf, view-model.js, media/agent-own.js otherStyle); a todo list,
- * a wake-up, a scheduled job and an MCP call's result in JSON (media/claude-call-says.js); a call auto mode refused
- * (media/claude-extras.js blockOf, media/focus-view.js); a stopped command's run on Focus view's line; and the time of the
- * end of a background task the previous session left running (history.js, view-model.js). The transcripts are shaped as
- * Claude Code writes them; every word and id is made up.
+ * The rows of a Claude Code conversation that the Claude Code panel draws in words of its own, and what Focus view
+ * keeps of them: the output of a command typed in a message (src/engines/claude/history.js, mapper.js localCommandOf,
+ * view-model.js, media/agent-own.js otherStyle); a todo list, a wake-up, a scheduled job and an MCP call's result in
+ * JSON (media/claude-call-says.js); a call auto mode refused (media/claude-extras.js blockOf, media/focus-view.js); a
+ * stopped command's run on Focus view's line; and the time of the end of a background task the previous session left
+ * running (history.js, view-model.js). The transcripts are shaped as Claude Code writes them; every word and id is made
+ * up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -91,7 +91,7 @@ test('Focus view keeps what a command printed and the conversation\'s latest tod
   assert.ok(P.focusHidden([{ id: 'e', kind: 'tool', turn: 't', name: 'TodoWrite', state: 'done', todos: [] }]).has('e'));
 });
 
-test('a todo list, a wake-up and a scheduled job are named in the panel\'s words, with when and how many at the right', () => {
+test('a todo list, a wake-up and a scheduled job are named in the panel\'s words, with the time or the count at the row\'s right', () => {
   const todos = [{ content: 'a', status: 'completed' }, { content: 'b', status: 'pending' }];
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos }), { name: 'Update todos', summary: '', end: '1 of 2 done', fields: undefined, opens: false, listsResult: false });
   assert.equal(CS.rowOf({ kind: 'tool', name: 'TodoWrite', state: 'done', todos: [{ content: 'a', status: 'pending' }] }).end, '', 'none done says nothing');
@@ -112,7 +112,6 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
     'a result in other words lists the fields but the prompt');
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'CronDelete', state: 'done', input: '{"id":"c7f3"}' }).name, 'Cancel schedule');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'Bash', state: 'done', input: '{}' }), null);
-  /* The page takes the row's name and summary from rowOf, writes its end at the row's right and lists its fields. */
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);
   assert.match(PAGE, /else if \(own && own\.says && own\.says\.end\) entry\.state\.textContent = own\.says\.end;/);
   assert.match(PAGE, /HD\.fields\(entry\.inPre, own\.says\.fields, document,/);
@@ -120,7 +119,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
 
 test('an MCP call\'s result in JSON as the program writes it is listed field by field', () => {
   assert.equal(CS.jsonFields('{"version": 3, "entries": 12}'), '{"version":3,"entries":12}');
-  assert.equal(CS.jsonFields('[{"version": 3}]'), '{"version":3}', 'the one object of a list of one');
+  assert.equal(CS.jsonFields('[{"version": 3}]'), '{"version":3}', 'a list of one object gives that object');
   assert.equal(CS.jsonFields('[{"a": 1}, {"a": 2}]'), '', 'not a list of many');
   assert.equal(CS.jsonFields('{}'), '', 'nor an object with no field');
   assert.equal(CS.jsonFields('{"a": 1.0}'), '', 'nor JSON that does not read back the same');
@@ -146,7 +145,7 @@ test('a call auto mode refused is Blocked: by the classifier\'s words, or by the
   assert.match(PAGE, /entry\.el\.classList\.toggle\('auto-blocked', !!blocked\);/);
 });
 
-test('Focus view\'s line of a run whose command was stopped while it ran says what it tried', () => {
+test('Focus view\'s line for a command stopped while it ran says it tried to run it', () => {
   const words = (calls) => FV.lineWords(calls, {}).text;
   assert.equal(words([{ id: 'a', name: 'Bash', state: 'aborted' }]), 'Tried to run a command · stopped');
   assert.equal(words([{ id: 'a', name: 'Bash', state: 'error', outcome: 'interrupted' }, { id: 'b', name: 'Bash', state: 'done' }]), 'Ran a command · 1 stopped',

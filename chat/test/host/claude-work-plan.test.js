@@ -292,11 +292,11 @@ test('an extension installed or uninstalled in this window runs a pass a few sec
   assert.deepEqual([cw.listed(t.config, cw.REF), cw.enabledIn(t.config, stray)], [true, true], 'registered beside the other copy while its extension is installed');
   present = false;
   for (const fn of listeners) fn();
-  assert.ok(await until(() => !cw.enabledIn(t.config, stray)), 'the other copy is disabled soon after its extension went');
+  assert.ok(await until(() => !cw.enabledIn(t.config, stray)), 'the other copy is disabled soon after its extension is uninstalled');
   t.plan.dispose();
 });
 
-test('another extension registering its copy beside this one leaves this one loaded', async () => {
+test('this one stays loaded when another extension registers its copy beside it', async () => {
   const t = withCopies({}, () => true, { opts: { soonMs: 50, watchMs: 100 } });
   await t.plan.start();
   assert.equal(cw.enabledIn(t.config, cw.REF), true);

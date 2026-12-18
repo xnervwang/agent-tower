@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Tests the parts of the page-steady window steps (lib/claude-page-steady.js) that run outside a window: the stand-in's
- * turn they drive (helper/stand-in-turns/claude-page-steady.js), the judging of a turn's readings, and the rules of
- * chat.css, which every agent's page loads, that keep anything past the page's frame from letting the page scroll.
+ * turn they drive (helper/stand-in-turns/claude-page-steady.js), the judging of a turn's readings, and the overflow
+ * rules of chat.css, which every agent's page loads.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,7 +65,7 @@ test('a turn whose edges stay within a pixel and whose page never scrolls passes
   assert.equal(sm.moved.logR, 0.4);
 });
 
-test('a box whose left edge moves, or a page that scrolls sideways, fails and says by how much', () => {
+test('a turn fails when its box\'s left edge moves or its page scrolls sideways, and the failure says by how much', () => {
   const moved = readings(40, (i) => (i > 20 ? { logR: 383, boxL: 11, boxR: 367, dw: 383 } : {}));
   const said = [];
   PS.judge((ok, what) => { said.push([ok, what]); return ok; }, 'page', moved);
@@ -80,9 +80,11 @@ test('a box whose left edge moves, or a page that scrolls sideways, fails and sa
 });
 
 test('the page hides the root\'s overflow and clips the body\'s, so nothing past its frame lets it scroll', () => {
-  assert.equal((rule('html') || {}).overflow, 'hidden', 'html: overflow hidden, which keeps the body\'s overflow its own');
+  /* Hidden on html keeps the body's overflow its own rather than the viewport's; clip, unlike hidden, cannot be
+     scrolled by a script either. */
+  assert.equal((rule('html') || {}).overflow, 'hidden', 'html: overflow hidden');
   const body = rule('body') || {};
-  assert.equal(body.overflow, 'clip', 'body: overflow clip, which no script can scroll either');
+  assert.equal(body.overflow, 'clip', 'body: overflow clip');
   assert.equal(body.position, 'relative', 'the body stays the containing block for what it positions');
   assert.equal((rule('html, body') || {}).height, '100%', 'html and body are as high as the frame');
 });

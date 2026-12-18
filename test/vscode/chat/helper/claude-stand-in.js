@@ -32,7 +32,7 @@
  * `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
  * what it suggests keeping as withSuggestions() gives it), and
- * `end(text, extra)`, which ends the turn with its result (a turn that returns without calling it ends with no words);
+ * `end(text, extra)`, which ends the turn with its result;
  * and `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
  * and returns their texts: each is replayed under its own uuid with the time it is recorded at, reported started (with
  * a lifecycle profile), kept in the transcript as a queued_command attachment, and reported completed once the turn

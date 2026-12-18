@@ -15,8 +15,7 @@
  * prints one JSON line per listing: { listing, ms, rows, bytes, opens, reads, longestTurnMs }, `bytes` being how much
  * the engine read from the Claude Code folder, `opens` how many files it opened there, and `longestTurnMs` the longest
  * the event loop went without a turn while the listing ran. When the engine then says the list changed, within --wait
- * seconds (default 120), as it does once it has finished the reads a listing deferred, it lists once more and prints
- * that too. The ids are made up.
+ * seconds (default 120), it lists once more and prints that too. The ids are made up.
  */
 const fs = require('fs');
 const os = require('os');
@@ -63,7 +62,7 @@ function writeTranscript(cwd, n, { background = false, renamed = false } = {}) {
   if (renamed) push({ type: 'custom-title', customTitle: `Renamed ${n}`, sessionId: id });
   while (size < want) {
     const a = uuid();
-    /* A tool call and its result of a few to some tens of kilobytes, as long turns write them. */
+    /* A tool call and its result, 2 to 32 KB, like those long turns write. */
     const body = 'x'.repeat(2000 + Math.floor(rand() * 30000));
     push({ parentUuid: parent, isSidechain: false, cwd, sessionId: id, type: 'assistant', message: { role: 'assistant', model: 'claude-x', content: [{ type: 'tool_use', id: `t${i}`, name: 'Bash', input: { command: 'ls' } }] }, uuid: a, timestamp: ts() });
     const u = uuid();
