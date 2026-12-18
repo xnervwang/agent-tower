@@ -90,7 +90,7 @@ test('with no room for the rail over it the request and the rail take rail-by, a
 
 test('a Claude Code or OpenCode page makes its own, a Codex page leaves it to its timeline, and the page loads the script first', () => {
   assert.match(CHAT_JS, /\n {2}const RO = !CT && window\.RailOver \? window\.RailOver\.create\(\) : null;\n/);
-  assert.match(CHAT_JS, /\n {4}if \(CT\) CT\.paintItem\(entry, item\);\n {4}else if \(RO && \(item\.kind === 'permission' \|\| item\.kind === 'question'\)\) RO\.request\(entry\);\n/);
+  assert.match(CHAT_JS, /\n {4}if \(CT\) CT\.paintItem\(entry, item\);\n {4}else if \(RO && \(item\.kind === 'permission' \|\| item\.kind === 'question' \|\| item\.kind === 'dialog'\)\) RO\.request\(entry\);\n/);
   const at = (f) => SCRIPTS.findIndex((e) => e[0] === 'media' && e[1] === f);
   assert.ok(at('rail-over.js') >= 0, 'the page loads media/rail-over.js');
   assert.ok(at('rail-over.js') < at('codex-timeline.js') && at('rail-over.js') < at('chat.js'), 'before codex-timeline.js and chat.js');

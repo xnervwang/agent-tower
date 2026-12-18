@@ -30,7 +30,9 @@
  * Down there go into its answers, Up not once a message was sent under it; a question's card is handed them where it
  * puts the focus (askLanding), its own keys taking them from there. On an open card Up and Down go round its answers
  * and its box for other words from the one lit, as the panel's. The card's state is on it (data-card-state), where claude-command-cap.js viewFor reads it:
- * the view takes off the blocks under the log only while the card is over.
+ * the view takes off the blocks under the log only while the card is over. Once the page is sent its whole view again
+ * the cards given before it are gone (forget): none of them is filled again, and the state of the request that waited
+ * first is kept only while that request is in the view, as the panel keeps a card's state with its conversation.
  */
 (function (root, factory) {
   const api = factory();
@@ -299,7 +301,20 @@
       if (listOpen) return false;
       return o.holds() ? answered : true;
     }
-    return { sync, paint, folded, stateOf, shownOf, keepsKeys, sent, numberAnswers, edited: () => { answered = false; } };
+    /* The page was sent its whole view again (media/reset-dock.js): the cards it was given are gone, and the view's
+       rows are drawn anew, so none of them is filled again. The state of the request that waited first is kept while
+       that request is among the view's requests (`ids`), for its new card and for the request that waits after it;
+       else the states start over, as for another conversation. */
+    function forget(ids) {
+      firstEntry = null;
+      if (first && ids && typeof ids.has === 'function' && ids.has(first)) return;
+      states.clear();
+      sentUnder.clear();
+      first = '';
+      answered = false;
+      painted = { id: '', state: '' };
+    }
+    return { sync, paint, folded, stateOf, shownOf, keepsKeys, sent, numberAnswers, forget, edited: () => { answered = false; } };
   }
 
 

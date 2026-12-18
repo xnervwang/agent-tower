@@ -2782,16 +2782,44 @@
     const m = ERROR_HEAD.exec(s);
     return m ? { head: m[0], rest: s.slice(m[0].length) } : { head: '', rest: s };
   }
+  /* `text` as its runs of words and its web addresses, each { text } or { text, href }, as Codex's own page links an
+     address in a turn's error: an http or https address up to the next space, quote or angle bracket, the stops that
+     end a sentence and a closing bracket it does not open left after it. */
+  const WEB_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+  function webRuns(text) {
+    const s = String(text == null ? '' : text);
+    const out = [];
+    let at = 0;
+    for (const m of s.matchAll(WEB_IN_TEXT)) {
+      let url = m[0];
+      for (;;) {
+        const cut = url.replace(/[.,;:!?]+$/, '');
+        const last = cut.slice(-1);
+        const open = { ')': '(', ']': '[', '}': '{' }[last];
+        const kept = open && cut.split(open).length <= cut.split(last).length - 1 ? cut.slice(0, -1) : cut;
+        if (kept === url) break;
+        url = kept;
+      }
+      if (!webAddress(url)) continue;
+      if (m.index > at) out.push({ text: s.slice(at, m.index) });
+      out.push({ text: url, href: url });
+      at = m.index + url.length;
+    }
+    if (at < s.length || !out.length) out.push({ text: s.slice(at) });
+    return out;
+  }
   /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
      provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
-     answering). None for an error the user has to change something else for. */
+     answering). None for an error the user has to change something else for. A Codex turn's error has no `cause`: the
+     Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js paintRetry), and no second
+     button for the same thing here. */
   const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found/i;
   function errorWays(item) {
     const it = item && typeof item === 'object' ? item : {};
     const words = String(it.text || '');
     if (it.cause === 'modelNotEnabled' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
-    if (it.cause === 'unavailable' || it.errorKind === 'serverBusy') return ['again'];
+    if (it.cause === 'unavailable') return ['again'];
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
@@ -2817,7 +2845,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -3563,6 +3591,9 @@
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
+  /* What the page clears at the message box once it is sent its whole view again: the cards docked over the box, the
+     states of the request cards, and the rail (reset-dock.js). */
+  const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
@@ -6849,8 +6880,8 @@
     entry.el.classList.add('turn-error', 'tl', 'state-error');
     stampIn(entry.fail.time, item);
     const said = P.errorHead(item.text);
-    put(entry.fail.lead, said.head);
-    put(entry.fail.rest, said.rest);
+    linksIn(entry.fail.lead, said.head);
+    linksIn(entry.fail.rest, said.rest);
     const ways = P.errorWays(item);
     entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
     entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
@@ -6859,6 +6890,17 @@
     entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
   }
 
+  /* Sets `node` to `text` with each web address in it a link (P.webRuns), which opens as the log's links do, when the
+     text differs from what it holds. */
+  function linksIn(node, text) {
+    if (node.textContent === text) return;
+    node.replaceChildren(...P.webRuns(text).map((r) => {
+      if (!r.href) return document.createTextNode(r.text);
+      const a = el('a', 'error-link', r.text);
+      a.href = r.href;
+      return a;
+    }));
+  }
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
      while the conversation is idle, and Show Logs. */
   function errorActions(item) {
@@ -9591,7 +9633,7 @@
     }
     if (item.hidden === true) entry.el.hidden = true;
     if (CT) CT.paintItem(entry, item);
-    else if (RO && (item.kind === 'permission' || item.kind === 'question')) RO.request(entry);
+    else if (RO && (item.kind === 'permission' || item.kind === 'question' || item.kind === 'dialog')) RO.request(entry);
     const share = C.subagentShare(item);
     const side = P.sideChanged(prev, item, entry.share, share);
     entry.share = share;
@@ -10077,10 +10119,11 @@
     }
   }
   /* Your words as your message draws them: `code` in backquotes as code, and on a page other than Codex's each file
-     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. There a message you
-     typed (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block,
-     every character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css); not while a
-     screen reader is in use, as the panel reads it out as typed then. */
+     they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. A message you typed
+     (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block, every
+     character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css), on every page: Codex's
+     own page draws a message's markdown too; not while a screen reader is in use, as the panel reads it out as typed
+     then. */
   /* Your messages drawn before the page knew the agent's commands, as in a conversation opened again in a new tab: each
      whose words start with one of them now has its name in the command font, as one drawn after they came has. */
   function nameSentCommands() {
@@ -10101,7 +10144,7 @@
        program recorded as a command (`recorded`) before the page knows its commands too (page-extras.js
        sentCommandName, claude-sent-command.css). */
     const cmd = AGENT !== 'Codex' ? X.sentCommandName(s, [commands, hostCommands], recorded) : '';
-    const shapes = UM && shaped && !cmd && AGENT !== 'Codex' && !document.body.classList.contains('vscode-using-screen-reader')
+    const shapes = UM && shaped && !cmd && !document.body.classList.contains('vscode-using-screen-reader')
       ? UM.shapes(s, X.panelKnows) : [];
     const inBlock = (m) => shapes.some((b) => b.shape === 'block' && m.start < b.end && b.start < m.end);
     const marks = [...s.matchAll(/`[^`\n]+`/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, code: true })).filter((m) => !inBlock(m));
@@ -13783,8 +13826,13 @@
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
     const was = statusEl.hidden;
-    statusEl.hidden = head.status === 'waiting' && !r;
+    /* On a Codex page a compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's
+       own page shows that row alone: no working line under it saying the same. */
+    const compactRow = AGENT === 'Codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
+    statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
+    /* Hidden, it keeps its marks until it shows again: the end of this function sets them then. */
+    if (compactRow) return;
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');
@@ -17364,6 +17412,8 @@
       }
       heard = null;
       foldWatch.disconnect();
+      /* What the view before it put at the message box goes, before its rows are forgotten (reset-dock.js). */
+      if (resetDock) resetDock.before(m.items);
       nodes.clear();
       ordered.length = 0;
       userEntries.length = 0;
@@ -17373,7 +17423,6 @@
       toRender.clear();
       pace.clear();
       plainOpen.clear();
-      for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
       staged.replaceChildren();
       focusLineOf.clear();
       scheduleSide();
@@ -17385,6 +17434,8 @@
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();
+        /* The rail measured in the next frame, once the view is drawn where it is shown (reset-dock.js). */
+        if (resetDock) resetDock.after();
         if (m.head) applyHead(m.head);
         noteAsks();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */

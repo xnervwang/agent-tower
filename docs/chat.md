@@ -190,7 +190,7 @@ Use the subagent filter under the message box to show all rows, just the main ag
 
 #### When something goes wrong
 
-If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle.
+If a turn ends in an error, you can select **Copy error**, **Try again** or **Show Logs** under the turn. **Try again** resends the turn's message once the conversation is idle. A web address in the error is a link.
 
 If the page can't show part of a turn, that part displays `Something went wrong` and `Couldn't show this part.` with the error. The rest of the turn appears as usual. If a conversation opens but its earlier messages can't be read, the top of the page shows `Couldn't load this session's earlier messages.` and a **Retry** button.
 

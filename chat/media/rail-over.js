@@ -15,7 +15,9 @@
  * the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
  * suggestion of Approve for me (codex-composer.js) waits in the message box's place as such a request does and counts
  * as one; it never settles, it goes. Measured again in the next frame once a request is painted, opens, settles or
- * goes, and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again.
+ * goes, and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again;
+ * and once the page has drawn a whole view it was sent again (measure), which can take away a request without
+ * painting it.
  *
  * The page loads this file as window.RailOver before codex-timeline.js and chat.js. A page makes one with create() and
  * calls request(entry) for each request it paints ({ el }); the entry keeps railAsk while its request is open. The
@@ -96,7 +98,15 @@
       if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
       else keep();
     }
-    return { request, keep };
+    /* Measured in the next frame whatever was painted: after the page drew a whole view again, whose requests may be
+       gone with none of them painted. */
+    function measure() {
+      if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
+      if (frame) return;
+      if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
+      else keep();
+    }
+    return { request, keep, measure };
   }
 
   return { create, ASKS, topOf };
