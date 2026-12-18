@@ -11860,6 +11860,12 @@
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
+    /* On a Codex page a thinking row that came with its turn's start was drawn before this head said the turn runs: it
+       is drawn again with it, so that it says Thinking… and is open while the model thinks (liveThought). */
+    if (AGENT === 'Codex' && h.status !== 'idle') {
+      const last = ordered[ordered.length - 1];
+      if (last && last.item && last.item.kind === 'reasoning' && !thinking.has(last)) paintThought(last);
+    }
     document.title = h.title || 'New conversation';
     paintPageHead();
     document.body.dataset.status = h.status;
