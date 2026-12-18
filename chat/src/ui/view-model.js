@@ -1552,7 +1552,7 @@ function childStep(c, e) {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
     /* `end`: how the call ended when it is not Done, in the engine's words (Claude Code's). */
-    const patch = { state: e.isError ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
+    const patch = { state: e.isError || e.failed === true ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
     if (i >= 0) entries[i] = { ...entries[i], ...patch };
     else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch });
   } else {
@@ -2722,9 +2722,12 @@ function reduce(s, ev, now) {
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
+      /* A result not marked an error that the engine says failed in the program's own words (Claude Code's `failed`)
+         ends the call as an error does. */
       const patch = {
-        state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
+        state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
+        ...(ev.failed === true && !ev.isError ? { failed: true } : {}),
       };
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
       const numbered = patch.state !== 'error' ? changeOfPatch(ev.display, s.engine) : null;
