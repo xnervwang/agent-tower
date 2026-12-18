@@ -156,6 +156,23 @@ const codexTurn = (full) => {
   return { phases, gaps: phases.map((_, i) => gap(i)), got };
 };
 
+test('in a zoomed-out window the last row of a log at its end may stand a screen pixel off its place; two screen pixels is a jump', () => {
+  const phases = [...Array(10).fill('sending'), ...Array(60).fill('streaming'), ...Array(20).fill('after')];
+  /* A window at 0.694 screen pixels per page pixel, as on a macOS runner: the log's scroll offset is a whole number of
+     screen pixels, and the row stands 0.2px, then 1.51px, then 0.2px over the bar as the reply's rows come in. */
+  const wobble = phases.map((_, i) => (i >= 30 && i < 45 ? 1.51 : 0.2));
+  const said = [];
+  PS.lastRowStill((ok, what) => { said.push([ok, what]); return ok; }, 'page', { ...watched(wobble, phases), px: 1.44 });
+  assert.deepEqual(said.map(([ok]) => ok), [true]);
+  const two = phases.map((_, i) => (i >= 30 && i < 45 ? 3.08 : 0.2));
+  const again = [];
+  PS.lastRowStill((ok, what) => { again.push([ok, what]); return ok; }, 'page', { ...watched(two, phases), px: 1.44 });
+  assert.deepEqual(again.map(([ok]) => ok), [false]);
+  const flat = [];
+  PS.lastRowStill((ok, what) => { flat.push([ok, what]); return ok; }, 'page', watched(wobble, phases));
+  assert.deepEqual(flat.map(([ok]) => ok), [false], 'where a screen pixel is a page pixel, 1.31px is a move');
+});
+
 test('a log with room left under its last row is not where that row is held: the turn is checked to start with its log at its end', () => {
   const room = codexTurn(false);
   assert.deepEqual(PS.sentAtEnd(room.got), { read: true, at: 0, lsc: 0, lsh: 800, lch: 800, atEnd: false });

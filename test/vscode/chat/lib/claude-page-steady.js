@@ -314,11 +314,14 @@ function endsDuring(got, jw, j, pad = 50) {
   return out;
 }
 /* Checks what the jump watch `jw` read of a turn on page `label` against the rule above for the log's last row (within
-   JW.BACK_MS), and prints each move that breaks it. For the first two it also prints the frames around it (JW.trace)
+   JW.BACK_MS), and prints each move that breaks it. A move counts once it is more than a screen pixel (JW.pixel): in a
+   zoomed-out window the log's scroll offset is a whole number of screen pixels, so the last row of a log that follows
+   its end stands up to one screen pixel off its place as the rows over it grow. For the first two it also prints the
+   frames around it (JW.trace)
    and the log's end on them from the readings `got`, and where `out` names the run's folder, keeps both records whole
    in page-steady/ there. */
 function lastRowStill(check, label, jw, got = null, out = '') {
-  const js = jw ? JW.jumps(jw, { only: ['log.lastGap'], marks: [...TURN_PHASES] }).filter((j) => j.kind === 'back' || j.kind === 'flicker') : [];
+  const js = jw ? JW.jumps(jw, { only: ['log.lastGap'], marks: [...TURN_PHASES], eps: JW.pixel(jw) }).filter((j) => j.kind === 'back' || j.kind === 'flicker') : [];
   if (jw) console.log(`  note  ${label}: from the message sent to a while after the turn, the log's last row against the bar under it and the log's distance from its end: ${JSON.stringify(JW.paths(jw, [...TURN_PHASES], { only: ['log.lastGap', 'log.fromEnd'] }))}`);
   for (const j of js.slice(0, 12)) console.log(`  note  ${label}: ${j.kind} ${JW.say(j)}`);
   for (const j of js.slice(0, 2)) {
