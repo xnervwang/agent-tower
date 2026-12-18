@@ -138,5 +138,25 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([parentOf(seen), parentOf(unseen), parentOf(stranger), parentOf(lead)], [lead, lead, '', ''],
       'a `claude --bg` session a conversation of this engine started has that conversation as its parent, by the process seen or by its job\'s record; one started elsewhere has none');
   }
+
+  /* ---------- the conversations Agent Tower made, however many ---------- */
+  {
+    const t = setup('sent');
+    const { createSentIds } = require(path.join(root, 'src', 'engines', 'claude', 'sent-ids.js'));
+    let clock = Date.parse('2026-12-01T00:00:00.000Z');
+    const sent = createSentIds({ dir: t.storageDir, now: () => (clock += 1000) });
+    const first = ID(70);
+    sent.add(first);
+    for (let i = 0; i < 2500; i++) sent.add(ID(100000 + i));
+    eq([sent.all().has(first), sent.all().size], [true, 2501], 'every conversation a message was sent in from here stays named, however many were sent since');
+    /* Its transcript is written as a `claude -p` run writes one, and the list still has it as the user's. */
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    conversation(t.config, folder, first, at(1), { entrypoint: 'sdk-cli', origin: undefined, turnOrigin: 'sdk' }, 'Made in a chat page');
+    const rows = await t.engine.listSessions({ folders: [folder] });
+    eq(rows.map((r) => [r.id, r.kind || 'user']), [[first, 'user']], 'the oldest of them is still listed as the user\'s conversation, not as a background run');
+    await t.engine.deleteSession(first);
+    eq(createSentIds({ dir: t.storageDir }).all().has(first), false, 'a conversation deleted here is no longer named');
+  }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };

@@ -1305,6 +1305,7 @@ function createEngine(ctx = {}) {
       }
       for (const f of also) { try { fs.rmSync(f.path, { recursive: true, force: true }); } catch (e) { log(`${f.path} could not be deleted: ${e.message}`); } }
       for (const h of homes()) { try { sessions.removePlanFiles(sessions.planDirOf(h.dir), id); } catch (e) { log(`the work plan files of ${id} could not be deleted: ${e.message}`); } }
+      sent.drop(id);
       account.forget(id);
       unsent.drop(id);
       choices.drop(id);
