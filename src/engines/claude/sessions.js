@@ -1355,6 +1355,9 @@ function createWindowsAncestry({ run = (script) => require('./winprocs').runPowe
       for (let q = pid, n = 0; q && n < MAX_ANCESTORS && table.has(q); n++) { out.push(table.get(q).name); q = windowsParent(table, q); }
       return out;
     },
+    /* Call it only at the moments a move of the official tabs asks (chat/src/host/official-tabs.js), never from a path
+       that runs on a timer: a pid the fresh table does not have, as one that has exited, starts a run of the whole
+       table on every call. */
     parentOf(pid) {
       if (table && now() - at < tableMs && table.has(pid)) return windowsParent(table, pid);
       read();

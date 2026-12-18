@@ -39,6 +39,13 @@ const CHAT_TAB = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some
 const CLOSE_CHAT_TAB = 'await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat" && x.input.uri.path.split("/")[1] === arg)); return true;';
 /* The Agent Tower chat tabs of the window: [{ id, column }], each with its group's place. */
 const CHAT_TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => ({ id: x.input.uri.path.split("/")[1], column: g.viewColumn })));';
+/* A second editor group, made beside the first. */
+const SECOND_GROUP = 'if (vscode.window.tabGroups.all.length < 2) await vscode.commands.executeCommand("workbench.action.newGroupRight"); return vscode.window.tabGroups.all.length;';
+/* The workspace's folder trusted for Claude Code, as Claude Code records it, so that a new Claude Code conversation's
+   page asks nothing about it. */
+const TRUST = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+  const folder = (vscode.workspace.workspaceFolders || [])[0];
+  return !!folder && require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(folder.uri.fsPath).trusted;`;
 /* The group of the tab titled `arg`, 0 with none. */
 const GROUP_OF = 'const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((t) => t.label === arg)); return g ? g.viewColumn : 0;';
 /* The session record of a stand-in process a reload left behind, removed. */
@@ -190,6 +197,10 @@ async function run(t) {
   /* A tab no message was sent in, in the second group: its conversation has no transcript. */
   await quiet();
   const before = new Set(((await w.call(CHAT_TABS).catch(() => [])) || []).map((x) => x.id));
+  const trusted = await w.call(TRUST).catch((e) => String(e));
+  check(trusted === true, 'the workspace\'s folder is trusted for Claude Code, so that the new conversation\'s page asks nothing', trusted);
+  const groups = await w.call(SECOND_GROUP).catch((e) => String(e));
+  check(groups === 2, 'the window has a second editor group', groups);
   await w.call(STAND_UP, { session: EMPTY, title: EMPTY_TITLE, column: 2 }).catch((e) => check(false, 'the stand-in of a Claude Code tab no message was sent in opens', String(e)));
   const group = await until(async () => (await w.call(GROUP_OF, EMPTY_TITLE).catch(() => 0)) || null, 10000, 250);
   check(group === 2, 'the stand-in of a Claude Code tab no message was sent in opens in the second editor group', group);
@@ -211,10 +222,11 @@ async function run(t) {
     }, 60000, 500);
     check(!!made && made.column === 2 && made.id !== EMPTY && !made.tabs.some((x) => x.id === EMPTY),
       'Move to Agent Tower closes the tab and opens a new Agent Tower conversation in the editor group the tab was in, not one for the tab\'s session id', made || await w.call(CHAT_TABS).catch(() => null));
-    /* Its page is the chat page of a new Claude Code conversation, not one that says it could not be opened. */
+    /* Its page is the chat page of a new Claude Code conversation, not one that says it could not be opened, which has
+       nothing but a line of text. */
     const chat = made ? await until(async () => {
       for (const f of page().frames()) {
-        try { if (await f.$(`body[data-agent="Claude Code"][data-conversation=${JSON.stringify(made.id)}] #input`)) return f; } catch (_) { /* detached */ }
+        try { if (await f.$(`body[data-agent="Claude Code"][data-conversation=${JSON.stringify(made.id)}]`)) return f; } catch (_) { /* detached */ }
       }
       return null;
     }, 60000, 500) : null;
@@ -226,9 +238,9 @@ async function run(t) {
     check(!!chat && !failed.length && !!pending && Array.isArray(pending.pending) && !pending.pending.length,
       'its tab shows the chat page of a new Claude Code conversation, no page says the conversation could not be opened, and no move is left written down',
       { chat: !!chat, failed, pending: pending && pending.pending });
-    if (chat) {
+    if (made) {
       await shot('om6-empty-moved', { on: page(), features: ['moving official tabs'],
-        expect: `The right-hand editor group shows an editor tab of Agent Tower's chat page for a new Claude Code conversation: an empty conversation with its message box, as New Conversation opens one. No tab titled "${EMPTY_TITLE}" of Claude Code's panel. Not: a page that reads "This conversation could not be opened". No dialog.` });
+        expect: `The right-hand editor group shows an editor tab of Agent Tower's chat page for a new Claude Code conversation, its tab with Claude Code's icon: the page of an empty conversation as New Conversation opens one, or, on a machine where Claude Code is not signed in, its sign-in page. No tab titled "${EMPTY_TITLE}" of Claude Code's panel. Not: a page that reads "This conversation could not be opened". No dialog.` });
     }
     if (made) await w.call(CLOSE_CHAT_TAB, made.id).catch(() => {});
   }
