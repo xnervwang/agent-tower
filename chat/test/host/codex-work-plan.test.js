@@ -115,7 +115,7 @@ test('each pass looks at Codex Plus\'s copy left in Codex\'s cache, from config.
   starts = [at + 1];
   await t.plan.sync();
   for (let i = 0; i < 50 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
-  assert.equal(fs.existsSync(path.join(t.codexHome, 'plugins', 'cache', 'codex-plus')), false, 'and removes it once every one running started after it');
+  assert.equal(fs.existsSync(path.join(t.codexHome, 'plugins', 'cache', 'codex-plus')), false, 'and removes it once every codex program running started after that time');
   t.plan.dispose();
 });
 
@@ -133,7 +133,7 @@ test('a codex program that started before and ends after the pass: the next tick
   const opens = t.f.opens;
   starts = [2000];
   for (let i = 0; i < 100 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
-  assert.deepEqual([fs.existsSync(cache), t.f.opens === opens], [false, true], 'a tick removes it once that program has ended, starting no Codex');
+  assert.deepEqual([fs.existsSync(cache), t.f.opens === opens], [false, true], 'once that program has ended, a tick removes it without starting Codex');
   t.plan.dispose();
 });
 
@@ -515,7 +515,7 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
   t.f.st.others = [];
   /* The watch compares config.toml with the file as it was at its first look, which happens a moment after start()
      returns, with nothing to tell when; a change made before that look is not a change to it. So the file is written
-     again, dated later each time, until a pass has looked again: any write after that look is one the watch sees.
+     again, dated later each time, until a pass has looked again: the watch sees every write made after its first look.
      The bound only ends a run that hangs. */
   const looks = () => t.f.names().filter((n) => n === 'pluginStatus').length;
   const first = looks();
@@ -543,11 +543,11 @@ test('a change to config.toml made before the watch has taken its first look sti
     const first = t.f.names().filter((n) => n === 'pluginStatus').length;
     t.f.st.others = [];
     touchConfig(t, '', 5000);
-    /* Waits for the next look; the bound only ends a run that hangs. */
+    /* Waits for the next look. */
     const end = Date.now() + 10000;
     while (t.f.names().filter((n) => n === 'pluginStatus').length === first && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
     await t.plan.whenIdle();
-    assert.equal(t.plan.planNotice(), null, 'the change before the watch looked is seen, and a pass looks again');
+    assert.equal(t.plan.planNotice(), null, 'the change made before the watch\'s first look still starts a pass, which clears the row');
     t.plan.dispose();
   } finally { fs.watchFile = realWatch; }
 });

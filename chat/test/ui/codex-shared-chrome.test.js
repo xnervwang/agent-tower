@@ -195,7 +195,7 @@ test("in the shared header Codex's More and Settings come first among its button
   assert.ok(menu, 'More opens Codex\'s Chat actions');
   assert.equal(more.getAttribute('aria-expanded'), 'true');
   assert.match(rule('body.cx-chrome #pageHead .head-btn[aria-expanded="true"]'), /background: var\(--vscode-toolbar-hoverBackground/, 'lit while its menu is open');
-  /* Nothing in it turns while a Codex conversation is in progress: the conversation list shows the ones that are. */
+  /* No spinner on the page while a Codex conversation is in progress: the conversation list shows which ones are. */
   p.state.head = { status: 'working', title: 'Fix the test' };
   p.chrome.paint();
   assert.equal(p.doc.body.all().filter((e) => /codicon-loading/.test(e.className || '')).length, 0, 'no spinner on the page');

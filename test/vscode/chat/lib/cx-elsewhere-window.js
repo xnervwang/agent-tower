@@ -4,17 +4,18 @@
 
 'use strict';
 /*
- * A Codex conversation another window of the same VS Code has open, for test/vscode/chat/run.js: with the stand-in
- * app-server (test/fake-codex-app-server.js with test/fake-codex/elsewhere-idle.js) as the Codex channel, which lists one
- * conversation in the window's folder, and the engines running in each window (agentTower.chat.runInBackground off, as
- * the run has it). A second window of this VS Code (lib/window.js openWindow) opens it in a tab. This window's list then
- * draws its row open in another VS Code window: dimmed, its hover naming that window, and with no count of processes,
- * one process having it open. Where there is no /proc/locks (macOS, Windows), this window's Codex engine names that
- * window from its host record alone (src/engines/codex/holders.js holdersOfThread): the engine's row has one place in
- * another VS Code window and neither `processes` nor `procs`, a record naming no Codex process. On Linux the stand-in
- * takes no lock, so the engine names no holder there, and the list has the window from that window's entry alone. Once
- * the second window closes its tab, the row is no longer marked, and where there is no /proc/locks the engine's row has
- * no place. The settings go back as they were.
+ * Step cx-elsewhere-window of test/vscode/chat/run.js: a Codex conversation that another window of the same VS Code
+ * has open. The Codex channel is the stand-in app-server (test/fake-codex-app-server.js with
+ * test/fake-codex/elsewhere-idle.js), which lists one conversation in the window's folder, and each window runs its own
+ * engines (agentTower.chat.runInBackground off, as the run has it). A second window of this VS Code (lib/window.js
+ * openWindow) opens the conversation in a tab. This window's list then draws its row as open in another VS Code
+ * window: dimmed, its hover naming that window, and with no count of processes, one process having it open. Where
+ * there is no /proc/locks (macOS, Windows), this window's Codex engine names that window from its host record alone
+ * (src/engines/codex/holders.js holdersOfThread): the engine's row has one place in another VS Code window and neither
+ * `processes` nor `procs`, since the record names no Codex process. On Linux the stand-in takes no lock, so the engine
+ * names no holder there, and the list knows the other window only from that window's own entry. Once the second
+ * window closes its tab, the row is no longer marked, and where there is no /proc/locks the engine's row has no
+ * place. The settings go back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -45,7 +46,7 @@ async function run(t) {
     const procs = r.querySelector('.sl-procs');
     return { dim: r.classList.contains('sl-elsewhere'), procs: procs && !procs.classList.contains('sl-hidden') ? procs.textContent : '' };
   }, ID).catch(() => null);
-  /* This window's Codex engine's row of the conversation: its places, processes and procs. */
+  /* The conversation's row in this window's Codex engine: the other places it is open, its processes and its procs. */
   const engineRow = () => ext('const r = (await api.test.sessions()).find((x) => x.id === arg); return r ? { elsewhere: (r.elsewhere || []).map((e) => [e.kind, e.label]), processes: r.processes || 0, procs: (r.procs || []).length } : null;', ID).catch(() => null);
   const wasChannels = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   let b = null;
@@ -58,7 +59,7 @@ async function run(t) {
     const listed = await until(async () => { const d = await drawn(); return d && !d.dim ? d : null; }, 60000);
     if (!check(!!listed, 'cx-elsewhere-window: the Codex conversation of the window\'s folder is listed, not open elsewhere', listed)) return;
 
-    // W2. A second window of this VS Code opens it in a tab.
+    // W2. Open in a second window.
     b = await openWindow({ name: 'cx-elsewhere-b', folder });
     const bExt = (body, arg, ms) => b.call(`${CHAT} ${body}`, arg, ms);
     const up = await until(() => bExt('return !!(api && api.test);').catch(() => false), 60000);
@@ -67,7 +68,7 @@ async function run(t) {
     const opened = await until(() => b.call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.includes(arg));', ID).catch(() => false), 30000);
     check(!!opened, 'cx-elsewhere-window: the second window opens the conversation in a tab', opened);
 
-    // W3. This window's row: open in that window, dimmed, its hover naming it, no count of processes.
+    // W3. This window's row while the second window has it open.
     const marked = await until(async () => { const d = await drawn(); return d && d.dim ? d : null; }, 60000);
     await rowOf().hover().catch(() => {});
     const tip = await until(async () => { const x = await list.hover(); return /VS Code window/.test(x) ? x : null; }, 10000);
@@ -83,7 +84,7 @@ async function run(t) {
       'cx-elsewhere-window: with no /proc/locks, this window\'s Codex engine names the other window from its host record: one place, no processes, no procs', fromRecord || await engineRow());
     } else console.log('  note  cx-elsewhere-window: this system has /proc/locks, which the stand-in takes no lock in, so the engine names no holder here; the list marks the row from the other window\'s entry');
 
-    // W4. The second window closes its tab: the row is no longer marked.
+    // W4. Closed in the second window.
     await b.call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
     const free = await until(async () => { const d = await drawn(); return d && !d.dim ? d : null; }, 90000);
     check(!!free, 'cx-elsewhere-window: once the second window closes its tab, the row is no longer marked open elsewhere', free || await drawn());

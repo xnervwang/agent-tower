@@ -9,17 +9,17 @@
  *
  *   - Outside the narrow box (a message box no wider than 400px) the row stays on one line when every part of it fits
  *     whole, with the agent map's pill at the end of its left part, right before the spacer. Otherwise the information,
- *     Focus view and sound buttons move to the left end of a line of their own under the row, with the pill and then the
- *     ring at that line's right end, so that neither the parts before the pill nor the ring move as it comes and goes.
- *     The model's name, IDE context's words and the approval mode's words (in a row wider than 440px) then stay whole,
- *     as the official footer has them on pages 440 to 566 pixels wide.
+ *     Focus view and sound buttons move to the left end of a line of their own under the row, with the pill and then
+ *     the ring at that line's right end, so that neither the parts before the pill nor the ring move when the pill
+ *     shows or hides. The model's name, IDE context's words and the approval mode's words (in a row wider than 440px)
+ *     then stay whole, as the official footer has them on pages 440 to 566 pixels wide.
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
  *     393 pixels wide and drops them on one 346 pixels wide.
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
  *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three give way
  *     only where that line still has no room for them.
  *   - Only in the narrow box does the pill get a line of its own, over the model's line, so that the buttons' line
- *     stays at the box's foot as it comes and goes.
+ *     stays at the box's foot whether the pill shows or not.
  *
  * The window steps cx-tl-plan and cx-goalpill check the same row in a running window.
  */
@@ -119,7 +119,7 @@ test('codex-chrome.css: with the line under the row, the information, Focus view
   const order = (sel) => Number(value(rule(CHROME, `${LINE} ${sel}`), 'order'));
   const three = order(':is(#infoBtn, #focusBtn, #sound)'), ring = order('#ring'), pill = order('> #background');
   assert.ok(three > 1 && pill > three && ring > pill, `after the break the three, then the pill, then the ring (${three}, ${pill}, ${ring})`);
-  assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), 'auto', 'the ring at the line\'s right end, the pill before it as it comes and goes');
+  assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), 'auto', 'the ring at the line\'s right end, the pill before it');
   const model = value(rule(CHROME, `${LINE} .model-pill`), 'flex');
   const [grow, , basis] = String(model).split(/\s+/);
   const ide = value(rule(CHROME, 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx'), 'flex');

@@ -4,41 +4,43 @@
 
 'use strict';
 /*
- * How far a Codex page's switches and what it remembers reach, for test/vscode/chat/run.js (step cx-scope), on the
- * stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/scope.js) as the only Codex channel, in two windows of one VS Code: window A,
- * the run's own, and window B, opened beside it on the same folder (lib/window.js openWindow). As the run's settings
- * have it (agentTower.chat.runInBackground off), each window runs its own engine and its own app-server; the global
- * state, the engine's storage folder and the stand-in's request log are the same for both.
+ * Step cx-scope of test/vscode/chat/run.js: for each switch of a Codex page and each thing the page remembers, how
+ * far it reaches (one conversation, one window, every window, Codex's configuration). It runs on the stand-in
+ * app-server (test/fake-codex-app-server.js, with test/fake-codex/scope.js) as the only Codex channel, in two windows
+ * of one VS Code: window A, the run's own, and window B, opened beside it on the same folder (lib/window.js
+ * openWindow). As the run's settings have it (agentTower.chat.runInBackground off), each window runs its own engine
+ * and its own app-server; the global state, the engine's storage folder and the stand-in's request log are the same
+ * for both.
  *
  *   window       agentTower.chat.codex.contextWindow goes with the request that starts a conversation, config.toml
  *                left as it is
  *   model        a model picked on a page of window A goes with that conversation's next turn; a conversation started
  *                in window B afterwards starts on Codex's default, and Codex's configuration is not written
- *   recent       Recent models on a page of window B lists the model and effort a conversation of window A ran a
- *                turn with: High, which neither window B's conversation nor the models Codex lists have
+ *   recent       Recent models on a page of window B lists the model and effort of the turn a conversation of
+ *                window A ran at High, an effort neither window B's conversation nor the models Codex lists have
  *   effort, plan the effort and plan mode picked on a page of window A go with that conversation's next turn alone
  *   focus        Focus view turned on in a conversation of window A is that conversation's alone: off in window B's
  *                conversation and in a new one, and on again when window B opens the first one
- *   speed        a speed picked in one conversation of window A is that conversation's and config.toml's: another
- *                conversation open beside it keeps its own, as each page shows
- *   attachment   a text attached over the box of one conversation is that page's alone: not over the box of another
- *                conversation of window A, nor of window B's
+ *   speed        a speed picked in one conversation of window A applies to that conversation and is written to
+ *                config.toml; another conversation open beside it keeps its own, as each page shows
+ *   attachment   a text attached over the box of one conversation shows over no other conversation's box, in
+ *                window A or window B
  *   usage banner a usage banner dismissed on one page stays away there when Codex sends it again, and shows on another
  *                conversation's page of either window
- *   meter        Codex pages follow agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and
- *                then that one
+ *   meter        Codex pages follow agentTower.chat.codex.contextMeter once it is set, and
+ *                agentTower.chat.contextMeter until then
  *   settings tab the Codex Settings tab is not brought back by a reload, as Codex's own settings panel is not
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in; Ask for
- *                approval picked there afterwards leaves that conversation in Approve for me, as Codex's composer
- *                leaves a conversation between those two in its own
+ *                approval picked there afterwards leaves that conversation in Approve for me: between those two
+ *                modes, Codex's composer keeps each conversation's own
  *   up           Up in the empty box of a new conversation in window A brings back the message window B sent last
- *   draft        the words left in the box of a conversation whose tab window A closed are in its box when window B
+ *   draft        a conversation whose tab window A closed with words left in its box has them there when window B
  *                opens it
- *   place        a conversation the sidebar of window A shows again opens at the row it was read at, away from its end:
- *                the sidebar's page is drawn anew as after it went to another conversation and back, here by a reload of
- *                window A, the stand-in giving the same history each time (test/fake-codex/scope.js)
+ *   place        a conversation the sidebar of window A shows again opens at the row it was scrolled to, away from its
+ *                end: the sidebar's page is drawn again as after it went to another conversation and back, here by a
+ *                reload of window A, the stand-in giving the same history each time (test/fake-codex/scope.js)
  *
  * Window B is closed at the end, the channel setting and the IDE context switch are put back, and the tabs close.
  */
@@ -48,7 +50,8 @@ const { readJsonLines } = require('../../../lib/jsonl');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
-/* Threads numbered after the stand-in's process, so that the two windows' stand-ins give no two conversations one id. */
+/* Threads numbered after the stand-in's process, so that the stand-ins of the two windows never give two conversations
+   the same id. */
 const OWN_IDS = path.join(ROOT, 'test', 'fake-codex', 'scope.js');
 const CHANNEL = 'Codex scope';
 const DRAFT = 'Words left for the other window';
@@ -73,8 +76,8 @@ const SIGNED_IN = { models: MODELS, config: {}, account: { account: { type: 'cha
 const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate(); const api = ex && ex.chat;';
 
 /* What a Codex page shows: its conversation, whether its scripts have run and it is idle, its messages, the IDE context
-   button, the approval mode it has, the box's words and the log's place: the first row reaching below the log's top, how far below it starts and
-   the start of its words, and whether the log is at its end. */
+   button, its approval mode, the words in its box, and where its log is scrolled to: the first row that reaches below
+   the log's top, how far below the top that row starts, the start of its words, and whether the log is at its end. */
 function readPage() {
   const log = document.getElementById('log');
   const ide = document.getElementById('ideCtx');
@@ -122,8 +125,9 @@ async function run(t) {
     return null;
   }, 30000);
   const look = (f) => f.evaluate(readPage).catch(() => null);
-  /* A message sent on page `f` of window page `pg`, once its turn is over: what the page then shows, with `f` the
-     page it went on, which the first message of a conversation that waited for it may have replaced. */
+  /* Sends `words` from page `f` of window page `pg` and waits for its turn to end. Returns what the page then shows,
+     with `f` the frame that now shows the conversation: a new conversation's first message can replace the page it
+     was typed in. */
   const say = async (pg, f, words, side) => {
     const before = (await look(f)) || { users: 0, conversation: '' };
     await f.fill('#input', words);
@@ -177,7 +181,8 @@ async function run(t) {
     check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model writes no model to Codex's configuration", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
-    /* Low, an effort the model picked above (GPT Other) takes, its default being Codex's. */
+    /* GPT Other, the model picked above, takes Low and starts on Codex's default effort, so a turn at Low shows the
+       pick. */
     const settingsBefore = asked('thread/settings/update').length;
     await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); api.postMessage({ type: 'setOption', id: 'effort', value: 'low' }); api.postMessage({ type: 'setOption', id: 'collaborationMode', value: 'plan' }); });
     await sleep(800);
@@ -200,7 +205,7 @@ async function run(t) {
     const focusX = await until(async () => { const r = await look(x.f); return r && r.focus ? r : null; }, 10000);
     await sleep(800);
     const focusY = await look(y.f);
-    check(!!focusX && !!focusY && !focusY.focus, "cx-scope: Focus view turned on in window A's conversation is that conversation's alone: window B's stays as it was", { x: focusX, y: focusY && focusY.focus });
+    check(!!focusX && !!focusY && !focusY.focus, "cx-scope: Focus view turned on in window A's conversation does not turn on in window B's", { x: focusX, y: focusY && focusY.focus });
 
     // 1c. A speed picked in one conversation, with another open beside it.
     const x2 = await startIn({ page, call }, 'a', 'Second in window A');
@@ -238,7 +243,7 @@ async function run(t) {
         }), n).catch(() => null);
         return Array.isArray(recentB) && recentB.some((r) => r && String(r.model || '').replace(/^codex\//, '') === 'gpt-test' && r.effort === 'high') ? recentB : null;
       }, RECENT_WAIT_MS, 1000);
-      check(!!listed, "cx-scope: Recent models on a page of window B lists the model and effort a conversation of window A ran a turn with", { ran: !!high, rows: recentB });
+      check(!!listed, "cx-scope: window B's Recent models lists the model and effort of the turn window A ran at High", { ran: !!high, rows: recentB });
       await page.bringToFront();
     }
 
@@ -254,7 +259,7 @@ async function run(t) {
       const besideA = await cards(x.f);
       const besideB = await cards(y.f);
       check(!!attached && Array.isArray(besideA) && !besideA.length && Array.isArray(besideB) && !besideB.length,
-        "cx-scope: a text attached over one conversation's box is that page's alone, not over another conversation's in either window",
+        "cx-scope: a text attached over one conversation's box shows over no other conversation's box, in either window",
         { attached, besideA, besideB });
       await x2.f.evaluate(() => { for (const b of document.querySelectorAll('#attachments .att-remove')) b.click(); }).catch(() => {});
 
@@ -278,7 +283,7 @@ async function run(t) {
     const sharedOff = await until(async () => { const r = await look(x.f); return r && r.off.includes('contextMeter') ? r : null; }, 10000);
     await setting('agentTower.chat.codex.contextMeter', true);
     const ownOn = await until(async () => { const r = await look(x.f); return r && !r.off.includes('contextMeter') ? r : null; }, 10000);
-    check(!!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and then that one',
+    check(!!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.codex.contextMeter once it is set, and agentTower.chat.contextMeter until then',
       { sharedOff: !!sharedOff, ownOn: !!ownOn, now: await look(x.f) });
     await setting('agentTower.chat.codex.contextMeter', undefined);
     await setting('agentTower.chat.contextMeter', undefined);
@@ -342,11 +347,11 @@ async function run(t) {
     await b.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x.id).catch(() => {});
     const xB = await pageIn(b.page, new Set(), x.id);
     const draftB = xB && await until(async () => { const r = await look(xB); return r && r.box === DRAFT ? r : null; }, 15000);
-    if (!check(!!draftB, 'cx-scope: the words left in the box of a conversation window A closed are in its box when window B opens it', xB ? await look(xB) : null)) await keepB('draft');
+    if (!check(!!draftB, 'cx-scope: a conversation window A closed with words left in its box has them there when window B opens it', xB ? await look(xB) : null)) await keepB('draft');
     check(!!draftB && draftB.focus, 'cx-scope: opened in window B, that conversation still has the Focus view turned on for it in window A', draftB && draftB.focus);
     if (xB) await xB.fill('#input', '').catch(() => {});
 
-    // 5. The place a conversation the sidebar shows again was read at.
+    // 5. Where the sidebar's conversation was scrolled to, kept when its page is drawn again.
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversationInSidebar");').catch(() => {});
     const sp = await pageIn(page, seen.a);
     let p = '';
@@ -360,7 +365,7 @@ async function run(t) {
         if (n === 4) p = r.conversation;
       }
     }
-    /* Drawn anew, the sidebar's page of the conversation it shows, with the stand-in's history of it. */
+    /* Reloads the window and waits for the sidebar to draw its conversation again from the stand-in's history. */
     const drawnAgain = async () => {
       await reload();
       const shows = await until(async () => { const v = await ext('return api.test.sidebar();').catch(() => null); return v && v.current === p ? v : null; }, 60000);
@@ -381,7 +386,7 @@ async function run(t) {
       await sleep(1000);
       const now = again ? await look(again.f) : null;
       check(!!left && !!left.reading && !left.end && !!now && !!now.reading && !now.end && now.reading.words === left.reading.words && Math.abs(now.reading.offset - left.reading.offset) <= 40,
-        'cx-scope: drawn anew, the conversation the sidebar shows opens at the row it was read at, not at its end', { left: left && left.reading, now: now && now.reading, end: now && now.end });
+        'cx-scope: drawn again, the sidebar\'s conversation opens at the row it was scrolled to, away from its end', { left: left && left.reading, now: now && now.reading, end: now && now.end });
       const where = await ext('return api.test.sidebar();').catch(() => null);
       await page.mouse.move(2, 450);
       await shot('cx-scope-01-place', { features: ['cx-scope'], part: SIDE[(where || {}).viewId] || null,

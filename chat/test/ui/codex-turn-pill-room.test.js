@@ -56,7 +56,7 @@ test('the page marks the pill that is there only for the running turn\'s command
   assert.ok(PAGE.indexOf("toggleAttribute('data-turn-only'") < PAGE.indexOf('function paintMap(m, solo) {'), 'in drawMap, before the pill is painted');
 });
 
-test('codex-chrome.css: the mark takes the pill out of the row at any width, and the narrow box\'s line of its own is for a pill in the row', () => {
+test('codex-chrome.css: the mark takes the pill out of the row at any width, and in the narrow box only a pill in the row gets a line over the model\'s', () => {
   const off = ruleOf(CHROME, 'body.cx-chrome #tools[data-map-off] > #background');
   assert.equal(decl(off, 'display'), 'none', 'out of the row');
   const top = CHROME.replace(/\n@(?:container|media) [^\n]*\{\n[^]*?\n\}\n/g, '\n');
