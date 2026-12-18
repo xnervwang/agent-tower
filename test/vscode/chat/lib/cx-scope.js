@@ -53,6 +53,8 @@ const OWN_IDS = path.join(ROOT, 'test', 'fake-codex', 'scope.js');
 const CHANNEL = 'Codex scope';
 const DRAFT = 'Words left for the other window';
 const SIDE = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
+/* How long window B's Recent models has to list what window A's turn kept in the global state (step 1c'). */
+const RECENT_WAIT_MS = 90000;
 /* The text attached over a page's box (step 1c''). */
 const ATTACHED = Object.freeze({ name: 'Notes for the scope check', text: 'Kept over this box alone.\n' });
 /* A usage banner as Codex's rateLimitUpsell has it, for step 1c'''. */
@@ -218,6 +220,8 @@ async function run(t) {
         'cx-scope: a speed picked in one conversation is its own and config.toml\'s; the conversation open beside it keeps its own speed, as its page shows',
         { picked: own && own.speeds, beside: beside && beside.speeds, updates, written });
       // 1c'. Recent models, kept for every window: a turn at High in window A, then what window B's page has for it.
+      /* What window A writes to the global state reaches window B's when VS Code passes it on, not at once: up to
+         RECENT_WAIT_MS. */
       await x2.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'effort', value: 'high' }));
       await sleep(800);
       const high = await say(page, x2.f, 'At high in window A', 'a');
@@ -233,7 +237,7 @@ async function run(t) {
           setTimeout(() => { window.removeEventListener('message', on); done(null); }, 3000);
         }), n).catch(() => null);
         return Array.isArray(recentB) && recentB.some((r) => r && String(r.model || '').replace(/^codex\//, '') === 'gpt-test' && r.effort === 'high') ? recentB : null;
-      }, 15000);
+      }, RECENT_WAIT_MS, 1000);
       check(!!listed, "cx-scope: Recent models on a page of window B lists the model and effort a conversation of window A ran a turn with", { ran: !!high, rows: recentB });
       await page.bringToFront();
     }
