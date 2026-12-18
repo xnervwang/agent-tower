@@ -61,6 +61,9 @@ test('each picker of the row gets the room of its widest choice as the choice ch
 });
 
 test('chat.css makes the room the picker\'s left margin outside the narrow box\'s lines, and the page loads the script after chat.js', () => {
-  assert.match(CSS, /@container composer not \(\(max-width: 400px\) or style\(--fit-lines: 1\)\) \{\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick \{\n\s*margin-left: var\(--pick-room, 0px\);/);
+  const rule = '\nbody:not([data-agent="Codex"]) #tools .mode-pick {\n  margin-left: var(--pick-room, 0px);\n}';
+  const narrow = CSS.lastIndexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');
+  assert.ok(CSS.includes(rule) && CSS.indexOf(rule) < narrow, 'the room kept on the row');
+  assert.match(CSS.slice(narrow), /body:not\(\[data-agent="Codex"\]\) #tools \.mode-pick \{\n\s*margin-left: 0;/, 'and none on the narrow box\'s lines, a later rule of the same weight');
   assert.ok(pageAt('pick-room.js') > pageAt('chat.js'), 'after the page has built the row');
 });

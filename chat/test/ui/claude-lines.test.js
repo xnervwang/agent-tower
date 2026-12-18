@@ -251,7 +251,7 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.deepEqual([4999, 5000, 59999, 60000, 125000, 3599000, 3600000, 3780000].map(P.workedWords), ['', '5s', '59s', '1m 0s', '2m 5s', '59m 59s', '1h 0m', '1h 3m']);
   assert.deepEqual([0, 1999, 2000, 4999, 5000, 9999, 10000, 15000].map(P.verbSlot), [0, 0, 1, 1, 2, 2, 3, 4]);
   assert.ok(PAGE.includes("worked = P.turnWorked(worked.kept, head.turnStartedAt, head.status === 'waiting', hostNow());"));
-  assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
+  assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) {\n      statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
   assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
   assert.match(CSS, /\nbody #status\.working \{[^}]*--st-dots: #d97757;/, "in Claude's orange");

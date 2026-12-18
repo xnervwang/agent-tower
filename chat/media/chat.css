@@ -8084,11 +8084,9 @@ button.fork.msg-actions.open {
 }
 /* On a Claude Code or OpenCode page the mode and channel pickers keep, to their left, the room their widest choice
    takes over the one they show (pick-room.js), so that another choice moves only the picker's own left edge and none
-   of the buttons before it. Not on the narrow box's lines, where composer-fit.js fits the row part by part. */
-@container composer not ((max-width: 400px) or style(--fit-lines: 1)) {
-  body:not([data-agent="Codex"]) #tools .mode-pick {
-    margin-left: var(--pick-room, 0px);
-  }
+   of the buttons before it. Not on the narrow box's lines, where composer-fit.js fits the row part by part (below). */
+body:not([data-agent="Codex"]) #tools .mode-pick {
+  margin-left: var(--pick-room, 0px);
 }
 
 .msg.user .user-box {
@@ -10452,6 +10450,10 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
      there they move nothing else. */
   body[data-agent] #tools[data-lowered~="menu"] #subBtn {
     order: 4;
+  }
+  /* The pickers keep no room for a wider choice on these lines (above, pick-room.js). */
+  body:not([data-agent="Codex"]) #tools .mode-pick {
+    margin-left: 0;
   }
   body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
     display: none;

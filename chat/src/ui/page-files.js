@@ -639,12 +639,12 @@ const SCRIPTS = Object.freeze([
   ['media', 'codex-turn.js'],
   ['media', 'asks.js'],
   ['media', 'plan-notes.js'],
-  ['media', 'working-room.js'],
   ['media', 'chat.js'],
   ['rows', 'session-row.js'],
   ['media', 'history-list.js'],
   ['media', 'composer-fit.js'],
   ['media', 'pick-room.js'],
+  ['media', 'working-room.js'],
 ].map(Object.freeze));
 
 /* The two files the package makes of them, in FOLDERS.bundle. */

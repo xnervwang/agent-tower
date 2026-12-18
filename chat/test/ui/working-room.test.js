@@ -41,5 +41,5 @@ test('the word keeps the room of the widest word, rounded up to a pixel', () => 
 test('chat.js gives the line Claude Code\'s verbs on a Claude Code page, and chat.css makes the room the word\'s width', () => {
   assert.match(PAGE, /if \(AGENT === 'Claude Code' && window\.WorkingRoom\) window\.WorkingRoom\.keep\(w\.word, CLAUDE_VERBS\.map\(\(v\) => `\$\{v\}…`\)\);/);
   assert.match(CSS, /body\[data-agent="Claude Code"\] #status:not\(\[data-retry\]\) > \.st-word \{[^}]*width: var\(--st-word-room, auto\);[^}]*text-overflow: ellipsis;/);
-  assert.ok(pageAt('working-room.js') >= 0 && pageAt('working-room.js') < pageAt('chat.js'), 'loaded before chat.js');
+  assert.ok(pageAt('working-room.js') > pageAt('chat.js'), 'loaded by the page, after chat.js, which calls it only once a turn works');
 });

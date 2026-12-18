@@ -401,6 +401,8 @@ const NEEDS = {
   'claude-footer-marks': [],
   'claude-reply-quote': [],
   'claude-subagent-only-rows': [],
+  'claude-row-steady': [],
+  'claude-subview-first': [],
   'claude-worktree-follow': [],
   'claude-card-asks': [],
   'claude-diff-preview': [],
@@ -517,8 +519,6 @@ const NEEDS = {
   'claude-page-steady': [],
   'cx-page-steady': [],
   'opencode-page-steady': [],
-  'claude-subview-first': [],
-  'claude-row-steady': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
