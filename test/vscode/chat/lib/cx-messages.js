@@ -648,7 +648,7 @@ async function editStep(t) {
     check(!!a && a.map((u) => u.edit).join() === 'false,false,true', 'only the latest message offers Edit message, "Please implement the plan." too', a);
     await hoverLast();
     await shot('cxm8-edit-latest', { features: ['codex edit latest message', 'codex implement plan message'], part: EDITOR,
-      expect: 'A Codex conversation of three turns: your "Plan the parser fix.", then your "Yes, implement this plan" (not the plan\'s words in capitals), then your "Please implement the plan." under the pointer, each with its reply. Over the right end of the last message, the one under the pointer, a small row of buttons: copy, a pencil (Edit message), "Fork from here" and "Rewind to here".' });
+      expect: 'A Codex conversation of three turns: your "Plan the parser fix.", then your "Yes, implement this plan" (not the plan\'s words in capitals), then your "Please implement the plan." under the pointer, each with its reply. Under the right end of the last message\'s box, the one under the pointer, a small row of buttons over none of its words: copy, a pencil (Edit message), "Fork from here" and "Rewind to here".' });
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user button.edit-msg')].pop(); if (b) b.click(); });
     const box = await until(() => chat.evaluate(() => { const a2 = document.querySelector('#log .edit-box .edit-text'); return a2 ? a2.value : null; }), 5000);
     check(box === 'Please implement the plan.', 'Edit message on it opens the box with its words', box);
@@ -662,7 +662,7 @@ async function editStep(t) {
       'with the latest message carrying out a changed plan, it is drawn "Yes, implement this plan" and no message offers Edit message', b);
     await hoverLast();
     await shot('cxm9-implement-changed-plan', { features: ['codex implement plan message'], part: EDITOR,
-      expect: 'Two turns: your "Please implement the plan." with its reply "Implemented.", then your "Yes, implement this plan" under the pointer with its reply "Done with the changed plan.". The message under the pointer may show a small row of buttons over its right end, but no pencil (Edit message) among them; no words "PLEASE IMPLEMENT THIS PLAN" show anywhere.' });
+      expect: 'Two turns: your "Please implement the plan." with its reply "Implemented.", then your "Yes, implement this plan" under the pointer with its reply "Done with the changed plan.". The message under the pointer may show a small row of buttons under the right end of its box, but no pencil (Edit message) among them; no words "PLEASE IMPLEMENT THIS PLAN" show anywhere.' });
 
     // During a turn none does.
     const running = [...three.slice(0, 2), { user: 'Please implement the plan.', said: ['Working on it.'], open: true }];

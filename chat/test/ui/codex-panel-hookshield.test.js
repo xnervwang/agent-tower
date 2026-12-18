@@ -9,7 +9,7 @@
  * trust, the open Codex pages with no message waiting read Review hooks again (src/host/codex-hooks.js followPlan, as
  * chat/index.js wires it): after an install the button comes with how many, a changed plugin changes the number, a
  * trust takes it away. Hooks listed as they were are not read again, and the pages of one channel and folder share one
- * read. A page whose message waits for the first pass or the trust dialog is left to read them as that wait ends
+ * read. A page whose message waits for the first pass is left to read them as that wait ends
  * (chat/test/ui/codex-panel-hookwait.test.js). The conversations' engine is a stand-in whose hooks/list answers from what
  * the stand-in Codex of the work plan holds, as Codex's reads them from disk on each call.
  */
@@ -88,12 +88,12 @@ function make() {
   const wait = gate.createTrustWait();
   const from = wait.from(plan);
   const chats = new Set();
-  const follow = followPlan(plan, () => chats, (conv) => { const st = wait.state(conv); return !!(st.question || st.checking); });
+  const follow = followPlan(plan, () => chats, (conv) => wait.state(conv).checking === true);
   const pages = [];
   async function page(id, cwd, channel = '') {
     const conv = { id, cwd, sent: [], send: async (text) => { conv.sent.push(text); return 'sent'; },
       options: () => (channel ? [{ id: 'channel', name: 'Channel', value: channel, values: [] }] : []) };
-    gate.gateTurns(conv, async () => { await plan.beforeConversation(); await trustReload.settled(); }, wait);
+    gate.gateTurns(conv, async () => { await plan.beforeTurn(); await trustReload.settled(); }, wait);
     const view = HK.create({ api: { postMessage() {} }, el, icon, tools: el('div', 'tools'), input: { focus() {} } });
     const part = createCodexHooks({ conversation: conv, engine: () => engine, post: (m) => view.onMessage(m), vscode });
     const chat = { conversation: conv, disposed: false, codexComposer: { onMessage: (m) => part.onMessage(m) } };
@@ -106,7 +106,7 @@ function make() {
   const end = () => { follow.dispose(); from.dispose(); plan.dispose(); for (const p of pages) p.part.dispose(); };
   return { vscode, control, f, plan, wait, engine, reads, page, pass, end };
 }
-/* The window's first pass, let go: it installs the plugin and asks about its hooks in a dialog, answered Cancel. */
+/* The window's first pass, let go: it installs the plugin and lists its hooks, asking nothing. */
 async function firstPass(t) {
   const started = t.plan.start();
   t.pass.resolve();
@@ -126,17 +126,18 @@ test('the window\'s first pass installs the plugin: an open Codex page with no m
   const started = t.plan.start();
   const d = await t.page('d', '/w');
   const sending = d.conv.send('hello');
-  assert.deepEqual(t.wait.state(d.conv), { question: '', checking: true }, 'a message from the fourth page waits for the pass');
+  assert.deepEqual(t.wait.state(d.conv), { checking: true }, 'a message from the fourth page waits for the pass');
   t.reads.length = 0;
   t.pass.resolve();
   await until(() => a.shield() !== null && b.shield() !== null && c.shield() !== null);
   assert.deepEqual([a.shield(), b.shield(), c.shield()], [shown(2), shown(2), shown(2)], 'the button comes with how many wait');
   assert.deepEqual(sorted(t.reads), ['/other', '/w'], 'one hooks/list for each folder, which its pages share, and none for the page whose message waits');
   assert.equal(d.shield(), null, 'that page reads them once its wait ends');
-  assert.equal(await sending, 'sent', 'the dialog closed unanswered, the message goes');
+  assert.equal(await sending, 'sent', 'the message goes without waiting for the trust the pages ask for');
+  assert.ok(t.plan.trustAsk(), 'which they ask once the message is about to start a turn');
   await started;
   await t.plan.whenIdle();
-  assert.deepEqual(sorted(t.reads), ['/other', '/w'], 'the dialog left them as they were: nothing more is read');
+  assert.deepEqual(sorted(t.reads), ['/other', '/w'], 'the ask left them as they were: nothing more is read');
   t.end();
 });
 

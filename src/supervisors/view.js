@@ -56,14 +56,20 @@ function agoOf(ms, at) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
-   (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
-   conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
-   box and its session id on its row. The row of one that has had no message yet (the session table's `empty`,
-   src/supervisors/window.js) is named New conversation instead: its id is all it would show. Codex's untitled one is
-   '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
+   (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel's heading
+   names a conversation with this title as one with no title, "this new conversation". On its row and in the Supervisor
+   box it is named as the session list names it: by the title the supervisors' table keeps for it if any, else by the
+   placeholder, and one with no title at all that has had no message yet (the session table's `empty`,
+   src/supervisors/window.js) New conversation too; only one with no title at all and some message is named by its id.
+   Codex's untitled one is '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
 const PLACEHOLDER = 'New conversation';
 const PLACEHOLDERS = new Set([PLACEHOLDER, '(untitled)']);
 const titled = (t) => { const s = plain(t); return PLACEHOLDERS.has(s) ? '' : s; };
+/* What a listed conversation `c` is called on its row and in the Supervisor box, as the session list calls it: its
+   title, else one the supervisors' table keeps for it, else its placeholder title, else, for one with no message yet,
+   New conversation; '' when none of these, and each place then falls back to an id of its own. */
+const listedName = (svc, c) => titled(c.title) || titled(svc.titleOf(c.key))
+  || (PLACEHOLDERS.has(plain(c.title)) ? plain(c.title) : '') || (c.empty === true ? PLACEHOLDER : '');
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
 const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
 /* What a managed conversation is doing. */
@@ -118,7 +124,7 @@ function subjectsOf(svc, list, t, isOpen) {
   for (const c of list) {
     if (seen.has(c.key) || !(t[c.key] || (c.supervises === true && isOpen(c)))) continue;
     seen.add(c.key);
-    out.push({ key: c.key, name: titled(c.title) || titled(svc.titleOf(c.key)) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
+    out.push({ key: c.key, name: listedName(svc, c) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
   }
   for (const k of Object.keys(t)) if (!seen.has(k) && keys.parse(k)) out.push({ key: k, name: titled(svc.titleOf(k)) || k, agent: agentOf(k, null), at: 0 });
   return out.filter((o) => t[o.key] || !table.stewardsOf(t, o.key).length)
@@ -207,9 +213,8 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    /* Its title, else one the supervisors' table keeps for it (as the Supervisor box and the eyes name it), else, for one
-       with no message yet, New conversation, and only then its session id. */
-    rows.push({ key: c.key, title: titled(c.title) || titled(svc.titleOf(c.key)) || (c.empty === true ? PLACEHOLDER : c.sessionId), label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    /* Named as in the Supervisor box (listedName), and only then by its session id. */
+    rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
@@ -331,7 +336,13 @@ const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14
 const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z';
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
    after them go together, beside the words where the line has room for all four and on the next line where it has not,
-   where they wrap among themselves; so the title is cut only where the panel is narrower than its words. */
+   where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
+   What a row says after its title (a ticked one's state or plan, "a supervisor") keeps its width while the title has
+   room to wrap: the title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. Where the
+   panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own under the
+   row, from under its role, where they have the panel's width less that: beside the title they would be squeezed to a
+   letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the row's time stays at the
+   end of its first line. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
@@ -362,15 +373,15 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
-.by{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
-.doing{overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
+.by{flex:0 .01 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.doing{overflow:hidden;text-overflow:ellipsis;flex:0 .01 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
 .dot.background{border:2px solid var(--vscode-charts-green,#3c3)}.dot.waiting{background:var(--vscode-charts-red,#c33)}
 .env{flex:0 0 auto;line-height:1}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
-@container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
-.row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(18px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
+@container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
+.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px)}.row .questions,.row .take{order:2}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */
