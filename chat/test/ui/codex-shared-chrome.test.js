@@ -195,7 +195,7 @@ test("in the shared header Codex's More and Settings come first among its button
   assert.ok(menu, 'More opens Codex\'s Chat actions');
   assert.equal(more.getAttribute('aria-expanded'), 'true');
   assert.match(rule('body.cx-chrome #pageHead .head-btn[aria-expanded="true"]'), /background: var\(--vscode-toolbar-hoverBackground/, 'lit while its menu is open');
-  /* Nothing in it turns while a Codex conversation is in progress: the conversation list shows the ones that are. */
+  /* No spinner on the page while a Codex conversation is in progress: the conversation list shows which ones are. */
   p.state.head = { status: 'working', title: 'Fix the test' };
   p.chrome.paint();
   assert.equal(p.doc.body.all().filter((e) => /codicon-loading/.test(e.className || '')).length, 0, 'no spinner on the page');
@@ -223,6 +223,25 @@ test("in the sidebar a Codex page still draws Codex's own header", () => withPag
   const bar = p.doc.body.querySelector('.cx-head');
   assert.ok(bar);
   assert.deepEqual(bar.querySelector('.cx-head-acts').children.map((c) => c.className), ['cx-head-btn cx-actions', 'cx-head-btn cx-recent', 'cx-head-btn cx-settings', 'cx-head-btn cx-new']);
+}));
+
+/* The sidebar's header cuts a long title with an ellipsis, as the header in a tab does and the official Codex panel's:
+   the title button lays out a row, and words put straight in it would be cut mid-letter with none. */
+test("in the sidebar Codex's header puts the title in a box of its own that ends it with an ellipsis where it is cut", () => withPage({ head: false }, (p) => {
+  p.state.head = { status: 'idle', title: 'Ask me which config to change.' };
+  p.chrome.paint();
+  const title = p.doc.body.querySelector('.cx-head-title');
+  assert.ok(title);
+  assert.deepEqual(title.children.map((c) => (c.nodeType === 1 ? c.className : '#text')), ['cx-head-words'], 'the words in their box, nothing straight in the button');
+  assert.equal(title.textContent, 'Ask me which config to change.');
+  p.state.head = { status: 'idle', title: 'Current card grid code store pause handle.' };
+  p.chrome.paint();
+  assert.deepEqual(title.children.map((c) => (c.nodeType === 1 ? c.className : '#text')), ['cx-head-words'], 'a new title goes in the same box');
+  assert.equal(title.textContent, 'Current card grid code store pause handle.');
+  assert.match(rule('.cx-head-title'), /display: flex;/, 'the button is a row');
+  assert.match(rule('.cx-head-title'), /white-space: nowrap;/);
+  const words = rule('.cx-head-words');
+  for (const d of ['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;']) assert.ok(words.includes(d), d);
 }));
 
 /* ---- the toolbar ---- */

@@ -233,6 +233,35 @@ test("the line under the title and the rows' second lines are in the dialog's qu
   assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \{[\s\S]*?--cc-dialog-quiet: /, 'claude-look.css gives the quiet ink to both pages');
 });
 
+test("an OpenCode page's background tasks under Work left running stand in the column of this conversation's row", () => {
+  /* The page draws them as rows (taskRow) in a section of its own with its heading, which the Claude Code page's line
+     (plainHead, map-tasks) does not replace. */
+  assert.match(PAGE, /if \(e\.kind === 'command' && MX && AGENT !== 'Codex'\) return taskRow\(e, title, notes\);/);
+  assert.match(PAGE, /if \(work\.length\) body\.append\(mapSection\('map-work', 'Work left running', work\.length, WORK_NOTE, work\.map\(workItem\)\)\);/);
+  const ITEM = '.map-work:not(.map-tasks) > .map-item:has(> .map-card.map-row)';
+  assert.deepEqual(rule(`${NOT_CODEX} ${ITEM}`), { 'align-self': 'stretch', 'align-items': 'stretch', 'max-width': 'none', margin: '0 -8px' });
+  assert.deepEqual(rule(`${NOT_CODEX} .map-work:not(.map-tasks) > .map-item > .map-card.map-row`), { width: 'auto', 'max-width': 'none' },
+    'not the 440px of a row elsewhere, which would end its chevron 46px short of this conversation\'s');
+  assert.deepEqual(rule(`${HC} ${ITEM}`), { margin: '0' }, 'in line with the words in a high contrast theme, as the background tasks are there');
+  /* Both ends against this conversation's row, from the dialog's inside W wide: its row runs from -8 to W (the tree
+     8px out to the left, no room of its own); a section keeps 8px of room at its right (chat.css), which the rows' -8px
+     at both sides take back. In a high contrast theme the tree is in line with the words and the background tasks end
+     8px short of its right, as a Claude Code page's do. */
+  const CHAT = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  const section = /\n\.map-section \{[^}]*?padding: ([^;]+);/.exec(CHAT);
+  assert.ok(section, 'chat.css gives a section its room');
+  const [, right, , left] = section[1].split(/\s+/).map((v) => parseFloat(v));
+  assert.deepEqual([left, right], [0, 8]);
+  const tree = rule(`${NOT_CODEX} .map-section.map-tree`);
+  assert.deepEqual([tree['margin-left'], tree.padding], ['-8px', '0']);
+  const W = 486;
+  const me = [-8, W];
+  const rowAt = (m) => [left + m, W - right - m];
+  assert.deepEqual(rowAt(-8), me, 'the same ends as this conversation\'s row');
+  const tasks = rule(`${HC} .map-section.map-tasks`);
+  assert.deepEqual(rowAt(0), [0, W - parseFloat(tasks['margin-right'])], 'in a high contrast theme, the ends of a Claude Code page\'s background tasks');
+});
+
 /* The selectors of a selector list, split at its commas outside parentheses. */
 function selectorsOf(list) {
   const out = [];

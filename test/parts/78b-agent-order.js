@@ -6,11 +6,11 @@
 /*
  * Wherever Agent Tower names its three agents side by side, the order is Claude Code, Codex, OpenCode: the values of
  * agentTower.chat.engine after auto and their descriptions, the New ... Conversation commands and the time-zone
- * settings in package.json (the order the extension's details list them in), the switches the token mode's hover names
- * agents from, and every list of the three in the README, the handbook, the walkthrough and package.json's
- * descriptions, written as "A, B and C" (or "or"), as the three New commands, the three time-zone settings, the engine
- * values, the three extensions Agent Tower replaces, "x for A, y for B, z for C", a paragraph whose sentences start
- * with the three agents in turn, or three bullets or table rows in a row that each start with one agent. A sentence
+ * settings in package.json (the order the extension's details list them in), the agents named by the switches in the
+ * token mode's hover, and every list of the three in the README, the handbook, the walkthrough and package.json's
+ * descriptions, in any of these forms: "A, B and C" (or "or"); the three New commands, time-zone settings, engine
+ * values or replaced extensions named one after another; "x for A, y for B, z for C"; a paragraph whose sentences start
+ * with the three agents in turn; or three consecutive bullets or table rows that each start with one agent. A sentence
  * that sets one agent against the other two ("In OpenCode and Codex, ...; in Claude Code, ...") is not a list and is
  * not read.
  */
@@ -20,7 +20,7 @@ const path = require('path');
 const WANT = ['claude', 'codex', 'opencode'];
 const kindOf = (name) => (/claude/i.test(name) ? 'claude' : /codex/i.test(name) ? 'codex' : 'opencode');
 const AGENT = '(Claude Code|Codex|OpenCode)';
-/* The forms a list of the three takes in a line of text. */
+/* The list forms above, as regular expressions over one line of text. */
 const LISTS = [
   new RegExp(`(?<![\\w-])${AGENT}, ${AGENT},? (?:and|or) ${AGENT}(?![\\w-])`, 'g'),
   /New (Claude Code|Codex|OpenCode) Conversation[^|]*?New (Claude Code|Codex|OpenCode) Conversation[^|]*?New (Claude Code|Codex|OpenCode) Conversation/g,
@@ -29,7 +29,7 @@ const LISTS = [
   /(Claude Code Plus|Codex Plus|OpenCode Agent Plus), (Claude Code Plus|Codex Plus|OpenCode Agent Plus),? (?:and |or )?(Claude Code Plus|Codex Plus|OpenCode Agent Plus)/g,
   new RegExp(`for ${AGENT}, \\S+ for ${AGENT}, \\S+ for ${AGENT}(?![\\w-])`, 'g'),
 ];
-/* A sentence of a paragraph that starts with an agent, and a bullet or table row that does. */
+/* OPENS finds an agent that starts a sentence in a paragraph; HEAD, one that starts a bullet or a table row. */
 const OPENS = new RegExp(`(?:^|[.!?] )${AGENT}(?![\\w-])`, 'g');
 const HEAD = /^(?:- |\| )(?:\*\*|`)?(?:New |agentTower\.chat\.tell)?(Claude Code|Claude|Codex|OpenCode)(?:YourTimeZone|(?![\w-]))/;
 
@@ -61,14 +61,14 @@ module.exports = async ({ eq, root }) => {
   const commands = pkg.contributes.commands.map((c) => c.command);
   const news = ['agentTower.chat.newClaudeConversation', 'agentTower.chat.newCodexConversation', 'agentTower.chat.newOpenCodeConversation'];
   eq(news.map((c) => commands.indexOf(c)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), true,
-    'package.json lists New Claude Code Conversation, New Codex Conversation in a Tab and New OpenCode Conversation in that order');
+    'package.json lists the three New ... Conversation commands in that order');
   const keys = Object.keys(props);
   const zones = ['agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone'];
   eq(zones.map((k) => keys.indexOf(k)).every((n, i, all) => n >= 0 && (i === 0 || n > all[i - 1])), true,
-    'and its three time-zone settings Claude Code\'s, Codex\'s, OpenCode\'s');
+    'its three time-zone settings come in the same order');
   const tokenMode = require(path.join(root, 'src', 'token-mode.js'));
   eq(tokenMode.SWITCHES.map((s) => s.key).filter((k) => zones.includes(k)), zones,
-    'the token mode\'s hover names the time-zone settings\' agents Claude Code, Codex, OpenCode');
+    'the token mode\'s hover names the agents of the time-zone switches in that order');
 
   const docs = fs.readdirSync(path.join(root, 'docs')).filter((f) => f.endsWith('.md')).map((f) => path.join('docs', f));
   const walk = fs.readdirSync(path.join(root, 'images', 'walkthrough')).filter((f) => f.endsWith('.md')).map((f) => path.join('images', 'walkthrough', f));
@@ -80,5 +80,5 @@ module.exports = async ({ eq, root }) => {
     for (const f of ['enumDescriptions', 'markdownEnumDescriptions']) if (Array.isArray(p[f])) described.push(...p[f].map((d) => `${k} ${f}: ${d}`));
   }
   found.push(...misordered('package.json', [pkg.description, ...described].join('\n')));
-  eq(found, [], 'the README, the handbook, the walkthrough and package.json\'s descriptions list the three agents Claude Code, Codex, OpenCode');
+  eq(found, [], 'the README, the handbook, the walkthrough and package.json\'s descriptions name the three agents in order');
 };

@@ -223,7 +223,7 @@ async function run(t) {
     await page.keyboard.press('Escape');
     await settle();
     await shot('cxc1-codex-new-chat', { features: ['cx-chrome-latest-response', 'cx-chrome-chat-actions'], part: '#workbench\\.parts\\.editor',
-      expect: 'The page of a new Codex conversation in a tab: the shared header at the top with no title yet and, among its buttons at the right, a "…" (Chat actions) and a gear before Bookmarks, history and +; the Codex mark and name in the middle of the empty page, with a Recent sessions list under it; the message box at the bottom with "Ask Codex", and in its row of buttons a shield with a small yellow dot. No "Latest response" words anywhere, and no menu or tooltip open.' });
+      expect: 'The page of a new Codex conversation in a tab: the shared header at the top with no title yet and, among its buttons at the right, a "…" (Chat actions) and a gear before Bookmarks, history and +; the Codex mark and name in the middle of the empty page, with a Recent sessions list under them; the message box at the bottom with "Ask Codex anything. @ to use plugins or mention files" (cut with an ellipsis where it does not fit), and in its row of buttons a shield with a small yellow dot. No "Latest response" words anywhere, and no menu or tooltip open.' });
 
     /* 475, before: Review hooks counts the plugin's hook. */
     const shield = await until(() => ev(readCodexPage).then((r) => (r.hooks ? r.hooks : null)), 20000);
@@ -455,6 +455,44 @@ async function runSignIn(t) {
       'Sign in with ChatGPT is a card in the primary colour, the other two plain cards under it', first && { ways: first.ways, primary: first.primary });
     await shot('cxs1-codex-signin', { features: ['cx-chrome-signin'], part,
       expect: 'The chat sidebar\'s whole view is Codex\'s sign-in page: "Codex" as a wordmark at the top, the bold question "How do you want to sign in?", then a card filled with the blue button colour, "Sign in with ChatGPT" with "Use your ChatGPT plan and its rate limits" under it, and under that one framed list of two cards, "Use API Key" (Pay for API usage with an OpenAI API key) and "Use device code" (Sign in with ChatGPT by entering a code in the browser, ...). No "More options", no message box.' });
+    /* While it shows, the view's title bar has no Session History and no New Session, as Codex's own view has none
+       before a sign-in. */
+    const titleButton = (label) => page.locator(`${part} .title-actions .action-label[aria-label="${label}"]`).count().catch(() => -1);
+    const bare = await until(async () => ((await titleButton('Session History')) === 0 && (await titleButton('New Session')) === 0 ? true : null), 10000);
+    check(!!bare, 'while the sidebar shows Codex\'s sign-in page its title bar has no Session History and no New Session',
+      { history: await titleButton('Session History'), newSession: await titleButton('New Session') });
+    /* A new Codex conversation in an editor tab shows the same sign-in page over its page, as Codex's own page in a tab
+       does, with no message box to type in. */
+    const signInTab = () => until(async () => {
+      const area = await page.locator('#workbench\\.parts\\.editor').first().boundingBox().catch(() => null);
+      if (!area) return null;
+      for (const fr of page.frames()) {
+        try {
+          if (!(await fr.$('body[data-agent="Codex"] #cxSignIn:not([hidden])'))) continue;
+          let top = fr;
+          while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
+          const fe = top.parentFrame() ? await top.frameElement() : null;
+          const b = fe && (await fe.isVisible()) ? await fe.boundingBox() : null;
+          if (b && b.x + b.width / 2 >= area.x && b.x + b.width / 2 <= area.x + area.width) return fr;
+        } catch (_) { /* detached */ }
+      }
+      return null;
+    }, 30000);
+    const pagesBefore = new Set((await ext('return api.test.chatPages();').catch(() => null)) || []);
+    void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    const inTab = await until(async () => { const d = await dialogText(page); if (d && d.includes(TRUST_ASK)) { await dialogButton(page, 'Cancel'); return null; } return signInTab(); }, 45000);
+    const tabSign = inTab ? await until(() => inTab.evaluate(readSignIn).then((s) => (s && s.ways.length ? s : null)), 10000) : null;
+    const boxShown = inTab ? await inTab.evaluate(() => { const i = document.getElementById('input'); return !!i && i.getClientRects().length > 0 && getComputedStyle(i).visibility !== 'hidden'; }).catch(() => null) : null;
+    check(!!tabSign && tabSign.question === 'How do you want to sign in?' && tabSign.ways.map((w) => w.name).join(', ') === 'Sign in with ChatGPT, Use API Key, Use device code' && boxShown === false,
+      'with Codex signed out, a new Codex conversation in an editor tab shows Codex\'s sign-in page with its three ways in, and no message box to type in', { tabSign, boxShown, asked: asked(log).slice(-12) });
+    if (inTab) {
+      await shot('cxs1b-codex-signin-tab', { features: ['cx-chrome-signin'], part: '#workbench\\.parts\\.editor',
+        expect: 'An editor tab of a new Codex conversation whose whole page is Codex\'s sign-in page: the "Codex" wordmark, the bold question "How do you want to sign in?", the blue "Sign in with ChatGPT" card and under it "Use API Key" and "Use device code". No message box, no conversation and no "Recent sessions" list.' });
+    }
+    /* The tab that command opened goes again, whatever it showed. */
+    const opened = await until(async () => (((await ext('return api.test.chatPages();').catch(() => null)) || []).some((x) => !pagesBefore.has(x)) ? true : null), 5000);
+    if (opened) await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await until(async () => (!((await ext('return api.test.chatPages();').catch(() => null)) || []).some((x) => !pagesBefore.has(x)) ? true : null), 10000);
 
     /* The API key step, and a key the stand-in does not take. */
     await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .signin-way')].find((x) => x.textContent.trim() === 'Use API Key'); if (b) b.click(); });
@@ -888,6 +926,6 @@ async function runSettings(t) {
   }
 }
 
-/* The sign-in step focuses the chat's sidebar view, which opens the secondary side bar when the view is there. Steps
-   after it lay out the editor area by width, so the step leaves the side bar as it found it. */
+/* The sign-in step focuses the chat's sidebar view, and when that view sits in the secondary side bar, focusing it
+   opens the side bar. Later steps lay out the editor area by width, which an open side bar narrows. */
 module.exports = { run, runSignIn: sideLeftAsFound(runSignIn), runSettings, readCodexPage, readCodexMenu, readLocalHover, readWake, readSignIn, readSettings, readUsage, readUpgrade };

@@ -240,6 +240,12 @@ body.outline-open[data-agent] .msg.user > .user-actions {
   right: auto;
   left: 6px;
 }
+/* While Edit message's box is open in place of your message (chat.js openEdit), the buttons shown on pointing at it are
+   not there and their row takes no room, as Codex's panel shows only Cancel and Send then; they are back once the box
+   is sent or cancelled. On every agent's page, a Codex page's row under the box (codex-messages.css) as well. */
+body[data-agent] .msg.user:has(> .edit-box) > .user-actions {
+  display: none;
+}
 body[data-agent] button.fork.msg-actions {
   width: 24px;
   height: 24px;

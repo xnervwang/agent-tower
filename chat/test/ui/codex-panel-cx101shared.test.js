@@ -7,9 +7,10 @@
  * How a Codex page differs from the other agents' pages in the parts all three share (src/ui/chat-panel.js,
  * media/chat.js, chat.css, composer.js, claude-page-head.css). On a Codex page each part follows Codex's page or the
  * Claude Code panel, while the Claude Code and OpenCode pages keep their own:
- *   the header       in a tab, the new look's header with Bookmarks, and Codex's More and Settings first among its
- *                    buttons; no Recent chats or New chat there (the conversation list shows Codex's conversations,
- *                    those in progress among them), so nothing in it turns into a spinner
+ *   the header       in a tab, the new look's header (claude-page-head.css) with Bookmarks, and Codex's More and
+ *                    Settings first among its buttons; no Recent chats or New chat there (the conversation list shows
+ *                    Codex's conversations, those in progress among them), so nothing in the header turns into a
+ *                    spinner
  *   reply actions    shown at rest only under the last reply, as on the other pages
  *   a review's line  the rows a review's folded Worked line hides are left off the line down the turn's rows
  *   a patch          each file's row in a change ends with its added and removed line counts
@@ -60,12 +61,12 @@ function htmlOf(engine, { inSidebar = false } = {}) {
 const headOf = (engine, opts) => (/<header id="pageHead"[\s\S]*?<\/header>\n/.exec(htmlOf(engine, opts)) || [''])[0];
 const headButtons = (h) => [...h.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
 
-test("a Codex page in a tab has the new look's header: its title is the title button, and its one button of the page's is Bookmarks", () => {
+test("a Codex page in a tab has the new look's header: its title is the title button, and Bookmarks is the only button the shared page draws in it", () => {
   const codex = headOf('codex');
   assert.equal(codex, claudePageHead.html(), "the Claude Code page's header, drawn by claude-page-head.js");
   assert.match(codex, /^<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text"/);
   assert.deepEqual(headButtons(codex), [['headMarks', 'Bookmarks']]);
-  assert.equal((codex.match(/<svg class="head-mark"/g) || []).length, 1, 'its mark drawn in lines, no codicon');
+  assert.equal((codex.match(/<svg class="head-mark"/g) || []).length, 1, 'Bookmarks\' mark drawn in lines, no codicon');
   assert.doesNotMatch(codex, /Open another conversation of this folder|New conversation|Session history|New session|codicon/);
   assert.equal(headOf('codex', { inSidebar: true }), '', "in the sidebar the page draws Codex's own header (codex-chrome.js)");
 });
@@ -200,12 +201,11 @@ test("in the new look's header Codex's More and Settings come before Bookmarks, 
   const p = chromePage();
   try {
     const acts = p.doc.body.querySelector('.page-acts');
-    assert.deepEqual(acts.children.map((c) => c.id || c.className), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks'],
-      "Codex's More and Settings first among the header's buttons, no Recent chats or New chat");
+    assert.deepEqual(acts.children.map((c) => c.id || c.className), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks']);
     const spinners = () => p.doc.body.all().filter((e) => /codicon-loading/.test(e.className || '')).length;
     p.state.head = { status: 'working', title: 'Fix the test' };
     p.chrome.paint();
-    assert.equal(spinners(), 0, 'no spinner on the page while one is in progress: the conversation list shows it');
+    assert.equal(spinners(), 0, 'no spinner on the page while a conversation is in progress');
     assert.deepEqual(acts.children[2].children.map((c) => c.className), ['head-mark'], 'Bookmarks keeps its mark');
   } finally { p.restore(); }
 });
@@ -240,8 +240,8 @@ test('a Codex page shows the reply actions at rest only under the last reply, as
   assert.equal(rows[3].dataset.actsRoom, undefined, 'a Codex page does not reserve the panel\'s space under the replies (claude-reply-room.css)');
   const css = rule(CSS, 'body[data-agent] .msg.reply > .reply-acts > .reply-act');
   assert.match(css, /opacity: 0;/, 'hidden at rest on every page');
-  const shown = CSS.slice(CSS.indexOf('\nbody[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,'));
-  assert.match(shown, /^\nbody\[data-agent\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
+  const shown = CSS.slice(CSS.indexOf('\nbody[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,'));
+  assert.match(shown, /^\nbody\[data-agent="Codex"\] \.msg\.reply\.last-reply > \.reply-acts > \.reply-act,\nbody\[data-agent\]:not\(\[data-agent="Codex"\]\) \.msg\.reply\.last-reply\.turn-tail > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply:is\(:hover, :focus-within\) > \.reply-acts > \.reply-act,\nbody\[data-agent\] \.msg\.reply > \.reply-acts:has\(> \.reply-mark\.on\) > \.reply-act \{\n {2}opacity: 1;/,
     'shown under the last reply, under the pointer, with the focus, and once the reply is bookmarked');
   assert.doesNotMatch(CSS, /body:not\(\[data-agent="Codex"\]\) \.msg\.reply[^{]*\.reply-act/, 'none of their rules excludes a Codex page');
   assert.match(rule(CSS, 'body[data-agent="Codex"] .msg.reply > .reply-acts:has(> [aria-expanded="true"]) > .reply-act'), /opacity: 1;/, "and shown while the reply's … menu is open, as on Codex's page");

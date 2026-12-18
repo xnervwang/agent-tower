@@ -40,7 +40,9 @@
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
  * to leave the request to the defaults, which it can also call (`defaults(request)` gives the response they would).
  * With a profile that exports `lifecycle: true`, the stand-in also reports what becomes of each message
- * (command_lifecycle) and can take a queued one back (cancel_async_message), as the program does.
+ * (command_lifecycle) and can take a queued one back (cancel_async_message), as the program does. A profile that
+ * exports `model()` names the model the program applies at that moment ('' for MODEL): each turn's init, each answer
+ * of the model and each result say that one, as the program's do once a set_model has moved it to another.
  *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
  * --version and exits at once in either case, reading nothing from its input.
@@ -49,6 +51,8 @@
  * message it reads ({ pid, received, at }, `at` the time it read it). CLAUDE_STAND_IN_START_MS, when set, has it read nothing for that many
  * milliseconds after it starts, as a program slow to start. CLAUDE_STAND_IN_TAKE_AFTER, when set, names a file: the
  * messages written to it wait, neither recorded nor played, until that file exists, as a program slow to take them.
+ * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
+ * written, until that file exists, the others answered meanwhile, as a program slow to answer one kind of request.
  *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
@@ -63,12 +67,15 @@ const SHORT_MS = 300;
 const BYPASS_REFUSED = 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions';
 /* The permission_suggestions of a can_use_tool request a turn sends without any: one update that names nothing to keep,
    so that its card has the second answer, as the program's requests nearly always do, in the words Claude Code's panel
-   gives one it cannot name. A request a turn sends with `permission_suggestions: null` goes without them, as the
+   gives one it cannot name. A request for one of the tools in UNSUGGESTED goes without them instead, as the program
+   asks its questions with none, so that a question card has no second answer (media/claude-ask-always.js) unless its
+   turn gives a list of its own. A request a turn sends with `permission_suggestions: null` goes without them, as the
    program sends one for a long chain of commands, and its card has no second answer. */
 const UNNAMED = Object.freeze([Object.freeze({ type: 'addRules', rules: Object.freeze([]), behavior: 'allow', destination: 'session' })]);
+const UNSUGGESTED = Object.freeze(['AskUserQuestion']);
 function withSuggestions(request) {
   if (!request || request.subtype !== 'can_use_tool') return request;
-  if (!('permission_suggestions' in request)) return { ...request, permission_suggestions: UNNAMED };
+  if (!('permission_suggestions' in request)) return UNSUGGESTED.includes(request.tool_name) ? request : { ...request, permission_suggestions: UNNAMED };
   if (request.permission_suggestions !== null) return request;
   const { permission_suggestions: none, ...rest } = request;
   return rest;
@@ -132,6 +139,10 @@ function main() {
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
   const usage = { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 20 };
+  /* The model the program applies now: the profile's model(), else MODEL. */
+  const modelNow = () => {
+    try { return (profile && typeof profile.model === 'function' && profile.model()) || MODEL; } catch (_) { return MODEL; }
+  };
   /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
@@ -150,14 +161,16 @@ function main() {
   };
 
   /* One answer of the model, `blocks` its text and tool_use blocks in order, each streamed and then sent whole, as the
-     program sends them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started it) is sent
-     whole only. */
+     program sends them, and kept in the transcript a record each, the message's id on each and its stop reason on the
+     last, as the program writes them; `stop` its stop reason. A subagent's (`parent`, the id of the call that started
+     it) is sent whole only. */
   const answer = (blocks, stop, parent = null) => {
     const msgId = id('msg');
     const stream = (event) => out({ type: 'stream_event', event, parent_tool_use_id: parent, api_message_id: msgId, ...base() });
-    const whole = (block) => out({ type: 'assistant', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: [block] }, parent_tool_use_id: parent, ...base() });
+    const model = modelNow();
+    const whole = (block) => out({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: [block] }, parent_tool_use_id: parent, ...base() });
     if (parent) { for (const b of blocks) whole(b); return; }
-    stream({ type: 'message_start', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: [], usage } });
+    stream({ type: 'message_start', message: { model, id: msgId, type: 'message', role: 'assistant', content: [], usage } });
     blocks.forEach((b, index) => {
       if (b.type === 'text') {
         stream({ type: 'content_block_start', index, content_block: { type: 'text', text: '' } });
@@ -172,7 +185,8 @@ function main() {
     });
     stream({ type: 'message_delta', delta: { stop_reason: stop, stop_sequence: null }, usage });
     stream({ type: 'message_stop' });
-    keep({ type: 'assistant', message: { model: MODEL, id: msgId, type: 'message', role: 'assistant', content: blocks, stop_reason: stop, stop_sequence: null, usage } });
+    blocks.forEach((b, i) => keep({ type: 'assistant', message: { model, id: msgId, type: 'message', role: 'assistant', content: [b],
+      stop_reason: i === blocks.length - 1 ? stop : null, stop_sequence: null, usage } }));
   };
   /* The result of call `toolId`, as the user message the program sends with it. */
   const result = (toolId, content, toolUseResult) => {
@@ -186,7 +200,7 @@ function main() {
   const end = (text = '', extra = {}) => {
     cost += 0.01;
     out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
-      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: text, ...base(), ...extra });
+      usage, modelUsage: { [modelNow()]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: text, ...base(), ...extra });
   };
   /* Control requests the stand-in sends the engine, by request_id, until their control_response comes. */
   const asked = new Map();
@@ -234,7 +248,7 @@ function main() {
       }
       return got.map(textOf);
     };
-    const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: MODEL,
+    const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: modelNow(),
       end: (text, extra) => { ended = true; for (const x of taken.splice(0)) said(x, 'completed'); end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
     if (!ended) end('');
@@ -255,7 +269,7 @@ function main() {
     await after(Date.now());
     cost += 0.01;
     out({ type: 'result', subtype: 'success', is_error: false, stop_reason: 'end_turn', terminal_reason: 'completed', total_cost_usd: Number(cost.toFixed(4)),
-      usage, modelUsage: { [MODEL]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: reply, ...base() });
+      usage, modelUsage: { [modelNow()]: { contextWindow: 200000, costUSD: cost } }, num_turns: 1, result: reply, ...base() });
   };
 
   /* The turns of the messages that came, one after the other; each message is replayed with its uuid and the time it is
@@ -271,7 +285,7 @@ function main() {
     running = true;
     while (waiting.length) {
       const m = waiting.shift();
-      out({ type: 'system', subtype: 'init', model: MODEL, permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
+      out({ type: 'system', subtype: 'init', model: modelNow(), permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
         ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}), ...base() });
       said(m, 'started');
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
@@ -307,8 +321,21 @@ function main() {
   };
   const profileName = process.env.CLAUDE_STAND_IN_PROFILE || '';
   const profile = NAME.test(profileName) && fs.existsSync(path.join(PROFILES_DIR, `${profileName}.js`)) ? require(path.join(PROFILES_DIR, `${profileName}.js`)) : null;
-  const onControl = (m) => {
+  /* CLAUDE_STAND_IN_HOLD: the control requests of one subtype held until a file exists, then answered in order. */
+  const hold = /^([a-z_]+)=(.+)$/.exec(process.env.CLAUDE_STAND_IN_HOLD || '');
+  const held = [];
+  const holdControl = (m) => {
+    held.push(m);
+    if (held.length > 1) return;
+    const timer = setInterval(() => {
+      if (!fs.existsSync(hold[2])) return;
+      clearInterval(timer);
+      for (const x of held.splice(0)) onControl(x, true);
+    }, 50);
+  };
+  const onControl = (m, released = false) => {
     const req = m.request || {};
+    if (!released && hold && req.subtype === hold[1] && (held.length || !fs.existsSync(hold[2]))) { holdControl(m); return; }
     if (req.subtype === 'set_permission_mode' && req.mode === 'bypassPermissions' && !allowsBypass) {
       out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: BYPASS_REFUSED } });
       return;
@@ -372,4 +399,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, shortReply, transcriptOf, withSuggestions };
+module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, shortReply, transcriptOf, withSuggestions };

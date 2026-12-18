@@ -72,7 +72,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   };
   const pairOf = (home, a, b) => {
     const p = messages.readPairs(home).pairs.find((x) => (x.a === a && x.b === b) || (x.a === b && x.b === a));
-    return p ? p.n : null;
+    return p ? p.sent.length : null;
   };
   const first = (from, text) => `Message from "${TITLE[from]}" (${from}), not from the user:\n${text}`;
   const pick = (r) => r && [r.outcome, r.reason, r.to, r.title, r.count, r.max];
@@ -80,7 +80,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   /* ── Each direction between the three agents ── */
   {
     const t = agents();
-    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxInARow': 50 } });
+    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxPerTenMinutes': 50 } });
     const old = { protocol: 1, id: 'old', label: 'Old Plus', listConversations: async () => [conv('o-1', 'Old one')], canDeliver: () => true,
       deliverAnswer: async (sid, text) => { t.typed.push([`old:${sid}`, text]); return { outcome: 'submitted' }; } };
     for (const s of t.all.concat(old)) b.api.registerSource(s);
@@ -176,30 +176,37 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
 
-  /* ── Three pairs, each with its own count ── */
+  /* ── Three pairs, each with its own ten minutes ── */
   {
     const t = agents();
-    const b = boot(root, tmp, { viewOptions, config: { 'agentTower.messages.maxInARow': 2 } });
+    const W = messages.WINDOW_MS, T0 = 1.9e12;
+    let clockAt = T0;
+    const b = boot(root, tmp, { viewOptions: Object.assign({ messageNow: () => clockAt }, viewOptions), config: { 'agentTower.messages.maxPerTenMinutes': 2 } });
     for (const s of t.all) b.api.registerSource(s);
     await wait(150);
     const A = 'claude-code:cc-1', B = 'codex:cx-1', C = 'opencode-plus:ses_oc1';
     let n = 0;
-    const go = async (from, to) => { const r = await send(b, t, from, to, `Message ${++n}.`); return r && [r.outcome, r.count]; };
-    const user = async (key) => { t.wrote(key, Date.now()); await b.control.state.handlers['agentTower.refreshWorkPlan'](); await wait(150); };
+    const go = async (from, to, at) => { clockAt = T0 + at; const r = await send(b, t, from, to, `Message ${++n}.`); return r && [r.outcome, r.count, r.retryAt ? r.retryAt - T0 : null]; };
     const pairs = () => [pairOf(b.home, A, B), pairOf(b.home, A, C), pairOf(b.home, B, C)];
 
-    const full = [await go(A, B), await go(B, A), await go(A, B), await go(A, C), await go(B, C), await go(C, B), await go(B, C)];
-    eq([full, pairs()], [[['submitted', 1], ['submitted', 2], ['refused', 2], ['submitted', 1], ['submitted', 1], ['submitted', 2], ['refused', 2]], [2, 1, 2]],
-      'with the setting at 2, Claude Code and Codex reach the limit counting both directions, while Claude Code and OpenCode, and Codex and OpenCode, '
-        + 'count on their own until they reach it too');
-    await user(A);
-    const afterA = [await go(B, C), await go(A, B), await go(A, C)];
-    eq([afterA, pairs()], [[['refused', 2], ['submitted', 1], ['submitted', 1]], [1, 1, 2]],
-      'once the user writes in the Claude Code conversation, its pairs with Codex and with OpenCode start again, and Codex and OpenCode stay at the limit');
-    await user(C);
-    const afterC = [await go(B, C), await go(A, B), await go(A, B)];
-    eq([afterC, pairs(), t.typed.length], [[['submitted', 1], ['submitted', 2], ['refused', 2]], [2, 1, 1], 9],
-      'once the user writes in the OpenCode conversation, Codex and OpenCode start again while Claude Code and Codex count on, and only the messages counted were typed');
+    const full = [await go(A, B, 0), await go(B, A, 60e3), await go(A, B, 120e3), await go(A, C, 120e3), await go(B, C, 180e3), await go(C, B, 180e3), await go(B, C, 240e3)];
+    eq([full, pairs()], [[['submitted', 1, null], ['submitted', 2, null], ['refused', 2, W], ['submitted', 1, null], ['submitted', 1, null], ['submitted', 2, null],
+      ['refused', 2, 180e3 + W]], [2, 1, 2]],
+    'with the setting at 2, Claude Code and Codex reach the limit counting both directions, each refusal saying when the earliest of the two is ten minutes old, '
+      + 'while Claude Code and OpenCode, and Codex and OpenCode, count on their own until they reach it too');
+    t.wrote(A, Date.now());
+    t.wrote(B, Date.now());
+    await b.control.state.handlers['agentTower.refreshWorkPlan']();
+    await wait(150);
+    eq(await go(A, B, 300e3), ['refused', 2, W], 'the user writing in both conversations does not let the next message through');
+    const slid = [await go(A, B, W), await go(B, C, W), await go(A, C, W)];
+    eq([slid, pairs()], [[['submitted', 2, null], ['refused', 2, 180e3 + W], ['submitted', 2, null]], [2, 2, 2]],
+      'ten minutes after the first message, Claude Code and Codex can message each other again with that one gone from their count, '
+        + 'while Codex and OpenCode, whose two came later, wait on');
+    const later = [await go(A, C, 100e3 + W), await go(C, B, 180e3 + W)];
+    eq([later, pairs(), t.typed.length], [[['refused', 2, 120e3 + W], ['submitted', 1, null]], [1, 1, 1], 8],
+      'Claude Code and OpenCode wait for their first message to be ten minutes old; once the two of Codex and OpenCode are, those start again, '
+        + 'each pair now holding only its message of the last ten minutes, and only the messages counted were typed');
     b.close();
   }
 
@@ -232,8 +239,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const r1 = await send(b, t, 'claude-code:cc-1', 'opencode-plus:ses_far', 'Across windows, from Claude Code.');
     const r2 = await send(b, t, 'codex:cx-1', 'opencode-plus:ses_far', 'Across windows, from Codex.');
     eq([row, pick(r1), pick(r2), far],
-      [['opencode-plus:ses_far', 'OpenCode', 'agent-tower', '', ''], ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
-        ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, 5],
+      [['opencode-plus:ses_far', 'OpenCode', 'agent-tower', '', ''], ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, messages.DEFAULT_MAX],
+        ['submitted', '', 'opencode-plus:ses_far', 'OpenCode far away', 1, messages.DEFAULT_MAX],
         [['ses_far', first('claude-code:cc-1', 'Across windows, from Claude Code.')], ['ses_far', first('codex:cx-1', 'Across windows, from Codex.')]]],
       'a conversation of an agent whose extension is only in another window is listed from that window\'s report, on Agent Tower\'s channel, and from Claude Code and from Codex '
         + 'the window that has it open takes the message, its first line naming the sender');
@@ -246,7 +253,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     w.dispose();
     const gone = await lost;
     eq([pick(gone), pairOf(b.home, 'codex:cx-2', 'opencode-plus:ses_gone')],
-      [['notReceived', `no VS Code window that has the conversation open took it within ${answers.TAKE_MS / 1000} seconds`, 'opencode-plus:ses_gone', 'ses_gone', 0, 5], 0],
+      [['notReceived', `no VS Code window that has the conversation open took it within ${answers.TAKE_MS / 1000} seconds`, 'opencode-plus:ses_gone', 'ses_gone', 0, messages.DEFAULT_MAX], 0],
       'when no window has it open, deliver() gives up and the message comes back notReceived, with its count given back');
     b.close();
   }

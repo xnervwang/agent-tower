@@ -55,6 +55,11 @@ body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret {
     stroke: transparent;
   }
 }
+/* A subagent's row has its caret in its title, the row's button (claude-running-rows.js), so this one after the title
+   is not drawn there: the row shows one caret, as the panel's. */
+body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret {
+  display: none;
+}
 
 /* The subagent filter's button on a Claude Code or OpenCode page, as on the Claude Code panel: once no subagent runs, a
    text button as tall as its row with no fill at rest; its fill is 20px high while one runs; its focus ring 1px outside

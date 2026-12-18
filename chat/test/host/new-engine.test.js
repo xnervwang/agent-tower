@@ -101,7 +101,7 @@ test('at auto, New Conversation starts the first of Claude Code, Codex and OpenC
   control.setConfig('agentTower.chat.engine', 'opencode');
 });
 
-test('at auto an OpenCode model, provider/model, in the model setting, as Choose Model writes it, picks OpenCode; a set engine and a bare name leave it', () => {
+test('at auto, an OpenCode model written as provider/model in the model setting picks OpenCode; an engine set by hand or a bare model name does not', () => {
   const { chosen } = require('../../src/host/new-engine');
   const { engineOfModel } = require('../../../src/engines/index');
   const of = (model, setting) => chosen({ model, engineOfModel, setting, auto: 'claude' });

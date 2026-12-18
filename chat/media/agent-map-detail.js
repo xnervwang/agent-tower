@@ -67,15 +67,15 @@
   }
 
   /*
-   * The words on the background pill of a Claude Code conversation, from its agent map `map`, written
-   * over Claude Code's own label. Claude Code's label comes first: the subagents that work ("2 agents"); while none
-   * works, the background tasks that run ("1 task"); while neither, every subagent the map holds, finished ones too.
-   * The map's own kinds follow in this order, "1 detached · 1 timer · 2 tasks · 1 worker · 1 bg (1 waiting)", the
-   * tasks only when the label did not count them, and the ended claude --bg sessions ("1 bg done") only when no subagent
-   * works and nothing else but subagents is named. A subagent that handed back its report while a command of its own
-   * still runs (`parked`) does not work, as Claude Code counts it. Subagents that failed since the user's last message
-   * (`failures`) are all the pill says, as Claude Code's says them. With only subagents that ended, it says "Agents", as
-   * Claude Code's own pill does. `inTurn`, the commands the running turn runs now, count with the tasks.
+   * The words on the background pill of a Claude Code conversation, from its agent map `map`, written over Claude
+   * Code's own label. Claude Code's label comes first: the subagents that work ("2 agents"); while none works, the
+   * background tasks that run ("1 task"); while neither, every subagent the map holds, finished ones too. The map's own
+   * kinds follow in this order, "1 detached · 1 timer · 2 tasks · 1 worker · 1 bg (1 waiting)", the tasks only when the
+   * label did not count them, and the ended claude --bg sessions ("1 bg done") only when no subagent works and nothing
+   * else but subagents is named. A subagent that handed back its report while a command of its own still runs
+   * (`parked`) does not work, as Claude Code counts it. Subagents that failed since the user's last message
+   * (`failures`) are all the pill says, as Claude Code's says them. With only subagents that ended, it says "Agents",
+   * as Claude Code's own pill does. `inTurn`, the commands the running turn runs now, count with the tasks.
    */
   function pillWords(map, inTurn = 0, failures = 0) {
     if (!map || map.shown !== true) return '';

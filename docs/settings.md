@@ -21,7 +21,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.sessions.recentlyClosed` | `10` | User or Workspace | [Conversations sidebar](conversations.md#reopen-a-closed-conversation) |
 | `agentTower.sessions.hideBackground` | `true` | User or Workspace | [Organize conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
-| `agentTower.messages.maxInARow` | `5` | User or Workspace | [Messages between conversations](messages.md#limit-messages-in-a-row) |
+| `agentTower.messages.maxPerTenMinutes` | `30` | User or Workspace | [Messages between conversations](messages.md#limit-messages-between-two-conversations) |
 | `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
@@ -49,7 +49,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.contextWindow` | `{}` | User | [Codex](codex.md#context-window) |
 | `agentTower.chat.codex.skillsListBudget` | `0` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
 | `agentTower.chat.codex.disabledSkills` | `[]` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
-| `agentTower.chat.codex.contextMeter` | `true` | User or Workspace | [Codex](codex.md#codex-settings) |
+| `agentTower.chat.codex.contextMeter` | `false` | User or Workspace | [Codex](codex.md#codex-settings) |
 | `agentTower.chat.codex.followUpQueueMode` | `queue` | User or Workspace | [Codex](codex.md#settings) |
 | `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | User | [Codex](codex.md#how-much-of-each-turn-the-log-shows) |
 | `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |
@@ -164,7 +164,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Open in New Window** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open in Primary Editor** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open the Chat Sidebar** | yes, in a trusted workspace | The button with the Work plan view's icon in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
-| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation, in a trusted workspace | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation, in a trusted workspace | The close button in the title bar of the Agent Tower Chat view, while the view is at least 400 pixels wide | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes, in a trusted workspace | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |
@@ -223,12 +223,9 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
 | **Agent Tower: Add Cell to Chat** | yes, in a notebook, in a trusted workspace | A notebook cell's title bar | [Chat pages](chat.md#commands) |
 | **Resolve Merge Conflicts** | yes, in a trusted workspace | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
-| **Yes** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode permission request opens | [Chat pages](chat.md#commands) |
-| **Yes, and Don't Ask Again** | no | The title bar of the diff an OpenCode permission request opens | [Chat pages](chat.md#commands) |
-| **No** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode permission request opens | [Chat pages](chat.md#commands) |
-| **Allow Once** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Allow in This Project** | no | The title bar of the diff a Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Deny** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow Once** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow in This Project** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Deny** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
 | **Accept Proposed Changes** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Reject Proposed Changes** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Review Session Changes** | yes, in a trusted workspace |  | [Claude Code](claude.md#changed-files) |

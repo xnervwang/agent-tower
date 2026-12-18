@@ -42,13 +42,13 @@
  *                            defaultServiceTier. Codex's page offers speeds only for a ChatGPT, personal access token or
  *                            Amazon Bedrock sign-in, and none that the account's requirements turn off
  *                            (configRequirements/read's featureRequirements fast_mode and ultrafast_mode).
- *                            With a conversation named, the speed in use is that conversation's own: the one Codex
- *                            reported as it opened it or as its settings changed (tierOpened, thread/settings/updated),
- *                            else what config.toml gave when it was first asked about, since reloading config.toml leaves
- *                            the tier of a loaded conversation as it was. setServiceTier gives the conversation named the
- *                            speed with thread/settings/update, for its next turns, and writes service_tier with
- *                            config/batchWrite as that page does ("default" for standard) when it is not the one saved
- *                            there, for the conversations started after it; the other open conversations keep theirs
+ *                            For a named conversation the speed in use is its own, which a reload of config.toml does
+ *                            not change: what Codex reported when it opened the conversation (tierOpened) or when its
+ *                            settings changed (thread/settings/updated), else what config.toml gave the first time its
+ *                            speeds were asked for. setServiceTier gives the conversation named the speed with
+ *                            thread/settings/update, for its next turns, and writes service_tier with config/batchWrite
+ *                            as that page does ("default" for standard) when it is not the one saved there, for the
+ *                            conversations started after it; the other open conversations keep theirs
  *   feedbackKinds(),         the kinds Codex's Share feedback dialog offers, and feedback/upload with the conversation's
  *   sendFeedback(o)          thread and the extension's version as the app_version tag, which sends the report (and with
  *                            includeLogs Codex's logs) to OpenAI, so a page asks
@@ -60,8 +60,7 @@
  *                            of the writes above ('mcpServers', 'hooks', 'plugins', 'memories', 'instructions', 'account',
  *                            'serviceTier' with tier), or once a channel's app-server has read config.toml again
  *                            (config-reload.js, which calls this part's configReloaded(channel)): 'hooks', since the trust
- *                            in them may have been written by another app-server, as the work plan's trust dialog writes
- *                            it
+ *                            in them may have been written by another app-server, as the work plan writes it
  *
  * `o` is { sessionId, channel, cwd }: a conversation open in this window, whose app-server, folder and thread are used,
  * or else the channel (the default one when not named) and the folder given. A channel's app-server is started for it.
@@ -348,7 +347,8 @@ function create(api) {
   const warnings = new Map();
   /* The speed each thread last reported in thread/settings/updated. */
   const threadTiers = new Map();
-  /* Conversation `id` runs at speed `tier` (a tier id, STANDARD_TIER for standard), the latest kept last. */
+  /* Notes that conversation `id` runs at speed `tier` (a tier id; STANDARD_TIER for standard), moving it to the end of
+     the map, whose oldest entries go once it holds more than 500. */
   const noteTier = (id, tier) => {
     threadTiers.delete(id);
     threadTiers.set(id, tier);
@@ -686,7 +686,7 @@ function create(api) {
       const cfg = await s.request('config/read', { includeLayers: false, cwd: null });
       const { profile, saved } = savedTierOf(cfg && cfg.config);
       const value = tier || STANDARD_TIER;
-      /* config.toml's, for new conversations, only when it is not the one saved there, as Codex's page writes it. */
+      /* config.toml is written only when the speed differs from the one saved there, as Codex's page does. */
       const r = (saved || STANDARD_TIER) === value ? {}
         : await batch(s, [{ keyPath: profile ? `profiles.${keyPart(profile)}.service_tier` : 'service_tier', value, mergeStrategy: 'upsert' }]);
       const threads = [];

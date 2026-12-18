@@ -2337,6 +2337,8 @@
       if (kind === 'usage') box.classList.add('cl-usage-box');
       if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
+      /* Learn more about MCP under the words while the servers load, as the panel's dialog has it. */
+      if (dialog.mcp) content.append(mcpFoot());
       /* Sandbox scrolls inside, as Status does (media/claude-look.css). */
       if (kind === 'sandbox') box.classList.add('cl-sandbox-box');
       if (kind === 'sandbox' || (kind === 'status' && !dialog.mcp)) box.addEventListener('keydown', scrollInsideOnKey);
@@ -2806,23 +2808,35 @@
           }
           if (v.focus === 'filter') { v.focus = ''; dialog.afterPaint = () => { const f = dialog && dialog.content.querySelector('.cl-mcp-filter'); if (f) f.focus(); }; }
         }
-        if (d.mcpAdd === true) {
-          const add = () => {
-            dialog.mcpForm = { name: '', transport: 'stdio', command: '', args: '', env: '', url: '', headers: '', scope: 'local', busy: false, problem: '', error: '' };
-            mcpSay('');
-            /* The form opens with the focus in its Name box, as the panel's does. */
-            dialog.afterPaint = () => { const n = dialog && dialog.content.querySelector('#cl-hook-field-mcp-name'); if (n) n.focus(); };
-            paintDialog();
-          };
-          /* In the title bar, with servers or none, as the panel has it. */
-          const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
-          /* Its words in their own span, hidden on a narrow page or view and then read only by a screen reader
-             (claude-popup-fit.css, claude-extras.css), so it has a title too. */
-          b.append(icon('add'), el('span', 'cl-hook-add-words', 'Add server'));
-          b.title = 'Add server';
-          if (dialog.slot) dialog.slot.append(b); else out.push(b);
-        }
+        if (d.mcpAdd === true) mcpAddIn(out);
       }
+      out.push(mcpFoot());
+      return out;
+    }
+    /* Add server, which opens the panel's form: in the title bar, with servers or none, as the panel has it, or at the
+       end of `out` in a dialog without one. */
+    function mcpAddIn(out) {
+      const add = () => {
+        dialog.mcpForm = { name: '', transport: 'stdio', command: '', args: '', env: '', url: '', headers: '', scope: 'local', busy: false, problem: '', error: '' };
+        mcpSay('');
+        /* The form opens with the focus in its Name box, as the panel's does. */
+        dialog.afterPaint = () => { const n = dialog && dialog.content.querySelector('#cl-hook-field-mcp-name'); if (n) n.focus(); };
+        paintDialog();
+      };
+      const b = button(dialog.slot ? 'cl-text-btn cl-hook-add' : 'cl-action cl-hook-add', null, add);
+      /* Its words in their own span, hidden on a narrow page or view and then read only by a screen reader
+         (claude-popup-fit.css, claude-extras.css), so it has a title too. */
+      b.append(icon('add'), el('span', 'cl-hook-add-words', 'Add server'));
+      b.title = 'Add server';
+      if (dialog.slot) dialog.slot.append(b); else out.push(b);
+    }
+    /* The dialog whose servers could not be read, as the panel's draws it: Couldn't load servers: with Try again, the
+       line that says a server was added, Add server where the host adds servers (dialog.mcpAdd), and Learn more about
+       MCP. */
+    function drawMcpUnread(why) {
+      if (dialog.mcpForm) return drawMcpAdd(dialog.mcpForm);
+      const out = [mcpLoadFailed(why), ...mcpLines(mcpOf(), null)];
+      if (dialog.mcpAdd === true) mcpAddIn(out);
       out.push(mcpFoot());
       return out;
     }
@@ -3093,7 +3107,8 @@
         dialog.mcpForm = null;
         dialog.mcpResult = { text: `Added ${r.server.name} to ${(data && typeof data.scope === 'string' && data.scope) || r.server.scope} config. It will be available in new sessions.` };
         paintDialog();
-        mcpRead();
+        /* Servers that could not be read are asked for again from the start. */
+        if (dialog.data) mcpRead(); else readAgain();
       }, (err) => {
         if (!dialog || dialog.mcpForm !== f) return;
         f.busy = false;
@@ -5071,9 +5086,10 @@
         const f = el('div', 'cl-dialog-message warn cl-tags-failed');
         f.append(el('span', null, FAILED.tags), button('cl-text-btn', 'Try again', readAgain));
         parts = [f];
-      } else if (error && dialog.mcp) parts = [mcpLoadFailed(error)];
+      } else if (error && dialog.mcp) parts = drawMcpUnread(error);
       else if (error) parts = [el('p', 'cl-dialog-message warn', kind === 'hooks' ? FAILED.hooks : [FAILED[kind], String(error).replace(/^(Error: )+/, '')].filter(Boolean).join(' '))];
-      else if (!data) parts = [el('p', 'cl-dialog-message', dialog.mcp ? MCP_LOADING : LOADING[kind])];
+      /* The MCP servers dialog has Learn more about MCP under its words while it loads, as the panel's has. */
+      else if (!data) parts = dialog.mcp ? [el('p', 'cl-dialog-message', MCP_LOADING), mcpFoot()] : [el('p', 'cl-dialog-message', LOADING[kind])];
       else if (kind === 'status') parts = drawStatus(data);
       else if (kind === 'sandbox') parts = drawSandbox(data);
       else if (kind === 'permissions') parts = drawPermissions(data);
@@ -5121,6 +5137,8 @@
       } else {
         dialog.error = m.error ? String(m.error) : (m.data && m.data.error && dialog.kind !== 'plugins' ? String(m.data.error) : '');
         dialog.data = m.data && typeof m.data === 'object' ? m.data : null;
+        /* Whether the host adds MCP servers, which it says beside servers it could not read. */
+        if (dialog.mcp) dialog.mcpAdd = m.mcpAdd === true;
         dialog.loadingMore = dialog.kind === 'plugins' && m.more === true;
       }
       paintDialog();

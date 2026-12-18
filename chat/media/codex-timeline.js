@@ -16,10 +16,11 @@
  * call's row, paintOther after an other row, paintTimeline after the log's rows change, tick each second.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./rail-over.js') : root.RailOver);
+  if (node) module.exports = api;
   else root.CodexTimeline = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (RailOver) => {
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* The time of day as Codex's page writes it: "1:59 AM", "10:10 PM". */
@@ -526,18 +527,21 @@
     && !(m.required === true && m.openAIAuth !== true && !OPENAI_SIGN_INS.includes(m.kind));
 
   /*
-   * What a folded aside says on its one line, as Codex's page folds a hook's feedback and a notice Agent Tower sent
-   * (codex-timeline.css): a notice as "Agent Tower notice: " and its lines, a hook's feedback its lines alone, each line
-   * without a list's mark, the empty ones left out, the sessions' keys in brackets taken out, joined by " · ". null
-   * for an aside folded otherwise.
+   * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice as its
+   * sender ("Agent Tower notice: ", "Supervisor notice from Agent Tower: ", "Codex Plus notice: " for one Codex Plus
+   * left in the conversation) and its lines, a hook's feedback its lines alone, each line without a list's mark, the
+   * empty ones left out, the sessions' keys in brackets taken out, joined by " · ". Every notice is folded the same
+   * way, so that two kinds of them do not look different on one page. null for an aside folded otherwise.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
+  const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
   function asideFold(item) {
     const label = String((item && item.label) || '');
-    if (label !== 'Hook feedback' && label !== NOTICE_LABEL) return null;
+    const notice = NOTICE_LABELS.test(label);
+    if (label !== 'Hook feedback' && !notice) return null;
     const kept = String((item && item.text) || '').replace(SESSION_KEY, '').split(/\r?\n/).map((l) => l.trim().replace(/^[-*]\s+/, '')).filter(Boolean);
-    return `${label === NOTICE_LABEL ? `${NOTICE_LABEL}: ` : ''}${kept.join(' · ')}`;
+    return `${notice ? `${label}: ` : ''}${kept.join(' · ')}`;
   }
 
   /* A time in full, as Codex's page writes it in the tip of the time under a reply: "Tuesday, November 10, 2026 at
@@ -570,21 +574,30 @@
    * nothing under it that says the question again (what) and the reason Codex gave on the grey line under it (desc), as
    * Codex's page asks it, not in a box (detail); { label, tool } for any other headed by Codex's question, that
    * question itself. Null for a request with neither a command nor a question.
+   * A subagent's (`from`, { title }) is asked in Codex's words for it, which name it, marked `actor`: "Do you want <it>
+   * to run this command?", "Allow <it> to edit <file>?" ("the following files" for several).
    */
-  function askWords(req) {
+  function askWords(req, from) {
     const r = req && typeof req === 'object' ? req : {};
     const heading = String(r.heading || '').trim();
     const title = String(r.title || '').trim();
-    if (String(r.command || '').trim()) return { label: 'Allow this command?', tool: '', desc: title && !OWN_QUESTION.test(title) ? title : '' };
-    if (asksPermissions(r) && title) return { label: title, tool: '', what: '', mono: false, desc: String(r.detail || '').trim(), detail: '' };
+    const actor = from && typeof from === 'object' ? String(from.title || '').trim() : '';
+    if (String(r.command || '').trim()) {
+      const desc = title && !OWN_QUESTION.test(title) ? title : '';
+      return actor ? { label: `Do you want ${actor} to run this command?`, tool: '', desc, actor: true } : { label: 'Allow this command?', tool: '', desc };
+    }
+    /* Codex's own question for a subagent's request names it already ("Allow <it> to connect to …?"). */
+    const names = !!actor && title.includes(actor);
+    if (asksPermissions(r) && title) return { label: title, tool: '', what: '', mono: false, desc: String(r.detail || '').trim(), detail: '', ...(names ? { actor: true } : {}) };
     if (heading === 'Edit files' || r.kind === 'edit') {
       const files = Array.isArray(r.files) ? r.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
       const many = files.length > 1 || /\bthe following files\?$/.test(title);
       const path = typeof r.path === 'string' && r.path ? r.path : files.length ? files[0].path : '';
+      if (actor) return !many && path ? { label: `Allow ${actor} to edit`, tool: `${baseName(path)}?`, actor: true } : { label: `Allow ${actor} to edit the following files?`, tool: '', actor: true };
       if (!many && path) return { label: 'Make this edit to', tool: `${baseName(path)}?` };
       return { label: 'Make these edits?', tool: '' };
     }
-    if (title) return { label: title, tool: '' };
+    if (title) return { label: title, tool: '', ...(names ? { actor: true } : {}) };
     return null;
   }
   /* The signal before a line of reconnects, as Codex's page draws it, which this page draws itself (no codicon is one):
@@ -858,7 +871,7 @@
   }
 
   /* The words of Implement this plan?, as Codex's page writes them. */
-  const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' });
+  const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell Codex what to do differently', skip: 'Skip' });
 
   /* ---------- the page part ---------- */
 
@@ -944,9 +957,39 @@
       (node.cxMarks || (node.cxMarks = {}))[cls] = !!on;
     }
     const marksBack = (node) => { for (const [cls, on] of Object.entries(node.cxMarks || {})) node.classList.toggle(cls, on); };
+    /* The width of the scroll bar of a command's output box `pre` while its lines scroll in it: 0 while they do not, or
+       where the box is not laid out. */
+    function barOf(pre) {
+      const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
+      if (!win || typeof win.getComputedStyle !== 'function' || !(pre.offsetWidth > 0)) return 0;
+      const cs = win.getComputedStyle(pre);
+      return Math.max(0, pre.offsetWidth - pre.clientWidth - (parseFloat(cs.borderLeftWidth) || 0) - (parseFloat(cs.borderRightWidth) || 0));
+    }
+    /* Copy output kept clear of the scroll bar of the box under it (`entry.outPre`), which shows once the whole output
+       scrolls in the box: moved left by the bar's width (--cx-out-bar), measured once the box is laid out and again
+       whenever it changes size, not as each row is drawn. One observer for the page. */
+    const barButtons = new WeakMap();
+    let barWatch = null;
+    function offBar(pre, b) {
+      if (!b.style || typeof b.style.setProperty !== 'function') return;
+      const w = barOf(pre);
+      const v = w > 0 ? `${w}px` : '';
+      if (b.style.getPropertyValue('--cx-out-bar') === v) return;
+      if (v) b.style.setProperty('--cx-out-bar', v);
+      else b.style.removeProperty('--cx-out-bar');
+    }
+    function watchBar(entry) {
+      const pre = entry.outPre;
+      const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
+      if (!win || typeof win.ResizeObserver !== 'function' || barButtons.get(pre) === entry.cxCopyOut) return;
+      if (!barWatch) barWatch = new win.ResizeObserver((list) => { for (const r of list) { const b = barButtons.get(r.target); if (b) offBar(r.target, b); } });
+      barButtons.set(pre, entry.cxCopyOut);
+      barWatch.observe(pre);
+    }
     /* The Copy output button over a command's output (`entry.outBox`), shown while the pointer is over the output or the
        button has the focus, which copies what the command printed, without the line the engine adds after it (its exit
-       code, or that it was declined), as Codex's Shell card copies its output. */
+       code, or that it was declined), as Codex's Shell card copies its output. It keeps clear of the box's scroll bar
+       (watchBar). */
     function copyOutput(entry, item) {
       if (!entry.cxCopyOut) {
         const b = el('button', 'cx-copy-out');
@@ -964,6 +1007,7 @@
       }
       if (entry.cxCopyOut.parentNode !== entry.outBox) entry.outBox.append(entry.cxCopyOut);
       entry.cxCopyOut.hidden = declinedCommand(item);
+      if (entry.outPre) watchBar(entry);
     }
     /* A file change whose lines Codex does not give says why under its row, as Codex's page writes it (DIFF_EMPTY): Diff
        too large to preview for a change that went through with no diff to show, Contents deleted for a file it deleted
@@ -1085,8 +1129,8 @@
       const shell = isShell(item.name);
       const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
       /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
-         those rows there: the row is a line with nothing under it (cx-noopen), its clicks kept from chat.js, which
-         would open it; a row it closed opens again once the default mode is back. */
+         those rows there: the row is a line with nothing under it (cx-noopen), its head no button (plainHead), its
+         clicks kept from chat.js, which would open it; a row it closed opens again once the default mode is back. */
       const noOpen = prose() && (shell || item.name === 'apply_patch');
       entry.el.classList.toggle('cx-noopen', noOpen);
       if (noOpen && entry.open) { entry.cxProseShut = true; shut(); }
@@ -1159,6 +1203,29 @@
       }
       /* A command automatic review declined then takes its own words in their place. */
       paintAutoDeclined(entry, auto, shut);
+      plainHead(entry, noOpen);
+    }
+    /* The head of a row that does not open (`plain`) is no button there, as Codex's page draws such a row in the
+       everyday detail mode: the Tab key passes it by, a screen reader reads its words and no state of a fold, and it has
+       no tip saying it opens. chat.js makes every call's head a button and says again whether it is open each time it
+       draws the row, just before this; the head is a button again once the row opens again. */
+    function plainHead(entry, plain) {
+      const h = entry.head;
+      if (plain) {
+        if (!entry.cxPlainHead) entry.cxPlainHead = { title: h.title || '' };
+        else if (h.title) entry.cxPlainHead.title = h.title;
+        h.removeAttribute('role');
+        h.removeAttribute('tabindex');
+        h.removeAttribute('aria-expanded');
+        h.title = '';
+        return;
+      }
+      if (!entry.cxPlainHead) return;
+      h.setAttribute('role', 'button');
+      h.tabIndex = 0;
+      h.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
+      if (!h.title) h.title = entry.cxPlainHead.title;
+      entry.cxPlainHead = null;
     }
     function entriesNow() { return typeof deps.entries === 'function' ? deps.entries() : []; }
     /* A command automatic review declined (`auto`, autoDeclined), as Codex's page draws it: a shield where the row's dot
@@ -2268,6 +2335,9 @@
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
+      /* Answered, its time is when it was asked and when it was answered (chat.js); the seconds after your message that
+         chat.js writes after a time would read as how long it waited (codex-timeline.css). */
+      entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
       if (!item.decision && !entry.cxDockable && (item.kind === 'permission' || entry.approvalCard || (entry.ccAsk && item.kind === 'question'))) asking.add(entry);
@@ -2355,10 +2425,10 @@
     /*
      * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
      * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
-     * nothing came after it; it stays once the turn goes on, after the row that was last when it came, as part of the
-     * turn's work. The error a turn then failed with takes the
-     * place of its last line when nothing of the turn came between them, as Codex's page puts the error where the line
-     * was. One with details opens on them, as Codex's page has it.
+     * nothing came after it, after the row that was last when it came. Once something of the turn comes after it, the
+     * turn has gone on and the line goes, as Codex's page lets the retry go with the next words of the reply. The error a
+     * turn then failed with takes the place of its last line when nothing of the turn came between them, as Codex's page
+     * puts the error where the line was. One with details opens on them, as Codex's page has it.
      */
     let reconnects = [];
     let lastRetryAt = null;
@@ -2395,11 +2465,14 @@
       const lastOf = new Map(reconnects.map((x) => [x.turn, x]));
       /* Whether the error of the turn `x` belongs to took its line's place: the turn failed, this is its last line, and
          nothing but the turn's error and its end came after the row it follows. */
+      const after = (x) => items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).filter((it) => it.turn === x.turn);
       const replaced = (x) => x.turn != null && failedNow.has(x.turn) && lastOf.get(x.turn) === x
-        && !items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).some((it) => it.turn === x.turn && it.kind !== 'notice' && it.kind !== 'figures');
+        && !after(x).some((it) => it.kind !== 'notice' && it.kind !== 'figures');
+      /* Whether the turn of `x` went on after its line: a row of the turn, its error aside, came after the one it follows. */
+      const wentOn = (x) => x.turn != null && after(x).some((it) => it.kind !== 'notice');
       for (const x of reconnects) {
         const r = x.row;
-        if (replaced(x)) { r.el.remove(); continue; }
+        if (replaced(x) || wentOn(x)) { r.el.remove(); continue; }
         put(r.words, x.words.text);
         put(r.details, x.words.details);
         const more = !!x.words.details;
@@ -2497,64 +2570,11 @@
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
     }
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
-       page stays over its message box with the approval in the box's place: an open request waits at the log's foot,
-       right where the rail is centred, and is as wide as the message box, so the rail's buttons would cover its fold
-       button, its counts and its close button and take their clicks. Where the topmost open request starts, down from
-       the top of the log's part of the page, is the rail's --cx-ask-top, which keeps it 4px over the request
-       (codex-chrome.css); where the rail has no room over it, the request ends at the log's column instead (cx-rail-by),
-       clear of the rail, and so does the bottom bar with a request in the message box's place. Measured again in the
-       next frame once a request is painted, opens or settles, and as one's size, the bottom bar's or the log's changes. */
-    let railWatch = null;
-    let railFrame = 0;
-    const railWatched = new Set();
-    const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled)';
-    function keepRailOver() {
-      railFrame = 0;
-      const rail = document.getElementById('rail');
-      const mid = document.getElementById('middle');
-      if (!rail || !mid) return;
-      for (const c of railWatched) {
-        if (c.isConnected && !c.classList.contains('settled')) continue;
-        railWatched.delete(c);
-        if (railWatch) railWatch.unobserve(c);
-        c.classList.remove('cx-rail-by');
-      }
-      const asks = [...document.querySelectorAll(ASKS)].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
-      for (const c of asks) if (railWatch && !railWatched.has(c)) { railWatched.add(c); railWatch.observe(c); }
-      const top = asks.length ? Math.min(...asks.map((c) => c.getBoundingClientRect().top)) - mid.getBoundingClientRect().top : null;
-      const at = top === null ? '' : `${Math.round(top)}px`;
-      if (rail.style.getPropertyValue('--cx-ask-top') !== at) {
-        if (at) rail.style.setProperty('--cx-ask-top', at);
-        else rail.style.removeProperty('--cx-ask-top');
-      }
-      /* No room: less than the rail's height and 4px over and under it above the request. */
-      const by = top !== null && !rail.hidden && rail.offsetHeight > 0 && top < rail.offsetHeight + 8;
-      for (const c of asks) if (c.classList.contains('cx-rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('cx-rail-by');
-      /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
-         over the bar (chat.css #rail lets it into the bar's fading strip up to 4px short of the strip's foot, and no
-         higher than 4px under the log's top), the bar leaves the rail's column (cx-rail-by, codex-chrome.css). */
-      const bar = document.getElementById('bottom');
-      if (bar && bar.classList) {
-        let low = false;
-        if (!rail.hidden && rail.offsetHeight > 0 && asks.some((c) => c.parentElement && c.parentElement.id === 'dock')) {
-          const fade = parseFloat(getComputedStyle(bar).paddingTop) || 0;
-          low = rail.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + fade - 4 + 0.5;
-        }
-        if (bar.classList.contains('cx-rail-by') !== low) bar.classList.toggle('cx-rail-by');
-      }
-    }
+       page stays over its message box with the approval in the box's place, and is hidden where it has no room there,
+       the request keeping its width (rail-over.js, claude-row-look.css, as on every agent's page). */
+    const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
-      if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
-      const open = !entry.el.classList.contains('settled');
-      if (!open && !entry.cxRailAsk) return;
-      entry.cxRailAsk = open;
-      if (!railWatch && typeof ResizeObserver === 'function') {
-        railWatch = new ResizeObserver(() => { if (!railFrame) keepRailOver(); });
-        for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) railWatch.observe(n); }
-      }
-      if (railFrame) return;
-      if (typeof requestAnimationFrame === 'function') railFrame = requestAnimationFrame(keepRailOver);
-      else keepRailOver();
+      if (railOver) railOver.request(entry);
     }
     /* The line a forked conversation starts with (chat.js createForked), as Codex's page draws it: a branch icon before
        Continued from chat, the two together between the line's rules. */
@@ -3186,9 +3206,12 @@
         const quiet = stopNote(e.item, stopped);
         const out = recourseOut(e.item, recourseNow);
         if (e.item.kind === 'figures') {
-          /* Nor does a turn that failed write them: Codex's page shows the error alone. */
-          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn) || out);
-          mark(e.el, 'cx-unshown', unshown(e.item));
+          /* Nor does a turn that failed write them: Codex's page shows the error alone. Nor one with nothing else in the
+             log, such as a turn whose prompt a UserPromptSubmit hook blocked, which Codex keeps no message of: Codex's page
+             draws nothing for it. */
+          const alone = e.item.turn != null && !items.some((it) => it !== e.item && it.turn === e.item.turn && it.kind !== 'figures');
+          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn) || out || alone);
+          mark(e.el, 'cx-unshown', unshown(e.item) || alone);
           if (out) mark(e.el, 'cx-unshown', true);
         }
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */

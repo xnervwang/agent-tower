@@ -23,11 +23,28 @@
  *
  * While the pointer is on the sections, a menu of the list is open, or the arrow keys are on a row, the rows of each
  * section keep the order they are drawn in, so that a row does not move away from under a click; the model's order is
- * drawn once none of these holds. A row new to a section still appears where the model puts it.
+ * drawn once none of these holds. A row new to a section still appears where the model puts it, and so does a row that
+ * opened or closed since it was drawn, the others keeping their order (heldOrder()).
  */
 /* `boot` is the id of the extension host that drew this page, from data-boot on #root. */
 function searchToRestore(saved, boot) {
   return saved && typeof saved.search === 'string' && typeof boot === 'string' && boot !== '' && saved.boot === boot ? saved.search : '';
+}
+
+/*
+ * The order to draw a section's `rows` in while the rows are held: those in `drawn`, the keys of the rows the section
+ * draws now in their order, keep that order. A row new to the section goes where the model puts it, and so does one
+ * whose key is in `moving`, a row that opened or closed since it was drawn: held, its stripe would change where it
+ * stands, among rows of the other kind. A sub-agent's rows move with the nearest top-level row above them.
+ */
+function heldOrder(drawn, rows, moving) {
+  const at = new Map(drawn.map((k, i) => [k, i]));
+  for (const k of moving || []) at.delete(k);
+  const blocks = [];
+  for (const row of rows) { if (row.depth && blocks.length) blocks[blocks.length - 1].push(row); else blocks.push([row]); }
+  const out = blocks.filter((b) => at.has(b[0].key)).sort((a, b) => at.get(a[0].key) - at.get(b[0].key));
+  blocks.forEach((b, i) => { if (!at.has(b[0].key)) out.splice(Math.min(i, out.length), 0, b); });
+  return out.flat();
 }
 
 /* The logos the rows were last drawn with, as { sig, version }. A row's signature carries the version, which goes up
@@ -199,10 +216,15 @@ function dimShare(fg, bg, least) {
   let tempOn = false;
   const setTempOn = (on) => { tempOn = !!on && !newTemp.disabled; newTemp.classList.toggle('sl-on', tempOn); newTemp.setAttribute('aria-pressed', String(tempOn)); };
   /* A conversation from a half of the New bar, in the agent the bar shows: a click on the half, or New Session in the
-     view's title bar. */
+     view's title bar. One click starts one, as on the Claude Code panel: until the host answers that the one asked for
+     has started (the 'created' message with its number), the bar starts no other, and the second click of a double
+     click is the click before it (the click handler below). */
+  let starting = 0;
+  let startSeq = 0;
   function startNew(half) {
-    if (!model || !half || half.disabled) return;
-    send({ kind: 'create', sourceId: model.newSource, where: half.dataset.where, temporary: tempOn });
+    if (!model || !half || half.disabled || starting) return;
+    starting = ++startSeq;
+    send({ kind: 'create', id: starting, sourceId: model.newSource, where: half.dataset.where, temporary: tempOn });
     setTempOn(false);
     drawTop();
   }
@@ -347,15 +369,6 @@ function dimShare(fg, bg, least) {
     /* An open hover box for this row is updated with it. */
     filled: (r, row) => { if (r === hoverRow && !hoverBox.classList.contains('sl-hidden')) hoverBox.textContent = row.hover || row.title; },
   });
-  /* A sub-agent's rows move with the nearest top-level row above them. */
-  function heldOrder(list, rows) {
-    const at = new Map([...list.children].map((r, i) => [r.dataset.key, i]));
-    const blocks = [];
-    for (const row of rows) { if (row.depth && blocks.length) blocks[blocks.length - 1].push(row); else blocks.push([row]); }
-    const out = blocks.filter((b) => at.has(b[0].key)).sort((a, b) => at.get(a[0].key) - at.get(b[0].key));
-    blocks.forEach((b, i) => { if (!at.has(b[0].key)) out.splice(Math.min(i, out.length), 0, b); });
-    return out.flat();
-  }
   function reconcile(list, cache, rows, place) {
     const seen = new Set();
     let i = 0;
@@ -386,6 +399,8 @@ function dimShare(fg, bg, least) {
      redraw. */
   let held = false;
   const still = () => body.matches(':hover') || !!cm || (!!hl && document.hasFocus() && root.contains(document.activeElement));
+  /* Open, as the rules count it (isOpen in src/session-rules.js): the rows with a stripe other than a closed one's. */
+  const isOpenRow = (row) => !!row && (row.stripe === 'here' || row.stripe === 'elsewhere' || row.stripe === 'live');
   function letRowsMove() {
     if (!held || still() || !model) return;
     held = false;
@@ -412,7 +427,10 @@ function dimShare(fg, bg, least) {
       se._p.head._ctx = sec.kind === 'group' ? { group: true, made: !!sec.made, first: !!sec.first, last: !!sec.last } : null;
       se._p.head._groupId = sec.groupId || '';
       const rows = sec.rows || [];
-      const drawn = hold ? heldOrder(se._p.list, rows) : rows;
+      /* Held, a row that opened or closed since it was drawn still takes its place among the open rows or the closed
+         ones, and the other rows stay where they are. */
+      const turned = hold ? rows.filter((row) => { const r = se._p.rows.get(row.key); return !!r && !!r._row && isOpenRow(r._row) !== isOpenRow(row); }).map((row) => row.key) : [];
+      const drawn = hold ? heldOrder([...se._p.list.children].map((r) => r.dataset.key), rows, turned) : rows;
       if (drawn.some((row, j) => row !== rows[j])) held = true;
       reconcile(se._p.list, se._p.rows, drawn, sec.key);
       const at = body.children[i];
@@ -1189,7 +1207,7 @@ function dimShare(fg, bg, least) {
     if (t.closest('[data-tool="agent"]')) { openAgentMenu(); return; }
     if (t.closest('[data-tool="temp"]')) { if (!newTemp.disabled) { setTempOn(!tempOn); drawTop(); } return; }
     const half = t.closest('[data-where]');
-    if (half && !half.disabled) { startNew(half); return; }
+    if (half && !half.disabled) { if (!(e.detail > 1)) startNew(half); return; }
     if (t.closest('[data-tool="statusFilter"]')) { openStatusMenu(); return; }
     if (t.closest('[data-tool="clearFilter"]')) { clearFilter(); return; }
     if (t.closest('[data-tool="clear"]')) { ui.search = ''; keep(); filter(); searchInput.focus(); return; }
@@ -1420,6 +1438,7 @@ function dimShare(fg, bg, least) {
     else if (msg.type === 'model') apply(msg.model);
     else if (msg.type === 'search') openSearch();
     else if (msg.type === 'filter') { if (cm) closeCtx(); else openSourceMenu(); }
+    else if (msg.type === 'created') { if (msg.id === starting) starting = 0; }
     else if (msg.type === 'newSession') startNew([newTab, newSide].find((b) => b.classList.contains('sl-primary')) || [newTab, newSide].find((b) => !b.disabled));
     else if (msg.type === 'startRename' && typeof msg.key === 'string') startRename(rowFor(msg.key));
     else if (msg.type === 'startRenameGroup' && typeof msg.groupId === 'string') startRenameGroup(msg.groupId);

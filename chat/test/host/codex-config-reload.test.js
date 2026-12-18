@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Once the work plan hooks are trusted in Codex, the conversations already open run them from their next turn: the
- * trust dialog and command of src/host/codex-work-plan.js call onTrusted when they find the hooks trusted, by the user's
- * yes or already, and not otherwise; src/host/codex-config-reload.js then has the Codex engine's app-servers read
+ * Codex pages' ask and the Trust command of src/host/codex-work-plan.js call onTrusted when they find the hooks trusted,
+ * by the user's yes or already, and not otherwise; src/host/codex-config-reload.js then has the Codex engine's app-servers read
  * config.toml again, and says in the log when there is no engine to ask or it failed.
  */
 const test = require('node:test');
@@ -49,32 +49,38 @@ function make({ onTrusted } = {}) {
 }
 const asked = (t) => t.control.state.said.filter((s) => s.message.includes(ASK)).length;
 
-test('a yes in the trust dialog is followed by onTrusted, after the trust is written', async () => {
+test('Trust them on the pages\' ask is followed by onTrusted, after the trust is written', async () => {
   const t = make();
   t.st.review = [HOOK(0), HOOK(1)];
-  t.control.state.answers.push([ASK, 'Trust them']);
   await t.plan.start();
   await t.plan.whenIdle();
-  assert.deepEqual([asked(t), t.order], [1, ['trust written', 'onTrusted']]);
+  await t.plan.beforeTurn();
+  assert.equal(await t.plan.answerTrustAsk('trust'), true);
+  assert.deepEqual([asked(t), t.order], [0, ['trust written', 'onTrusted']]);
   t.plan.dispose();
 });
 
 test('no onTrusted when the user does not trust the hooks', async () => {
   const t = make();
   t.st.review = [HOOK(0)];
-  t.control.state.answers.push([ASK, undefined]);
   await t.plan.start();
   await t.plan.whenIdle();
-  assert.deepEqual([asked(t), t.order], [1, []]);
+  await t.plan.beforeTurn();
+  await t.plan.answerTrustAsk('show');
+  await t.plan.answerTrustAsk('later');
+  t.control.state.answers.push([ASK, undefined]);
+  await t.control.state.handlers[COMMANDS.trust]();
+  assert.deepEqual([asked(t), t.order], [1, []], 'neither Not now on the pages nor a dialog closed unanswered');
   t.plan.dispose();
 });
 
-test('the Trust command, which a user runs after saying no in the dialog, calls onTrusted on its yes', async () => {
+test('the Trust command, which a user runs after saying no on the pages, calls onTrusted on its yes', async () => {
   const t = make();
   t.st.review = [HOOK(0)];
-  t.control.state.answers.push([ASK, undefined]);
   await t.plan.start();
   await t.plan.whenIdle();
+  await t.plan.beforeTurn();
+  await t.plan.answerTrustAsk('later');
   t.control.state.answers.length = 0;
   t.control.state.answers.push([ASK, 'Trust them']);
   assert.equal(await t.control.state.handlers[COMMANDS.trust](), true);

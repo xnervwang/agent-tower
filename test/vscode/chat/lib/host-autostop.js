@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The conversation host's stop by itself of an old process once a VS Code window is closed, on Linux.
+ * The conversation host stopping an old process on its own once a VS Code window is closed, on Linux.
  * A window of its own, with agentTower.chat.runInBackground on, runs two Claude Code conversations in the conversation
  * host on the stand-in claude program (helper/claude-stand-in.js): "Release notes", and "Autostop lead", which the
  * supervisors' table makes its lead. A terminal (script(1) gives one) runs the stand-in with --resume on Release notes,
  * named by a session record as Claude Code names its own process. Once both processes have been idle long enough
  * (AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS shortens that) VS Code quits, which ends the window and its extension host; the
- * host stays and, once the window has been gone that long too (a window that reloads is back sooner), stops the
- * window's process of Release notes as an old one whose window is gone, and tells Autostop lead.
+ * host stays and, once the window has also been gone that long (a reloading window comes back sooner), stops the
+ * process of Release notes that the window started, and tells Autostop lead.
  * The terminal's process goes on. The window opens again: Autostop lead's page has the notice, once, and the Supervisor
  * panel's row of Release notes no longer says it runs in two processes, nor offers to stop the old one. The window, its
  * home and its processes are this step's own; its host is stopped at the end.
@@ -179,22 +179,24 @@ async function run(t) {
     w = await t.open();
     await w.call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(SOURCE)}, sessionId: arg, title: "Autostop lead" });`, L).catch(() => {});
     const lf = await frameWith(w.page, '#input', 30000, L);
-    /* The page draws a supervisor notice as a line of its own (details.sys-line), cut to one line until it is opened. */
+    /* The page draws Agent Tower's notice to a supervisor with Agent Tower's mark and one line of what happened
+       (details.tower-notice, chat.js paintTowerNotice), its whole text under it once it is opened; the other rows are
+       looked through too, so that a notice drawn some other way still counts and fails as not Agent Tower's. */
     const notice = lf ? await until(() => lf.evaluate((pid) => {
-      const ROW = '#log .sys-line, #log .notice, #log .msg';
+      const ROW = '#log details.tower-notice, #log .sys-line, #log .notice, #log .msg';
       const rows = [...document.querySelectorAll(ROW)].filter((e) => !(e.parentElement && e.parentElement.closest(ROW)));
       const said = (e) => `${e.textContent} ${e.getAttribute('title') || ''}`.replace(/\s+/g, ' ');
       const hits = rows.filter((e) => said(e).includes(`stopped its process pid ${pid}`));
       const log = document.getElementById('log');
       return hits.length ? { count: hits.length, gone: said(hits[0]).includes('in an extension host whose window is gone'), text: said(hits[0]).trim().slice(0, 600),
-        classes: hits[0].className, button: /from the Stop the old process button/.test(log ? log.textContent : '') } : null;
+        classes: hits[0].className, tower: hits[0].matches('details.tower-notice'), button: /from the Stop the old process button/.test(log ? log.textContent : '') } : null;
     }, own), 30000, 500) : null;
-    check(!!notice && notice.count === 1 && notice.gone && !notice.button,
+    check(!!notice && notice.count === 1 && notice.tower && notice.gone && !notice.button,
       'host-autostop: Autostop lead\'s page shows the notice that its conversation\'s old process, in an extension host whose window is gone, was stopped, once, and none that the button stopped it', notice);
     if (lf) await lf.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
     await w.page.mouse.move(2, 450);
     await shot('ha1-lead-notice', { on: w.page, part: EDITOR, features: ['host autostop'],
-      expect: `Autostop lead's chat tab, a Claude Code conversation: its first message "Reply when you are told something." and the stand-in's turn, then a message that is not the user's, from Agent Tower: "- "Release notes" (${cKey}): Agent Tower stopped its process pid ${own}, started <date and time> UTC, in an extension host whose window is gone, as it was idle and its window was gone.", followed by the stand-in's turn for it. Only one such notice; none says "from the Stop the old process button".` });
+      expect: `Autostop lead's chat tab, a Claude Code conversation: its first message "Reply when you are told something." and the stand-in's turn, then Agent Tower's notice: Agent Tower's mark at its left, the name Agent Tower and the time over one grey line "\"Release notes\" Agent Tower stopped its process pid ${own}" with a chevron at its end, followed by the stand-in's turn for it. Only one such notice; none says "from the Stop the old process button".` });
 
     await w.call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
     const rowSel = `input[data-key=${JSON.stringify(cKey)}]`;

@@ -110,7 +110,7 @@ test('a model change and a rerouted request are lines across the log with their 
 });
 
 test("on a Codex page a waiting request stays over the message box, as on the other agents' pages, and Codex adds its keys", () => {
-  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}const share = C\.subagentShare\(item\);/);
+  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}else if \(RO && [^\n]*\n {4}const share = C\.subagentShare\(item\);/);
   assert.match(PAGE, /menuOpen: \(\) => !!menu/);
   assert.doesNotMatch(CSS, /cx-request-open #composer/, 'the message box stays');
   assert.doesNotMatch(CSS, /\.cx-asking \.q-self/, 'the line counting down to the agent answering by itself is drawn');
@@ -127,8 +127,8 @@ test("a plan's Open shows it in an editor tab, and Implement this plan? offers C
   assert.equal(await H.openPlan(fake, '  '), false, 'an empty plan opens nothing');
   const PANEL = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'chat-panel.js'), 'utf8');
   assert.match(PANEL, /case 'openPlan':\n {8}codexTimeline\.openPlan\(this\.vscode, msg\.text\)\.catch\(\(err\) => this\.showError\(err\)\);/);
-  assert.deepEqual(CT.IMPLEMENT_WORDS, { question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' },
-    "the words of Codex's page, which names ChatGPT in the box");
+  assert.deepEqual(CT.IMPLEMENT_WORDS, { question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell Codex what to do differently', skip: 'Skip' },
+    "the words of Codex's plan card, which names Codex in the box");
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
   assert.match(SRC, /yes\.addEventListener\('click', \(\) => yesOld\.click\(\)\);/, 'Yes answers through the question\'s own Yes');
   assert.match(SRC, /noOld\.click\(\);\n {8}const input = document\.getElementById\('input'\);/, 'the words go as the next message once the plan is declined');
@@ -232,7 +232,7 @@ test('a Codex page draws a plan update as a row with its list and a reasoning su
   assert.equal(CT.liveReasoning, undefined, 'no summary a running turn is on stands for the working line');
   assert.match(CSS, /body\.cx-tl #log \.cx-unshown \{\n  display: none !important;/);
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item\)\);/, 'the page hides what it does not draw');
+  assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item\)( \|\| alone)?\);/, 'the page hides what it does not draw');
   assert.ok(!/body\.cx-tl #log [^{]*\.tl::before[^{]*\{\s*display: none;/.test(CSS), "a thinking row keeps the new look's dot");
 });
 
@@ -505,6 +505,24 @@ test("a turn the user stopped is drawn as Codex's page draws it: its rows as the
   assert.ok(of('figures').row.classList.contains('cx-unshown'), 'nor the figures on a row of their own');
   assert.ok(!of('tool').el.classList.contains('cx-unshown'), 'the call stands');
   assert.equal(log.children.find((c) => /cx-work-line/.test(c.className)), undefined, 'under no Worked for');
+});
+
+test('a turn with nothing else in the log, as one whose prompt a hook blocked, has no figures either, as Codex\'s page draws nothing for it', () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const items = [{ kind: 'user', id: 'u1', turn: 't1', text: 'Where is it?' }, { kind: 'text', id: 'x1', turn: 't1', text: 'Here.' },
+    { kind: 'figures', id: 'f1', turn: 't1', reason: 'endTurn', text: '9s' }, { kind: 'figures', id: 'f2', turn: 't2', reason: 'endTurn', text: '9s' }];
+  const log = el('div', 'log');
+  log.root = true;
+  const rows = items.map((it) => {
+    const r = { el: el('div', it.kind), item: it };
+    if (it.kind === 'figures') { r.el = el('span', 'figures'); r.row = el('div', 'figures-row'); r.row.append(r.el); log.append(r.row); } else log.append(r.el);
+    return r;
+  });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => null, now: () => 6000 });
+  page.paintTimeline();
+  const fig = (id) => rows.find((r) => r.item.id === id);
+  assert.ok(!fig('f1').row.classList.contains('cx-unshown') && !fig('f1').el.classList.contains('cx-unshown'), 'a turn with a message and a reply keeps its figures');
+  assert.ok(fig('f2').row.classList.contains('cx-unshown') && fig('f2').el.classList.contains('cx-unshown'), 'the empty one has none');
 });
 
 test("every turn has its time over its reply as the other agents' pages write it, nothing of Codex's own in its place", () => {
@@ -883,6 +901,58 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   void posted;
 });
 
+test("in the everyday detail mode a row that does not open is no button, as Codex's page draws it there: no role, no Tab stop, no fold state, no tip; back in the default it is one again", () => {
+  const evs = [{ type: 'userMessage', text: 'Do it.', at: 1 }, { type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3),
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: notes.txt\n+first\n*** End Patch', path: 'notes.txt' }, at: 4 }, done('p1', 4),
+    { type: 'turnEnd', reason: 'done', at: 5 }];
+  const f = fakeLog(() => itemsOf(evs), { head: () => ({ status: 'idle' }), now: () => 6000 });
+  const rows = () => [...f.rows.values()].filter((r) => r.item.kind === 'tool');
+  const removed = new Map();
+  /* chat.js makes every call's head a button, with its tip and whether it is open, each time it draws the row. */
+  const asChat = () => {
+    for (const r of rows()) {
+      r.head.setAttribute('role', 'button');
+      r.head.tabIndex = 0;
+      r.head.setAttribute('tabindex', '0');
+      r.head.setAttribute('aria-expanded', r.open ? 'true' : 'false');
+      r.head.title = r.open ? 'Hide the input and result' : 'Show the input and result';
+      if (!r.head.cxSpied) {
+        r.head.cxSpied = true;
+        const was = r.head.removeAttribute.bind(r.head);
+        r.head.removeAttribute = (k) => { removed.set(r.item.toolId, [...(removed.get(r.item.toolId) || []), k]); was(k); };
+      }
+    }
+  };
+  const draw = () => { asChat(); for (const r of rows()) f.page.paintTool(r, r.item); f.page.paintTimeline(); };
+  draw();
+  const row = (id) => rows().find((r) => r.item.toolId === id);
+  row('c1').open = true;
+  row('c1').el.classList.add('open');
+  draw();
+  assert.equal(row('c1').head.getAttribute('role'), 'button', 'in the default the head is a button');
+  assert.equal(row('c1').head.getAttribute('aria-expanded'), 'true');
+  f.page.setDetail('STEPS_PROSE');
+  for (const id of ['c1', 'p1']) {
+    const h = row(id).head;
+    assert.deepEqual([h.getAttribute('role'), h.getAttribute('tabindex'), h.getAttribute('aria-expanded'), h.title], [null, null, null, ''], `${id}: no button in the everyday mode`);
+    assert.ok((removed.get(id) || []).includes('tabindex'), `${id}: out of the Tab order`);
+  }
+  /* chat.js draws the row again: it is put back to a plain line after it. */
+  draw();
+  assert.deepEqual([row('c1').head.getAttribute('role'), row('c1').head.getAttribute('aria-expanded'), row('c1').head.title], [null, null, ''], 'drawn again, still no button');
+  f.page.setDetail('STEPS_COMMANDS');
+  const h = row('c1').head;
+  assert.deepEqual([h.getAttribute('role'), h.tabIndex, h.getAttribute('aria-expanded'), h.title], ['button', 0, 'true', 'Show the input and result'],
+    "back in the default, a button again, open as it was, with chat.js's tip until it draws the row again");
+});
+
+test("on a Codex page a click in a command's output opens nothing, as on Codex's page, while its count's Open in editor still opens it", () => {
+  assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && P\.isShell\(entry\.item\.name\) && \(part === 'output' \|\| entry\.item\.state === 'running'\)\)/,
+    "a command's output box on a Codex page is never cut for a click, nor its command while it runs");
+  assert.match(PAGE, /entry\.outOpen\.addEventListener\('click', \(e\) => \{\n\s+e\.stopPropagation\(\);\n\s+if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/,
+    'Open in editor under a long output opens it');
+});
+
 test("in the everyday detail mode a command's request offers no rule for similar commands, and a file change's shows no diff, as Codex's page asks there", () => {
   assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: "`/bin/bash -lc 'touch made.txt'` requires approval by policy", command: 'touch made.txt' }, true), { command: true, reason: true, edit: false });
   assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: 'Allow Codex to run this command?', command: 'touch made.txt' }, true), { command: true, reason: false, edit: false },
@@ -995,3 +1065,11 @@ test("the account's usage limit is a line across the log, its words after an ⓘ
     'the rules and the ⓘ only where the log is 32rem wide or more');
 });
 
+
+test("while Codex compacts, its row in Codex's words is the only line: no working line under it saying the same, as on Codex's page", () => {
+  assert.match(PAGE, /const compactRow = AGENT === 'Codex' && !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running' && !e\.el\.hidden\);\n\s*statusEl\.hidden = \(head\.status === 'waiting' && !r\) \|\| compactRow;/,
+    'the working line hidden while a shown compaction row runs, on a Codex page only');
+  assert.match(PAGE, /\n\s*if \(compactRow\) return;\n/, 'and not drawn');
+  const now = Date.now();
+  assert.equal(CT.compactionWords({ kind: 'compaction', status: 'running', at: now }, { now }), 'Compacting context', "the row's words, Codex's");
+});

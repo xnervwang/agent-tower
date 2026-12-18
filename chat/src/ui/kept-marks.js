@@ -5,13 +5,13 @@
 'use strict';
 /*
  * The bookmarks a conversation keeps for every page of it (src/host/bookmark-store.js), named as src/ui/fork-marks.js
- * names them, by the record of the user message a reply follows and which of the replies after it the reply is, and
- * also by the words of that message (`said`, a short digest). A page drawn from the transcript gives a message the
- * record the transcript has, and an engine may have given the same message another one while it ran, so a bookmark
- * whose record no message has now is found by the words of the message instead.
+ * names them: by the record of the user message a reply follows and the reply's place among the replies to that message
+ * (`nth`), and also by the words of that message (`said`, a short digest). A page drawn from the transcript gives a
+ * message the record the transcript has, and an engine may have given the same message another one while it ran, so
+ * when no message has a bookmark's record any more, the bookmark is found by the message's words instead.
  *
  *   name(items, ids)    the bookmarks `ids` of a view's `items`, as [{ messageId, nth, said }]
- *   place(items, marks) { ids, left }: the ids in the view of the replies `marks` name, by record and else by words,
+ *   place(items, marks) { ids, left }: the ids in the view of the replies `marks` name, by record or else by words,
  *                       and the marks it does not show
  */
 const { bookmarkable, MARKS_MAX } = require('./fork-marks');

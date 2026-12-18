@@ -134,3 +134,82 @@ test('a message that asks for one word or for [[quiet]] gets that reply alone, k
   assert.deepStrictEqual([fromFile && fromFile.id, fromFile && fromFile.lastReplyAt], [c.id, wordAt],
     "the row from the transcript has the word's record as the last reply, not the quiet one after it");
 });
+
+test('with the probes\' profile, the stoppable turn ends on an interrupt request as the program ends a turn stopped during a call, before the engine gives up on it', async (t) => {
+  const turn = require(path.join(__dirname, 'helper', 'stand-in-turns', 'cc-probe.js'));
+  const cwd = tmp('stoppable');
+  const gates = tmp('stoppable-gates');
+  const channels = () => [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: { CLAUDE_STAND_IN_PROFILE: 'cc-probe', T7_BG_GATES: gates } }];
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: tmp('config-stoppable') };
+  for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
+  const engine = createEngine({ env, storageDir: tmp('storage-stoppable'), channels, log: () => {}, claudeSettings: () => ({}) });
+  t.after(() => engine.dispose());
+  const c = await engine.createSession(cwd, {});
+  const events = [];
+  let called = null;
+  const call = new Promise((resolve) => { called = resolve; });
+  c.on((ev) => { events.push(ev); if (ev.type === 'toolCall') called(ev); });
+  const ended = c.send('[turn:cc-probe] stoppable');
+  const within = (p, ms, what) => Promise.race([p, new Promise((_, reject) => { const x = setTimeout(() => reject(new Error(what)), ms); x.unref(); })]);
+  const bash = await within(call, 20000, 'the turn did not call Bash in 20 s');
+  const asked = Date.now();
+  c.abort();
+  const end = await within(ended, 8000, 'the turn did not end in 8 s of the interrupt');
+  const result = events.find((e) => e.type === 'toolResult' && e.id === bash.id);
+  assert.deepStrictEqual([bash.name, end.type, end.reason, !!result && result.isError, Date.now() - asked < 8000], ['Bash', 'turnEnd', 'aborted', true, true],
+    'the call is stopped, its result an error, and the turn ends as stopped once the program has ended it');
+  assert.ok(String(result.output || result.text || JSON.stringify(result)).includes('stopped while running'), JSON.stringify(result));
+  assert.ok(turn.STOPPED.includes('stopped while running') && turn.INTERRUPT.startsWith('[Request interrupted'));
+});
+
+test('with the probes\' models profile, a model picked between two turns is the model the next turn runs on, and the program says it was set', async () => {
+  const cwd = tmp('models');
+  const child = cp.spawn(process.execPath, [STAND_IN, '--input-format', 'stream-json', '--output-format', 'stream-json'],
+    { cwd, env: { ...process.env, CLAUDE_STAND_IN_PROFILE: 'cc-probe-models' }, stdio: ['pipe', 'pipe', 'ignore'] });
+  const seen = [];
+  const waiters = [];
+  let buf = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (d) => {
+    buf += d;
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      if (!line.trim()) continue;
+      const m = JSON.parse(line);
+      seen.push(m);
+      for (const w of waiters.splice(0)) if (!w.ok(m)) waiters.push(w); else w.resolve(m);
+    }
+  });
+  const next = (ok, what) => new Promise((resolve, reject) => {
+    const hit = seen.find(ok);
+    if (hit) { resolve(hit); return; }
+    const x = setTimeout(() => reject(new Error(`no ${what} in 10 s`)), 10000);
+    x.unref();
+    waiters.push({ ok, resolve: (m) => { clearTimeout(x); resolve(m); } });
+  });
+  const write = (m) => child.stdin.write(`${JSON.stringify(m)}\n`);
+  try {
+    write({ type: 'control_request', request_id: 'r1', request: { subtype: 'initialize' } });
+    const init = await next((m) => m.type === 'control_response' && m.response.request_id === 'r1', 'answer to initialize');
+    assert.deepStrictEqual(init.response.response.models.map((m) => [m.value, m.displayName, m.supportsEffort]), [['default', 'Default', true], ['claude-stand-in-2', 'Stand-in 2', true]]);
+    const result = (n) => next((m) => m.type === 'result' && seen.filter((x) => x.type === 'result').indexOf(m) === n, `result ${n + 1}`);
+    const models = () => seen.filter((m) => (m.type === 'system' && m.subtype === 'init') || m.type === 'assistant').map((m) => (m.type === 'assistant' ? m.message.model : m.model));
+    write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'First. Reply with the single word One.' }] } });
+    await result(0);
+    const before = models();
+    write({ type: 'control_request', request_id: 'r2', request: { subtype: 'set_model', model: 'claude-stand-in-2' } });
+    await next((m) => m.type === 'control_response' && m.response.request_id === 'r2', 'answer to set_model');
+    const said = await next((m) => m.type === 'user' && typeof m.message.content === 'string' && m.message.content.includes('Set model to'), 'Set model to');
+    write({ type: 'control_request', request_id: 'r3', request: { subtype: 'get_settings' } });
+    const settings = await next((m) => m.type === 'control_response' && m.response.request_id === 'r3', 'answer to get_settings');
+    write({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'Second. Reply with the single word Two.' }] } });
+    const second = await result(1);
+    const after = models().slice(before.length);
+    assert.deepStrictEqual([[...new Set(before)], said.message.content, settings.response.response.applied.model, [...new Set(after)], Object.keys(second.modelUsage)],
+      [['claude-stand-in-1'], '<local-command-stdout>Set model to `claude-stand-in-2`</local-command-stdout>', 'claude-stand-in-2', ['claude-stand-in-2'], ['claude-stand-in-2']]);
+  } finally {
+    child.kill();
+  }
+});

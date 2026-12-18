@@ -59,6 +59,8 @@ At the top of the sidebar, the New bar shows the logo of the agent you'll use fo
 - **New in tab**: Open a conversation in a new editor tab.
 - **New in sidebar**: Open a conversation in the **Agent Tower Chat** view.
 
+Each click starts one conversation: a double click starts one, and a click while the conversation you asked for is still starting does nothing.
+
 Click the hourglass to the right of the New bar to make your next conversation [temporary](temporary-conversations.md). By default, Agent Tower deletes it 10 minutes after you close it (`agentTower.temporaryConversations.deleteAfterMinutes`).
 
 ![The New bar at the top of the Conversations sidebar, with the agent's logo, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
@@ -145,7 +147,7 @@ A row's position within its slot depends on when you open the conversation and w
 | You pin it, or it starts or stops running, with no new message | It stays where it is |
 | You reload the window, or open a new one | Each slot is sorted by last message |
 
-Rows stay in place while your pointer is over the list or one of the list's menus is open. The same goes while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear.
+Rows stay in place while your pointer is over the list or one of the list's menus is open. The same goes while you have a row highlighted with the arrow keys and the sidebar has focus. New rows still appear, and a conversation that opens or closes moves to the open rows or the closed ones at once, while the other rows keep their places.
 
 In **Archived sessions**, the most recently archived conversation comes first. When you show background runs and sub-agents, each appears indented directly below the conversation that started it.
 

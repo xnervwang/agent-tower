@@ -39,8 +39,10 @@
  *                  that model/list marks hidden, which the host sends ('cxChromeModel'), named by its name with its
  *                  own efforts in the row and no row of the list, as Codex's composer adds it to the list it names
  *                  models from (pillKnown, hiddenOption); a model Codex
- *                  does not have named "Custom Medium" after the effort Codex runs the conversation with, which the
- *                  host sends ('cxChromeEffort'), and that effort in the row; and the pill while the models load or,
+ *                  does not have named by its own name, as config.toml or the conversation's record gives it, cut
+ *                  short with an ellipsis where it is long and named whole on the hover (pillName), after Codex's
+ *                  Custom, with the effort Codex runs the conversation with, which the host sends ('cxChromeEffort'),
+ *                  after it ("openai.gpt-oss-120b-1:0 Light") and in the row; and the pill while the models load or,
  *                  after Codex's own asks again (modelRetries), could not be listed (modelPillState), with the bolt
  *                  of the speed in use before the model's name
  *   slash menu     Codex's titles and words for its rows (Compact says how full the context is, as Codex counts it);
@@ -92,6 +94,11 @@
   }
   /* The model pill's two words: the model, then the effort's name ('' without one). */
   const modelWords = (id, known, effort) => ({ model: modelShort(id, known), effort: effort ? effortName(effort) : '' });
+  /* The model as the conversation's model pill names it: a listed one as Codex's composer does (modelShort), and one
+     Codex does not list by its own name, as config.toml or the conversation's record gives it, where Codex's composer
+     says Custom: a model of another provider's (a Bedrock one, a gateway's) is then named, not one Custom among them. */
+  const pillName = (id, known) => (known ? modelShort(id, known) : String(id || '').replace(/^codex\//, ''));
+  const pillWords = (id, known, effort) => ({ model: pillName(id, known), effort: effort ? effortName(effort) : '' });
   /* The model the pill names for model `id`: `known`, the window's list's, else `hidden`, the model in use that
      model/list marks hidden ({ id, name, efforts, defaultEffort }, the host's 'cxChromeModel'), which Codex's composer
      adds to the list it names models from; null for a model Codex does not have, which is Custom. */
@@ -545,14 +552,35 @@
     return true;
   }
 
-  /* The message box's placeholder, as Codex's composer has it: a conversation under way whose background agents show
-     over the message box (`agents`) asks for a follow-up or an agent tagged. */
-  function placeholderOf({ plan = false, goal = false, started = false, agents = false } = {}) {
+  /* The message box's placeholder, as Codex's composer has it, while a turn works too, its box taking a follow-up then:
+     a conversation under way asks for a follow-up, or an agent tagged while its background agents show over the
+     message box (`agents`); a new one asks for anything, in the words of Codex's home page where that page stands in
+     the sidebar (`home`). */
+  function placeholderOf({ plan = false, goal = false, started = false, agents = false, home = false } = {}) {
     if (goal) return 'Describe your goal, define measurable outcomes for best results';
     if (plan) return 'Describe your task to generate a plan...';
     if (started && agents) return 'Ask for follow up changes or @ to tag an agent';
-    return started ? 'Ask for follow-up changes' : 'Ask Codex anything. @ to use plugins or mention files';
+    if (started) return 'Ask for follow-up changes';
+    return home ? 'Do anything' : 'Ask Codex anything. @ to use plugins or mention files';
   }
+  /* Whether a request that has just come in takes the focus on its first answer (Allow once), so that Enter allows
+     it: only from what takes no typed text, such as the page itself, the log or a button, or with nothing focused.
+     Codex's approval takes it from the message box too, but it comes in the box's place and takes the box away, so the
+     user sees that the box is gone; this page keeps the box under the card, and a user typing there would not see the
+     focus go and would allow the command with the Enter that ends the line. So the focus in the message box, or in
+     another field (an input, a text box or an editable part), stays where it is; except in the empty message box when
+     the page put the focus there itself once the request before was answered and nothing was typed since (`putBack`),
+     so that Enter allows a run of requests one after another, as on Codex's page, where each takes the focus.
+     `active` is the focused element, `box` the message box. */
+  const TYPED_FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false" i])';
+  function askTakesFocus(active, box, putBack = false) {
+    if (!active) return true;
+    if (active === box) return putBack === true && !box.value;
+    return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
+  }
+  /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
+     message box: the log runs down behind the bar (chat.css #log), so its track keeps clear of the bar's height. */
+  const trackFootRule = (h) => `body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: ${Math.max(0, Math.round(Number(h) || 0))}px; }`;
   /* The host's latest 'codexAgents' message about the conversation's sub-agents, which the background agents panel also
      gets; null until one arrives. */
   let hostAgents = null;
@@ -659,15 +687,21 @@
     return off;
   }
   /*
-   * Lays out the row under a message box wider than 400px, as the official panel fits its controls into Codex's
-   * composer footer. A row that does not fit on one line moves the information, Focus view and sound buttons, the
-   * context ring and the agent map's pill to a line of their own under it (codex-chrome.css data-cx-line). `fits(line,
-   * off)` lays the row out, with that second line when `line` is true and the labels in `off` hidden, and says whether
-   * the row fits.
+   * Lays out the row under a message box wider than 400px, as Codex's composer footer keeps its controls on one line
+   * and gives up their words as it narrows. A row that does not fit on one line first gives up the words of Codex's
+   * own buttons (wordsOff), and only where it still does not fit with them all given up moves the information, Focus
+   * view and sound buttons, the context ring and the agent map's pill to a line of their own under it (codex-chrome.css
+   * data-cx-line), so that the buttons do not take another line, and the message box grow, as the page narrows or as
+   * the pill comes and goes. `fits(line, off)` lays the row out, with that second line when `line` is true and the
+   * labels in `off` hidden, and says whether the row fits.
    */
   function rowLayout(fits, shown = () => true) {
-    if (fits(false, [])) return { line: false, off: [] };
-    return { line: true, off: wordsOff((off) => fits(true, off), shown) };
+    /* wordsOff asks first for the row as it is, which `whole` keeps. */
+    let whole = null;
+    const off = wordsOff((o) => { const ok = fits(false, o); if (whole === null) whole = ok; return ok; }, shown);
+    if (whole) return { line: false, off: [] };
+    if (off.length && fits(false, off.slice())) return { line: false, off };
+    return { line: true, off: wordsOff((o) => fits(true, o), shown) };
   }
   /* The least room, in pixels, the official panel keeps between the controls on either side of the spacer in Codex's
      composer footer before it moves controls to a second line under the row. */
@@ -785,6 +819,11 @@
     mcp: 'MCP', plan: 'Plan mode', status: 'Status', new: 'New chat', review: 'Code review', reasoning: 'Reasoning', persistent: 'Persistent mode',
     approve: 'Approve', memories: 'Memories', fast: 'Fast', ultrafast: 'Ultrafast' });
   const slashTitle = (it) => (it && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_TITLES, it.name) ? SLASH_TITLES[it.name] : '');
+  /* The icons of the slash menu's rows of Codex's own commands, which the page has none of its own for (its own
+     commands have the host's), as Codex's composer leads every row with one: Compact a ring, Init a file. Any other
+     such row is led by a blank as wide (chat.js), so that every row's name starts at the same place. */
+  const SLASH_ICONS = Object.freeze({ compact: 'circle-large-outline', init: 'file' });
+  const slashIcon = (it) => (it && !it.page && typeof it.name === 'string' && Object.prototype.hasOwnProperty.call(SLASH_ICONS, it.name) ? SLASH_ICONS[it.name] : '');
   /* Codex's id of a speed's row, which its slash menu scores the words on with the row's title: service-tier:<tier>,
      the tier being the one of `speeds` (the host's 'codexSpeeds' tiers) whose command the row is; '' for any other. */
   function slashIdOf(it, speeds) {
@@ -821,6 +860,14 @@
   /* Whether Work locally shows: not over a conversation that has not started in a folder outside any git repository,
      as Codex's draws no such button there. */
   const whereShown = ({ started = false, git = true } = {}) => started || git;
+  /* Where the conversation's folder is as the page's HTML says it (body data-cx-where, src/host/codex-chrome.js whereOf):
+     { git } and, where the host could tell, { started }; null where the HTML says nothing. */
+  function whereBoot(body) {
+    let v = null;
+    try { v = JSON.parse((body && body.dataset && body.dataset.cxWhere) || 'null'); } catch (_) { v = null; }
+    if (!v || typeof v !== 'object') return null;
+    return { git: v.git !== false, ...(typeof v.started === 'boolean' ? { started: v.started } : {}) };
+  }
   /* What a click on the meter says over it once Codex answers, and after how long a click Codex has not answered says
      so. */
   const COMPACT_SAID = Object.freeze({ started: 'Compaction started', busy: 'Compact is disabled while a chat is in progress',
@@ -1365,7 +1412,8 @@
    * on the home page), and `words` a class the bar and the words take too, as the page's own words have it.
    */
   const MODEL_STATE_WORDS = Object.freeze({ loading: 'Loading model…', unavailable: 'Could not load models', retry: 'Retry loading models' });
-  /* The words the page is written with in the model pill, and that chat.js gives it while the models load. */
+  /* The model button's text in the page's HTML (src/ui/chat-panel.js), which chat.js also gives it while the models
+     load. */
   const MODEL_LOADING_WORDS = 'Loading models…';
   /* The model button's name for a screen reader once the models are listed, the Claude Code panel's. */
   const MODEL_BUTTON_NAME = 'Switch model or effort';
@@ -2021,13 +2069,32 @@
       flashTimer = setTimeout(() => { if (tipBox === box) hideTip(); }, FLASH_MS);
     }
 
+    /* The log's scrollbar ends over the bottom bar (trackFootRule), given the bar's height each time chat.js lays the bar
+       out (floatH): the rule is in a sheet of the page's own, so that a change of the height draws the log's scrollbar
+       again and nothing in the log, as a custom property on the log, inherited by every row, would. */
+    let trackSheet = null;
+    let trackH = -1;
+    function trackFoot(h) {
+      const px = Math.max(0, Math.round(Number(h) || 0));
+      if (px === trackH) return;
+      try {
+        if (!trackSheet) {
+          if (typeof CSSStyleSheet !== 'function' || !Array.isArray(document.adoptedStyleSheets)) return;
+          trackSheet = new CSSStyleSheet();
+          document.adoptedStyleSheets = [...document.adoptedStyleSheets, trackSheet];
+        }
+        trackSheet.replaceSync(trackFootRule(px));
+        trackH = px;
+      } catch (_) { /* a page that cannot adopt a sheet keeps the scrollbar the length of the log */ }
+    }
+
     /* ---- the header ---- */
     /* In a tab the page has the header every page has there (#pageHead, src/ui/chat-panel.js), as the Claude Code panel
-       has one: its title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that panel
-       has no counterpart of, go first among its buttons. Codex's Recent chats and New chat have no place there: the
-       conversation list shows Codex's conversations, those in progress among them, and starts a new one. A sub-agent's
-       page has the back button before its title there, and the title is the sub-agent's mark and name. Elsewhere (the
-       sidebar) the page draws Codex's own header, with all four of its buttons. */
+       has one: the header's title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that
+       panel has no counterpart of, go first among the header's buttons. Codex's Recent chats and New chat have no place
+       there: the conversation list shows Codex's conversations, including those in progress, and can start a new one. A
+       sub-agent's page has the back button before its title there, and the title is the sub-agent's mark and name.
+       Elsewhere (the sidebar) the page draws Codex's own header, with all four of its buttons. */
     const shared = $('pageHead');
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
@@ -2040,6 +2107,10 @@
     const titleBtn = el('button', 'cx-head-title');
     titleBtn.type = 'button';
     titleBtn.setAttribute('aria-haspopup', 'dialog');
+    /* The conversation's title goes in a box of its own in the button, which ends it with an ellipsis where it is cut,
+       as Codex's header cuts it: the button lays out a row (a sub-agent's dot and name), and words put straight in it
+       would be cut mid-letter with none (codex-chrome.css .cx-head-words). */
+    const titleWordsEl = el('span', 'cx-head-words');
     const acts = el('div', 'cx-head-acts');
     /* Each button with its hover and its name for a screen reader (HEAD_WORDS); no hover while its menu is open, as on
        Codex's page. */
@@ -2088,7 +2159,6 @@
        closed too), for Recent chats' count of the conversations in progress (runningCount). */
     let historyRows = null;
     function paintRecent() {
-      /* In a tab Recent chats is not on the page (the header above). */
       if (shared && sharedActs) return;
       const h = deps.head();
       const n = runningCount(historyRows, !!h && h.status !== 'idle');
@@ -2148,7 +2218,8 @@
         titleBtn.tabIndex = untitled ? -1 : 0;
         if (untitled) titleBtn.removeAttribute('aria-haspopup'); else titleBtn.setAttribute('aria-haspopup', 'dialog');
       }
-      if (titleBtn.dataset.child || titleBtn.textContent !== title) { delete titleBtn.dataset.child; titleBtn.textContent = title; }
+      if (titleBtn.dataset.child || titleBtn.firstChild !== titleWordsEl || titleBtn.children.length !== 1) { delete titleBtn.dataset.child; titleBtn.replaceChildren(titleWordsEl); }
+      if (titleWordsEl.textContent !== title) titleWordsEl.textContent = title;
     }
     /* A sub-agent that takes no message of its own ('readOnly' with `child`) has no message box on Codex's page, and no
        line saying why; a message another conversation or the user's pen puts in its box is not taken. */
@@ -2211,7 +2282,7 @@
     });
     /* How Codex is signed in, as the host last said ('cxChromeAuth'), for the Settings menu (settingsRows). */
     let auth = null;
-    /* The messages sent in any Codex conversation, as the host last gave them ('cxChromePrompts'). */
+    /* The messages the user sent in any Codex conversation, from the host's latest 'cxChromePrompts'. */
     let prompts = [];
     gearBtn.addEventListener('click', () => openPop(gearBtn, settingsRows(auth), (r) => {
       if (r.id === 'settings') page('settings');
@@ -2281,21 +2352,31 @@
     });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
-    /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch, started }): in a git
-       repository or not, the branch checked out there, and whether the conversation has started (null where the host
-       does not say). */
-    let whereNow = { git: true, branch: '', started: null };
+    /* Where the conversation's folder is, from the page's HTML (whereBoot) and, once the page has loaded, from the
+       host's 'cxChromeWhere' { git, branch, started }: whether the folder is in a git repository, the branch checked
+       out there, and whether the conversation has started (null where the host does not say). */
+    const boot = whereBoot(document.body);
+    let whereNow = { git: boot ? boot.git : true, branch: '', started: boot && 'started' in boot ? boot.started : null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
-    /* Until the page has its first state (chat.js's head, null before it) it cannot tell a conversation that has started
-       from one that has not, unless the host has said which: without that the row is not taken away yet, as the host's
-       word that the folder is in no git repository often comes first and an opened conversation's row went for a frame
-       and came back. With it, a new conversation's row goes at once rather than showing for the frames before. */
+    /* Before its first state (chat.js's head, null until then), the page cannot tell whether the conversation has
+       started unless the host has said so (`whereNow.started`). Until the head or the host tells, Work locally is not
+       hidden: the host's word that the folder is in no git repository often comes first, and an opened conversation's
+       button would vanish for a frame and come back. When the host says a new conversation has not started, the button
+       goes at once, without waiting for the first state. */
     function paintWhere() {
       const h = typeof deps.head === 'function' ? deps.head() : null;
       const known = !!(h && h.status) || typeof whereNow.started === 'boolean';
       const shown = whereShown({ started: started() || whereNow.started === true, git: whereNow.git });
       if (!shown && !known && !where.hidden) return;
       where.hidden = !shown;
+    }
+    /* With where the folder is in the page's HTML (whereBoot), the page draws from its first frame what it will keep: a
+       new conversation's page has no header of Codex's own (paintTitle) and, outside git, no Work locally row; an
+       opened one keeps the row. Neither waits for the host's word or the page's first state, which can come after the
+       page's first frames. */
+    if (boot) {
+      if (boot.started === false) paintTitle();
+      paintWhere();
     }
     whereBtn.addEventListener('click', () => {
       hideTip();
@@ -2411,12 +2492,11 @@
     }
     paintGoal();
     if (toolsRow && typeof MutationObserver === 'function') new MutationObserver(paintGoal).observe(toolsRow, { childList: true });
-    /* The agent map's pill ("1 terminal", "goal paused") comes and goes with what runs in the background, a command of
-       the running turn among them, and Codex's own footer has nothing that does. Where chat.js puts it, after the
-       context ring, it moved the model's pill and IDE context aside each time it came and back each time it went; so
-       on a Codex page it goes at the end of the row's left part, right before its spacer, where it takes only the
-       spacer's room and the parts before it keep their places. On the line a wider row adds under itself, and in the
-       narrow box, codex-chrome.css places it. */
+    /* The agent map's pill ("1 terminal", "goal paused") appears and disappears with what runs in the background,
+       including a command of the running turn; Codex's own footer has nothing like it. After the context ring, where
+       chat.js puts it, it pushed the model's pill and IDE context aside each time it appeared. On a Codex page it goes
+       at the end of the row's left part, right before its spacer, so that it takes only the spacer's room and the parts
+       before it stay where they are. codex-chrome.css places it on a wider row's second line and in the narrow box. */
     const pillEl = $('background');
     const spacerEl = toolsRow && typeof toolsRow.querySelector === 'function' ? toolsRow.querySelector(':scope > .spacer') : null;
     if (pillEl && spacerEl && pillEl.parentNode === toolsRow && pillEl.nextElementSibling !== spacerEl) spacerEl.before(pillEl);
@@ -2517,8 +2597,9 @@
         };
         for (const x of [e, ...e.querySelectorAll('*')]) {
           if (!(x instanceof HTMLElement)) continue;
-          /* The model pill's loading bar holds no words: the band its ::before slides across it makes it scroll wider
-             than it is, which is no word cut short, and a row with it would never be on one line. */
+          /* The model pill's loading bar has no text to cut short: the band its ::before slides across makes the bar's
+             scrollWidth larger than its width, and counting that as cut text would keep the row from ever fitting on
+             one line. */
           if (x.classList.contains('cx-model-shimmer')) continue;
           const c = getComputedStyle(x);
           if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'inline' || c.display === 'none') continue;
@@ -2559,14 +2640,14 @@
       const turnOff = (on) => {
         if (on) { if (row.dataset.turnOff === undefined) row.dataset.turnOff = ''; } else if (row.dataset.turnOff !== undefined) delete row.dataset.turnOff;
       };
-      /* While Codex's models load, the row is laid out for the name the pill shows once they come, where the page knows
-         the conversation's model already (dataset.current, which chat.js sets from the head before the list comes):
-         Codex's composer names a model as its id is written (shortName), with the effort after it. For the layout the
-         loading bar is given that name's width in the page's font (#tools data-cx-guess with the rule of `guessSheet`),
-         and the bar then takes the room the layout leaves it (codex-chrome.css). Laid out for the bar's own width, the
-         row would go on to a second line and back, or on to one line and back to two, as the name came. The width is
-         set in a sheet of the page's own and the row marked by an attribute no observer here hears, so that laying the
-         row out so changes nothing that would lay it out again. */
+      /* While Codex's models load, the row is laid out for the name the pill will show once they come, when the page
+         already knows the conversation's model (the model button's dataset.current, which chat.js sets from the head
+         before the list comes); Codex's composer names a model by its id as written (shortName), followed by the
+         effort. For the layout the loading bar is given that name's width in the page's font (#tools data-cx-guess and
+         the rule in `guessSheet`), and afterwards the bar takes whatever room the layout leaves it (codex-chrome.css).
+         Laid out for the bar's own width, the row would change its number of lines when the name came. The width is set
+         in a style sheet of the page's own, and the row is marked with an attribute no MutationObserver here watches,
+         so that this layout does not set off another. */
       let guessSheet = null;
       try {
         if (typeof CSSStyleSheet === 'function' && Array.isArray(document.adoptedStyleSheets)) {
@@ -2578,7 +2659,7 @@
       let ruler = null;
       /* Before the head names the model (an opened conversation's first state can come without it), the row is laid out
          for the bar at its own width (codex-chrome.css .cx-model-shimmer), as Codex's: wider than most names, so that a
-         row that will take two lines with the name takes them from the start. */
+         row the name will put on two lines is on two lines from the start. */
       const LOADING_BAR_WIDTH = 144;
       const guessWidth = () => {
         if (!guessSheet || !model || model.dataset.cxModelState !== 'loading') return 0;
@@ -2622,10 +2703,11 @@
           if (longer) turnOff(true);
           const has = (w) => shownEl(wordsOf[w]());
           const failed = !!model && model.dataset.cxModelState === 'failed';
-          /* While the models load and the model's name is not known, the pill's loading bar gives up its room before
-             anything else (codex-chrome.css), and the row keeps no room between its two parts for it: the bar is wider
-             than most models' names, and the row would take a second line for the moment the models load and give it up
-             once the name came. Laid out for the name (`guess`), the row keeps the room it keeps beside the name. */
+          /* While the models load, the page may be unable to set the bar's width (`guess` 0): it cannot adopt a style
+             sheet, or has no canvas to measure the name with. The pill's loading bar then gives up its room before
+             anything else (codex-chrome.css), and the row keeps no gap between its two parts: the bar is wider than
+             most model names, and the row would take a second line and drop it when the name came. Laid out for the
+             name, or for the bar's own width before the name is known, the row keeps its usual gap (ROW_KEEP). */
           const keep = !guess && !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
           let fits = () => rowFits(false);
           if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
@@ -2651,16 +2733,14 @@
       };
       let width = -1;
       if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
-      /* The page resized, as it is each time its tab or the side bar is made wider or narrower: the row is laid out for
-         its new width at once. The resize event comes before the frame is laid out, while the observer above hears of
-         the new width only once the frame has been laid out with the old width's marks, and the row would be drawn so
-         for that frame (a part squeezed, or a line too many) before it is laid out again on the next. */
+      /* On a resize the row is laid out for its new width at once. The resize event comes before the frame is laid out,
+         while the observer above hears of the new width only after a frame has been laid out with the old width's
+         marks, and that frame would be drawn with a part squeezed or a line too many. */
       window.addEventListener('resize', () => { if (row.clientWidth !== width) { width = row.clientWidth; fitWords(); } });
       /* Its parts shown or hidden, their words and classes; not the marks this sets (data-cx-icons, data-cx-line,
          data-map-off, data-turn-off, data-cx-guess). The row is laid out at once, in the microtask after the change, as
-         composer-fit.js fits the narrow box's row: laid out in an animation frame, it would come a frame late where the
-         change is made while the page draws in one, as chat.js shows the sub-agent filter there, and for that frame a
-         part would be squeezed or the row a line too many. */
+         composer-fit.js fits the narrow box's row. In an animation frame it would be a frame late for a change made
+         inside one, as chat.js shows the sub-agent filter. */
       if (typeof MutationObserver === 'function') {
         new MutationObserver(fitWords).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
       }
@@ -2694,10 +2774,9 @@
         modelPillState($('model'), 'loading');
         retries.again();
       }, true);
-      /* The page's first frame draws the pill as it is while the models load, rather than the words the page is
-         written with ("Loading models…"), which would show for a frame, a little narrower, before the first paint
-         turned them into the loading bar: the pill would widen and then narrow to the model's name. A pill chat.js
-         has drawn already with a model's name is left as it is. */
+      /* The page's first frame draws the pill as it is while the models load, rather than the HTML's text ("Loading
+         models…"), which would show for a frame, a little narrower, before the first paint (paintModel) turned it into
+         the loading bar. A pill that chat.js has already drawn with a model's name is left alone. */
       if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
@@ -2707,10 +2786,16 @@
       btn.setAttribute('aria-label', MODEL_BUTTON_NAME);
       if (loading || !current) return;
       if (pendingReset && current === `codex/${pendingReset.model}`) followReset(effort);
-      const w = modelWords(current, pillKnown(current, known, hidden), effort && effort.value);
+      const shown = pillKnown(current, known, hidden);
+      const w = pillWords(current, shown, effort && effort.value);
       const name = btn.querySelector('.model-name');
       const eff = btn.querySelector('.model-effort');
       if (name) name.textContent = w.model;
+      /* A model Codex does not list is named by its own name, cut short where it is long (codex-chrome.css), and the
+         hover names it whole (modelTip). */
+      pillOwn = shown ? '' : w.model;
+      if (name && pillOwn && name.dataset.cxOwn === undefined) name.dataset.cxOwn = '';
+      if (name && !pillOwn && name.dataset.cxOwn !== undefined) delete name.dataset.cxOwn;
       if (eff) eff.textContent = w.effort ? ` ${w.effort}` : '';
       else if (w.effort) btn.append(el('span', 'model-effort', ` ${w.effort}`));
       /* Fast's bolt or Ultrafast's double bolt before the name while that is the speed in use, as Codex's. */
@@ -2733,7 +2818,7 @@
       if (modelsState === 'failed') return [MODEL_STATE_WORDS.unavailable];
       const s = sliderOf({ set: defaults.set, names: defaults.names, model: modelNow(), effort: pillEffort, picked: picked === true });
       const [words, key] = modelHover(s.kind !== 'default' || !defaults.set.length);
-      return [[words, { kbd: key }]];
+      return [...(pillOwn ? [pillOwn] : []), [words, { kbd: key }]];
     };
     if ($('model')) tip($('model'), modelTip, { around: true });
     /* Codex's default slider and default model, as the host last sent them ('cxChromeDefault'), and whether the choice
@@ -2741,8 +2826,10 @@
        the first time its popup opens, the model and effort were then no pair of the set (null until then). */
     let defaults = { set: [], model: '', effort: '', names: {} };
     let picked = null;
-    /* The effort the pill names, as last painted. */
+    /* The effort the pill names, as last painted; and the name of the model it names, as painted, where Codex does not
+       list it ('' for a listed one), which its hover gives whole. */
     let pillEffort = '';
+    let pillOwn = '';
     const modelNow = () => { const m = $('model'); return m ? m.dataset.current || '' : ''; };
     const repaint = () => { if (typeof deps.repaintModel === 'function') deps.repaintModel(); };
     /*
@@ -3084,7 +3171,7 @@
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'copied') { const n = copiedNote(typeof m.tag === 'string' ? m.tag : '', m.ok === true); if (n) deps.showNote(n); }
       else if (m.type === 'cxChromeAuth') auth = authOf(m);
-      /* The messages sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
+      /* The messages the user sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
       else if (m.type === 'cxChromePrompts') prompts = (Array.isArray(m.texts) ? m.texts : []).filter((t) => typeof t === 'string').slice(-100).map((t) => t.slice(0, 20000));
       else if (m.type === 'cxChromeTurnExtras') {
         for (const t of (Array.isArray(m.turns) ? m.turns : []).slice(0, 2000)) {
@@ -3116,6 +3203,9 @@
       if (fullAccess) fullAccess.close(false);
       if (!W || !id) { if (id) api.postMessage({ type: 'fullAccessAnswer', id, ok: false }); return; }
       const cyber = m.cyber === true;
+      /* Asked from the message box (Shift+Tab there, chat.js stepMode), the box has the focus again once it is answered. */
+      const from = document.activeElement;
+      const fromBox = !!from && from.id === 'input';
       closePop(false);
       hideTip();
       const mark = (name, cls) => { const s = el('span', cls); s.innerHTML = FULL_ACCESS_MARKS[name] || ''; return s; };
@@ -3160,7 +3250,8 @@
           fullAccess = null;
           cover.remove();
           api.postMessage({ type: 'fullAccessAnswer', id, ok: yes === true });
-          if (!yes && modeBtn && modeBtn.isConnected) modeBtn.focus();
+          if (fromBox && from.isConnected) from.focus();
+          else if (!yes && modeBtn && modeBtn.isConnected) modeBtn.focus();
         },
       };
       fullAccess = handle;
@@ -3344,6 +3435,7 @@
       paint, paintModel, listRows, pickRow, effortRow, pickEffort, speedRow, modelsClosed, givenEffort, fillCtxBox, ringClick, replyRows, replyMenu, slashRow, slashPick,
       /* Model is Codex's own row where Codex's composer lists it (officialModel), else the page's /model. */
       slashTitle: (it) => (it && it.name === 'model' && it.page && officialModel() ? 'Model' : speedTitle(it) || slashTitle(it)),
+      slashIcon,
       /* Codex's id of a speed's row, from the speeds the page was told (slashIdOf). */
       slashId: (it) => slashIdOf(it, speedsNow),
       placeholder: (o) => placeholderOf({ ...o, agents: agentsShown(typeof deps.items === 'function' ? deps.items() : []) }),
@@ -3355,16 +3447,17 @@
       channelMoving: (moving) => channelMoving($('channel'), moving),
       /* What Up brings back in a conversation with no message of its own yet, as on Codex's new chat page. */
       prompts: () => prompts.slice(),
+      trackFoot,
     };
   }
 
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
-    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
+    placeholderOf, askTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
-    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
-    recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
+    MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
+    recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
     FOCUS_KEYS, keyboardFocus, create };

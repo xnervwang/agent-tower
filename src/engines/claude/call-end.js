@@ -15,7 +15,10 @@
  *   call_ended           how it ended; 'stopped_…' when the user stopped it
  *   remedy               { long_sleep: true } for a shell call refused as a long wait, { check_failure } for one auto
  *                        mode could not check
- * callEnd() is mapper.js's for each result of a subagent's call (its `end`, which the page draws).
+ * A result that is not an error ends Failed where the engine found that it says so in the program's own words
+ * (`failed`, a WebSearch's "Web search error: <code>", web-search-hits.js), as the panel's agent map says.
+ * callEnd() is mapper.js's for each result of a subagent's call (its `end`, which the page draws). agentStopped() is
+ * mapper.js's and history.js's for the result of the Agent call that starts a subagent.
  */
 
 /* How a declined call's result begins, and how it begins when the user stopped the turn rather than said no. */
@@ -45,14 +48,14 @@ function notDelivered(text) {
   } catch (_) { return false; }
 }
 
-/* How call `tool` ended, given its result `text`, whether that is an error, and its tool_result_meta `entry` (null for
-   none). */
-function callEnd({ tool = '', text = '', isError = false, entry = null } = {}) {
+/* How call `tool` ended, given its result `text`, whether that is an error, its tool_result_meta `entry` (null for
+   none) and whether a result that is not an error says the call failed (`failed`). */
+function callEnd({ tool = '', text = '', isError = false, entry = null, failed = false } = {}) {
   const t = String(text || '');
   const e = entry && typeof entry === 'object' ? entry : {};
   const kind = typeof e.non_execution_kind === 'string' ? e.non_execution_kind : '';
   const remedy = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
-  if (!isError) return tool === 'SendMessage' && notDelivered(t) ? 'Not delivered' : 'Done';
+  if (!isError) return failed === true ? 'Failed' : tool === 'SendMessage' && notDelivered(t) ? 'Not delivered' : 'Done';
   if (WITHHELD_TOOLS.has(tool) && t.startsWith(withheldHead(tool))) return 'Withheld';
   if (kind === 'user-rejected' || (!kind && t.startsWith(DECLINED_HEAD))) {
     const ended = typeof e.call_ended === 'string' ? e.call_ended : '';
@@ -66,4 +69,17 @@ function callEnd({ tool = '', text = '', isError = false, entry = null } = {}) {
   return 'Failed';
 }
 
-module.exports = { callEnd, notDelivered };
+/* How the result of a call the program did not let run to its end begins, as Claude Code writes it: the user stopped
+   the turn, the session or the process ended before the call did, or the turn was ended to deliver a message. */
+const UNFINISHED_HEADS = Object.freeze([INTERRUPTED_HEAD, '[Request interrupted: the session ended', '[This turn ended before it finished.]',
+  '[Agent call interrupted: ', '[Tool call did not complete: ', '[Tool call interrupted: ', '[Tool call result not in this copy: ']);
+
+/* Whether the error result `text` of an Agent call says its subagent was stopped rather than that it failed: the user
+   declined the call, or the call did not get to its end (UNFINISHED_HEADS). The Claude Code panel's agent map counts
+   such a subagent stopped, and its pill's "N agents failed" leaves it out. */
+function agentStopped(text) {
+  const t = String(text || '');
+  return t.startsWith(DECLINED_HEAD) || UNFINISHED_HEADS.some((h) => t.startsWith(h));
+}
+
+module.exports = { callEnd, notDelivered, agentStopped };

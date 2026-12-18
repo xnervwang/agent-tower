@@ -5,7 +5,8 @@
 'use strict';
 /*
  * src/host/view-record.js: how each conversation is looked at, its Focus view and its subagent filter, kept by its id
- * in a Memento; nothing kept for one never set in, the newest MAX kept, and a deleted conversation's dropped.
+ * in a Memento: nothing is stored for a conversation where neither was ever set, only the newest MAX are kept, and a
+ * deleted conversation's record is dropped.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -19,7 +20,7 @@ const A = 'ses_viewrecord0000000000001';
 const B = 'ses_viewrecord0000000000002';
 const C = 'ses_viewrecord0000000000003';
 
-test('a conversation keeps the Focus view set in it, and one never set in has none kept', () => {
+test('a conversation keeps the Focus view set in it; one where it was never set has no record', () => {
   const memo = memento();
   const r = createViewRecord({ memo });
   assert.strictEqual(r.focus(A), undefined);
@@ -34,7 +35,7 @@ test('a conversation keeps the Focus view set in it, and one never set in has no
   assert.strictEqual(createViewRecord({ memo }).focus(B), false, 'read again from the Memento, as after a reload');
 });
 
-test('a conversation keeps its subagent filter beside its Focus view; all is the filter of one with none kept', () => {
+test('a conversation keeps its subagent filter beside its Focus view; with none set, the filter is all', () => {
   const memo = memento();
   const r = createViewRecord({ memo });
   assert.strictEqual(r.sub(A), 'all');
@@ -42,18 +43,18 @@ test('a conversation keeps its subagent filter beside its Focus view; all is the
   assert.strictEqual(r.setSub(B, 'toolu_01Abc'), true);
   assert.deepStrictEqual([r.sub(A), r.sub(B), r.sub(C)], ['main', 'toolu_01Abc', 'all']);
   r.setFocus(A, true);
-  assert.deepStrictEqual([r.focus(A), r.sub(A)], [true, 'main'], 'each kept apart from the other');
+  assert.deepStrictEqual([r.focus(A), r.sub(A)], [true, 'main'], 'the Focus view and the filter are saved separately');
   r.setSub(A, 'all');
   assert.deepStrictEqual([r.focus(A), r.sub(A)], [true, 'all']);
   r.setSub(B, 'all');
-  assert.ok(!(B in memo.m.get(KEY)), 'a conversation with nothing left to keep leaves the record');
+  assert.ok(!(B in memo.m.get(KEY)), 'a conversation with nothing left to save is removed from the record');
   assert.strictEqual(r.setSub(C, ''), false);
   assert.strictEqual(r.setSub(C, 'a b'), false, 'not a filter');
   assert.strictEqual(r.setSub(C, 7), false);
   assert.strictEqual(r.sub(C), 'all');
 });
 
-test('no id, a long one, or no Memento keeps nothing; a value of another shape counts as none', () => {
+test('nothing is saved with no id, an overlong id or no Memento; a value of another shape counts as none', () => {
   const memo = memento();
   const r = createViewRecord({ memo });
   assert.strictEqual(r.setFocus('', true), false);

@@ -2,9 +2,9 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The row of a failed edit or write on a Claude Code or OpenCode page (claude-edit-failure.js), as the Claude Code
-   panel's new look draws it. A Codex page keeps chat.css's row; its shell call's row takes the error mark and label
-   below for its exit code (claude-call-marks.css). */
+/* The row of a failed call on a Claude Code or OpenCode page (claude-edit-failure.js), as the Claude Code panel's new
+   look draws it. A Codex page keeps chat.css's row; its shell call's row takes the error mark and label below for its
+   exit code (claude-call-marks.css). */
 
 /* --ef-error-mark   the panel's error mark, from its error colour (claude-error-ink.css --cc-error): .7 to .78 light
                      with a chroma of at least .14; in a dark theme .65 to .68 light with a chroma of at least .19; at
@@ -63,12 +63,19 @@ body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before {
   display: none;
 }
 
-/* The result's words above the change's lines in one box, a rule between them; their OUT label is for a screen reader
-   only. A high contrast theme draws the box's edge and that rule in the error text's colour. */
+/* The result's words above the change's lines in one box, a rule between them, or alone in their box; their OUT label
+   is for a screen reader only, unless the box shows the call's input too (ef-with-input), whose IN and OUT the row
+   keeps. A high contrast theme draws the box's edge and that rule in the error text's colour. */
 body:not([data-agent="Codex"]) .tool.ef-failed .tool-out {
   position: relative;
 }
-body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .tool-row-label {
+/* With the call's input hidden and no list above them, the words are the first thing in their box: no rule over them
+   (chat.css draws one between a box's rows, the hidden input's among them), the box's own edge alone, as the panel
+   draws a failed call's box. */
+body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out {
+  border-top: none;
+}
+body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -78,8 +85,8 @@ body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .tool-row-label {
   user-select: none;
 }
 /* Its words 6px in from the box's edges and 10px from its left, in the box's type and the panel's text colour; at 12/13
-   of the chat's text over a change's lines, at 0.85 of it alone. */
-body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .out-wrap > pre {
+   of the chat's text over a change's lines, at 0.85 of it alone. Under the call's input they line up with it. */
+body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre {
   padding: 2px 4px 2px 6px;
   color: var(--cc-primary, var(--vscode-foreground));
 }

@@ -212,11 +212,10 @@ const ORIGIN_NOTES = Object.freeze({
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
   event: (agent) => `${agent} started this turn on its own, for an event from outside the conversation.`,
 });
-/* The origins of a turn the agent began that end without a chime: a scheduled
-   prompt, another conversation's message, a subagent's report or what it sent while it ran, an event from outside the
-   conversation (a channel's message, a timer or a check-in Claude Code tells the model of) and a notice Agent Tower sent
-   ('notice', NOTICE_HEAD), whose turn has no line of its own: the notice's folded row says what began it. One a
-   background task's end began chimes. */
+/* The origins of a turn the agent began that end without a chime: a scheduled prompt, another conversation's message, a
+   subagent's report or what it sent while it ran, an event from outside the conversation (a channel's message, a timer
+   or a check-in Claude Code tells the model of) and a notice Agent Tower sent ('notice', NOTICE_HEAD), whose turn has
+   no line of its own: the notice's folded row says what began it. One a background task's end began chimes. */
 const QUIET_ORIGINS = Object.freeze(['scheduled', 'peer', 'subagent-report', 'subagent-message', 'event', 'notice']);
 const ownTurnNote = (engine, origin) => (ORIGIN_NOTES[origin] ? ORIGIN_NOTES[origin](AGENT_NAMES[engine] || AGENT_NAMES.opencode)
   : Object.prototype.hasOwnProperty.call(OWN_TURN_NOTES, engine) ? OWN_TURN_NOTES[engine] : OWN_TURN_NOTES.opencode);
@@ -340,8 +339,8 @@ function taskLineOf(task) {
   if (c[2] && task.status === 'failed') return { kind: 'Command', name: c[1], end: `Exit code ${c[2]}`, failed: true };
   return !c[2] && task.status === 'completed' ? { kind: 'Command', name: c[1], end: 'Finished', failed: false } : null;
 }
-/* The words of an event that came from outside the conversation, as `<channel source="…">…</channel>`: its source, a
-   colon and what it says, for each channel it names; the text as it is when it names none. */
+/* The words of an event from outside the conversation, as `<channel source="…">…</channel>`: for each channel, its
+   source, a colon and what it says; text with no channel tags is returned as it is. */
 const CHANNEL = /<channel\b([^>]*)>([\s\S]*?)<\/channel>/g;
 function channelText(text) {
   const t = String(text || '');
@@ -379,8 +378,8 @@ function addTaskRows(s, task, line, at, by, raw) {
   return s;
 }
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
-/* A background task the previous session left running, which Claude Code tells of once the conversation is taken up
-   again, ended with that session: its line has the time of the last row before the turn in progress, not the time the
+/* A background task the previous session left running, which Claude Code reports once the conversation is resumed,
+   ended with that session: its line takes the time of the last row before the turn in progress, not the time the
    notice came. */
 const LEFT_RUNNING = /\bdidn['\u2019]t finish before the previous session ended$/;
 function endedWithSession(s, task, at) {
@@ -622,8 +621,8 @@ function resolvesUnmarked(id, to) {
 /* The model as a reply's figures name it: in a Codex conversation without the openai. in front, and shortModel()'s
    name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
    pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved):
-   a model whose long context is a model of its own, as
-   "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own window is the long one (resolvesUnmarked). */
+   a model whose long context is a model of its own, as "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own
+   window is the long one (resolvesUnmarked). */
 function figureModel(id, engine, to) {
   if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
   return shortModel(engine === 'claude' && resolvesUnmarked(id, to) ? unmarked(id) : id);
@@ -656,9 +655,9 @@ function unmarkShown(s, to) {
   return out;
 }
 /* A reply's figures. In a Claude Code conversation (`engine` 'claude') the cost to three places below a dollar. In a
-   Claude Code or OpenCode conversation the model as the Claude Code panel
-   names it, without the claude- in front of its name or the geography after it, then the effort level as the agent
-   gives it and `fast` when the reply came in fast mode, "opus-5-5 medium fast". */
+   Claude Code or OpenCode conversation the model as the Claude Code panel names it, without the claude- in front of its
+   name or the geography after it, then the effort level as the agent gives it and `fast` when the reply came in fast
+   mode, "opus-5-5 medium fast". */
 function figuresText(f, engine) {
   const cc = engine === 'claude';
   const parts = [showsDuration(f, engine) ? fmtDuration(f.durationMs) : ''];
@@ -670,12 +669,12 @@ function figuresText(f, engine) {
   return parts.filter(Boolean).join(' · ');
 }
 
-/* The figures over a call's row: the context share, the cost and
-   the model with its effort as they stand in the turn (figuresText, by endTurn's rules), without a duration, which the
-   row's delay after the message gives. A call takes them when it comes and again with the usage of the reply that made
-   it ('usage', the turn's sinceUsage). As { callFigures, callFacts }: a Claude Code call before its turn knows the
-   window shows no context, as no share is written with no window, and keeps the figures it stood at in
-   `callFacts` for its share once the window is known (callShares); a call of another agent shows its tokens. */
+/* The figures over a call's row: the context share, the cost and the model with its effort as they stand in the turn
+   (figuresText, by endTurn's rules), without a duration, which the row's delay after the message gives. A call takes
+   them when it comes and again with the usage of the reply that made it ('usage', the turn's sinceUsage). As
+   { callFigures, callFacts }: a Claude Code call before its turn knows the window shows no context, as no share is
+   written with no window, and keeps the figures it stood at in `callFacts` for its share once the window is known
+   (callShares); a call of another agent shows its tokens. */
 function callFigures(s) {
   const turn = s.turn;
   if (!turn) return { callFigures: '', callFacts: null };
@@ -714,8 +713,7 @@ const ROW_FIGURES = new Set(['claude', 'opencode']);
 /* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code or
    OpenCode page they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
    window is not known; they go over each row, a row of words between two calls of the turn included: the official
-   panel draws each block of a reply as a message
-   of its own. Elsewhere the model with its effort (rowModel). */
+   panel draws each block of a reply as a message of its own. Elsewhere the model with its effort (rowModel). */
 function rowFigures(s) {
   if (!ROW_FIGURES.has(s.engine)) return { rowModel: rowModel(s) };
   const f = callFigures(s);
@@ -783,7 +781,8 @@ function clip(text, max = MAX_SHOWN) {
   return s.length > max ? `${s.slice(0, max)}\n… (${s.length - max} more characters)` : s;
 }
 
-/* The characters of a retry's error words (`cause`) the state keeps; the page's note shows fewer (media/retry-note.js). */
+/* How much of a retry's error message (`cause`) the state keeps, in characters; the page's note shows less
+   (media/retry-note.js). */
 const CAUSE_KEPT = 500;
 
 function oneLine(s, max = 200) {
@@ -1114,7 +1113,8 @@ function questionReplyOf(ev) {
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
-   itself, when known. An ordinary question carries none. */
+   itself, when known; `grant`, from Claude Code, for one whose card offers a second answer under Submit answer, as a
+   request offers it ({ allowSession?, places? }). An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -1130,6 +1130,13 @@ function questionWait(ev) {
   /* `source`: the request of Codex's program the question came from, 'requestUserInput' or 'elicitation' (an MCP
      server's form), which picks its chime (chimeOf). */
   if (ev.source === 'requestUserInput' || ev.source === 'elicitation') out.source = ev.source;
+  const g = ev.grant && typeof ev.grant === 'object' && !Array.isArray(ev.grant) && !ev.settled ? ev.grant : null;
+  if (g) {
+    out.grant = {
+      ...(g.allowSession && typeof g.allowSession === 'object' && !Array.isArray(g.allowSession) ? { allowSession: g.allowSession } : {}),
+      ...(Array.isArray(g.places) ? { places: g.places.filter((x) => x && typeof x === 'object') } : {}),
+    };
+  }
   return out;
 }
 
@@ -1320,10 +1327,10 @@ function hushTurn(s, id) {
 /*
  * The time a turn's duration counts from on a Claude Code or OpenCode page: the time of the turn's latest message at
  * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn).
- * A Claude Code message shows the time the program
- * recorded it at once the program says so (userMessageTime), which a slow start puts seconds after the moment the turn
- * began here; a conversation drawn again from its transcript begins the turn at that recorded time, so the duration
- * reads the same before and after. A turn no message of its own began, and a Codex turn, count from when it began.
+ * A Claude Code message shows the time the program recorded it at once the program says so (userMessageTime), which a
+ * slow start puts seconds after the moment the turn began here; a conversation drawn again from its transcript begins
+ * the turn at that recorded time, so the duration reads the same before and after. A turn no message of its own began,
+ * and a Codex turn, count from when it began.
  */
 function turnFrom(s, turn, end) {
   if (s.engine === 'codex') return turn.startedAt;
@@ -1334,6 +1341,20 @@ function turnFrom(s, turn, end) {
     if (it.kind === 'user' && it.turn === turn.id && it.at > 0 && it.at <= end) return it.at;
   }
   return turn.startedAt;
+}
+
+/* The id of turn `turn`'s last row shown when that row is a reply saying just `words`, the words of the error the turn
+   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them
+   as a failure (src/engines/claude/mapper.js failedCall()), and that the turn's failed row says again; '' for none. */
+function echoedReply(s, turn, words) {
+  const said = String(words || '').trim();
+  if (!said) return '';
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (!it || it.turn !== turn.id || it.hidden === true || it.quiet === true) continue;
+    return it.kind === 'text' && String(it.text || '').trim() === said ? it.id : '';
+  }
+  return '';
 }
 
 function endTurn(s, ev, at) {
@@ -1381,6 +1402,10 @@ function endTurn(s, ev, at) {
     /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
        says so and offers Sign in. */
     const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
+    /* A last reply that only says the error's words is not drawn, so that they show once, in the failed row, as the
+       Claude Code panel shows a failed call's words (echoedReply). */
+    const echo = echoedReply(s, turn, ev.error && typeof ev.error === 'object' ? ev.error.message : ev.error);
+    if (echo) s = replace(s, echo, { hidden: true });
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
       ...(limit ? { errorKind: 'usageLimit' } : { turnError: true, ...(busy ? { errorKind: 'serverBusy' } : auth ? { errorKind: 'auth' } : {}), ...cause }) }).s;
   } else if (END_NOTICES[ev.reason] && !(ev.reason === 'aborted' && STOP_ROW_ENGINES.has(s.engine))) {
@@ -1470,7 +1495,7 @@ function leftRunning(s, id, status, at, outcome) {
    kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
    agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
-   itself. */
+   itself; a Pasted text's words and the text that went for a selection, as `text`. */
 const ATTACHMENT_DATA_MAX = 12e6;
 const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
@@ -1490,8 +1515,9 @@ function attachmentsOf(list) {
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
       ...(a.opened === true ? { opened: true } : {}),
-      /* A Pasted text's words, which the engine gives with it (src/engines/contract.js Attachment), for its card to open. */
-      ...(a.kind === 'document' && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
+      /* A Pasted text's words, and the text that went for a selection, which the engine gives with them
+         (src/engines/contract.js Attachment), for its card to open. */
+      ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
@@ -1511,24 +1537,28 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-function childStep(c, e) {
+/* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
+   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of one that
+   came read back are not run on by words that come live. */
+function childStep(c, e, replayed = false) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
+  const mark = replayed ? { replayed: true } : {};
   if ((e.type === 'text' || e.type === 'reasoning') && e.delta) {
     const kind = e.type;
-    if (last && last.kind === kind) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
-    else entries.push({ kind, text: clip(e.delta, CHILD_TEXT) });
+    if (last && last.kind === kind && (last.replayed === true) === replayed) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
+    else entries.push({ kind, text: clip(e.delta, CHILD_TEXT), ...mark });
   } else if (e.type === 'toolCall') {
     /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
-    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}) });
+    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
     /* `end`: how the call ended when it is not Done, in the engine's words (Claude Code's). */
-    const patch = { state: e.isError ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
+    const patch = { state: e.isError || e.failed === true ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
     if (i >= 0) entries[i] = { ...entries[i], ...patch };
-    else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch });
+    else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch, ...mark });
   } else {
     return c;
   }
@@ -1608,7 +1638,7 @@ function onSubagent(s, ev, at) {
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true);
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
@@ -1804,10 +1834,10 @@ function clipRow(r, engine) {
   return { ...r, t, gone: (Number.isSafeInteger(r.gone) && r.gone > 0 ? r.gone : 0) + r.t.length - t.length };
 }
 
-/* The lines each file of a change of several files adds and removes, by the words of the row naming it ({ k: 'f' }):
-   its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new place; none for a file it
-   deletes. Counted over all the rows, before those past DIFF_ROWS are left out: a Codex page ends each file's row with
-   them (chat.js fileCounts), and a file cut short would otherwise count only its lines shown. */
+/* For a change to several files, the lines each file adds and removes, keyed by the text of the row that names the file
+   ({ k: 'f' }): its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new place; none
+   for a file it deletes. Counted over all the rows, before those past DIFF_ROWS are left out: a Codex page ends each
+   file's row with them (chat.js fileCounts), and a file cut short would otherwise count only its lines shown. */
 function filesOf(rows) {
   const out = {};
   let at = null;
@@ -1844,6 +1874,7 @@ const PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path'];
  */
 function changeOf(name, input, engine = '') {
   if (!input || typeof input !== 'object') return null;
+  if (engine === 'claude' && name === 'NotebookEdit') return cellChange(input, engine);
   const where = pick(input, PATH_KEYS) || '';
   const before = pick(input, ['oldString', 'old_string', 'old_str']);
   const after = pick(input, ['newString', 'new_string', 'new_str']);
@@ -1874,6 +1905,25 @@ function changeOf(name, input, engine = '') {
   const content = pick(input, ['content']);
   if (content !== undefined && /write|create/i.test(String(name || ''))) return changeView('write', where, textLines(content).map((t) => ({ k: '+', t })), false, engine);
   return null;
+}
+
+/* The file name a cell's lines are coloured as, by the cell's kind: its code's, a markdown cell's, or plain text. */
+const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
+/*
+ * The cell a Claude Code NotebookEdit writes, as the Claude Code panel's new look draws it under the call's row: the
+ * cell's new source, its lines numbered from 1 and counted as lines ("1 line": `whole`, `lines` and `uncounted`, as
+ * claude-count-lead.js writes them), or for a cell the call inserts its lines added; `colorPath` the file name its lines
+ * are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes, and for an
+ * empty source, which have no lines.
+ */
+function cellChange(input, engine) {
+  const where = typeof input.notebook_path === 'string' ? input.notebook_path : '';
+  const lines = input.edit_mode !== 'delete' && typeof input.new_source === 'string' ? textLines(input.new_source) : [];
+  if (!lines.length) return null;
+  const colorPath = CELL_COLOR_PATHS[input.cell_type] || 'cell.py';
+  if (input.edit_mode === 'insert') return { ...changeView('cell', where, lines.map((t, i) => ({ k: '+', t, n: i + 1 })), false, engine), colorPath };
+  const view = changeView('cell', where, lines.map((t, i) => ({ k: ' ', t, o: i + 1, n: i + 1 })), false, engine);
+  return { ...view, whole: true, lines: lines.length, uncounted: true, added: 0, removed: 0, colorPath };
 }
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
@@ -2312,8 +2362,9 @@ function onOther(s, ev, at) {
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
-  /* The output a command typed in a message left in the transcript after it (Claude Code's `commandResult`), which the
-     panel draws under the command as its result: the model /model says it set is that line across the log, named. */
+  /* What a command typed in a message printed, which the transcript keeps after the message (Claude Code's
+     `commandResult`) and the panel draws under the command as its result; for /model, a line across the log naming
+     the model it set. */
   if (otherKind === 'localCommand' && ev.commandResult === true) {
     patch.commandResult = true;
     const set = state !== 'error' && !text.trim().includes('\n') ? /^Set model to `?([^\s`()]+)/.exec(text.trim()) : null;
@@ -2380,8 +2431,8 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
-  /* An event from outside the conversation: its words fold under a line that says what it is, a line of the program's,
-     without the <channel> tags it came in, its source in front of them. */
+  /* An event from outside the conversation: its words (channelText()) fold under a line of the program's that says
+     what it is. */
   if (ev.origin === 'event') {
     const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(channelText(text)), origin: ev.origin,
       system: true, raw: clip(channelText(text)) });
@@ -2574,9 +2625,9 @@ function reduce(s, ev, now) {
 
     case 'text': {
       s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev), replyIdOf(ev)), retry: null };
-      /* The model that wrote it, which the page writes after the row's time and delay, a row of words right after the
-         thinking row of the same answer
-         included; on a Claude Code page with the context share and the cost a call takes (rowFigures). */
+      /* The model that wrote it, which the page writes after the row's time and delay, also on a row of words right
+         after the thinking row of the same answer; on a Claude Code page with the context share and the cost a call
+         takes (rowFigures). */
       const last = s.items[s.items.length - 1];
       if (last && last.kind === 'text' && last.rowModel == null) {
         const fields = rowFigures(s);
@@ -2610,8 +2661,8 @@ function reduce(s, ev, now) {
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
-      /* The model that thought, which the page writes after the row's time; on a
-         Claude Code page with the context share and the cost a call takes (rowFigures). */
+      /* The model that thought, which the page writes after the row's time; on a Claude Code page with the context
+         share and the cost a call takes (rowFigures). */
       if (last && last.kind === 'reasoning' && last.rowModel == null) {
         const fields = rowFigures(s);
         s = awaitsUsage(replace(s, last.id, fields), last.id, fields);
@@ -2646,6 +2697,9 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
+        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+           that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
+        ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };
@@ -2672,9 +2726,12 @@ function reduce(s, ev, now) {
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
+      /* A result not marked an error that the engine says failed in the program's own words (Claude Code's `failed`)
+         ends the call as an error does. */
       const patch = {
-        state: ev.isError || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
+        state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
+        ...(ev.failed === true && !ev.isError ? { failed: true } : {}),
       };
       /* The lines the edit changed, numbered as in the file, once its result gives them. */
       const numbered = patch.state !== 'error' ? changeOfPatch(ev.display, s.engine) : null;
@@ -3334,9 +3391,16 @@ function head(s) {
   /* Such a message sent while a request waits with no turn running: the conversation still waits for the request's
      answer, and runs from the moment the message goes (runs()). */
   const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
-  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
+  /* A Codex conversation gives the user's message back before the turn that answers it starts (its userMessage, then
+     turnStart), and the message belongs to that turn (loose): its page is busy from the message given back on, as a
+     Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
+     update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
+     given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
+  const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'
+    ? s.loose.ids.map((id) => s.items[indexOf(id)]).find((it) => it && it.kind === 'user' && !it.hidden && !it.sending && !it.goal) || null : null;
+  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : next ? next.at || null : null;
   return {
-    status: sendingNow ? 'working' : s.status,
+    status: sendingNow || next ? 'working' : s.status,
     sending: sendingNow,
     /* Whether the conversation runs (runs()): what makes its page busy, its message box queue and Esc stop the turn. */
     runs: runs(s),

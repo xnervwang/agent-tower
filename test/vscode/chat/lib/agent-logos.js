@@ -5,28 +5,26 @@
 'use strict';
 /*
  * The agents' logos outside the chat tabs, for test/vscode/chat/run.js on the fake backend, in a window of its own on a
- * home of its own with Agent Tower alone (settings() is what its settings file holds): a Claude Code conversation runs
- * on the stand-in claude program (helper/claude-stand-in.js) and a Codex one on the stand-in app-server
- * (test/fake-codex-app-server.js), each its agent's only channel, beside an OpenCode conversation on the fake backend.
- * In a light and a dark theme: the session list's rows and its New bar's agent menu, the Conversations view's rows,
- * the history list of a chat page, the empty pages of a new Claude Code and a new Codex conversation with the folder's
- * latest conversations under the wordmark, and the editor title bar's buttons while the Agent Tower button opens a tab
- * and while it opens the sidebar. Every one of them draws the agents' official logos packed with Agent Tower
- * (chat/src/host/logo.js logoFiles), and a Claude Code page's wordmark is Claude Code's official wordmark, packed with
- * them; the title bar's Codex button draws Codex's logo in one colour and the Agent Tower button Agent Tower's own
- * icon. The agents go Claude Code, Codex, OpenCode wherever they are named side by side: the New bar's agent menu, the
- * title bar filter's menu, Account & usage, Choose Model for New Conversations, agentTower.chat.engine's values in the
- * Settings editor, and Show Status's sources and token mode line. Last, each agent's empty page at the width the Claude
- * Code panel's was measured at, in
- * the eight themes it was measured in: the wordmark's name and Recent sessions in the inks, sizes and box the panel's
- * new look gives its own, worked out here from the theme's colours and the colour shown under the page as the panel
- * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
- * a taller message box does not change; on shorter pages the words giving way as the panel's do, Recent sessions cut
- * away whole once it has no room, and the message box with sixteen lines no taller than the panel lets its own grow;
- * on every agent's page, in the two high contrast themes, a dashed edge on the send button while there is nothing to
- * send, as on the panel;
- * then the same page with its first message answered, in dark, light and high contrast themes: its rows,
- * its header's title and its message box 16px from the page's sides, as the panel keeps its chat at that width.
+ * home of its own with Agent Tower alone: a Claude Code conversation runs on the stand-in claude program
+ * (helper/claude-stand-in.js) and a Codex one on the stand-in app-server (test/fake-codex-app-server.js), each its
+ * agent's only channel, beside an OpenCode conversation on the fake backend. In a light and a dark theme: the session
+ * list's rows and its New bar's agent menu, the Conversations view's rows, the history list of a chat page, the empty
+ * pages of a new Claude Code and a new Codex conversation with the folder's latest conversations under the wordmark,
+ * and the editor title bar's buttons while the Agent Tower button opens a tab and while it opens the sidebar. Every one
+ * of them draws the agents' official logos packed with Agent Tower (chat/src/host/logo.js logoFiles), and a Claude Code
+ * page shows Claude Code's official wordmark, packed with them; the title bar's Codex button draws Codex's logo in one
+ * colour, and the Agent Tower button draws Agent Tower's own icon. The agents go Claude Code, Codex, OpenCode wherever
+ * they are named side by side: the New bar's agent menu, the title bar filter's menu, Account & usage, Choose Model for
+ * New Conversations, agentTower.chat.engine's values in the Settings editor, and Show Status's sources and token mode
+ * line. Last, each agent's empty page in the eight themes the Claude Code panel was measured in, at the same width as
+ * the panel: the wordmark's name and Recent sessions in the inks, sizes and box the panel's new look gives its own,
+ * worked out here from the theme's colours and the colour shown under the page as the panel works them out, the same on
+ * the three agents' pages, and the wordmark at the same height as the panel's, even with a taller message box. On
+ * shorter pages the words give way as the panel's do: Recent sessions is cut away whole once there is no room for it,
+ * and the message box with sixteen lines grows no taller than the panel's own box can. On every agent's page, in the
+ * two high contrast themes, the send button has a dashed edge while there is nothing to send, as on the panel. Then the
+ * same page with its first message answered, in dark, light and high contrast themes: its rows, its header's title and
+ * its message box 16px from the page's sides, as the panel keeps its chat at that width.
  */
 const fs = require('fs');
 const path = require('path');
@@ -185,12 +183,16 @@ function readOwnInk() {
     strong: paint(probe('var(--at-ink-strong)')), fg: paint(probe('var(--vscode-foreground)')) };
 }
 
-/* An empty page's context ring, its share's dash and whether it is drawn, and the Focus view button's opacity while it
-   shows. */
+/* An empty page's context ring, its share's dash and whether it is drawn, and while the Focus view button shows, the
+   opacity of the button itself, of the glyph shown in it, and the opacity the button is drawn at (its own times its
+   ancestors', which its focus ring is drawn at too) beside the same of the About button next to it. */
 function readFoot() {
-  const fill = document.querySelector('#ring .fill'), focus = document.getElementById('focusBtn');
+  const fill = document.querySelector('#ring .fill'), focus = document.getElementById('focusBtn'), info = document.getElementById('infoBtn');
+  const drawnAt = (n) => { let o = 1; for (let x = n; x && x.nodeType === 1; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return Math.round(o * 1000) / 1000; };
+  const glyph = focus ? [...focus.children].find((g) => g.getClientRects().length > 0) : null;
   return { dash: fill ? fill.getAttribute('stroke-dasharray') : null, drawn: !!fill && getComputedStyle(fill).visibility === 'visible',
-    focus: focus && !focus.hidden && focus.getClientRects().length ? { opacity: getComputedStyle(focus).opacity, pressed: focus.getAttribute('aria-pressed') } : null };
+    focus: focus && !focus.hidden && focus.getClientRects().length ? { opacity: getComputedStyle(focus).opacity, glyph: glyph ? getComputedStyle(glyph).opacity : null,
+      drawnAt: drawnAt(focus), infoAt: info && info.getClientRects().length ? drawnAt(info) : null, pressed: focus.getAttribute('aria-pressed') } : null };
 }
 
 /* 8-bit sRGB to Oklab and back (Bjorn Ottosson's matrices). */
@@ -412,7 +414,7 @@ async function run(t) {
       made.push(id);
       const f = await pageOf(id);
       const said = f ? await f.evaluate(() => document.body.dataset.agent || '') : '';
-      check(said === NAMES[agent], `logos: its chat page is a ${NAMES[agent]} conversation's`, said);
+      check(said === NAMES[agent], `logos: the chat page shows a ${NAMES[agent]} conversation`, said);
       /* Type the message in the page's box and send it with Enter, as a user does. A new Codex conversation's tab is
          taken over by the thread Codex starts for its first message, so tabs() is read again to find the tab in
          front. */
@@ -479,7 +481,7 @@ async function run(t) {
       await away();
     }
 
-    // AL2b. Wherever the three agents are named side by side they go Claude Code, Codex, OpenCode: the New bar's agent
+    // AL2b. Claude Code, Codex, OpenCode, in that order, in every list that names the three: the New bar's agent
     // menu, the title bar filter's menu, Account & usage, Choose Model for New Conversations, agentTower.chat.engine's
     // values in the Settings editor, and Show Status's sources and its token mode line, whatever order the agents
     // registered in (the chat pages register OpenCode first).
@@ -497,7 +499,7 @@ async function run(t) {
       check(!!newMenu && newMenu.map(kindOf).join() === ORDER, "order: the New bar's agent menu lists Claude Code, Codex, OpenCode, top to bottom", newMenu);
       await away();
       await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
-        expect: "The session list with the New bar's agent menu open under its agent button: Claude Code with the orange starburst first, Codex with the knot of interlaced loops second and OpenCode with its square frame third, top to bottom." });
+        expect: "The session list with the New bar's agent menu open under its agent button, with three rows from top to bottom: Claude Code with the orange starburst, Codex with the knot of interlaced loops, OpenCode with its square frame." });
       await closeMenu();
       await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
       const filterMenu = await menuLabels();
@@ -549,7 +551,7 @@ async function run(t) {
       check(sourceKinds.join() === ORDER, 'order: Show Status names the sources Claude Code, Codex, OpenCode', lines);
       const tokenLine = (Array.isArray(lines) ? lines : []).find((l) => /^Token mode/.test(l)) || '';
       check(/time-zone note \(Agent Tower for Codex, Agent Tower for OpenCode\)/.test(tokenLine),
-        "order: in Custom with Claude Code's time-zone setting off, Show Status's token mode line names the time-zone note's agents Codex, then OpenCode", tokenLine);
+        "order: in Custom with Claude Code's time-zone setting off, the token mode line of Show Status names the agents of the time-zone note: Codex, then OpenCode", tokenLine);
       await setting('agentTower.chat.tellClaudeYourTimeZone', undefined);
       await setting('agentTower.tokenMode', undefined);
       await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
@@ -694,7 +696,7 @@ async function run(t) {
           icons || { ours: await iconOf(ours).catch(() => null), codex: await iconOf(codex).catch(() => null) });
         await page.mouse.move(5, 5);
         await clear();
-        const expect = `The tab row of a text file in a ${which} theme. At its right end, among the editor's own buttons (split editor, "..."), are two buttons this extension adds: "${ours}", drawn as ${looks}; and "${codex}", drawn as Codex's logo, a knot of six interlaced loops, filled in one colour. Both are ${which === 'light' ? 'dark grey' : 'light grey'} like the buttons beside them, about their size, and neither is an upright rectangular frame or curly braces round a dot.${where === 'tab' ? '' : ' The Codex button looks as it does while the Agent Tower button opens a tab, under another command; the Agent Tower button does not: opening a tab it is drawn as three panels, opening the sidebar as this list. Which command a button runs shows only in its hover, which is not open here; the step finds each button by that name.'}`;
+        const expect = `The tab row of a text file in a ${which} theme. At its right end, among the editor's own buttons (split editor, "..."), are two buttons this extension adds: "${ours}", drawn as ${looks}; and "${codex}", drawn as Codex's logo, a knot of six interlaced loops, filled in one colour. Both are ${which === 'light' ? 'dark grey' : 'light grey'} like the buttons beside them, about their size, and neither is an upright rectangular frame or curly braces round a dot.${where === 'tab' ? '' : ' The Codex button looks as it does while the Agent Tower button opens a tab, under another command; the Agent Tower button does not: opening a tab it is drawn as three panels, opening the sidebar as this list. Which command a button runs shows only in its hover, which is not open here.'}`;
         if (where === 'tab' && which === 'light') await shot('agent-logos-13-title-tab-light', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
         else if (where === 'tab') await shot('agent-logos-14-title-tab-dark', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
         else if (which === 'light') await shot('agent-logos-15-title-sidebar-light', { on: page, part: TAB_ROW, features: ['agent logos'], expect });
@@ -799,12 +801,15 @@ async function run(t) {
         if (th === LOOK_THEMES[0]) {
           /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
              OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
-             off, at 0.6 of its opacity on the first two. */
+             off, its glyph at 0.6 of its opacity on the first two, the button itself, and so its focus ring, drawn as
+             whole as the About button beside it. */
           const foot = await f.evaluate(readFoot).catch(() => null);
-          if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s ring draws no share', foot);
+          if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s context ring shows no usage', foot);
           else {
             check(!!foot && foot.drawn && foot.dash === '6 100', `empty look: a new ${NAMES[agent]} conversation's ring draws its least share, 6 of its hundredths, before anything is used, as the Claude Code panel's`, foot);
-            check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.opacity === '0.6')), `empty look: a new ${NAMES[agent]} conversation's Focus view button, off, at 0.6 of its opacity`, foot);
+            check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.glyph === '0.6' && foot.focus.opacity === '1'
+              && (foot.focus.infoAt == null || foot.focus.drawnAt === foot.focus.infoAt))),
+              `empty look: a new ${NAMES[agent]} conversation's Focus view button, off, its glyph at 0.6 of its opacity, the button itself whole, so that its focus ring is as strong as the About button's beside it`, foot);
           }
         }
         if (!PICTURED.includes(`${agent} ${th.name}`)) continue;

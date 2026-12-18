@@ -14,17 +14,18 @@
  * open the conversation. On other systems the only sign is the app-server's refusal.
  *
  * Each Codex engine also keeps a host record, <engine folder>/hosts/<machine>/<extension host pid>.json: the
- * conversations it has open, the ones it let go of lately, and whether it is stopping. Every window on the machine shares
- * the engine folder, so a lock held by Agent Tower's app-server can be told apart: one whose extension host has gone (the
- * window reloaded or closed), one whose window let the conversation go or is closing, and one whose window has it open.
- * Off Linux the records alone say which Agent Tower window has a conversation open. There a window is told to run only by
- * whether a process has its id, and a window that was killed or crashed never says it is closing, so once the system
- * gave its id to another process its record would count as a window keeping its conversations open. Each window
- * therefore writes its record again every RECORD_BEAT_MS while its engine runs, and off Linux a record not written for
- * RECORD_STALE_MS is of a window that has gone. When the whole machine has slept, as a laptop with its lid shut, every
- * record is as old as the sleep, and the window that reads first after waking would take the others for gone before
- * their turn to write came; so a window that finds it has just woken writes its own record again and, for a beat, takes
- * another window for gone only when no process has its extension host's id (recordRuns `waking`, elsewhere.js).
+ * conversations it has open, the ones it let go of lately, and whether it is stopping. Every window on the machine
+ * shares the engine folder, so a lock held by Agent Tower's app-server can be told apart: one whose extension host has
+ * gone (the window reloaded or closed), one whose window let the conversation go or is closing, and one whose window
+ * has it open. Off Linux the records alone say which Agent Tower window has a conversation open. There a window is
+ * told to run only by whether a process has its id, and a window that was killed or crashed never says it is closing,
+ * so once the system gave its id to another process its record would count as a window keeping its conversations open.
+ * Each window therefore writes its record again every RECORD_BEAT_MS while its engine runs, and off Linux a record not
+ * written for RECORD_STALE_MS is of a window that has gone. When the whole machine has slept, as a laptop with its lid
+ * shut, every record is as old as the sleep, and the window that reads first after waking would take the others for
+ * gone before their turn to write came; so a window that finds it has just woken writes its own record again and, for
+ * a beat, takes another window for gone only when no process has its extension host's id (recordRuns `waking`,
+ * elsewhere.js).
  *
  * <machine> is the machine's name as the conversation host's run folder has it (src/agent-host/dirs.js hostName()).
  * Machines that share a home folder over NFS share the engine folder too, and a process id, /proc and the lock list
@@ -350,10 +351,11 @@ function commOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
 const thisWindowPlace = (at) => ({ ...at('other', 'Codex\'s panel in this window'), official: 'codex', thisWindow: true });
 
 /*
- * The listing rows `rows` as the window whose extension host is `hostPid` sees them: a place in Codex's panel under that
- * extension host (`extensionHost`, as placeOf() gives for a holder under another one) is Codex's panel in this window,
- * with `thisWindow`, and so is that process in the row's `procs`, with no window's extension host of its own;
- * `extensionHost` itself is left out. A row with nothing to change is the same object.
+ * The listing rows `rows` as the window whose extension host is `hostPid` sees them: a place in Codex's panel under
+ * that extension host (`extensionHost`, as placeOf() gives for a holder under another one) is Codex's panel in this
+ * window, with `thisWindow`. The same process in the row's `procs` (its list of processes) is labelled as this window's
+ * too, and loses its `host` (the extension host it runs under). `extensionHost` itself is left out. A row with nothing
+ * to change is the same object.
  */
 function forWindow(rows, hostPid = 0) {
   if (!Array.isArray(rows)) return rows;
@@ -459,12 +461,12 @@ function holderOfThread(threadId, opts = {}) {
 }
 
 /*
- * Every process other than this window that holds `threadId`, as holderOfThread() names the first: [] when none does or
- * this system cannot tell; else [{ pid, kind, leaving, where, place, startedAt, host, record }], in the order the lock
- * list or the host records give them. `startedAt` is when the holder started (0 where that cannot be read); `host` the
- * extension host whose window it runs in, for another window's app-server, Agent Tower's (HOST_ENV) or Codex's panel's
- * (hostOf), else 0; `record` true for a holder only a host record names, whose pid is that window's extension host
- * rather than a Codex process. Opts as for holderOfThread().
+ * Every process other than this window that holds `threadId` (holderOfThread() gives only the first): [] when none does
+ * or this system cannot tell; else [{ pid, kind, leaving, where, place, startedAt, host, record }], in the order the
+ * lock list or the host records give them. `startedAt` is when the holder started (0 where that cannot be read). `host`
+ * is the extension host whose window it runs in, for another window's app-server, Agent Tower's (HOST_ENV) or Codex's
+ * panel's (hostOf), else 0. `record` is true for a holder named only by a host record; its `pid` is then that window's
+ * extension host rather than a Codex process. Opts as for holderOfThread().
  */
 function holdersOfThread(threadId, opts = {}) {
   const { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', now = Date.now(), alive = pidAlive, waking = false } = opts;

@@ -9,7 +9,8 @@
  * 4px past its words at either side, the words after a call's name in weight 500 (an MCP call's too), and the arrow
  * that opens a row in the row's flow only after words that fold its box, taking no room and showing only under the
  * pointer or the keyboard's focus on any other row; Open diff and Copy command take no room either and show only then,
- * before the state's words or the row's end. A Codex page keeps chat.css's rules.
+ * before the state's words or the row's end. A Codex page keeps chat.css's rules, but for a shell call's box and the
+ * rail hidden for want of room over an open request, which every page shares.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -61,12 +62,15 @@ test('the sheet is loaded after chat.css and tool-file-row.css, whose rules for 
   assert.ok(at('claude-row-look.css') > at('tool-file-row.css') && at('tool-file-row.css') > at('chat.css') && at('chat.css') >= 0);
 });
 
-test('every rule is for Claude Code and OpenCode pages only, so a Codex page keeps its own look, except for a shell call\'s box, which every page shares', () => {
+test('every rule is for Claude Code and OpenCode pages only, so a Codex page keeps its own look, except for a shell call\'s box and the rail hidden for want of room, which every page shares', () => {
   /* A shell call's box is drawn the same on every agent's page (body[data-agent]); a Codex page sets its colours on the
      shell call's row. */
   const shell = (s) => /\.tool\.cc-shell/.test(s) && !/cc-live/.test(s) && (s.startsWith('body[data-agent] ') || s.startsWith('body[data-agent]:not(.vscode-high-contrast) ')
     || /^body[.\w-]*\[data-agent="Codex"\] \.tool\.cc-shell$/.test(s));
-  for (const r of SHEET_RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE) || shell(s), s);
+  /* The rail with no room over an open request (rail-over.js) is hidden on every agent's page. */
+  const railBy = (s) => s === 'body #rail.rail-by';
+  for (const r of SHEET_RULES) for (const s of r.selectors) assert.ok(s.startsWith(PAGE) || shell(s) || railBy(s), s);
+  assert.deepEqual(SHEET_RULES.find((x) => x.selectors.includes('body #rail.rail-by')).decls, { visibility: 'hidden' }, 'the rule every page shares only hides the rail');
 });
 
 test('the column\'s least margin is 16px, the panel\'s, at the log, the message box, the pinned message, the header and the quit box', () => {

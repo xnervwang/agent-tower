@@ -23,7 +23,9 @@
  *                        the log is drawn again and goes once Retry has had them read again
  *   cx-messages-edit     only the latest message offers Edit message, "Please implement the plan." included and drawn
  *                        as it was sent, while a message that carries out a changed plan is drawn "Yes, implement this
- *                        plan" with no Edit; none does during a turn; code in your message's words is in the colour of
+ *                        plan" with no Edit; with its box open and the pointer over it, the message shows only Cancel
+ *                        and Send, none of the buttons shown on pointing at it nor their row's room, and they are back
+ *                        once the box is cancelled; none does during a turn; code in your message's words is in the colour of
  *                        the words, as Codex's own page draws it; a long paste sent with a message is the page's chip
  *                        of a file named by the paste's first words, as Codex's page draws a pasted file on a message
  *   cx-messages-review   /review's menu with no branch to compare with is Review uncommitted changes alone, and with
@@ -94,8 +96,9 @@ const codexFrame = (t, ms = 30000) => t.until(async () => {
 }, ms);
 
 /* Runs `body` on a new Codex page in the window's folder made a repository, the channel set to the stand-in program
-   for it; the tab is closed and the setting and the folder are as they were after it. */
-async function onCodexPage(t, what, body) {
+   for it; the tab is closed and the setting and the folder are as they were after it. `preview`, when given, is the
+   preview of the stand-in's conversations (FAKE_CODEX_PREVIEW), which titles the one the page starts. */
+async function onCodexPage(t, what, body, preview = '') {
   const { call, check, sleep } = t;
   const { setting } = require('./window').helpers(call);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-messages-'));
@@ -107,8 +110,8 @@ async function onCodexPage(t, what, body) {
   await setting(QUIET, false).catch(() => {});
   try {
     /* A channel of its own: the engine goes on using an app-server an earlier step started under the same name. */
-    await setting(CHANNELS, [{ name: 'Messages stand-in', program: process.execPath, args: [FAKE],
-      env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: GOALS, FAKE_CODEX_GOALS: goals } }]);
+    await setting(CHANNELS, [{ name: preview ? 'Titled messages stand-in' : 'Messages stand-in', program: process.execPath, args: [FAKE],
+      env: { FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: GOALS, FAKE_CODEX_GOALS: goals, ...(preview ? { FAKE_CODEX_PREVIEW: preview } : {}) } }]);
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     await sleep(1500);
@@ -165,6 +168,12 @@ const picture = (t) => async (name, opts) => {
 const clipboard = (t) => t.call('return vscode.env.clipboard.readText();');
 const clearClipboard = (t) => t.call('await vscode.env.clipboard.writeText(""); return true;');
 
+/* In the page: the conversation's title in its header, the shared one of a tab (#pageHead) or Codex's own of the side
+   bar (#cxHead); null with neither. */
+function headTitle() {
+  const n = document.querySelector('#pageHead .title-text .title-inner') || document.querySelector('#pageHead .page-title') || document.querySelector('#cxHead .cx-head-title');
+  return n ? n.textContent.trim() : null;
+}
 /* The rows of the / menu, or null while it is closed: each one's words, class and whether it has an icon. */
 function readMenu() {
   const m = document.getElementById('menu');
@@ -434,7 +443,11 @@ async function chatStep(t) {
     const cleared = await until(() => chat.evaluate(() => { const g = document.querySelector('.goal-bar'); return !g || g.hidden ? true : null; }), 10000);
     check(!!cleared && requestsOf(log).some((q) => q.method === 'thread/goal/clear'), 'Clear on the bar clears the goal in Codex and the bar goes', { cleared: !!cleared });
 
-    // 936. Copy as Markdown in the header's Copy menu.
+    // 936. Copy as Markdown in the header's Copy menu. Every update from the extension carries its own head, so the
+    // conversation's own title is MD_TITLE too (the stand-in's preview), and the turn is drawn once the page has it from
+    // the extension: the updates after that one carry the same title, and none from before it is still on its way.
+    const named = await until(() => chat.evaluate(headTitle).then((x) => (x === MD_TITLE ? true : null), () => null), 15000);
+    if (!check(!!named, `the extension titles the conversation "${MD_TITLE}", the stand-in's preview`, await chat.evaluate(headTitle).catch(() => null))) return;
     if (!check(!!(await draw(t, chat, viewOf(MD_TURN, MD_TITLE), 'They pass now.')), 'the page draws the turn to copy', null)) return;
     await clearClipboard(t);
     await chat.click('[data-act="actions"]');
@@ -599,7 +612,7 @@ async function chatStep(t) {
     }, 10000);
     check(!!gone, 'once they are read the line goes',
       gone || { line: await readLine(), reads: reads() - readsBefore, heard: await chat.evaluate(() => window.cxmHeard || null).catch(() => null) });
-  });
+  }, MD_TITLE);
 }
 
 /* ---- cx-messages-edit ---- */
@@ -637,11 +650,36 @@ async function editStep(t) {
     check(!!a && a.map((u) => u.edit).join() === 'false,false,true', 'only the latest message offers Edit message, "Please implement the plan." too', a);
     await hoverLast();
     await shot('cxm8-edit-latest', { features: ['codex edit latest message', 'codex implement plan message'], part: EDITOR,
-      expect: 'A Codex conversation of three turns: your "Plan the parser fix.", then your "Yes, implement this plan" (not the plan\'s words in capitals), then your "Please implement the plan." under the pointer, each with its reply. Over the right end of the last message, the one under the pointer, a small row of buttons: copy, a pencil (Edit message), "Fork from here" and "Rewind to here".' });
+      expect: 'A Codex conversation of three turns: your "Plan the parser fix.", then your "Yes, implement this plan" (not the plan\'s words in capitals), then your "Please implement the plan." under the pointer, each with its reply. Under the right end of the last message\'s box, the one under the pointer, a small row of buttons over none of its words: copy, a pencil (Edit message), "Fork from here" and "Rewind to here".' });
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user button.edit-msg')].pop(); if (b) b.click(); });
     const box = await until(() => chat.evaluate(() => { const a2 = document.querySelector('#log .edit-box .edit-text'); return a2 ? a2.value : null; }), 5000);
     check(box === 'Please implement the plan.', 'Edit message on it opens the box with its words', box);
+    /* With the pointer over the open box, the message shows only the box's Cancel and Send, as Codex's panel does:
+       none of the buttons shown on pointing at it, and their row takes no room. */
+    const ownButtons = () => chat.evaluate(() => {
+      const m = [...document.querySelectorAll('#log .msg.user:not(.queued-msg)')].pop();
+      if (!m) return null;
+      const row = m.querySelector(':scope > .user-actions');
+      const shown = (e) => !e.hidden && getComputedStyle(e).visibility === 'visible' && e.getClientRects().length > 0;
+      const editBox = m.querySelector(':scope > .edit-box');
+      return { hovered: m.matches(':hover'), editing: !!editBox, row: !!row && row.getClientRects().length > 0, rowHeight: row ? row.getBoundingClientRect().height : -1,
+        buttons: row ? [...row.querySelectorAll('button')].filter(shown).map((b) => b.getAttribute('aria-label') || b.title || b.className) : [],
+        boxButtons: editBox ? [...editBox.querySelectorAll('button')].filter(shown).map((b) => b.textContent.trim()) : [] };
+    });
+    await chat.hover('#log .edit-box .edit-text').catch(() => {});
+    const editing = await until(() => ownButtons().then((r) => (r && r.editing && r.hovered ? r : null)), 5000) || await ownButtons();
+    check(!!editing && editing.editing && editing.hovered && !editing.row && editing.buttons.length === 0 && editing.boxButtons.join() === 'Cancel,Send',
+      'with Edit message\'s box open and the pointer over it, the message shows only Cancel and Send: no Copy message, Fork from here or Rewind to here, and their row takes no room', editing);
+    await shot('cxm8b-editing', { features: ['codex edit latest message'], part: EDITOR,
+      expect: 'The same conversation, the last message "Please implement the plan." now a box being edited, the pointer over it: the box holds the words "Please implement the plan." with Cancel and Send at its bottom right, and no other button anywhere in or around the box (no copy icon, no "Fork from here", no "Rewind to here"). Under the box, its reply "Implemented.".' });
     await chat.evaluate(() => { const c = document.querySelector('#log .edit-box .edit-cancel'); if (c) c.click(); });
+    /* Cancelled, the message's buttons are shown on pointing at it again. */
+    await t.page.mouse.move(2, 450).catch(() => {});
+    await hoverLast();
+    const back = await until(() => ownButtons().then((r) => (r && !r.editing && r.hovered && r.buttons.includes('Copy message') && r.buttons.includes('Edit message') ? r : null)), 5000)
+      || await ownButtons();
+    check(!!back && !back.editing && back.row && back.buttons.includes('Copy message') && back.buttons.includes('Edit message'),
+      'once the box is cancelled, pointing at the message shows its buttons again, Copy message and Edit message among them', back);
 
     // The latest one carries out a changed plan: none offers Edit.
     const changed = [{ user: 'Please implement the plan.', said: ['Implemented.'] }, { user: CHANGED_PLAN, said: ['Done with the changed plan.'] }];
@@ -651,7 +689,7 @@ async function editStep(t) {
       'with the latest message carrying out a changed plan, it is drawn "Yes, implement this plan" and no message offers Edit message', b);
     await hoverLast();
     await shot('cxm9-implement-changed-plan', { features: ['codex implement plan message'], part: EDITOR,
-      expect: 'Two turns: your "Please implement the plan." with its reply "Implemented.", then your "Yes, implement this plan" under the pointer with its reply "Done with the changed plan.". The message under the pointer may show a small row of buttons over its right end, but no pencil (Edit message) among them; no words "PLEASE IMPLEMENT THIS PLAN" show anywhere.' });
+      expect: 'Two turns: your "Please implement the plan." with its reply "Implemented.", then your "Yes, implement this plan" under the pointer with its reply "Done with the changed plan.". The message under the pointer may show a small row of buttons under the right end of its box, but no pencil (Edit message) among them; no words "PLEASE IMPLEMENT THIS PLAN" show anywhere.' });
 
     // During a turn none does.
     const running = [...three.slice(0, 2), { user: 'Please implement the plan.', said: ['Working on it.'], open: true }];

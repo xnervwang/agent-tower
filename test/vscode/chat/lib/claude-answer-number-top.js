@@ -13,7 +13,8 @@
  * whether the words take one line, two or more.
  *   the layout   the number at the top of the answer's row (align-self flex-start), the first line of the words in the
  *                line that starts at the top padding, each length within half a pixel
- *   the drawing  in a picture of each answer, the rows the number's figure is drawn in lie inside that first line and
+ *   the drawing  in a picture of each answer, each row read against the answer's fill between the number and the
+ *                words, the rows the number's figure is drawn in lie inside that first line and
  *                are the rows of the first letter of the words, and the same in each answer of the card, within one
  *                pixel (a row of the picture is a whole pixel, and a round figure can light one row more than a flat
  *                letter); in a zoomed-out window, as the macOS runners' is, within one screen pixel in an answer and two
@@ -79,13 +80,13 @@ async function readAnswers() {
 }
 
 /* The rows of picture `img` (scale device pixels to a CSS pixel) in which something is drawn between x0 and x1 (CSS
-   pixels from the answer's left) and between y0 and y1, against the answer's own ground at 3px from its left edge in
-   the same row: { top, bottom } in CSS pixels from the answer's top, or null when nothing is. A row counts when its
-   strongest pixel is at least half as far from the ground as the strongest of all. */
-function inkRows(img, scale, x0, x1, y0 = 0, y1 = img.height / scale) {
+   pixels from the picture's left) and between y0 and y1, against the ground in the same row at column gx (CSS pixels
+   from the picture's left, 3 unless given): { top, bottom } in CSS pixels from the picture's top, or null when nothing
+   is. A row counts when its strongest pixel is at least half as far from the ground as the strongest of all. */
+function inkRows(img, scale, x0, x1, y0 = 0, y1 = img.height / scale, gx = 3) {
   const X0 = Math.max(0, Math.round(x0 * scale)), X1 = Math.min(img.width, Math.round(x1 * scale));
   const Y0 = Math.max(0, Math.floor(y0 * scale)), Y1 = Math.min(img.height, Math.ceil(y1 * scale));
-  const ref = Math.round(3 * scale);
+  const ref = Math.min(img.width - 1, Math.max(0, Math.floor(gx * scale)));
   const rows = [];
   let most = 0;
   for (let y = Y0; y < Y1; y++) {
@@ -132,11 +133,40 @@ async function pictureOf(page, f, n, width) {
     return { img, scale: img.width / width, shift: { x: 0, y: 0 } };
   }
   await one.scrollIntoViewIfNeeded();
-  const bb = await one.boundingBox();
-  const all = pixels.decode(await page.screenshot());
-  const x0 = Math.max(0, Math.floor(bb.x / PX)), y0 = Math.max(0, Math.floor(bb.y / PX));
-  const w = Math.min(all.width - x0, Math.ceil((bb.x + bb.width) / PX) - x0), h = Math.min(all.height - y0, Math.ceil((bb.y + bb.height) / PX) - y0);
-  return { img: cut(all, x0, y0, w, h), scale: 1 / PX, shift: { x: bb.x - x0 * PX, y: bb.y - y0 * PX } };
+  return cutAnswer(pixels.decode(await page.screenshot()), await one.boundingBox(), PX);
+}
+
+/* The answer whose box is `bb` (page pixels) cut out of decoded picture `all` of a window whose screen pixel is `px`
+   page pixels, as pictureOf takes it: { img, scale, shift }. */
+function cutAnswer(all, bb, px) {
+  const x0 = Math.max(0, Math.floor(bb.x / px)), y0 = Math.max(0, Math.floor(bb.y / px));
+  const w = Math.min(all.width - x0, Math.ceil((bb.x + bb.width) / px) - x0), h = Math.min(all.height - y0, Math.ceil((bb.y + bb.height) / px) - y0);
+  return { img: cut(all, x0, y0, w, h), scale: 1 / px, shift: { x: bb.x - x0 * px, y: bb.y - y0 * px } };
+}
+
+/* In picture `pic` of answer `a` (pictureOf, readAnswers) in a window whose screen pixel is `px` page pixels, the rows
+   its number is drawn in and those of the first letter of its words, in page pixels from the answer's top. The
+   number is looked for in its column over the first line, a screen pixel more each way where the window is zoomed out
+   (half a pixel where it is not) and never in the answer's top or bottom 2px: the lit answer's 1px ring and the
+   keyboard's focus ring are drawn in those, inside its edge. Each row is read against the answer's fill in that row
+   midway between the number and the words, where nothing is drawn. Those rings follow the answer's 6px corners, so a
+   column a few pixels in from the answer's left edge crosses them in the rows next to its top and bottom, and in a
+   zoomed-out window, where the picture starts at the screen pixel that edge is in, such a column can be one screen
+   pixel from the edge and on the ring: read against it, the fill in those rows counts as ink. */
+function inkOfAnswer(pic, a, px) {
+  const { img, scale, shift } = pic;
+  const lineTop = a.borderTop + a.padTop;
+  const right = a.padLeft + a.number.width;
+  const ground = a.first ? (right + a.first.left) / 2 : right + 3;
+  const rows = (x0, x1, y0, y1) => {
+    const r = inkRows(img, scale, x0 + shift.x, x1 + shift.x, y0 + shift.y, y1 + shift.y, ground + shift.x);
+    return r && { top: r.top - shift.y, bottom: r.bottom - shift.y };
+  };
+  /* A row of the picture is one screen pixel, more than a page pixel where the window is zoomed out. */
+  const slack = px > 1 ? px : 0.5;
+  const number = rows(a.padLeft, right, Math.max(2, lineTop - slack), Math.min(a.height - 2, lineTop + a.lineHeight + slack));
+  const letter = a.first ? rows(a.first.left, a.first.right, a.first.top, a.first.bottom) : null;
+  return { lineTop, slack, number, letter };
 }
 
 /* t: { page, call, check, shot, until, folder, root } */
@@ -183,20 +213,7 @@ async function run(t) {
     if (!check(!!x && x.answers.length >= 3, `${at}: the card shows its three answers`, x)) return null;
     const out = [];
     for (const a of x.answers) {
-      const { img, scale, shift } = await pictureOf(page, f, a.index, a.width);
-      /* inkRows on the answer's own coordinates, the part of the picture before its corner taken off. */
-      const rows = (x0, x1, y0, y1) => {
-        const r = inkRows(img, scale, x0 + shift.x, x1 + shift.x, y0 + shift.y, y1 + shift.y);
-        return r && { top: r.top - shift.y, bottom: r.bottom - shift.y };
-      };
-      const lineTop = a.borderTop + a.padTop;
-      /* A row of the picture is one screen pixel, more than a page pixel where the window is zoomed out. */
-      const slack = PX > 1 ? PX : 0.5;
-      /* The number's column over its first line, a screen pixel more each way: clear of the 1px ring a lit answer has
-         round it and of the focus ring 2px inside its edge that the keyboard brings, which in a zoomed-out window reach
-         into the rows the whole answer less 2px would take. */
-      const number = rows(a.padLeft, a.padLeft + a.number.width, Math.max(2, lineTop - slack), Math.min(a.height - 2, lineTop + a.lineHeight + slack));
-      const letter = a.first ? rows(a.first.left, a.first.right, a.first.top, a.first.bottom) : null;
+      const { lineTop, slack, number, letter } = inkOfAnswer(await pictureOf(page, f, a.index, a.width), a, PX);
       out.push({ ...a, lineTop, ink: { number, letter } });
       seen[x.agent].add(Math.min(a.lines, 3));
       const what = `${at}, answer ${a.key} (${a.lines} line${a.lines === 1 ? '' : 's'}, "${a.words.slice(0, 24)}")`;
@@ -269,7 +286,7 @@ async function run(t) {
     check(seen['Claude Code'].has(1) && seen['Claude Code'].has(2) && seen['Claude Code'].has(3),
       'answers of one line, of two lines and of three or more lines were all measured on the Claude Code page', [...seen['Claude Code']].sort());
 
-    /* The OpenCode page shows the same card, with the answers "Yes", "Yes, and don't ask again" and "No". */
+    /* The OpenCode page shows the same card, with the answers "Allow once", "Allow in this project" and "Deny". */
     const known = ((await k.tabs()) || []).map((x) => x.id);
     await call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");');
     ocId = await until(async () => { const x = ((await k.tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
@@ -279,7 +296,7 @@ async function run(t) {
     await oc.press('#input', 'Enter');
     const asked = await until(async () => { const x = await oc.evaluate(readAnswers); return x && x.answers.length >= 3 ? x : null; }, 30000, 300);
     if (!check(!!asked, 'the OpenCode turn stops at its request to edit a file, with its three answers', asked || await oc.evaluate(() => document.body.innerText.slice(-400)))) return;
-    /* "Yes, and don't ask again" fits on one line of a card as narrow as an editor group can be at 13px; chat.fontSize
+    /* "Allow in this project" fits on one line of a card as narrow as an editor group can be at 13px; chat.fontSize
        at OPENCODE_FONT wraps it; the page takes the new size at once (src/ui/chat-fonts.js). */
     fontWas = await call('return vscode.workspace.getConfiguration().inspect("chat.fontSize").globalValue;');
     fontSet = true;
@@ -295,7 +312,7 @@ async function run(t) {
         await measure(oc, at);
         if (w === 188) {
           await shot('claude-answer-number-top-03-opencode-188-dark', { features: ['claude-answer-number-top'], part: EDITOR,
-            expect: 'An OpenCode chat tab in Dark Modern, its text larger than usual, its request card about 188 pixels wide asking to edit sum.js. Under it the answers 1 Yes (highlighted), 2 Yes, and don\'t ask again and 3 No; "Yes, and don\'t ask again" wraps onto two lines and its number 2 sits beside its first line, level with its first words, not between the two lines.' });
+            expect: 'An OpenCode chat tab in Dark Modern, its text larger than usual, its request card about 188 pixels wide asking to edit sum.js. Under it the answers 1 Allow once (highlighted), 2 Allow in this project and 3 Deny; "Allow in this project" wraps onto two lines and its number 2 sits beside its first line, level with "Allow in", not between the two lines.' });
         }
       }
     }
@@ -314,4 +331,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readAnswers, inkRows };
+module.exports = { run, readAnswers, inkRows, cutAnswer, inkOfAnswer };

@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* The messages sent in Codex conversations, for Up on a Codex page with no message of its own (src/host/codex-prompt-history.js). */
+/* The messages sent in Codex conversations, which Up brings back in the message box (src/host/codex-prompt-history.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -37,13 +37,13 @@ test('at most MAX are kept, and only what the user typed', () => {
   assert.equal(typed({ type: 'text', text: 'hi' }), false);
 });
 
-test('a Codex page with no message of its own brings them back with Up, a page with its own messages its own', () => {
+test('Up on a Codex page with no message of its own brings back the kept messages; on a page with messages of its own, it brings back those', () => {
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(page, /const before = none && AGENT === 'Codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
   const chrome = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'host', 'codex-chrome.js'), 'utf8');
   const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(index, /if \(\(inner\.engine \|\| 'opencode'\) === 'codex'\) conv\.on\(\(ev\) => \{ if \(typedPrompt\(ev\)\) codexPrompts\.record\(ev\.text\); \}\);/,
-    'each message typed in a Codex conversation is kept as the window hears it, the first message of a new one among them');
-  assert.match(chrome, /if \(typedPrompt\(ev\)\) Promise\.resolve\(\)\.then\(sendPrompts\);/, 'and the page is given the list again');
-  assert.match(chrome, /sendTurnExtras\(\);\n\s*sendPrompts\(\);/, 'and the page is given the list as it loads');
+    'each message typed in a Codex conversation is recorded as the window hears it, the first message of a new conversation included');
+  assert.match(chrome, /if \(typedPrompt\(ev\)\) Promise\.resolve\(\)\.then\(sendPrompts\);/, 'each typed message sends the page the updated list');
+  assert.match(chrome, /sendTurnExtras\(\);\n\s*sendPrompts\(\);/, 'the page gets the list when it loads');
 });

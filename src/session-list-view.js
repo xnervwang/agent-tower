@@ -130,7 +130,12 @@ class SessionListView {
       }
       case 'renameGroup': return list.renameGroup(str(msg.groupId), str(msg.name));
       case 'move': return list.moveTo(keys, str(msg.section));
-      case 'create': return list.create(str(msg.sourceId), str(msg.where), '', { temporary: msg.temporary === true });
+      case 'create': {
+        /* The page starts no other conversation from its New bar until it hears this one has started. */
+        try { return await list.create(str(msg.sourceId), str(msg.where), '', { temporary: msg.temporary === true }); } finally {
+          if (Number.isInteger(msg.id)) this.tell({ type: 'created', id: msg.id });
+        }
+      }
       case 'newSource': return list.chooseNew(str(msg.sourceId), str(msg.where));
       case 'wantDetail': return list.wantDetail(keys);
       case 'noDelete': return list.noteNoDelete(Array.isArray(msg.rows) ? msg.rows.slice(0, 50) : []);

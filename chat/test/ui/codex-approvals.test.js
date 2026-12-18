@@ -114,6 +114,18 @@ test('the suggestion of Approve for me has its two buttons, without the sentence
   assert.deepEqual([nudgeCard(dock), form.hidden], [null, false], 'and the card is gone, the message box back, as Codex\'s card is');
 });
 
+test("the rail is measured again as the suggestion's card comes and goes, as for a request in the message box's place (rail-over.js)", () => {
+  const asked = [];
+  const RailOver = { create: () => ({ request: (e) => asked.push({ el: e.el, there: !!e.el.parent }) }) };
+  const { part, dock } = makePart({ RailOver });
+  part.createOther({}, NUDGE);
+  const card = nudgeCard(dock);
+  assert.ok(card);
+  assert.deepEqual(asked, [{ el: card, there: true }], 'once as the card takes the message box\'s place');
+  byText(card, 'Approve for me').click();
+  assert.deepEqual(asked.slice(1), [{ el: card, there: false }], 'and once more as it goes, the same card, now out of the dock');
+});
+
 test('Keep manual approvals is kept by the host, and the suggestion is not shown again', () => {
   const { part, posted, dock } = makePart();
   const a = {};

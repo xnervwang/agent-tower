@@ -410,7 +410,7 @@ test('Show N more shows the rest, keeps the focus on its button and can show few
 /* ---------- the page ---------- */
 
 test('chat.js gives the ring one share and the panel\'s name, and opens the dialog from the ring, /context and the Claude Code part', () => {
-  assert.match(PAGE, /const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps its own share of the window");
+  assert.match(PAGE, /const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps the share Codex gives (contextPct)");
   assert.match(PAGE, /el, icon, head: \(\) => head, ask: \(\) => ctxAsk,/);
   assert.doesNotMatch(PAGE, /keeper\(|accountHead|heldAccount/, 'the view keeps the account itself');
   assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);

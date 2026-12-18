@@ -27,10 +27,12 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 test('a Read, an Edit and a Write name their file as a link before it is known to be there, on a Claude Code or OpenCode page only', () => {
   for (const agent of ['Claude Code', 'OpenCode']) {
     for (const name of ['Read', 'Edit', 'Write', 'read', 'edit', 'write']) assert.equal(FL.linksAlways(agent, name), true, `${agent} ${name}`);
-    for (const name of ['Grep', 'Glob', 'Bash', 'MultiEdit', 'NotebookEdit', 'WebFetch', 'list', 'patch', '', undefined, null]) {
+    for (const name of ['Grep', 'Glob', 'Bash', 'MultiEdit', 'WebFetch', 'list', 'patch', '', undefined, null]) {
       assert.equal(FL.linksAlways(agent, name), false, `${agent} ${String(name)}: linked once the file is known to be there`);
     }
   }
+  assert.equal(FL.linksAlways('Claude Code', 'NotebookEdit'), true, 'a NotebookEdit\'s notebook, as the panel links it');
+  assert.equal(FL.linksAlways('OpenCode', 'NotebookEdit'), false, 'which only Claude Code has');
   for (const name of ['Read', 'Edit', 'Write', 'read', 'edit', 'write']) assert.equal(FL.linksAlways('Codex', name), false, `Codex ${name}`);
 });
 

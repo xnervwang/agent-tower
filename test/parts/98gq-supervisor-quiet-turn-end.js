@@ -5,17 +5,17 @@
 'use strict';
 /*
  * A supervisor is told of the end of a turn that answered with quiet replies only (a dash or [[quiet]] after its last
- * tool call), as of any other turn that stops, whatever its reply said; the
- * conversation stays read. Such a turn leaves lastReplyAt where it was, and its source says when it ended in `quietAt`.
+ * tool call), as of any other turn that stops; the conversation stays read. Such a turn leaves lastReplyAt where it
+ * was, and its source says when it ended in `quietAt`.
  *
- *   - The core keeps a conversation's quietAt (src/sources.js). A window writes it in its report of each conversation it
- *     reports and reads the newest any window reports (src/attention.js). A stopped conversation with nothing unread that
- *     the window does not show stays out of its report, and the quiet turn is not announced to the user.
+ *   - The core keeps a conversation's quietAt (src/sources.js). Each window writes it into its report of a conversation
+ *     and reads back the newest value any window has reported (src/attention.js). A stopped conversation with nothing
+ *     unread that the window does not show stays out of its report, and the quiet turn is not announced to the user.
  *   - A window's session table takes a turn's end as the later of the reported lastReplyAt and quietAt, and the
  *     conversation host's quietAt for one whose agent goes on there (src/supervisors/window.js, src/agent-host/alive.js).
  *   - So in a window, a quiet turn that the supervisor's message started and that ran between two passes is told to the
- *     supervisor, as a turn that said something is, and the conversation stays read. In the conversation host, the
- *     quiet turn's turnEnd gives its end as any turn's does (src/supervisors/turn-ends.js).
+ *     supervisor, as a turn that said something is, and the conversation stays read. In the conversation host, turnEnd
+ *     reports a quiet turn's end like any other turn's (src/supervisors/turn-ends.js).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -182,7 +182,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fire({ type: 'text', delta: '[[quiet]]' });
     fire({ type: 'turnEnd', turnId: 'turn-1', reason: 'endTurn', at: 6000 });
     const rows = ends.annotate([{ sessionId: CX, endedAt: 4321 }], (r) => `codex:${r.sessionId}`);
-    eq(rows[0].endedAt, 7000, "in the conversation host, a quiet turn's turnEnd gives its end as any turn's does");
+    eq(rows[0].endedAt, 7000, "in the conversation host, turnEnd reports a quiet turn's end like any other turn's");
     ends.dispose();
   }
 };

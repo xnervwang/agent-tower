@@ -64,7 +64,22 @@ test("a Codex request asks in the Claude Code panel's words: Allow this command?
   assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Codex to edit the following files?', path: '/w/a.py' }), { label: 'Make these edits?', tool: '' });
   assert.deepEqual(CT.askWords({ heading: 'Internet access', title: 'Allow Codex to connect to example.com?' }), { label: 'Allow Codex to connect to example.com?', tool: '' });
   assert.equal(CT.askWords({ heading: 'Ledger' }), null);
-  assert.match(PAGE, /const cxAsk = AGENT === 'Codex' && !decided && window\.CodexTimeline \? window\.CodexTimeline\.askWords\(req\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);/);
+  assert.match(PAGE, /const cxAsk = AGENT === 'Codex' && !decided && window\.CodexTimeline \? window\.CodexTimeline\.askWords\(req, item\.subagent\) : null;\n\s*if \(cxAsk\) Object\.assign\(lines, cxAsk\);\n[^\n]*\n\s*if \(cxAsk && cxAsk\.actor\) from\.hidden = true;/,
+    'a subagent\'s request names it in its question, its tag hidden');
+  /* A subagent's request in Codex's own words for one, which name it. */
+  const sub = { childId: 'th-9', title: 'Test runner' };
+  assert.deepEqual(CT.askWords({ heading: 'Terminal', title: 'Do you want Test runner to run this command?', command: 'npm test' }, sub),
+    { label: 'Do you want Test runner to run this command?', tool: '', desc: '', actor: true });
+  assert.deepEqual(CT.askWords({ heading: 'Terminal', title: 'Run the suite', command: 'npm test' }, sub),
+    { label: 'Do you want Test runner to run this command?', tool: '', desc: 'Run the suite', actor: true }, "Codex's reason stays under it");
+  assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Test runner to edit the following file?', path: '/w/src/report.py' }, sub),
+    { label: 'Allow Test runner to edit', tool: 'report.py?', actor: true });
+  assert.deepEqual(CT.askWords({ heading: 'Edit files', title: 'Allow Test runner to edit the following files?', path: '/w/a.py' }, sub),
+    { label: 'Allow Test runner to edit the following files?', tool: '', actor: true });
+  assert.deepEqual(CT.askWords({ heading: 'Internet access', title: 'Allow Test runner to connect to example.com?' }, sub),
+    { label: 'Allow Test runner to connect to example.com?', tool: '', actor: true });
+  assert.deepEqual(CT.askWords({ heading: 'Terminal', title: '', command: 'npm test' }, { childId: 'th-9', title: '' }),
+    { label: 'Allow this command?', tool: '', desc: '' }, 'a subagent with no title keeps the words and its tag');
   /* Its answers are Codex's own, the card's numbered rows (chat.js paintChoices), the one that declines with Esc at its right. */
   const { entry } = card({ heading: 'Terminal', title: 'Run the test suite', command: 'npm test' }, { choices: [ALLOW_ONCE, FOR_SESSION, SIMILAR, DENY, STOP] });
   page([entry]).paintRequest(entry, entry.item);

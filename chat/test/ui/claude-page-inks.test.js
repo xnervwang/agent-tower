@@ -133,7 +133,7 @@ test('the Interrupted row of a turn you stopped does not end the reply before it
 test('a turn you stopped keeps Copy and Bookmark under its reply', () => {
   const fn = PAGE.slice(PAGE.indexOf('function placeFigures(entry, item)'), PAGE.indexOf('function stoppedCallEnds(turn)'));
   assert.ok(fn.length > 0);
-  assert.match(fn, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped\); \}/);
+  assert.match(fn, /if \(NEW_LOOK && item\.reason === 'aborted'\) \{ const stopped = figuresHost\(item\); if \(stopped\) replyActions\(stopped, true\); \}/);
   /* The reply still has no figures under it, because the turn's Interrupted row says what happened. */
   assert.match(PAGE, /const unfigured = \(item\) => item\.reason === 'error' \|\| \(NEW_LOOK && item\.reason === 'aborted'\);/);
 });

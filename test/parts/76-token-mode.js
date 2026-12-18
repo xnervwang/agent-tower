@@ -177,13 +177,19 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const LEFT = 'token mode: another window of this client is asking for the mode';
   const migrated = (w) => () => w.memento.get(choice.START_KEY) === 'migrated';
 
+  /* ── The first install without the chat pages: the notice ── */
+  /* Without Agent Tower's own chat pages (`chat: false`), the mode is asked for in a notice a few seconds after the
+     start, once an extension that uses Agent Tower is installed; here the stand-in Claude Code Plus. */
+  const noticeHost = (over = {}) => host({ chat: false, extensions: [CLAUDE()], ...over });
+  const ASKED_PLUS = 'Some features add text to the agent\'s context and use tokens. Choose which Claude Code Plus features run. '
+    + 'You can change this later from the token mode entry in the status bar.';
   /* Another extension marks the same shared folder for its own setting under the same machine id; Agent Tower still asks. */
   {
     const home = tmp('shared-other-extension');
     fs.mkdirSync(path.join(home, 'asked'), { recursive: true });
     fs.writeFileSync(path.join(home, 'asked', encodeURIComponent('token-mode:test-machine')), '');
-    const a = host({ home, answers: [[choice.ASK_HEAD, 'Learn More']] });
-    await wait(20);
+    const a = noticeHost({ home, answers: [[choice.ASK_HEAD, 'Learn More']] });
+    await until(logged(a, ANSWERED));
     eq(a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, 1,
       'a first install asks though another extension has asked for its own token mode on this machine');
     a.close();
@@ -191,13 +197,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   {
     const home = tmp('shared-first');
-    const a = host({ home, answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
+    const a = noticeHost({ home, answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     a.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
     eq(a.memento.get(choice.START_KEY), 'new', 'a first install is recorded as one at once, before anything else writes to globalState');
     await until(logged(a, ANSWERED));
     const asked = a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD));
-    eq(asked.map((s) => s.message), ['Some features add text to the agent\'s context and use tokens. Choose which Agent Tower features run. '
-      + 'You can change this later from the token mode entry in the status bar.'], 'the notice names Agent Tower, whose chat pages use the mode');
+    eq(asked.map((s) => s.message), [ASKED_PLUS], 'the notice names the extension that uses Agent Tower');
     eq([choice.askText(['A', 'B', 'C']).includes('Choose which A, B and C features run.'),
       choice.askText([]).includes('Choose which Agent Tower features run.')], [true, true], 'and lists several, or says Agent Tower when the list is empty');
     eq(asked.map((s) => s.buttons), [[choice.CHOOSE, 'Learn More']],
@@ -205,46 +210,55 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY)], [[['agentTower.tokenMode', 'essential']], 'asked'],
       'the mode picked is written to the user settings, and the notice is not owed any more');
     a.close();
-    const again = host({ home, memento: a.memento });
+    const again = noticeHost({ home, memento: a.memento });
     await wait(20);
     eq(again.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, 0, 'the next start does not ask again');
     again.close();
   }
   /* A mode in the user settings before the first start, as one carried over from Agent Plus's agentPlus.tokenMode. */
   {
-    const a = host({ config: { 'agentTower.tokenMode': 'custom' }, answers: [[choice.ASK_HEAD, 'Learn More']] });
+    const a = noticeHost({ config: { 'agentTower.tokenMode': 'custom' }, answers: [[choice.ASK_HEAD, 'Learn More']] });
     await until(logged(a, 'is set already, so nothing is asked'));
     eq([a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, a.memento.get(choice.START_KEY)], [0, 'asked'],
-      'a first install whose user settings hold a mode already does not ask for one');
+      'a first install does not ask for a mode when the user settings already hold one');
     a.close();
   }
   {
-    const a = host({ answers: [[choice.ASK_HEAD, 'Learn More']] });
+    const a = noticeHost({ answers: [[choice.ASK_HEAD, 'Learn More']] });
     await until(logged(a, ANSWERED));
     eq([a.control.state.external, a.control.state.configWrites], [[choice.TOKEN_COSTS], []], 'Learn More opens the handbook\'s token chapter and changes nothing');
     a.close();
-    const custom = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
+    const custom = noticeHost({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     custom.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'custom'));
     await until(logged(custom, ANSWERED));
     eq([custom.control.state.configWrites, custom.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings')],
-      [[['agentTower.tokenMode', 'custom']], [['workbench.action.openSettings', `@id:${CHAT_KEYS.join(',')}`]]],
-      'Custom from the notice opens the Settings editor on the eight feature settings of the chat pages');
+      [[['agentTower.tokenMode', 'custom']], [['workbench.action.openSettings', choice.settingsQuery([CLAUDE().id])]]],
+      'Custom from the notice opens the Settings editor on the feature settings of the extensions it is for');
     custom.close();
-    const b = host({});
+    const b = noticeHost({});
     await until(logged(b, ANSWERED));
     eq([b.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), b.control.state.configWrites, b.memento.get(choice.START_KEY)],
       [true, [], 'asked'], 'closing the notice leaves the mode at its default, and it is not asked again');
     b.close();
-    const listed = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
+    const listed = noticeHost({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
     listed.control.state.onQuickPick = (qp) => qp.hide();
     await until(logged(listed, ANSWERED));
     eq([listed.control.state.quickPicks.length, listed.control.state.configWrites], [1, []], 'closing the list it opens changes nothing either');
-    eq(listed.control.state.quickPicks[0].placeholder, 'What Agent Tower may add to the agent\'s context', 'the list says Agent Tower adds to the context');
+    eq(listed.control.state.quickPicks[0].placeholder, 'What Claude Code Plus may add to the agent\'s context', 'the list names the extension that adds to the context');
     listed.close();
   }
   {
+    /* VS Code cuts a quick pick's placeholder at the box's edge with no ellipsis, so the words stay short enough for it. */
+    const said = [['Agent Tower'], ['Codex', 'Agent Tower'], ['Claude Code Plus', 'Agent Tower'], ['Agent Tower window test source', 'Agent Tower'], ['A', 'B', 'C']]
+      .map((names) => choice.placeholderOf(names));
+    eq([said[0], said[1], said.every((p) => p.length <= choice.PLACEHOLDER_MAX), said[3], said[4]],
+      ['What Agent Tower may add to the agent\'s context', 'What Codex and Agent Tower may add to the agent\'s context', true,
+        'What each extension may add to the agent\'s context', 'What each extension may add to the agent\'s context'],
+      'the list\'s box names the extensions while that is at most 60 characters, and says each extension otherwise');
+  }
+  {
     const home = tmp('shared-two');
-    const a = host({ home }), b = host({ home });
+    const a = noticeHost({ home }), b = noticeHost({ home });
     await until(() => logged(a, ANSWERED)() && logged(b, LEFT)());
     eq([a, b].map((w) => w.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length), [1, 0],
       'of two windows of one client that start together, one asks');
@@ -260,13 +274,119 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(logged(alone, ANSWERED));
     eq(alone.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), true, 'and it asks once an extension that uses it is installed');
     alone.close();
-    const untrusted = host({ trusted: false });
+    const untrusted = noticeHost({ trusted: false });
     await wait(20);
     eq(untrusted.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), false, 'an untrusted window does not ask');
     untrusted.control.grantTrust();
     await until(logged(untrusted, ANSWERED));
     eq(untrusted.control.state.said.some((s) => s.message.startsWith(choice.ASK_HEAD)), true, 'until the workspace is trusted');
     untrusted.close();
+  }
+
+  /* ── The first install with the chat pages: the ask over their message box ── */
+  /* Nothing is asked as the window starts, as an extension is installed, or as it starts again: the first message a chat
+     page sends puts the ask up (api.tokenAsk.raise(), from chat/src/host/token-ask.js). */
+  const CARD = choice.cardWords(['Agent Tower']);
+  const notices = (w) => w.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length;
+  const settled = (w) => () => w.memento.get(choice.START_KEY) === 'asked';
+  {
+    const a = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
+    await wait(20);
+    a.control.state.extensions.push(CLAUDE());
+    a.control.fireExtensions();
+    await wait(20);
+    eq([notices(a), a.memento.get(choice.START_KEY), a.api.tokenAsk.now()], [0, 'new', null],
+      'with the chat pages a first install shows no notice as the window starts or an extension is installed, and asks nothing yet');
+    a.close();
+    const again = host({ memento: a.memento });
+    await wait(20);
+    eq([notices(again), again.memento.get(choice.START_KEY), again.api.tokenAsk.now()], [0, 'new', null], 'nor when the window starts again');
+    again.close();
+  }
+  {
+    const a = host({});
+    const changes = [];
+    const off = a.api.tokenAsk.onDidChange(() => changes.push(a.api.tokenAsk.now()));
+    eq(CARD, { title: 'Choose which Agent Tower features run', detail: 'Some features add text to the agent\'s context and use tokens. '
+      + 'You can change this later from the token mode entry in the status bar.' }, 'the card asks the notice\'s question, its words under it');
+    eq([a.api.tokenAsk.raise(), a.api.tokenAsk.now(), changes], [true, { ...CARD, busy: false }, [{ ...CARD, busy: false }]],
+      'a chat page\'s first message puts the ask up, and its pages are told');
+    eq([a.api.tokenAsk.raise(), changes.length], [false, 1], 'later messages put up nothing more');
+    eq(await a.api.tokenAsk.answer('more'), 'more', 'Learn More answers');
+    eq([a.control.state.external, a.api.tokenAsk.now(), a.memento.get(choice.START_KEY)], [[choice.TOKEN_COSTS], { ...CARD, busy: false }, 'new'],
+      'by opening the handbook\'s token chapter, the card staying up');
+    let during = null;
+    a.control.state.onQuickPick = (qp) => { during = a.api.tokenAsk.now(); qp.hide(); };
+    eq(await a.api.tokenAsk.answer('choose'), '', 'Choose a Mode... with the list closed answers nothing');
+    eq([during && during.busy, a.api.tokenAsk.now(), a.control.state.configWrites, a.memento.get(choice.START_KEY)], [true, { ...CARD, busy: false }, [], 'new'],
+      'while the list is open the card waits; closed, the card is back as it was and nothing is written');
+    a.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
+    eq(await a.api.tokenAsk.answer('choose'), 'essential', 'Choose a Mode... with a mode picked');
+    eq([a.control.state.configWrites, a.memento.get(choice.START_KEY), a.api.tokenAsk.now(), changes[changes.length - 1]],
+      [[['agentTower.tokenMode', 'essential']], 'asked', null, null], 'writes the mode, records the ask as answered, and puts the card away on the pages');
+    eq([a.api.tokenAsk.raise(), await a.api.tokenAsk.answer('later')], [false, ''], 'and nothing puts it up again');
+    off.dispose();
+    a.close();
+    const again = host({ memento: a.memento });
+    eq([again.api.tokenAsk.raise(), again.api.tokenAsk.now()], [false, null], 'nor after the window starts again');
+    again.close();
+  }
+  {
+    const a = host({});
+    a.api.tokenAsk.raise();
+    eq([await a.api.tokenAsk.answer('later'), a.memento.get(choice.START_KEY), a.api.tokenAsk.now(), a.control.state.configWrites],
+      ['later', 'asked', null, []], 'Not now puts the card away for good and leaves the mode at its default');
+    a.close();
+    const nonsense = host({});
+    nonsense.api.tokenAsk.raise();
+    eq([await nonsense.api.tokenAsk.answer('trust'), nonsense.api.tokenAsk.now(), nonsense.memento.get(choice.START_KEY)], ['', { ...CARD, busy: false }, 'new'],
+      'an answer that is none of the three is ignored');
+    nonsense.close();
+    const custom = host({});
+    custom.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'custom'));
+    custom.api.tokenAsk.raise();
+    eq(await custom.api.tokenAsk.answer('choose'), 'custom', 'Custom from the card');
+    eq(custom.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings'), [['workbench.action.openSettings', `@id:${CHAT_KEYS.join(',')}`]],
+      'opens the Settings editor on the eight feature settings of the chat pages');
+    custom.close();
+  }
+  {
+    const set = host({ config: { 'agentTower.tokenMode': 'interface' } });
+    eq([set.api.tokenAsk.raise(), set.api.tokenAsk.now()], [false, null], 'a first install whose user settings hold a mode already asks nothing on the pages');
+    await until(settled(set));
+    eq(set.memento.get(choice.START_KEY), 'asked', 'and records the mode as chosen');
+    set.close();
+    const bar = host({});
+    bar.api.tokenAsk.raise();
+    bar.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'all'));
+    await bar.control.state.handlers['agentTower.chooseTokenMode']();
+    eq([bar.api.tokenAsk.now(), bar.memento.get(choice.START_KEY)], [null, 'asked'], 'a mode picked from the status bar, the current one included, answers the card');
+    bar.close();
+    const early = host({});
+    early.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
+    await early.control.state.handlers['agentTower.chooseTokenMode']();
+    eq([early.memento.get(choice.START_KEY), early.api.tokenAsk.raise()], ['asked', false], 'and before the card comes up, so it never does');
+    early.close();
+    const hand = host({});
+    hand.api.tokenAsk.raise();
+    hand.control.state.config['agentTower.tokenMode'] = 'essential';
+    hand.control.changeConfig(['agentTower.tokenMode']);
+    await until(settled(hand));
+    eq([hand.api.tokenAsk.now(), hand.memento.get(choice.START_KEY)], [null, 'asked'], 'as does a mode written in the user settings by hand while it is up');
+    hand.close();
+    const untrusted = host({ trusted: false });
+    eq([untrusted.api.tokenAsk.raise(), untrusted.api.tokenAsk.now()], [false, null], 'an untrusted window asks nothing');
+    untrusted.close();
+    const earlierOne = fake.memento();
+    earlierOne.update('agentTower.hadDependents', true);
+    const old = host({ memento: earlierOne });
+    eq([old.api.tokenAsk.raise(), old.api.tokenAsk.now()], [false, null], 'nor does an earlier install');
+    old.close();
+    const other = host({});
+    other.api.tokenAsk.raise();
+    await other.memento.update(choice.START_KEY, 'asked');
+    eq(other.api.tokenAsk.now(), null, 'answered in another window of the same profile, the card goes once this one looks again');
+    other.close();
   }
 
   /* ── An earlier install ── */
@@ -413,23 +533,23 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const IN_CODEX = 'Token mode in Codex conversations: ';
   const IN_CLAUDE = 'Token mode in Claude Code conversations: ';
   {
-    const a = host({ answers: [[choice.ASK_HEAD, choice.CHOOSE]] });
+    const a = host({});
     let placeholder = '';
     a.control.state.onQuickPick = (qp) => { placeholder = qp.placeholder; qp.accept(qp.items.find((i) => i.mode === 'custom')); };
     await wait(20);
-    eq(a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).map((s) => s.message),
-      ['Some features add text to the agent\'s context and use tokens. Choose which Agent Tower features run. You can change this later from the token mode entry in the status bar.'],
-      'with the chat pages and nothing that uses this extension, a first install asks for a mode, naming Agent Tower');
+    a.api.tokenAsk.raise();
+    eq(a.api.tokenAsk.now(), { title: 'Choose which Agent Tower features run', detail: choice.ASK_DETAIL, busy: false },
+      'with the chat pages and nothing that uses this extension, the card asks for a mode, naming Agent Tower');
+    await a.api.tokenAsk.answer('choose');
     eq(placeholder, 'What Agent Tower may add to the agent\'s context', 'the list it opens says Agent Tower adds to the context');
     eq(a.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings'), [['workbench.action.openSettings', CHAT_QUERY]],
       'and Custom opens the Settings editor on the eight settings of the chat pages alone');
     a.close();
     const both = host({ extensions: [CLAUDE()] });
     await wait(20);
-    eq(both.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).map((s) => s.message),
-      [choice.askText(['Claude Code Plus', 'Agent Tower'])], 'with an extension that uses Agent Tower as well, the notice names it and then Agent Tower');
-    eq(choice.askText(['Claude Code Plus', 'Agent Tower']).includes('Choose which Claude Code Plus and Agent Tower features run.'), true,
-      'as one list');
+    both.api.tokenAsk.raise();
+    eq([notices(both), (both.api.tokenAsk.now() || {}).title], [0, 'Choose which Claude Code Plus and Agent Tower features run'],
+      'with an extension that uses Agent Tower as well, the card names it and then Agent Tower, as one list');
     both.close();
   }
   {
@@ -455,7 +575,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.changeConfig(['agentTower.chat.tellClaudeYourTimeZone']);
     eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Tower for Codex, Agent Tower for OpenCode), conversation brief, wake-ups, '
       + 'notices when a detached command stops, image note, supervisor note, skill search (auto)',
-    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named by agent, Claude Code, Codex, OpenCode in that order');
+    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named per agent in the order Claude Code, Codex, OpenCode');
     a.control.state.config['agentTower.tokenMode'] = 'all';
     a.control.changeConfig(['agentTower.tokenMode']);
     const lines2 = await a.control.state.handlers['agentTower.showStatus']();

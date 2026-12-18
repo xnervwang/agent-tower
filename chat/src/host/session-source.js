@@ -423,9 +423,9 @@ function createSessionSource(deps) {
        and the session list counts the conversation seen up to then (engine-source.js toSession does the same). */
     const quietAt = here ? Number(here.quietAt) || 0 : (host && Number(host.quietAt)) || 0;
     const listed = quietAt && r.lastReplyAt <= quietAt ? 0 : r.lastReplyAt;
-    /* No message yet. Open in this window, it is a new conversation, listed as one with the user's (`blank`, titled
-       New conversation), as the Claude Code and Codex sources list theirs (engine-source.js); otherwise it is `empty`,
-       which the list leaves out while it hides background runs. */
+    /* No message yet. Open in this window, it is listed as a new conversation of the user's (`blank`, titled New
+       conversation), like the Claude Code and Codex sources' new conversations (engine-source.js). Otherwise it is
+       `empty`, which the list leaves out while it hides background runs. */
     const unsent = deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.lastTurnAt && !r.forkOf && !(here && here.lastUserAt) && !sentHere.has(r.id)
       && !(host && host.activity);
     const row = {

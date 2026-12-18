@@ -17,7 +17,12 @@
  *   a reply from claude-sonnet-4-6         "Sonnet 4.6 Medium": another Sonnet than the one Sonnet resolves to
  *   Sonnet picked again                    "Sonnet 5.5 Medium" at once: a pick of the same row leaves the reply out too
  * with the name in the theme's text colour and the effort in its quiet one, as before any reply, in a dark theme and
- * then a light one. The channel setting, the theme and the tab are put back as they were.
+ * then a light one. Then in a second conversation whose program reads nothing for SLOW_MS after it starts, holds its
+ * answer to set_model until the step lets it go (claude-stand-in.js CLAUDE_STAND_IN_START_MS, CLAUDE_STAND_IN_HOLD) and
+ * lists one more model than the first one's, so that the pages list the models again as it starts, Sonnet is picked
+ * before the program has said which model it runs and is let go once it has: the list then checks Sonnet and no other
+ * row, and Default picked from it is sent to the program and named "Opus 5.5 Medium", as a pick of a row not in use. The
+ * channel setting, the theme and the tabs are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,6 +35,8 @@ const DARK = 'Default Dark Modern';
 const LIGHT = 'Default Light Modern';
 const DEFAULT = 'claude/default';
 const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
+/* How long the second conversation's program reads nothing after it starts. */
+const SLOW_MS = 5000;
 
 /* In the page: the model button's words, the model it is on, the theme, its two parts' looks with the colours the
    theme's tokens resolve to, and the model list's rows while it is open. */
@@ -74,7 +81,7 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   await theme(DARK);
-  const c = await common.open(t, 'served-label', { CLAUDE_STAND_IN_PROFILE: PROFILE, CLAUDE_SERVED_LABEL_LOG: log });
+  let c = await common.open(t, 'served-label', { CLAUDE_STAND_IN_PROFILE: PROFILE, CLAUDE_SERVED_LABEL_LOG: log });
   if (!c) { await theme(themeWas === undefined ? null : themeWas).catch(() => {}); return; }
   const read = () => c.f.evaluate(readModel);
   /* The page's model state once `ok` holds for it, or null after 20 s. */
@@ -167,9 +174,36 @@ async function run(t) {
     const again = await when(says('Sonnet 5.5', SONNET));
     check(!!again && again.words.trim() === 'Sonnet 5.5 Medium',
       'Sonnet picked again from the list: the button reads "Sonnet 5.5 Medium" at once, the reply from claude-sonnet-4-6 left out', again || await read());
+
+    // SL7. A pick made before a program slow to start has said which model it runs, and set only once it has: the list
+    // then checks the row picked, not Default, and Default picked from it is sent.
+    await c.close();
+    const letGo = path.join(t.root, 'claude-served-label-set-model');
+    c = await common.open(t, 'served-label-slow', { CLAUDE_STAND_IN_PROFILE: PROFILE, CLAUDE_SERVED_LABEL_LOG: log,
+      CLAUDE_STAND_IN_START_MS: String(SLOW_MS), CLAUDE_STAND_IN_HOLD: `set_model=${letGo}`, CLAUDE_SERVED_LABEL_HAIKU: '1' });
+    if (!c) return;
+    const early = await openMenu();
+    const before = moved().length;
+    await c.f.click(`#modelMenu .model-row[data-model-id="${SONNET}"]`);
+    /* The program has started, listed its models and said the model and effort it applies; the pick waits for its answer. */
+    const said = await when((r) => r.effort === ' Medium' && !r.open);
+    const waited = moved().length === before;
+    fs.writeFileSync(letGo, '');
+    await until(() => (moved().slice(before).includes(SONNET.replace(/^claude\//, '')) ? true : null), 15000, 200);
+    const slowSonnet = await when(says('Sonnet 5.5', SONNET));
+    check(!!early && !early.current && !!said && waited && !!slowSonnet,
+      'with the program not yet saying which model it runs, Sonnet picked from the list is set once it has started and said it, the button reading "Sonnet 5.5 Medium"',
+      { before: early, said, waited, model: slowSonnet || await read(), moved: moved() });
+    const slowList = await openMenu();
+    const slowRow = slowList && slowList.rows.find((r) => r.id === SONNET);
+    check(!!slowRow && slowRow.current && slowList.rows.filter((r) => r.current).length === 1,
+      'its list then checks Sonnet and no other row, not Default', slowList || await read());
+    const slowDefault = await pick(DEFAULT, 'Opus 5.5');
+    check(!!slowDefault && moved().slice(-1)[0] === 'default',
+      'and Default picked from it is sent to the program, the button reading "Opus 5.5 Medium"', { model: slowDefault || await read(), moved: moved() });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
-    await c.close();
+    if (c) await c.close();
   }
 }
 

@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Tests for the larger view of a reply's image. On a Codex page, as Codex's own page has it beside what the other
- * pages have: any image opens, also one drawn at its own size; Download image saves it where the user picks; - and +
+ * Tests for the larger view of a reply's image. On a Codex page it does what Codex's own page does, on top of what the
+ * other pages do: any image opens, including one drawn at full size; Download image saves it where the user picks; - and +
  * step the zoom (media/chat.js zoomStep); its alt text shows under it; Previous and Next image (and the arrow keys) go
- * through the images of its reply. On a Claude Code or OpenCode page it is simpler: an image drawn smaller
- * than it is opens, alone, on black. Esc or a click anywhere else closes it.
+ * through the images of its reply. On a Claude Code or OpenCode page an image drawn smaller than it is opens in a box
+ * on black, as the Claude Code panel's preview (image-view-box.test.js). Esc or a click outside closes it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -71,8 +71,8 @@ test('the view has Download image, the zoom, the alt text and Previous and Next 
   assert.doesNotMatch(PAGE, /image-view-close/, 'still no close button');
 });
 
-test('on every agent\'s page an image drawn smaller opens larger, as the Claude Code panel opens it; on a Claude Code or OpenCode page alone on black', () => {
-  assert.match(PAGE, /box\.append\(stage, \.\.\.\(AGENT === 'Codex' \? \[tools, prev, next, foot\] : \[\]\)\);/, 'no buttons, alt text or zoom but on a Codex page, whose view keeps its own');
+test('on every agent\'s page an image drawn smaller opens larger, as the Claude Code panel opens it; on a Claude Code or OpenCode page in a box on black', () => {
+  assert.match(PAGE, /if \(AGENT === 'Codex'\) box\.append\(stage, tools, prev, next, foot\);\n\s*else \{\n\s*card = el\('div', 'iv-card'\);/, 'Download, the alt text and the zoom only on a Codex page, whose view keeps its own; the other pages\' view is its box');
   assert.match(PAGE, /function opensLarger\(img\) \{\n\s*return !!img\.getAttribute\('src'\) && P\.imageShrunk\(img\);\n\s*\}/, 'one at its own size stays on a Codex page too');
   assert.match(PAGE, /const shown = target\.closest\('\.md img'\);\n\s*if \(shown && !shown\.hidden && opensLarger\(shown\)\) \{/, 'a click opens only such an image');
   assert.match(PAGE, /if \(img\) img\.classList\.toggle\('zoomable', opensLarger\(img\)\);/, 'and only such an image has the zoom-in pointer');

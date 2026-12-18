@@ -62,7 +62,7 @@ test('every conversation\'s information box has the rows it is given, starting w
   }
 });
 
-test('on Codex\'s page the rail\'s buttons and its list\'s rows are described in a box the page draws', () => {
+test('on Codex\'s page the rail\'s buttons and its list rows show their hover text in a box the page draws', () => {
   assert.deepEqual({ ...C.CODEX_RAIL_WORDS }, { railTop: 'Top of the conversation', railPrev: 'Previous message',
     navBtn: 'Your messages in this conversation - click one to jump to it', railNext: 'Next message', railBottom: 'Bottom of the conversation' });
   assert.equal(C.RAIL_TIP_CHARS, 220);

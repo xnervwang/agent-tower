@@ -320,10 +320,10 @@ test('the page asks the bar to look in the rest only where a row folds its chang
   assert.ok(m, 'the line that turns the bar on');
   const made = [];
   const win = { ClaudeFind: { create: (o) => { made.push(o); return null; } } };
-  const args = [win, { id: 'log' }, new Map(), { focus() {} }];
-  new Function('window', 'log', 'nodes', 'input', 'DF', m[0])(...args, {});
-  new Function('window', 'log', 'nodes', 'input', 'DF', m[0])(...args, null);
-  new Function('window', 'log', 'nodes', 'input', m[0])(...args);
+  const args = [win, { id: 'log' }, new Map(), { focus() {} }, () => {}];
+  new Function('window', 'log', 'nodes', 'input', 'boxBack', 'DF', m[0])(...args, {});
+  new Function('window', 'log', 'nodes', 'input', 'boxBack', 'DF', m[0])(...args, null);
+  new Function('window', 'log', 'nodes', 'input', 'boxBack', m[0])(...args);
   assert.deepEqual(made.map((o) => o.untilFound), [true, false, false], 'with the fold; without it; where the line runs on its own');
   assert.match(PAGE, /\n {2}const DF = AGENT !== 'Codex' && CD && window\.ClaudeDiffFold \?/, 'no fold on a Codex page');
 

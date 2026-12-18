@@ -11,7 +11,7 @@
  * archived, which Codex lists only when asked for them. The folders below the window's that conversations were started
  * in are read from Codex's state database (state-db.js) and asked for by name too, so that an older conversation of a
  * sub-folder is listed whatever the newest ones on the machine are. Codex takes about as long for each folder a request
- * names, so the folders are asked for FOLDERS_PER_LIST to a request, the requests at once.
+ * names, so the folders are split into requests of FOLDERS_PER_LIST that run at once.
  *
  * Each row is SessionInfo (src/engines/contract.js) and these:
  *   kind        'user', 'subagent' (with `parentId`, the conversation that spawned it, and its nickname as title), or
@@ -29,16 +29,18 @@
  *
  * Codex gives the sub-agents, approval reviews and other runs it started for a conversation, with that conversation as
  * their parentThreadId, when asked for its descendants (ancestorThreadId). So each conversation of the window's folders
- * that a person or `codex exec` started is asked for its descendants, the archived ones of one Codex archived
- * (archiving a conversation archives its sub-agents too). Asked by source kind and folder, as for the background runs
- * below, Codex (0.177.1 and 0.179.0-alpha.5.1 seen) gives the spawned sub-agents of those folders as well, a sub-agent
- * whose conversation is gone among them, with no parentThreadId: its source names its parent (mapper.js originOf), and
- * the list shows it at the top of its section once background runs are shown, there being no row to put it under. A reading is kept while the conversation's
- * updatedAt stays the same, its turn is not running and none of its descendants is; Codex reporting a new sub-agent, or
- * a change in one's status, reads that conversation's again. Up to SYNC_READS conversations are read before the
- * listing answers, newest first, and the list is told to read again once the rest are.
+ * that a person or `codex exec` started is asked for its descendants, and one Codex archived for its archived
+ * descendants too (archiving a conversation archives its sub-agents). Asked by source kind and folder, as for the
+ * background runs below, Codex (0.177.1 and 0.179.0-alpha.5.1 seen) gives the spawned sub-agents of those folders as
+ * well, a sub-agent whose parent conversation is gone among them, with no parentThreadId: its source names its parent
+ * (mapper.js originOf), and the list shows it at the top of its section once background runs are shown, there being no
+ * row to put it under. A reading is kept while the conversation's updatedAt stays the same, its turn is not running and
+ * none of its descendants is; Codex reporting a new sub-agent, or a change in one's status, reads that conversation's
+ * again. Up to SYNC_READS conversations are read before the listing answers, newest first, and the list is told to read
+ * again once the rest are.
  *
- * A row whose reading (below) has not come yet has `detail: false`, Codex's updatedAt as lastActiveAt and no lastUserAt.
+ * A row whose reading (below) has not come yet has `detail: false`, Codex's updatedAt as lastActiveAt and no
+ * lastUserAt.
  *
  * lastReplyAt is when the last turn that ended and said something did so, read with thread/turns/list for each
  * conversation of the window's folders (not for the approval reviews and other runs Codex starts on its own). A turn
@@ -62,8 +64,8 @@
  * next one. So a title Codex reported renamed (thread/name/updated) after a listing began is the one that listing's row
  * gets.
  *
- * The listing's rows are those of every thread read, the newest of the machine among them; the engine leaves out those
- * of folders outside the window's (listing.inWindow) before its parts read anything more for each row.
+ * The listing has a row for every thread read; the engine leaves out the rows of folders outside the window's
+ * (listing.inWindow) before its parts read anything more for them.
  *
  * Engine methods:
  *   markSeen(ids, seen)       Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }]: writes the
@@ -391,7 +393,8 @@ function create(api) {
       { max: NEWEST_ARCHIVED_PAGES, params: { sourceKinds: LIST_SOURCES, archived: true } },
     ];
     if (scope.dirs.length) {
-      /* With the folders below them that Codex's state database names (belowOf), FOLDERS_PER_LIST to a request. */
+      /* The window's folders, then the folders below them that Codex's state database names (belowOf), in requests of
+         FOLDERS_PER_LIST folders each. */
       const all = [...scope.dirs, ...below];
       for (let i = 0; i < all.length; i += FOLDERS_PER_LIST) {
         const cwd = all.slice(i, i + FOLDERS_PER_LIST);
@@ -534,8 +537,8 @@ function create(api) {
       const info = sessionInfoOf(t);
       if (!info) return;
       if (info.cwd) info.cwd = realPath(info.cwd);
-      /* One whose listed folder is gone and that the engine has found going on in another (index.js folderOf, from an
-         earlier listing): of that folder, for what is read for it here as for the listing. */
+      /* A row whose listed folder is gone takes the folder index.js folderOf gives, both for the listing and for what
+         is read for the row here. */
       if (info.cwd && typeof api.folderOf === 'function' && folderGone(info.cwd)) { const now = api.folderOf(info.id, info.cwd); if (now) info.cwd = now; }
       out.push({ info, thread: t });
     };
@@ -583,10 +586,10 @@ function create(api) {
     for (const [id, at] of listedAt) if (at <= listedNow - keepMs) listedAt.delete(id);
     for (const { info, thread: t } of out) {
       const r = replies.get(info.id);
-      /* One whose reading has not come yet, a reading after the listing (SYNC_READS): `detail: false`, so that the list
-         counts no reply unread until it has (docs/protocol.md detail; one that runs or waits keeps its dot,
-         chat/src/host/engine-source.js toSession), its last activity Codex's last write of it, and no time the user last
-         wrote, which the start of its last turn would only guess; the list is told to read again once it has come. */
+      /* A row whose reading has not come yet gets `detail: false`, so that the list counts no reply unread until the
+         reading comes (docs/protocol.md detail). Its last activity is Codex's last write of the thread, and it has no
+         time the user last wrote, which the start of its last turn would only guess. The list is told to read again
+         once the reading comes. */
       if (!r && wanted(info, t, scope)) {
         info.detail = false;
         info.lastActiveAt = secondsToMs(t.updatedAt) || info.lastActiveAt;
@@ -610,8 +613,8 @@ function create(api) {
     }
     return out;
   }
-  /* The rows a listing gave, [{ info, thread }], those of folders outside the window's left out (index.js listWith):
-     counted by kind for Show Status. */
+  /* Show Status's counts by kind, from the rows a listing gave ([{ info, thread }], without the folders outside the
+     window's: index.js listWith). */
   function noteListed(given) {
     const counts = {};
     for (const { info, thread: t } of given) { const k = countedKind(info, t); counts[k] = (counts[k] || 0) + 1; }
@@ -682,9 +685,9 @@ function create(api) {
   }
 
   return {
-    /* inWindow(cwd, opts): whether a row in folder `cwd` belongs to the window whose folders are opts.folders (inScope):
-       the engine reads nothing more for one that does not, and leaves it out of the listing. listed(rows): the rows the
-       listing gave, for Show Status. */
+    /* inWindow(cwd, opts): whether a row in folder `cwd` belongs to the window whose folders are opts.folders
+       (inScope): the engine reads nothing more for one that does not, and leaves it out of the listing. listed(rows):
+       hands the listing's rows to Show Status's counts. */
     listing: { rows, inWindow: (cwd, opts = {}) => inScope(cwd ? realPath(String(cwd)) : '', scopeFor(opts && opts.folders)), listed: noteListed },
     engine: {
       async markSeen(ids, seen) {

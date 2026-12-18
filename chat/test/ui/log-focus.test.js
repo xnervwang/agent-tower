@@ -49,7 +49,7 @@ test('Enter with the focus on the log answers the request waiting, as from nowhe
     "Claude Code's page: its card's lit answer, as from nowhere");
   assert.match(PAGE, /const at = document\.activeElement;\n\s*const on = openPermission\(at === log \? undefined : at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
     'the other pages: the oldest request waiting, unless its card is folded');
-  assert.match(PAGE, /if \(ask && !typing && (?:!ownButton && )?\(at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\) && can\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
+  assert.match(PAGE, /const reach = !!ask && !typing && !ownButton && \(at === document\.body \|\| at === log \|\| ask\.el\.contains\(at\)\);\n[^\n]*\n\s*if \(reach && \(can \|\| cxPickFirst\(ask, at\)\)\) \{ e\.preventDefault\(\); answerAsk\(ask, true\); return; \}/,
     "the answer picked on Claude Code's question card");
 });
 

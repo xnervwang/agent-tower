@@ -302,9 +302,16 @@ function statusOf({ state, sessionId = '', threadIds = [], usage = null, channel
   const blockedOther = first.blocked ? null : more.find((e) => e.blocked && limitKey(e.limitName) === limitKey(model))
     || more.find((e) => e.blocked && !isCodexLimit(e.limitName) && limitKey(e.limitName) === inUse) || null;
   const alert = st.read && st.limits ? alertOf((blockedOther || first).snap) : null;
+  /* The context in use is the last call's whole count, what went in and what came out, as Codex's /status counts it
+     (the input alone where Codex gives no total), and no more than the window. */
   let context = null;
-  const used = num(usage && usage.last && usage.last.inputTokens);
-  if (usage && usage.window > 0 && Number.isFinite(used)) context = { used, window: usage.window, percentLeft: Math.max(0, 100 - Math.round(used / usage.window * 100)) };
+  const last = usage && usage.last;
+  const total = num(last && last.totalTokens);
+  const counted = Number.isFinite(total) ? total : num(last && last.inputTokens);
+  if (usage && usage.window > 0 && Number.isFinite(counted) && counted >= 0) {
+    const used = Math.min(counted, usage.window);
+    context = { used, window: usage.window, percentLeft: Math.max(0, 100 - Math.round(used / usage.window * 100)) };
+  }
   const a = st.account;
   const why = limits.length ? ''
     : !st.read ? (st.failed ? `Codex could not be asked: ${String(st.failed).slice(0, 200)}` : 'Codex has not been read yet')

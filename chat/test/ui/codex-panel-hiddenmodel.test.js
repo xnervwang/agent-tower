@@ -252,7 +252,7 @@ test('on the page, the pill of a conversation on a hidden model names it once th
       p.chrome.paintModel(p.model, { current: 'codex/gpt-5.6-sol', known: null, effort });
       return `${p.model.querySelector('.model-name').textContent}${p.model.querySelector('.model-effort').textContent}`;
     };
-    assert.equal(paint(), 'Custom Medium', 'before the host has told it, a model the list does not have is Custom');
+    assert.equal(paint(), 'gpt-5.6-sol Medium', 'before the host has told it, a model the list does not have is named by its own name, where Codex\'s composer says Custom');
     const before = p.repaints();
     p.tell({ type: 'cxChromeModel', model: HIDDEN });
     assert.ok(p.repaints() > before, 'the pill and the popup are drawn again when it comes');
@@ -261,9 +261,9 @@ test('on the page, the pill of a conversation on a hidden model names it once th
     assert.deepEqual(p.chrome.listRows({ list: [{ id: 'codex/gpt-6.2-sol', name: 'GPT-6.2-Sol' }], current: 'codex/gpt-5.6-sol' }).map((r) => r.name), ['6.2 Sol'],
       'the list Codex opens has no row for it');
     p.tell({ type: 'cxChromeModel', model: null });
-    assert.equal(paint(), 'Custom Medium', 'told none, as for a model Codex does not have');
+    assert.equal(paint(), 'gpt-5.6-sol Medium', 'told none, as for a model Codex does not have');
     p.tell({ type: 'cxChromeModel', model: { id: 42, name: ['x'] } });
-    assert.equal(paint(), 'Custom Medium', 'what is not a model is none');
+    assert.equal(paint(), 'gpt-5.6-sol Medium', 'what is not a model is none');
   } finally { p.restore(); }
 });
 

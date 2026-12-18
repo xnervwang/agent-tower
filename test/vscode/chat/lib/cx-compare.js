@@ -15,15 +15,15 @@
  * A case is a made-up conversation, written by a module of test/vscode/chat/compare/ (every .js file there; each
  * exports cases({ cwd, now }) returning a list of cases):
  *
- *   { name, rollouts: [{ id, lines }, ...], ready, marks: [{ name, text }, ...], live: [...], note }
+ *   { name, rollouts: [{ id, lines }, ...], ready, marks: [{ name, text }, ...], live: [...], checks: [...], note }
  *
  * `name` is lower-case letters, digits and hyphens. `rollouts` are Codex rollout files, each an id and its lines (the
  * objects of each JSONL line); the first is the conversation opened, any others are conversations it names (the one it
  * was forked from, say). Each is written twice under CODEX_HOME/sessions: as given for Codex's page, and with every
- * one of the case's ids changed (towerId()) for Agent Tower's, so that neither app-server holds a conversation the other
- * opens. `ready` is a text the conversation shows once drawn, by default the text of its first user message; each
+ * UUID in it changed (towerId()) for Agent Tower's, so that neither app-server holds a conversation the other opens and
+ * the two copies share no turn or item id. `ready` is a text the conversation shows once drawn, by default the text of its first user message; each
  * mark's `text` is a text to scroll to before a picture named after the mark; `live` are steps done on each page after
- * that, as the user would (live() below). Anything else of the conversation that
+ * that, as the user would (live() below); `checks` what Agent Tower's page has to show (checksAt() below). Anything else of the conversation that
  * has to be on disk (an image a message names) the module writes itself, under `cwd`, the window's folder, which every
  * conversation's cwd should be.
  *
@@ -43,6 +43,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const shotPlace = require('./shot-place');
+const pixels = require('../../lib/pixels');
 const { until } = require('./window');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -61,6 +62,9 @@ const official = () => (process.env.AGENT_TOWER_CHAT_CODEX_OFFICIAL || '').trim(
 /* Whether this run takes the step: only when the steps were picked and it is one of them. */
 const wanted = (picked) => !!picked && picked.has(STEP);
 
+/* Every UUID in a rollout's text: the conversation's, its turns' and its items'. Agent Tower's copy has each of them
+   changed by towerId(), so that the two copies share no id. */
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 /* The id of a conversation's copy for Agent Tower's page: its last group's first two digits made "ee". */
 function towerId(id) {
   const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-)([0-9a-f]{2})([0-9a-f]{10})$/i.exec(String(id));
@@ -123,7 +127,8 @@ function writeRollout(home, id, lines) {
  * gives the model tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each
  * request is kept in `seen` with the conversation it was for, whether it gave tools and what it took, which
  * index.json lists as `model`. { write(res, sse, { id, body }) } answers the request itself, with sse(type, payload)
- * writing one event. Anything else gets 404, so that Codex goes without a model list.
+ * writing one event; { hold: true } keeps that one request waiting until release(), then answers it with the next.
+ * Anything else gets 404, so that Codex goes without a model list.
  */
 function startModel() {
   let held = null;
@@ -189,6 +194,8 @@ function startModel() {
   const answer = (res, body) => {
     const id = `resp_${seen.length}`;
     const next = take(body) || state.reply(body);
+    /* A request that takes a { hold: true } waits as all do while held, then gets what the queue gives it next. */
+    if (next && typeof next === 'object' && next.hold === true) { waiting.push(() => answer(res, body)); return; }
     if (next && typeof next === 'object' && next.items) { stream(res, id, next, body).catch(() => res.end()); return; }
     if (next && typeof next === 'object' && next.status) {
       res.writeHead(next.status, { 'Content-Type': 'application/json', ...(next.headers || {}) });
@@ -238,36 +245,92 @@ function startModel() {
 }
 
 /*
+ * CODEX_HOME's config.toml naming the model stand-in at `url` as the provider every turn goes to. A config.toml already
+ * there (a corpus's) keeps the rest of what it says: only its own model, provider and effort at the top and an analytics
+ * table give way to these.
+ */
+function writeConfig(file, url) {
+  let kept = '';
+  try { kept = fs.readFileSync(file, 'utf8'); } catch (_) { /* none yet */ }
+  const lines = kept.split('\n');
+  const firstTable = lines.findIndex((l) => /^\s*\[/.test(l));
+  const top = (firstTable < 0 ? lines : lines.slice(0, firstTable)).filter((l) => !/^\s*(model|model_provider|model_reasoning_effort)\s*=/.test(l));
+  /* Nor does Codex send anything of its own off the machine: no metrics, and no sync of the plugin directory, which it
+     fetches from GitHub. A table of that name already there keeps its other keys. */
+  const own = { otel: 'metrics_exporter = "none"', features: 'plugins = false' };
+  const seen = new Set();
+  const tables = (firstTable < 0 ? [] : lines.slice(firstTable).join('\n').split(/\n(?=\s*\[)/))
+    .filter((t) => !new RegExp(`^\\s*\\[(model_providers\\.${PROVIDER}|analytics)\\]`).test(t))
+    .map((t) => {
+      const name = (/^\s*\[([^\]]+)\]/.exec(t) || [])[1];
+      if (!Object.prototype.hasOwnProperty.call(own, name)) return t;
+      seen.add(name);
+      const [head, ...rest] = t.split('\n');
+      const key = own[name].split(' ')[0];
+      return [head, own[name], ...rest.filter((l) => !new RegExp(`^\\s*${key}\\s*=`).test(l))].join('\n');
+    });
+  for (const name of Object.keys(own)) if (!seen.has(name)) tables.push(`[${name}]\n${own[name]}`);
+  fs.writeFileSync(file, [
+    `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', ...top.filter((l) => l.trim()), '',
+    `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the comparisons"', `base_url = "${url}"`, 'wire_api = "responses"',
+    'requires_openai_auth = false', '', '[analytics]', 'enabled = false', '', ...tables.map((t) => t.trim()).filter(Boolean).flatMap((t) => [t, ''])].join('\n'));
+}
+
+/*
+ * The tables of TOML file `file` that come more than once, one table each: the keys of a later one join the first,
+ * a key a later one sets again taking its value. A module's table (a [features] of its own, say) then sits with the
+ * one the comparison wrote, as Codex reads a file only when no table is in it twice.
+ */
+function joinTables(file) {
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const firstTable = lines.findIndex((l) => /^\s*\[/.test(l));
+  if (firstTable < 0) return;
+  const top = lines.slice(0, firstTable);
+  const tables = [];
+  const byHead = new Map();
+  let cur = null;
+  for (const l of lines.slice(firstTable)) {
+    const head = /^\s*\[([^\]]+)\]\s*$/.exec(l);
+    if (head) {
+      cur = byHead.get(head[1]);
+      if (!cur) { cur = { head: l.trim(), keys: [] }; byHead.set(head[1], cur); tables.push(cur); }
+      continue;
+    }
+    if (!l.trim()) continue;
+    const key = (/^\s*([A-Za-z0-9_."-]+)\s*=/.exec(l) || [])[1];
+    const at = key ? cur.keys.findIndex((k) => (/^\s*([A-Za-z0-9_."-]+)\s*=/.exec(k) || [])[1] === key) : -1;
+    if (at >= 0) cur.keys[at] = l; else cur.keys.push(l);
+  }
+  fs.writeFileSync(file, [...top, ...tables.flatMap((t) => [t.head, ...t.keys, ''])].join('\n'));
+}
+
+/*
  * Before the window starts: the model stand-in, CODEX_HOME's config.toml naming it, and both copies of every case.
  * Resolves to { cases, model, stop }.
  */
 async function prepare({ codexHome, folder, now = Date.now() }) {
   const model = await startModel();
   fs.mkdirSync(codexHome, { recursive: true });
-  fs.writeFileSync(path.join(codexHome, 'config.toml'), [
-    `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', '',
-    `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the comparisons"', `base_url = "${model.url}"`, 'wire_api = "responses"',
-    'requires_openai_auth = false', '', '[analytics]', 'enabled = false', ''].join('\n'));
+  writeConfig(path.join(codexHome, 'config.toml'), model.url);
   const cases = casesOf({ cwd: folder, now });
   /* What a module adds to config.toml (an MCP server its cases call, say): its config({ cwd }), when it has one. */
   const extra = [...new Set(cases.map((c) => c.module))].map((m) => require(path.join(CASES, `${m}.js`)))
     .filter((m) => typeof m.config === 'function').map((m) => m.config({ cwd: folder }));
   if (extra.length) fs.appendFileSync(path.join(codexHome, 'config.toml'), `${extra.join('\n')}\n`);
+  joinTables(path.join(codexHome, 'config.toml'));
   /* Codex sends nothing past this machine: the metrics exporter and the plugins feature off, which
      test/vscode/lib/codex-net-guard.js adds where they are not set, under the tables a module may have added: a codex
      start otherwise fetches the curated plugins from GitHub. */
   require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
   for (const c of cases) {
-    const ids = c.rollouts.map((r) => r.id);
-    c.officialId = ids[0];
-    c.towerId = towerId(ids[0]);
+    c.officialId = c.rollouts[0].id;
+    c.towerId = towerId(c.rollouts[0].id);
     c.ready = c.ready || firstUserText(c.rollouts[0].lines);
     for (const r of c.rollouts) {
       /* Codex lists only the conversations of the provider it runs with. */
       for (const l of r.lines) if (l.type === 'session_meta' && l.payload) l.payload.model_provider = PROVIDER;
       writeRollout(codexHome, r.id, r.lines);
-      const text = ids.reduce((s, id) => s.split(id).join(towerId(id)), JSON.stringify(r.lines));
-      writeRollout(codexHome, towerId(r.id), JSON.parse(text));
+      writeRollout(codexHome, towerId(r.id), JSON.parse(JSON.stringify(r.lines).replace(UUID, (u) => towerId(u))));
     }
   }
   console.log(`  note  cx-compare: ${cases.length} case(s) written to ${codexHome} for ${official()}; the model stand-in at ${model.url}`);
@@ -300,12 +363,36 @@ async function officialFrame(page, ready, ms = OPEN_MS) {
       try {
         const el = await outer.frameElement();
         if (!el || !(await el.isVisible())) continue;
-        if (await f.evaluate((t) => !!document.body && document.body.innerText.includes(t), ready)) return f;
+        if (await f.evaluate(SHOWN, ready)) return f;
       } catch (_) { /* a frame going away */ }
     }
     return null;
   }, ms, 500);
 }
+
+/* In Codex's own page: whether an element of its timeline holds `want`, on top at its own place in the window, or
+   scrolled out of the timeline's view above or below it (the page opens a conversation at its end), so that the title
+   in the page's header and a text the page keeps out of sight (a route it is leaving, a copy it measures) do not
+   count. */
+const SHOWN = (want) => {
+  const log = document.querySelector('[data-app-action-timeline-scroll]');
+  if (!log) return false;
+  const view = log.getBoundingClientRect();
+  const w = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!n.nodeValue.includes(want) || !n.parentElement) continue;
+    if (getComputedStyle(n.parentElement).visibility === 'hidden') continue;
+    for (const r of n.parentElement.getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue;
+      if (r.bottom <= view.top || r.top >= view.bottom) return true;
+      const x = r.left + Math.min(r.width / 2, 8), y = r.top + r.height / 2;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      const top = document.elementFromPoint(x, y);
+      if (top && (top === n.parentElement || n.parentElement.contains(top) || top.contains(n.parentElement))) return true;
+    }
+  }
+  return false;
+};
 
 /* The frame of Agent Tower's chat page of conversation `id` on screen once its log holds `ready`. */
 async function towerFrame(page, id, ready, ms = OPEN_MS) {
@@ -344,12 +431,14 @@ async function openTower(t, id, ready) {
   return f;
 }
 
-/* In the page: marks the log (the tallest scroller, or the one Codex's own page names as its timeline) with
-   data-cx-compare-log and the element of the log on screen that holds `want` with data-cx-compare-hit; resolves to
-   { log, hit, height }. Only text inside a scroller counts, so a title in the page's header is not taken for the row. */
+/* In the page: marks the log (the one Codex's own page names as its timeline, Agent Tower's #log, else the tallest
+   scroller) with data-cx-compare-log and the element on screen that holds `want` with data-cx-compare-hit; resolves to
+   { log, hit, height, top }. Only text in the log or another scroller counts, so a title in the page's header is not
+   taken for the row. */
 const LOOK = (want) => {
   const scrolls = (e) => e.scrollHeight > e.clientHeight + 20 && /(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY);
-  const log = document.querySelector('[data-app-action-timeline-scroll]') || [...document.querySelectorAll('*')].filter(scrolls).sort((a, b) => b.clientHeight - a.clientHeight)[0];
+  const log = document.querySelector('[data-app-action-timeline-scroll]') || document.getElementById('log')
+    || [...document.querySelectorAll('*')].filter(scrolls).sort((a, b) => b.clientHeight - a.clientHeight)[0];
   for (const e of document.querySelectorAll('[data-cx-compare-log], [data-cx-compare-hit]')) { e.removeAttribute('data-cx-compare-log'); e.removeAttribute('data-cx-compare-hit'); }
   if (log) log.setAttribute('data-cx-compare-log', '');
   let hit = null;
@@ -358,7 +447,8 @@ const LOOK = (want) => {
     if (!n.nodeValue.includes(want)) continue;
     const el = n.parentElement;
     if (!el || !el.getClientRects().length) continue;
-    for (let e = el; e && e !== document.body; e = e.parentElement) if (e === log || scrolls(e)) { hit = el; break; }
+    if (log && log.contains(el)) { hit = el; break; }
+    for (let e = el; e && e !== document.body; e = e.parentElement) if (scrolls(e)) { hit = el; break; }
   }
   if (hit) hit.setAttribute('data-cx-compare-hit', '');
   return { log: !!log, hit: !!hit, height: log ? log.scrollHeight : 0, top: log ? log.scrollTop : 0, max: log ? log.scrollHeight - log.clientHeight : 0 };
@@ -417,6 +507,30 @@ async function dismissDialogs(page) {
   return n;
 }
 
+/* Whether the part `box` of decoded picture `img` below its tab bar is one colour: every fourth pixel of every fourth
+   row within 2 of the first in each channel. */
+function blank(img, box) {
+  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y + 40)), x1 = Math.min(img.width, Math.floor(box.x + box.width)), y1 = Math.min(img.height, Math.floor(box.y + box.height - 10));
+  if (x1 <= x0 || y1 <= y0) return false;
+  const at = (x, y) => (y * img.width + x) * 4;
+  const f = at(x0, y0);
+  for (let y = y0; y < y1; y += 4) {
+    for (let x = x0; x < x1; x += 4) {
+      const i = at(x, y);
+      for (let c = 0; c < 3; c++) if (Math.abs(img.data[i + c] - img.data[f + c]) > 2) return false;
+    }
+  }
+  return true;
+}
+
+/* The pixels of the part `box` of decoded picture `img`, as one Buffer. */
+function areaOf(img, box) {
+  const x0 = Math.max(0, Math.floor(box.x)), y0 = Math.max(0, Math.floor(box.y)), x1 = Math.min(img.width, Math.floor(box.x + box.width)), y1 = Math.min(img.height, Math.floor(box.y + box.height));
+  const rows = [];
+  for (let y = y0; y < y1; y++) rows.push(img.data.subarray((y * img.width + x0) * 4, (y * img.width + x1) * 4));
+  return Buffer.concat(rows);
+}
+
 /* A picture of the editor area to `file` (of the whole window when the part cannot be cut out), the whole window
    beside it as <file>-window.png, and the visible text of `frame` as <file>.txt. */
 async function picture(t, file, frame) {
@@ -426,7 +540,22 @@ async function picture(t, file, frame) {
   await page.mouse.move(2, 2).catch(() => {});
   await shotPlace.overlayScroll(page);
   const full = file.replace(/\.png$/, '-window.png');
-  await page.screenshot({ path: full });
+  /* VS Code can paint a webview's page some time after the page has it: the editor area is one colour, or still shows
+     what the tab showed before. The picture is taken again until two in a row show the editor area the same and not
+     one colour, for up to 20 s. */
+  const box = await page.$(EDITOR).then((h) => h && h.boundingBox()).catch(() => null);
+  let last = null, buf = null;
+  const steady = await until(async () => {
+    buf = await page.screenshot();
+    if (!box) return true;
+    const img = pixels.decode(buf);
+    const now = blank(img, box) ? null : areaOf(img, box);
+    const same = !!now && !!last && now.equals(last);
+    last = now;
+    return same;
+  }, 20000, 400);
+  fs.writeFileSync(full, buf || await page.screenshot());
+  if (!steady) console.log(`  note  cx-compare: ${path.basename(file)}: the editor area did not hold still, or stayed one colour`);
   const el = await page.$(EDITOR);
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
@@ -452,7 +581,8 @@ async function picture(t, file, frame) {
 async function boxOf(frame, side) {
   if (side === 'tower') return (await frame.$('#input')) ? '#input' : '';
   const ok = await frame.evaluate(() => {
-    const all = [...document.querySelectorAll('[contenteditable="true"], textarea')].filter((e) => e.getClientRects().length);
+    const all = [...document.querySelectorAll('[data-codex-composer-root] [contenteditable="true"], [contenteditable="true"], textarea')]
+      .filter((e) => e.getClientRects().length && !e.closest('[aria-disabled="true"]'));
     all.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom);
     for (const e of document.querySelectorAll('[data-cx-compare-box]')) e.removeAttribute('data-cx-compare-box');
     if (all[0]) all[0].setAttribute('data-cx-compare-box', '');
@@ -463,14 +593,20 @@ async function boxOf(frame, side) {
 
 /*
  * A case's `live` steps, done on one page in order, each as the user would:
- *   { send: text, keys }   types `text` in the message box and presses `keys` (by default ['Enter'])
- *   { press: key }         presses a key with the focus in the message box (Escape stops a turn)
+ *   { send: text, keys }   types `text` in the message box and presses `keys` (by default ['Enter']); `keys` may be
+ *                          { official, tower }, each page's keys for the same thing
+ *   { requests: n }        waits until the model stand-in has had n requests since the steps began
+ *   { press: key }         presses a key where the focus is (the message box after a send), the box not clicked first
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } names it on each page
+ *   { allowing: true }     from here on, while a wait goes on, a button whose words begin with Allow once is clicked
+ *                          as it shows: for a case about a command that runs, where Codex asks before it runs one (on
+ *                          Windows, until its sandbox is set up), on both pages
  *   { click: text }        clicks the button (or the element with the role of one) whose words begin with `text`, the
- *                          last such on the page; { click: { official, tower } } names its words on each page, and
- *                          a page it names none for is left alone; { clickAll: … } clicks every such button, first
+ *                          last such on the page; { label } the element of that aria-label, the pointer moved onto it
+ *                          first (an icon shown on its row's hover); { click: { official, tower } } names it on each
+ *                          page, and a page it names none for is left alone; { clickAll: … } clicks every such button, first
  *                          to last, once each (the folds of a page, say)
  *   { expandAll: { official, tower } }   opens every fold of the conversation on the pages it names (true), one at a
  *                          time, up to 80: an element not open (aria-expanded not true), a button or marked expandable,
@@ -482,26 +618,42 @@ async function boxOf(frame, side) {
  *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
  *                          `lacksSelector`, and each text of `whole` is the words of a box shown, all in its width,
  *                          named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
+ *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
  */
 async function live(t, frame, side, steps, dir, got) {
   const missing = [];
   const { model } = t.prepared;
+  let allowing = false;
+  const base = model.turns();
   for (const s of steps) {
+    if (s.allowing) allowing = true;
     /* The conversation the entries are for is the first that asks once they are queued, on this page. */
     if (s.respond) { model.state.first = ''; model.state.queue.push(...s.respond); }
     if (s.hold) model.hold();
     if (s.release) model.release();
-    if (s.send !== undefined || s.press) {
-      const box = await boxOf(frame, side);
-      if (!box) { missing.push(`${side}: no message box for ${JSON.stringify(s.send || s.press)}`); continue; }
+    if (s.send !== undefined) {
+      /* Codex's own page makes its message box editable a moment after the conversation shows. */
+      const box = await until(() => boxOf(frame, side), 20000, 300);
+      if (!box) { missing.push(`${side}: no message box for ${JSON.stringify(s.send)}`); continue; }
       await frame.click(box, { timeout: 10000 }).catch(() => {});
-      if (s.send !== undefined) await t.page.keyboard.type(String(s.send), { delay: 5 });
-      for (const k of s.press ? [s.press] : (s.keys || ['Enter'])) await t.page.keyboard.press(k);
+      await t.page.keyboard.type(String(s.send), { delay: 5 });
+      const keys = s.keys && !Array.isArray(s.keys) ? s.keys[side] : s.keys;
+      for (const k of keys || ['Enter']) await t.page.keyboard.press(k);
     }
+    /* A key pressed where the focus is, the message box after a message was sent: a click into the box first would
+       undo what the key before did (the first Esc that arms the stop). */
+    if (s.press) await t.page.keyboard.press(s.press);
     const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
-    if (waitFor && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), waitFor), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
+    if (waitFor && !(await until(() => frame.evaluate(([x, allow]) => {
+      if (document.body.innerText.includes(x)) return true;
+      if (allow) {
+        const b = [...document.querySelectorAll('button, [role="button"]')].find((e) => e.offsetParent !== null && String(e.innerText || '').trim().startsWith('Allow once'));
+        if (b) b.click();
+      }
+      return false;
+    }, [waitFor, allowing]), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
     const every = s.clickAll && (typeof s.clickAll === 'string' ? s.clickAll : s.clickAll[side]);
     if (every) {
       await frame.evaluate((w) => {
@@ -534,8 +686,17 @@ async function live(t, frame, side, steps, dir, got) {
       }
     }
     if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
-    if (s.click && (typeof s.click === 'string' || s.click[side])) {
-      const words = typeof s.click === 'string' ? s.click : s.click[side];
+    /* A click: on the button whose words, or label, begin with the words given, the last such on the page; with
+       { label }, on the element of that aria-label, an icon alone shown while the pointer is over its row, the pointer
+       moved onto it first. { official, tower } names it on each page, and a page it names none for is left alone. */
+    const click = s.click && (typeof s.click === 'string' || s.click.label ? s.click : s.click[side]);
+    if (click && typeof click === 'object') {
+      const target = frame.locator(`[aria-label=${JSON.stringify(click.label)}]`).last();
+      const hit = await target.hover({ timeout: 10000, force: true }).then(() => target.click({ timeout: 5000, force: true })).then(() => true, () => false);
+      if (!hit) missing.push(`${side}: nothing to click labelled ${JSON.stringify(click.label)}`);
+    }
+    if (click && typeof click === 'string') {
+      const words = click;
       const done = words && await until(() => frame.evaluate((w) => {
         const all = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="radio"], [role="option"]')]
           .filter((b) => b.offsetParent !== null && String(b.innerText || b.getAttribute('aria-label') || '').trim().startsWith(w));
@@ -546,6 +707,9 @@ async function live(t, frame, side, steps, dir, got) {
       }, words), 15000, 300);
       if (!done) missing.push(`${side}: no button ${JSON.stringify(words)} to click`);
     }
+    const gone = s.gone && (typeof s.gone === 'string' ? s.gone : s.gone[side]);
+    if (gone && !(await until(() => frame.evaluate((x) => !document.body.innerText.includes(x), gone), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
+    if (s.requests && !(await until(() => model.turns() - base >= s.requests, 90000, 300))) missing.push(`${side}: the model stand-in had ${model.turns() - base} of ${s.requests} requests`);
     if (s.expect && (!s.expect.side || s.expect.side === side)) {
       const shown = String(await frame.evaluate(() => document.body.innerText).catch(() => ''));
       const has = [].concat(s.expect.has || []);
@@ -563,7 +727,11 @@ async function live(t, frame, side, steps, dir, got) {
       const present = [...lacks.filter((x) => shown.includes(x)), ...lacksSel.filter((q, i) => foundLacks[i] !== false)];
       if (typeof t.check === 'function') t.check(!absent.length && !present.length, `${got.case} ${side}: ${s.expect.what}`, { absent, present });
     }
-    if (s.picture) { await settled(frame, 8000); got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame)); }
+    if (s.picture) {
+      await settled(frame, 8000);
+      got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame));
+      if (side === 'tower') await checksAt(t, frame, s.picture);
+    }
   }
   model.release();
   model.state.queue.length = 0;
@@ -571,14 +739,46 @@ async function live(t, frame, side, steps, dir, got) {
   return missing;
 }
 
+/*
+ * A case's checks of Agent Tower's page, each { what, at, has, hasNot, count, title }, made where the picture `at`
+ * (by default 'start', the first) is taken: `has` texts the log shows, `hasNot` texts it does not show (its visible
+ * text, innerText, so a folded or hidden row's words do not count), `count` { <selector>: n } elements on screen in
+ * the log, `title` texts the page's header does not show. Each is a check of the run, named after the case.
+ */
+const CHECK_PAGE = ({ has, hasNot, count, title }) => {
+  const log = document.getElementById('log');
+  const text = log ? log.innerText : '';
+  const shown = (e) => !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+  const counts = {};
+  for (const sel of Object.keys(count || {})) counts[sel] = log ? [...log.querySelectorAll(sel)].filter(shown).length : 0;
+  const head = (document.querySelector('.cx-head-title, .chat-title, header') || {}).innerText || '';
+  return { missing: (has || []).filter((x) => !text.includes(x)), present: (hasNot || []).filter((x) => text.includes(x)),
+    counts, wrong: Object.keys(count || {}).filter((sel) => counts[sel] !== count[sel]), inTitle: (title || []).filter((x) => head.includes(x)) };
+};
+async function checksAt(t, frame, at) {
+  for (const k of (t.current && t.current.checks) || []) {
+    if ((k.at || 'start') !== at) continue;
+    const r = await frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title }).catch((e) => ({ error: e.message }));
+    const ok = !r.error && !r.missing.length && !r.present.length && !r.wrong.length && !r.inTitle.length;
+    t.check(ok, `cx-compare ${t.current.key}: ${k.what}`, r);
+  }
+}
+
 /* Both pictures of case `c`, of each of its marks and of its live steps; returns what was written and what did not
-   come. */
+   come. Agent Tower's page is checked as the case says (checksAt). */
 async function pair(t, c, dir) {
+  t.current = c;
   const got = { case: c.key, note: c.note || '', official: {}, tower: {}, missing: [] };
   for (const [side, open, id] of [['official', openOfficial, c.officialId], ['tower', openTower, c.towerId]]) {
     const frame = await open(t, id, c.ready);
-    if (!frame) { got.missing.push(`${side}: the page did not show ${JSON.stringify(c.ready)} within ${OPEN_MS / 1000} s`); await picture(t, path.join(dir, `${side}.png`)); continue; }
+    if (!frame) {
+      got.missing.push(`${side}: the page did not show ${JSON.stringify(c.ready)} within ${OPEN_MS / 1000} s`);
+      await picture(t, path.join(dir, `${side}.png`));
+      if (side === 'tower' && (c.checks || []).length) t.check(false, `cx-compare ${c.key}: Agent Tower's page shows the conversation`, c.ready);
+      continue;
+    }
     got[side].start = path.relative(dir, await picture(t, path.join(dir, `${side}.png`), frame));
+    if (side === 'tower') await checksAt(t, frame, 'start');
     for (const m of c.marks || []) {
       if (!(await scrollToText(t, frame, m.text))) { got.missing.push(`${side}: ${m.name}: no ${JSON.stringify(m.text)} on the page`); continue; }
       got[side][m.name] = path.relative(dir, await picture(t, path.join(dir, `${side}-${m.name}.png`), frame));
@@ -590,6 +790,53 @@ async function pair(t, c, dir) {
 }
 
 /* t: { page, call, check, shot, out, prepared } */
+/*
+ * The Recent sessions of a new Codex conversation's empty page (chat/media/chat.js paintRecent), which lists the folder's
+ * latest conversations of every agent: a row of another agent names it in its label, and once the agents mix every row
+ * starts with the mark of its own agent, a Codex row's Codex's; with Codex's rows alone, none has a mark. Its picture is
+ * <out>/compare/recent-sessions.png.
+ */
+const READ_RECENT = () => {
+  const box = document.getElementById('recent');
+  if (document.body.dataset.agent !== 'Codex' || !box || box.hidden) return null;
+  const rows = [...box.querySelectorAll('.recent-row')].map((b) => {
+    const label = b.getAttribute('aria-label') || '';
+    const named = ['Claude Code', 'OpenCode'].find((a) => label.includes(`, ${a}`)) || 'Codex';
+    const mark = b.querySelector('[data-agent]');
+    return { label, agent: named, mark: mark ? mark.getAttribute('data-agent') : '' };
+  });
+  return rows.length ? rows : null;
+};
+async function recentMarks(t) {
+  await close(t);
+  await t.call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+  let frame = null;
+  const rows = await until(async () => {
+    await dismissDialogs(t.page);
+    for (const f of t.page.frames()) {
+      const r = await f.evaluate(READ_RECENT).catch(() => null);
+      if (r) { frame = f; return r; }
+    }
+    return null;
+  }, 30000, 500);
+  if (!t.check(!!rows, "a new Codex conversation's empty page lists the folder's recent sessions")) { await close(t); return; }
+  const mixed = rows.some((r) => r.agent !== 'Codex');
+  t.check(rows.every((r) => (mixed ? r.mark === r.agent : r.mark === '')),
+    "Recent sessions on a Codex page: once agents mix, each row starts with its own agent's mark, a Codex row with Codex's; Codex's rows alone have none", rows);
+  console.log(`  note  cx-compare: Recent sessions of a new Codex page: ${rows.map((r) => `${r.agent}/${r.mark || 'no mark'}`).join(', ')}`);
+  await picture(t, path.join(t.out, 'compare', 'recent-sessions.png'), frame);
+  /* Whatever the folder holds, the three agents mixed, as the host would send them: a row of each. */
+  const now = Date.now();
+  const mix = [{ id: 'r1', title: 'A Codex conversation', agent: 'Codex', at: now - 60000 }, { id: 'r2', title: 'A Claude Code conversation', agent: 'Claude Code', at: now - 120000 },
+    { id: 'r3', title: 'An OpenCode conversation', agent: 'OpenCode', at: now - 180000 }];
+  await frame.evaluate((items) => window.postMessage({ type: 'recent', items }, '*'), mix).catch(() => {});
+  const mixed3 = await until(async () => { const r = await frame.evaluate(READ_RECENT).catch(() => null); return r && r.length === 3 && r[0].label.startsWith('A Codex conversation') ? r : null; }, 10000, 200);
+  t.check(!!mixed3 && mixed3.map((r) => r.mark).join(',') === 'Codex,Claude Code,OpenCode',
+    'Recent sessions on a Codex page with a row of each agent: each row starts with its own agent\'s mark, the Codex row with Codex\'s', mixed3);
+  await picture(t, path.join(t.out, 'compare', 'recent-sessions-mixed.png'), frame);
+  await close(t);
+}
+
 async function run(t) {
   const { check, shot, out, prepared } = t;
   if (!prepared) {
@@ -611,8 +858,9 @@ async function run(t) {
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
   check(both === index.cases.length, `each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
     index.cases.filter((g) => g.missing.length).map((g) => ({ case: g.case, missing: g.missing })));
+  await recentMarks(t);
   await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR,
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
 }
 
-module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };
+module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };

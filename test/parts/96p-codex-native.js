@@ -102,6 +102,14 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       'a hook that only adds context gives no row and one that blocks does; a warning Codex sends about the conversation and an MCP server starting or failing to start are no row, as on Codex\'s page');
 
     got.length = 0;
+    m.handle('hook/completed', { threadId: 'th', turnId: 't1', run: run({ id: 'run-3', status: 'blocked', entries: [{ kind: 'context', text: 'do not inject' }, { kind: 'feedback', text: 'The prompt names a secret.' }] }) });
+    m.handle('hook/completed', { threadId: 'th', turnId: 't1', run: run({ id: 'run-4', status: 'blocked', entries: [] }) });
+    eq(others(got), [['promptBlocked', 'hook:run-3', 'failed', 'A UserPromptSubmit hook blocked this message: The prompt names a secret.'],
+      ['promptBlocked', 'hook:run-4', 'failed', 'A UserPromptSubmit hook blocked this message.']],
+      'a message a UserPromptSubmit hook blocked is the row a Claude Code conversation gives one, its reason the run\'s feedback, not the context it would have added');
+    eq((got[0] || {}).detail, { reason: 'The prompt names a secret.', sourcePath: '/h/hooks.json' }, 'with the reason and where the hook is set up');
+
+    got.length = 0;
     m.handle('item/autoApprovalReview/started', { threadId: 'th', turnId: 't1', reviewId: 'rv1', action: { type: 'command', command: 'curl example.com', cwd: '/w', source: 'shell' }, review: { status: 'inProgress' } });
     m.handle('item/autoApprovalReview/completed', { threadId: 'th', turnId: 't1', reviewId: 'rv1', action: { type: 'command', command: 'curl example.com', cwd: '/w', source: 'shell' },
       review: { status: 'denied', riskLevel: 'high', rationale: 'Sends data out' }, decisionSource: 'agent' });

@@ -4,41 +4,44 @@
 
 'use strict';
 /*
- * A follow-up queued while a turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page,
- * for test/vscode/chat/run.js (step cx-queue-reload-official). Both run Codex's own codex (the one the openai.chatgpt
- * extension ships, behind the guard of test/vscode/lib/codex-net-guard.js) against a model stand-in on this machine
- * that takes FIRST_MS to answer a conversation's first message and answers any other at once.
+ * Step cx-queue-reload-official of test/vscode/chat/run.js: what becomes of a follow-up queued while a turn runs when
+ * the window reloads, on Codex's own page and on Agent Tower's Codex page. Both run the codex program the
+ * openai.chatgpt extension ships, behind the guard of test/vscode/lib/codex-net-guard.js, against a model stand-in on
+ * this machine that takes FIRST_MS to answer a conversation's first message and answers any other at once.
  *
- *   Codex's own page   a VS Code of its own with only that extension: a new chat, its first message, a follow-up typed
+ *   Codex's own page   a separate VS Code with only that extension: a new chat, its first message, a follow-up typed
  *                      while that turn runs (Codex queues it, its default in VS Code), the window reloaded, the chat
- *                      open again, and WAIT_MS later what the model was sent and what the page shows
- *   Agent Tower        the same in this window, agentTower.chat.runInBackground off as this run's settings have it, on a
- *                      channel that runs that codex; then, where the follow-up was not sent, its row's Steer
+ *                      open again, and WAIT_MS after the reload began, what the model was sent and what the page shows
+ *   Agent Tower        the same in this window, with agentTower.chat.runInBackground off (the window runs its own
+ *                      app-server), on a channel that runs that codex; then, where the follow-up was not sent, Steer
+ *                      pressed on its queued row
  *
- * The check holds Agent Tower to what Codex's own page does: the follow-up sent after the reload, or left waiting for
- * the user, the same number of times. What each page said and was sent goes to <out>/cx-queue-reload-official/, with
- * a picture of each page after the reload.
+ * The check holds Agent Tower to what Codex's own page does after the reload: send the follow-up as many times, or
+ * leave it waiting for the user. What each page showed and what the model was sent go to
+ * <out>/cx-queue-reload-official/, with a picture of each page after the reload.
  */
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const OFFICIAL = 'openai.chatgpt@26.1215.22330';
+/* openai.chatgpt at the version the comparisons pin, or the one AGENT_TOWER_CHAT_CODEX_OFFICIAL names (an id@version,
+   or a .vsix, for a machine with no way to the marketplace): lib/cx-compare.js official(). */
+const { official } = require('./cx-compare');
 const FIRST = 'Queue check: the first message, answered slowly';
 const FOLLOW = 'Queue check: a follow-up queued while the turn runs';
 const FIRST_MS = 20000;
 const WAIT_MS = 30000;
-/* How often Codex's own page sent the follow-up after the reload on Linux and Windows, for a machine where it cannot be
-   looked at. */
+/* How often Codex's own page sent the follow-up after the reload on Linux and Windows, for a machine where that page
+   cannot be read. */
 const OFFICIAL_SENDS = 1;
 const CHANNEL = 'Codex queue check';
-/* Codex's composer, by the words of the row under its box. */
+/* Words of the row under Codex's message box: a frame whose text has one of them shows Codex's composer. */
 const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
 
-/* The model stand-in: POST .../responses streams a reply; one whose last user message is FIRST after FIRST_MS. Each
-   request is noted with that message, its ends trimmed (Codex's own page ends it with a line break), the part of the
-   step it came in (`part()`) and its prompt_cache_key, the conversation's id. A request for a title has its own words
-   as its last user message, so it is not taken for the message it names. */
+/* The model stand-in: POST .../responses streams a reply, after FIRST_MS when the request's last user message is
+   FIRST. Each request is noted with that message, its ends trimmed (Codex's own page adds a line break at the end),
+   the part of the step it came in (`part()`) and its prompt_cache_key, the conversation's id. A request for a title
+   has its own words as its last user message, so it is not taken for the message it makes a title for. */
 function startModel(part) {
   const seen = [];
   const lastUser = (body) => {
@@ -95,7 +98,6 @@ const configOf = (url) => [
   '[model_providers.local]', 'name = "Local"', `base_url = "${url}"`, 'wire_api = "responses"', 'requires_openai_auth = false', '',
   '[analytics]', 'enabled = false', '', '[otel]', 'metrics_exporter = "none"', '', '[features]', 'plugins = false', ''].join('\n');
 
-/* The text of a frame, what its composer holds, the text outside the composer, and its buttons. */
 function readFrame() {
   const box = document.querySelector('[contenteditable="true"], textarea');
   const inBox = box ? (box.tagName === 'TEXTAREA' ? box.value : box.innerText) : '';
@@ -104,8 +106,8 @@ function readFrame() {
     buttons: [...document.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.innerText || '').trim()).filter(Boolean).slice(0, 200) };
 }
 
-/* What an Agent Tower Codex page shows: its conversation, its messages sent, its queued rows with their buttons, and
-   whether it says the queue waits. */
+/* What an Agent Tower Codex page shows: its conversation, the messages it has sent, the queued rows with their
+   buttons, and whether it says the queue waits. */
 function readTower() {
   const words = (e) => (e.innerText || '').replace(/\s+/g, ' ').trim();
   const queued = [...document.querySelectorAll('#log .msg.user.queued-msg')].map((r) => ({ text: words(r.querySelector('.bubble') || r),
@@ -146,9 +148,9 @@ async function run(t) {
   let v = null;
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   try {
-    // Codex's own page; where it cannot be looked at, Agent Tower's still is.
+    // Codex's own page. If it cannot be read on this machine, the Agent Tower part below still runs.
     official: try {
-      v = await instance('cx-queue-reload-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || OFFICIAL], tower: false, extra: { CODEX_HOME: offHome } });
+      v = await instance('cx-queue-reload-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || official()], tower: false, extra: { CODEX_HOME: offHome } });
       const frames = async () => {
         const got = [];
         for (const f of v.page.frames()) {
@@ -179,19 +181,19 @@ async function run(t) {
       const firstAsked = typedFirst && await until(() => model.seen.find((x) => x.part === 'official' && x.user === FIRST) || null, 40000);
       await sleep(1500);
       const typedFollow = firstAsked && await typeInto(FOLLOW);
-      /* Taken once the composer no longer holds it. */
+      /* The composer's frame, once its box no longer holds the follow-up. */
       const shownQueued = typedFollow && await until(async () => { const x = (await frames()).find((y) => COMPOSER.test(y.r.text)); return x && !x.r.box.includes(FOLLOW) ? x : null; }, 15000);
       await sleep(1500);
       const before = await keep('01-official-queued');
       await v.page.screenshot({ path: path.join(dir, '01-official-queued.png') }).catch(() => {});
       result.official.queued = { asked: !!firstAsked, shown: !!shownQueued, sentBeforeReload: sent('official', FOLLOW), key: firstAsked ? firstAsked.key : '', tabs: await tabs() };
       if (!check(!!firstAsked && !!shownQueued && result.official.queued.sentBeforeReload === 0,
-        'cx-queue-reload-official: on Codex\'s own page a follow-up typed while the first turn runs waits, not yet sent', { ...result.official.queued, frames: before.map((r) => r.text.slice(0, 400)) })) break official;
+        'cx-queue-reload-official: on Codex\'s own page a follow-up typed while the first turn runs waits in the queue', { ...result.official.queued, frames: before.map((r) => r.text.slice(0, 400)) })) break official;
       await sleep(1500);
       const reloadedAt = Date.now();
       await v.reload();
-      /* The tab comes back on the new chat's route, its composer holding the first message's words; the chat is opened by
-         its id, the prompt_cache_key of its requests. */
+      /* The tab comes back on the new chat's route with the first message's words in its composer; the chat is opened
+         by its id, the prompt_cache_key of its requests. */
       await withText(COMPOSER, 40000);
       result.official.tabsAfter = await tabs();
       result.official.tabFirst = await keep('02a-official-tab-after-reload');
@@ -213,7 +215,7 @@ async function run(t) {
       note(`cx-queue-reload-official: Codex's own page sent the follow-up ${result.official.after.sentAfterReload} time(s) in the ${WAIT_MS / 1000} s after the reload`);
       check(!!back, 'cx-queue-reload-official: Codex\'s own page shows the chat again after the reload', result.official.after);
     } catch (e) {
-      check(false, 'cx-queue-reload-official: the look at Codex\'s own page ran to its end', (e && e.stack) || String(e));
+      check(false, 'cx-queue-reload-official: the steps on Codex\'s own page run without an error', (e && e.stack) || String(e));
     } finally {
       if (v) await v.close().catch(() => {});
       save();
@@ -249,7 +251,7 @@ async function run(t) {
     const queuedRow = firstAsked && await until(async () => { const r = await f.evaluate(readTower).catch(() => null); return r && r.queued.some((q) => q.text.includes(FOLLOW)) ? r : null; }, 20000);
     result.tower.queued = { asked: !!firstAsked, shown: !!queuedRow, sentBeforeReload: sent('tower', FOLLOW), conversation: queuedRow ? queuedRow.conversation : '' };
     if (!check(!!firstAsked && !!queuedRow && result.tower.queued.sentBeforeReload === 0,
-      'cx-queue-reload-official: on Agent Tower\'s Codex page a follow-up sent while the first turn runs is queued, not yet sent', { ...result.tower.queued, page: queuedRow })) { save(); return; }
+      'cx-queue-reload-official: on Agent Tower\'s Codex page a follow-up sent while the first turn runs waits in the queue', { ...result.tower.queued, page: queuedRow })) { save(); return; }
     await sleep(1500);
     const reloadedAt = Date.now();
     await win.reload();
@@ -266,13 +268,11 @@ async function run(t) {
     const off = result.official.after ? result.official.after.sentAfterReload : null;
     if (off !== null) {
       check(result.tower.after.sentAfterReload === off,
-        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page does with the follow-up queued before it what Codex\'s own page does: sends it as often, or leaves it waiting',
+        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it as many times as Codex\'s own page does',
         { official: off, tower: result.tower.after.sentAfterReload });
     } else {
-      /* Where Codex's own page could not be looked at (a machine that cannot reach what its page loads), what it did on
-         the others: sent once. */
       check(result.tower.after.sentAfterReload === OFFICIAL_SENDS,
-        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it once, as Codex\'s own page does where it could be looked at',
+        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it once, as Codex\'s own page does where it could be read',
         { tower: result.tower.after.sentAfterReload });
     }
     if (result.tower.after.sentAfterReload === 0) {

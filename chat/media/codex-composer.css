@@ -2,8 +2,8 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A Codex page's `$` list, "+" menu, what the Status dialog adds to a Claude Code page's dialog, and Share feedback
-   dialog (codex-composer.js), in chat.css's colours and sizes. */
+/* A Codex page's `$` list, "+" menu, /status card and Share feedback dialog (codex-composer.js), in chat.css's
+   colours and sizes. */
 
 /* A skill's row: its name, its one line, and where it comes from at the right, as Codex's `$` list has them. */
 .menu-item.skill .menu-name {
@@ -27,7 +27,72 @@
   opacity: 0.85;
 }
 
-/* A button of words alone: Try again in the `$` list, +N in the Status dialog. */
+/* The /status card, over the message box as Codex draws it: Status with Close at its right, then its rows in the
+   editor's font, each label in the quiet colour and its value at the right of the widest label. */
+.cx-status {
+  margin-bottom: 8px;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--at-float-border, var(--rule));
+  border-radius: 8px;
+  background: var(--at-raised, var(--vscode-editorWidget-background, var(--vscode-input-background)));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-status-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.cx-status-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.cx-status-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  font-family: var(--mono);
+  font-size: 0.92em;
+  line-height: 1.6;
+}
+.cx-status-label {
+  color: var(--muted);
+}
+.cx-status-value {
+  overflow-wrap: anywhere;
+}
+.cx-status-value.warn {
+  color: var(--vscode-editorWarning-foreground, var(--vscode-foreground));
+}
+.cx-status-section {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cx-status-error {
+  color: var(--vscode-errorForeground);
+}
+/* In a narrow card each label goes over its value, as Codex's card lays its rows out one under the other. */
+@container (max-width: 300px) {
+  .cx-status-rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .cx-status-value + .cx-status-label {
+    margin-top: 4px;
+  }
+}
+.cx-status {
+  container-type: inline-size;
+}
+/* A button of words alone: Try again in the `$` list, Close and +N on the /status card. */
 .cx-text-btn {
   padding: 2px 4px;
   border: none;
@@ -41,8 +106,7 @@
   color: var(--vscode-foreground);
   background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
 }
-/* The Status dialog's values (its frame, sections and rows are a Claude Code page's, claude-extras.css): a share left
-   with Codex's bar before its words and when it resets after them. */
+/* A value on the /status card: a share left with Codex's bar before its words and when it resets after them. */
 .cx-status-value {
   display: flex;
   align-items: center;
@@ -1158,9 +1222,9 @@ body.vscode-high-contrast-light .cx-fa-confirm {
    a check once it is set up, an error mark when it failed), the title over its words, and the button, the spinner or
    × at the right. In a row while the banner is 434 pixels wide or more; in a narrower one the button goes under the
    words, across the banner's width. */
-/* The line over the message box while a message the window sent waits for the trust dialog (codex-composer.js
-   showTrustWait): as the page's line that waits for your answer (chat.css #status.waiting), the red dot, then the words
-   in the muted colour. */
+/* The line over the message box while a message waits for the work plan plugin to be set up in Codex
+   (codex-composer.js showTrustWait): the spinner of the page's line while something runs (chat.css #status), then the
+   words in the muted colour. */
 .cx-trust-wait {
   display: flex;
   align-items: center;
@@ -1172,15 +1236,96 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   flex: none;
   font-family: codicon;
   font-size: 14px;
-  content: '\ea71';
-  color: var(--vscode-charts-red, var(--vscode-errorForeground));
-}
-/* While the message waits for the work plan plugin to be set up in Codex, before any dialog asks: the spinner of the
-   page's line while something runs (chat.css #status). */
-.cx-trust-wait.checking::before {
   content: '\eb19';
   animation: spin 1.4s linear infinite;
   color: var(--vscode-progressBar-background);
+}
+
+/* The ask to trust the work plan hooks over the message box (codex-composer.js showTrustAsk), drawn as the banner of
+   Codex's Windows sandbox setup below: Codex's shield, the question over its words with Show the hooks at their end as
+   a link, and Not now and Trust them at the right. In a banner narrower than 434 pixels, as in the sidebar, the two
+   buttons go under the words, sharing the banner's width. While a trust is written, the buttons wait. */
+.cx-trust-ask-wrap {
+  container: cx-trust-ask / inline-size;
+  margin-bottom: 8px;
+}
+.cx-trust-ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-trust-ask-visual {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow));
+}
+.cx-trust-ask-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.cx-trust-ask-title {
+  font-weight: 600;
+}
+.cx-trust-ask-desc {
+  color: var(--muted);
+}
+.cx-trust-ask-show {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cx-trust-ask-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cx-trust-ask-acts button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cx-trust-ask-acts button.primary {
+  border: none;
+}
+.cx-trust-ask button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@container cx-trust-ask (max-width: 433.98px) {
+  .cx-trust-ask {
+    flex-wrap: wrap;
+  }
+  .cx-trust-ask-words {
+    flex-basis: calc(100% - 32px);
+  }
+  .cx-trust-ask-acts {
+    width: 100%;
+  }
+  .cx-trust-ask-acts button {
+    flex: 1 1 0;
+    height: 32px;
+  }
 }
 .cx-winsandbox-wrap {
   container: cx-winsandbox / inline-size;
@@ -1833,4 +1978,27 @@ body[data-agent="Codex"] #tools .model-pill #model {
   padding: 0 6px;
   line-height: 26px;
   border-radius: 6px;
+}
+/* The model button's keyboard focus ring, 2px as Codex's own, inside the button: the pill around it hides what is
+   drawn outside it (chat.css #tools .model-pill), which left the ring every button has 1px outside it unseen. */
+body[data-agent="Codex"] #tools .model-pill #model:focus-visible {
+  outline: 2px solid var(--at-theme-accent, var(--vscode-focusBorder));
+  outline-offset: -2px;
+}
+
+/* The slash menu as wide as the message box, as Codex's own command list is: the 44em that every agent's page keeps it
+   to (chat.css #menu[data-kind="slash"]) left it short of the box's right edge on a wide page. */
+body[data-agent="Codex"] #menu[data-kind="slash"] {
+  max-width: 100%;
+}
+/* While a new conversation's page holds its first message back (codex-composer.js setHold), the send button is Codex's
+   spinner in place of its arrow, and takes no click as a send of its own: what is sent then waits in the box. */
+body[data-agent="Codex"] #send[data-cx-reading] {
+  cursor: default;
+}
+body[data-agent="Codex"] #send[data-cx-reading] > :not(.cx-send-reading) {
+  display: none;
+}
+body[data-agent="Codex"] #send > .cx-send-reading {
+  font-size: 14px;
 }

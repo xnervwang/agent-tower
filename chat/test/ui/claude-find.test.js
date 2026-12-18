@@ -562,7 +562,7 @@ function turnsOn(agent) {
   assert.ok(m, 'the line in chat.js');
   const made = [];
   const win = { ClaudeFind: { create: (o) => { made.push(o); return null; } } };
-  new Function('AGENT', 'window', 'log', 'nodes', 'input', m[0])(agent, win, { id: 'log' }, new Map([['r-1', { item: { id: 'r-1', kind: 'tool' } }]]), { focus() {} });
+  new Function('AGENT', 'window', 'log', 'nodes', 'input', 'boxBack', m[0])(agent, win, { id: 'log' }, new Map([['r-1', { item: { id: 'r-1', kind: 'tool' } }]]), { focus() {} }, () => {});
   return made;
 }
 
@@ -573,6 +573,9 @@ test('every agent\'s page turns the bar on; the page loads it before chat.js, wi
     assert.deepEqual([made[0].log, made[0].item('r-1'), made[0].item('gone')], [{ id: 'log' }, { id: 'r-1', kind: 'tool' }, null], `${agent}: over the log, with the items of its rows`);
   }
   assert.equal((PAGE.match(/ClaudeFind\.create\(/g) || []).length, 1);
+  /* The keyboard goes back to the message box as the bar closes, or to what is in its place while it is hidden. */
+  assert.match(PAGE, /window\.ClaudeFind\.create\(\{[^\n]*back: boxBack,/);
+  assert.match(PAGE, /\n {2}function boxBack\(\) \{\n {4}if \(CX && typeof CX\.focusInPlace === 'function' && CX\.focusInPlace\(\)\) return;\n {4}input\.focus\(\);\n {2}\}/);
   assert.ok(pageAt('claude-find.js') > 0 && pageAt('claude-find.js') < pageAt('chat.js'));
   assert.ok(pageAt('claude-find.css') > 0 && pageAt('claude-find.css') < pageAt('chat.js'));
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i, 'only theme colours');

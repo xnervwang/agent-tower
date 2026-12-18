@@ -26,7 +26,6 @@ const keys = require('./keys');
 const leads = require('./leads');
 const table = require('./table');
 const titleMarks = require('../title-marks');
-const envelope = require('../envelope');
 const processLines = require('../process-lines');
 const path = require('path');
 const fs = require('fs');
@@ -56,14 +55,20 @@ function agoOf(ms, at) {
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
-   (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
-   conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
-   box and its session id on its row. The row of one that has had no message yet (the session table's `empty`,
-   src/supervisors/window.js) is named New conversation instead: its id is all it would show. Codex's untitled one is
-   '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
+   (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel's heading
+   names a conversation with this title as one with no title, "this new conversation". On its row and in the Supervisor
+   box it is named as the session list names it: by the title the supervisors' table keeps for it if any, else by the
+   placeholder, and one with no title at all that has had no message yet (the session table's `empty`,
+   src/supervisors/window.js) New conversation too; only one with no title at all and some message is named by its id.
+   Codex's untitled one is '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
 const PLACEHOLDER = 'New conversation';
 const PLACEHOLDERS = new Set([PLACEHOLDER, '(untitled)']);
 const titled = (t) => { const s = plain(t); return PLACEHOLDERS.has(s) ? '' : s; };
+/* What a listed conversation `c` is called on its row and in the Supervisor box, as the session list calls it: its
+   title, else one the supervisors' table keeps for it, else its placeholder title, else, for one with no message yet,
+   New conversation; '' when none of these, and each place then falls back to an id of its own. */
+const listedName = (svc, c) => titled(c.title) || titled(svc.titleOf(c.key))
+  || (PLACEHOLDERS.has(plain(c.title)) ? plain(c.title) : '') || (c.empty === true ? PLACEHOLDER : '');
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
 const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
 /* What a managed conversation is doing. */
@@ -97,6 +102,12 @@ const NEW_WHY = 'Ticks every conversation that starts from now on, except superv
 const EYE = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="true"><path fill="none" stroke="currentColor" '
   + 'stroke-width="1.3" d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"/>'
   + '<circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>';
+/* A supervisor's crown and the envelope of a reply not read yet, drawn as the session list draws them
+   (src/page/session-list-page.js) rather than as the emoji, which a machine without a colour emoji font shows as a box.
+   The crown is the session list's yellow in every theme; the envelope takes the colour of the row's text. */
+const CROWN = '<span class="crown" role="img" aria-label="supervisor"><svg viewBox="0 0 16 16" aria-hidden="true">'
+  + '<path d="M3 12.5h10"/><path d="M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z"/></svg></span>';
+const ENVELOPE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v8h-11z"/><path d="M2.5 4.5L8 9l5.5-4.5"/></svg>';
 const eyesText = (n) => `Also managed by ${n} other supervisor${n === 1 ? '' : 's'}`;
 
 /* A window's name without the " [SSH: host]" VS Code adds for a remote one, else its first folder's name. */
@@ -118,7 +129,7 @@ function subjectsOf(svc, list, t, isOpen) {
   for (const c of list) {
     if (seen.has(c.key) || !(t[c.key] || (c.supervises === true && isOpen(c)))) continue;
     seen.add(c.key);
-    out.push({ key: c.key, name: titled(c.title) || titled(svc.titleOf(c.key)) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
+    out.push({ key: c.key, name: listedName(svc, c) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
   }
   for (const k of Object.keys(t)) if (!seen.has(k) && keys.parse(k)) out.push({ key: k, name: titled(svc.titleOf(k)) || k, agent: agentOf(k, null), at: 0 });
   return out.filter((o) => t[o.key] || !table.stewardsOf(t, o.key).length)
@@ -146,8 +157,7 @@ function subjectsOf(svc, list, t, isOpen) {
  * (opts.canStop(sourceId), or true for every row).
  */
 function model(svc, front, opts = {}) {
-  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [],
-    envelope: opts.envelope || envelope.COLOUR };
+  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [] };
   if (!svc) return out;
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
@@ -207,9 +217,8 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    /* Its title, else one the supervisors' table keeps for it (as the Supervisor box and the eyes name it), else, for one
-       with no message yet, New conversation, and only then its session id. */
-    rows.push({ key: c.key, title: titled(c.title) || titled(svc.titleOf(c.key)) || (c.empty === true ? PLACEHOLDER : c.sessionId), label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    /* Named as in the Supervisor box (listedName), and only then by its session id. */
+    rows.push({ key: c.key, title: listedName(svc, c) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
@@ -272,7 +281,7 @@ function body(m) {
   const row = (r) => {
     const why = r.supervisor ? SUPERVISOR_WHY : lockWhy;
     const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
-    const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
+    const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${ENVELOPE}</span>` : '';
     const twice = r.processes ? `<span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
     const stopOld = r.processes && r.old && r.stoppable ? `<button class="stop-old" data-stop-old="${esc(r.key)}" title="${esc(`Stops pid ${r.old.pid}${r.old.startedAt ? `, started ${stampOf(r.old.startedAt)}` : ''}, in ${r.old.where || r.old.label || 'another program'}`)}">Stop the old process</button>` : '';
     const when = `<span class="when">${esc(r.ago)}</span>`;
@@ -281,7 +290,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.supervisor ? titleMarks.withMarks(r.title, { steward: true }) : r.title)}</a>`
+      + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(titleMarks.withoutMarks(r.title))}${r.supervisor ? CROWN : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -297,7 +306,7 @@ function body(m) {
     lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
   const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
-  const crown = m.count || m.all || m.newer ? `<span class="crown"> ${titleMarks.CROWN}</span>` : '';
+  const crown = m.count || m.all || m.newer ? CROWN : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${crown}</b>`
     + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
@@ -331,14 +340,22 @@ const CHECK = 'M13.6572 3.13573C13.8583 2.9465 14.175 2.95614 14.3643 3.15722C14
 const DASH = 'M5 8.5C5 8.22386 5.22386 8 5.5 8H10.5C10.7761 8 11 8.22386 11 8.5C11 8.77614 10.7761 9 10.5 9H5.5C5.22386 9 5 8.77614 5 8.5Z';
 /* The heading's words take their whole width on their line, at most the panel's. The two switches and the two buttons
    after them go together, beside the words where the line has room for all four and on the next line where it has not,
-   where they wrap among themselves; so the title is cut only where the panel is narrower than its words. */
+   where they wrap among themselves; so the title is cut only where the panel is narrower than its words.
+   What a row says after its title (a ticked one's state or plan, "a supervisor") keeps its width while the title has
+   room to wrap: the title gives way first, down to its 4em, and only then is the state cut, with an ellipsis. Where the
+   panel is 420px or narrower, that and the row's questions and Lead it from here go on a line of their own under the
+   row, from under its role, where they have the panel's width less that: beside the title they would be squeezed to a
+   letter or two, or to nothing. The title then takes what its line leaves, wrapping, so that the row's time stays at the
+   end of its first line. */
 const STYLE = `body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:4px 8px;container-type:inline-size}
 p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
-.who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child,.who .crown{white-space:pre}
-.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto}
+.who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child{white-space:pre}
+.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto;align-self:center}
+.crown{display:inline-flex;margin-left:6px;vertical-align:-.15em}.crown svg{width:15px;height:15px;margin:0 0 0 -2px;fill:none;stroke:var(--vscode-charts-yellow,#cca700);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.crown svg path:last-child{fill:var(--vscode-charts-yellow,#cca700)}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:0 1 auto;min-width:0;max-width:100%}.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
@@ -362,15 +379,15 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .eyes:hover .pop,.eyes:focus-within .pop{display:flex}.eyes .pop .tag{margin-left:6px;font-size:.85em;font-weight:600}.eyes .pop .popsub{margin-top:4px;opacity:.75;font-size:.85em}
 .row{display:flex;align-items:center;gap:6px;padding:2px 0;white-space:nowrap}.row:not(.managed)>:not(input):not(.box){opacity:.7}
 .name{color:var(--vscode-textLink-foreground);text-decoration:none;flex:0 1 auto;min-width:4em;white-space:normal;overflow-wrap:anywhere}
-.by{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
-.doing{overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
+.by{flex:0 .01 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.8}
+.doing{overflow:hidden;text-overflow:ellipsis;flex:0 .01 auto;min-width:0;opacity:.85}.questions{color:var(--vscode-editorWarning-foreground,#cca700)}
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
 .dot.background{border:2px solid var(--vscode-charts-green,#3c3)}.dot.waiting{background:var(--vscode-charts-red,#c33)}
-.env{flex:0 0 auto;line-height:1}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
+.env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
-@container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
-.row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(18px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
+@container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
+.row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px)}.row .questions,.row .take{order:2}}`;
 
 /* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
    explanations the panel puts on data-why. */
@@ -492,7 +509,7 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
     }
     return out;
   };
-  const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
+  const m = () => model(service(), front(), { windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
     canStop: (sourceId) => processStop.available(sourceId), subject, unreadOf });
   const paint = () => {
     if (!view || !view.visible) return;
@@ -590,12 +607,11 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
   };
   let reg = null;
   try { reg = vscode.window.registerWebviewViewProvider(VIEW, provider, { webviewOptions: { retainContextWhenHidden: false } }); } catch (e) { say(`supervisor panel: ${(e && e.message) || e}`); }
-  let tabs = null, theme = null;
+  let tabs = null;
   try { tabs = vscode.window.tabGroups.onDidChangeTabs(() => paint()); } catch (_) { tabs = null; }
-  try { theme = envelope.onEnvelopeChange(vscode, () => paint()); } catch (_) { theme = null; }
   return {
     paint, model: m, act,
-    dispose() { if (reg) reg.dispose(); if (tabs) tabs.dispose(); if (theme) theme.dispose(); view = null; },
+    dispose() { if (reg) reg.dispose(); if (tabs) tabs.dispose(); view = null; },
   };
 }
 

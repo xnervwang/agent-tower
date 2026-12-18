@@ -7,9 +7,10 @@
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
  * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
- * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), the card of a
- * connector or plugin Codex suggests, and the line that says a message the window sent waits for your answer to the
- * trust dialog of the work plan hooks; and around
+ * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), a new
+ * conversation's first message held back while Codex reads the settings of its folder, the card of a
+ * connector or plugin Codex suggests, the line that says a message waits for the work plan plugin to be set up, and
+ * the card that asks to trust the work plan hooks; and around
  * approvals, the suggestion of Approve
  * for me with its two buttons, the row of a reply Codex holds back for a safety check, the banner over the message box
  * of a turn Codex stopped for a cybersecurity or biology request or as a precaution, and of Codex's report that the
@@ -714,10 +715,14 @@
   /*
    * deps: { api (the webview's), input, dock, form, el(tag, cls, text), icon(name), matchName(lead, name, query),
    * showNote(text), images() (whether the conversation takes images), attachImages(), refresh(kind) (draws the open
-   * menu of that kind again) }.
+   * menu of that kind again), RailOver (rail-over.js; the page's own by default) }.
    */
   function create(deps) {
     const { api, el, icon } = deps;
+    /* The rail kept off the suggestion of Approve for me, which waits in the message box's place as a request there
+       does (rail-over.js counts it as one). */
+    const RO = deps.RailOver || (typeof self !== 'undefined' ? self.RailOver : null);
+    const railOver = RO && typeof RO.create === 'function' ? RO.create() : null;
     /* The Undo on the card of a turn's edits (codex-undo.js). */
     const undo = typeof self !== 'undefined' && self.CodexUndo ? self.CodexUndo.create(deps) : null;
     /* The prompt to reconnect an MCP server whose sign-in expired (codex-mcp-reauth.js). */
@@ -1034,21 +1039,18 @@
       upsellBox = box;
     }
 
-    /* ---- the line of a message that waits for the trust dialog ---- */
+    /* ---- the line of a message that waits for the work plan plugin ---- */
 
-    /* While a message to this conversation, the page's own or one the window sends, waits for the dialog that asks to
-       trust the work plan hooks, the host names the dialog's question ('codexTrustWait', src/host/codex-turn-gate.js),
-       and '' once the dialog is answered. Said over the message box as the page's line says it waits for your answer
-       (chat.css #status.waiting), its dot, then the words naming the question (codex-composer.css .cx-trust-wait).
-       Before the dialog, while the message waits for the window to set the work plan plugin up in Codex (`checking`),
-       the line says that instead, with the spinner of the page's line while something runs (chat.css #status). Once
-       the line goes the hooks are read again ('codexHooksRead', src/host/codex-hooks.js): the plugin may have been
-       installed meanwhile, and its hooks left untrusted, which Review hooks by the box then says. */
+    /* While a message to this conversation, the page's own or one the window sends, waits for the window to set the
+       work plan plugin up in Codex ('codexTrustWait' { checking }, src/host/codex-turn-gate.js), the line over the
+       message box says so with the spinner of the page's line while something runs (chat.css #status,
+       codex-composer.css .cx-trust-wait). Once the line goes the hooks are read again ('codexHooksRead',
+       src/host/codex-hooks.js): the plugin may have been installed meanwhile, and its hooks left untrusted, which
+       Review hooks by the box then says. */
     const CHECKING_WORDS = 'Waiting for the work plan plugin to be set up in Codex';
     let trustWaitLine = null;
-    function showTrustWait(q, checking = false) {
-      const words = typeof q === 'string' ? q.trim().slice(0, 300) : '';
-      if (!words && checking !== true) {
+    function showTrustWait(checking) {
+      if (checking !== true) {
         if (!trustWaitLine) return;
         trustWaitLine.remove();
         trustWaitLine = null;
@@ -1056,13 +1058,67 @@
         return;
       }
       if (!trustWaitLine) {
-        trustWaitLine = el('div', 'cx-trust-wait');
+        trustWaitLine = el('div', 'cx-trust-wait checking');
         trustWaitLine.setAttribute('role', 'status');
         trustWaitLine.setAttribute('aria-live', 'polite');
       }
-      trustWaitLine.classList.toggle('checking', !words);
-      trustWaitLine.textContent = words ? `Waiting for your answer to \u201c${words}\u201d` : CHECKING_WORDS;
+      trustWaitLine.textContent = CHECKING_WORDS;
       deps.dock.insertBefore(trustWaitLine, overBox());
+    }
+
+    /* ---- the ask to trust the work plan hooks ---- */
+
+    /* Once a turn is about to run the work plan hooks and they wait for trust, the host asks on every Codex page of the
+       window ('codexTrustAsk' { ask }, src/host/codex-trust-ask.js), and null once it need not: a card over the message
+       box, drawn as the banner of Codex's Windows sandbox setup is, with Codex's shield, the question over its words
+       and Show the hooks, then Not now and Trust them, which go back as 'codexTrustAnswer' { pick }. While a trust is
+       written (`busy`) its buttons wait. Nothing takes the focus from the message box: the message has gone already,
+       and the ask may come up while the user types the next one. Once the card goes the hooks are read again for
+       Review hooks by the box. */
+    const TRUST_ASK_WORDS = Object.freeze({ show: 'Show the hooks', later: 'Not now', trust: 'Trust them' });
+    let trustAskBox = null;
+    function showTrustAsk(a) {
+      const title = a && typeof a.title === 'string' ? a.title.trim().slice(0, 300) : '';
+      if (!title) {
+        if (!trustAskBox) return;
+        trustAskBox.remove();
+        trustAskBox = null;
+        api.postMessage({ type: 'codexHooksRead' });
+        return;
+      }
+      const busy = a.busy === true;
+      const answer = (pick) => () => { if (!busy) api.postMessage({ type: 'codexTrustAnswer', pick }); };
+      const wrap = el('div', 'cx-trust-ask-wrap');
+      const box = el('div', `cx-trust-ask${busy ? ' busy' : ''}`);
+      box.setAttribute('role', 'status');
+      box.setAttribute('aria-live', 'polite');
+      const visual = el('div', 'cx-trust-ask-visual');
+      visual.append(icon('shield'));
+      const words = el('div', 'cx-trust-ask-words');
+      words.append(el('div', 'cx-trust-ask-title', title));
+      const detail = typeof a.detail === 'string' ? a.detail.trim().slice(0, 600) : '';
+      const desc = el('div', 'cx-trust-ask-desc', detail);
+      const show = el('button', 'cx-trust-ask-show', TRUST_ASK_WORDS.show);
+      show.type = 'button';
+      show.disabled = busy;
+      show.addEventListener('click', answer('show'));
+      if (detail) desc.append(' ');
+      desc.append(show);
+      words.append(desc);
+      const acts = el('div', 'cx-trust-ask-acts');
+      const later = el('button', 'secondary cx-trust-ask-later', TRUST_ASK_WORDS.later);
+      const trust = el('button', 'primary cx-trust-ask-trust', TRUST_ASK_WORDS.trust);
+      for (const [b, pick] of [[later, 'later'], [trust, 'trust']]) {
+        b.type = 'button';
+        b.disabled = busy;
+        b.addEventListener('click', answer(pick));
+        acts.append(b);
+      }
+      box.append(visual, words, acts);
+      wrap.append(box);
+      if (trustAskBox) trustAskBox.replaceWith(wrap);
+      else deps.dock.insertBefore(wrap, overBox());
+      trustAskBox = wrap;
     }
 
     /* ---- the banner of Codex's Windows sandbox setup ---- */
@@ -1128,6 +1184,50 @@
       if (!why) return false;
       if (typeof self !== 'undefined' && self.SendBlocked && typeof self.SendBlocked.show === 'function') self.SendBlocked.show({ title: UNSENT_TITLE, message: why });
       else deps.showNote(why);
+      return true;
+    }
+
+    /* ---- a new conversation's first message while Codex reads the settings of its folder ---- */
+
+    /* While the host says the first message is held back ('codexFirstHold'), as Codex's composer holds a new chat's
+       until Codex has given the requirements and permission profiles of its folder: the send button turns into Codex's
+       spinner (#send data-cx-reading, codex-composer.css; codex-cmds.js gives it Codex's hover, "Loading…"), and a
+       message sent stays in the box (refuseHeld()), which sends it by itself once the host says the hold is over. */
+    let holding = false;
+    let heldBack = false;
+    const sendButton = () => (deps.form && typeof deps.form.querySelector === 'function' ? deps.form.querySelector('#send') : null);
+    function paintHold() {
+      const b = sendButton();
+      if (!b) return;
+      const spin = b.querySelector('.cx-send-reading');
+      if (holding) {
+        if (b.dataset.cxReading === undefined) b.dataset.cxReading = '';
+        b.setAttribute('aria-disabled', 'true');
+        if (!spin) {
+          const s = icon('loading');
+          s.classList.add('codicon-modifier-spin', 'cx-send-reading');
+          s.setAttribute('aria-hidden', 'true');
+          b.append(s);
+        }
+      } else {
+        if (b.dataset.cxReading !== undefined) delete b.dataset.cxReading;
+        b.removeAttribute('aria-disabled');
+        if (spin) spin.remove();
+      }
+    }
+    function setHold(on) {
+      holding = on === true;
+      paintHold();
+      if (holding || !heldBack) return;
+      heldBack = false;
+      const f = deps.form;
+      if (f && typeof f.requestSubmit === 'function') f.requestSubmit();
+      else if (f && typeof f.dispatchEvent === 'function') f.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+    /* Whether the message in the box is held back; it goes once the hold is over. */
+    function refuseHeld() {
+      if (!holding) return false;
+      heldBack = true;
       return true;
     }
 
@@ -1270,11 +1370,11 @@
 
     /* As Codex's panel draws it, in the message box's place, the message box hidden meanwhile with what is written in
        it: the question with its shield, why with Learn more., and under a rule at its foot Keep manual approvals and
-       Approve for me ⏎, which takes the focus as the card appears, so Enter chooses it. Approve for me puts the
-       conversation in that mode; Keep manual approvals tells the host, which keeps it for every conversation, and the
-       suggestion is not shown again; either one puts the message box back. Its row in the log takes no room. The card
-       is the latest suggestion's, and none shows once that one is chosen or while the conversation is in Approve for me
-       mode. */
+       Approve for me ⏎, which takes the focus as the card appears, so Enter chooses it, unless the user is typing in
+       another field then (nudgeTakesFocus). Approve for me puts the conversation in that mode; Keep manual approvals
+       tells the host, which keeps it for every conversation, and the suggestion is not shown again; either one puts the
+       message box back. Its row in the log takes no room. The card is the latest suggestion's, and none shows once that
+       one is chosen or while the conversation is in Approve for me mode. */
     let nudgeOff = false;
     let mode = '';
     const nudges = new Set();
@@ -1284,6 +1384,18 @@
       || !!(STOP_BANNERS[item.otherKind] && STOP_BANNERS[item.otherKind].owned));
     /* A card that appears now, rather than one drawn again from the log, takes the focus. */
     const fresh = (item) => typeof deps.now === 'function' && Number(item && item.at) > 0 && Math.abs(deps.now() - Number(item.at)) < FRESH_MS;
+    /* Whether the card that has just appeared takes the focus onto Approve for me: from the message box, which the card
+       takes the place of and hides, as Codex's card takes it from its box, and from what takes no typed text, such as
+       the page itself, the log or a button, or with nothing focused; not from another field the user may be typing in,
+       such as the Find in session bar's, a rename's or an editable part, where the Enter that ends what they type
+       would choose Approve for me. Those are the fields an approval that comes in leaves the focus in
+       (codex-chrome.js askTakesFocus), looked up here when the card appears, since the page loads that file after
+       this one. */
+    const nudgeTakesFocus = () => {
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      const CH = typeof self !== 'undefined' ? self.CodexChrome : null;
+      return active === deps.input || !CH || CH.askTakesFocus(active, deps.input);
+    };
     /* What a banner over the message box goes before: the suggestion's card while it takes the message box's place, and
        over the panel joined to the top of either, the goal's row and Work locally (goal-bar.js, codex-chrome.js), not
        between that panel and the box. */
@@ -1336,7 +1448,7 @@
       entry.card = card;
       nudges.add(entry);
       fillOther(entry, item);
-      if (fresh(item) && nudgeShown === entry) setTimeout(() => { if (nudgeShown === entry) approve.focus(); }, 0);
+      if (fresh(item) && nudgeShown === entry) setTimeout(() => { if (nudgeShown === entry && nudgeTakesFocus()) approve.focus(); }, 0);
     }
     function fillOther(entry, item) {
       if (entry.buffering) { fillBuffering(entry, item); return; }
@@ -1359,10 +1471,14 @@
       let latest = null;
       for (const e of nudges) if (!e.buffering && !letGo(e)) latest = e;
       const show = latest && !latest.cxChoice && !nudgeOff && mode !== 'auto-review' ? latest : null;
-      if (nudgeShown && nudgeShown !== show) nudgeShown.card.remove();
-      if (show && show !== nudgeShown) deps.dock.insertBefore(show.card, deps.form);
+      const was = nudgeShown;
+      if (was && was !== show) was.card.remove();
+      if (show && show !== was) deps.dock.insertBefore(show.card, deps.form);
       nudgeShown = show;
       paintForm();
+      /* The rail measured again once the card comes or goes: with no room for it over the card, the bottom bar leaves
+         its column, as for a request in the box's place. */
+      if (railOver && show !== was) for (const e of [was, show]) if (e) railOver.request(e.rail || (e.rail = { el: e.card }));
     }
     const paintNudges = () => {
       for (const e of nudges) if (e.buffering && !letGo(e)) paintBuffering(e);
@@ -1663,15 +1779,15 @@
       return item;
     }
 
-    /* ---- the Status dialog (/status) ---- */
+    /* ---- the /status card ---- */
 
-    /* The veil the dialog is in while it is open. */
+    /* The card while it is open. */
     let statusBox = null;
     function closeStatus() {
       if (statusBox) statusBox.remove();
       statusBox = null;
     }
-    /* Esc closes the dialog, as a Claude Code page's dialogs close, before the page takes it to stop a turn. */
+    /* Esc closes the card, as Codex's own /status closes, before the page takes it to stop a turn. */
     if (typeof document === 'object' && document) document.addEventListener('keydown', (e) => {
       if (!statusBox || e.key !== 'Escape' || e.isComposing) return;
       e.preventDefault();
@@ -1704,84 +1820,56 @@
       paint();
       return box;
     }
-    /* The rows of Codex's /status (statusRows) in the dialog's sections, as a Claude Code page's Status dialog lays out
-       its own: Session with the conversation, its subagents and the context left; Rate limits with each window;
-       another limit's windows under a section of its heading. Each row a label without its colon, as the panel writes
-       them, and the value: the share left with Codex's bar and when it resets, the subagents one under the other. */
-    function statusSections(rows) {
-      const out = [];
-      let list = null;
-      const open = (title) => {
-        const sec = el('section', 'cl-section');
-        sec.append(el('h3', 'cl-section-title', title));
-        list = el('dl', 'cl-rows');
-        sec.append(list);
-        out.push(sec);
-      };
-      const words = (label) => String(label || '').replace(/:\s*$/, '');
-      const ofSession = (r) => (r.kind === 'text' || r.kind === 'ids') && /^(Session\/Chat|Session|Chats?|Context):$/.test(r.label);
-      let limits = false;
-      for (const r of rows) {
-        if (!limits && !ofSession(r)) { limits = true; if (r.kind !== 'section') open('Rate limits'); }
-        else if (!limits && !list) open('Session');
-        if (r.kind === 'section') { open(words(r.label)); continue; }
-        if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); list.append(gap); continue; }
-        const label = el('dt', 'cl-label', words(r.label));
-        const value = el('dd', `cl-value cx-status-value${r.warn ? ' warn' : ''}`);
-        if (r.kind === 'ids') {
-          value.append(statusIds(r));
-          list.append(label, value);
-          continue;
-        }
-        if (r.kind === 'bar') {
-          const track = el('span', 'cx-status-track');
-          const fill = el('span', `cx-status-fill${r.left <= STATUS_LOW ? ' low' : ''}`);
-          fill.style.width = `${r.left}%`;
-          track.append(fill);
-          track.setAttribute('role', 'img');
-          track.setAttribute('aria-label', `${words(r.label)} ${r.value}`);
-          value.append(track, el('span', '', r.value));
-        } else value.append(el('span', '', r.value));
-        if (r.detail) value.append(el('span', 'cx-status-detail', r.detail));
-        if (r.title) value.title = r.title;
-        list.append(label, value);
-      }
-      return out;
-    }
-    /* The Status dialog as a Claude Code page draws it (claude-extras.css has the rules of both pages' dialogs): in
-       the middle of the page over a veil, the title Status with × in its corner, then its sections. ×, Esc and a click
-       on the veil close it, and the message box has the focus again. */
+    /* The /status card as Codex's /status draws it: in the place over the message box where Codex's own cards stand,
+       not over the page, its title Status with Close at its right, then the rows of Codex's /status (statusRows) in the
+       editor's font, each label with its colon and its value: the share left with Codex's bar and when it resets, the
+       subagents one under the other, another limit's windows under its heading. Close and Esc put it away and give the
+       message box the focus; opening it leaves the focus where it was, in the box the command was typed in. */
     function showStatus(m) {
       closeStatus();
-      const done = () => { closeStatus(); deps.input.focus(); };
-      const cover = el('div', 'cl-cover');
-      const box = el('div', 'cl-dialog-box');
+      const box = el('div', 'cx-status');
       box.id = 'codexStatus';
-      box.setAttribute('role', 'dialog');
-      box.setAttribute('aria-modal', 'true');
+      box.setAttribute('role', 'region');
       box.setAttribute('aria-label', 'Status');
-      box.tabIndex = -1;
-      const head = el('div', 'cl-dialog-head');
-      const x = el('button', 'cl-icon-btn');
-      x.type = 'button';
-      x.title = 'Close';
-      x.setAttribute('aria-label', 'Close');
-      x.append(icon('close'));
-      x.addEventListener('click', done);
-      head.append(el('h2', 'cl-dialog-title', 'Status'), x);
-      const content = el('div', 'cl-dialog-content');
+      const head = el('div', 'cx-status-head');
+      const close = el('button', 'cx-text-btn cx-status-close', 'Close');
+      close.type = 'button';
+      close.addEventListener('click', () => { closeStatus(); deps.input.focus(); });
+      head.append(el('span', 'cx-status-title', 'Status'), close);
+      box.append(head);
       if (m.error) {
-        const e = el('p', 'cl-dialog-message warn', `Codex could not be asked: ${m.error}`);
+        const e = el('div', 'cx-status-error', `Codex could not be asked: ${m.error}`);
         e.setAttribute('role', 'alert');
-        content.append(e);
-      } else content.append(...statusSections(statusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())));
-      box.append(head, content);
-      cover.append(box);
-      /* The click's own focus would land on the veil, gone by then, and leave the page with none: the box takes it. */
-      cover.addEventListener('mousedown', (e) => { if (e.target === cover) { e.preventDefault(); done(); } });
-      document.body.append(cover);
-      statusBox = cover;
-      box.focus();
+        box.append(e);
+      } else {
+        const grid = el('div', 'cx-status-rows');
+        for (const r of statusRows(m.status, typeof m.now === 'number' ? m.now : Date.now())) {
+          if (r.kind === 'section') { grid.append(el('div', 'cx-status-section', r.label)); continue; }
+          if (r.kind === 'spacer') { const gap = el('div', 'cx-status-gap'); gap.setAttribute('aria-hidden', 'true'); grid.append(gap); continue; }
+          const label = el('span', 'cx-status-label', r.label);
+          const value = el('span', `cx-status-value${r.warn ? ' warn' : ''}`);
+          if (r.kind === 'ids') {
+            value.append(statusIds(r));
+            grid.append(label, value);
+            continue;
+          }
+          if (r.kind === 'bar') {
+            const track = el('span', 'cx-status-track');
+            const fill = el('span', `cx-status-fill${r.left <= STATUS_LOW ? ' low' : ''}`);
+            fill.style.width = `${r.left}%`;
+            track.append(fill);
+            track.setAttribute('role', 'img');
+            track.setAttribute('aria-label', `${r.label.replace(/:\s*$/, '')} ${r.value}`);
+            value.append(track, el('span', '', r.value));
+          } else value.append(el('span', '', r.value));
+          if (r.detail) value.append(el('span', 'cx-status-detail', r.detail));
+          if (r.title) value.title = r.title;
+          grid.append(label, value);
+        }
+        box.append(grid);
+      }
+      deps.dock.insertBefore(box, overBox());
+      statusBox = box;
     }
 
     /* ---- the Share feedback dialog (feedbackDialog) ---- */
@@ -1812,6 +1900,18 @@
       atItems: atMenuItems,
       rows,
       accept,
+      /* Puts the keyboard on what is in the message box's place while the box is hidden (paintForm): Approve for me on
+         the suggestion's card, which the card focuses as it appears, else the first button of a banner that closes the
+         box. False while the box shows, or when nothing in its place can take it. For a bar or a dialog that gives the
+         keyboard back to the message box as it closes (chat.js boxBack). */
+      focusInPlace() {
+        if (!deps.form.hidden) return false;
+        const to = nudgeShown && nudgeShown.approve && nudgeShown.approve.isConnected ? nudgeShown.approve
+          : stopBox && stopBox.closes ? [...stopBox.querySelectorAll('button')].find((b) => !b.disabled && !b.hidden) || null : null;
+        if (!to) return false;
+        to.focus();
+        return true;
+      },
       /* The menus this part draws in chat.js's list; the "@" menu is the "+" menu's, with the files found. */
       owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve' || kind === 'persistent' || kind === 'at',
       /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve
@@ -1831,9 +1931,11 @@
       TERMINALS_NOTE,
       createSuggestion,
       fillSuggestion,
-      /* Whether the message in the box is kept back while Codex's Windows sandbox is not set up (chat.js asks before it
-         sends). */
-      refuse: refuseWinSandbox,
+      /* Whether the message in the box is kept back while Codex's Windows sandbox is not set up, or held back while a new
+         conversation's page waits for the settings of its folder (chat.js asks before it sends). */
+      refuse: () => refuseWinSandbox() || refuseHeld(),
+      /* Whether a message sent now would be held back (refuseHeld). */
+      holds: () => holding,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
@@ -1852,6 +1954,7 @@
         if (agentsPart && agentsPart.onMessage(m)) { deps.refresh('at'); return; }
         if (hooks && hooks.onMessage(m)) return;
         if (askPart && askPart.onMessage(m)) return;
+        if (m.type === 'codexFirstHold') { setHold(m.on === true); return; }
         if (m.type === 'codexSkills') {
           if (m.seq !== skillsSeq) return;
           skills = Array.isArray(m.skills) ? m.skills.filter((s) => s && s.name && s.mention) : [];
@@ -1871,7 +1974,9 @@
         } else if (m.type === 'codexWinSandbox') {
           showWinSandbox(m.sandbox);
         } else if (m.type === 'codexTrustWait') {
-          showTrustWait(m.question, m.checking === true);
+          showTrustWait(m.checking === true);
+        } else if (m.type === 'codexTrustAsk') {
+          showTrustAsk(m.ask && typeof m.ask === 'object' ? m.ask : null);
         } else if (m.type === 'codexUpsell') {
           showUpsell(m.upsell && typeof m.upsell === 'object' && Array.isArray(m.upsell.ctas) ? m.upsell : null);
         } else if (m.type === 'codexBuffering') {

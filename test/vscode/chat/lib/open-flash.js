@@ -4,26 +4,28 @@
 
 'use strict';
 /*
- * Opening a conversation that has messages shows no new conversation's empty page first, for test/vscode/chat/run.js:
+ * Opening a conversation that has messages does not flash a new conversation's empty page first, for
+ * test/vscode/chat/run.js:
  * an OpenCode conversation on the fake backend, a Codex one on the stand-in app-server (test/fake-codex-app-server.js,
  * the conversation lib/cx-reopentime.js opens) and a Claude Code one on the stand-in claude program
  * (lib/t3-replies-common.js), each with a message and its reply, opened with agentTower.chat.openConversation while no
- * tab shows it. From the command on, the window is recorded frame by frame (the DevTools screencast) and the chat page,
- * from the first of its frames a script can reach, is read on every animation frame. On each page:
- *   - the page is read before its messages are drawn, and once they are it shows them;
+ * tab shows it. From the command on, the window is recorded frame by frame (the DevTools screencast) and the chat page
+ * is read just before each message the host sends it, the first included, and on every animation frame, by a script put
+ * in every frame the window loads (earlyRead). On each page:
+ *   - the page is read before its messages are drawn, and then shows them;
  *   - on no frame does it show its empty page (#welcome: the agent's wordmark, its hint and the latest conversations),
- *     which a page drawn as a new conversation's shows until its messages come (chat/src/ui/chat-panel.js html, held
- *     until the first reset is drawn, media/chat.js letWelcomeShow);
+ *     which a page shows while it is drawn as a new conversation, until its messages come (chat/src/ui/chat-panel.js
+ *     html, held until the first reset is drawn, media/chat.js letWelcomeShow);
  *   - from its first paint its message box is at the foot of the page, where a conversation's is, not under the head as
  *     on a page whose style sheet has not applied yet;
  *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html), its
- *     header, log and foot keep their place and size, the buttons under the message box that show keep theirs and
- *     show together (none comes in later, nor moves), its model's button names the model from the start and never
- *     reads Loading models…, and its empty box's words do not change.
- * The frames and what was read go into <out>/open-flash/window/<agent>/ (timeline.json; each frame's name is its time in
- * ms from the command). With AGENT_TOWER_CHAT_FLASH_HOST=1 the step turns agentTower.chat.runInBackground on, so that
- * the conversations run in the conversation host, and writes into <out>/open-flash/host/; the setting goes back as it
- * was. The channel settings go back as they were, and the tabs close.
+ *     header, log and foot keep their place and size, the visible buttons under the message box keep theirs and appear
+ *     together, its model's button names the model from the start and never reads Loading models…, and its empty box's
+ *     words do not change.
+ * The frames and what was read go into <out>/open-flash/window/<agent>/ (timeline.json; each frame's name is its time
+ * in ms from the command). With AGENT_TOWER_CHAT_FLASH_HOST=1 the step turns agentTower.chat.runInBackground on, so
+ * that the conversations run in the conversation host, and writes into <out>/open-flash/host/. At the end that setting
+ * and the channel settings go back as they were, and the tabs close.
  */
 const fs = require('fs');
 const path = require('path');
@@ -40,7 +42,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 /* How long the page is read after its log has its rows, and how long it has to show them. */
 const AFTER_MS = 1500;
 const OPEN_MS = 20000;
-/* The most room under the message box of a page laid out as a conversation's: its foot's padding and margin. */
+/* The most space allowed under the message box when the page has a conversation's layout: the foot's padding and
+   margin. */
 const FOOT_ROOM = 40;
 
 /* In the page: what it shows now. Times are the page's performance.now(). */
@@ -67,17 +70,44 @@ function readNow() {
     opening: body ? (body.dataset.opening || '') : '' };
 }
 
-/* In the page: reads it now and on every animation frame from now on, into window.__openFlash. */
-function sample(read) {
-  const f = new Function(`return (${read})`)();
-  const S = window.__openFlash = { origin: performance.timeOrigin, samples: [f()] };
-  const tick = () => { S.samples.push(f()); if (S.samples.length < 2000 && !S.stop) requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
+/*
+ * In every frame the window loads until `until` (Playwright's addInitScript, before any script of the page runs): once
+ * the frame is the chat page of conversation `id`, reads it into window.__openFlash, first just before the page takes
+ * the first message the host sends it and then before each, and on every animation frame. VS Code writes a webview's
+ * page into a frame that first holds an empty document (document.open), which drops what was listening there, so the
+ * reader puts its listener in as the page's scripts put in their first listener for messages, and so before every one
+ * of theirs. The page draws its messages only from the host's messages, so the first read is always one from before
+ * they are drawn, however late the test finds the frame.
+ */
+function earlyRead(cfg) {
+  if (typeof window === 'undefined' || location.protocol === 'vscode-file:' || Date.now() > cfg.until) return false;
+  /* Each conversation's reader once in a frame: a frame loaded while an earlier one's time has not run out has both. */
+  const hooked = window.__openFlashHooks || (window.__openFlashHooks = new Set());
+  if (hooked.has(cfg.id)) return false;
+  hooked.add(cfg.id);
+  const f = new Function(`return (${cfg.read})`)();
+  let S = null;
+  const begin = () => {
+    if (S) return true;
+    const b = document.body;
+    if (!b || b.dataset.conversation !== cfg.id || !document.getElementById('log')) return false;
+    S = window.__openFlash = { origin: performance.timeOrigin, samples: [] };
+    return true;
+  };
+  const take = () => { if (begin() && !S.stop && S.samples.length < 2000) S.samples.push(f()); };
+  /* A frame that is not the page stops looking once the time is up. */
+  const tick = () => { take(); if (S ? !S.stop && S.samples.length < 2000 : Date.now() <= cfg.until) requestAnimationFrame(tick); };
+  const add = EventTarget.prototype.addEventListener;
+  let put = false;
+  EventTarget.prototype.addEventListener = function (type, fn, opts) {
+    if (!put && this === window && type === 'message') { put = true; add.call(window, 'message', take, true); requestAnimationFrame(tick); }
+    return add.call(this, type, fn, opts);
+  };
   return true;
 }
 
 /* Records the window and the page of conversation `id` while `go()` opens it: { t0, foundAt, opened, page, frames }, once
-   the page's log has rows and AFTER_MS more have gone, or OPEN_MS went by. */
+   the page's log has rows and another AFTER_MS has passed, or after OPEN_MS at most. */
 async function watch(t, id, go) {
   const { page, sleep } = t;
   const cdp = await page.context().newCDPSession(page);
@@ -87,24 +117,22 @@ async function watch(t, id, go) {
     cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
+  /* The page is read from before the host's first message to it, in whichever frame it loads (earlyRead). */
+  await page.addInitScript(earlyRead, { id, read: String(readNow), until: Date.now() + OPEN_MS });
   const t0 = Date.now();
   let found = null;
   let foundAt = 0;
-  /* The page is looked for from before the command, so that it is read from as early as a script can reach it. */
   const finder = (async () => {
     while (!found && Date.now() - t0 < OPEN_MS) {
       for (const f of page.frames()) {
         if (found) break;
-        try {
-          if (await f.evaluate((x) => !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log'), id)) { found = f; foundAt = Date.now(); }
-        } catch (_) { /* not ready, or gone */ }
+        try { if (await f.evaluate(() => !!window.__openFlash)) { found = f; foundAt = Date.now(); } } catch (_) { /* not ready, or gone */ }
       }
       if (!found) await sleep(5);
     }
   })();
   const opened = Promise.resolve().then(go).catch((e) => ({ error: String((e && e.message) || e) }));
   await finder;
-  if (found) await found.evaluate(sample, String(readNow)).catch(() => {});
   let rowsAt = 0;
   while (found && Date.now() - t0 < OPEN_MS) {
     const s = await found.evaluate(() => { const S = window.__openFlash; const l = S && S.samples[S.samples.length - 1]; return l ? { rows: l.rows, welcome: l.welcome } : null; }).catch(() => null);
@@ -154,22 +182,22 @@ function summary(kind, tl) {
     + `paint ${JSON.stringify(tl.paint)}, ${tl.frames.length} screen frames`;
 }
 
-/* The checks of one page's timeline. */
 function judge(check, kind, tl) {
   const s = tl.samples;
   const firstRows = s.findIndex((x) => x.rows > 0);
   check(s.length > 0 && firstRows >= 0, `${kind}: the conversation opened from its id shows its messages`, { found: tl.found, opened: tl.opened, last: s[s.length - 1] });
-  check(firstRows > 0, `${kind}: its page is read before its messages are drawn`, { first: s[0] });
-  check(s.length > 0 && !s.some((x) => x.welcome), `${kind}: on no frame from its first does the page show a new conversation's empty page`,
+  check(firstRows > 0, `${kind}: the first frame read has no messages yet`, { first: s[0] });
+  check(s.length > 0 && !s.some((x) => x.welcome), `${kind}: no frame shows a new conversation's empty page`,
     { empty: s.filter((x) => x.welcome).slice(0, 3), frames: s.length });
   const painted = (tl.paint.find(([n]) => n === 'first-paint') || [])[1];
   const low = s.filter((x) => painted !== undefined && x.t >= painted && x.seen !== false && x.composer && x.view[1] - (x.composer[1] + x.composer[3]) > FOOT_ROOM);
-  check(painted !== undefined && !low.length, `${kind}: from its first paint its message box is at the foot of the page, as a conversation's is`,
+  check(painted !== undefined && !low.length, `${kind}: the message box is at the bottom of the page from the first paint, as in a conversation`,
     { painted, low: low.slice(0, 3) });
 }
 
 /* The checks that nothing moves on a page once it is seen: its frame (header, log, foot), the row of buttons under its
-   message box, its model's name and its box's words, each from the first frame it is seen to the last read. */
+   message box, the model button's label and the empty box's placeholder, each from the first frame it is seen to the
+   last read. */
 function judgeSteady(check, kind, tl) {
   const seen = tl.samples.filter((x) => x.seen);
   const last = seen[seen.length - 1];
@@ -187,7 +215,7 @@ function judgeSteady(check, kind, tl) {
     const grew = seen.filter((x) => !same(where(x.foot), where(last.foot)));
     console.log(`  note  open-flash ${kind}: its foot changed in ${grew.length} of ${seen.length} frames seen${grew.length ? ` (${JSON.stringify(grew[0].foot)} at ${grew[0].t} ms, ${JSON.stringify(last.foot)} at the end)` : ''}`);
     const box = seen.filter((x) => !same(x.composer && [x.composer[0], x.composer[1] + x.composer[3]], last.composer && [last.composer[0], last.composer[1] + last.composer[3]]));
-    check(box.length <= 1, `${kind}: from the first frame it is seen, its message box's foot stays where it is`, { moved: box.slice(0, 2).map((x) => ({ t: x.t, composer: x.composer })), last: last.composer });
+    check(box.length <= 1, `${kind}: the bottom of its message box does not move once the page is seen`, { moved: box.slice(0, 2).map((x) => ({ t: x.t, composer: x.composer })), last: last.composer });
   }
   const withTools = seen.filter((x) => x.tools.length);
   const toolsMoved = withTools.filter((x) => !same(x.tools, last.tools));
@@ -195,9 +223,9 @@ function judgeSteady(check, kind, tl) {
     { first: withTools[0] && { t: withTools[0].t, tools: withTools[0].tools }, moved: toolsMoved.slice(0, 2).map((x) => ({ t: x.t, tools: x.tools })), last: last.tools });
   const named = seen.filter((x) => x.model !== null);
   check(named.length > 0 && named.every((x) => x.model === last.model && !/Loading models/.test(x.model)),
-    `${kind}: its model's button names the model from the first frame it shows, never Loading models…`, { names: [...new Set(named.map((x) => x.model))] });
+    `${kind}: the model button shows the model name on every frame, never Loading models…`, { names: [...new Set(named.map((x) => x.model))] });
   const idle = seen.filter((x) => (x.status || 'idle') === 'idle');
-  check(idle.every((x) => x.words === last.words), `${kind}: its empty message box's words do not change as it opens`, { words: [...new Set(idle.map((x) => x.words))] });
+  check(idle.every((x) => x.words === last.words), `${kind}: the placeholder text of its empty message box does not change as it opens`, { words: [...new Set(idle.map((x) => x.words))] });
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root, out } */

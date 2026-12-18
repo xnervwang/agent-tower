@@ -32,7 +32,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       'a Claude Code panel process under this window\'s extension host is Claude Code\'s panel in this window, with its pid');
     eq(S.placeOf({ ...panel, pid: 7202 }, { home, hostPids: [host], descends }),
       { kind: 'vscode', label: `another VS Code window in ${panel.cwd}`, detail: ['pid 7202'], running: false, pid: 7202, official: 'claude' },
-      'one under another extension host is the panel of another window: official, open in that VS Code window, not this window\'s');
+      'one under another extension host is another window\'s official panel, shown as open in that VS Code window rather than in this one');
     eq([S.placeOf(panel, { home }), S.placeOf(panel, { home, hostPids: [], descends: () => true })].map((e) => [e.label, e.official, 'thisWindow' in e, 'pid' in e]),
       [[`another VS Code window in ${panel.cwd}`, 'claude', false, true], [`another VS Code window in ${panel.cwd}`, 'claude', false, true]],
       'without the extension host\'s pid no panel is taken for this window\'s');
@@ -80,7 +80,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
     const otherWindow = `another VS Code window in ${cwd}`.length <= 80 ? `another VS Code window in ${cwd}` : 'another VS Code window';
     eq([placeIn(rows, here), placeIn(rows, other)],
       [[{ label: 'Claude Code\'s panel in this window', official: 'claude', thisWindow: true, pid: k.pid }], [{ label: otherWindow, official: 'claude', thisWindow: false, pid: process.ppid }]],
-      'a row open in the panel of the window the engine runs in says so and carries the panel\'s pid; one open in another window\'s panel is open in that window');
+      'a row open in the panel of the window the engine runs in says so and carries the panel\'s pid; for one open in another window\'s panel, the label names that window');
     /* In the conversation host the engine does not run in a window's extension host: the window names its own. */
     const named = await engine.listSessions({ folders: [cwd], hostPid: process.ppid });
     eq(placeIn(named, other), [{ label: 'Claude Code\'s panel in this window', official: 'claude', thisWindow: true, pid: process.ppid }],

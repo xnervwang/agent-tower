@@ -328,6 +328,8 @@ function writeSettings(user, s) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.newWindowDimensions': 'maximized', 'window.dialogStyle': 'custom', 'workbench.secondarySideBar.defaultVisibility': 'hidden',
     'agentTower.webviewRequestLimit': 'leave', 'agentTower.tokenMode': 'all',
+    /* Codex pages' context ring, which the pictures of Codex's page show and which is off there in a new setup. */
+    'agentTower.chat.codex.contextMeter': true,
     ...s,
   }, null, 2));
 }

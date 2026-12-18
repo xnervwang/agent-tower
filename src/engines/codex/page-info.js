@@ -33,8 +33,10 @@
  *               the work plan plugin has added to the context since the last compaction, and the account when another
  *               part of the engine gives an accountInfo().
  *   givenEffort()  Promise of the effort Codex runs the conversation with, '' when it gives none: the thread's
- *               reasoningEffort as thread/read reports it, then the effort of each thread/settings/updated and of each
- *               turn the conversation starts. A model Codex does not list has no effort among the conversation's
+ *               reasoningEffort as thread/read reports it, else the one the conversation runs with (as for a new
+ *               conversation of a model Codex does not list: new-choice.js), then the effort of each
+ *               thread/settings/updated and of each turn the conversation starts. One made for a page that waits for
+ *               its first message has no thread: its own, as it changes. A model Codex does not list has no effort among the conversation's
  *               options(), and its page shows this one instead. When it changes, the conversation sends its options
  *               again, so that a page reads it anew.
  *
@@ -56,15 +58,16 @@
  * codex-windows.json is written beside itself and renamed into place (replace-file.js), so a window that reads it while
  * another writes it gets the whole of one or the other.
  *
- * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is judged
- * against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
+ * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is
+ * judged against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
  * model_context_window as it loaded the conversation, else 'config' when config.toml has one for the conversation's
  * folder (its own, a project's .codex/config.toml, or a -c of the channel's; `file` names the file when there is one),
- * else 'default', Codex's own for the model. `value` is the full window Codex works with, of which it reports 95%:
- * the one asked for, or the model's maximum Codex caps it at, with the one asked for as `asked` and `most` true. When the window
- * reported is none the source can give (Codex loaded the conversation before config.toml changed, say), or config.toml
- * has not been read yet for the folder, there is no contextWindowFrom. The folder's config.toml is read before a
- * conversation there is started or opened (windows.prepare), so that the count Codex sends as it loads one has it.
+ * else 'default', Codex's own for the model. `value` is the full window Codex works with, of which it reports 95%: the
+ * one asked for, or the model's maximum Codex caps it at, with the one asked for as `asked` and `most` true. When the
+ * window reported is none the source can give (Codex loaded the conversation before config.toml changed, say), or
+ * config.toml has not been read yet for the folder, there is no contextWindowFrom. The folder's config.toml is read
+ * before a conversation there is started or opened (windows.prepare), so that the count Codex sends as it loads one
+ * has it.
  *
  * Codex's thread/read gives a turn's items but not the model, effort or token count it ran with; its rollout has them:
  * a turn_context row with the turn's id, model and effort, then a token_count row after each model call, which belongs
@@ -77,6 +80,7 @@ const path = require('path');
 const { realPath } = require('../../folders');
 const replaceFile = require('./replace-file');
 const { catalog, shown: catalogShown } = require('./model-catalog');
+const { newChoice } = require('./new-choice');
 
 /* How the work plan plugin's text for the model begins (chat/codex-plugin/agent-work-plan/hooks/inject-work-plan.py),
    which Codex keeps in the rollout as a developer message. */
@@ -477,19 +481,32 @@ function create(api) {
     const d = (await listedModels(o)).find((m) => m.isDefault);
     return d ? { model: slugOf(d), effort: String(d.defaultReasoningEffort || '') } : null;
   }
+  /* Whether the default channel is signed in with ChatGPT, as the part of the engine that reads the account says. */
+  async function chatgpt() {
+    for (const f of api.features || []) {
+      const fn = f && f.engine && typeof f.engine.authState === 'function' ? f.engine.authState : null;
+      if (!fn) continue;
+      try { const a = await fn({}); return !!a && a.authMethod === 'chatgpt'; } catch (_) { return false; }
+    }
+    return false;
+  }
   /* What a new conversation in `cwd` would run, for a page that starts one, such as the chat sidebar's home page: the
-     model asked for (`model`, the setting's), else config.toml's for the folder, else model/list's default; its effort
-     config.toml's, else the model's default; with the models Codex lists and their efforts, and Codex's default. */
+     model asked for (`model`, the setting's), else the one a new conversation starts with for config.toml's for the
+     folder (new-choice.js); its effort config.toml's where the model takes it, else the model's default, and for a
+     model Codex does not list the one new-choice.js gives; with the models Codex lists and their efforts, and Codex's
+     default. */
   async function newConversationModel({ cwd = '', model: asked = '' } = {}) {
     const list = await listedModels();
     let config = null;
     try { const s = await api.server(); config = ((await s.request('config/read', cwd ? { cwd: String(cwd) } : {})) || {}).config || null; } catch (e) { api.log(`config/read for a new conversation's model: ${e.message}`); }
     const def = list.find((m) => m.isDefault) || null;
-    const model = String(asked || '').replace(/^codex\//, '') || String((config && config.model) || '') || (def ? slugOf(def) : '');
+    const choice = newChoice({ asked, config, models: list, chatgpt: !asked && !!config && !!config.model && await chatgpt() });
+    const model = choice.model;
     const entry = list.find((m) => slugOf(m) === model || m.model === model);
     const efforts = entry ? effortsOf(entry) : [];
     const fromConfig = String((config && config.model_reasoning_effort) || '');
-    const effort = fromConfig && (!efforts.length || efforts.includes(fromConfig)) ? fromConfig : String((entry && entry.defaultReasoningEffort) || fromConfig || '');
+    const effort = !entry ? choice.effort : choice.replaced ? choice.effort
+      : fromConfig && (!efforts.length || efforts.includes(fromConfig)) ? fromConfig : String(entry.defaultReasoningEffort || fromConfig || '');
     return {
       model: model ? `codex/${model}` : '', effort,
       models: list.map((m) => ({ id: `codex/${slugOf(m)}`, name: String(m.displayName || slugOf(m)), efforts: effortsOf(m), defaultEffort: String(m.defaultReasoningEffort || '') })),
@@ -514,13 +531,15 @@ function create(api) {
       given.delete(String(conv.id));
       /* Each turn goes with the effort the conversation sends Codex, also where Codex keeps no settings for it. */
       if (typeof conv.on === 'function') conv.on((ev) => { if (ev && ev.type === 'turnStart' && typeof ev.effort === 'string' && ev.effort) noteEffort(conv.id, ev.effort); });
+      const ownEffort = () => (typeof conv._effort === 'function' ? String(conv._effort() || '') : '');
       async function givenEffort() {
         const id = String(conv.id);
+        if (typeof conv.standsBy === 'function' && conv.standsBy()) return ownEffort();
         if (given.has(id)) return given.get(id);
         let t = null;
         try { t = ((await conv._server.request('thread/read', { threadId: id, includeTurns: false })) || {}).thread || null; } catch (_) { /* not known now */ }
-        if (!t) return '';
-        if (!given.has(id)) noteEffort(id, typeof t.reasoningEffort === 'string' ? t.reasoningEffort : '');
+        if (!t) return ownEffort();
+        if (!given.has(id)) noteEffort(id, (typeof t.reasoningEffort === 'string' && t.reasoningEffort) || ownEffort());
         return given.get(id);
       }
       return {

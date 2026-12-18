@@ -6,7 +6,7 @@
 /*
  * Through extension.js with the window tests' fake backend: New session in a chat page's header (the page's /new)
  * asked for twice before the first new conversation has started, as by a double click, starts one conversation, not a
- * second that would open in front of the first and leave it empty; asked for once that one has started, it starts
+ * second that would open in front of the first and leave it empty; a click after that one has started starts
  * another. The Command Palette's New OpenCode Conversation run twice starts two.
  */
 const test = require('node:test');
@@ -41,7 +41,7 @@ const context = {
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
 const sessions = () => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')).sessions); } catch (_) { return []; } };
 
-test("a page's New session asked for again while its new conversation starts starts no second one; once started, it starts another", async () => {
+test("a page's New session clicked again while its new conversation is starting does not start a second one", async () => {
   control.state.config['agentTower.chat.model'] = 'fake/fake-large';
   extension.activate(context);
   const opened = [];
@@ -54,21 +54,21 @@ test("a page's New session asked for again while its new conversation starts sta
   await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` })), panel);
   panel.fromPage({ type: 'ready' });
 
-  /* Two clicks on New session, the second before the first has a tab. Both ask for theirs at once, so a second
+  /* Two clicks on New session, the second before the first has a tab. Both request a conversation at once, so a second
      conversation would be made before the first's tab opens. */
   const before = sessions().length;
   panel.fromPage({ type: 'pageCommand', name: 'new' });
   panel.fromPage({ type: 'pageCommand', name: 'new' });
   assert.ok(await until(() => opened.length > 1), 'the new conversation opens');
-  assert.deepStrictEqual([opened.length, sessions().length], [2, before + 1], 'one conversation is started for the two');
+  assert.deepStrictEqual([opened.length, sessions().length], [2, before + 1], 'the two clicks start one conversation');
 
-  /* A click once it has started: another. */
+  /* One more click after it has started opens another. */
   panel.fromPage({ type: 'pageCommand', name: 'new' });
   assert.ok(await until(() => opened.length > 2), 'another opens');
-  assert.deepStrictEqual([opened.length, sessions().length], [3, before + 2], 'and it is a second new conversation');
+  assert.deepStrictEqual([opened.length, sessions().length], [3, before + 2], 'two new conversations in all');
   assert.notStrictEqual(opened[2], opened[1]);
 
-  /* The Command Palette's command run twice: two new conversations, each asked for on its own. */
+  /* The Command Palette's command, run twice, makes two new conversations. */
   await Promise.all([control.state.handlers['agentTower.chat.newOpenCodeConversation'](), control.state.handlers['agentTower.chat.newOpenCodeConversation']()]);
   assert.deepStrictEqual([opened.length, sessions().length], [5, before + 4]);
 });

@@ -27,6 +27,7 @@
  *                        optional, as relay.js takes them
  *   arrivedAt(key)       optional: when the latest message a supervisor sent reached that conversation, or 0
  *                        (typed.js createLastTyped)
+ *   limits()             optional: the pairs of conversations refused a message at their limit, as notices.js takes them
  *   pid, now(), log(line)
  *
  * The panel's actions (tick, setSwitch, selectAll, clear, leadFromHere, untickClosed) are those the user takes in the
@@ -251,8 +252,8 @@ function create(deps) {
   /*
    * Moves the conversations in `ids` that supervisor `asker` leads, or that have no lead, to conversation `to`, which
    * relay.js has checked the user asked for in `asker` (with `auto`, the one conversation `asker` moves on its own, its
-   * reason `reason`), through table.js transfer: `to` leads them, becoming a supervisor if it was not
-   * one, and is told in one notice that lists them; a full list of `to` makes room as a tick does (roomOf). Answers as
+   * reason `reason`), through table.js transfer: `to` leads them, becoming a supervisor if it was not one,
+   * and is told in one notice that lists them; a full list of `to` makes room as a tick does (roomOf). Answers as
    * steward-relay.py --transfer reads it: { outcome: 'submitted', results: [{ key, title, outcome, reason }], targetLine }.
    */
   const transferFor = async (asker, to, ids, { auto = false, reason = '' } = {}) => {
@@ -279,8 +280,8 @@ function create(deps) {
       targetLine: moved.length ? `${who(to)} ${out.supervisor ? '' : 'is a supervisor now and '}leads ${moved.length === 1 ? 'it' : 'them'}; Agent Tower sent it one notice that lists ${moved.length === 1 ? 'it' : 'them'}.${made}` : '' };
   };
 
-  /* A conversation at work, waiting for the user or running background work is not archived,
-     each with its reason; the others go to deps.archive. */
+  /* A conversation at work, waiting for the user or running background work is not archived, each with its reason; the
+     others go to deps.archive. */
   const archiveIdle = async (asker, list2) => {
     refresh();
     const busy = new Map(list2.filter((k) => BUSY_NOW[(byKey.get(k) || {}).activity]).map((k) => [k, BUSY_NOW[byKey.get(k).activity]]));
@@ -309,6 +310,7 @@ function create(deps) {
   const noticer = notices.create({
     dir, now: deps.now, log: deps.log, sessions: () => sessions, actsFor: (k) => deps.actsFor(k),
     latestOf: (k, before) => (deps.latestOf ? deps.latestOf(k, before) : null),
+    limits: () => (deps.limits ? deps.limits() : []),
     /* The message counts from when it reached the conversation, where its agent counts it as typed by the user: a
        turn it started is not taken for one the user started by typing after it. */
     started: (k) => {
@@ -366,8 +368,8 @@ function create(deps) {
       return { outcome: table.read(dir)[s] ? 'ticked' : 'refused', reason: '' };
     },
     setSwitch,
-    /* Past the list's limit the rest are ticked one by one, each in the place of a conversation
-       that gives up its own (roomOf), until none can; { outcome: 'ticked' } or 'full' with how many were left out. */
+    /* Past the list's limit the rest are ticked one by one, each in the place of a conversation that gives up its own
+       (roomOf), until none can; { outcome: 'ticked' } or 'full' with how many were left out. */
     selectAll: (s, list2) => {
       const t = table.read(dir)[s];
       const all = [...new Set((t ? t.manages : []).concat(list2))];
