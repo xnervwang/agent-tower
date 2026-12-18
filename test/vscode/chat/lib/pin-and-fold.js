@@ -186,6 +186,24 @@ function foldBack() {
   return !!m;
 }
 const toEnd = () => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; return true; };
+/* From now on, for the next `ms`: each scroll event in the page (when, on what, its scroll offset) and the log's
+   scroll offset on each animation frame, for a check's detail. */
+function recordScrolls(ms) {
+  const t0 = performance.now();
+  const seen = { events: [], frames: [] };
+  window.__pfSeen = seen;
+  const name = (e) => (e === document ? 'document' : e.id ? `#${e.id}` : typeof e.className === 'string' && e.className ? `.${e.className.trim().split(/\s+/).join('.')}` : e.tagName);
+  if (!window.__pfHeard) {
+    window.__pfHeard = true;
+    document.addEventListener('scroll', (e) => { const w = window.__pfSeen; if (w && w.events.length < 60) w.events.push([Math.round(performance.now() - w.t0), name(e.target), Math.round(e.target.scrollTop || 0)]); }, true);
+  }
+  seen.t0 = t0;
+  const log = document.getElementById('log');
+  const tick = () => { if (performance.now() - t0 > ms || seen.frames.length > 90) return; seen.frames.push([Math.round(performance.now() - t0), Math.round(log.scrollTop)]); requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  return true;
+}
+const recorded = () => { const w = window.__pfSeen || {}; const f = w.frames || []; return { events: w.events || [], frames: f.filter((x, i) => i === 0 || x[1] !== f[i - 1][1]) }; };
 const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
 
 /* The rectangles PF4 reads against the top left of #middle, and the pin's corner radii. */
@@ -287,7 +305,9 @@ async function run(t) {
           await settle();
           await sleep(400);
         };
-        const away = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
+        /* The pointer off the page, so that no row shows what it shows under the pointer. Not a hover over the log: one
+           there scrolls the log to the point it is given, as Playwright brings that point into view. */
+        const away = () => page.mouse.move(2, 2).catch(() => {});
         await inTheme(DARK, 'dark');
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
         const drawn = await until(() => chat.evaluate((n) => document.querySelectorAll('#log > .msg.user').length >= n || null, MESSAGES.length).catch(() => null), 15000, 200);
@@ -384,11 +404,14 @@ async function run(t) {
         const opensTo = (f) => !!f && !f.folded && f.opened && f.clipScroll === 0;
         const f0 = await fold(PAST[0]);
         if (check(!!f0 && f0.folded && !f0.opened, at('the long message is folded'), f0)) {
+          await chat.evaluate(recordScrolls, 1500);
           await chat.evaluate(wordToCentre, PAST[0]);
           await settle();
+          await sleep(1200);
           const f1 = await fold(PAST[0]);
-          check(opensTo(f1), at(`"${PAST[0]}", past the fold, brought into view by the browser: the message is opened and its fold is not scrolled inside`), f1);
-          check(wordShows(f1), at(`and "${PAST[0]}" shows in the log`), f1);
+          const r1 = await chat.evaluate(recorded).catch(() => null);
+          check(opensTo(f1), at(`"${PAST[0]}", past the fold, brought into view by the browser: the message is opened and its fold is not scrolled inside`), { ...f1, scrolls: r1 });
+          check(wordShows(f1), at(`and "${PAST[0]}" shows in the log`), { ...f1, scrolls: r1 });
           await chat.evaluate(foldBack);
           await settle();
 
@@ -396,14 +419,16 @@ async function run(t) {
           await settle();
           await call('await vscode.commands.executeCommand("editor.action.webvieweditor.showFind"); return true;').catch(() => {});
           await sleep(600);
+          await chat.evaluate(recordScrolls, 3000);
           await page.keyboard.type(PAST[1]);
           await sleep(300);
           await page.keyboard.press('Enter');
           await sleep(800);
           await settle();
           const f2 = await fold(PAST[1]);
-          check(opensTo(f2), at(`"${PAST[1]}" found with VS Code's find box: the message is opened and its fold is not scrolled inside`), f2);
-          check(wordShows(f2), at(`and "${PAST[1]}" shows in the log`), f2);
+          const r2 = await chat.evaluate(recorded).catch(() => null);
+          check(opensTo(f2), at(`"${PAST[1]}" found with VS Code's find box: the message is opened and its fold is not scrolled inside`), { ...f2, scrolls: r2 });
+          check(wordShows(f2), at(`and "${PAST[1]}" shows in the log`), { ...f2, scrolls: r2 });
           await call('await vscode.commands.executeCommand("editor.action.webvieweditor.hideFind"); return true;').catch(() => {});
           await chat.evaluate(foldBack);
           await settle();
