@@ -413,21 +413,22 @@ async function modelRing(t, chat) {
     const m = document.getElementById('model');
     if (!m || document.activeElement !== m || !m.matches(':focus-visible')) return null;
     const c = getComputedStyle(m), pill = m.closest('.model-pill');
-    /* A zoomed window (macOS's, made smaller to fit) gives computed lengths at its scale: a 2px probe says what 2px is. */
+    /* What a 2px outline computes to in this window: a window drawn smaller than its size (macOS's, zoomed out to fit)
+       rounds an outline's width to its device pixels, so the ring is compared with a probe's 2px outline. */
     const probe = document.createElement('div');
-    probe.style.cssText = 'position:absolute;visibility:hidden;width:2px;height:0';
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:4px;height:4px;outline:2px solid currentColor';
     document.body.append(probe);
-    const two = parseFloat(getComputedStyle(probe).width) || 2;
+    const two = parseFloat(getComputedStyle(probe).outlineWidth) || 2;
     probe.remove();
-    const width = (parseFloat(c.outlineWidth) || 0) * 2 / two, offset = (parseFloat(c.outlineOffset) || 0) * 2 / two;
+    const width = parseFloat(c.outlineWidth) || 0, offset = parseFloat(c.outlineOffset) || 0;
     const b = m.getBoundingClientRect(), p = pill ? pill.getBoundingClientRect() : b;
     const clip = pill ? getComputedStyle(pill).overflow !== 'visible' : false;
     /* The ring's outer edge, as far outside the button as the offset and the width take it. */
-    const out = (offset + width) * two / 2;
+    const out = offset + width;
     return { style: c.outlineStyle, width, offset, two, color: c.outlineColor, clip,
       inside: b.left - out >= p.left - 0.5 && b.right + out <= p.right + 0.5 && b.top - out >= p.top - 0.5 && b.bottom + out <= p.bottom + 0.5 };
   }), 5000);
-  check(!!ring && ring.style !== 'none' && ring.width >= 1.95 && (ring.inside || !ring.clip),
+  check(!!ring && ring.style !== 'none' && ring.width >= ring.two - 0.01 && (ring.inside || !ring.clip),
     'the model button under the message box, given the keyboard\'s focus, shows a focus ring 2px wide that the pill around it does not hide', ring);
   await t.shot('cx-composer-model-ring', { features: ['codex model focus ring'], part: EDITOR,
     expect: 'A new Codex conversation\'s message box; under it the model button ("GPT Test" or the model\'s name with its effort) has a 2px ring in the theme\'s focus colour around its rounded box, fully visible, inside the row of buttons.' });
