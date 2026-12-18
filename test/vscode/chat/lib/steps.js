@@ -348,6 +348,7 @@ const NEEDS = {
   'claude-cut-colors': [],
   'claude-figures-window': [],
   'claude-card-escape': [],
+  'claude-ask-escape': [],
   'claude-file-name-tip': [],
   'claude-folded-ask': [],
   'claude-trust-line-mode': [],

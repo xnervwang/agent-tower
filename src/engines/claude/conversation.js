@@ -2489,11 +2489,12 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    /* A question the user cancels on its card stops the turn, as on the Claude Code panel: the program is told so
-       (interrupt), and the turn is marked stopped, so that its end says Interrupted. */
+    /* A question the user cancels or declines on its card is answered as Claude Code's panel answers one cancelled with
+       Esc or its close button: no, in the words of a denied call the user gave no reason for, asking the program to
+       interrupt, as the user's rejection. How the turn then ends is the program's to say: one it stops ends with its
+       stopped mark, one it goes on with ends as any other, without an Interrupted row of the conversation's own. */
     if (!answer || answer.action !== 'accept') {
-      mapper.interrupted();
-      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED, interrupt: true });
+      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: DENIED, interrupt: true, ...USER_REJECT });
     }
     const input = ask.req.input || {};
     const answers = {};
