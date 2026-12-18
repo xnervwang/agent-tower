@@ -4931,18 +4931,6 @@ body #queued .msg.user.queued-msg:not(.peer) > .queued-state {
 .chip-act .codicon {
   font-size: 14px;
 }
-/* A message of Codex's own queue being edited in its box (chat.js paintAgentQueue): a text box as wide as the box. */
-.chip-edit {
-  box-sizing: border-box;
-  width: 100%;
-  min-width: 0;
-  padding: 0 4px;
-  font: inherit;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-focusBorder);
-  border-radius: 6px;
-}
 /* Edit goal (chat.js openGoalEdit): a box over the dimmed page. */
 .goal-edit-cover {
   position: fixed;
