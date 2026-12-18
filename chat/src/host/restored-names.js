@@ -9,7 +9,8 @@
  * VS Code names such a tab after the last part of its resource until its page loads, and the resource keeps the title
  * the conversation had when the tab opened: "New conversation" for one that was new then, though its page has shown its
  * title since. Such a tab has no page, so it is replaced by a tab of the same conversation whose resource carries the
- * title, in the same group and place, without coming to the front (VS Code's editor option `inactive`): the new tab has
+ * title, in the same group and place, pinned or a preview and sticky as it was, without coming to the front (VS Code's
+ * editor option `inactive`): the new tab has
  * no page either, and builds it when it is clicked, as the old one would have. A tab in front of its group has a page,
  * which names it, and is left as it is.
  *
@@ -18,7 +19,7 @@
  * should it open it in front, where it has a page and its title, it takes the old one's place; and either way, or when
  * no tab opens, no other tab is renamed in this window. An old tab shown while the new one is placed, which then is in
  * front or has its page, stays, so that the tab the user brought up is not closed under them; the new one is closed,
- * and the page names the tab in front (chat/index.js retitleTab).
+ * and the page names the tab in front (its panel's title, src/host/chat-editor.js).
  *
  * deps:
  *   vscode               the API: window.tabGroups (all, close), commands.executeCommand
@@ -67,7 +68,7 @@ function createRestoredNames(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     if (!Number.isInteger(group.viewColumn) || group.viewColumn < 1) return false;
     done.set(id, deps.tabName(title, id));
     await vscode.commands.executeCommand('_workbench.openWith', uri, deps.viewType,
-      [group.viewColumn - 1, { inactive: true, preserveFocus: true, pinned: true, index, sticky: tab.isPinned === true }]);
+      [group.viewColumn - 1, { inactive: true, preserveFocus: true, pinned: tab.isPreview !== true, index, sticky: tab.isPinned === true }]);
     let made = find(group, k);
     for (const end = Date.now() + settleMs; !made && Date.now() < end;) { await wait(50); made = find(group, k); }
     const at = made ? group.tabs.indexOf(made) : -1;

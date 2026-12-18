@@ -77,8 +77,23 @@ test('the page of a tab clicked after its kept message was answered writes the a
   await new Promise((r) => setTimeout(r, 400));
   const shownAt = Date.now();
   const provider = control.state.editors['agentTower.chat.chat'].provider;
-  const panel = control.panel();
-  await provider.resolveCustomEditor(provider.openCustomDocument(uriOf(id)), panel);
+  /* The restored tab, its resource without the conversation's title, is put under one that carries it before its page
+     is made (src/host/restored-front.js): VS Code opens that tab in its place and resolves it. */
+  const panels = [];
+  control.state.handlers['_workbench.openWith'] = (uri, viewType, [, opts]) => {
+    const g = control.groups[0];
+    g.tabs.splice(opts.index, 0, { label: '', input: new vscode.TabInputCustom(uri, viewType), isActive: !opts.inactive, group: g });
+    control.tabsChanged();
+    const p = control.panel();
+    panels.push(p);
+    Promise.resolve().then(() => provider.resolveCustomEditor({ uri }, p));
+  };
+  vscode.window.tabGroups.close = async (tabs) => { control.closeTabs([].concat(tabs)); return true; };
+  const restored = control.panel();
+  await provider.resolveCustomEditor(provider.openCustomDocument(uriOf(id)), restored);
+  if (await until(() => /restoredState/.test(restored.webview.html), 2000)) restored.fromPage({ type: 'restoredState', state: null });
+  const panel = await until(() => [restored, ...panels].find((p) => /<body data-agent/.test(p.webview.html)));
+  assert.ok(panel, 'a tab gets the chat page');
   panel.fromPage({ type: 'ready' });
   const reply = await until(() => rowsOf(panel).find((r) => r.kind === 'text' && String(r.text || '').trim() === 'late'));
   assert.ok(reply, `the page shows the answer: ${JSON.stringify(rowsOf(panel).map((r) => [r.kind, r.text]))}`);

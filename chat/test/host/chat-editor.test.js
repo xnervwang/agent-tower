@@ -482,6 +482,38 @@ test('an open conversation that reports no title of its own keeps the title the 
   assert.strictEqual(codex.title, 'Import bank statements');
 });
 
+test('a page whose conversation has nothing to show yet has a panel of its own, and gives its tab to a conversation picked on it, which gets a page built for it', async () => {
+  const convs = { n1: { id: 'n1' }, h1: { id: 'h1' }, h2: { id: 'h2' } };
+  const entries = new Map(), panels = new Map();
+  const manager = {
+    open: async (id) => { if (!entries.has(id)) entries.set(id, { id, conversation: convs[id] }); return { ok: true, entry: entries.get(id) }; },
+    get: (id) => entries.get(id), has: (id) => entries.has(id), unshown: () => false,
+    attach: (id, p) => { if (!panels.has(id)) panels.set(id, new Set()); panels.get(id).add(p); },
+    detach: (id, p) => { if (panels.has(id)) panels.get(id).delete(p); },
+    panelOf: (id) => (panels.has(id) && panels.get(id).size ? [...panels.get(id)].pop() : null),
+    snapshot: (id) => ({ sessionId: id, title: id === 'n1' ? 'New conversation' : 'Port the parser', named: id !== 'n1', activity: 'idle' }),
+    onDidChange: () => ({ dispose() {} }), seen() {}, viewed() {}, close() {},
+  };
+  const shows = [], ended = [];
+  const editor = new ChatEditorProvider({ manager, focus() {}, blank: (entry) => entry.conversation.id === 'n1',
+    show: (panel, entry) => { shows.push({ panel, id: entry.conversation.id, adopts: panel.adoptsPage || null }); return { dispose: () => ended.push(entry.conversation.id) }; } });
+  const tab = control.panel(), other = control.panel();
+  let closed = 0;
+  tab.onDidDispose(() => { closed++; });
+  await editor.resolveCustomEditor({ uri: uriOf('n1') }, tab);
+  await editor.resolveCustomEditor({ uri: uriOf('h2') }, other);
+  assert.ok(shows[0].panel !== tab && typeof shows[0].panel.release === 'function' && shows[0].panel.webview === tab.webview, 'the new conversation\'s page has a panel of its own');
+  assert.strictEqual(shows[1].panel, other, 'one with something to show has the tab\'s own');
+  assert.strictEqual(await editor.handOver('h2', 'h1', { adopt: false }), null, 'a page with the tab\'s own panel keeps its tab');
+  assert.strictEqual(await editor.handOver('n1', 'h1', { adopt: false }), true);
+  assert.deepStrictEqual([shows.length, shows[2].id, shows[2].panel, shows[2].adopts], [3, 'h1', tab, null], 'the picked one gets a page of its own in the tab, built for it');
+  assert.deepStrictEqual([ended, manager.panelOf('n1'), manager.panelOf('h1'), closed], [['n1'], null, tab, 0], 'the new one lets go of the tab, which stays');
+  assert.strictEqual(tab.title, 'Port the parser', 'the tab takes the title of the one it shows now');
+  tab.dispose();
+  other.dispose();
+  assert.deepStrictEqual(ended, ['n1', 'h1', 'h2'], 'closing the tab lets go of the one it shows');
+});
+
 test('a tab that shows the history of a conversation another program has open takes the title the window learns for it', async () => {
   const s = heldSetup();
   let title = '';
