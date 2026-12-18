@@ -101,7 +101,7 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
     renderCtx: () => {}, paintSend: () => {}, openImage: (img) => opened.push(img), addFiles: () => {},
     showLeftOut: (note) => { if (note) banners.push(note); }, sayToReader: (w) => said.push(w),
     heldDocuments: () => documents.map((d) => d.size), takes: () => ({ images: true, files: true, pdf: true, text }),
-    api: { postMessage: (m) => posted.push(m) },
+    api: { postMessage: (m) => posted.push(m) }, saveDraftSoon: () => {},
   };
   const names = Object.keys(deps);
   const made = new Function(...names, `let attSeq = 0;\n${parts()}\nreturn { renderAttachments };`)(...names.map((n) => deps[n]));

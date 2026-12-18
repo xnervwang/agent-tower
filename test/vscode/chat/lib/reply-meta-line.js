@@ -317,11 +317,14 @@ async function run(t) {
         `on the ${p.agent} page a reply that starts with an h${level} has its time line under its words, in the reading ink with no heading spacing`, h);
       check(!!h && !!h.meta && h.buttons.length === 2 && h.buttons.every((b) => Math.abs(mid(b) - mid(h.meta)) <= 1),
         `on the ${p.agent} page that time line is level with Copy and Bookmark`, h && { meta: h.meta, buttons: h.buttons });
-      /* A Codex page draws no remarks: its timeline is its own (chat.js markLines). */
-      if (level === 1 && p.engine !== 'codex') {
+      /* Only a Claude Code page draws a short reply before a call as a remark: a Codex page's timeline is its own, and on
+         an OpenCode page that reply stays a reply, so its words do not move when the call comes (chat.js markLines). */
+      if (level === 1 && p.engine === 'claude') {
         check(!!h && !!h.remark && h.remark.before && !!h.remark.word && !!h.remark.meta && h.remark.meta.right <= h.remark.word.left + 0.5
           && h.remark.color === h.read && h.remark.spacing === 'normal',
           `on the ${p.agent} page a remark has its time line before its words, in the reading ink with no letter spacing`, h && h.remark);
+      } else if (level === 1 && p.engine === 'opencode') {
+        check(!!h && !h.remark, `on the ${p.agent} page the short reply before a call is not made a remark`, h && h.remark);
       }
     }
 

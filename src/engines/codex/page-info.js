@@ -337,7 +337,9 @@ function create(api) {
   const restored = new Map();
   /* By thread id: the model it was loaded with and the window a model call of this load reported. */
   const loads = new Map();
-  const windowsFile = api.ctx && api.ctx.storageDir ? path.join(api.ctx.storageDir, WINDOWS_FILE) : '';
+  /* In the engine's own folder for the whole machine (index.js), else its storage folder. */
+  const ownDir = api.ctx ? api.ctx.dataDir || api.ctx.storageDir : '';
+  const windowsFile = ownDir ? path.join(ownDir, WINDOWS_FILE) : '';
   let kept = null;
   const keptWindows = () => {
     if (kept) return kept;
@@ -450,8 +452,8 @@ function create(api) {
   async function newConversationMode({ cwd = '' } = {}) {
     const { MODES, CUSTOM, MODE_SETTINGS } = require('./conversation');
     let mode = '';
-    if (api.ctx && api.ctx.storageDir) {
-      try { const d = JSON.parse(fs.readFileSync(path.join(api.ctx.storageDir, MODE_FILE), 'utf8')); if (d && MODE_SETTINGS[d.mode]) mode = d.mode; } catch (_) { /* none kept */ }
+    if (ownDir) {
+      try { const d = JSON.parse(fs.readFileSync(path.join(ownDir, MODE_FILE), 'utf8')); if (d && MODE_SETTINGS[d.mode]) mode = d.mode; } catch (_) { /* none kept */ }
     }
     if (!mode) {
       let config = null;
