@@ -113,7 +113,7 @@ function partsNow(arg) {
   const hint = welcome ? welcome.querySelector('.welcome-words > p') : null;
   const out = {
     t: Math.round(performance.now()), seen: !!body && getComputedStyle(body).visibility !== 'hidden', opening: body ? body.dataset.opening || '' : '',
-    status: body ? body.dataset.status || '' : '', view: [innerWidth, innerHeight],
+    status: body ? body.dataset.status || '' : '', view: [innerWidth, innerHeight], px: 1 / (devicePixelRatio || 1),
     head: r($('pageHead')), btns: [...document.querySelectorAll('#pageHead .head-btn')].filter(vis).map((b) => [b.id, q(b.getBoundingClientRect().x)]),
     title: ((document.querySelector('#pageHead .title-inner') || {}).textContent || '').trim(),
     wt: vis($('worktreeBar')) ? r($('worktreeBar')) : null, wtText: (($('worktreeBar') || {}).textContent || '').trim(),
@@ -194,7 +194,10 @@ function flowProblems(s) {
   const bad = [];
   if (!s || !s.seen || s.error) return bad;
   const [W, H] = s.view;
-  const out = (x) => x[0] < -SAME || rightOf(x) > W + SAME || x[1] < -SAME || bottomOf(x) > H + SAME;
+  /* The page's width and height are whole pixels (innerWidth, innerHeight), where a window drawn at fewer screen pixels
+     than page pixels lays the page out to a fraction of one: a part may end up to a screen pixel past them inside it. */
+  const edge = Math.max(SAME, s.px || 0);
+  const out = (x) => x[0] < -SAME || rightOf(x) > W + edge || x[1] < -SAME || bottomOf(x) > H + edge;
   const stack = [['header', s.head], ['worktree bar', s.wt], ['read-only banner', s.held], ['log', s.mid]].filter(([, x]) => x && x[3] > 0);
   for (let i = 1; i < stack.length; i++) if (stack[i][1][1] < bottomOf(stack[i - 1][1]) - SAME) bad.push(`the ${stack[i][0]} is over the ${stack[i - 1][0]}`);
   for (const [n, x] of [...stack, ['foot', s.foot]]) if (x && x[3] > 0 && out(x)) bad.push(`the ${n} leaves the page`);
