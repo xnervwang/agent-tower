@@ -195,8 +195,9 @@ const ICONS = Object.freeze({
   chevron: stroke('M6 4l4 4-4 4'),
 });
 /* `extra`, when given, is the history list's part of the page: { csp, head, tail } (src/host/history-list.js pageParts).
-   Without it the page has no list of conversations, and says how to open one in the view instead. */
-function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null) {
+   Without it the page has no list of conversations, and says how to open one in the view instead. Once every part of
+   the page listens, the page says homeReady { page } (`page` names this drawing of it). */
+function emptyPage(nonce = crypto.randomBytes(16).toString('base64'), extra = null, page = 0) {
   const src = extra && extra.csp ? `${extra.csp} ` : '';
   const arrow = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
@@ -462,7 +463,10 @@ window.addEventListener('message', (ev) => {
   drawChats();
 });
 window.addEventListener('focus', () => vscode.postMessage({ type: 'pageFocused' }));
-box.focus();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
+box.focus();
+/* After Codex's sign-in page, which joins the page's messages once the page is parsed (media/codex-signin.js). */
+const homeReady = () => vscode.postMessage({ type: 'homeReady', page: ${Number(page) || 0} });
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', homeReady, { once: true }); else homeReady();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;
 }
 
 /* Whether this VS Code can show the view in its secondary side bar (1.106 and later). Cursor, whose secondary side bar
@@ -602,7 +606,14 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if (memo && typeof memo.update === 'function') Promise.resolve(memo.update(KEY, id || undefined)).catch(() => {});
   };
   let blankHistory = null;
+  /* The home page the view shows, { page, said }, `said` the last homeCodex posted to it; null while it shows another
+     page. VS Code hands a page that loads slowly the messages posted to it before it has loaded (its webview's load
+     timeout), so that one posted before the page's script runs is lost: when the page says homeReady, it is posted to
+     it again. */
+  let homeShown = null;
+  let homePages = 0;
   const offBlank = () => {
+    homeShown = null;
     if (blankSub) { try { blankSub.dispose(); } catch (_) { /* gone */ } blankSub = null; }
     if (blankHistory) { try { blankHistory.dispose(); } catch (_) { /* gone */ } blankHistory = null; }
   };
@@ -665,7 +676,9 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     let extra = null;
     try { extra = history ? history.parts(view.webview) : null; } catch (e) { log(`the sidebar's history list: ${(e && e.message) || e}`); extra = null; }
     view.webview.options = extra && extra.roots ? { enableScripts: true, localResourceRoots: extra.roots } : { enableScripts: true };
-    view.webview.html = emptyPage(undefined, extra);
+    const shownNow = { page: ++homePages, said: null };
+    homeShown = shownNow;
+    view.webview.html = emptyPage(undefined, extra, shownNow.page);
     const w = view.webview;
     /* What Codex's home page picked for its message: only while it is Codex's, and only files that are absolute paths. */
     const picked = (m) => {
@@ -683,6 +696,10 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     };
     blankSub = w.onDidReceiveMessage((m) => {
       if (!m || typeof m.type !== 'string') return;
+      if (m.type === 'homeReady') {
+        if (m.page === shownNow.page && homeShown === shownNow && shownNow.said && view && view.webview === w && !holder) Promise.resolve(w.postMessage(shownNow.said)).catch(() => {});
+        return;
+      }
       historyHeard(m);
       if (m.type === 'start') {
         const text = typeof m.text === 'string' ? m.text.slice(0, 200000) : '';
@@ -725,11 +742,13 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     Promise.resolve().then(() => home()).catch((e) => { log(`the sidebar's home page: ${(e && e.message) || e}`); return null; }).then((info) => {
       if (n !== homeSeq || !view || view.webview !== w || holder) return;
       homeInfo = info && Array.isArray(info.modes) ? info : null;
-      Promise.resolve(w.postMessage(homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
+      const said = homeInfo ? { type: 'homeCodex', on: true, modes: homeInfo.modes, mode: homeInfo.mode, title: homeInfo.title, learn: !!homeInfo.learn,
         ...(homeInfo.model ? { model: homeInfo.model } : {}), ...(typeof homeInfo.ide === 'boolean' ? { ide: homeInfo.ide } : {}), ...(homeInfo.tools ? { tools: homeInfo.tools } : {}),
         ...(homeInfo.init === true ? { init: true } : {}), ...(['loading', 'failed'].includes(homeInfo.modelState) ? { modelState: homeInfo.modelState } : {}),
         ...(homeInfo.signIn === true ? { signIn: true } : {}) }
-        : { type: 'homeCodex', on: false })).catch(() => {});
+        : { type: 'homeCodex', on: false };
+      if (homeShown) homeShown.said = said;
+      Promise.resolve(w.postMessage(said)).catch(() => {});
       /* Codex's models still loading: the page is told again once they are listed or could not be. */
       if (homeInfo && homeInfo.later && typeof homeInfo.later.then === 'function') homeInfo.later.then(() => { if (n === homeSeq) tellHome(); });
     });
