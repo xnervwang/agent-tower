@@ -52,7 +52,8 @@ test('composer-fit.js marks a wide box whose row does not fit even squeezed, rea
   assert.ok(grain / (1 / 1.44) < 0.14, 'and 0.14px past it there still does not');
   assert.match(SCRIPT, /const edge = tools\.getBoundingClientRect\(\)\.right - px\(s\.borderRightWidth\) - px\(s\.paddingRight\);/);
   assert.doesNotMatch(SCRIPT, /scrollWidth > tools\.clientWidth \+ 1/, 'no whole pixel of slack');
-  /* The mark is on #composer, outside the row it watches, so setting it fits nothing again. */
-  assert.match(SCRIPT, /new MutationObserver\(later\)\.observe\(tools, \{ subtree: true,/);
+  /* The mark is on #composer, outside the row it watches, so setting it fits nothing again; the row is fitted as soon as
+     its parts change, before the frame is drawn, and what the fitting changes in the row starts no fitting of its own. */
+  assert.match(SCRIPT, /const parts = new MutationObserver\(\(\) => \{\n\s*watchParts\(\);\n\s*F\.fits = \(F\.fits \|\| 0\) \+ 1;\n\s*fitRow\(\);\n\s*parts\.takeRecords\(\);\n\s*\}\);\n\s*parts\.observe\(tools, \{ subtree: true,/);
   assert.match(SCRIPT, /if \(composer\.clientWidth !== width\) \{ width = composer\.clientWidth; later\(\); \}/, 'and only a change of the box\'s width, not of its height, fits it again');
 });

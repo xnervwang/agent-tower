@@ -402,9 +402,18 @@
     new ResizeObserver(() => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } }).observe(composer);
     sizes = new ResizeObserver(later);
   }
-  /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. */
+  /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. Fitted at once rather
+     than on the next frame: the page draws its rows in an animation frame's callbacks, where a frame asked for is the
+     one after, so a part that comes would first be drawn in a row not yet fitted to it and move to its line a frame
+     later. The changes the fitting makes itself are dropped, so that it does not start itself again. */
   if (typeof MutationObserver === 'function') {
-    new MutationObserver(later).observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-cache-window', 'style'] });
+    const parts = new MutationObserver(() => {
+      watchParts();
+      F.fits = (F.fits || 0) + 1;
+      fitRow();
+      parts.takeRecords();
+    });
+    parts.observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-cache-window', 'style'] });
     /* The theme's and the editor's font variables on the page's root, and the body's classes. */
     const looks = new MutationObserver(later);
     looks.observe(document.documentElement, { attributeFilter: ['style'] });
