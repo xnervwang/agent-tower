@@ -109,7 +109,7 @@ function modeFrame({ mode = '', says = 0, noLine = false } = {}) {
   const select = { get value() { f.reads++; if (f.reads > says) f.value = f.value || mode; return f.value; } };
   const document = {
     getElementById: (id) => (id === 'mode' ? select : null),
-    querySelector: (s) => (s === '#composer > .cl-mode-line' && f.value === 'auto' && !noLine ? {} : null),
+    querySelector: (s) => (s === '.cl-mode-line:has(~ #composer)' && f.value === 'auto' && !noLine ? {} : null),
   };
   f.evaluate = async (fn, arg) => { globalThis.document = document; try { return fn(arg); } finally { delete globalThis.document; } };
   f.selectOption = async (s, v) => { assert.strictEqual(s, '#mode'); f.picks.push(v); f.value = v; };
