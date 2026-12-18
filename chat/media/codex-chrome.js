@@ -849,6 +849,14 @@
   /* Whether Work locally shows: not over a conversation that has not started in a folder outside any git repository,
      as Codex's draws no such button there. */
   const whereShown = ({ started = false, git = true } = {}) => started || git;
+  /* Where the conversation's folder is as the page's HTML says it (body data-cx-where, src/host/codex-chrome.js whereOf):
+     { git } and, where the host could tell, { started }; null where the HTML says nothing. */
+  function whereBoot(body) {
+    let v = null;
+    try { v = JSON.parse((body && body.dataset && body.dataset.cxWhere) || 'null'); } catch (_) { v = null; }
+    if (!v || typeof v !== 'object') return null;
+    return { git: v.git !== false, ...(typeof v.started === 'boolean' ? { started: v.started } : {}) };
+  }
   /* What a click on the meter says over it once Codex answers, and after how long a click Codex has not answered says
      so. */
   const COMPACT_SAID = Object.freeze({ started: 'Compaction started', busy: 'Compact is disabled while a chat is in progress',
@@ -2333,10 +2341,11 @@
     });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
-    /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch, started }): in a git
-       repository or not, the branch checked out there, and whether the conversation has started (null where the host
-       does not say). */
-    let whereNow = { git: true, branch: '', started: null };
+    /* Where the conversation's folder is, as the page's HTML says it (whereBoot) and the host tells it once the page has
+       loaded ('cxChromeWhere' { git, branch, started }): in a git repository or not, the branch checked out there, and
+       whether the conversation has started (null where the host does not say). */
+    const boot = whereBoot(document.body);
+    let whereNow = { git: boot ? boot.git : true, branch: '', started: boot && 'started' in boot ? boot.started : null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     /* Until the page has its first state (chat.js's head, null before it) it cannot tell a conversation that has started
        from one that has not, unless the host has said which: without that the row is not taken away yet, as the host's
@@ -2348,6 +2357,14 @@
       const shown = whereShown({ started: started() || whereNow.started === true, git: whereNow.git });
       if (!shown && !known && !where.hidden) return;
       where.hidden = !shown;
+    }
+    /* With where the folder is in the page's HTML (whereBoot), the page draws from its first frame what it will keep: a
+       new conversation's page has no header of Codex's own (paintTitle) and, outside git, no Work locally row; an
+       opened one keeps the row. Neither waits for the host's word or the page's first state, which can come after the
+       page's first frames. */
+    if (boot) {
+      if (boot.started === false) paintTitle();
+      paintWhere();
     }
     whereBtn.addEventListener('click', () => {
       hideTip();
@@ -3425,7 +3442,7 @@
     placeholderOf, askTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, slashIdOf,
-    recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
+    recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
     FOCUS_KEYS, keyboardFocus, create };
