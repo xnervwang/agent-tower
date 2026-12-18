@@ -7281,15 +7281,19 @@
         const { meta, time } = metaRow();
         entry.meta = meta;
         entry.time = time;
+        /* Rewind to here and Fork from here keep their names in their tooltips and for a screen reader, as a narrow
+           Codex page shows their icons alone (codex-messages.css). */
         entry.rewindBtn = el('button', 'rewind');
         entry.rewindBtn.type = 'button';
         entry.rewindBtn.append(icon('discard'), el('span', null, 'Rewind to here'));
-        entry.rewindBtn.title = rewindTitle();
+        entry.rewindBtn.title = `Rewind to here\n${rewindTitle()}`;
+        entry.rewindBtn.setAttribute('aria-label', 'Rewind to here');
         entry.rewindBtn.hidden = true;
         entry.forkBtn = el('button', 'fork');
         entry.forkBtn.type = 'button';
         entry.forkBtn.append(icon('repo-forked'), el('span', null, 'Fork from here'));
-        entry.forkBtn.title = 'Copy the conversation before this message into a new one, in a new tab';
+        entry.forkBtn.title = 'Fork from here\nCopy the conversation before this message into a new one, in a new tab';
+        entry.forkBtn.setAttribute('aria-label', 'Fork from here');
         entry.forkBtn.hidden = true;
         /* Edit message, as Codex's own page has it on your latest message while the conversation is idle. */
         entry.editBtn = el('button', 'fork edit-msg');
@@ -9497,7 +9501,7 @@
       if (entry.forkBtn) entry.forkBtn.hidden = true;
       if (entry.menuBtn) entry.menuBtn.hidden = !msgMenuRows(entry).some((r) => r.act);
     } else {
-      if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = rewindTitle(); }
+      if (entry.rewindBtn) { entry.rewindBtn.hidden = !(caps.rewind && idle); entry.rewindBtn.title = `Rewind to here\n${rewindTitle()}`; }
       if (entry.forkBtn) entry.forkBtn.hidden = !(caps.forkFrom && idle);
       if (entry.menuBtn) entry.menuBtn.hidden = !(caps.rewind && caps.codeRewind === 'menu' && idle);
     }
