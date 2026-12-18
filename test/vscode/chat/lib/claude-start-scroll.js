@@ -35,7 +35,6 @@ const PANEL = Object.freeze({ lane: 8, side: 16, thumb: { width: 4, right: 2, to
 const HIGH = 320;
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
-const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
 
 /* In the page: the empty page's box, lanes, attribute, pointer and the boxes of the parts in it. */
 function startPage() {
@@ -103,8 +102,13 @@ async function run(t) {
   let id = '';
   let f = null;
   let sized = null;
+  let size = null;
   try {
     PX = await SP.screenPx(page);
+    /* The window sized with its scale kept, which page.setViewportSize would set to 1 (screen-px.js sizer); first its
+       own size and scale, which a step before this one may have left otherwise. */
+    size = await SP.sizer(page, check);
+    await size.back();
     await k.standIn('Stand-in start scroll', 'claude-look-sizes', log);
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
@@ -167,7 +171,7 @@ async function run(t) {
 
       // A window about 320 pixels high, with a block that does not give way.
       if (!sized) sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
-      await page.setViewportSize({ width: dots(sized[0]), height: dots(HIGH) });
+      await size.to(sized[0], HIGH);
       await until(async () => near(await page.evaluate(() => window.innerHeight), HIGH, 1) || null, 5000, 100);
       const over = await until(async () => (await f.evaluate(room, true)) || null, 15000, 200);
       const s = over ? await f.evaluate(startPage) : null;
@@ -221,14 +225,14 @@ async function run(t) {
       }
 
       await f.evaluate(room, false);
-      await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
+      await size.back();
       await until(async () => near(await page.evaluate(() => window.innerHeight), sized[1], 1) || null, 5000, 100);
       const back = await until(async () => { const b = await f.evaluate(startPage); return b && !b.overflows ? b : null; }, 15000, 200);
       check(!!back && back.pointer === 'none', `(${name}) once it fits again the empty page lets the pointer through again`, back);
     }
   } finally {
     if (f) await f.evaluate(room, false).catch(() => {});
-    if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
+    if (size) await size.close();
     await page.mouse.move(2, 2).catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});

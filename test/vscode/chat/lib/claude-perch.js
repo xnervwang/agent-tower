@@ -133,7 +133,6 @@ async function run(t) {
   const themeWas = await call('return vscode.workspace.getConfiguration("workbench").inspect("colorTheme").globalValue;');
   const setTheme = (id) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;',
     id === undefined ? null : id);
-  const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
   /* A picture of the page's element `sel`: in a zoomed-out window a picture of the element alone is taken from
      somewhere else, and it is cut out of the picture of the whole window, one screen pixel to its pixel
      (lib/claude-answer-arrow.js). { img, scale, dx, dy }: image pixels to a CSS pixel, the element's top left in it. */
@@ -146,8 +145,11 @@ async function run(t) {
     const img = pixels.decode(await at.screenshot());
     return { img, scale: 0, dx: 0, dy: 0 };
   };
+  /* The window sized with its scale kept, which page.setViewportSize would set to 1 (screen-px.js sizer); first its own
+     size and scale, which a step before this one may have left otherwise. */
+  const size = await SP.sizer(page, check);
+  await size.back();
   const sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
-  let resized = false;
   let changedTheme = false;
   const conv = await C.open(t, { channel: 'Stand-in perch' });
   if (!conv) return;
@@ -225,17 +227,15 @@ async function run(t) {
     const back = await once((v) => !!v.perch && !v.perch.off && v.perch.seen);
     check(!back.perch.off && back.perch.seen, 'without that room the figure is drawn again', back.perch);
     const view = back.perch.view;
-    resized = true;
-    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1] - (view - 590)) });
+    await size.to(sized[0], sized[1] - (view - 590));
     const short = await once((v) => !!v.perch && v.perch.view > 0 && v.perch.view < 600 && v.perch.off === 'view');
     check(short.perch.off === 'view' && !short.perch.seen && near(short.perch.room, 28), `under a view of 600px (${short.perch.view}px) no figure is drawn, its room 28px`, short.perch);
     /* A zoomed-out window's height is whole screen pixels: one more of them keeps the view from falling short of 600. */
-    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1] - (view - 600) + (PX > 1 ? PX : 0)) });
+    await size.to(sized[0], sized[1] - (view - 600) + (PX > 1 ? PX : 0));
     const tall600 = await once((v) => !!v.perch && v.perch.view >= 600 && !v.perch.off);
     check(!tall600.perch.off && tall600.perch.seen, `on a view of ${tall600.perch.view}px the figure is drawn`, tall600.perch);
-    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
+    await size.back();
     await until(async () => near(await page.evaluate(() => window.innerHeight), sized[1]) || null, 5000, 100);
-    resized = false;
 
     /* With motion reduced the figure does not move. */
     const still = await f.evaluate(() => {
@@ -270,7 +270,7 @@ async function run(t) {
     check(!!ended && !gone.perch && !ended.broken.length && !C.BROKEN.test(ended.log) && !ended.errors.length, 'answered, the question\'s figure goes and the turn ends, the page logging no error',
       ended && { perch: gone.perch, broken: ended.broken, errors: ended.errors });
   } finally {
-    if (resized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
+    await size.close();
     if (changedTheme) await setTheme(themeWas).catch(() => {});
     await conv.close();
   }

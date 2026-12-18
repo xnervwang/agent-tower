@@ -123,13 +123,15 @@ const wordsFor = (n) => `${n} more option${n === 1 ? '' : 's'}`;
 async function run(t) {
   const { page, call, check, shot, until } = t;
   PX = await SP.screenPx(page);
-  const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (id) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', id);
   const c = await common.open(t, 'ask-room');
   if (!c) return;
   const EDITOR = common.EDITOR;
-  let sized = null;
+  /* The window sized with its scale kept, which page.setViewportSize would set to 1 (screen-px.js sizer); first its own
+     size and scale, which a step before this one may have left otherwise. */
+  const size = await SP.sizer(page, check);
+  await size.back();
   try {
     const inTheme = async (id, kind) => {
       await theme(id);
@@ -186,8 +188,7 @@ async function run(t) {
     // R4. A window 600px high.
     await inTheme('Default Dark Modern', 'vscode-dark');
     const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
-    sized = at;
-    await page.setViewportSize({ width: dots(at[0]), height: dots(600) });
+    await size.to(at[0], 600);
     await until(async () => SP.near(await page.evaluate(() => window.innerHeight), 600, PX, 1) || null, 5000, 100);
     const low = await when((x) => x.under.includes(600) && near(x.view, x.viewFor));
     if (check(!!low, 'in a window 600px high the card is under the steps of its view below 600', low || await now())) sums(low, 'a window 600px high');
@@ -203,7 +204,7 @@ async function run(t) {
     let cardWidth = 0;
     for (const [aim, step, narrow] of [[345, 360], [315, 330], [285, 300], [285, 300, true]]) {
       const width = narrow ? at[0] - Math.max(0, cardWidth - 760) : at[0];
-      await page.setViewportSize({ width: dots(width), height: dots(aim + offset) });
+      await size.to(width, aim + offset);
       const y = await when((x) => x.under.includes(step) && near(x.view, x.viewFor, 1.5) && x.under.length === 1 + [600, 480, 400, 360, 330, 300].indexOf(step) && (!narrow || x.low.width < 868));
       if (!check(!!y, `in a window whose view is about ${aim}px${narrow ? ', narrowed,' : ''} the card is under the step ${step} of its view`, y || await now())) continue;
       const L = y.low;
@@ -229,9 +230,8 @@ async function run(t) {
         }
       }
     }
-    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
-    await until(async () => SP.near(await page.evaluate(() => window.innerHeight), sized[1], PX, 1) || null, 5000, 100);
-    sized = null;
+    await size.back();
+    await until(async () => SP.near(await page.evaluate(() => window.innerHeight), at[1], PX, 1) || null, 5000, 100);
 
     // R5. Answered.
     for (const q of ASK.questions) {
@@ -246,7 +246,7 @@ async function run(t) {
     check(!free.held && free.overflow !== 'hidden', 'and the page no longer holds a card', free);
     common.drewCleanly(check, ended, 'the question card\'s room');
   } finally {
-    if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
+    await size.close();
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     await c.close();
   }

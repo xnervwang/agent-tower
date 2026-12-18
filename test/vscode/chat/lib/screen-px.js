@@ -15,7 +15,8 @@
  *                        is more than a page pixel
  *   edge(w, px)          the width an edge of w page pixels is drawn with: a whole number of screen pixels, one at least
  *   isEdge(v, w, px)     whether a computed width v (a number, or a length such as '1.44px') is an edge of w pixels
- *   sizer(page)          sizes the window of page (the workbench's) with its scale kept: { to(w, h), back(), close() }
+ *   sizer(page, check)   sizes the window of page (the workbench's) with its scale kept: { to(w, h), back(), close() };
+ *                        with a step's check, each to() checks the size is reached and the scale unchanged
  *
  * page.setViewportSize does not keep a window's scale: it sets the window's metrics with Playwright's device scale
  * factor, which is 1 for a page Playwright did not open, so a window drawn at another scale (AGENT_TOWER_UI_SCALE,
@@ -48,8 +49,9 @@ function isEdge(v, w, px = 1) {
   return Number.isFinite(n) && Math.abs(n - edge(w, px)) <= 0.02;
 }
 
-async function sizer(page) {
+async function sizer(page, check) {
   const cdp = await page.context().newCDPSession(page);
+  const scale = () => page.evaluate(() => window.devicePixelRatio);
   const drawn = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   /* The page's size once it fits [w, h] within 2 pixels, or has not changed for 300 ms, or after `ms`. */
@@ -69,6 +71,7 @@ async function sizer(page) {
   let per = [1, 1];
   async function to(w, h) {
     const want = [w === null || w === undefined ? (await drawn())[0] : w, h];
+    const was = check ? await scale() : 0;
     let r = null;
     for (let i = 0; i < 3; i++) {
       const vp = { width: Math.round(want[0] * per[0]), height: Math.round(want[1] * per[1]) };
@@ -76,6 +79,11 @@ async function sizer(page) {
       r = await settle(want[0], want[1], 5000);
       if (Math.abs(r[0] - want[0]) <= 2 && Math.abs(r[1] - want[1]) <= 2) break;
       if (r[0] > 0 && r[1] > 0) per = [vp.width / r[0], vp.height / r[1]];
+    }
+    if (check) {
+      const now = await scale();
+      check(!!r && Math.abs(r[0] - want[0]) <= 2 && Math.abs(r[1] - want[1]) <= 2 && now === was,
+        `the window is brought to ${Math.round(want[0] * 10) / 10} by ${Math.round(want[1] * 10) / 10} pixels, drawn at its scale`, { got: r, scale: [was, now] });
     }
     return r;
   }

@@ -29,6 +29,7 @@ const vm = require('../../../../chat/src/ui/view-model.js');
 const common = require('./t3-replies-common');
 const { helpers } = require('./window');
 const { roomFor } = require('./claude-two-sides');
+const SP = require('./screen-px');
 const { WAIT } = require('../helper/stand-in-turns/claude-wait-dot');
 
 const TURNS = 40;
@@ -176,12 +177,14 @@ async function run(t) {
   const navWas = await call('return vscode.workspace.getConfiguration("agentTower.chat").inspect("conversationNavigation").globalValue;');
   const layout = (share) => call(share ? 'await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;'
     : 'await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;', share || 0);
-  const sized = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
-  const PX = await page.evaluate(() => 1 / window.devicePixelRatio).catch(() => 1);
+  /* The window `h` page pixels high, or with h null its own size again, its width and its scale kept (screen-px.js
+     sizer: page.setViewportSize would set the scale to 1); first its own size and scale, which a step before this one
+     may have left otherwise. */
+  const size = await SP.sizer(page, check);
+  await size.back();
   const heightTo = async (h) => {
-    const k = PX > 1 ? PX : 1;
-    await page.setViewportSize({ width: Math.round(sized[0] / k), height: Math.round(h / k) });
-    await until(async () => { const y = await page.evaluate(() => window.innerHeight); return Math.abs(y - h) <= 2 + (PX > 1 ? PX : 0) ? y : null; }, 5000, 100);
+    if (h === null) await size.back();
+    else await size.to(null, h);
     await sleep(500);
   };
   let reopen = null;
@@ -277,7 +280,7 @@ async function run(t) {
           }
         }
       } finally {
-        if (short) await heightTo(sized[1]).catch(() => {});
+        if (short) await heightTo(null).catch(() => {});
         short = false;
         await layout(0).catch(() => {});
         await update('window', 'zoomLevel', zoomWas).catch(() => {});
@@ -343,7 +346,8 @@ async function run(t) {
       }
     }
   } finally {
-    if (short) await heightTo(sized[1]).catch(() => {});
+    if (short) await heightTo(null).catch(() => {});
+    await size.close();
     await layout(0).catch(() => {});
     await update('window', 'zoomLevel', zoomWas).catch(() => {});
     await setting('agentTower.chat.conversationNavigation', navWas === undefined ? null : navWas).catch(() => {});
