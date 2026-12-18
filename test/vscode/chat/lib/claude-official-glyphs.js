@@ -14,9 +14,10 @@
  * panel's orange dot once it is marked unread. Sizes within half a pixel; the drawings are compared with the panel's
  * icon table word for word.
  * A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
- * step may leave at Auto (lib/claude-popup-fit.js picks it). The step clears the remembered mode before it opens its
- * conversation, as a window where none was picked has it, and puts it back afterwards, through the window tests'
- * handle api.test.claudeLastMode.
+ * step may leave at Auto; with none used last it starts in Auto once its channel's program has listed a model that runs
+ * auto mode (src/engines/claude/index.js autoByDefault), which an earlier step's program on the same channel name may
+ * have done. So the step has Manual as the mode used last while it opens its conversation, and puts the one before
+ * back afterwards, through the window tests' handle api.test.claudeLastMode.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -118,11 +119,11 @@ async function run(t) {
   const { call } = t;
   const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
   const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
-  if (lastWas) await ext('return api.test.claudeLastMode(arg);', '');
+  const pinned = lastWas !== null && await ext('return api.test.claudeLastMode(arg);', 'default').catch(() => false);
   try {
     await look(t);
   } finally {
-    if (lastWas) await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
+    if (pinned) await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
   }
 }
 
