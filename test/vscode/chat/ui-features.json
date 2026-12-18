@@ -1679,4 +1679,10 @@
   "steps": ["corpus-switch"], "looks": ["corpus-switch-01-old", "corpus-switch-02-tower", "corpus-switch-03-after"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "corpus-closed-carry", "what": "After the switch from the extensions Agent Tower replaces, Agent Tower's conversation list has a Recently closed section with every conversation Agent Plus's list had under Recently closed before the switch",
   "steps": ["corpus-closed-carry"], "looks": ["corpus-closed-carry-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "page-parts-workspace", "what": "The chat page's look settings in a workspace's settings: with the times and turn figures turned off there alone, a Claude Code page leaves them out, and shows them again once the workspace's values go; Esc stops, a user setting as in Claude Code, is refused there",
+  "steps": ["page-parts-workspace"], "looks": ["page-parts-workspace-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "host-window-settings", "what": "Two windows of one conversation host, one with prompt suggestions turned off in its settings: each window's Claude Code conversation starts its program with its own window's value, and both windows give their engines the same folder for the whole machine",
+  "steps": ["host-window-settings"], "looks": ["host-window-settings-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "state-stores", "what": "What Agent Tower keeps in VS Code's global and workspace state: every key in the store the table of states gives it, the Amazon Bedrock key in neither, and the work plan plugin's copies in one folder for the whole machine",
+  "steps": ["state-stores"], "looks": ["state-stores-01"], "settings": [], "commands": [], "views": [] }
 ]

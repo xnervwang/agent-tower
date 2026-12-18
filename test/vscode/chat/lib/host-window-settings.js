@@ -30,7 +30,7 @@ function initializeOf(log, starts, word) {
   return start ? start.promptSuggestions : undefined;
 }
 
-/* t: { check, until, second, folder, root } where second(settings, name) opens another window on the same home. */
+/* t: { check, shot, until, second, folder, root } where second(settings, name) opens another window on the same home. */
 async function run(t) {
   const { check, until } = t;
   const on = await t.second({ 'agentTower.chat.runInBackground': true }, 'hws-on');
@@ -50,6 +50,8 @@ async function run(t) {
     await ca.send(`Say the single word ${WORDS.on}`);
     await cb.send(`Say the single word ${WORDS.off}`);
     check(!!(await ca.ended(WORDS.on)) && !!(await cb.ended(WORDS.off)), 'both conversations answer, each in its own window');
+    await t.shot('host-window-settings-01', { on: off.page, part: common.EDITOR, features: ['host-window-settings'],
+      expect: `A Claude Code chat page in the window whose prompt suggestions are off: the message "Say the single word ${WORDS.off}" and the reply "${WORDS.off}"; the message box at the foot is empty and idle. No error.` });
     const said = [await until(() => initializeOf(log, starts, WORDS.on), 10000), await until(() => initializeOf(log, starts, WORDS.off), 10000)];
     check(said[0] === true && said[1] === false,
       "each conversation's program starts with prompt suggestions as its own window has them, on in the one and off in the other", { said, read: linesOf(log).slice(-6), starts: linesOf(starts) });

@@ -653,6 +653,22 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const wrong = keys.filter((k) => SCOPES[k] && (SCOPES[k] === 'window') !== (r.taken[k] === true));
     check(!wrong.length, 'a window setting is taken from the workspace settings; an application or a machine setting is refused there',
       wrong.map((k) => [k, SCOPES[k], r.taken[k] ? 'taken' : `refused: ${r.refused[k] || 'not read back'}`]));
+    /* A picture of the folder's settings file holding two window settings, the application one beside them refused. */
+    try {
+      const shown = await call(`const c = vscode.workspace.getConfiguration();
+        await c.update('agentTower.chat.timestamps', false, vscode.ConfigurationTarget.Workspace);
+        await c.update('agentTower.notifications.finished', false, vscode.ConfigurationTarget.Workspace);
+        let refused = false;
+        try { await c.update('agentTower.chat.escapeStops', false, vscode.ConfigurationTarget.Workspace); } catch (_) { refused = true; }
+        const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+        await vscode.window.showTextDocument(d, { preview: false });
+        return refused;`, file);
+      check(shown === true, 'beside the two window settings written there, agentTower.chat.escapeStops is refused in the workspace settings', shown);
+      await look('settings-scope-workspace-file', { expect: 'An editor tab with the folder\'s .vscode/settings.json: it holds "agentTower.chat.timestamps": false and "agentTower.notifications.finished": false, and no "agentTower.chat.escapeStops" line. No error and no notification.' });
+    } finally {
+      await exec('workbench.action.closeActiveEditor').catch(() => {});
+      if (had === null) { try { fs.rmSync(file, { force: true }); } catch (_) { /* none */ } } else fs.writeFileSync(file, had);
+    }
     await clearToasts();
   });
 

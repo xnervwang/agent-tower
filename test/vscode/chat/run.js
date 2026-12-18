@@ -3938,11 +3938,11 @@ async function main() {
     if (!real && step('claude-signin-look')) await require('./lib/t5-signin-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
     /* The look settings in this workspace's settings (lib/page-parts-workspace.js). */
-    if (!real && step('page-parts-workspace')) await require('./lib/page-parts-workspace').run({ page, call, check, until, folder: p.folder, root });
+    if (!real && step('page-parts-workspace')) await require('./lib/page-parts-workspace').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Two windows of one conversation host, each with its own prompt suggestions setting (lib/host-window-settings.js). */
-    if (!real && step('host-window-settings')) await require('./lib/host-window-settings').run({ check, until, second, folder: p.folder, root });
+    if (!real && step('host-window-settings')) await require('./lib/host-window-settings').run({ check, shot, until, second, folder: p.folder, root });
     /* Where each key of the extension's state is kept (lib/state-stores.js), after the steps before have used the window. */
-    if (step('state-stores')) await require('./lib/state-stores').run({ check, ext, home: p.home });
+    if (step('state-stores')) await require('./lib/state-stores').run({ check, shot, call, ext, home: p.home });
     if (!real && step('old-settings')) {
       /* A window of its own for lib/old-settings.js, on a home, a chat home and a Codex home of its own, that starts with
          the replaced extensions' settings in its user settings, so that Agent Tower carries them over as it first starts. */

@@ -17,7 +17,7 @@ const common = require('./t3-replies-common');
 
 const PARTS = Object.freeze(['timestamps', 'turnFigures']);
 
-/* t: { page, call, check, until, folder, root } */
+/* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
   const { call, check, until } = t;
   const file = path.join(t.folder, '.vscode', 'settings.json');
@@ -36,6 +36,8 @@ async function run(t) {
     check(wrote.every((w) => w === 'taken'), "agentTower.chat.timestamps and turnFigures are taken in the workspace's settings", wrote);
     const hid = await until(async () => { const o = await off(); return o && PARTS.every((p) => o.includes(p)) ? o : null; }, 15000);
     check(!!hid, "with the workspace's settings turning them off, the page leaves both parts out", await off());
+    await t.shot('page-parts-workspace-01', { features: ['page-parts-workspace'], part: common.EDITOR,
+      expect: 'A Claude Code chat page with no message yet, its message box at the foot. Nothing on the page is cut off or drawn over another part. No error.' });
     const users = [];
     for (const p of PARTS) users.push(await user(`agentTower.chat.${p}`));
     check(users.every((v) => v === null), 'the user settings still say nothing of them', users);
