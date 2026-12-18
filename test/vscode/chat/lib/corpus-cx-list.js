@@ -75,6 +75,10 @@ async function run(t) {
     const from = path.join(t.home, '.codex', sub);
     if (fs.existsSync(from)) fs.cpSync(from, path.join(codexHome, sub), { recursive: true, preserveTimestamps: true });
   }
+  /* What keeps the codex this step starts on this machine (test/vscode/lib/codex-net-guard.js, which refuses one that
+     could reach beyond it): a model provider on 127.0.0.1, which the step never asks, and analytics, the metrics
+     exporter and the plugins feature off. */
+  require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
   const made = shapes.write({ codexHome, folders: [folderA, folderB], syncReads: SYNC_READS });
   const log = path.join(t.out, 'corpus-cx-list-requests.jsonl');
   const gate = path.join(root, 'corpus-cx-list-gate');
