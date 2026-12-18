@@ -5929,6 +5929,10 @@ async function main() {
     /* A follow-up queued while a turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page,
        both on the codex of Codex's extension (lib/cx-queue-reload-official.js). */
     if (!real && step('cx-queue-reload-official')) await require('./lib/cx-queue-reload-official').run({ ...corpusT, page, call, win: w });
+    /* Windows only: Codex's Windows sandbox not set up, on Codex's own page and on Agent Tower's, both on the codex of
+       Codex's extension (lib/cx-winsandbox-official.js). */
+    if (!real && step('cx-winsandbox-official')) await require('./lib/cx-winsandbox-official').run({ ...corpusT, page, call,
+      codexGuard: { program: (prog, o) => codexNetGuard.guardProgram(prog, netGuard, { env, ...o }), env: () => (WIN ? netGuard.env() : {}) } });
     try {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });

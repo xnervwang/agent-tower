@@ -9,8 +9,11 @@
  * read, an app-server with no such request, the administrator's allowedWindowsSandboxImplementations, and setups that
  * windowsSandbox/setupStart starts and windowsSandbox/setupCompleted ends, well or not. Each case checks the requests
  * the engine makes with their parameters, what the page is told, and which of a conversation's calls that start a turn
- * are kept back, as Codex's own page keeps its submit back. On any system but Windows nothing is asked or kept back.
- * Then the same through the engine itself, against the stand-in app-server, with the system taken to be Windows.
+ * are kept back, as Codex's own page keeps its submit back, and which conversations are told to run read only meanwhile,
+ * as Codex's composer runs them. On any system but Windows nothing is asked or kept back. Then the same through the
+ * engine itself, against the stand-in app-server, with the system taken to be Windows: a conversation in any mode runs
+ * its turns read only until the sandbox is set up, unless the requirements leave Read only out or make its model run
+ * with automatic review.
  */
 const fs = require('fs');
 const path = require('path');
@@ -53,6 +56,14 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     for (const name of ['send', 'sendNotice', 'editMessage', 'resumeTurn', 'resumeInterrupted', 'retrySafetyBuffered']) c[name] = ran(name);
     return { c, calls };
   };
+  /* One that runs read only while it is told its channel's sandbox is to be set up, as conversation.js does: `told`
+     holds what it was told, each time. */
+  const convReadOnly = (policy) => {
+    const o = convWith(policy);
+    o.told = [];
+    o.c._sandboxReadOnly = (on) => { o.told.push(on); o.c.mode = on ? READ_ONLY : policy; };
+    return o;
+  };
   const partOf = (h, c, { platform = 'win32', ...ctx } = {}) => {
     const p = sb().create({ ctx: { platform, ...ctx }, log: () => {}, server: async () => h, open: new Map([[c.id, c]]), pick: () => ({ name: 'Codex' }) });
     p.conversation(c);
@@ -80,13 +91,50 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq([h.sent, calls], [[], ['send']], 'and Codex is asked nothing: neither its readiness nor a setup, and the message goes');
   });
 
-  await section('not set up, Ask for approval', async () => {
+  await section('on another system, nothing is told to run read only', async () => {
+    const h = stub();
+    const o = convReadOnly(ASK);
+    const { view } = partOf(h, o.c, { platform: 'linux' });
+    await view();
+    await o.c.send('hi');
+    eq([o.told, o.calls], [[], ['send']], 'the conversation is told nothing and keeps its mode');
+  });
+
+  await section('not set up, a conversation that runs read only meanwhile', async () => {
+    const h = stub();
+    const o = convReadOnly(ASK);
+    const { p, view, once } = partOf(h, o.c);
+    const v = await view();
+    eq(pick(v, ['show', 'requirement', 'block']), { show: true, requirement: 'setup', block: '' },
+      'Codex\'s banner asks for setup, and nothing is kept back: Codex\'s page runs the conversation read only meanwhile');
+    eq(o.told[o.told.length - 1], true, 'the conversation is told its channel\'s sandbox is to be set up');
+    await o.c.send('make a file');
+    eq(o.calls, ['send'], 'and the message goes');
+    const waiting = once((x) => x.phase === 'waitingElevated');
+    const run = p.engine.windowsSandboxSetup({ sessionId: 'cv' });
+    eq((await waiting).block, REQUIRED, 'while the setup runs every message is kept back, as on Codex\'s page');
+    p.onNotification('windowsSandbox/setupCompleted', { mode: 'elevated', success: true, error: null }, 'Codex');
+    eq(pick(await run, ['requirement', 'success', 'block']), { requirement: null, success: true, block: '' }, 'once it is set up');
+    eq(o.told[o.told.length - 1], false, 'the conversation is told it is over');
+
+    const u = convReadOnly(ASK);
+    eq(pick(await partOf(stub({ readiness: 'updateRequired' }), u.c).view(), ['requirement', 'block']), { requirement: 'update', block: '' }, 'an update to make is the same');
+    eq(u.told[u.told.length - 1], true, 'its conversation runs read only too');
+
+    const e = convReadOnly(ASK);
+    eq(pick(await partOf(stub({ readinessError: new Error('boom') }), e.c).view(), ['readinessError', 'block']), { readinessError: true, block: CHECK },
+      'a readiness that cannot be read is no setup to make: the conversation keeps its mode, and its message is kept back');
+    eq(e.told.includes(true), false, 'it is not told to run read only');
+  });
+
+  await section('not set up, a conversation that keeps its mode', async () => {
     const h = stub();
     const { c, calls } = convWith(ASK);
     const { view } = partOf(h, c);
     const v = await view();
     eq(pick(v, SHOWN), { show: true, requirement: 'setup', readinessError: false, requirementsError: false, updateUnavailable: false, pending: false, phase: 'idle',
-      errorCode: null, retry: false, backup: false, success: false, block: REQUIRED }, 'Codex\'s banner asks for setup, and a message is kept back with Codex\'s words');
+      errorCode: null, retry: false, backup: false, success: false, block: REQUIRED },
+    'one that does not run read only (the requirements leave Read only out, or make its model run with automatic review): Codex\'s banner asks for setup, and a message is kept back with Codex\'s words');
     eq(h.sent, [['windowsSandbox/readiness', undefined], ['configRequirements/read', undefined]], 'from windowsSandbox/readiness and the administrator\'s requirements, each with no params, as Codex\'s page asks');
     eq(refusalOf(await c.send('make a file')), { type: 'turnEnd', turnId: '', reason: 'error', error: { kind: 'unavailable', message: REQUIRED, windowsSandbox: true } },
       'send() is refused with a turnEnd the page says in its dialog');
@@ -297,6 +345,21 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   });
 
   /* ── through the engine, against the stand-in app-server ── */
+  /* The approval settings a turn/start carried, and Codex's Read only's, as its composer sends them. */
+  const settingsOf = (params) => (params ? { permissions: params.permissions, approvalPolicy: params.approvalPolicy, approvalsReviewer: params.approvalsReviewer } : null);
+  const READ_ONLY_SENT = { permissions: ':read-only', approvalPolicy: 'on-request', approvalsReviewer: 'user' };
+  /* The mode the conversation's button names, and its option. */
+  const modeOption = (conv) => conv.options().find((o) => o && o.id === 'mode') || null;
+  const modeOf = (conv) => (modeOption(conv) || {}).value;
+  /* Resolves with what `fn` gives once it is truthy, or with null after `ms`. */
+  const until = async (fn, ms = 5000) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = await fn();
+      if (v || Date.now() > end) return v || null;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  };
   await section('the engine', async () => {
     const { createEngine } = require(path.join(dir, 'index.js'));
     const fake = path.join(root, 'test', 'fake-codex-app-server.js');
@@ -330,19 +393,119 @@ module.exports = { handle(method, params, fake) {
       const conv = await engine.createSession('/w', { channel: 'A' });
       let ended = turnEnds(conv);
       await conv.send('read only first');
-      eq([await ended, sent('turn/start').length], [true, 1], 'a conversation Codex started read only takes its message');
+      eq([await ended, sent('turn/start').length, settingsOf(sent('turn/start')[0])], [true, 1, READ_ONLY_SENT],
+        'a conversation Codex started read only takes its message, which goes read only');
       await conv.setOption('mode', 'full-access');
-      const r = await conv.send('now write');
-      eq([r && r.error && r.error.windowsSandbox, r && r.error && r.error.message, sent('turn/start').length], [true, REQUIRED, 1],
-        'in Full access the next message is kept back, and no turn starts');
+      eq(modeOf(conv), 'ask', 'in Full access, picked while the sandbox is not set up, the button still names Read only Ask for approval, as Codex\'s composer');
+      ended = turnEnds(conv);
+      await conv.send('now write');
+      eq([await ended, sent('turn/start').length, settingsOf(sent('turn/start')[1])], [true, 2, READ_ONLY_SENT],
+        'and its next message goes too, read only: Codex\'s page keeps back none of a conversation it runs read only');
       eq(sent('windowsSandbox/readiness').length, 1, 'the readiness was read from Codex');
       const v = await engine.windowsSandboxSetup({ sessionId: conv.id });
       eq([v.success, sent('windowsSandbox/setupStart'), sent('config/batchWrite').map((x) => x.edits)], [true, [{ mode: 'elevated', cwd: '/w' }],
         [[{ keyPath: 'windows.sandbox', value: 'elevated', mergeStrategy: 'upsert' }]]], 'Continue sets it up and writes the kind');
+      eq(modeOf(conv), 'full-access', 'once it is set up, the button names Full access, the mode picked last');
       ended = turnEnds(conv);
       await conv.send('now write');
-      eq([await ended, sent('turn/start').length], [true, 2], 'then the message goes');
+      eq([await ended, sent('turn/start').length, settingsOf(sent('turn/start')[2])], [true, 3, { permissions: ':danger-full-access', approvalPolicy: 'never', approvalsReviewer: 'user' }],
+        'and the next message goes in it');
       conv.dispose();
+    } finally {
+      await engine.dispose();
+    }
+  });
+
+  /* Codex's permission menu: Ask for approval is a workspace sandbox, as Codex starts a conversation in it, and the
+     requirements are each channel's own. */
+  await section('the engine, with Codex\'s permission menu', async () => {
+    const { createEngine } = require(path.join(dir, 'index.js'));
+    const fake = path.join(root, 'test', 'fake-codex-app-server.js');
+    const work = tmp('winsandbox-menu');
+    const extra = path.join(work, 'winsandbox-menu-extra.js');
+    fs.writeFileSync(extra, `'use strict';
+const requirements = JSON.parse(process.env.FAKE_WIN_REQUIREMENTS || 'null');
+module.exports = { handle(method, params, fake) {
+  if (method === 'windowsSandbox/readiness') { fake.reply({ status: 'notConfigured' }); return true; }
+  if (method === 'configRequirements/read') { fake.reply({ supportsIndependentSpeedModes: null, requirements }); return true; }
+  if (method === 'permissionProfile/list') {
+    fake.reply({ data: [':read-only', ':workspace', ':danger-full-access'].map((id) => ({ id, description: null, allowed: true })), nextCursor: null });
+    return true;
+  }
+  if (method === 'thread/start') {
+    const t = fake.thread(fake.uuid(), params.cwd || '/w');
+    fake.threads.set(t.id, t);
+    fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', approvalPolicy: 'on-request', approvalsReviewer: 'user',
+      sandbox: { type: 'workspaceWrite', writableRoots: [t.cwd], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false },
+      activePermissionProfile: { id: ':workspace', extends: null } });
+    return true;
+  }
+  if (method === 'thread/settings/update') { fake.reply({}); return true; }
+  if (method === 'windowsSandbox/setupStart') {
+    fake.reply({ started: true });
+    setTimeout(() => fake.send({ method: 'windowsSandbox/setupCompleted', params: { mode: params.mode, success: true, error: null } }), 0);
+    return true;
+  }
+  if (method === 'config/batchWrite') { fake.reply({ status: 'ok', version: 'v', filePath: '/nowhere/config.toml', overriddenMetadata: null }); return true; }
+  return false;
+} };
+`);
+    const logOf = (name) => path.join(work, `${name}.jsonl`);
+    const sentOn = (name, method) => (fs.existsSync(logOf(name)) ? fs.readFileSync(logOf(name), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
+      .filter((r) => r.method === method).map((r) => r.params);
+    const channel = (name, requirements) => ({ name, program: process.execPath, args: [fake],
+      env: { FAKE_CODEX_LOG: logOf(name), FAKE_CODEX_EXTRA: extra, ...(requirements ? { FAKE_WIN_REQUIREMENTS: JSON.stringify(requirements) } : {}) } });
+    const engine = createEngine({ platform: 'win32', env: process.env, storageDir: tmp('winsandbox-menu-store'), channels: () => [
+      channel('Plain'),
+      channel('Reviewed', { autoReview: { requiredOnModels: ['gpt-test'] } }),
+      channel('No read only', { allowedSandboxModes: ['workspace-write'], allowedApprovalPolicies: ['on-request'] }),
+    ] });
+    const turnEnds = (conv) => new Promise((resolve) => {
+      const sub = conv.on((ev) => { if (ev && ev.type === 'turnEnd') { if (sub && sub.dispose) sub.dispose(); resolve(true); } });
+      setTimeout(() => resolve(false), 5000);
+    });
+    try {
+      const conv = await engine.createSession('/w', { channel: 'Plain' });
+      const ask = await until(() => sentOn('Plain', 'config/read').length && modeOf(conv) === 'ask');
+      eq([!!ask, conv.policy() && conv.policy().sandbox && conv.policy().sandbox.type], [true, 'workspaceWrite'], 'a new conversation in Ask for approval runs in a workspace sandbox');
+      const v = await engine.windowsSandbox({ sessionId: conv.id });
+      eq(pick(v, ['show', 'requirement', 'block']), { show: true, requirement: 'setup', block: '' },
+        'with the sandbox not set up, the banner asks for setup and nothing is kept back');
+      eq([modeOf(conv), conv.policy()], ['ask', { approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false }, approvalsReviewer: 'user', profile: ':read-only' }],
+        'the button names Ask for approval, which its next turn runs in read only, as Codex\'s composer runs it');
+      let ended = turnEnds(conv);
+      const r = await conv.send('look around');
+      eq([await ended, r && r.error ? r.error.message : '', settingsOf(sentOn('Plain', 'turn/start')[0])], [true, '', READ_ONLY_SENT], 'the message goes, with Read only\'s settings');
+      const done = await engine.windowsSandboxSetup({ sessionId: conv.id });
+      eq([done.success, modeOf(conv), conv.policy() && conv.policy().sandbox && conv.policy().sandbox.type], [true, 'ask', 'readOnly'],
+        'once it is set up, with no mode picked on this machine, it goes on in Read only, which Codex keeps for it, as Codex\'s composer leaves a thread in its own mode');
+      ended = turnEnds(conv);
+      await conv.send('now look again');
+      eq([await ended, settingsOf(sentOn('Plain', 'turn/start')[1])], [true, { permissions: undefined, approvalPolicy: undefined, approvalsReviewer: undefined }],
+        'so its next turn carries no settings of its own');
+      await conv.setOption('mode', 'ask');
+      ended = turnEnds(conv);
+      await conv.send('now change it');
+      eq([await ended, settingsOf(sentOn('Plain', 'thread/settings/update').pop()), sentOn('Plain', 'turn/start').length], [true, { permissions: ':workspace', approvalPolicy: 'on-request', approvalsReviewer: 'user' }, 3],
+        'Ask for approval picked puts it in the workspace sandbox again');
+      conv.dispose();
+
+      const reviewed = await engine.createSession('/w', { channel: 'Reviewed' });
+      const moved = await until(() => modeOf(reviewed) === 'auto-review');
+      eq(!!moved, true, 'where the requirements make the model run with automatic review, the conversation is in Approve for me');
+      eq(pick(await engine.windowsSandbox({ sessionId: reviewed.id }), ['requirement', 'block']), { requirement: 'setup', block: REQUIRED },
+        'and with the sandbox not set up its message is kept back, as Codex\'s page keeps it');
+      const kept = await reviewed.send('look around');
+      eq([kept && kept.error && kept.error.message, sentOn('Reviewed', 'turn/start').length, modeOf(reviewed)], [REQUIRED, 0, 'auto-review'], 'no turn starts, and the button still names Approve for me');
+      reviewed.dispose();
+
+      const none = await engine.createSession('/w', { channel: 'No read only' });
+      const listed = await until(() => { const o = modeOption(none); const f = o && o.values.find((x) => x.value === 'full-access'); return f && f.disabledBy === 'requirements'; });
+      eq(!!listed, true, 'where the requirements leave Read only out, the menu is read');
+      eq(pick(await engine.windowsSandbox({ sessionId: none.id }), ['requirement', 'block']), { requirement: 'setup', block: REQUIRED }, 'and its message is kept back');
+      const left = await none.send('look around');
+      eq([left && left.error && left.error.message, sentOn('No read only', 'turn/start').length, modeOf(none)], [REQUIRED, 0, 'ask'], 'no turn starts, and it keeps Ask for approval');
+      none.dispose();
     } finally {
       await engine.dispose();
     }

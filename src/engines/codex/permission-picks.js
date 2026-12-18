@@ -192,8 +192,10 @@ function profilesOf(profiles, requirements, config) {
  * description ('' for none), disabled? } | { kind: 'custom', disabled? }], `disabled` why a choice is disabled
  * ('requirements', 'sandbox' or 'required'); `modes`, the Tower modes the menu lets a conversation be in ('ask',
  * 'auto-review', 'full-access', 'custom'); `defaultOk`, whether Ask for approval is listed; `required`, the mode the
- * requirements make the conversation run in, or ''; and `readOnly`, whether Ask for approval runs read only, where
- * the profile a conversation runs with by default is the read-only one.
+ * requirements make the conversation run in, or ''; `readOnly`, whether Ask for approval runs read only, where
+ * the profile a conversation runs with by default is the read-only one; and `readOnlyAllowed`, whether the
+ * requirements allow Codex's Read only mode, which its composer runs a conversation in while the Windows sandbox is
+ * not set up (windows-sandbox.js).
  */
 function menuOf({ profiles = [], requirements = null, config = null, model = '' } = {}) {
   const required = reviewRequired(requirements, model);
@@ -209,7 +211,8 @@ function menuOf({ profiles = [], requirements = null, config = null, model = '' 
   if (modes.includes('custom')) entries.push({ kind: 'custom', ...off(required && BY_REQUIRED) });
   const towerModes = [...(defaultOk && modes.some((m) => m === 'read-only' || m === 'auto' || m === 'granular') ? ['ask'] : []),
     ...(modes.includes('guardian-approvals') ? ['auto-review'] : []), ...(modes.includes('full-access') ? ['full-access'] : []), ...(modes.includes('custom') ? ['custom'] : [])];
-  return { entries, modes: towerModes, defaultOk, required: required ? 'auto-review' : '', readOnly: defaultId === ':read-only' };
+  return { entries, modes: towerModes, defaultOk, required: required ? 'auto-review' : '', readOnly: defaultId === ':read-only',
+    readOnlyAllowed: modesAllowed(requirements).includes('read-only') };
 }
 
 /* Every page of permissionProfile/list for `cwd`, or null where the app-server has no such request. */
