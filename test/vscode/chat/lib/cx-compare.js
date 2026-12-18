@@ -168,7 +168,9 @@ function startModel() {
 
 /*
  * Before the window starts: the model stand-in, CODEX_HOME's config.toml naming it, and both copies of every case.
- * Resolves to { cases, model, stop }.
+ * Resolves to { cases, model, stop }. The config also turns off what Codex reaches beyond this machine for on its own
+ * as it starts, its analytics, its metrics and its plugins' catalog, so that the Codex of both pages talks only to the
+ * stand-in.
  */
 async function prepare({ codexHome, folder, now = Date.now() }) {
   const model = await startModel();
@@ -176,7 +178,7 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
   fs.writeFileSync(path.join(codexHome, 'config.toml'), [
     `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', '',
     `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the comparisons"', `base_url = "${model.url}"`, 'wire_api = "responses"',
-    'requires_openai_auth = false', '', '[analytics]', 'enabled = false', ''].join('\n'));
+    'requires_openai_auth = false', '', '[analytics]', 'enabled = false', '', '[otel]', 'metrics_exporter = "none"', '', '[features]', 'plugins = false', ''].join('\n'));
   const cases = casesOf({ cwd: folder, now });
   for (const c of cases) {
     const ids = c.rollouts.map((r) => r.id);
