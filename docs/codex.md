@@ -166,7 +166,7 @@ Use `agentTower.chat.codex.conversationDetailMode` to choose how much of each tu
 
 With `STEPS_COMMANDS` (the default), each command's name tells you what ran. You can open its card and the diff for each changed file. The turn's change card lists the files it changed (see [Undo a turn's changes](#undo-a-turns-changes)). `STEPS_EXECUTION` shows the same detail.
 
-For a shorter everyday log, choose `STEPS_PROSE`. Commands show only as `Ran command`, with no card to open, and changed files by name, with no diff. Long code lines in replies wrap. A command's approval request is headed `Ask permission`.
+For a shorter everyday log, choose `STEPS_PROSE`. Commands show only as `Ran command`, with no card to open, and changed files by name, with no diff. Those rows are plain lines: the Tab key passes over them, as in Codex's own panel. Long code lines in replies wrap. A command's approval request is headed `Ask permission`.
 
 ### Long conversations
 

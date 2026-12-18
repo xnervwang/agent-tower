@@ -5847,9 +5847,10 @@
   /* A call's IN or OUT box opens its whole text in an editor on a click while it shows only part of it, as the Claude
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
-    /* Not a command still running on a Codex page: Codex's page does not open its output box. A folded command's box
-       opens whatever it shows (CFD). */
-    const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
+    /* Not a command's output on a Codex page, nor its command while it runs: a click in a command's box on Codex's page
+       opens nothing (Open in editor under a long output still does). A folded command's box opens whatever it shows
+       (CFD). */
+    const cut = () => !(CT && entry.item && P.isShell(entry.item.name) && (part === 'output' || entry.item.state === 'running'))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });

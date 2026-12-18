@@ -883,6 +883,58 @@ test("a change of the detail mode draws the log again, rows drawn so far as well
   void posted;
 });
 
+test("in the everyday detail mode a row that does not open is no button, as Codex's page draws it there: no role, no Tab stop, no fold state, no tip; back in the default it is one again", () => {
+  const evs = [{ type: 'userMessage', text: 'Do it.', at: 1 }, { type: 'turnStart', turnId: 't', at: 1 }, echo('c1', 'echo one', 2), done('c1', 3),
+    { type: 'toolCall', id: 'p1', name: 'apply_patch', input: { patchText: '*** Begin Patch\n*** Add File: notes.txt\n+first\n*** End Patch', path: 'notes.txt' }, at: 4 }, done('p1', 4),
+    { type: 'turnEnd', reason: 'done', at: 5 }];
+  const f = fakeLog(() => itemsOf(evs), { head: () => ({ status: 'idle' }), now: () => 6000 });
+  const rows = () => [...f.rows.values()].filter((r) => r.item.kind === 'tool');
+  const removed = new Map();
+  /* chat.js makes every call's head a button, with its tip and whether it is open, each time it draws the row. */
+  const asChat = () => {
+    for (const r of rows()) {
+      r.head.setAttribute('role', 'button');
+      r.head.tabIndex = 0;
+      r.head.setAttribute('tabindex', '0');
+      r.head.setAttribute('aria-expanded', r.open ? 'true' : 'false');
+      r.head.title = r.open ? 'Hide the input and result' : 'Show the input and result';
+      if (!r.head.cxSpied) {
+        r.head.cxSpied = true;
+        const was = r.head.removeAttribute.bind(r.head);
+        r.head.removeAttribute = (k) => { removed.set(r.item.toolId, [...(removed.get(r.item.toolId) || []), k]); was(k); };
+      }
+    }
+  };
+  const draw = () => { asChat(); for (const r of rows()) f.page.paintTool(r, r.item); f.page.paintTimeline(); };
+  draw();
+  const row = (id) => rows().find((r) => r.item.toolId === id);
+  row('c1').open = true;
+  row('c1').el.classList.add('open');
+  draw();
+  assert.equal(row('c1').head.getAttribute('role'), 'button', 'in the default the head is a button');
+  assert.equal(row('c1').head.getAttribute('aria-expanded'), 'true');
+  f.page.setDetail('STEPS_PROSE');
+  for (const id of ['c1', 'p1']) {
+    const h = row(id).head;
+    assert.deepEqual([h.getAttribute('role'), h.getAttribute('tabindex'), h.getAttribute('aria-expanded'), h.title], [null, null, null, ''], `${id}: no button in the everyday mode`);
+    assert.ok((removed.get(id) || []).includes('tabindex'), `${id}: out of the Tab order`);
+  }
+  /* chat.js draws the row again: it is put back to a plain line after it. */
+  draw();
+  assert.deepEqual([row('c1').head.getAttribute('role'), row('c1').head.getAttribute('aria-expanded'), row('c1').head.title], [null, null, ''], 'drawn again, still no button');
+  f.page.setDetail('STEPS_COMMANDS');
+  const h = row('c1').head;
+  assert.deepEqual([h.getAttribute('role'), h.tabIndex, h.getAttribute('aria-expanded'), h.title], ['button', 0, 'true', 'Show the input and result'],
+    "back in the default, a button again, open as it was, with chat.js's tip until it draws the row again");
+});
+
+test("on a Codex page a click in a command's output opens nothing, as on Codex's page, while its count's Open in editor still opens it", () => {
+  assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && P\.isShell\(entry\.item\.name\) && \(part === 'output' \|\| entry\.item\.state === 'running'\)\)/,
+    "a command's output box on a Codex page is never cut for a click, nor its command while it runs");
+  assert.match(PAGE, /entry\.outOpen\.addEventListener\('click', \(e\) => \{\n\s+e\.stopPropagation\(\);\n\s+if \(entry\.item\) api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part: 'output' \}\);/,
+    'Open in editor under a long output opens it');
+});
+
 test("in the everyday detail mode a command's request offers no rule for similar commands, and a file change's shows no diff, as Codex's page asks there", () => {
   assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: "`/bin/bash -lc 'touch made.txt'` requires approval by policy", command: 'touch made.txt' }, true), { command: true, reason: true, edit: false });
   assert.deepEqual(CT.everydayRequest({ heading: 'Terminal', title: 'Allow Codex to run this command?', command: 'touch made.txt' }, true), { command: true, reason: false, edit: false },
