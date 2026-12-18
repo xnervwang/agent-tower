@@ -20,7 +20,10 @@
  *                           'connect' or 'http', with the host and port asked for), and passes one to 127.0.0.1,
  *                           localhost or ::1 on (kind 'local'), and one VS Code itself makes (kind 'window'). VS Code's
  *                           own requests reach the proxy only on Windows. The proxy recognizes them by the VS Code name
- *                           in Chromium's user agent. Resolves with { dir, port, url, env(), events(), stop() }; env()
+ *                           in Chromium's user agent. On Windows it also reads which program made a connection to
+ *                           another host, and the programs that started it: one with no codex among them is refused
+ *                           all the same and recorded as kind 'other', not as codex's. Resolves with
+ *                           { dir, port, url, env(), events(), stop() }; env()
  *                           gives the variables that point a program's connections at the proxy, plus the one that
  *                           keeps codex's remote control from starting (proxyEnv()).
  *   watch(guard, onEvent)   reads the events file every 200 ms and calls onEvent for each new event except 'local' and
@@ -472,9 +475,46 @@ function record(dir, e) {
   fs.appendFileSync(path.join(dir, EVENTS), `${JSON.stringify({ at: new Date().toISOString(), ...e })}\n`);
 }
 
-/* The proxy of guard folder `dir`, listening once it has written its port to <dir>/port. */
-function serve(dir) {
+/* On Windows, where the whole window has the proxy's variables, the program at the other end of a connection to the
+   proxy (port `to`) from port `from` of this machine, and the programs that started it, nearest first: [{ pid, name }],
+   [] when they could not be read. */
+const WHO = (from, to) => [
+  `$c = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort ${Number(from)} -RemotePort ${Number(to)} -ErrorAction SilentlyContinue | Select-Object -First 1`,
+  'if (-not $c) { exit 0 }',
+  '$all = @{}; foreach ($x in Get-CimInstance Win32_Process) { $all[[int]$x.ProcessId] = $x }',
+  '$p = [int]$c.OwningProcess; $seen = @{}',
+  'while ($p -gt 0 -and $all.ContainsKey($p) -and -not $seen.ContainsKey($p)) { $seen[$p] = 1; $x = $all[$p]; Write-Output "$($x.ProcessId)`t$($x.Name)"; $p = [int]$x.ParentProcessId }',
+].join('\n');
+function windowsProgramOf(from, to) {
+  return new Promise((done) => {
+    const child = cp.execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WHO(from, to)], { encoding: 'utf8', timeout: 20000, windowsHide: true }, (err, out) => {
+      done(String(out || '').split(/\r?\n/).map((l) => /^(\d+)\t(.+)$/.exec(l.trim())).filter(Boolean).slice(0, 16).map((m) => ({ pid: Number(m[1]), name: m[2] })));
+    });
+    /* PowerShell started with a pipe for its input can wait for it to close before it runs the command. */
+    if (child.stdin) child.stdin.end();
+  });
+}
+
+/* A program `chain` (programOf's) holds a codex: the codex itself, or a program a codex started (its git, say). */
+const isCodex = (chain) => chain.some((x) => /^codex(\.exe)?$/i.test(String(x && x.name)));
+
+/* The event to record for a connection to another host, `e`, made by program `chain`: kind 'other', the connection's
+   own kind kept in `was`, when the chain was read and holds no codex (on Windows another program the window started,
+   which the guard refuses but does not count against codex); otherwise `e`, with the chain when it was read. */
+function attribute(e, chain) {
+  if (!Array.isArray(chain) || !chain.length) return e;
+  return isCodex(chain) ? { ...e, program: chain } : { ...e, kind: 'other', was: e.kind, program: chain };
+}
+
+/* The proxy of guard folder `dir`, listening once it has written its port to <dir>/port. A connection to another host
+   is answered once `programOf` (on Windows windowsProgramOf, elsewhere none: only the wrapped codex programs have the
+   proxy there) has said which program made it. */
+function serve(dir, { programOf = process.platform === 'win32' ? windowsProgramOf : null } = {}) {
   fs.mkdirSync(dir, { recursive: true });
+  const who = async (sock) => {
+    if (!programOf || !sock || !sock.remotePort) return null;
+    try { return await programOf(sock.remotePort, server.address().port); } catch (_) { return []; }
+  };
   const server = http.createServer((req, res) => {
     let u = null;
     try { u = /^https?:\/\//i.test(req.url || '') ? new URL(req.url) : null; } catch (_) { u = null; }
@@ -492,9 +532,11 @@ function serve(dir) {
       req.pipe(up);
       return;
     }
-    record(dir, { kind: 'http', method: req.method, host, port, path: u.pathname, agent });
-    res.writeHead(403, { 'content-type': 'text/plain', connection: 'close' });
-    res.end('codex-net-guard: refused\n');
+    who(req.socket).then((chain) => {
+      record(dir, attribute({ kind: 'http', method: req.method, host, port, path: u.pathname, agent }, chain));
+      res.writeHead(403, { 'content-type': 'text/plain', connection: 'close' });
+      res.end('codex-net-guard: refused\n');
+    });
   });
   server.on('connect', (req, sock) => {
     sock.on('error', () => {});
@@ -507,8 +549,10 @@ function serve(dir) {
       up.on('error', () => sock.destroy());
       return;
     }
-    record(dir, { kind: 'connect', host, port, agent });
-    sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+    who(sock).then((chain) => {
+      record(dir, attribute({ kind: 'connect', host, port, agent }, chain));
+      sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+    });
   });
   /* What is not HTTP (a SOCKS greeting, say) is a connection too. */
   server.on('clientError', (err, sock) => {
@@ -587,8 +631,11 @@ function describe(e) {
       + `${(e.problems || []).join('; ')} (CODEX_HOME ${e.codexHome}, folder ${e.cwd})`;
   }
   if (e.kind === 'garbled') return `the guard's proxy got a connection that did not speak HTTP (${e.error})`;
-  const what = e.kind === 'http' ? `${e.method} http://${e.host}${e.port === 80 ? '' : `:${e.port}`}${e.path || ''}` : `${e.host}:${e.port}`;
-  return `a codex tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''}; the tests' codex programs may connect only to this machine`;
+  const how = e.kind === 'other' ? e.was : e.kind;
+  const what = how === 'http' ? `${e.method} http://${e.host}${e.port === 80 ? '' : `:${e.port}`}${e.path || ''}` : `${e.host}:${e.port}`;
+  const chain = Array.isArray(e.program) && e.program.length ? e.program.map((x) => `${x.name} (${x.pid})`).join(' started by ') : '';
+  if (e.kind === 'other') return `${chain}, not a codex, tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''} through the proxy the window has on Windows; refused, and not counted against codex`;
+  return `a codex tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''}${chain ? `: ${chain}` : ''}; the tests' codex programs may connect only to this machine`;
 }
 
 /* ---------- the program in place of codex ---------- */
@@ -700,7 +747,7 @@ function refuseIfFar({ codexHome, cwd = process.cwd(), env = process.env } = {},
 
 module.exports = {
   start, watch, describe, checkConfig, writeLocalConfig, wrap, guardExtensions, guardPath, guardProgram, refuseIfFar,
-  parseToml, isLocalUrl, serve, readEvents, LOCAL_HOSTS, NO_PROXY, PROVIDER, NOWHERE, HIDDEN, MARK,
+  parseToml, isLocalUrl, serve, readEvents, attribute, isCodex, LOCAL_HOSTS, NO_PROXY, PROVIDER, NOWHERE, HIDDEN, MARK,
 };
 
 if (require.main === module) {

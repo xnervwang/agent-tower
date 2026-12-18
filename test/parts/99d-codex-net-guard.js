@@ -8,7 +8,8 @@
  * and programs. checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or
  * the command line selects it, and accepts 127.0.0.1, localhost and ::1. writeLocalConfig() writes a configuration it
  * accepts and keeps what was already there. The proxy refuses and records a connection to another host and forwards one
- * to this machine. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe and a codex on Path
+ * to this machine; on Windows a far connection made by a program that is not a codex, nor started by one, is recorded
+ * as another program's. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe and a codex on Path
  * are left as they are. On Linux and macOS the program put in place of codex refuses to start it on a configuration
  * checkConfig() refuses, and otherwise runs it under its own name with the proxy's variables.
  */
@@ -133,6 +134,36 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   eq([farWin.ok, nearWin.ok, farEvents.map((e) => [e.kind, !!e.before]), seen.length, /checked before the window started/.test(G.describe(farEvents[0] || {}))], [false, true, [['refused', true]], 3, true],
     'refuseIfFar refuses only the configuration that reaches beyond this machine, and watch() passes the refusal on');
   stopWatch();
+
+  /* On Windows the proxy reads which program made a connection to another host, and the programs that started it: one
+     with no codex among them is refused all the same and recorded as 'other', not as codex's; a codex's, or a program a
+     codex started, as before; one that could not be read as before too. */
+  {
+    const dir = tmp('guard-who');
+    const chains = [[{ pid: 41, name: 'claude.exe' }, { pid: 7, name: 'Code.exe' }], [{ pid: 52, name: 'git.exe' }, { pid: 51, name: 'codex.exe' }, { pid: 7, name: 'Code.exe' }], []];
+    const asked = [];
+    const server = G.serve(dir, { programOf: async (from, to) => { asked.push([from > 0, to]); return chains[asked.length - 1]; } });
+    const port = await until(() => { try { return Number(fs.readFileSync(path.join(dir, 'port'), 'utf8')) || 0; } catch (_) { return 0; } });
+    const ask = (target) => new Promise((resolve) => {
+      const s = net.connect(port, '127.0.0.1', () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`));
+      let got = '';
+      s.on('data', (d) => { got += d.toString('latin1'); if (got.includes('\r\n\r\n')) { s.destroy(); resolve(Number((/^HTTP\/1\.1 (\d+)/.exec(got) || [])[1])); } });
+      s.on('error', () => resolve(0));
+    });
+    const statuses = [await ask('api.anthropic.com:443'), await ask('api.github.com:443'), await ask('chatgpt.com:443')];
+    const events = G.readEvents(dir);
+    server.close();
+    eq([statuses, asked.map((a) => a[0] && a[1] === port), events.map((e) => [e.kind, e.was || '', e.host, (e.program || []).map((x) => x.name).join('<')])],
+      [[403, 403, 403], [true, true, true], [['other', 'connect', 'api.anthropic.com', 'claude.exe<Code.exe'], ['connect', '', 'api.github.com', 'git.exe<codex.exe<Code.exe'], ['connect', '', 'chatgpt.com', '']]],
+      'each far connection is refused; a program with no codex among those that started it is recorded as other, a codex\'s and an unread one as before');
+    const seenWho = [];
+    const stop = G.watch({ events: () => G.readEvents(dir) }, (e) => seenWho.push(e.kind), 10);
+    stop();
+    eq(seenWho, ['other', 'connect', 'connect'], 'watch() hands on the other program\'s too, for the run to note');
+    eq([/^claude\.exe \(41\) started by Code\.exe \(7\), not a codex, tried to connect to api\.anthropic\.com:443/.test(G.describe(events[0])), /not counted against codex/.test(G.describe(events[0])),
+      /^a codex tried to connect to api\.github\.com:443: git\.exe \(52\) started by codex\.exe \(51\)/.test(G.describe(events[1]))], [true, true, true],
+      'describe() names the program and the programs that started it');
+  }
 
   /* On Windows: codex.exe and the codex found on PATH are both left as they are. */
   const winExts = tmp('guard-win-exts');
