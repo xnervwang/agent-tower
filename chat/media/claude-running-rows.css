@@ -182,14 +182,9 @@ body[data-agent="Claude Code"] .agent-report-icon {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-/* The start and end times under the line, small and grey in the editor's font, in the format of the row's time line. */
+/* No start and end times under the line, as the Claude Code panel's new look draws a subagent's row: the line's end
+   says how long it took, once. */
 body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
-  font-family: var(--mono);
-  font-size: var(--small);
-  line-height: 16px;
-  color: var(--faint);
-}
-body[data-agent="Claude Code"] .tool.agent-row > .agent-times[hidden] {
   display: none;
 }
 /* No box under the line: the subagent's box shows once the row is opened, under what went in and came out. With the

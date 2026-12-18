@@ -14,10 +14,10 @@
  *                   orange in high contrast, 2px wide there); its box "Started in the background" with the task's id in
  *                   the words' hover, not the program's sentence
  *   the subagent    one line while it runs: Agent and the title its input describes, at the right what it is at
- *                   ("Bash · Sleep for 60 seconds") and the icon that opens its details on the agent map, its start time
+ *                   ("Bash · Sleep for 60 seconds") and the icon that opens its details on the agent map, no times
  *                   under the line, no box; its dot a ring 1.5px wide in the mark of work; the title is the row's button,
  *                   the keyboard's focus a 1px ring in the focus colour (2px in high contrast) 2px inside its room;
- *                   once it ended, how long it took at the right, its start and end times, the success mark's dot
+ *                   once it ended, how long it took at the right, still no times under it, the success mark's dot
  *   the task's end  "Command “…” Finished" 20px in from the column's left with a short line in front, its end at the
  *                   right, without the time
  * Colours are compared with the page's own variables as it resolves them. Lengths are within 0.5px; where the window
@@ -96,7 +96,7 @@ function readRows() {
       end: endWords && !endWords.hidden ? { text: endWords.textContent, ...box(endWords), size: parseFloat(s(endWords).fontSize), color: s(endWords).color } : null,
       link: link && !link.hidden ? { ...box(link), label: link.getAttribute('aria-label'), title: link.title } : null,
       headEnd: box(head).right - parseFloat(s(head).paddingRight), headH: box(head).h,
-      times: times && !times.hidden ? times.textContent : '', child: child ? s(child).display : 'none',
+      times: times && !times.hidden && s(times).display !== 'none' ? times.textContent : '', child: child ? s(child).display : 'none',
       dot: { shadow: dot.boxShadow, fill: dot.backgroundColor },
       focus: { active: document.activeElement === summary, visible: summary.matches(':focus-visible'), outline: `${ss.outlineStyle} ${ss.outlineWidth} ${ss.outlineColor}`, offset: ss.outlineOffset, radius: ss.borderTopLeftRadius,
         caret: caret ? s(caret).visibility : '', style: ss.outlineStyle, width: parseFloat(ss.outlineWidth), color: ss.outlineColor },
@@ -165,12 +165,12 @@ async function run(t) {
       // RR3. Its box says "Started in the background", the id in the words' hover.
       check(b.line === 'Started in the background' && /^ID: \S+$/.test(b.tip) && !/Command running in background/.test(b.said),
         `${tag}: the command's box says "Started in the background", the task's id in the hover of those words, not the program's sentence`, { line: b.line, tip: b.tip, said: b.said });
-      // RR4. The subagent's call on one line: its title, its current step and its icon at the right, its start time
-      // under it.
+      // RR4. The subagent's call on one line: its title, its current step and its icon at the right, no times under
+      // it.
       check(a.row && a.title === RUN.agent.description && a.end.text === `Bash · ${RUN.step.description}` && near(a.end.size, b.small) && a.end.color === a.quiet
         && !!a.link && near(a.link.right, a.headEnd + 4) && near(a.link.w, 24) && a.link.label === `Open transcript: ${RUN.agent.description}`,
         `${tag}: the subagent's call is "Agent ${RUN.agent.description}", "Bash · ${RUN.step.description}" at its right in the quiet ink, then a 24px icon named for opening its transcript`, a);
-      check(a.headH <= 24.5 && /^\d\d:\d\d:\d\d$/.test(a.times) && a.child === 'none', `${tag}: one line, its start time under it, no box`, { h: a.headH, times: a.times, child: a.child });
+      check(a.headH <= 24.5 && a.times === '' && a.child === 'none', `${tag}: one line, no times under it, no box`, { h: a.headH, times: a.times, child: a.child });
       check(a.dot.shadow.includes(a.mark) && a.markRgb === want && /inset/.test(a.dot.shadow) && /1\.5px/.test(a.dot.shadow) && a.dot.fill === 'rgba(0, 0, 0, 0)',
         `${tag}: while it works its dot is a ring 1.5px wide in the mark of work, ${want}`, { dot: a.dot, mark: a.mark, rgb: a.markRgb });
       check(a.role === 'button' && a.tab === '0' && a.expanded === 'false' && a.headRole === null && a.headTab === null, `${tag}: the title is the row's button and the head is not`, a);
@@ -197,11 +197,11 @@ async function run(t) {
     await f.click('#background .map-close').catch(() => {});
     await pointerAway(page, f, until);
 
-    // RR7. Once the subagent ended: how long it took, its start and end times, the success mark's dot.
+    // RR7. Once the subagent ended: how long it took, no times under it, the success mark's dot.
     fs.writeFileSync(path.join(gates, RUN.agentEnd), 'done');
     const ended = await until(async () => { const x = await read(); return x.agent && !x.agent.runs && x.agent.state === 'state-done' && x.agent.end && x.status === 'idle' ? x : null; }, 30000, 200);
-    check(!!ended && /^(\d+s|Finished)$/.test(ended.agent.end.text) && /^\d\d:\d\d:\d\d→\d\d:\d\d:\d\d$/.test(ended.agent.times) && ended.agent.dot.fill === ended.agent.success && ended.agent.child === 'none',
-      'once the subagent ended its row says how long it took at the right, its start and end times under it, its dot in the success mark, still no box', ended ? ended.agent : await read());
+    check(!!ended && /^(\d+s|Finished)$/.test(ended.agent.end.text) && ended.agent.times === '' && ended.agent.dot.fill === ended.agent.success && ended.agent.child === 'none',
+      'once the subagent ended its row says how long it took at the right, once, with no times under it, its dot in the success mark, still no box', ended ? ended.agent : await read());
 
     // RR8. The command's end: left in the column with a short line in front, its end at the right, no time; its row's pill gone.
     fs.writeFileSync(path.join(gates, RUN.commandEnd), 'completed');
@@ -216,7 +216,7 @@ async function run(t) {
         'no time; Command at weight 500 in the quiet ink, the name in the primary ink, Finished at the line\'s right end', e);
       check(!done.bash.pill.shown && done.bash.line === 'Started in the background', 'the command\'s row no longer says Running, and its box keeps its line', done.bash);
       await shot('claude-running-rows-02-ended-dark', { features: ['claude-running-rows'], part: EDITOR,
-        expect: `The same tab in Dark 2026 once both ended: "Bash  ${RUN.command.description}" with a green dot and no "Running" pill, its box still "Started in the background"; "Agent  ${RUN.agent.description}" on one line with how long it took (a number of seconds) and the scroll icon at its right, a green dot, and its start and end times under it; further down a grey line "— Command “${RUN.command.description}” Finished" starting near the left edge, "Finished" at the right end. Not: a time in front of "Command", the line centred, a framed box under the Agent row.` });
+        expect: `The same tab in Dark 2026 once both ended: "Bash  ${RUN.command.description}" with a green dot and no "Running" pill, its box still "Started in the background"; "Agent  ${RUN.agent.description}" on one line with how long it took (a number of seconds) and the scroll icon at its right, a green dot, and no times under it; further down a grey line "— Command “${RUN.command.description}” Finished" starting near the left edge, "Finished" at the right end. Not: a time in front of "Command" or under the Agent row, the line centred, a framed box under the Agent row.` });
     }
   } finally {
     await theme(themeWas || 'Default Dark Modern').catch(() => {});

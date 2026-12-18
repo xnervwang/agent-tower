@@ -3208,20 +3208,20 @@
       /* While a request waits in its place, the message box is put away, as on Codex's page. */
       if (typeof document !== 'undefined' && document.body) document.body.classList.toggle('cx-request-open', !!openRequest());
 
-      /* The time under a reply, and where the page's own times are turned off (agentTower.chat.timestamps) the time among
-         your message's buttons, both shown while the pointer is over the message, the time in full in their tip, as
-         Codex's page has them (codex-timeline.css). */
+      /* The time of a reply with buttons, at the end of the time line its buttons share, and where the page's own times
+         are turned off (agentTower.chat.timestamps) the time among your message's buttons, both shown while the pointer
+         is over the message, the time in full in their tip, as Codex's page has them (codex-timeline.css). */
       for (const e of entries) {
         if (!e.item) continue;
         const user = e.item.kind === 'user';
-        const host = user ? userActs(e) : e.item.kind === 'text' ? e.acts : null;
+        const host = user ? userActs(e) : e.item.kind === 'text' && e.acts ? e.meta || e.acts : null;
         if (!host) continue;
         let t = timeOf.get(e);
         if (!t) { t = el('span', user ? 'cx-user-time' : 'cx-reply-time'); timeOf.set(e, t); }
         put(t, e.item.at ? replyTime(e.item.at, now()) : '');
         const full = e.item.at ? fullTime(e.item.at) : '';
         if (t.getAttribute('title') !== full) { if (full) t.setAttribute('title', full); else t.removeAttribute('title'); }
-        if (t.parentNode !== host) host.append(t);
+        if (t.parentNode !== host || (!user && t !== host.lastElementChild)) host.append(t);
       }
     }
 

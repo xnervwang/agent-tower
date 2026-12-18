@@ -4002,6 +4002,11 @@
       else close();
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
+      /* A remark keeps its time line before its words, as over each row of a turn's work;
+         a reply has it under its words, on the line of its Copy and Bookmark. */
+      const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
+      const stampLine = words && n.querySelector(':scope > .meta');
+      if (stampLine && (stampLine.nextElementSibling === words) !== remark) { if (remark) words.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
@@ -6154,8 +6159,9 @@
   const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it
      stays where Codex first sent it. On a Codex page a reply's card goes into the reply, after its words and before its
-     Copy and the buttons after it (replyActions, which adds them later, puts them after the card), as Codex's page puts
-     a turn's card right under the reply's words and the turn's actions under the card. */
+     time line, which its Copy and the buttons after it share (replyActions, which adds them later, puts them after the
+     line; codex-timeline.css), as Codex's page puts a turn's card right under the reply's words and the turn's actions
+     under the card. */
   const endedTurns = new Set();
   function placeChanges() {
     if (CX) CX.undoTurns(endedTurns);
@@ -6168,7 +6174,8 @@
       if (!host || !host.el || !host.el.parentNode) continue;
       if (AGENT === 'Codex' && host.el.classList.contains('reply')) {
         const acts = host.acts && host.acts.parentNode === host.el ? host.acts : null;
-        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== acts) host.el.insertBefore(c.el, acts);
+        const line = host.meta && host.meta.parentNode === host.el && !host.el.classList.contains('remark') ? host.meta : acts;
+        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== line) host.el.insertBefore(c.el, line);
       } else if (host.el.nextElementSibling !== c.el) host.el.after(c.el);
     }
   }
@@ -7164,7 +7171,9 @@
         entry.time = time;
         entry.stamp = stamp || null;
         entry.body = el('div', 'md');
-        entry.el.append(meta, entry.body);
+        /* The time line goes under the words, so that they start at the column's edge; Copy and Bookmark share its
+           line (replyActions, claude-reply-room.css). */
+        entry.el.append(entry.body, meta);
         break;
       }
       case 'reasoning': {
@@ -7582,17 +7591,17 @@
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
-     compaction, or a hook that blocked the message. The Claude Code panel's new look draws no figures for such a turn. */
+     compaction, or a hook that blocked the message; or nothing but your message, as a /compact reopened from its
+     record has it, its compaction drawn after the turn. The Claude Code panel's new look draws no figures for a turn
+     with no reply. */
   function notesOnly(turn) {
     if (turn == null) return false;
-    let said = false;
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
       if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true))))) return false;
-      said = true;
     }
-    return said;
+    return true;
   }
   /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
      look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. Nor
@@ -16722,6 +16731,23 @@
 
   /* ---------- messages from the extension ---------- */
 
+  /* The agent map `m` the host sent, alone ('agentMap') or with the head it changed with ('update'): kept, and drawn
+     unless `draw` is false. */
+  function takeMap(m, draw = true) {
+    agentMap = m.shown === true ? m : null;
+    const keys = new Set(entriesOf(agentMap).map((x) => x.key));
+    for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
+    if (!draw) return;
+    drawMap();
+    /* A subagent's call row follows the map: its icon while the map lists it, and Waiting while it is parked on work
+       of its own. */
+    if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
+    /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
+    const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
+    if (sids !== mapSids) { mapSids = sids; paintSenders(); }
+    applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+  }
+
   /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
      then taken in their order, as they would have been after a reset drawn at once. */
   const gate = P.messageGate(takeMessage, (err) => setTimeout(() => { throw err; }));
@@ -16793,7 +16819,13 @@
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
       for (const item of m.items || []) upsert(item);
+      /* The agent map that changed with the head comes with it (chat-panel.js flush), and is kept before the head is
+         drawn, so that the pill is drawn from both: as a turn ends, the head no longer counts the turn's commands and the
+         map has those it left running. */
+      const map = m.agentMap && typeof m.agentMap === 'object' ? m.agentMap : null;
+      if (map) takeMap(map, false);
       if (m.head) applyHead(m.head);
+      if (map) takeMap(map);
       if (wasAtBottom) scheduleEnd();
       else if ((m.items || []).length) noteBelow();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
@@ -16964,17 +16996,7 @@
       const last = P.lastMessage(ordered.filter((e) => log.contains(e.el)));
       if (last) { last.el.tabIndex = -1; last.el.focus(); }
     } else if (m.type === 'agentMap') {
-      agentMap = m.shown === true ? m : null;
-      const keys = new Set(entriesOf(agentMap).map((x) => x.key));
-      for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
-      drawMap();
-      /* A subagent's call row follows the map: its icon while the map lists it, and Waiting while it is parked on work
-         of its own. */
-      if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
-      /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
-      const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
-      if (sids !== mapSids) { mapSids = sids; paintSenders(); }
-      applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+      takeMap(m);
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {
         stopping.delete(String(m.key || ''));

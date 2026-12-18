@@ -4100,6 +4100,9 @@ async function main() {
     if (!real && step('claude-card-diff')) await require('./lib/claude-card-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A narrow chat's log on a Codex, a Claude Code and an OpenCode page: a notice and a thinking row stay inside its column. */
     if (!real && step('narrow-log-lines')) await require('./lib/narrow-log-lines').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* A reply's time line under its words, on one line with its Copy and Bookmark, on a Codex, a Claude Code and an
+       OpenCode page: wide, narrow and while the reply streams in (lib/reply-meta-line.js). */
+    if (!real && step('reply-meta-line')) await require('./lib/reply-meta-line').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Find in session on a Codex page, the conversation on the stand-in app-server (lib/cx-find.js). */
     if (!real && step('cx-find')) await require('./lib/cx-find').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('host-held')) await require('./lib/host-held').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, chatHome: p.agentHome, chatUris, front });
@@ -5072,6 +5075,10 @@ async function main() {
        Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
        program (lib/claude-own-message.js). */
     if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The room a long message of yours takes under its last words, folded and opened, on a Claude Code, a Codex and an
+       OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
+       (lib/own-message-fold-room.js). */
+    if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
@@ -5692,6 +5699,12 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
+       page in a dark and a light theme (lib/turn-end-pill.js). */
+    if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The row under a narrow message box is drawn fitted from the first frame of a new width and of a part that comes
+       into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
+    if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
@@ -5699,8 +5712,10 @@ async function main() {
      * corpus-windows opens three windows on the corpus home, two on the same folder and one on another, with a
      * conversation open in one and one working in the conversation host with no tab (lib/corpus-windows.js); the steps
      * after it look at those windows. corpus-switch goes from the replaced extensions, installed from the marketplaces
-     * with their data written by themselves, to Agent Tower, on a copy of the corpus of its own (lib/corpus-switch.js),
-     * and corpus-closed-carry looks at what came over. Without a corpus each says so and runs nothing.
+     * at their last full releases with their data written by themselves, to Agent Tower, on a copy of the corpus of its
+     * own (lib/corpus-switch.js), and corpus-closed-carry looks at what came over; corpus-switch-shells goes the same
+     * way with the old extensions updated to their newest releases, the shells, before Agent Tower starts, and looks at
+     * what came over on that way. Without a corpus each says so and runs nothing.
      */
     /* A VS Code of its own named `name` on home `home` with the environment `extra` adds to this run's: its own
        extensions, user data and control folders, Agent Tower installed unless `tower` is false and each of `install`
@@ -5726,7 +5741,7 @@ async function main() {
       };
       return { ...v, close, ext: ext2, code: tool, profile: q, env: qEnv, home };
     };
-    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix,
+    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix, real,
       note: (what) => console.log(`  note  ${what}`) };
     let side = null, switched = null;
     try {
@@ -5738,6 +5753,15 @@ async function main() {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
     } finally { if (switched) await switched.close().catch(() => {}); }
+    /* The same switch after the marketplaces updated the old extensions to their newest releases, the shells that keep
+       only their settings, and what came over on that way (lib/corpus-switch.js, lib/corpus-closed-carry.js). */
+    let shelled = null;
+    try {
+      if (!real && step('corpus-switch-shells')) {
+        shelled = await require('./lib/corpus-switch').run(corpusT, { shells: true });
+        if (shelled) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched: shelled, step: 'corpus-switch-shells' });
+      }
+    } finally { if (shelled) await shelled.close().catch(() => {}); }
     /* From Agent Tower 1.1.0 with the replaced extensions kept to this build with their last releases, in a VS Code of
        its own (lib/shells-upgrade.js); it needs no corpus. */
     if (!real && step('shells-upgrade')) await require('./lib/shells-upgrade').run(corpusT);

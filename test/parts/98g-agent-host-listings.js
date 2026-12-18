@@ -4,8 +4,10 @@
 
 'use strict';
 /*
- * The host's listings (src/agent-host/listings.js): one at a time, the asks of one connection with the same options
- * sharing a run, and none started while a message handed to a conversation has not been taken. Then a host with the
+ * The host's listings (src/agent-host/listings.js): one at a time in each lane, the asks of one connection with the same
+ * options sharing a run, and none started while a message handed to a conversation has not been taken, for a while at
+ * most. A listing that waits for its program's answers holds back neither another lane's listings nor, once it ends, the
+ * next one of its own lane for as long as it took. Then a host with the
  * fake engine of test/fake-host-engine.js, asked for three listings at once by a connection whose message comes while
  * the first of them runs: the message reaches the conversation, which takes a few turns of the event loop to take it,
  * before the next listing starts, and the two asks with the same options are answered by one listing.
@@ -57,6 +59,81 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const refused = waiting.run('', () => 'ran').then(() => 'answered', (e) => e.message);
     waiting.stop(new Error('stopping'));
     eq(await refused, 'stopping', 'a listing still waiting when the queue stops is refused');
+  }
+
+  /* What a listing gives within a second, else 'not yet'. */
+  const soon = (x) => Promise.race([x, new Promise((r) => setTimeout(() => r('not yet'), 1000))]);
+  /* A clock the checks move by hand, and timers that fire when it reaches them. */
+  const clock = () => {
+    let t = 0;
+    const timers = [];
+    return {
+      now: () => t,
+      setTimer: (fn, ms) => { const x = { at: t + ms, fn, ms }; timers.push(x); return x; },
+      clearTimer: (x) => { const i = timers.indexOf(x); if (i >= 0) timers.splice(i, 1); },
+      delays: () => timers.map((x) => x.ms),
+      async advance(ms) {
+        t += ms;
+        for (let x = timers.find((y) => y.at <= t); x; x = timers.find((y) => y.at <= t)) { timers.splice(timers.indexOf(x), 1); x.fn(); await turn(); await turn(); }
+        await turn(); await turn();
+      },
+    };
+  };
+  {
+    /* Two lanes: a Codex listing that waits for its app-server's answers, and Claude Code's listings meanwhile. */
+    const runs = [];
+    let answer = null;
+    const q = createListings({ gapMaxMs: 0 });
+    const slow = q.run('a', () => { runs.push('codex'); return new Promise((r) => { answer = r; }); }, 'codex');
+    await turn(); await turn();
+    const quick = await soon(q.run('b', () => { runs.push('claude 1'); return 'one'; }, 'claude'));
+    const next = await soon(q.run('c', () => { runs.push('claude 2'); return 'two'; }, 'claude'));
+    eq([quick, next, runs], ['one', 'two', ['codex', 'claude 1', 'claude 2']], 'a listing of one lane that waits for its program does not hold back the listings of another lane');
+    let third = false;
+    const queued = q.run('d', () => { third = true; return 'three'; }, 'codex');
+    await turn(); await turn();
+    eq([third, q.size()], [false, 2], 'in its own lane the next listing waits for it, one at a time');
+    if (answer) answer('first');
+    eq(await soon(Promise.all([slow, queued])), ['first', 'three'], 'and runs once it ended');
+  }
+  {
+    /* The gap after a listing is how long the thread was busy while it ran, not how long it took. */
+    const c = clock();
+    let busy = 0;
+    let done = null;
+    const q = createListings({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, busy: () => busy });
+    const a = q.run('a', () => new Promise((r) => { done = r; }));
+    await turn(); await turn();
+    await c.advance(1500);
+    busy += 30;
+    done('waited');
+    await a;
+    let started = false;
+    const b = q.run('b', () => { started = true; return 'next'; });
+    await turn(); await turn();
+    eq([started, c.delays()], [false, [30]], 'a listing that waited 1.5 s for its program with the thread busy for 30 ms of it is followed by a gap of 30 ms');
+    await c.advance(30);
+    eq([started, await soon(b)], [true, 'next'], 'the next listing starts once that gap is over');
+    let sync = null;
+    const d = q.run('d', () => { busy += 800; c.now(); return new Promise((r) => { sync = r; }); });
+    await c.advance(2000);
+    if (sync) sync('busy');
+    await soon(d);
+    q.run('e', () => 'after');
+    await turn(); await turn();
+    eq(c.delays(), [800], 'a listing that kept the thread busy for 800 ms is followed by a gap of 800 ms');
+    await c.advance(800);
+  }
+  {
+    /* A message whose program takes seconds to start holds a listing for HOLD_MAX_MS at most after it was asked. */
+    const c = clock();
+    let ran = false;
+    const q = createListings({ now: c.now, setTimer: c.setTimer, clearTimer: c.clearTimer, holding: () => true, holdStepMs: 50, holdMaxMs: 2000 });
+    const p = q.run('', () => { ran = true; return 'listed'; });
+    await c.advance(1950);
+    eq(ran, false, 'a listing asked while a message has not reached its program waits for it');
+    await c.advance(100);
+    eq([ran, await soon(p)], [true, 'listed'], 'for HOLD_MAX_MS after it was asked at most, then it runs though the message has not reached its program yet');
   }
 
   /* ── In a host ── */

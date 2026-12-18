@@ -6,8 +6,9 @@
 /*
  * The room under an open call's box on a Claude Code or OpenCode page (media/chat.css), and where a folded message's
  * Show more sits (media/claude-own-message.css), as the Claude Code panel's new look draws them: the next call's dot
- * 24px below the box, as a thinking row's is, when nothing is written over the call's name; Show more a pixel over the
- * faded lines and 3px out into the box's room at its right and its foot. A Codex page keeps its own room.
+ * 24px below the box, as a thinking row's is, when nothing is written over the call's name; Show more over the right
+ * end of the last faded line, 3px out into the box's room at its right and 4px at its foot. A Codex page keeps its own
+ * room.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,12 +45,12 @@ test('the room wins over every page\'s, which a Codex page keeps', () => {
   assert.equal(of(RULES, `${PAGE} ${OPEN}`)['margin-bottom'], undefined);
 });
 
-test('a folded message\'s Show more is a pixel over its faded lines and 3px out at the box\'s right and foot', () => {
+test('a folded message\'s Show more is over its last faded line, 3px out at the box\'s right and 4px at its foot', () => {
   const more = of(OWN, 'body[data-agent] .msg.user .fold-more');
-  assert.equal(more.margin, '-1px -3px -3px auto');
-  assert.equal(more.position, 'static', 'on a row of its own under the lines');
-  /* The box's edge and room it reaches into: 1px and 11px at the right, 1px and 7px at the foot, so 9px and 5px. */
+  assert.equal(more.margin, '0');
+  assert.equal(more.position, 'absolute', 'over the end of the last line, with no row of its own');
+  /* The box's edge and room it reaches into: 1px and 11px at the right, 1px and 7px at the foot, so 9px and 4px. */
   assert.equal(of(OWN, 'body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box')['border-width'], '1px 1px 1px 3px');
   const pad = of(OWN, 'body[data-agent] .msg.user .user-box').padding.split(' ').map(px);
-  assert.deepEqual([1 + pad[1] - 3, 1 + pad[2] - 3], [9, 5]);
+  assert.deepEqual([1 + pad[1] + px(more.right), 1 + pad[2] + px(more.bottom)], [9, 4]);
 });
