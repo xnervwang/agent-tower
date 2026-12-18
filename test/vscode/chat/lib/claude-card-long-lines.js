@@ -20,8 +20,9 @@
  *       holds 20 of the chat's lines (data-preview="long lines"); at 393px again they are cut again.
  *   light and high contrast   the note, its button and the words after the cut in the theme's inks.
  * Lengths within half a pixel; colours as the theme's tokens resolve on the card. Each width is laid out once the
- * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js). The theme, the
- * layout, the side bar and the tabs are put back, and the request is declined.
+ * layout under the page is done, with the secondary side bar closed while it runs (lib/editor-room.js); in a window
+ * drawn at another scale, whose page's width moves a screen pixel at a time, a width within a screen pixel of the one
+ * asked stands for it. The theme, the layout, the side bar and the tabs are put back, and the request is declined.
  */
 const fs = require('fs');
 const path = require('path');
@@ -119,11 +120,16 @@ async function run(t) {
   const cardIn = async (want) => (await until(async () => { const v = await f.evaluate(readCard); return v && want(v) ? v : null; }, 20000, 200)) || f.evaluate(readCard);
   /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it, once the
      layout under the page is done. */
+  let sized = null;
   const sizeTo = async (px) => {
-    const sized = await widthTo(t, f, px, { most: 0.8 });
+    sized = await widthTo(t, f, px, { most: 0.8 });
     if (sized.width !== px) console.log(`  note  claude card long lines: the page laid out ${sized.width}px wide of ${px} ${JSON.stringify(sized)}`);
     return sized.width;
   };
+  /* The width that stands for `px`, the page `got` wide: `got` itself in a window drawn at another scale when it is
+     within a screen pixel of `px`, else `px`. */
+  const standsFor = (got, px) => (sized && sized.scaled && got > 0 && Math.abs(got - px) < sized.screen ? got : px);
+  const within = () => (sized && sized.scaled ? ', or within a screen pixel of it' : '');
   /* The pointer off the card, over the top left of the log, once nothing on the card is under it. */
   const away = async () => {
     await f.locator('#log').hover({ position: { x: 4, y: 4 } }).catch(() => {});
@@ -159,7 +165,7 @@ async function run(t) {
 
   try {
     let got = await sizeTo(NARROW);
-    check(got === NARROW, `the chat's page is ${NARROW}px wide`, got);
+    check(got === standsFor(got, NARROW), `the chat's page is ${NARROW}px wide${within()}`, got);
     await C.send(f, MESSAGE);
     // CL1. 393px, dark: the removed line cut, the note and Open in editor over the box.
     let v = await cardIn((x) => x.lines.length === 4 && !!x.note && kindOf(x) === 'dark');
@@ -199,8 +205,9 @@ async function run(t) {
 
     // CL3. 600px: the lines all fit; none cut, no note, the box holds 20 lines. Back at 393px they are cut again.
     got = await sizeTo(WIDE);
-    check(got === WIDE, `the chat's page is ${WIDE}px wide`, got);
-    v = await cardIn((x) => x.page.width === WIDE && x.box.preview === 'long lines');
+    const wide = standsFor(got, WIDE);
+    check(got === wide, `the chat's page is ${WIDE}px wide${within()}`, got);
+    v = await cardIn((x) => x.page.width === wide && x.box.preview === 'long lines');
     const [, del, add] = v ? v.lines : [];
     check(!!v && fitOf(v), `at ${WIDE}px and ${v ? v.page.height : '?'}px high the lines all fit as the panel reckons it`, v && { page: v.page, chat: v.chat, code: v.code });
     check(!!v && v.box.preview === 'long lines' && v.box.cap === '20' && !v.note && !!del && del.text === CARD.oldLine && !del.end && !del.front && add.text === CARD.newLine,
@@ -215,8 +222,9 @@ async function run(t) {
     await shot('claude-card-long-lines-02-fit-600', { features: ['claude-card-long-lines'], part: C.EDITOR,
       expect: 'The chat about 600 pixels wide in a dark theme. The card "Make this edit to show.js?" with no "Long lines are cut here." line; its box shows "function show() {", the whole removed line "const message = "alpha bravo charlie…" over about six rows in a red band, the whole added line the same way in green with "april" marked, and "}", all in the box with no row under it; each line\'s rows after its first start about six characters in. Not: "… N more characters", a note over the box, or the box cut short with a row of more lines under it.' });
     got = await sizeTo(NARROW);
+    const narrow = standsFor(got, NARROW);
     await away();
-    v = await cardIn((x) => x.page.width === NARROW && !!x.note);
+    v = await cardIn((x) => x.page.width === narrow && !!x.note);
     judgeCut('393px again', v);
 
     // CL4. Light and high contrast: the note, its button and the words of the cut in the theme's inks.
