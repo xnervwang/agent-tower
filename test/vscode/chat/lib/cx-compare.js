@@ -236,20 +236,15 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
     `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', '',
     `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the comparisons"', `base_url = "${model.url}"`, 'wire_api = "responses"',
     'requires_openai_auth = false', '', '[analytics]', 'enabled = false', ''].join('\n'));
-  /* And the metrics exporter and the plugins feature off, which test/vscode/lib/codex-net-guard.js adds where they are
-     not set: a codex start otherwise fetches the curated plugins from GitHub. */
-  require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
   const cases = casesOf({ cwd: folder, now });
   /* What a module adds to config.toml (an MCP server its cases call, say): its config({ cwd }), when it has one. */
   const extra = [...new Set(cases.map((c) => c.module))].map((m) => require(path.join(CASES, `${m}.js`)))
     .filter((m) => typeof m.config === 'function').map((m) => m.config({ cwd: folder }));
   if (extra.length) fs.appendFileSync(path.join(codexHome, 'config.toml'), `${extra.join('\n')}\n`);
-  /* Codex sends nothing past this machine: no metrics (the [otel] above), and no sync of its plugin list, which an
-     app-server starts by fetching from GitHub. plugins = false goes in the [features] table a module may have added,
-     or in one of its own. */
-  const file = path.join(codexHome, 'config.toml');
-  const text = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(file, /^\[features\]$/m.test(text) ? text.replace(/^\[features\]$/m, '[features]\nplugins = false') : `${text}[features]\nplugins = false\n`);
+  /* Codex sends nothing past this machine: the metrics exporter and the plugins feature off, which
+     test/vscode/lib/codex-net-guard.js adds where they are not set, under the tables a module may have added: a codex
+     start otherwise fetches the curated plugins from GitHub. */
+  require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js')).writeLocalConfig(codexHome);
   for (const c of cases) {
     const ids = c.rollouts.map((r) => r.id);
     c.officialId = ids[0];
