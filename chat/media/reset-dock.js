@@ -5,22 +5,24 @@
 'use strict';
 /*
  * What a page clears at the message box on a 'reset', when it is sent its whole view again: on a reload, after another
- * conversation is shown, or when the extension draws the page anew (media/chat.js calls it there and nowhere else).
- * The new view lists the requests that wait, so nothing drawn for the previous view's requests may stay:
+ * conversation is shown, or when the extension draws the page anew (only the reset in media/chat.js calls it). The new
+ * view lists the requests that wait (permission requests, questions and dialogs), so nothing drawn for the previous
+ * view's requests may stay:
  *
  * - before(items), called as the reset arrives, before the page forgets its rows: each question card waiting in the
  *   dock above the message box (`.question.docked`: a Claude Code page's question card, and the cards a Codex page
  *   docks the same way) is taken out of it, and the page lets go of the room it held for the card (claude-ask-room.js,
- *   which marks the page's body while it holds a card) and of the figure on the card's top edge (claude-perch.js); and
- *   the states of a Claude Code page's request cards (claude-card-states.js) forget the cards they were given, keeping
- *   the first waiting request's state only while that request is still in the view (`items`).
- * - after(), once the view's rows are drawn: the rail is measured again (rail-over.js), so that it is no longer kept
- *   off a card that is gone, nor left hidden for one.
+ *   which marks the page's body while the page holds a card) and of the figure on the card's top edge
+ *   (claude-perch.js); and the states of a Claude Code page's request cards (claude-card-states.js) forget the cards
+ *   they were given, keeping the earliest waiting request's state only while that request is still in the view
+ *   (`items`).
+ * - after(), once the view's rows are drawn: the rail (the strip of buttons beside the scrollbar, rail-over.js) is
+ *   measured again, so that it is no longer kept off a card that is gone, nor left hidden for one.
  *
- * The page loads this file as window.ResetDock before chat.js; the tests require it. create(o): o.dock (the element
- * over the message box that holds the docked cards), o.entries() (the page's entries, { el, form }), and the parts of
- * the page, each may be missing: o.states (a ClaudeCardStates), o.rail (a RailOver), o.room (ClaudeAskRoom),
- * o.perch (ClaudePerch), o.doc.
+ * The page loads this file as window.ResetDock before chat.js; the tests require it. create(o), where any option may be
+ * missing: o.dock (the element over the message box that holds the docked cards), o.entries() (the page's entries, each
+ * { el: its element, form: its form }), o.states (a ClaudeCardStates), o.rail (a RailOver), o.room (ClaudeAskRoom),
+ * o.perch (ClaudePerch) and o.doc (the page's document).
  */
 (function (root, factory) {
   const api = factory();

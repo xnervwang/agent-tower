@@ -3557,16 +3557,17 @@
   /* What a Grep or a Glob found, at its row's right, a button that opens its whole result or folds the list of files it
      found under the row (claude-search-count.js). */
   const SCT = AGENT === 'Claude Code' && window.ClaudeSearchCount ? window.ClaudeSearchCount : null;
-  /* A WebSearch's row as the panel draws it: no input box, what a search that lists no page gave the model from the
-     start, the sites its pages are on and the sites it keeps to under the head (claude-web-search.js). */
+  /* A WebSearch's row as the panel draws it: no input box, what a search that lists no page gave the model, shown open
+     from the start, and under the head the sites its pages are on and the sites it is limited to or kept off ("Only
+     on", "Not on") (claude-web-search.js). */
   const WS = AGENT === 'Claude Code' && window.ClaudeWebSearch ? window.ClaudeWebSearch : null;
   /* A NotebookEdit's row named as the panel names it, its notebook and cell a link (claude-notebook-row.js). */
   const NBR = AGENT === 'Claude Code' && window.ClaudeNotebookRow ? window.ClaudeNotebookRow : null;
   /* A background command's row and a subagent's call row as the Claude Code panel's new look draws them, on a Claude
      Code page that uses that look (claude-running-rows.js). */
   const CLR = AGENT === 'Claude Code' && window.ClaudeRunningRows ? window.ClaudeRunningRows : null;
-  /* A subagent's steps under its call's row while the turn that waits for it runs, as the Claude Code panel's new look
-     draws a subagent's own messages (claude-agent-steps.js). */
+  /* A subagent's steps under the row of the call that started it while the turn that waits for it runs, as the Claude
+     Code panel's new look draws a subagent's own messages (claude-agent-steps.js). */
   const CAS = AGENT === 'Claude Code' && window.ClaudeAgentSteps ? window.ClaudeAgentSteps : null;
   /* The names the Claude Code panel's new look gives calls it draws in a plain tool row ("Send message", "Create
      task"), and the row of a call that moves the session into a worktree or out of it (claude-tool-names.js). */
@@ -3583,7 +3584,8 @@
   const CG = AGENT !== 'Codex' && window.ClaudeCardGroups ? window.ClaudeCardGroups : null;
   /* The figure on the top edge of an open request card on a Claude Code page in the new look (claude-perch.js). */
   const PERCH = AGENT === 'Claude Code' && window.ClaudePerch ? window.ClaudePerch : null;
-  /* The second answer of a Claude Code question's card, under its main button (media/claude-ask-always.js). */
+  /* The second answer ("Yes, and don't ask again") of a Claude Code question's card, under its main button
+     (media/claude-ask-always.js). */
   const AAL = AGENT === 'Claude Code' && window.ClaudeAskAlways ? window.ClaudeAskAlways : null;
   /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
      (claude-ended-fold.js). */
@@ -3620,8 +3622,8 @@
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
-  /* What the page clears at the message box once it is sent its whole view again: the cards docked over the box, the
-     states of the request cards, and the rail (reset-dock.js). */
+  /* What the page clears at the message box once a reset sends it its whole view again: the cards docked over the box,
+     the states of the request cards, and the rail, the strip of buttons beside the scrollbar (reset-dock.js). */
   const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
@@ -5272,7 +5274,8 @@
     }
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
-    /* Under the main button, the card's second answer when its request suggests something to keep (ClaudeAskAlways). */
+    /* Under the main button, the card's second answer when its request suggests a permission update to keep
+       (ClaudeAskAlways). */
     const always = typeof AAL !== 'undefined' ? AAL : null;
     if (always) entry.askAlways = always.make(el, entry, () => answerAsk(entry, true, { always: true }));
     put(entry.hint, 'Esc to cancel');
@@ -5435,7 +5438,7 @@
   function showOutput(entry, result) {
     const it = entry.item || {};
     /* A WebSearch's text without the program's first line and its reminder to the model (claude-web-search.js; WS is
-       undeclared where a check runs this on its own). */
+       undeclared where a unit check runs this function on its own). */
     if (typeof WS !== 'undefined' && WS && it.name === 'WebSearch') result = WS.shownText(it, result);
     /* A Monitor that started shows the panel's one line for it in place of what the program said (MR). */
     const began = MR && it.name === 'Monitor' && MR.command(it.input) ? MR.started(result, it.state) : null;
@@ -9026,8 +9029,9 @@
            or not, as the Claude Code panel's row of a Write's text does (WF.linesWord, claude-write-lines.css). */
         const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
         entry.state.classList.toggle('write-lines', !!lines);
-        /* A failed call's row says Failed at its right, as the Claude Code panel's new look does (claude-edit-failure.js
-           failedWord). On a Claude Code page that is every call except those whose row already says how it ended. */
+        /* A failed call's row says Failed at its right, as the Claude Code panel's new look does
+           (claude-edit-failure.js failedWord). On a Claude Code page every failed call gets it, except those whose row
+           already says how it ended. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
         /* A Read's lines at its row's right (claude-read-lines.js). */
@@ -9179,9 +9183,9 @@
         if (listed) entry.inBox.hidden = true;
         /* Nor a wake-up's or a job's input with no field left once its row's words say them (claude-call-says.js). */
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
-        /* Nor a WebSearch's, whose query is in its head. The sites its pages are on and the sites it keeps to go under
-           the head, and a search that lists no page opens once on what it gave the model, as the panel shows it
-           (claude-web-search.js; WS is undeclared where a check runs this on its own). */
+        /* Nor a WebSearch's, whose query is in its head. The sites its pages are on and the sites it is limited to or
+           kept off go under the head, and a search that lists no page opens once on what it gave the model, as the
+           panel shows it (claude-web-search.js; WS is undeclared where a unit check runs this function on its own). */
         if (typeof WS !== 'undefined' && WS && item.name === 'WebSearch') {
           entry.inBox.hidden = true;
           WS.paint(entry, item, { sites: listed ? SCT.sitesOf(entry.countEnd.hits || []) : [], declined: !!declined, newLook: NEW_LOOK, doc: document });
@@ -9377,7 +9381,7 @@
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
         /* The words of a failed edit or write go above its change, and those of a failed search or fetch show without
-           its input (claude-edit-failure.js), before the line below may fold them. */
+           its input (claude-edit-failure.js), before claude-tool-notes.js below may fold them. */
         if (EF) EF.paint(entry, item, AGENT);
         /* A failed call whose words are for the model folds them under the Claude Code panel's line (claude-tool-notes.js). */
         if (AGENT === 'Claude Code' && window.ClaudeToolNotes) window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) });

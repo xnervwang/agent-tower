@@ -7,11 +7,11 @@
  * Brings the VS Code window of a window test to the front of the desktop, so that it has the system's focus
  * (vscode.window.state.focused), for test/vscode/chat/run.js and its steps. Page.bringToFront (Playwright) does it on
  * Linux and macOS. On Windows it raises the window within VS Code only: the system keeps the focus with the window that
- * had it, as it does whenever a program in the background asks for the focus. Once a step's own VS Code has quit, the
- * focus goes to whatever window the system picks. There the window of the VS Code process `proc` is put in front with
- * SetForegroundWindow while the script's thread shares input with the window in front (AttachThreadInput), which the
- * system lets through. Resolves with the outcome: 'front', 'already', 'refused', 'no window', or the reason the call
- * failed.
+ * had it, as it does whenever a program in the background asks for the focus. Once a step's own VS Code (a second
+ * instance some steps start) has quit, the focus goes to whatever window the system picks. In that case the window of
+ * the VS Code process `proc` is put in front with SetForegroundWindow while the PowerShell script's thread shares input
+ * with the window in front (AttachThreadInput), so that the system lets it come to the front. Resolves with the
+ * outcome: 'front', 'already', 'refused', 'no window', or the reason the PowerShell call failed.
  */
 const cp = require('child_process');
 
@@ -57,7 +57,7 @@ async function front(page, proc, focused, ms = 10000) {
   let said = '';
   try {
     said = cp.execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT(proc.pid)], { encoding: 'utf8', timeout: 30000, windowsHide: true }).trim();
-  } catch (e) { return `the call failed: ${String(e && e.message).split('\n')[0]}`; }
+  } catch (e) { return `the PowerShell call failed: ${String(e && e.message).split('\n')[0]}`; }
   await settle(end);
   return said;
 }

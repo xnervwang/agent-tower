@@ -8,8 +8,9 @@
  * sent its whole view again ('reset'), for test/vscode/chat/run.js. A made-up conversation of TURNS turns, long enough
  * that the log scrolls, is posted to a page about 300 pixels wide in a window SHORT pixels high, its last turn waiting
  * on a request: on a Claude Code page a question (which waits in the message box's place), a command's approval, a
- * change to a file, a plan and an MCP server's form; on an OpenCode page a command's approval and a question. While
- * it waits, the page shows that one card and no part of the rail over it. Then the page is sent a whole view again:
+ * change to a file, a plan and an MCP server's form; on an OpenCode page a command's approval and a question. While it
+ * waits, the page shows that one card and no part of the rail (the strip of buttons left of the scrollbar) over it.
+ * Then the page is sent a whole view again:
  *   - none: the same conversation, its last turn ended with no request;
  *   - settled: the same conversation, the request answered;
  *   - waiting: the same view again, the request still waiting;
@@ -18,12 +19,13 @@
  *   - opened: on a Claude Code page, the card folded and opened again with its fold button (in the message box's place,
  *     the box out of the page), then none.
  * With no request waiting the page shows no request card, nothing is left above the message box (no question card, no
- * figure on a card), the message box is there with no words of a request on it, the page is not held for a card, the
- * rail shows at the scrollbar's left and is not kept off a card, and the line under the log does not say it waits. With
- * one waiting it shows that one card only, in the last case the other conversation's. The page then reloads on a Claude
- * Code conversation of the stand-in claude program whose turn waits on a command's approval and then on a question
- * (helper/stand-in-turns/claude-wait-dot.js): after each reload the one request that waits shows once, and once both
- * are answered nothing is left. The layout, the window's size and the setting are put back as they were.
+ * orange figure on a card), the message box is there with no words of a request on it, the page keeps no room for a
+ * card, the rail shows at the scrollbar's left and is not kept off a card, and the status line under the log does not
+ * say "Waiting for". With one waiting it shows that one card only, in the 'other waiting' case the other
+ * conversation's. The page then reloads on a Claude Code conversation of the stand-in claude program whose turn waits
+ * on a command's approval and then on a question (helper/stand-in-turns/claude-wait-dot.js): after each reload the one
+ * request that waits shows once, and once both are answered nothing is left. The layout, the window's size, the zoom
+ * level and the conversation navigation setting are put back as they were.
  */
 const vm = require('../../../../chat/src/ui/view-model.js');
 const common = require('./t3-replies-common');
@@ -46,8 +48,8 @@ const OPENS = ['question', 'command', 'plan'];
 /* The words of conversation `conv` ('a' or 'b'), each request naming it, so that a card shows whose it is. */
 const WORDS = { a: 'alpha', b: 'bravo' };
 
-/* The events that leave a request of `kind` waiting in conversation `conv` on an `engine` page, timed by `at(s)`, and
-   those that answer it. */
+/* The events that leave a request of `kind` waiting in conversation `conv` on an `engine` page, timed by `at(s)` (s
+   seconds into the last turn), and those that answer it. */
 function requestOf(engine, conv, kind, at) {
   const w = WORDS[conv];
   const id = `${conv}-${kind}`;
@@ -121,8 +123,8 @@ function viewOf(engine, conv, kind, state, tag, now) {
   return vm.toView(s);
 }
 
-/* In the page: the open request cards, what stands in the dock above the message box, the message box and the bar
-   under the log, the rail, the line under the log, and whether the log shows `tag`. */
+/* In the page: the open request cards, what stands in the dock above the message box, the message box and the bar under
+   the log, the rail, the status line under the log, and whether the log shows `tag`. */
 function readDock(tag) {
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden';
   const r1 = (n) => Math.round(n * 10) / 10;
@@ -194,7 +196,8 @@ async function run(t) {
     await setting('agentTower.chat.conversationNavigation', true);
     reopen = await roomFor(page, call);
 
-    /* One page: `name` is its agent's name, `open` opens it and gives { id, f, close }, `kinds` are its requests. */
+    /* One page: `name` is its agent's name, `open` opens it and gives { id, f: its frame, close }, `kinds` are its
+       requests. */
     const onePage = async (name, open, engine, kinds) => {
       const conv = await open();
       if (!check(!!conv && !!conv.f, `a new ${name} conversation opens in a tab`)) return;

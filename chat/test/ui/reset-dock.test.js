@@ -6,10 +6,12 @@
 /*
  * What a page clears at the message box once it is sent its whole view again (media/reset-dock.js, called from the
  * reset in media/chat.js): the question cards docked over the box leave it and give up what was held for them (the room
- * the page's body kept for the card, the figure on the card), the states of a Claude Code page's request cards forget
- * the cards given before the view (media/claude-card-states.js forget) and fill none of them again, and the rail is
- * measured again once the view is drawn (media/rail-over.js measure), as is the rail beside a Claude Code page's dialog
- * cards. The window step dock-reset reads the same on the pages. The ids are made up.
+ * the page's body kept for the card, the figure perched on the card, claude-perch.js), the states of a Claude Code
+ * page's request cards forget the cards given before the view (media/claude-card-states.js forget) and ask the page to
+ * fill (draw) none of them again, and the rail, the strip of buttons beside the scrollbar, is measured again once the
+ * view is drawn (media/rail-over.js measure), as it is beside a Claude Code page's dialog cards (an MCP server's form,
+ * Continue or Stop). The window step dock-reset (test/vscode/chat/lib/dock-reset.js) checks the same on real pages. The
+ * request and item ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -41,9 +43,10 @@ function element(doc, tag) {
   };
   return e;
 }
-/* A Claude Code page's message box, the bar under the log and its request cards (`cards`, its rows of the view shown);
-   `filled` collects the cards the states ask to fill again, and `said` what a screen reader is told. reset(ids) is the
-   page sent a whole view naming requests `ids`: the reset clears what it put at the box, then forgets its rows. */
+/* A Claude Code page's message box, the bar under the log and its request cards (`cards`, the rows drawn for the
+   current view); `filled` collects the cards the states ask to fill again, and `said` what a screen reader is told.
+   reset(ids) is the page sent a whole view naming requests `ids`: the reset clears what it put at the box, then forgets
+   its rows. */
 function page() {
   const doc = { activeElement: null, addEventListener() {} };
   doc.body = element(doc, 'body');
@@ -68,8 +71,8 @@ function page() {
     /* Called when the states ask for a card to be filled again; the page then paints the card's state on it. */
     repaint: (c) => { filled.push(c); states.paint(c); },
   });
-  /* A card of request `id` drawn, as the page fills one: during a reset (`drawing`) its state is painted and nothing
-     synced until the view is drawn, as chat.js does. */
+  /* A card of request `id` drawn, as the page fills one: during a reset (`drawing`) its state is painted and the states
+     are not synced until the whole view is drawn, as chat.js does. */
   function ask(id, { drawing = false, decision = null } = {}) {
     const card = { el: element(doc, 'div'), fold: element(doc, 'button'), item: { requestId: id, kind: 'permission', decision } };
     card.el.append(card.fold);
@@ -170,7 +173,7 @@ function classes(list = []) {
   return { contains: (c) => set.has(c), add: (...cs) => { for (const c of cs) set.add(c); }, remove: (...cs) => { for (const c of cs) set.delete(c); },
     toggle: (c, on) => { const v = on === undefined ? !set.has(c) : !!on; if (v) set.add(c); else set.delete(c); return v; }, list: () => [...set] };
 }
-/* A dock holding `kids` ({ cls }) and the message box's form after them. */
+/* A dock holding a child for each class string in `kids`, and the message box's form after them. */
 function dockOf(kids) {
   const dock = { id: 'dock', children: [] };
   const child = (cls) => {
@@ -227,7 +230,7 @@ test('when the reset takes a question card docked over the box, the page\'s body
   assert.equal(body.classList.contains(Room.HOLDS), false, 'and the body is no longer held once the reset took the card');
 });
 
-test('once the view is drawn the rail is measured again; a page with no rail part or no states is left alone', () => {
+test('once the view is drawn the rail is measured again; with no rail or states given, nothing is called', () => {
   const R = resetDock();
   let measured = 0;
   const d = R.create({ dock: dockOf([]), entries: () => [], rail: { measure: () => { measured++; } } });
@@ -291,7 +294,7 @@ test('chat.js clears the dock in its reset alone, before it forgets its rows, an
     'after the rows are made, so the rail is measured in the next frame, once the view is laid out');
   assert.ok(reset.indexOf('resetDock.after()') > reset.indexOf('log.replaceChildren();'));
   assert.equal(PAGE.split('resetDock.before(').length, 2, 'and nowhere else');
-  assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'no card is taken out of the dock by a selector of its own');
+  assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'chat.js does not take cards out of the dock with a selector of its own');
   assert.match(PAGE, /const resetDock = window\.ResetDock \? window\.ResetDock\.create\(\{ dock, entries: \(\) => nodes\.values\(\), states: CS, rail: RO, room: window\.ClaudeAskRoom \|\| null, perch: PERCH, doc: document \}\) : null;/);
   assert.ok(PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const CS = ') && PAGE.indexOf('const resetDock = ') > PAGE.indexOf('const PERCH = '), 'made after the parts it clears');
   assert.match(PAGE, /else if \(RO && \(item\.kind === 'permission' \|\| item\.kind === 'question' \|\| item\.kind === 'dialog'\)\) RO\.request\(entry\);/,
