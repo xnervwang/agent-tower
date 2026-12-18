@@ -302,7 +302,7 @@
       return o.holds() ? answered : true;
     }
     /* The page received its whole view again (media/reset-dock.js): its cards are gone and the view's rows are drawn
-       anew, so no old card is filled again. If the request that waited first is still among the view's requests
+       anew. If the request that waited first is still among the view's requests
        (`ids`), its state is kept, for its new card and for the request that waits after it; otherwise every state
        starts over, as for another conversation. */
     function forget(ids) {

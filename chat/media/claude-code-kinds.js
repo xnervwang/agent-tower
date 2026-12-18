@@ -36,7 +36,7 @@
  * into runs the way the panel cuts a shell line, and each run gets the panel's kind: an option after a space (-x,
  * --month) is a constant; a shell keyword gets its keyword's kind (export, if, then and done are control words, `in` a
  * word operator, `function` a declaration, exit, set and unset keywords); the name of a common program (node, git,
- * npm, echo…) is a function; a number is a number; a run of |, &, < and > is an operator; a command substitution
+ * npm, echo…) is a function; a run of |, &, < and > is an operator; a command substitution
  * $( ) is a variable. A word with a dash inside it, such as brazil-build, and anything else stays plain. A script's
  * first line (#!) is a comment; strings, variables and comments keep highlight.js's kinds.
  */
@@ -137,19 +137,19 @@
 
   /* ---------- a shell's line ---------- */
 
-  /* The kinds of the shell's keywords, matched in any letter case. */
+  /* The kinds of the shell's keywords. */
   const SHELL_KEYWORDS = new Map([
     ...['if', 'then', 'do', 'else', 'elif', 'while', 'until', 'for', 'esac', 'fi', 'done', 'export'].map((w) => [w, 'control']),
     ['in', 'wordOperator'], ['function', 'declaration'], ...['exit', 'set', 'unset', 'fin', 'fil'].map((w) => [w, 'keyword']),
   ]);
-  /* Programs whose names are coloured as functions wherever they stand, matched in any letter case. */
+  /* Programs whose names are coloured as functions wherever they stand. */
   const SHELL_PROGRAMS = new Set(['ab', 'awk', 'bash', 'beep', 'cat', 'cc', 'cd', 'chown', 'chmod', 'chroot', 'clear', 'cp', 'curl', 'cut', 'diff',
     'echo', 'find', 'gawk', 'gcc', 'get', 'git', 'grep', 'hg', 'kill', 'killall', 'ln', 'ls', 'make', 'mkdir', 'openssl', 'mv', 'nc', 'node', 'npm',
     'ping', 'ps', 'restart', 'rm', 'rmdir', 'sed', 'service', 'sh', 'shopt', 'shred', 'source', 'sort', 'sleep', 'ssh', 'start', 'stop', 'su', 'sudo',
     'svn', 'tee', 'telnet', 'top', 'touch', 'vi', 'vim', 'wall', 'wc', 'wget', 'who', 'write', 'yes', 'zsh']);
-  /* The runs a shell's line is cut into, each tried where the last ended, in this order; the kind each gives its run,
-     `space` saying whether a space is right before it. An option starts with a dash only after a space; elsewhere its
-     dashes are a run of marks, and what follows them the next run. */
+  /* The runs a shell line is cut into. Each pattern is tried in this order where the last run ended, and its function
+     gives the run's kind, `space` saying whether a space comes right before it. An option starts with a dash only
+     after a space; elsewhere its dashes are a run of marks, and what follows them is the next run. */
   const SHELL_RUNS = [
     [/\$\((?:[^()]|\([^()]*\))*\)/y, () => 'variable'],
     [/[a-zA-Z]\w+(?:-+\w+)+/y, () => ''],
@@ -178,7 +178,6 @@
     }
     return out;
   }
-  /* Gives the pieces `list` of a shell line ([{ text, kind, scope }]) the kinds the panel's new look gives them. */
   function shellLine(list) {
     const whole = list.map((p) => p.text).join('');
     const out = [];

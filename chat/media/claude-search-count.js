@@ -55,10 +55,11 @@
   const SHOWN = 6;
   /* The pages a longer list shows until its "N more results" is pressed. */
   const HITS_SHOWN = 4;
-  /* The most pages a list may name, and the longest title or address of one (the engine's HITS_MOST, TEXT_MOST). */
+  /* Limits the engine also uses (its HITS_MOST, TEXT_MOST): at most this many pages in a list, and this many
+     characters in a page's title or address. */
   const HITS_MOST = 100;
   const TEXT_MOST = 500;
-  /* The most sites under a folded row. */
+  /* How many sites a folded row lists at most. */
   const SITES_MOST = 3;
   /* An address the panel links a page's title to: http or https, with a host of plain letters, digits, dots and
      dashes. */

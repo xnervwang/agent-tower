@@ -28,7 +28,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.ClaudeToolNames = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The tools Claude Code has, which the panel names in words. */
+  /* The tools Claude Code has; the panel names each by splitting its name into words. */
   const TOOLS = Object.freeze(['Agent', 'Artifact', 'AskUserQuestion', 'Bash', 'ClaudeDesign', 'CronCreate', 'CronDelete', 'CronList', 'Edit',
     'EndConversation', 'EnterPlanMode', 'EnterWorktree', 'ExitPlanMode', 'ExitWorktree', 'Glob', 'Grep', 'ListAgents', 'ListMcpResourcesTool', 'LSP',
     'Monitor', 'NotebookEdit', 'OfferChromeSetup', 'PowerShell', 'Projects', 'propose_skills', 'PushNotification', 'Read', 'ReadMcpResourceDirTool',
@@ -41,19 +41,18 @@
     ReadMcpResourceDirTool: 'Read resource folder', ReadMcpResourceTool: 'Read resource', ScheduleWakeup: 'Schedule wakeup', SubagentHandback: 'Send report',
     TaskCreate: 'Create task', TaskGet: 'Read task', TaskList: 'List tasks', TaskStop: 'Stop task', TaskUpdate: 'Update task',
   });
-  /* Other names the panel gives its rows; a tool it does not have never gets one of these. */
+  /* Other names the panel gives its rows. */
   const OTHER_NAMES = Object.freeze(['Question', 'Plan mode', 'Plan', 'PowerShell', 'Network access', 'Send to project', 'Update todos', 'Search tools', 'Chart']);
-  /* Tools the panel draws with a row and a name of their own; this page keeps its own name for these rows. */
   const OWN_ROWS = new Set(['AskUserQuestion', 'ToolSearch', 'SandboxNetworkAccess', 'TaskOutput', 'AgentOutputTool', 'Search']);
-  /* A name of two words or more run together, each capitalised. */
+  /* A name made of two or more capitalised words run together. */
   const RUN_TOGETHER = /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/;
   /* Names the panel gives rows of tools that are not among TOOLS. */
   const OTHER_ROWS = /^(?:\w+ notebook cell|Claude in .+|Chrome\b.*)$/i;
 
   const KNOWN = new Set(TOOLS);
-  /* A tool's name in words: split at its underscores and dashes, or where a capital starts a word; a word with a capital
-     after its first letter kept as it is, the others in lower case; then "MCP" and "GitHub" as they are written, and a
-     capital first. */
+  /* A tool's name as words: split at underscores and dashes, or before each capital that starts a word; a word with a
+     capital after its first letter stays as it is and the others are lower-cased; then "MCP" and "GitHub" get their
+     usual spelling, and the first letter is a capital. */
   function words(name) {
     const s = String(name);
     const parts = /[_-]/.test(s) ? s.split(/[_-]+/) : s.split(/(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z]{2})(?=[A-Z][a-z]{2})/);

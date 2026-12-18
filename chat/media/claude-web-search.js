@@ -9,11 +9,11 @@
  * claude-search-count.js's; this file draws the rest:
  *
  * - The row has no input box in any state: its query is in its head.
- * - A search that ended without a list of pages (the program's account lists none) shows what it gave the model in its
+ * - A search that ended without a list of pages (the program's record of the call lists none) shows what it gave the model in its
  *   box from the start (opensAtOnce), without the program's first line, which repeats the query, without its reminder
  *   to the model at the end and without empty lines (bodyText); a text that cannot be read this way is shown unchanged.
  *   A first line worded differently from the program's usual one counts as the program's only when its query is the
- *   one the program's account says the call ran (the engine's display.query), as on the panel. A click on that box
+ *   one the program's record says the call ran (the engine's display.query), as on the panel. A click on that box
  *   opens the whole result in an editor (boxOpens), as on the panel. The box has no OUT label over it, though a screen
  *   reader still reads the label (claude-web-search.css).
  * - A search whose result is not an error but says in the program's words that it failed ("Web search error: <code>",
@@ -49,12 +49,12 @@
       return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
     } catch (_) { return {}; }
   };
-  /* The query a WebSearch's input `raw` (its JSON) asks for, '' for none. */
+  /* The query in WebSearch input `raw` (its JSON); '' for none. */
   const queryOf = (raw) => (typeof inputOf(raw).query === 'string' ? inputOf(raw).query : '');
 
   /* Search text `text` for query `query` after the program's first line, without the reminder at its end and with no
      empty lines; '' when that first line is not the program's or nothing else is left. A first line worded other than
-     "Web search results for query: …" counts only when `ran`, the query the program's account says the call ran,
+     "Web search results for query: …" counts only when `ran`, the query the program's record says the call ran,
      equals `query`. */
   function bodyText(text, query, ran = '') {
     const t = String(text || '');

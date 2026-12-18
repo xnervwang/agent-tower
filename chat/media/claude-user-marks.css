@@ -57,10 +57,10 @@ body[data-off~="timestamps"][data-agent] .msg.user .user-box > .user-att[hidden]
   width: calc(100% - 26px);
 }
 /* The first line of your words ends 20px short of the box's inner edge, as the panel's does (its button room), so that
-   Fork or rewind (claude-own-message.css) lies beside them and over none of them at any width: a box of no ink, 20px
-   wide and a line high, floats at that line's right. Where pictures or files went with the message, their row is
-   first and the box, as high as a chip, floats at its right instead. Another conversation's message, whose box is
-   only as wide as its words, has the button beyond them. */
+   Fork or rewind (claude-own-message.css) sits beside the words without covering any of them at any width: an empty
+   box 20px wide and one line high floats at that line's right. When pictures or files were sent with the message,
+   their row comes first and the box, as high as a chip, floats at its right instead. Another conversation's message,
+   whose box is only as wide as its words, has the button outside them. */
 body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att[hidden] + .fold > .fold-clip::before,
 body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box > .user-att:not([hidden])::before {
   content: "";

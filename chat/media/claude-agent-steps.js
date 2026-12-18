@@ -49,7 +49,7 @@
     return { entries, dropped };
   }
 
-  /* What makes a step's row: it is drawn again when this changes. */
+  /* The key of a step's row: the row is drawn again when its key changes. */
   const keyOf = (e) => JSON.stringify([e.kind, e.text || '', e.name || '', e.summary || '', e.state || '', e.result || '', e.end || '']);
 
   function stepRow(doc, e, d, open) {
@@ -82,8 +82,8 @@
     return row;
   }
 
-  /* The log's line from the call's dot to the last step's, as the panel draws it between its rows: how far above the box
-     it starts and how far above the box's foot it ends (claude-agent-steps.css). */
+  /* Sets where the log's line runs from the call's dot to the last step's, as the panel draws it between its rows: how
+     far above the box it starts and how far above the box's bottom it ends (claude-agent-steps.css). */
   function lineInto(box) {
     const last = box.lastElementChild;
     if (!last || !box.isConnected || box.offsetParent === null) return;

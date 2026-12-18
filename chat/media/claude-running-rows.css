@@ -9,7 +9,7 @@
    --cc-working-mark   the colour that marks running work: the page's orange (chat.css --cc-edge, the orange of Agent
                        Tower's icon), mixed with the page's lift where it has one (none in the themes the panel ships),
                        its deeper orange in a light theme; in a high contrast theme, where chat.css leaves it unset, the
-                       page's mark written out, the icon's orange in a dark one and the deeper orange in a light one
+                       page's orange as a value: the icon's orange in a dark theme, the deeper orange in a light one
    --cc-row-small      the size of the words at a row's right and of a task's end: 12/13 of the chat's text size */
 body[data-agent="Claude Code"] {
   --cc-working-mark: rgb(from color-mix(in srgb, var(--cc-edge, #ff8a5b), var(--cc-lift, transparent)) r g b / 1);
@@ -212,7 +212,8 @@ body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
 body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child {
   display: none;
 }
-/* Nor for a call the user declined, open or not: its subagent never ran, and the row says Declined already. */
+/* No box either for a call the user declined, open or not: its subagent never ran, and the row already says
+   Declined. */
 body[data-agent="Claude Code"] .tool.agent-row.agent-declined > .child {
   display: none;
 }

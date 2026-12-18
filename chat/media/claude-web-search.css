@@ -3,15 +3,15 @@
    All rights reserved. */
 
 /* A WebSearch call's row on a Claude Code page, as the Claude Code panel's new look draws it (claude-web-search.js),
-   after chat.css, claude-row-look.css, claude-call-box.css and claude-search-count.css, whose rules for the call's box
-   and its list it adds to.
+   after chat.css, claude-row-look.css, claude-call-box.css and claude-search-count.css, adding to their rules for the
+   call's box and its list.
 
    When a search lists no pages, the box showing what it gave the model has no OUT column (a screen reader still reads
    the label), and its text sits on the box's own fill without a code block's background, as on the panel. A row with
    nothing to show under its head yet (running, declined) draws no empty box when opened. Under the head, 2px down,
    the sites the pages are on show while the row is folded, on one line cut with an ellipsis, a first site longer than
    the panel's limit cut at its start; below that comes the line of the sites the search is limited to or excludes.
-   Both are in the quiet ink at the panel's secondary size, 12/13 of the chat's.
+   Both are in the quiet ink at the panel's secondary size, 12/13 of the chat's text size.
 
    In the list the count folds, a page's row is its title and, at the row's right, its site, 10px apart, the site at
    most 40% of the row and cut at its start. The title is cut at its end with an ellipsis, in the link colour when it

@@ -25,8 +25,8 @@
      row's height from the questions' box (claude-ask-room.css), so that the box scrolls and the card does not. */
   const MARK = 'data-always';
 
-  /* The button of question card `entry` (chat.js ccAskCard), made with the page's `el`, after its main button and
-     hidden until paint shows it; `press` runs on a click, or on Enter or Space with the focus on it. */
+  /* Creates the button of question card `entry` (chat.js ccAskCard) with the page's `el`, after the main button and
+     hidden until paint shows it; `press` runs on a click, or on Enter or Space while the button has the focus. */
   function make(el, entry, press) {
     const b = el('button', 'q-always', WORDS);
     b.type = 'button';
@@ -39,8 +39,8 @@
     return b;
   }
 
-  /* Where the grant of question `item` goes: one of the places its request offers (ChatPage.grantPlaces), the one last
-     chosen for a grant (`kept`) or else the one it suggests, as `P.firstPlace` picks; '' when it offers none. */
+  /* Where the grant of question `item` is saved: of the places its request offers (ChatPage.grantPlaces), the one last
+     chosen for a grant (`kept`), else the one it suggests, picked by `P.firstPlace`; '' when it offers none. */
   function placeOf(item, P, kept) {
     const g = item && item.grant;
     if (!g || !P) return '';

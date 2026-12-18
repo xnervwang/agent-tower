@@ -3,7 +3,7 @@
    All rights reserved. */
 
 /* The row of Copy and Bookmark under a reply of a Claude Code or OpenCode page. Each block of a reply has them
-   (chat.js replyActions), on the row of its time line, which is under its words: the line starts at the words' edge, as
+   (chat.js replyActions), on its time line's row, under its words: the line starts at the words' left edge, as
    the time of every other row of the log does, and ends 6px before the two buttons at the row's right end, whether or
    not they show (--meta-end). Hidden at rest except under the last reply that ends its turn, the buttons keep their
    place, so that the pointer on the reply, the focus in it or a bookmark on it shows them and moves nothing.
@@ -27,7 +27,7 @@
    Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other at the row's
    right end, or on a row of their own under the line in a log too narrow for both (the end of this sheet). The row's
    height is a length worked out on the reply, so that the line, in the stamp's smaller type, is exactly as high as the
-   buttons' row. A remark's line is before its words, with no room for the buttons: a remark has none. */
+   buttons' row. A remark's line comes before its words and leaves no room for buttons, since a remark has none. */
 @property --acts-height {
   syntax: '<length>';
   inherits: true;

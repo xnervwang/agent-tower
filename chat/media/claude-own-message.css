@@ -240,7 +240,7 @@ body.outline-open[data-agent] .msg.user > .user-actions {
   right: auto;
   left: 6px;
 }
-/* While the Edit message box is open in place of your message (chat.js openEdit), the buttons that show when the
+/* While Edit message's box is open in place of your message (chat.js openEdit), the buttons that show when the
    pointer is over the message are removed and their row takes no room, as Codex's panel then shows only Cancel and
    Send; they come back once the box is sent or cancelled. This holds on every agent's page, including the row a Codex
    page puts under the box (codex-messages.css). */

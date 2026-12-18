@@ -622,9 +622,7 @@
 
   /* The HTML of code block `code` of a reply in language `lang` (the first word after its fence), coloured by
      highlight.js `hl` in the kinds the change's lines are (span.cc-code-<kind>, media/claude-card-diff.css); '' to
-     leave it plain: no language highlight.js knows, or a block over the bounds. A shell block (SHELL_FENCES) is
-     coloured as Bash; in a terminal session (SESSION_FENCES) only the lines after a prompt are, and the rest stay as
-     written. */
+     leave it plain: no language highlight.js knows, or a block over the bounds. */
   function blockHtml(hl, code, lang) {
     const text = typeof code === 'string' ? code : '';
     let name = String(lang || '').trim().split(/\s+/)[0].toLowerCase();

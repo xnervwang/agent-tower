@@ -56,7 +56,7 @@ body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret {
   }
 }
 /* A subagent's row has its caret in its title, the row's button (claude-running-rows.js), so the caret after the
-   title is not drawn there and the row shows one caret, as on the panel. */
+   title is not drawn there, as on the panel. */
 body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret {
   display: none;
 }

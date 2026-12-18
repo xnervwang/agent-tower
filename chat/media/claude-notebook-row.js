@@ -41,7 +41,7 @@
   /* { name, words, link, cell, after, end } for the row of NotebookEdit call input `raw`: `words` the row's words, the
      notebook's path and the id; `link` the words linked once they are split from the folder ('' for none), `cell` the
      colon and the cell's id at the end of them ('' for none), `after` the words after the link, `end` the words at the
-     row's right after the call succeeded ('' where the row shows its count of lines instead). */
+     row's right ('' where the row shows its count of lines instead). */
   function head(raw) {
     const input = inputOf(raw) || {};
     const mode = typeof input.edit_mode === 'string' ? input.edit_mode : 'replace';

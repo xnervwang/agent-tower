@@ -11,7 +11,7 @@
  *                         says Running at the right of its row, a pill (paintBg()); the line in its OUT box is
  *                         claude-bg-started.js's (chat.js backgroundLine).
  *   a subagent's call     one line: Agent, or for a subagent of a non-default kind the kind followed by "agent"
- *                         ("Explore agent", kindName(), then a dot before the title), and the task's title, which is
+ *                         ("Explore agent", kindName(), a dot then before the title), and the task's title, which is
  *                         the row's button, with an arrow after it; at
  *                         the line's right what the subagent is at (agentEnd(): its last call while it works, Waiting
  *                         while it waits on work of its own, Needs input while one of its requests waits, how long it
@@ -61,7 +61,7 @@
     return '';
   }
 
-  /* The kinds of subagent the panel names "Agent", compared as kindKey() makes them. */
+  /* The kinds of subagent the panel names "Agent", in kindKey() form. */
   const DEFAULT_KINDS = new Set(['generalpurpose', 'webfetch', 'worker', 'fork']);
   /* A kind's name the panel shows: up to 64 letters and digits, in words joined by ":", ".", "_" or "-". */
   const KIND_NAME = /^(?=.{1,64}$)[a-z\d]+(?:[:._-][a-z\d]+)*$/i;

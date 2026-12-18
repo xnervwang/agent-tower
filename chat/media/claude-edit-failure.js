@@ -10,8 +10,8 @@
  * - Failed at the right of the row's head (failedWord), in a pill of the error colour (claude-edit-failure.css), for
  *   a call that ended in an error of its own. That leaves out a call the user declined or stopped; one that auto mode,
  *   a rule, a hook or the settings refused; one whose result a plugin withheld; one the program cancelled because a
- *   call made with it failed; and one whose error says nothing. On a Claude Code page this applies to every call
- *   except those whose row shows its own word for how it ended (OWN_ENDS); on an OpenCode page, to an edit or a write.
+ *   call made with it failed; and one whose error says nothing. On a Claude Code page that is any call but those whose
+ *   row says how it ended in words of its own (OWN_ENDS); on an OpenCode page an edit or a write.
  * - Under the head, a sentence saying what went wrong (sentenceOf), when the engine says why the file tool turned the
  *   call down (`fileRefusal`): for an edit's or a write's own refusals (the file changed since it was read, it was not
  *   read, the text to replace is not there or is there more than once, the old and new text are the same) only while
