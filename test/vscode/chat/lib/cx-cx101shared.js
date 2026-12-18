@@ -15,9 +15,10 @@
  *                    first's under the pointer; a review's Worked line folded has no line running on under it; a patch
  *                    of three files names each file under the folder with its lines added and removed, the two counts
  *                    on one line and apart, and a deleted file's row with no counts; "/goo" and "/gooal" title the Goal
- *                    row Gooal and "/go" Goal; and a conversation open in another app has its notice, a box with Retry,
- *                    in the message box's place, as far in at the left as at the right, its words whole and Retry clear
- *                    of them, the box and Work locally out of sight until it opens here
+ *                    row Gooal and "/go" Goal; and a conversation open in another app has its notice, a box with round
+ *                    corners, a hairline that shows and Retry, in the message box's place, as far in at the left as at
+ *                    the right, its words whole and Retry clear of them, the box and Work locally out of sight until it
+ *                    opens here
  */
 const fs = require('fs');
 const os = require('os');
@@ -86,8 +87,9 @@ function readMenu() {
   return [...m.querySelectorAll('.menu-item')].map((r) => (r.querySelector('.menu-name') || r).textContent.replace(/\s+/g, ' ').trim());
 }
 
-/* In the page: the notice of a conversation open elsewhere, where it is in the dock, whether its words are cut, where
-   its words and Retry are, and what is out of sight meanwhile. */
+/* In the page: the notice of a conversation open elsewhere, where it is in the dock, its corners and edge, whether its
+   words are cut, where its words and Retry are, and what is out of sight meanwhile. `px` is a screen pixel in page
+   pixels. */
 function readLock() {
   const b = document.getElementById('heldBar');
   const shown = (n) => !!n && getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
@@ -103,10 +105,16 @@ function readLock() {
   const dr = dock ? dock.getBoundingClientRect() : null;
   const at = (n) => { if (!n || !shown(n)) return null; const q = n.getBoundingClientRect(); return { left: q.left, right: q.right, top: q.top, bottom: q.bottom }; };
   const inner = words ? [...words.querySelectorAll('*')].concat(words) : [];
+  const alpha = (c) => {
+    if (!c || c === 'transparent') return 0;
+    const m = /\/\s*([\d.]+)(%?)\s*\)$/.exec(c) || /^rgba\([^)]*,\s*([\d.]+)(%?)\s*\)$/.exec(c);
+    return m ? Number(m[1]) / (m[2] ? 100 : 1) : 1;
+  };
   return { bar: shown(b), inDock: !!dock, beforeForm: b.nextElementSibling === form, overLog: b.nextElementSibling === document.getElementById('middle'),
     sides: dr ? [Math.round((r.left - dr.left) * 10) / 10, Math.round((dr.right - r.right) * 10) / 10] : null,
     wordsCut: inner.some((n) => n.scrollWidth > n.clientWidth + 1 && getComputedStyle(n).textOverflow !== 'ellipsis'), wordsAt: at(words), retryAt: at(retry),
-    radius: cs.borderTopLeftRadius, border: cs.borderTopWidth, left: Math.round(r.left), width: Math.round(r.width), formLeft: fr ? Math.round(fr.left) : null,
+    radius: cs.borderTopLeftRadius, edges: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(parseFloat),
+    edgeStyle: cs.borderTopStyle, edgeColor: cs.borderTopColor, edgeAlpha: alpha(cs.borderTopColor), px: 1 / window.devicePixelRatio, left: Math.round(r.left), width: Math.round(r.width), formLeft: fr ? Math.round(fr.left) : null,
     bottomGap: Math.round(window.innerHeight - r.bottom), text: (b.querySelector('.held-text') || {}).textContent || '',
     retry: shown(retry) ? retry.textContent.trim() : '', composer: shown(form), where: shown(where) };
 }
@@ -227,6 +235,13 @@ async function run(t) {
     check(lock.text === HELD && lock.retry === 'Retry' && !!lock.sides && lock.sides.every((x) => x >= 0) && Math.abs(lock.sides[0] - lock.sides[1]) <= 1
       && !lock.wordsCut && !!lock.wordsAt && !!lock.retryAt && lock.retryAt.left >= lock.wordsAt.right - 0.5,
       'a box as far in at the left as at the right, its title and its second line whole, and Retry clear of them at their right', lock);
+    /* Chromium draws an edge a whole number of screen pixels wide, at least one, and reads it back in page pixels: a 1px
+       edge reads 1.44px in a window that maps 1.44 page pixels to a screen pixel. So the edge is judged by whether it
+       shows and stays a single screen pixel, not by its width in page pixels. */
+    const hairline = (lock.px || 1) + 0.25;
+    check(parseFloat(lock.radius) > 0 && !!lock.edges && lock.edges.every((w) => w > 0 && w <= hairline)
+      && lock.edgeStyle !== 'none' && lock.edgeStyle !== 'hidden' && lock.edgeAlpha > 0,
+      'a box with round corners and a hairline that shows on every side, no wider than a screen pixel', lock);
     await cx.pointerAway(chat);
     await shot('cxs6-lock', { features: ['codex open elsewhere'], part: EDITOR,
       expect: 'A Codex conversation tab: the log of "Tidy the notes." above, and at the bottom, where the message box would be, a box with round corners and a thin grey edge holding a lock, "This is open in another app" in bold over "Close it there to continue here." in a quieter grey, and at its right, after a short vertical line, a plain "Retry". There is no message box, no Work locally row, and nothing over the log.' });
