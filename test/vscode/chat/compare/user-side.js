@@ -50,9 +50,10 @@ function cases({ cwd, now }) {
   /* What the user typed. */
   add('one-line', (t) => ask(t, 'Where is the retry delay of the inventory sync set?', 'In `src/sync/retry.ts`: it starts at 250 ms and doubles up to 8 s.'));
   add('multi-line', (t) => ask(t, 'Three things about the export:\nfirst, why it is slow;\nsecond, what the join reads;\nthird, what you would change first.'));
-  add('long-30-lines', (t) => ask(t, LINES30, 'All 30 checks are in order.'), { ready: 'Check 01:', marks: [{ name: 'end', text: 'All 30 checks are in order.' }] });
-  add('long-paragraph', (t) => ask(t, `${LONG_PARA}\n${LONG_TOKEN}`, 'I will start with the join.'), { ready: 'The nightly export reads', marks: [{ name: 'end', text: 'I will start with the join.' }] });
-  add('markdown-code', (t) => ask(t, MARKDOWN, 'I will measure the join first.'), { ready: 'Plan for the export' });
+  const showMore = [{ click: 'Show more' }, { picture: 'expanded' }];
+  add('long-30-lines', (t) => ask(t, LINES30, 'All 30 checks are in order.'), { ready: 'Check 01:', marks: [{ name: 'end', text: 'All 30 checks are in order.' }], live: showMore });
+  add('long-paragraph', (t) => ask(t, `${LONG_PARA}\n${LONG_TOKEN}`, 'I will start with the join.'), { ready: 'The nightly export reads', marks: [{ name: 'end', text: 'I will start with the join.' }], live: showMore });
+  add('markdown-code', (t) => ask(t, MARKDOWN, 'I will measure the join first.'), { ready: 'Plan for the export', live: [{ click: 'Show more' }, { picture: 'expanded' }] });
   add('image-pasted', (t) => ask(t, 'What colour is this chart?', 'It is a red block.', { input: { images: [dataUrl(png(160, 90, [220, 60, 60]))] } }));
   const shot = file('images/screenshot.png', png(120, 80, [40, 120, 220]));
   add('image-local', (t) => ask(t, 'Look at the screenshot and tell me what is wrong.', 'The header is cut off.', { input: { localImages: [shot] } }));
