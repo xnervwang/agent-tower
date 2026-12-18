@@ -49,7 +49,7 @@ const account = (results) => ({ query: QUERY, results, durationSeconds: 1.4 });
 const ACCOUNT = account([{ tool_use_id: 'srvtoolu_01', content: PAGES.slice(0, 4) }, { tool_use_id: 'srvtoolu_02', content: PAGES.slice(4) }, 'Rounding there is half-even.']);
 const HITS = PAGES.map((p) => ({ title: p.title, url: p.url }));
 
-test('the engine gives the pages a search found, with their count, from the program\'s account of the call', () => {
+test('the engine lists the pages a search found, with their count, from the program\'s account of the call', () => {
   assert.deepEqual(searchCountOf('WebSearch', TEXT, ACCOUNT, false), { words: '6 results', opens: false, hits: HITS }, 'every search the call ran, in order');
   assert.deepEqual(searchCountOf('WebSearch', TEXT, account([{ tool_use_id: 's', content: PAGES.slice(1, 2) }]), false),
     { words: '1 result', opens: false, hits: HITS.slice(1, 2) }, 'one page');
@@ -114,7 +114,7 @@ test('a conversation opened again reads the same pages from its transcript', asy
   }
 });
 
-test('the sites under a folded row: the first three different web sites the pages are on, without www.', () => {
+test('the sites under a folded row: the first three, without www.', () => {
   assert.deepEqual(SCT.sitesOf(HITS), ['ledger.example', 'docs.example.org', 'notes.example.net'], 'ledger.example once, though two pages are on it');
   assert.deepEqual(SCT.sitesOf([{ title: '', url: 'http://localhost:8080/x' }, { title: '', url: 'ftp://files.example/a' }, { title: '', url: 'https://a.example' }]), ['a.example'],
     'not a server without a dot in its name, nor an address that is not the web\'s');

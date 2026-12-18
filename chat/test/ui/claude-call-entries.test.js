@@ -171,7 +171,7 @@ test('a NotebookEdit is named for what it does to the cell, its link the noteboo
   assert.deepEqual(NBR.head(JSON.stringify({ notebook_path: 'C:\\w\\calc.ipynb', cell_id: 'c4', edit_mode: 'delete' })),
     { name: 'Delete notebook cell', words: 'C:\\w\\calc.ipynb:c4', link: 'calc.ipynb:c4', cell: ':c4', after: '', end: 'Deleted' }, 'its input as JSON text, with a Windows path');
   assert.deepEqual(NBR.head({ notebook_path: '/w/calc.ipynb', cell_id: 'c2', edit_mode: 'insert', cell_type: 'code', new_source: 'y' }),
-    { name: 'Insert notebook cell', words: '/w/calc.ipynb', link: 'calc.ipynb', cell: '', after: ' after c2', end: '' }, 'an insert names the cell it goes after, out of the link');
+    { name: 'Insert notebook cell', words: '/w/calc.ipynb', link: 'calc.ipynb', cell: '', after: ' after c2', end: '' }, 'an insert names the cell it goes after, outside the link');
   assert.deepEqual(NBR.head({ notebook_path: '/w/calc.ipynb', new_source: 'z' }), { name: 'Edit notebook cell', words: '/w/calc.ipynb', link: 'calc.ipynb', cell: '', after: '', end: '' });
   assert.deepEqual(NBR.head({ new_source: 'z' }), { name: 'Edit notebook cell', words: '', link: '', cell: '', after: '', end: '' }, 'no notebook, no link');
   assert.deepEqual(NBR.head('not json'), { name: 'Edit notebook cell', words: '', link: '', cell: '', after: '', end: '' });

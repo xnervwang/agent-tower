@@ -67,7 +67,7 @@ test('a list given while a pick is being set checks the pick, and once it is set
   s.set.resolve();
   await drained();
   assert.equal(chat.state.model.id, SONNET, 'once the pick is set the conversation is on it');
-  assert.equal(lists().slice(-1)[0].selection, SONNET, 'and the last list the page got checks the conversation\'s choice, which is now the pick');
+  assert.equal(lists().slice(-1)[0].selection, SONNET, 'the last list the page got checks the conversation\'s choice');
 });
 
 test('a pick that fails has the list check the earlier model again', async () => {
