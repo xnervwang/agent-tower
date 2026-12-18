@@ -1133,8 +1133,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
       eq([c.commands(), c.options().map((o) => [o.id, o.values.map((v) => v.value).join(',')]), c.getModel(), c.status],
-        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,bypassPermissions'], ['switchModelsOnFlag', 'on,off']], 'claude/claude-fake-1', 'idle'],
-        'the slash commands and the model\'s effort levels come from the program\'s answer to initialize; with a single channel the options have no channel choice, and no auto mode, since no listed model supports it');
+        [[{ name: 'review', description: 'Review the changes' }], [['effort', 'low,medium,high'], ['mode', 'default,acceptEdits,plan,bypassPermissions'], ['thinking', 'on,off'], ['switchModelsOnFlag', 'on,off']], 'claude/claude-fake-1', 'idle'],
+        'the slash commands and the model\'s effort levels come from the program\'s answer to initialize; with a single channel the options have no channel choice, and no auto mode, since no listed model supports it; Thinking, the model\'s row not saying it cannot be turned off');
       const usage = evs.filter((e) => e.type === 'usage').pop();
       eq([usage.costUsd, usage.contextWindow], [0.01, 200000], 'the turn\'s cost and the model\'s context window are reported');
       const models = await engine.listModels();
