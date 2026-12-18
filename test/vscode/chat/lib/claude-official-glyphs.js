@@ -187,13 +187,15 @@ async function look(t) {
       await page.keyboard.press('Escape');
       await until(async () => ((await c.f.evaluate(readModeMenu)) === null) || null, 5000, 100);
 
-      /* The @ list: a folder's row and a file's row. */
+      /* The @ list: a folder's row and a file's row. The extension reads the workspace's files again only once the
+         list it read last is 30 seconds old (chat/src/host/file-search.js), which an earlier step's @ list may have read
+         before this step wrote its folder: "@glyph" is typed again, the list empty or not, until the rows show. */
       await c.f.fill('#input', '');
       await c.f.fill('#input', '@glyph');
       const list = await until(async () => {
         const x = await c.f.evaluate(readFiles);
         if (x.open && x.rows.some((r) => r.folder) && x.rows.some((r) => !r.folder)) return x;
-        if (x.open && x.rows.length) { await c.f.fill('#input', ''); await c.f.fill('#input', '@glyph'); }
+        if (x.open) { await c.f.fill('#input', ''); await c.f.fill('#input', '@glyph'); }
         return null;
       }, 40000, 500);
       if (check(!!list, `${name}: the @ list for "@glyph" lists ${FOLDER}/ and ${FILE}`, await c.f.evaluate(readFiles))) {
