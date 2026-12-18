@@ -4,23 +4,23 @@
 
 'use strict';
 /*
- * What Codex's own page (the openai.chatgpt extension, OFFICIAL) shows of a few of its switches, for test/vscode/chat/run.js
- * (step cx-scope-official), so that lib/cx-scope.js and the pages of Agent Tower can be held against it. A VS Code of its
- * own with only that extension, its CODEX_HOME holding a config.toml whose model provider needs no sign-in and answers
- * nothing (no turn finishes). It looks at:
- *   settings     the General section of Codex's settings, and the sections its list offers
+ * What Codex's own page shows for a few of its switches, read from the openai.chatgpt extension (OFFICIAL), for
+ * test/vscode/chat/run.js (step cx-scope-official), so that lib/cx-scope.js and the pages of Agent Tower can be held
+ * against it. A VS Code of its own with only that extension, its CODEX_HOME holding a config.toml whose model provider
+ * needs no sign-in and answers nothing (no turn finishes). It looks at:
  *   full access  what the composer shows once Full access is picked: a dialog, a warning over the box and how that one
  *                is put away
- * Each look writes what the page said into <out>/cx-scope-official/<look>.json with a picture beside it, for the table
- * that compares the pages; the checks only say that the look could be made.
+ *   settings     the General section of Codex's settings, and the sections its list offers
+ * Each look saves the text of the page's frames into <out>/cx-scope-official/<look>.json with a screenshot beside it,
+ * for the table that compares the pages; the checks fail only when a look could not be taken.
  */
 const fs = require('fs');
 const path = require('path');
 
 const OFFICIAL = 'openai.chatgpt@26.1215.22330';
 const PROBE = 'History probe one';
-/* Codex's configuration for the official extension's codex: a provider on this machine, which nothing answers, and no
-   analytics, metrics export or plugin directory sync, which would reach beyond it. */
+/* The config.toml for the official extension's codex: a provider on this machine that nothing answers, and analytics,
+   metrics export and plugin directory sync turned off, since each would reach beyond this machine. */
 const CONFIG = [
   'model = "gpt-5.5"',
   'model_provider = "local"',
@@ -66,7 +66,7 @@ async function run(t) {
   };
   const withText = (re) => until(async () => (await frames()).find((x) => re.test(x.r.text)) || null, 30000);
   const openRoute = (route) => v.call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "chatgpt.conversationEditor"); return true;', `openai-codex://route${route}`).catch((e) => String(e.message));
-  /* Codex's composer, by the words of the row under its box. */
+  /* Finds Codex's composer by the words in the row under its message box. */
   const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
   try {
     v = await instance('cx-scope-official', { install: [OFFICIAL], tower: false, extra: { CODEX_HOME: home } });
@@ -79,7 +79,7 @@ async function run(t) {
     await keep('01-new-chat', { version });
     if (!check(!!chat, 'cx-scope-official: a new chat opens on Codex\'s page with no sign-in', (await frames()).map((x) => x.r.text.slice(0, 300)))) return;
 
-    // A message sent, which the next looks are made after.
+    // Send a message; the next looks are taken after it.
     const box = chat.f.locator('[contenteditable="true"], textarea').first();
     await box.click({ timeout: 10000 }).catch(() => {});
     await v.page.keyboard.type(PROBE).catch(() => {});
@@ -102,7 +102,7 @@ async function run(t) {
     await sleep(1500);
     const banner = await keep('06-full-access-on');
     await shot('cx-scope-official-01-full-access', { on: v.page, features: ['cx-scope-official'],
-      expect: 'Codex\'s own page in an editor tab of a VS Code with only the Codex extension: a new chat with Full access picked, and whatever Codex shows over its message box for it.' });
+      expect: 'Codex\'s own page in an editor tab, in a VS Code where only the Codex extension is installed: a new chat with Full access picked, and whatever Codex shows over its message box for it.' });
     check(picked && fullPicked, 'cx-scope-official: Full access can be picked in the composer', banner.map((r) => r.buttons.slice(0, 40)));
 
     // The settings.
@@ -125,7 +125,7 @@ async function run(t) {
       expect: 'Codex\'s own settings in an editor tab, at General, with the list of its sections beside it.' });
     check(!!settings, 'cx-scope-official: Codex\'s settings open at General', (await frames()).map((x) => x.r.text.slice(0, 300)));
   } catch (e) {
-    check(false, 'cx-scope-official: the looks at Codex\'s page ran to their end', (e && e.stack) || String(e));
+    check(false, 'cx-scope-official: every look at Codex\'s page finished without an error', (e && e.stack) || String(e));
   } finally {
     if (v) await v.close().catch(() => {});
   }

@@ -83,7 +83,7 @@ test('each of General\'s rows writes its setting, a value it does not take is le
   assert.deepEqual(Object.keys(GENERAL), ['reviewDelivery', 'followUp', 'contextMeter']);
 });
 
-test('Show context usage is Codex pages\' own: it follows the setting every page shares until it has a value of its own', async () => {
+test('Codex pages have their own Show context usage setting, which falls back to the shared one until it is set', async () => {
   const shared = make({ 'agentTower.chat.contextMeter': false });
   await shared.s.onMessage({ type: 'ready' });
   assert.equal(shared.section('general').data.contextMeter, false, 'unset, it reads the shared setting');
@@ -91,10 +91,10 @@ test('Show context usage is Codex pages\' own: it follows the setting every page
   await own.s.onMessage({ type: 'ready' });
   assert.equal(own.section('general').data.contextMeter, true, 'set, Codex pages\' own wins');
   await own.s.onMessage({ type: 'setGeneral', key: 'contextMeter', value: false });
-  assert.deepEqual(own.control.state.configWrites.map((w) => [w[0], w[1]]), [['agentTower.chat.codex.contextMeter', false]], 'and a change writes it alone, the shared one left as it is');
+  assert.deepEqual(own.control.state.configWrites.map((w) => [w[0], w[1]]), [['agentTower.chat.codex.contextMeter', false]], 'a change writes only the Codex setting, not the shared one');
   const index = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'index.js'), 'utf8');
-  assert.match(index, /else if \(e\.affectsConfiguration\(`\$\{brand\.prefix\}\.codex\.contextMeter`\)\) for \(const c of chats\) c\.postView\(\);/, 'a change of it reaches the pages at once');
-  assert.match(index, /return PAGE_PARTS\.filter\(\(k\) => \(k === 'contextMeter' && engine === 'codex' \? !codexContextMeter\(c\) : c\.get\(k, true\) === false\)\);/, 'and a Codex page reads it for its meter');
+  assert.match(index, /else if \(e\.affectsConfiguration\(`\$\{brand\.prefix\}\.codex\.contextMeter`\)\) for \(const c of chats\) c\.postView\(\);/, 'a change to the Codex setting reaches open pages at once');
+  assert.match(index, /return PAGE_PARTS\.filter\(\(k\) => \(k === 'contextMeter' && engine === 'codex' \? !codexContextMeter\(c\) : c\.get\(k, true\) === false\)\);/, 'a Codex page reads it for its meter');
 });
 
 test('peek reads a section for the tabs\' counts without making it the one shown; Learn more goes only to Codex\'s docs', async () => {

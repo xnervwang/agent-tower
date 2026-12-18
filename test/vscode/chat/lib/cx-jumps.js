@@ -5,27 +5,27 @@
 'use strict';
 /*
  * cx-jumps: a Codex page whose parts do not jump, for test/vscode/chat/run.js on the stand-in app-server
- * (test/fake-codex/jumps.js, as the first Codex channel). Each case changes one thing on the page while lib/jump-watch.js
+ * (test/fake-codex/jumps.js, as the first Codex channel). In each case the step changes the page while lib/jump-watch.js
  * reads it on every frame, and checks that the parts it names neither move and come back within a moment nor move while
  * nothing on the page changed:
  *
  *   turn       a turn starts, thinks, streams its reply, runs a slow command, eight quick ones and a terminal,
  *              updates its plan and the context window's share, and ends; on pages 262, 393 and 541 pixels wide and as
- *              wide as the editor area. The message box, its text, its row of buttons, each button, the bottom bar,
- *              the log's sides and the bars at the top stay put all along
- *   cards      a command's approval and a question of the model's come over the message box and are answered
+ *              wide as the editor area. The message box with its text, its row and each button in the row, the
+ *              bottom bar, the log's sides and the bars at the top stay put all along
+ *   cards      the approval of a command, then a question from the model, each shown over the message box and answered
  *   agent      a sub-agent is spawned, the background agents' panel comes over the box, and the sub-agent ends
- *   leftover   a turn leaves a command running and ends (the agent map's pill of the host's own, "1 terminal", comes),
+ *   leftover   a turn leaves a command running and ends (the host's own pill in the agent map, "1 terminal", shows),
  *              and a later turn ends the command (the pill goes)
  *   goal       a goal is set with /goal, is paused and is cleared
  *   model      the model and then the effort are picked in the model popup
- *   attach     an image is pasted and taken off, then two files come as the host's pick
+ *   attach     an image is pasted and removed, then the host hands the page two picked files
  *   typing     six lines are typed into the box one at a time and taken out again
  *   width      the page is laid out to 541, 393, 300, 262 pixels, back to 393 and to the editor area's width
  *   side       a new Codex conversation in the secondary side bar, dragged to 346, 262 and back
  *   theme      the theme goes to a light one and back
- *   planbar    Agent Tower's plan bar comes over the box, changes its counts and goes, the log at its end
- *   queue      a message sent while a turn runs, and the turn ended
+ *   planbar    with the log at its end, Agent Tower's plan bar comes over the box, changes its counts and goes
+ *   queue      a message is sent while a turn runs, then the turn ends
  *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn
  *   loadingbar the page a few pixels over and under the width at which its row just fits on one line with the model's
  *              name, and the model pill turned to its loading bar, as while the models load: the row takes as many
@@ -53,7 +53,7 @@ const AUX = '#workbench\\.parts\\.auxiliarybar';
 const CHANNEL = 'Jump watch stand-in';
 const QUIET = 'agentTower.notifications.waiting';
 const CASES = ['turn', 'cards', 'agent', 'leftover', 'goal', 'model', 'attach', 'typing', 'width', 'side', 'theme', 'planbar', 'queue', 'stop', 'loadingbar', 'open'];
-/* The parts that hold their place in every case but where the case moves them itself. */
+/* The parts that must not move in any case, unless the case itself moves them. */
 const STILL = ['box.', 'text.', 'row.', 'row>', 'foot.', 'over>', 'log.left', 'log.right', 'log.inner', 'log.rowLeft', 'log.rowWidth', 'head>'];
 /* And the part that a reader sees move in the log: the last row against the bar under it. (How far the log is from
    its end is read too, but a log scrolled by half pixels, as on a screen of two pixels to one, is a pixel or so off
@@ -62,11 +62,11 @@ const LOG = ['log.lastGap'];
 
 /* ---- in the page ---- */
 
-/* Whether a button whose words are `words` is shown anywhere on the page. */
+/* Whether a shown button reads exactly `words`. */
 function hasButton(words) {
   return [...document.querySelectorAll('button')].some((b) => b.getClientRects().length > 0 && b.innerText.trim() === words);
 }
-/* Clicks the first shown button whose words are `words`. */
+/* Clicks the first shown button that reads exactly `words`. */
 function clickButton(words) {
   const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length > 0 && x.innerText.trim() === words);
   if (!b) return false;
@@ -84,9 +84,8 @@ function answerAsk() {
   if (send) send.click();
   return true;
 }
-/* Whether the question is still on the page. */
 const askShown = () => /Which date format should the report use\?/.test(document.getElementById('dock').innerText);
-/* Pastes a small image into the message box, as a paste of a screenshot does. */
+/* Pastes a one-pixel PNG into the message box through a paste event. */
 function pasteImage() {
   const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
   const file = new File([bytes], 'shot.png', { type: 'image/png' });
@@ -97,12 +96,11 @@ function pasteImage() {
   input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   return true;
 }
-/* What is attached to the message: the attachments' chips and the files' pills. */
+/* How many attachments the box shows, image chips and file pills alike. */
 function attached() {
   const a = document.getElementById('attachments');
   return a ? [...a.children].filter((e) => e.getClientRects().length > 0).length : 0;
 }
-/* Takes the first attachment off. */
 function unattach() {
   const a = document.getElementById('attachments');
   const x = a && a.querySelector('button');
@@ -110,7 +108,7 @@ function unattach() {
   x.click();
   return true;
 }
-/* Sets the box's text to `text` as typing it does. */
+/* Sets the box's text to `text` and sends the input event that typing sends. */
 function typeText(text) {
   const input = document.getElementById('input');
   input.focus();
@@ -118,7 +116,6 @@ function typeText(text) {
   input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: text ? 'insertText' : 'deleteContentBackward', data: null }));
   return input.value;
 }
-/* The model pill's words. */
 const pillWords = () => { const m = document.getElementById('model'); return m ? m.innerText.trim() : ''; };
 /* Opens the model popup; whether it is open. */
 function openModels() {
@@ -129,7 +126,7 @@ function openModels() {
   m.click();
   return !!menu && !menu.hidden;
 }
-/* Picks the row of the model popup whose words hold `name`. */
+/* Picks the model popup's row named `name`, or else the first row whose text contains it. */
 function pickRow(name) {
   const menu = document.getElementById('modelMenu');
   const rows = menu ? [...menu.querySelectorAll('button, [role="option"]')].filter((x) => x.getClientRects().length > 0) : [];
@@ -150,7 +147,6 @@ function pickEffort() {
 
 /* ---- the step ---- */
 
-/* t: { page, call, check, shot, until, sleep, frameWith, out } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, out } = t;
   const { setting } = require('./window').helpers(call);
@@ -202,7 +198,7 @@ async function run(t) {
     if (!check(await sendWait(`${WORD}, first`), 'cx-jumps: a first message starts a turn the step drives')) return;
     say('usage 120000');
     say('end');
-    if (!check(await idleWait(), 'cx-jumps: and that turn ends when the step tells it to')) return;
+    if (!check(await idleWait(), 'cx-jumps: the first turn ends when the step tells it to')) return;
     const all = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
     /* Makes the page `want` pixels wide (0: the editor area's own width) by sizing its editor group beside an empty one. */
     const widthTo = async (want) => {
@@ -228,17 +224,17 @@ async function run(t) {
       if (at < 0) return false;
       return !!(await until(() => f.evaluate(JW.frames).then((c) => (c >= at + n ? c : null)).catch(() => null), Math.max(5000, n * 200)));
     };
-    /* Names what the case does next, then waits for `shows` in the log where given, then `n` frames. */
+    /* Marks the next phase of the case and lets `n` frames pass in it, once `shows` is in the log when given. */
     const phase = async (name, { shows = '', n = 30, f = chat } = {}) => {
       if ((await f.evaluate(JW.mark, name).catch(() => -1)) < 0) return false;
       const ok = !shows || !!(await until(() => f.evaluate((w) => (document.getElementById('log').textContent.includes(w) ? true : null), shows).catch(() => null), 20000));
       return ok && framesMore(n, f);
     };
-    /* Checks what the watch `got` of case `name` kept: no part of `only` jumps back or moves unasked in the marks
-       other than `skip`, and logs every jump of any part as a note. Keeps the readings. */
-    /* `marks` (the case's own when not given) are the marks whose frames are checked; `as` names the check. Where
-       `back` is false the jumps back are only noted: a case that makes the page narrower and wider again has its parts
-       move and come back by the widths it goes through, and is checked by its shape at each width instead
+    /* Checks the readings `got` of case `name`: no part of `only` jumps back, nor moves unasked where `unasked`, in
+       any mark but those in `skip`; the first 60 jumps of any part are logged as notes, and the readings are kept.
+       `marks` picks the marks whose frames are checked (by default every mark of the case); `as` names the check.
+       Where `back` is false the jumps back are only noted: a case that makes the page narrower and wider again moves
+       its parts and brings them back by the widths it goes through, and is checked by its shape at each width instead
        (sameShapes). */
     const judge = (name, got, { only = STILL, skip = ['typing', 'start'], unasked = true, marks = null, as = name, back: backs = true } = {}) => {
       if (!got) { check(false, `${as}: the page was read on every frame`); return []; }
@@ -250,8 +246,8 @@ async function run(t) {
       tally[as] = every.length;
       const back = every.filter((j) => (j.kind === 'back' || j.kind === 'flicker') && only.some((p) => j.key.startsWith(p)));
       const loose = unasked ? every.filter((j) => j.kind === 'unasked' && only.some((p) => j.key.startsWith(p))) : [];
-      if (backs) check(!back.length, `${as}: no part of the box, its row, the bars or the log's sides moves and comes back, or one way and then the other, within ${JW.BACK_MS}ms`, { count: back.length, jumps: back.slice(0, 20).map(JW.say) });
-      if (unasked) check(!loose.length, `${as}: and none moves while nothing on the page changed`, { count: loose.length, jumps: loose.slice(0, 20).map(JW.say) });
+      if (backs) check(!back.length, `${as}: no part of the box, its row, the bars or the log's sides moves and comes back, or moves one way and then the other without coming back, within ${JW.BACK_MS}ms`, { count: back.length, jumps: back.slice(0, 20).map(JW.say) });
+      if (unasked) check(!loose.length, `${as}: no part moves while nothing on the page changed`, { count: loose.length, jumps: loose.slice(0, 20).map(JW.say) });
       return every;
     };
     /* The box and its row have one shape at each width the frames of `marks` show the page at, from its first frame at
@@ -261,7 +257,7 @@ async function run(t) {
       if (!got) return;
       const d = JW.shapes(got, marks);
       for (const x of d.slice(0, 40)) console.log(`  note  ${as}: ${JW.sayShape(x)}`);
-      check(!d.length, `${as}: at every width the page is shown at, the box and its row have one shape from the first frame at that width`, { count: d.length, shapes: d.slice(0, 20).map(JW.sayShape) });
+      check(!d.length, `${as}: the box and its row keep one shape at each width, from the first frame at that width`, { count: d.length, shapes: d.slice(0, 20).map(JW.sayShape) });
     };
     /* A picture of the editor area (or of the side bar) beside the readings, for the notes. */
     const snap = async (name, part = EDITOR) => {
@@ -289,7 +285,8 @@ async function run(t) {
       };
       requestAnimationFrame(tick);
     })).catch(() => false);
-    /* A case starts with the conversation idle: a turn an earlier case left running is ended, or stopped. */
+    /* A case starts with the conversation idle: a turn an earlier case left running is told to end, and stopped with
+       Esc if it does not. */
     const ensureIdle = async () => {
       if (await chat.evaluate(() => document.body.dataset.status === 'idle').catch(() => false)) return true;
       say('end');
@@ -301,7 +298,7 @@ async function run(t) {
     const watchOn = async (first = 'idle') => { await ensureIdle(); await settle(); await JW.begin(chat, 'tower', first); return framesMore(20); };
     const watchOff = () => chat.evaluate(JW.stop).catch(() => null);
 
-    /* A turn of every kind of item, read on page `label`. */
+    /* Runs one turn with every kind of item and judges it as `label`. */
     const turnCase = async (label) => {
       k++;
       await watchOn();
@@ -384,7 +381,7 @@ async function run(t) {
         ok.push(['idle', await idleWait()]);
         ok.push(['ended', await phase('ended', { n: 60 })]);
         const got = await watchOff();
-        check(ok.every(([, x]) => x), `${label}: a command's approval and a question come over the box and are answered`, ok);
+        check(ok.every(([, x]) => x), `${label}: a command's approval comes over the box and is allowed, then a question comes and is answered`, ok);
         judge(label, got, { unasked: false });
       }
     }
@@ -395,9 +392,10 @@ async function run(t) {
         if (!w) continue;
         const label = `agent at ${want ? `${want}px` : `${w}px`}`;
         k++;
-        /* The panel over the box is the latest turn's: the one an earlier width's turn left goes as this turn starts, and
-           comes back as its sub-agent does, as Codex's does. A turn without one is run first, unread, so that the case
-           reads its own sub-agent's panel coming and going, whatever the time its sub-agent takes to start. */
+        /* As on Codex's page, the panel over the box belongs to the latest turn: a panel an earlier width's turn left
+           goes when this turn starts and comes back with this turn's sub-agent. A turn without a sub-agent is run first
+           and not read, so that the case reads only its own sub-agent's panel, however long that sub-agent takes to
+           start. */
         const panelUp = () => chat.evaluate(() => !!(document.querySelector('#dock .cx-agents') && document.querySelector('#dock .cx-agents').getClientRects().length)).catch(() => false);
         if (await panelUp()) {
           await sendWait(`${WORD}, before agent ${k}`);
@@ -457,7 +455,7 @@ async function run(t) {
         ok.push(['idle again', await idleWait()]);
         ok.push(['ended', await phase('ended', { n: 60 })]);
         const got = await watchOff();
-        check(ok.every(([, x]) => x), `${label}: a command left running brings the host's pill, and its end takes it away`, ok);
+        check(ok.every(([, x]) => x), `${label}: the host's pill shows while a command is left running and goes when the command ends`, ok);
         /* The pill's own place and width follow its words, which change as the command starts and ends. */
         judge(label, got, { only: STILL.filter((p) => p !== 'row>').concat(['row>attach', 'row>slashBtn', 'row>ring', 'row>model-pill', 'row>ideCtx', 'row>infoBtn', 'row>focusBtn', 'row>sound', 'row>send-group', 'row>subBtn']) });
         linesStill(label, got);
@@ -557,7 +555,7 @@ async function run(t) {
         console.log(`  note  ${label}: after the pick the box holds ${await chat.evaluate(attached).catch(() => -1)} attachments and says ${JSON.stringify(await chat.evaluate(() => document.getElementById('input').value).catch(() => ''))}`);
         await chat.evaluate(typeText, '').catch(() => {});
         for (let i = 0; i < 4 && (await chat.evaluate(unattach).catch(() => false)); i++) await sleep(200);
-        check(ok.every(([, x]) => x), `${label}: an image is pasted and taken off, and files come as picked`, ok);
+        check(ok.every(([, x]) => x), `${label}: an image is pasted and removed, then two picked files are added`, ok);
         judge(label, got, { unasked: false });
       }
     }
@@ -584,7 +582,6 @@ async function run(t) {
         const got = await watchOff();
         /* The box grows and shrinks with its lines, so each mark is read for its direction alone. */
         judge(label, got, { only: ['row>', 'log.left', 'log.right', 'log.inner', 'head>'], unasked: false });
-        /* Each line typed or taken out moves the box's top one way only. */
         const turns = [];
         for (const m of [...new Set(got.marks.map((x) => x.name))]) turns.push(...JW.turned(got, [m], ['box.top', 'text.height', 'row.top']).map((x) => ({ mark: m, ...x })));
         check(!turns.length, `${label}: each line typed or taken out moves the box's top, its text and its row one way only`, turns.slice(0, 10));
@@ -658,9 +655,8 @@ async function run(t) {
         judge('side bar widths', got, { unasked: false, back: false });
         /* Over the drags only: the frames before them are the new conversation's page coming in. */
         sameShapes('side bar widths', got, [346, 262].map((x) => `side to ${x}`));
-        /* A new conversation whose folder is in no git repository has no Work locally row (codex-chrome.js
-           whereShown), from the first frame read: the host says it has not started, so the page need not wait for its
-           first state to take the row away. */
+        /* A new conversation outside git has no Work locally row (codex-chrome.js whereShown) from its first frame:
+           the host says it has not started, so the page need not wait for its first state to take the row away. */
         if (got) {
           const idle = JW.spanOf(got, ['side idle']);
           const last = [...got.moves].reverse().find((m) => m.k === 'over>cx-where.height');
@@ -734,13 +730,13 @@ async function run(t) {
         say('end');
         await chat.evaluate(JW.mark, 'turn ended');
         ok.push(['after', await framesMore(120)]);
-        /* Whichever turn now runs, the queued message's or none, ends. */
+        /* Ends the queued message's turn, if it has started. */
         say('end');
         await idleWait();
         await chat.evaluate(JW.mark, 'ended');
         ok.push(['ended', await framesMore(60)]);
         const got = await watchOff();
-        check(ok.every(([, x]) => x), `${label}: a message sent while a turn runs, and the turn's end`, ok);
+        check(ok.every(([, x]) => x), `${label}: a message is sent while a turn runs, then the turn ends`, ok);
         judge(label, got, { only: [...STILL, ...LOG], unasked: false });
       }
     }
@@ -772,7 +768,8 @@ async function run(t) {
     }
 
     if (doing('loadingbar')) {
-      /* The narrowest page wider than the narrow box whose row is on one line with the model's name, a few pixels more. */
+      /* The narrowest page, wider than the narrow box, whose row fits on one line with the model's name; the page is
+         left a few pixels wider. */
       const w = await widthTo(0);
       const edge = w ? await chat.evaluate(async ([lo, hi]) => {
         const html = document.documentElement, tools = document.getElementById('tools');
@@ -786,9 +783,8 @@ async function run(t) {
       }, [420, Math.floor(w) - 1]).catch(() => null) : null;
       if (check(!!edge, 'loadingbar: the row under the box is on one line just under the editor area\'s width and not at 420px', { w })) {
         await watchOn('name');
-        /* As codex-chrome.js modelPillState draws the pill while the models load, at a page a few pixels wider than the
-           narrowest whose row is on one line with the model's name and at one a few pixels narrower; the pill's own
-           words are put back after each. */
+        /* The pill drawn as codex-chrome.js modelPillState draws it while the models load, 6px over and 6px under that
+           width; the pill's own words are put back after each. */
         const reads = [];
         for (const x of [edge + 6, edge - 6]) {
           await chat.evaluate(JW.mark, `loading bar at ${x}px`);
@@ -823,7 +819,7 @@ async function run(t) {
         const got = await watchOff();
         if (got) fs.writeFileSync(path.join(keep, 'loading_bar.json'), JSON.stringify(got));
         check(reads.length === 2 && reads.every((r) => !r.error && r.named === (r.px < edge) && r.line === r.named && r.after === r.named && !r.guessLeft),
-          `loadingbar: just over and just under the narrowest page whose row is on one line with the model's name (${edge}px), the row takes as many lines with the loading bar as with the name`, reads);
+          `loadingbar: 6px either side of ${edge}px, the narrowest page whose row fits on one line with the model's name, the row takes as many lines with the loading bar as with the name`, reads);
         await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; return true; }).catch(() => {});
       }
     }
@@ -843,7 +839,7 @@ async function run(t) {
         await framesMore(name === 'RUNNING' ? 300 : 180, f);
         await snap(`open ${name.toLowerCase()}`);
         const raw = await f.evaluate(JW.stop).catch(() => null);
-        /* The frames read while VS Code still kept the page's frame hidden are not seen. */
+        /* Frames read while VS Code still hid the page's iframe are dropped: nobody saw them. */
         const seen = f.parentFrame() ? await f.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
         const from = raw ? JW.seenFrom(raw, seen) : 1;
         console.log(`  note  open ${name}: the page's frame was shown from the watch's frame ${from} (${raw && raw.frames[from - 1] !== undefined ? raw.frames[from - 1] : '?'}ms); its frame's shows and hides ${JSON.stringify(seen.map((x) => ({ at: raw ? Math.round(x.at - raw.t0) : x.at, n: x.n, id: x.id, shown: x.shown })))}`);
@@ -854,9 +850,8 @@ async function run(t) {
           for (const k2 of ['log.fromEnd', 'log.scroll', 'log.lastGap', 'box.top', 'row.top', 'log.inner']) console.log(`  note  open ${name}: ${k2} by frame ${first(k2)}`);
         }
         judge(`open ${name.toLowerCase()}`, got, { only: [...STILL, ...LOG], skip: ['unseen'], unasked: false });
-        /* The Work locally row over the box is there from the first frame shown and stays, as on Codex's page: an opened
-           conversation has started, so the row is not taken away while the page waits for its first state, nor put in
-           once its history comes (the bottom bar growing by the row's height). */
+        /* As on Codex's page: an opened conversation has started, so the Work locally row is neither taken away while
+           the page waits for its first state nor put in once its history comes (the bottom bar growing by its height). */
         if (got) {
           const span = JW.spanOf(got, [...new Set(got.marks.map((m) => m.name))].filter((m) => m !== 'unseen'));
           /* From the first frame the box itself shows on (the page is kept hidden until its style sheets are in). */
