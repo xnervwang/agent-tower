@@ -4467,6 +4467,11 @@ async function main() {
        the panel's secondary size, in a dark, a light and the two high contrast themes, on the stand-in claude program
        (lib/claude-row-state.js). */
     if (!real && step('claude-row-state')) await require('./lib/claude-row-state').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The words at the end of a call's row by what the program says of the call: Not applied, nothing or Failed for a
+       call declined where it did not say why, Declined where it did, "3 lines" for a Write whose result tells no lines
+       it added, Failed for a command whose exit code its result names only on its last line, on the stand-in claude
+       program (lib/claude-end-words.js). */
+    if (!real && step('claude-end-words')) await require('./lib/claude-end-words').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The page's well by where the page is, the editor's background in a light theme's side bar, and the model menu's
        switch drawn on it, on the stand-in claude program (lib/claude-side-well.js). */
     if (!real && step('claude-side-well')) await require('./lib/claude-side-well').run({ page, call, ext, check, shot, until, folder: p.folder, root });

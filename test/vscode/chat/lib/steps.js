@@ -227,6 +227,7 @@ const NEEDS = {
   'claude-diff-sides': [],
   'claude-write-own-text': [],
   'claude-row-state': [],
+  'claude-end-words': [],
   'claude-side-well': [],
   'claude-model-menu-tab': [],
   'claude-hc-hover': [],
