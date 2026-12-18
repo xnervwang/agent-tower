@@ -670,7 +670,8 @@ test('while a reply streams, the code block it is still writing stays plain unti
   }
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(PAGE, /if \(streaming\(entry\)\) pace\.schedule\(entry\);\n\s*else scheduleRender\(entry\);/, 'only the reply being written is paced');
-  assert.match(PAGE, /const langName = X\.codeLangName\(named, code \? code\.textContent : ''\);/, "a block's head is named by its fence's language, closed or not");
+  assert.match(PAGE, /const lang = closed \|\| \(code && code\.dataset && [^\n]*code\.dataset\.lang\] : null\);\n\s*const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);/,
+    "a block's head is named by its fence's language, closed or not");
   assert.match(PAGE, /if \(h\.status === 'idle'\) turnEnded\(\);/);
 });
 

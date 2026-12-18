@@ -3764,14 +3764,14 @@
       btn.setAttribute('aria-label', AGENT === 'Codex' ? 'Copy code' : 'Copy code to clipboard');
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
-      const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
+      const closed = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
       /* The block's head: its language's name, as the Claude Code panel's new look names it (X.codeLangName), on every
          agent's page; a block still open names the language its fence does (markdownHtml's data-lang). */
-      const named = lang ? lang[1] : (code && code.dataset && /^[\w+#.-]{1,24}$/.test(code.dataset.lang || '') ? code.dataset.lang : '');
-      const langName = X.codeLangName(named, code ? code.textContent : '');
+      const lang = closed || (code && code.dataset && /^[\w+#.-]{1,24}$/.test(code.dataset.lang || '') ? [code.dataset.lang, code.dataset.lang] : null);
+      const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
-      /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
-      if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
+      /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
+      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
     }
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
