@@ -2279,17 +2279,19 @@
     });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
-    /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch }): in a git repository or
-       not, and the branch checked out there. */
-    let whereNow = { git: true, branch: '' };
+    /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch, started }): in a git
+       repository or not, the branch checked out there, and whether the conversation has started (null where the host
+       does not say). */
+    let whereNow = { git: true, branch: '', started: null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     /* Until the page has its first state (chat.js's head, null before it) it cannot tell a conversation that has started
-       from one that has not, so the row is not taken away yet: the host's word that the folder is in no git repository
-       often comes first, and an opened conversation's row went for a frame and came back. */
+       from one that has not, unless the host has said which: without that the row is not taken away yet, as the host's
+       word that the folder is in no git repository often comes first and an opened conversation's row went for a frame
+       and came back. With it, a new conversation's row goes at once rather than showing for the frames before. */
     function paintWhere() {
       const h = typeof deps.head === 'function' ? deps.head() : null;
-      const known = !!(h && h.status);
-      const shown = whereShown({ started: started(), git: whereNow.git });
+      const known = !!(h && h.status) || typeof whereNow.started === 'boolean';
+      const shown = whereShown({ started: started() || whereNow.started === true, git: whereNow.git });
       if (!shown && !known && !where.hidden) return;
       where.hidden = !shown;
     }
@@ -3048,7 +3050,7 @@
     }
     /* Where the conversation's folder is, which the host tells once the page has loaded. */
     function whereFrom(m) {
-      whereNow = { git: m.git !== false, branch: typeof m.branch === 'string' ? m.branch.slice(0, 200) : '' };
+      whereNow = { git: m.git !== false, branch: typeof m.branch === 'string' ? m.branch.slice(0, 200) : '', started: typeof m.started === 'boolean' ? m.started : null };
       paintWhere();
     }
 

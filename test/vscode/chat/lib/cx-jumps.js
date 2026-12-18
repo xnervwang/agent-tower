@@ -656,7 +656,19 @@ async function run(t) {
         }
         const got = await side.evaluate(JW.stop).catch(() => null);
         judge('side bar widths', got, { unasked: false, back: false });
-        sameShapes('side bar widths', got);
+        /* Over the drags only: the frames before them are the new conversation's page coming in. */
+        sameShapes('side bar widths', got, [346, 262].map((x) => `side to ${x}`));
+        /* A new conversation whose folder is in no git repository has no Work locally row (codex-chrome.js
+           whereShown), from the first frame read: the host says it has not started, so the page need not wait for its
+           first state to take the row away. */
+        if (got) {
+          const idle = JW.spanOf(got, ['side idle']);
+          const last = [...got.moves].reverse().find((m) => m.k === 'over>cx-where.height');
+          if (idle && (!last || last.v === null)) {
+            const shown = got.moves.filter((m) => m.k === 'over>cx-where.height' && m.v !== null && m.f >= idle[0] && m.f <= idle[1]);
+            check(!shown.length, 'side bar: a new conversation outside git shows no Work locally row on any frame read', shown.slice(0, 5));
+          }
+        }
         if (was) await dragTo(was);
         await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       }
@@ -842,6 +854,23 @@ async function run(t) {
           for (const k2 of ['log.fromEnd', 'log.scroll', 'log.lastGap', 'box.top', 'row.top', 'log.inner']) console.log(`  note  open ${name}: ${k2} by frame ${first(k2)}`);
         }
         judge(`open ${name.toLowerCase()}`, got, { only: [...STILL, ...LOG], skip: ['unseen'], unasked: false });
+        /* The Work locally row over the box is there from the first frame shown and stays, as on Codex's page: an opened
+           conversation has started, so the row is not taken away while the page waits for its first state, nor put in
+           once its history comes (the bottom bar growing by the row's height). */
+        if (got) {
+          const span = JW.spanOf(got, [...new Set(got.marks.map((m) => m.name))].filter((m) => m !== 'unseen'));
+          if (span) {
+            let at = null;
+            const later = [];
+            for (const m of got.moves) {
+              if (m.k !== 'over>cx-where.height') continue;
+              if (m.f <= span[0]) at = m.v;
+              else if (m.f <= span[1]) later.push([m.f, m.v]);
+            }
+            const moves = later.filter(([, v]) => (v === null) !== (at === null) || (v !== null && Math.abs(v - at) > JW.EPS));
+            check(at !== null && !moves.length, `open ${name.toLowerCase()}: the Work locally row over the box is there from the first frame shown and stays`, { first: at, moves: moves.slice(0, 5) });
+          }
+        }
         if (name === 'LONG') {
           await JW.begin(f, 'tower', 'before');
           await framesMore(20, f);

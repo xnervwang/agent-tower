@@ -411,6 +411,18 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
     p.hear({ type: 'cxChromeWhere', git: false, branch: '' });
     assert.equal(btn.parentNode.hidden, false, 'kept before the first state');
   });
+  /* Where the host says whether the conversation has started, the page need not wait for its first state: an opened
+     one keeps the row, and a new one outside git has it go at once instead of showing it for the frames before. */
+  withPage({ head: null }, (p) => {
+    const btn = p.doc.body.querySelector('.cx-where-btn');
+    p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: true });
+    assert.equal(btn.parentNode.hidden, false, 'an opened conversation keeps it');
+  });
+  withPage({ head: null }, (p) => {
+    const btn = p.doc.body.querySelector('.cx-where-btn');
+    p.hear({ type: 'cxChromeWhere', git: false, branch: '', started: false });
+    assert.equal(btn.parentNode.hidden, true, 'a new one outside git has it go before the first state');
+  });
 });
 
 test('the approval mode: a named profile, a mode the requirements leave out, and Custom', () => withPage({}, (p) => {
