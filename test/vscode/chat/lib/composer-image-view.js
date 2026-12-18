@@ -126,8 +126,8 @@ async function run(t) {
         await page.mouse.move(2, 450);
         await p.look({ features: ['pasted image'], part: EDITOR,
           expect: p.agent === 'Codex'
-            ? `A Codex conversation in a tab, covered by the page's image viewer: the whole page dimmed, with a blue rectangle about ${W} by ${H} pixels in its middle with rounded corners; Download image at the top right, and at the bottom the zoom, - and + around a percentage. Not: the conversation or the message box showing through, an empty viewer, or no viewer at all.`
-            : `A ${p.agent} conversation in a tab, covered by the page's image viewer: the whole page black, with a blue rectangle about ${W} by ${H} pixels in its middle with rounded corners, and no buttons. Not: the conversation or the message box showing through, an empty viewer, or no viewer at all.` });
+            ? `A Codex conversation in a tab, covered by the page's image viewer: the whole page dimmed almost to black, the conversation and the message box with its Image card only faintly under it, and a blue rectangle about ${W} by ${H} pixels in its middle with rounded corners; round Download and close buttons at the top right, and at the bottom the name image.png over the zoom, - and + around 100%. Not: the page at its own brightness, an empty viewer, or no viewer at all.`
+            : `A ${p.agent} conversation in a tab, covered by the page's image viewer: the whole page dimmed almost to black, the empty page and the message box with its Image card only faintly under it, and a blue rectangle about ${W} by ${H} pixels in its middle with rounded corners; no buttons. Not: the page at its own brightness, an empty viewer, or no viewer at all.` });
       }
       await page.keyboard.press('Escape');
       const back = await until(async () => { const x = await chat.evaluate(readBox); return !x.viewer && x.focus === 'box' ? x : null; }, 5000) || await chat.evaluate(readBox);
