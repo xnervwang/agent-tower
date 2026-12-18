@@ -8,8 +8,9 @@
  * Codex page, media/chat.css sets --vscode-focusBorder to the page's green, which a ring drawn with that variable would
  * inherit. In media/codex-*.css, outlines that use --vscode-focusBorder write the colour as var(--at-theme-accent,
  * var(--vscode-focusBorder)): media/chat.css sets --at-theme-accent on the root to the theme's own accent colour, and
- * --vscode-focusBorder is the fallback when the sheet loads without media/chat.css. The message box's focused edge is
- * not a ring and stays in the page's colour.
+ * --vscode-focusBorder is the fallback when the sheet loads without media/chat.css. The sign-in box's border while it
+ * has the focus takes the ring's colour too. The message box's focused edge is not a ring and stays in the page's
+ * colour, as does the bar of the account and usage meter.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

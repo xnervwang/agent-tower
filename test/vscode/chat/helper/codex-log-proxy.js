@@ -19,9 +19,9 @@
  * The session list (src/engines/codex/session-list.js) uses thread/turns/list with itemsView set to summary to read
  * when a conversation's last turn ended. With CODEX_PROXY_HOLD_AFTER=<n>, the proxy counts distinct threads in the
  * order these requests first name them. It holds summary requests for threads after the first <n> until the file named
- * by CODEX_PROXY_GATE exists. The session list reads the last turn end times for its newest <n> conversations before it
- * answers and for the rest after it answers. Holding the later requests lets the step inspect the list before codex
- * answers them.
+ * by CODEX_PROXY_GATE exists; without CODEX_PROXY_GATE nothing is held. The session list reads the last turn end times
+ * for its newest <n> conversations before it answers and for the rest after it answers. Holding the later requests lets
+ * the step inspect the list before codex answers them.
  */
 const cp = require('child_process');
 const fs = require('fs');

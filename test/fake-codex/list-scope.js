@@ -9,7 +9,9 @@
  *   FAKE_CODEX_SCOPE   JSON { threads: [{ id, cwd }], moved: { thread id: folder } }: When a thread/list request names
  *                      folders, it returns only entries from `threads` whose cwd matches one of those folders. When the
  *                      request asks for the most recent conversations on the machine without naming a folder, it
- *                      returns all entries from `threads`. If a thread has an entry in `moved`, thread/read returns the
+ *                      returns all entries from `threads`. A thread/list that asks for sub-agents, archived threads or
+ *                      named threads (ancestorThreadId, archived, includedThreadIds), or whose sourceKinds leaves out
+ *                      appServer, gets an empty list. If a thread has an entry in `moved`, thread/read returns the
  *                      thread with the folder specified there, matching how Codex reports the folder where a
  *                      conversation continued. thread/turns/list, thread/items/list and thread/goal/get answer with
  *                      nothing, for any thread.

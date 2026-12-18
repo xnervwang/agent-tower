@@ -340,8 +340,8 @@ async function run(t) {
     // 4. A draft left in a conversation window A closes.
     await x.f.fill('#input', DRAFT);
     await sleep(800);
-    /* Its tab is the only one window A has: the tab keeps the resource of the conversation that waited for the first
-       message, so it is closed as the window's editors rather than by the conversation's id. */
+    /* Its tab keeps the resource of the conversation that waited for the first message, so it is closed with all of
+       window A's editors (the second conversation's and the new one's among them), not by the conversation's id. */
     await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
     await until(() => asked('thread/unsubscribe').some((p) => p.threadId === x.id), 15000);
     await b.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x.id).catch(() => {});

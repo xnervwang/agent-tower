@@ -7,7 +7,7 @@
  * The window's side of the work plan plugin in Codex (src/host/codex-work-plan.js), against stand-in engine methods that
  * keep a little state of what Codex holds: what a pass does, the trust dialog, the commands, the row above the plan,
  * and that while Codex loads the same plugin from another marketplace this copy is installed beside it and the row
- * says both run. The last checks run the window's own opener against the stand-in app-server
+ * says both run. A few checks run the window's own opener against the stand-in app-server
  * (test/fake-codex-app-server.js), with no real Codex.
  */
 const test = require('node:test');

@@ -23,10 +23,11 @@
  *   model      the model button clicked to open its popup, then Esc to close it
  *   attach     an image pasted into the box
  *
- * Each page's readings are kept as <out>/cx-jumps-compare/<side>-<case>.json and its jumps logged as notes, a line per
- * case saying how many of each kind each page had; the checks are that both pages opened and were read. Which jumps
- * Agent Tower's page must not have is checked by cx-jumps, on the stand-in app-server; this step tells which of them
- * Codex's own page has too. AGENT_TOWER_CX_JUMPS, a regular expression of case names, runs only those.
+ * Each page's readings are kept as <out>/cx-jumps-compare/<side>-<case>.json and its jumps logged as notes, up to 40 a
+ * case; at the end one note, kept as tally.json too, says how many of each kind each page had in each case. The checks
+ * are that both pages opened and were read. Which jumps Agent Tower's page must not have is checked by cx-jumps, on the
+ * stand-in app-server; this step tells which of them Codex's own page has too. AGENT_TOWER_CX_JUMPS, a regular
+ * expression of case names, runs only those.
  */
 const fs = require('fs');
 const path = require('path');

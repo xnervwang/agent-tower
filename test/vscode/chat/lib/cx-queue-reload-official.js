@@ -11,7 +11,7 @@
  *
  *   Codex's own page   a separate VS Code with only that extension: a new chat, its first message, a follow-up typed
  *                      while that turn runs (Codex queues it, its default in VS Code), the window reloaded, the chat
- *                      open again, and WAIT_MS later what the model was sent and what the page shows
+ *                      open again, and WAIT_MS after the reload began, what the model was sent and what the page shows
  *   Agent Tower        the same in this window, with agentTower.chat.runInBackground off, on a channel that runs that
  *                      codex; then, where the follow-up was not sent, Steer pressed on its queued row
  *

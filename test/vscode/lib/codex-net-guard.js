@@ -29,17 +29,20 @@
  *   describe(event)         one line on an event, naming what was asked for.
  *   checkConfig({ codexHome, cwd, args, env })
  *                           { ok, problems, providers }: whether each model provider the configuration selects has its
- *                           address on 127.0.0.1, localhost or ::1: the top level's model_provider (openai when none),
- *                           the profile in use and every profile, read from /etc/codex/config.toml, CODEX_HOME's and
- *                           each .codex/config.toml from the project's root (its .git) down to `cwd`, and the -c and
- *                           --profile of `args`. A problem names the key and its file.
+ *                           address on 127.0.0.1, localhost or ::1: the model_provider of the profile in use, else the
+ *                           top level's (openai when none), and every profile's, read from /etc/codex/config.toml (not
+ *                           on Windows), CODEX_HOME's and each .codex/config.toml from the project's root (its .git)
+ *                           down to `cwd`, and the -c and --profile of `args`. A problem names the key and the files
+ *                           read.
  *   writeLocalConfig(codexHome, { baseUrl })
  *                           preserves existing settings in CODEX_HOME's config.toml and adds the settings that keep
  *                           codex on this machine: a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing
- *                           answers) when config.toml names none; and openai_base_url at 127.0.0.1:9 (for conversations
- *                           whose rollout recorded the built-in openai provider: they keep using it when resumed),
- *                           analytics turned off, no metrics exporter and the plugins feature turned off, each only
- *                           where the file does not set it. Returns the file.
+ *                           answers) when config.toml sets neither model_provider nor profile, its table kept as it is
+ *                           when the file already has one; and openai_base_url at 127.0.0.1:9 (for conversations whose
+ *                           rollout recorded the built-in openai provider: they keep using it when resumed), analytics
+ *                           turned off, no metrics exporter and the plugins feature turned off, each only where the
+ *                           file does not set it, and not in a table the file writes inline or with dotted keys.
+ *                           Returns the file.
  *   wrap(real, at, guard)   writes a bash script at `at`. The script runs checkConfig with the CODEX_HOME, working
  *                           directory and arguments codex would use. If the check fails, the script records the
  *                           refusal, prints the reason to stderr and exits with status 1. Otherwise it runs `real` with

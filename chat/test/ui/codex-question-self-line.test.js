@@ -100,7 +100,7 @@ function card(P) {
 
 const asked = (more = {}) => ({ kind: 'question', requestId: 'rq-1', blocking: false, autoResolveMs: 90000, at: NOW, ...more });
 
-test("chat.js moves a question's form into a separate box before it fills the card", () => {
+test("chat.js moves a question's form into a box of its own once the card has its rows, and draws the self-answer line before it docks the card", () => {
   assert.match(PAGE, /entry\.form\.replaceWith\(entry\.qBox\);\n\s*entry\.qBox\.append\(entry\.form, entry\.allBtn\);/, 'answeredRow moves the form into its box');
   const create = cut("      case 'question': {", "      case 'compaction': {");
   assert.match(create, /entry\.el\.append\(meta, entry\.heading, entry\.result, entry\.form, entry\.allBtn, entry\.errors, entry\.actions, entry\.hint\);[\s\S]*\n\s*answeredRow\(entry\);/,

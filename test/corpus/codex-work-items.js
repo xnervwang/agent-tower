@@ -18,10 +18,11 @@
  *
  * turn({ user, steps, end, took }) adds a turn: `user` the text typed, `steps` its entries in order (step kinds below),
  * `end` 'complete' (default), 'aborted' (stopped by the user), or 'none' (no end event while the turn is still
- * running), `took` the turn's length in seconds. Every word and id is made up and fixed, so the same calls write the
- * same lines.
+ * running), `took` the turn's least length in seconds (the end comes a second after the last step when that is
+ * later). Every word and id is made up and fixed, so the same calls write the same lines.
  *
- * Steps (each is one entry, two seconds after the one before):
+ * Steps (each is one entry, two seconds after the one before, or after the end of a command, sleep or question
+ * before it, a question taking four seconds to be answered):
  *   { reasoning: [summary part, ...], raw: [text, ...] }     a reasoning item, its summary parts and raw text
  *   { say: text, phase }                                     a reply, `phase` commentary or final_answer
  *   { command: line, output, exit, status, actions, source } a command run through `/bin/bash -lc <line>`

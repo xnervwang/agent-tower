@@ -119,7 +119,7 @@ async function run(t) {
       'your message\'s box has a bar down its left side that shows on the box\'s fill, as much room over its words as under them, and its words clear of the bar and of the right edge', plain);
     /* The arrow is an item of Show more's flex row, so it is drawn as a block. */
     check(!!msg && !!msg.more && msg.more.bg === msg.fill && !!msg.more.arrow && msg.more.arrow !== 'none' && msg.more.position === 'absolute',
-      'a long one\'s Show more is on the message\'s fill with its arrow, over the end of its last line, as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
+      'a long one\'s Show more is on the message\'s fill with its arrow, laid over the message (absolute), as on a Claude Code page', msg && { more: msg.more, fill: msg.fill });
     const one = await chat.evaluate(readMessage, 'Step 1:');
     check(!!one && !one.folded && !one.more, `a message of ${lines} lines, as many as a folded message shows, is shown whole`, one);
     console.log(`  note  Codex message ${JSON.stringify(msg)}; whole ${JSON.stringify(one)}`);
