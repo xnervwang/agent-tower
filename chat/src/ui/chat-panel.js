@@ -1247,7 +1247,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Remove from message" aria-label="Remove from message" hidden>×</button></span>
         ${ideCtx}
-        <span class="spacer"></span><button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
+        <span class="spacer"></span><button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>Agents</button>
         ${infoSound}
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>

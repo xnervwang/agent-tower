@@ -556,6 +556,7 @@ const NEEDS = {
   'cx-cx101shared8': [],
   'claude-card-box-typing': [],
   'cx-railcard': [],
+  'rail-clear': [],
   'claude-command-lifted': [],
   'claude-review-head': [],
   'claude-perch-box': [],

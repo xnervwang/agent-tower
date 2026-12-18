@@ -1374,7 +1374,7 @@ async function main() {
             { id: 'zz5', kind: 'subagent', at: now, childId: 'ses_childfake11111111111111', title: 'Second helper', status: 'running', entries: [], dropped: 0, last: 'Reading notes.txt' },
           ] }, '*');
         }, SUB);
-        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'All · 2' ? v : null; }, 5000);
+        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'Agents · 2' ? v : null; }, 5000);
         /* A place in the middle of the whole log, to come back to once the subagents show again. */
         const placeBefore = await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.floor((l.scrollHeight - l.clientHeight) / 2); return { top: l.scrollTop, room: l.scrollHeight - l.clientHeight }; });
         /* Scrolled away from the end, the subagent's open request stays right above the message box, over the rows the
@@ -1609,7 +1609,7 @@ async function main() {
             part: '#workbench\\.parts\\.editor' });
           // 3z3. On OpenCode 1 the outline and the Subagents button behave as on OpenCode 2.
           await outlineStep(chat, () => shot('04z3-v1-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
-            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no subagent filter pill ("All · n") under the message box.' }));
+            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no subagent filter pill ("Agents · n") under the message box.' }));
           const v1Subs = await subagentView(chat);
           check(!v1Subs.button, 'with no subagent in the conversation there is no subagent filter', v1Subs);
         }
@@ -5782,7 +5782,7 @@ async function main() {
        the auto mode line keeping the focus once pressed, and Add server in the MCP servers dialog opening its form with
        the focus in the Name box, on the stand-in claude program (lib/claude-keyboard-stops.js). */
     if (!real && step('claude-keyboard-stops')) await require('./lib/claude-keyboard-stops').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* A subagent's parts on a Claude Code page once it has ended: the filter's button "All · 1", with no fill, 26px
+    /* A subagent's parts on a Claude Code page once it has ended: the filter's button "Agents · 1", with no fill, 26px
        tall and its focus ring 1px outside it; the Agent call's row, which opens to just its prompt after the word
        Prompt, with a caret after its description and no box for the call's result; and in the agent map, this
        conversation's 3px ring and the subagent's second line unwrapped. In a dark and a light theme, on the stand-in
@@ -5857,6 +5857,10 @@ async function main() {
        file's, an MCP server's form and Codex's suggestion of settings, in a tab and in the secondary side bar, no button
        of the card under the rail (lib/cx-railcard.js). */
     if (!real && step('cx-railcard')) await require('./lib/cx-railcard').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The rail of a Claude Code and an OpenCode page beside the log's scrollbar and beside an open request right above
+       the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
+       rail clear of the scrollbar and of the card (lib/rail-clear.js). */
+    if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the
        stand-in claude program (lib/claude-command-lifted.js). */
