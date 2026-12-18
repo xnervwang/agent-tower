@@ -194,6 +194,14 @@ test("fenced code is the panel's block: full width, its spacing, corner, code fo
     /width: calc\(100% - 26px\);/, 'room for the button beside a block that opens the message');
 });
 
+test("your words' first line leaves the panel's 20px at its right for Fork or rewind, the attachments' row in its place where it is shown", () => {
+  const OWN = 'body:not([data-agent="Codex"]) .msg.user:not(.peer) .user-box';
+  const room = decls(`${OWN} > .user-att[hidden] + .fold > .fold-clip::before`);
+  assert.match(room, /content: "";\n {2}float: right;\n {2}width: 20px;\n {2}height: 1lh;/, 'a box of no ink a line high at the right of the first line');
+  assert.strictEqual(decls(`${OWN} > .user-att:not([hidden])::before`).replace(/\s+/g, ' ').trim(),
+    'content: ""; float: right; width: 20px; height: 1lh; height: calc(var(--vscode-chat-font-size, 13px) + 11px);', 'as high as a chip beside the attachments');
+});
+
 test('the fences take no room and the language is at the top right in the quiet ink', () => {
   assert.match(decls(`${B} .user-code-mark`), /font-size: 0;\n {2}line-height: 0;\n {2}tab-size: 0;/);
   for (const sel of [`${B} .user-code-block > .user-code-mark`, `${B} .user-code-lang`]) assert.match(decls(sel), /float: right;\n {2}white-space: pre;/, sel);

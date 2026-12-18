@@ -71,7 +71,8 @@ async function load(m, { config = {}, find = async () => PY, zone = 'America/Los
   return w;
 }
 /* What the window shows once its pass is done: the row above the plan, where the plans are read from, Show Status,
-   the Python, whether the commands are offered, and the trust asks (true for a dialog). */
+   the Python, whether the commands are offered, and the trust asks in dialogs or notifications (true for a dialog),
+   of which a pass makes none. */
 async function shown(w) {
   return { notice: w.plan.planNotice(), from: w.plan.plansFrom(), status: await w.plan.statusLines({ planDir: '/plans' }), python: w.plan.python,
     context: w.control.state.context[CONTEXT], asks: w.control.state.said.filter((s) => s.message.includes(TRUST_ASK)).map((s) => !!(s.options && s.options.modal)) };
@@ -211,7 +212,7 @@ test('a pass that met a failure, or saw what it goes by change while it looked, 
   for (const w of [failed, looked, taken, held, heldAgain, heldTaken, during, after, steady, no, noAgain]) w.plan.dispose();
 });
 
-test('the commands, the trust asked after a load and a change of the settings go to Codex, and once they have, the next load looks at Codex too', async () => {
+test('the commands, the trust asked on the pages after a load and a change of the settings go to Codex, and once they have, the next load looks at Codex too', async () => {
   const actions = {
     'Install': async (w) => { await w.control.state.handlers[COMMANDS.install](); },
     'Stop Loading': async (w) => { await w.control.state.handlers[COMMANDS.stop](); },
@@ -221,8 +222,7 @@ test('the commands, the trust asked after a load and a change of the settings go
   for (const [name, act] of Object.entries(actions)) {
     const m = machine((st) => { st.review = [HOOK(0)]; });
     const first = await load(m);
-    /* Decline the notification this load gives, so that only the action below trusts anything. */
-    const again = await load(m, { answers: [[TRUST_ASK, 'Not now']] });
+    const again = await load(m);
     assert.equal(again.opens, 0, `${name}: the load before it takes the findings up`);
     await act(again);
     await again.plan.whenIdle();
@@ -231,10 +231,13 @@ test('the commands, the trust asked after a load and a change of the settings go
     assert.equal(next.opens, 1, `${name}: what was kept is dropped, so the next load looks at Codex`);
     for (const w of [first, again, next]) w.plan.dispose();
   }
-  /* The notification a load that took the findings up gives, answered yes: the trust is written through Codex. */
+  /* The pages' ask in a load that took the findings up, answered Trust them: the trust is written through Codex. */
   const m = machine((st) => { st.review = [HOOK(0)]; });
   const first = await load(m);
-  const yes = await load(m, { answers: [[TRUST_ASK, 'Trust them']] });
+  const yes = await load(m);
+  assert.equal(yes.opens, 0, 'the findings are taken up');
+  await yes.plan.beforeTurn();
+  assert.equal(await yes.plan.answerTrustAsk('trust'), true);
   assert.deepEqual([yes.opens, yes.lines.some((l) => /what it found stands/.test(l)), m.f.names().filter((n) => n === 'trustPluginHooks').length], [1, true, 1],
     'the findings are taken up, and the one session is the trust');
   const next = await load(m);
