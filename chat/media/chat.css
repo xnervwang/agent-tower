@@ -6428,6 +6428,19 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: -1px;
 }
+/* An image's chip opens the image in the page's viewer (chat.js openImage), as an image in the conversation does: the
+   pointer over it zooms in, as over a reply's image, while its × keeps a button's pointer, and Tab stops on it with
+   the Pasted text chip's focus ring. */
+.att-chip.att-image.zoomable {
+  cursor: zoom-in;
+}
+.att-chip.att-image:focus {
+  outline: none;
+}
+.att-chip.att-image:focus-visible {
+  outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
 
 /* Claude Code Plus's box: 400px of 11px text, 6px above the ℹ button (the page sets its bottom and left as it opens). */
 #infoBox {

@@ -360,6 +360,7 @@ const NEEDS = {
   'opencode-request-escape': [],
   'cx-replyimg': [],
   'replyimg-keys': [],
+  'composer-image-view': [],
   'cx-reopentime': [],
   'cx-jumpbar-rail': [],
   'claude-page-head': [],

@@ -134,7 +134,7 @@ On the last queued message, select **Send now** to stop the agent's current work
 
 In Claude Code and OpenCode, select **+** under the message box, then **Attach file** to open a file dialog. To reference a project file, select **Mention file**, which starts an `@` in the box.
 
-With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
+With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
 
 The page recognizes text files the same way Claude Code's panel does: by a text file type, an extension used for code, configuration, logs or diffs, a name such as `README` or `LICENSE`, or content that starts as text. Each attached PDF or text file appears as a chip with its name in the message box. Once you send the message, each file appears on it as a card. The card is still there when you reopen the conversation.
 
