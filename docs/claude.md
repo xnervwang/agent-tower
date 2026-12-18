@@ -76,7 +76,7 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row. A subagent running in the background doesn't show them there, and they don't appear again when you reopen the conversation.
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
@@ -96,6 +96,10 @@ These calls have rows named as in Claude Code's panel:
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13`. If the result doesn't say when, the row opens on the call's fields and its result |
 | `CronCreate` | `Schedule` | Its prompt and its schedule. The row opens on the call's fields and its result |
 | `TaskStop` | `Stop task` | The task and the stopped command's description. The row opens on the result, listed one field per line, and the command it stopped says **Stopped** |
+| `EnterWorktree` | `Enter worktree` | The worktree's name. The row opens on its result |
+| `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep`. The row opens on its result |
+
+Other calls are named as in Claude Code's panel too, such as `Send message` or `Create task`.
 
 When you type a command such as `/cost` in a message, its output appears under the message in a box, with the columns lined up. After you pick a model with `/model`, a line across the log says `Switched to` and the model.
 
