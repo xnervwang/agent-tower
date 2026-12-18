@@ -7,7 +7,7 @@
  * With OpenCode's own free models the only ones OpenCode lists, the window's list still has Claude Code's and Codex's
  * models in it (src/engines/index.js listModels gathers every engine's). Those are not providers OpenCode has
  * connected: with agentTower.chat.openCodeModels at auto the free models stay listed, and the picker an OpenCode
- * conversation shows before its first message lists OpenCode's models alone, as OpenCode Agent Plus did.
+ * conversation shows before its first message lists OpenCode's models alone.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

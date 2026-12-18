@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A reply's image, its Copy and Bookmark and its time line on a Claude Code page (media/claude-reply-tail.css), as the
- * Claude Code panel's new look draws them with Claude Code Plus's time line:
+ * Claude Code panel's new look draws them, with the time line:
  *   image        the panel's small corner, 4px
  *   Copy, Bookmark  24px buttons with a 16px icon, no gap, the row 5px left of the words, in the quiet ink, the row
  *                22px high as claude-reply-room.css measures it; Copy's icon two squares

@@ -637,7 +637,7 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
 }
 
 /* The user's messages: boxed, with a bar down the left edge in the theme's focus colour and the time before the text,
-   on a fill of the theme's blue over the input background, the same colours Claude Code Plus gives them. */
+   on a fill of the theme's blue over the input background. */
 .msg.user {
   position: relative;
   margin: 18px 0 14px;
@@ -691,8 +691,8 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
   border-color: var(--vscode-contrastBorder, var(--own));
   border-left-color: var(--own-bar);
 }
-/* Your own messages' words take the colour agentTower.chat.userMessageColor gives (chat.js sets --own-text), as Claude
-   Code Plus's setting colours them, here and in the pinned copy; without it, the text colour they have. So do those a
+/* Your own messages' words take the colour agentTower.chat.userMessageColor gives (chat.js sets --own-text), here
+   and in the pinned copy; without it, the text colour they have. So do those a
    supervisor passed on for you; another conversation's messages keep their own. */
 .msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text {
   color: var(--own-text, var(--vscode-foreground));
@@ -733,7 +733,7 @@ body .msg.user:not(.peer) .bubble, body #pinned:not(.peer) .pinned-text {
   background: var(--vscode-menu-foreground, var(--vscode-foreground));
   cursor: pointer;
 }
-/* Show more stays in sight on a folded message, as on Claude Code Plus's, not only while the pointer is over it. */
+/* Show more stays in sight on a folded message, not only while the pointer is over it. */
 .msg.user .fold-more {
   position: absolute;
   right: 0;
@@ -799,7 +799,7 @@ body .msg.user .fold-more {
 
 /* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the
    supervisor, whose name opens its conversation (chat.js paintSupervisor). The sentences the supervisor added of its
-   own keep Claude Code Plus's purple fill. */
+   own keep the purple fill. */
 .relay-by {
   margin: 3px 2px 0;
   font-size: var(--small);
@@ -819,8 +819,8 @@ a.relay-name:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
 }
-/* The colours of the sentences the supervisor added of its own, as Claude Code Plus marks them: its highlight's words, and
-   the fill it shows, which is its highlight (24% purple) over its message's purple fill (10%, 6% in a light theme) over
+/* The colours of the sentences the supervisor added of its own: a highlight's words, and the fill of a highlight
+   (24% purple) over a message's purple fill (10%, 6% in a light theme) over
    the page, so here one fill of the page with 31.6% of that purple (18.2% in a light theme) on top of your message's
    own fill. */
 .msg.user.supervisor, .chip.chip-sup, #pinned.supervisor {
@@ -831,7 +831,7 @@ body.vscode-light .msg.user.supervisor, body.vscode-light .chip.chip-sup, body.v
   --sup-own-bg: color-mix(in srgb, #7c3aed 18.2%, var(--page-bg));
   --sup-own-fg: #4c1d95;
 }
-/* In a high contrast theme the supervisor's sentences keep a purple fill, as Claude Code Plus highlights them there; a
+/* In a high contrast theme the supervisor's sentences keep a purple fill; a
    high contrast light theme takes the fill and words of a light one. */
 body.vscode-high-contrast .msg.user.supervisor, body.vscode-high-contrast .chip.chip-sup, body.vscode-high-contrast #pinned.supervisor {
   --sup-own-bg: rgba(192, 132, 252, .24);
@@ -943,7 +943,7 @@ a.peer-name:focus-visible {
 .outline-from {
   color: var(--muted);
 }
-/* A row's time and the figures after it, as Claude Code Plus stamps a row of the Claude Code panel: in the editor's
+/* A row's time and the figures after it: in the editor's
    font at .8 of the chat's font size, in the ink of the row's words at .6 of its strength, which a high contrast theme
    keeps at full strength. */
 :root {
@@ -987,8 +987,8 @@ body.vscode-high-contrast {
 .figures:empty::before {
   content: none;
 }
-/* A call's figures at the end of its time line (chat.js callFiguresInto), after its delay as Claude Code Plus writes
-   them: "3s · ctx 2% · cost $0.031 · opus-5-5 medium". */
+/* A call's figures at the end of its time line (chat.js callFiguresInto), after its delay:
+   "3s · ctx 2% · cost $0.031 · opus-5-5 medium". */
 .call-figures {
   font-family: var(--mono);
   font-size: var(--at-stamp-size);
@@ -3572,8 +3572,8 @@ body.hide-subagents .sub-fold .child {
 body.one-subagent .sub-out {
   display: none;
 }
-/* The line over the log while that subagent has nothing of its own there (subagent-unread.js), placed and drawn as
-   Claude Code Plus draws its own: near the top, centred, small and quiet, and letting the pointer through. */
+/* The line over the log while that subagent has nothing of its own there (subagent-unread.js), placed and drawn
+   near the top, centred, small and quiet, and letting the pointer through. */
 .sub-unread {
   position: fixed;
   top: 40px;
@@ -4090,7 +4090,7 @@ button.iv-ctl:disabled {
 #imageView:focus {
   outline: none;
 }
-/* A Claude Code or OpenCode page's view is Claude Code Plus's: the image alone, 16px clear of the panel's edges, on
+/* A Claude Code or OpenCode page's view: the image alone, 16px clear of the panel's edges, on
    black at 78%. */
 body:not([data-agent="Codex"]) #imageView {
   padding: 16px;
@@ -4135,7 +4135,7 @@ body:not([data-agent="Codex"]) .image-view-img {
 
 /* ---------- the rail on the right edge and the list of your messages ---------- */
 
-/* In the middle of the log above the message box (--box-h, chat.js floatH), as Codex Plus centres its own: a plan or
+/* In the middle of the log above the message box (--box-h, chat.js floatH): a plan or
    goal bar over the box moves it only when it would come within 4px of the bar, and then no higher than 4px under the
    log's top, so it never reaches the box or goes over the page's header. Its height is that of its four 26px buttons
    and its 62px handle. */
@@ -4151,7 +4151,7 @@ body:not([data-agent="Codex"]) .image-view-img {
   flex-direction: column;
   align-items: flex-end;
 }
-/* On a Claude Code or OpenCode page in the middle of the whole panel, as Claude Code Plus centres its own: #middle starts
+/* On a Claude Code or OpenCode page in the middle of the whole panel: #middle starts
    --mid-top under the page's top (its header and the bars over the log, chat.js floatH), so the panel's middle is half
    that above #middle's. The same limits keep it 4px clear of the bottom bar and of the log's top. */
 body:not([data-agent="Codex"]) #rail {
@@ -4222,7 +4222,7 @@ body[data-ground="both"]:not([data-agent="Codex"]) .rail-btn:hover {
   border-radius: 6px;
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
 }
-/* On Codex's page the list leaves 12px on its left in a narrow panel, as Codex Plus's does, the rail on its right. */
+/* On Codex's page the list leaves 12px on its left in a narrow panel, the rail on its right. */
 body[data-agent="Codex"] #outline {
   width: min(280px, calc(100% - 48px));
 }
@@ -5970,7 +5970,7 @@ body.vscode-high-contrast .ring .fill {
   outline-offset: -2px;
   border-radius: 50%;
 }
-/* A Codex conversation's outline goes round the ring and its number, 1px out with corners of 4px, as Codex Plus draws it. */
+/* A Codex conversation's outline goes round the ring and its number, 1px out with corners of 4px. */
 body[data-agent="Codex"] .ring.low {
   outline-offset: 1px;
   border-radius: 4px;
@@ -6442,7 +6442,7 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
   outline-offset: -1px;
 }
 
-/* Claude Code Plus's box: 400px of 11px text, 6px above the ℹ button (the page sets its bottom and left as it opens). */
+/* The information box: 400px of 11px text, 6px above the ℹ button (the page sets its bottom and left as it opens). */
 #infoBox {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -6518,7 +6518,7 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
   margin: 4px 0;
   background: var(--rule);
 }
-/* The box over the context ring, laid out as Claude Code Plus lays out its own: what is left, Compact now, the model
+/* The box over the context ring: what is left, Compact now, the model
    and the count, a bar across the window and a row per category, then the memory files. The page places it 4px above
    the ring. */
 #ctxBox {
@@ -6646,8 +6646,7 @@ button.ctx-compact {
   background: var(--fail);
 }
 
-/* The agent map: a pill with a dot under the message box that opens a dialog over the whole page, with the sizes,
-   frames and colours Codex Plus gives its Agent map (src/page/codex-plus-page.js there). */
+/* The agent map: a pill with a dot under the message box that opens a dialog over the whole page. */
 #background {
   overflow: visible;
   position: static;
@@ -6874,7 +6873,7 @@ body[data-agent="Claude Code"] #background[data-dot="working"] > summary::before
 button.map-card {
   font: inherit;
 }
-/* The envelope after a Codex sub-agent's name while it has a reply nobody has read, as Codex Plus draws it. */
+/* The envelope after a Codex sub-agent's name while it has a reply nobody has read. */
 .map-env {
   flex-shrink: 0;
   line-height: 1;
@@ -7071,9 +7070,9 @@ button.map-card {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-/* A Codex conversation's map as Codex Plus draws it: the page's green (--cx-green) and a red of its own on the pill and the cards' dots, corners
-   of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only for work
-   that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
+/* A Codex conversation's map: the page's green (--cx-green) and a red of its own on the pill and the cards' dots,
+   corners of 4px on the cards and their buttons, and a card's whole text a step in under it. The pill's green is only
+   for work that runs; a wake-up alone keeps the shared orange and nothing left the shared grey. */
 body[data-agent="Codex"] #background[data-dot="working"] > summary::before,
 body[data-agent="Codex"] .map-dot.dot-working {
   background: var(--cx-green);
@@ -7654,8 +7653,7 @@ body:not(.focus-view) :is(.focus-line, .focus-bg, .focus-end) {
 .focus-bg-note:empty {
   display: none;
 }
-/* The working line's right end in Focus view (chat.js paintWorking), as Claude Code Plus places its clock beside the
-   panel's spinner: small grey words at the line's right edge. */
+/* The working line's right end in Focus view (chat.js paintWorking): small grey words at the line's right edge. */
 body #status.working .tool-clock.focus-clock {
   flex: none;
   margin-left: auto;
@@ -7709,7 +7707,7 @@ body.vscode-light[data-agent="OpenCode"] .focus-line.tl.goes-on::before {
 body.vscode-high-contrast .focus-line.tl.goes-on::before {
   border-width: 2px;
 }
-/* Lit in the same grey as a hovered button, which is how Claude Code Plus lights its own. */
+/* Lit in the same grey as a hovered button. */
 #focusBtn[aria-pressed="true"] {
   background: var(--pill);
 }
@@ -8102,15 +8100,15 @@ button.fork.msg-actions.open {
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  /* Each part ("ctx 15%", "opus-5-5") stays whole, as Claude Code Plus keeps it, the line wrapping between the parts;
+  /* Each part ("ctx 15%", "opus-5-5") stays whole, the line wrapping between the parts;
      only one longer than the line breaks. Below the settings that hide a part, which outrank this. */
   :where(.figures-row) .figures :is(.fig, .dur) {
     display: inline-block;
     max-width: 100%;
   }
 }
-/* A row's time line, its time, its delay and its figures (chat.js callFiguresInto), wraps as Claude Code Plus wraps that
-   stamp where the log is too narrow for it: between the parts, each part whole, only one longer than the line breaking.
+/* A row's time line, its time, its delay and its figures (chat.js callFiguresInto), wraps
+   where the log is too narrow for it: between the parts, each part whole, only one longer than the line breaking.
    On one line it would run past the log's column and put a scrollbar under the log, which takes 10px of its height. */
 .meta > .call-figures {
   white-space: normal;
@@ -8120,7 +8118,7 @@ button.fork.msg-actions.open {
   display: inline-block;
   max-width: 100%;
 }
-/* Claude Code Plus keeps each "·" with the part before it, so that a wrapped line never begins with one: on a Claude
+/* Each "·" stays with the part before it, so that a wrapped line never begins with one: on a Claude
    Code or OpenCode page the figures break only at a break that shows nothing after each "·", as a thinking row's do. */
 body:not([data-agent="Codex"]) .meta > .call-figures {
   white-space: nowrap;
@@ -8620,7 +8618,7 @@ details.reasoning.aside > summary .label {
   font-size: var(--small);
   color: var(--vscode-descriptionForeground);
 }
-/* Its badge on a line of its own at the top of the box, as Claude Code Plus heads it: the badge goes first, and an
+/* Its badge on a line of its own at the top of the box: the badge goes first, and an
    empty item the width of the box ends that line. */
 .msg.user.fired .meta .wake-badge {
   order: -2;
@@ -9050,7 +9048,7 @@ body[data-off~="userMessageEdge"] #pinned {
   --own-bar: color-mix(in srgb, var(--own) 28%, transparent);
   --own-bg: var(--vscode-input-background, var(--page-bg));
 }
-/* A message a supervisor passed on for you keeps your message's box with Claude Code Plus's purple in place of the blue
+/* A message a supervisor passed on for you keeps your message's box with purple in place of the blue
    bar, in its pinned copy and in the queue too, whether or not this setting draws a bar on your own: the light purple
    in a light theme and the other in any other, high contrast ones among them. */
 body .msg.user.supervisor,
@@ -9061,7 +9059,7 @@ body.vscode-light .msg.user.supervisor,
 body.vscode-light #pinned.supervisor {
   --own-bar: #7c3aed;
 }
-/* A supervisor's message keeps its purple bar, as Claude Code Plus keeps it. */
+/* A supervisor's message keeps its purple bar. */
 body[data-off~="userMessageEdge"] .msg.user:not(.supervisor) .user-box {
   border-left-width: 1px;
   padding-left: 10px;
@@ -9204,7 +9202,7 @@ body.vscode-light[data-agent="OpenCode"] .tool.tl.state-running:not(.waiting, .a
 /* ---------- the Claude Code panel's new look, on every agent's page ---------- */
 
 /* The conversation as wide as the panel, as the Claude Code panel lays it out with its transcript width at wide (1280px)
-   and Claude Code Plus's rail beside it: the message box grows up to 1280px, centred; your messages, the rows and the
+   and this page's rail beside it: the message box grows up to 1280px, centred; your messages, the rows and the
    replies start at the message box's left edge and run on to the log's right padding, which the rail and the scrollbar
    keep, so a narrower page fills the panel. An open request is exactly as wide as the message box and over it: its left
    edge is the log's, and its right margin gives back what it takes of the log's right padding, so it scrolls no wider
@@ -9330,8 +9328,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::before {
 body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::after {
   top: calc(100% + 1px);
 }
-/* Your pinned message's time at the start of its first line, the words wrapping under it, as Claude Code Plus writes
-   it; chat.js puts it in the words' data-time. */
+/* Your pinned message's time at the start of its first line, the words wrapping under it;
+   chat.js puts it in the words' data-time. */
 body #pinned:not(.peer) > .time {
   display: none;
 }
@@ -9347,7 +9345,7 @@ body:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {
   line-height: 1;
 }
 /* The date only where the day changes (chat.js markDays), between two straight thin lines; your messages and the
-   thinking rows have their times, as Claude Code Plus writes them, the other rows none. */
+   thinking rows have their times, the other rows none. */
 body .day-wave {
   height: 1px;
   mask: none;
@@ -9363,7 +9361,7 @@ body details.reasoning .elapsed:has(+ .call-figures) {
 body details.reasoning > summary > .call-figures {
   margin-right: 8px;
 }
-/* Where the log is too narrow for it, the row wraps as Claude Code Plus wraps that stamp: after the time, after the
+/* Where the log is too narrow for it, the row wraps: after the time, after the
    delay's "·" (which ends its line) and after the model, each part whole, the words with their arrow on the next line,
    as the new look keeps them in one box. A break that shows nothing stands after each part; the row breaks nowhere
    else. */
@@ -9404,7 +9402,7 @@ body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt
 }
 /* Under an open call's box or an answered question's form the next call starts where the Claude Code panel's new look
    starts any row there, with the room it gives a thinking row: its dot 24px below the box when nothing is written
-   over its name, and lower by the height of the time line Claude Code Plus writes there. A Codex page keeps its room. */
+   over its name, and lower by the height of the time line written there. A Codex page keeps its room. */
 body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt:not(:has(> .child:not([hidden]))),
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="row"] {
   padding-bottom: 9.6px;
@@ -9511,7 +9509,7 @@ body .tl[data-steps="last"]::after {
 }
 /* On a Claude Code page the dot of a call and of an answered question is on the middle of the row's first line, as the
    Claude Code panel's new look puts it half the line's height down (.5lh): with the row's time and figures written over
-   its name, as Claude Code Plus writes them, the line of the time, also where that line wraps; the line of the figures
+   its name, the line of the time, also where that line wraps; the line of the figures
    with the times off; the name's line where the settings leave that line nothing to show. The line down the rows goes
    from 7px clear of that middle on either side (--dot-mid); on a step between two others the line is drawn in two
    parts, the row's over the dot and the time line's box's under it, rather than by a gradient, whose stops an older
@@ -9576,7 +9574,7 @@ body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subage
 }
 /* A reply's words start at the column's edge, with no dot. Its time, and on the turn's last reply the turn's figures,
    are a line under its words (chat.js puts them after the words), Copy and Bookmark under the turn's last reply. A
-   remark's time comes first on its first line of words, as Claude Code Plus writes it over each row of a turn's work. */
+   remark's time comes first on its first line of words, as over each row of a turn's work. */
 body .msg.reply.tl {
   padding: 10px 0 8px;
 }
@@ -9649,6 +9647,8 @@ body .msg.reply.tl.remark > .md > p:first-child:has(> img, > .image-missing) {
     height: auto;
     margin: 0;
   }
+  /* On a Claude Code or OpenCode page a remark's line has the context share and the cost before the model
+     (view-model rowFigures) and may wrap there: its lines are as far apart as a call's. */
   body:is([data-agent="Claude Code"], [data-agent="OpenCode"]) .msg.reply.tl.remark > .meta {
     line-height: 16px;
   }
@@ -11017,7 +11017,7 @@ body.vscode-high-contrast #log .msg.user.peer .user-box, body.vscode-high-contra
 #log .sys-line .sys-raw:empty {
   display: none;
 }
-/* On a Codex page, as Codex Plus draws a notice: its line on one line, cut by the page's width, and once opened its whole
+/* A notice on a Codex page: its line on one line, cut by the page's width, and once opened its whole
    text in the line's place, which a click folds again (chat.js). */
 body[data-agent="Codex"] #log .sys-line > summary {
   white-space: nowrap;

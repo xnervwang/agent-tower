@@ -56,8 +56,8 @@
  * codex-windows.json is written beside itself and renamed into place (replace-file.js), so a window that reads it while
  * another writes it gets the whole of one or the other.
  *
- * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is judged as Codex
- * Plus's meter judges it, against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
+ * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is judged
+ * against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
  * model_context_window as it loaded the conversation, else 'config' when config.toml has one for the conversation's
  * folder (its own, a project's .codex/config.toml, or a -c of the channel's; `file` names the file when there is one),
  * else 'default', Codex's own for the model. `value` is the full window Codex works with, of which it reports 95%:

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The chat tab icons of Claude Code's, Codex's and OpenCode's conversations: their official logos, packed with Agent
- * Tower (images/logos/), plain once stopped and with a dot for each other state cut into them, as Claude Code Plus and
- * Codex Plus dot their tabs (Claude Code's tabs use the Claude Code panel's own badges); the same whether or not
+ * Tower (images/logos/), plain once stopped and with a dot for each other state cut into them (Claude Code's tabs use
+ * the Claude Code panel's own badges); the same whether or not
  * Claude Code's and Codex's official extensions are installed, which Agent Tower does not look for (src/host/logo.js
  * tabIcons, tabIconSets, index.js iconFor).
  */
@@ -66,7 +66,7 @@ test("Claude Code's tabs use the Claude Code panel's own badges: its logo when s
     for (const theme of ['light', 'dark']) assert.strictEqual(read(files.background[theme]), read(files.working[theme]), `background, ${theme}: the running badge too, since the panel counts background work alone as running`);
     assert.ok(read(files.waiting.dark).includes('<circle cx="19.5" cy="4.5" r="4.5" fill="#3B82F6"/>'), 'waiting: the panel\'s blue pending dot');
     assert.ok(read(files.done.dark).includes('<circle cx="19.5" cy="4.5" r="4.5" fill="#D97757"/>'), 'done: the panel\'s orange done dot');
-    assert.ok(!/#22c55e|#ef4444/.test(STATES.map((s) => read(files[s].dark) + read(files[s].light)).join('')), 'no green or red of Claude Code Plus');
+    assert.ok(!/#22c55e|#ef4444/.test(STATES.map((s) => read(files[s].dark) + read(files[s].light)).join('')), 'no green or red dot');
     const before = fs.statSync(files.working.dark).mtimeMs;
     assert.deepStrictEqual(tabIcons(ROOT, store, 'claude'), files, 'the same files the next time');
     assert.strictEqual(fs.statSync(files.working.dark).mtimeMs, before, 'and not written again');
@@ -88,7 +88,7 @@ test("Codex's tabs carry its packed logo, black in a light theme and white in a 
       assert.notStrictEqual(read(files[state].light), read(files[state].dark), `${state}: a drawing for each theme`);
     }
     for (const theme of ['light', 'dark']) assert.strictEqual(new Set(TAB_STATES.map((s) => read(files[s][theme]))).size, 4, `${theme}: four pictures, one for each state`);
-    /* At Codex Plus's size: radius 5.5 in the 24-unit box, a gap of 1 cut round it. */
+    /* Radius 5.5 in the 24-unit box, a gap of 1 cut round it. */
     const working = read(files.working.light);
     assert.ok(working.includes(`<circle cx="18.5" cy="5.5" r="5.5" fill="${DOTS.working}"/>`), working);
     assert.ok(working.includes('<circle cx="18.5" cy="5.5" r="6.5" fill="black"/>'), 'the logo is cut away round the dot');

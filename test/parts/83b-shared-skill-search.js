@@ -144,7 +144,7 @@ print(json.dumps([names, [bool(C.PLAN_NAME.match(n)) for n in names], len(suffix
     const env = { claude: { CLAUDE_CONFIG_DIR: home, CLAUDE_PLUGIN_DATA: '' }, codex: { CODEX_HOME: home, PLUGIN_DATA: '', CLAUDE_PLUGIN_DATA: '' },
       opencode: { AGENT_TOWER_CHAT_HOME: home } }[agent];
     const data = { claude: agent === 'claude' ? claudeData(home) : '',
-      codex: path.join(home, 'plugins', 'data', 'agent-work-plan-codex-plus'), opencode: path.join(home, 'plans') }[agent];
+      codex: path.join(home, 'plugins', 'data', 'agent-work-plan-agent-tower'), opencode: path.join(home, 'plans') }[agent];
     fs.mkdirSync(data, { recursive: true });
     const cache = tmp(`skill-search-cache-${agent}`);
     const SID = SIDS[agent];

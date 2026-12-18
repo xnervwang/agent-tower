@@ -119,7 +119,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     bare.dispose();
   }
 
-  /* ── the work plan off in Codex: no plan paths, no 'supervise' and no 'setModel', as Codex Plus lists them ── */
+  /* ── the work plan off in Codex: no plan paths, no 'supervise' and no 'setModel' ── */
   {
     let plan = { on: true, full: true };
     const changed = new Set();
@@ -557,7 +557,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     eq([del.results.map((x) => x.outcome), calls.filter((c) => c[0] === 'delete')], [['refused', 'done'], [['delete', CX_OTHER]]],
       'delete refuses a conversation open here and deletes one that is not');
     eq((await codex.runSessionAction('open', [CC], {})).results[0].outcome, 'refused', 'a conversation of another engine is not opened through this source');
-    eq(await codex.deliverAnswer(CX, 'Go on', {}), { outcome: 'notReceived', reason: 'it is waiting for its user to approve a tool or answer a question' }, 'an answer to a conversation waiting for an approval is refused, in Codex Plus\'s words');
+    eq(await codex.deliverAnswer(CX, 'Go on', {}), { outcome: 'notReceived', reason: 'it is waiting for its user to approve a tool or answer a question' }, 'an answer to a conversation waiting for an approval is refused');
     snaps.set(CX, { ...snaps.get(CX), activity: 'stopped', waitingFor: undefined });
     eq([await codex.deliverAnswer(CX, 'Go on', {}), calls.filter((c) => c[0] === 'send').pop(), codex.canDeliver(CX), codex.canDeliver(CX_OTHER)],
       [{ outcome: 'submitted' }, ['send', CX, 'Go on'], true, false], 'and once it stops waiting the answer is sent as a message; one not open here cannot take one');

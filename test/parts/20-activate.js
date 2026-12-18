@@ -89,7 +89,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     undo();
   }
 
-  /* With Codex Plus installed. */
+  /* With an extension that uses it installed. */
   {
     const b = boot(root, tmp, { views: false });
     const api = b.api;
@@ -132,7 +132,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root, wait }) => {
     const again = boot(root, tmp, { extensions: [], views: false, memento });
     await wait(20);
     eq(again.control.state.said.length, 0, 'and neither does the next window');
-    /* Codex Plus is installed while the window is open. */
+    /* An extension that uses it is installed while the window is open. */
     again.control.state.extensions.push(CODEX());
     again.control.fireExtensions();
     eq(again.control.state.context['agentTower.alone'], false, 'installing an extension that uses it brings the views back');

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The figures over a Claude Code or OpenCode page's rows of words and thinking, as Claude Code Plus writes them over every row of
- * the official panel: the official panel draws each block of a reply as a message of its own, so the context share,
+ * The figures over each of a Claude Code or OpenCode page's rows of words and thinking: the official panel draws each
+ * block of a reply as a message of its own, so the context share,
  * the cost and the model stand over each row, a row of words between two calls included, as they stand over each
  * call. From the view model (chat/src/ui/view-model.js rowFigures) and the page's code (chat/media/chat.js), with
  * made-up ids. The rows of a Codex page keep the model alone; an OpenCode page names it as a Claude Code page does.
@@ -84,7 +84,7 @@ module.exports = async ({ eq, root }) => {
   eq(pickedAfter.items.find((it) => it.kind === 'text').rowModel, 'ctx 2% · opus-5-5 medium', 'words written before the pick resolves name the model without the mark once it does');
 
   /* The program's count read as a request is answered goes on the calls of the newest reply, as before; its row of
-     words keeps the figures it had, as Claude Code Plus keeps the figures of a row once a newer one shows. */
+     words keeps the figures it had, as every row keeps its figures once a newer one shows. */
   const asked = reduce('claude', [start('T1', 1000), { type: 'text', delta: 'Editing.', replyId: 'm1', at: 1100 },
     { type: 'toolCall', id: 'e1', name: 'Edit', input: { file_path: '/w/c.txt', old_string: 'x', new_string: 'y' }, replyId: 'm1', at: 1200 },
     { type: 'toolCall', id: 'e2', name: 'Edit', input: { file_path: '/w/d.txt', old_string: 'x', new_string: 'y' }, replyId: 'm1', at: 1210 }, use(20000),

@@ -19,8 +19,7 @@
  *       a dashed frame 1px inside, in the theme's focus colour;
  *   Copy and Bookmark are 24px wide, the row 5px out from the words; on a page 346px wide, under the panel's 380px
  *   breakpoint, they are 20px wide and the row 3px out; in place of a .png that is no picture, a 9 MB .png and a .txt
- *   named as an image, the page says why in Claude Code
- *       Plus's words.
+ *   named as an image, the page says why.
  * Colours are compared with the theme's variables as the page resolves them; every length is within half a pixel,
  * and the dashed frame lies on whole screen pixels where the window is zoomed out. The theme, the editor layout and
  * the tab are put back as they were.
@@ -137,7 +136,7 @@ async function run(t) {
         || await c.f.evaluate(readBody).catch(() => null);
       if (!check(!!r, `${name}: the reply is on the page`, r)) continue;
       for (const file of [NOISE, BIG, TEXT]) {
-        check(r.notes[file] === WORDS[file], `${name}: in place of ${file} the page says "${WORDS[file]}", as Claude Code Plus does`, r.notes);
+        check(r.notes[file] === WORDS[file], `${name}: in place of ${file} the page says "${WORDS[file]}"`, r.notes);
       }
       check(!!r.link && !/codicon/.test(r.link.font) && /svg/.test(r.link.mask) && r.link.pad === '12px' && r.link.ml === '2px' && r.link.mr === '1px',
         `${name}: a web link ends in the panel's arrow out of a box, a 12px mask 2px after the word, not a codicon`, r.link);

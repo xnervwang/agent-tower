@@ -11,7 +11,7 @@
  * is when the end was heard here, on the same clock as the passes.
  *
  * The same events give the background work a conversation started that ended without finishing, for the session
- * table's `endedWork` (the notices' `ended`), as Claude Code Plus finds it (its src/steward-watch.js howEnded):
+ * table's `endedWork` (the notices' `ended`):
  *
  *   a `claude --bg` session   seen running, whose end says it failed, was stopped or lost its process, unless the
  *                             conversation stopped or removed it itself in a Bash call: `claude stop <id>`,

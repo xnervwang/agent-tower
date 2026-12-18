@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A lead hears of a `claude --bg` session or a `claude -p` worker its conversation started that ended without
- * finishing, as Claude Code Plus tells it: the conversation host follows them in the conversations' events
+ * finishing: the conversation host follows them in the conversations' events
  * (src/supervisors/turn-ends.js) and gives them to the notices as the row's `endedWork`; one the conversation stopped
  * itself (`claude stop <id>`, or a loop over the ids, `for j in …; do "$CC" rm $j; done`), one that finished and one
  * already ended when first heard of are not told. A worker ended without finishing when its transcript does not end on
@@ -39,7 +39,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   emit(bgEv('8ad5c2bf', 'running', '', 'sleep-900'));
   emit(bgEv('8ad5c2bf', 'done', 'stopped', 'sleep-900'));
   eq(annotated(), [{ key: 'job:8ad5c2bf', running: false, why: 'background session "sleep-900" (8ad5c2bf) ended without finishing: its state is stopped' }],
-    'a session another program stopped is a session that ended without finishing, in Claude Code Plus\'s words');
+    'a session another program stopped is a session that ended without finishing');
   emit({ type: 'toolCall', name: 'Bash', input: { command: 'claude stop 6bc98583' } });
   emit(bgEv('6bc98583', 'running', '', 'own'));
   emit(bgEv('6bc98583', 'done', 'stopped', 'own'));
@@ -101,7 +101,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     emit(wkEv('8e8e8e8e-1111-4222-8333-444455556666', 'done', { outcome: 'ended', finished: false }));
     const work = () => ends2.annotate([{}], () => 'k1')[0].endedWork || [];
     eq(work(), [{ key: `worker:${WK}`, running: false, why: '`claude -p` worker (5b5b5b5b) ended in the middle of a turn' }],
-      'a worker seen running that ended in the middle of a turn ended without finishing, in Claude Code Plus\'s words; not one that finished, '
+      'a worker seen running that ended in the middle of a turn ended without finishing; not one that finished, '
       + 'one whose end does not say, or one already ended when first heard of');
     emit({ type: 'toolCall', name: 'Bash', input: { command: 'CC=claude\nfor j in 2a2a2a2a 3b3b3b3b; do "$CC" rm $j; done\nfor id in 4c4c4c4c; do "$CC" stop "${id}"; done' } });
     emit({ type: 'toolCall', name: 'Bash', input: { command: 'for j in 5d5d5d5d; do echo $j; done' } });

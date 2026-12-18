@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Where a turn's duration counts from: the duration the reply's line ends with, as Claude Code Plus writes it under the
- * Claude Code panel's last reply, counts from the turn's latest message at its time as the message's row shows it,
- * the time each of the turn's rows counts its delay from (chat.js delayIn), as Claude Code Plus times a reply from the
+ * Where a turn's duration counts from: the duration the reply's line ends with counts from the turn's latest message at
+ * its time as the message's row shows it, the time each of the turn's rows counts its delay from (chat.js delayIn), a
+ * reply timed from the
  * latest prompt before it (view-model turnFrom). A Claude Code message shows the time the program recorded it at once
  * the program says so (userMessageTime), which a slow start puts seconds after the moment the engine began the turn;
  * drawn again from the same events the duration is the same. A turn no message began counts from its start, and so
