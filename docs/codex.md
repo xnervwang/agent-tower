@@ -370,7 +370,7 @@ The model and effort you choose stay with this conversation. Agent Tower does no
 
 If you sign in with ChatGPT or Amazon Bedrock, you can choose from the speeds Codex offers for your model in the **Speed** row of the model list. You can also type `/fast` or `/ultrafast` to pick a speed. Run **Cycle Codex Speed** to cycle from `Standard` through the speeds your model offers and back to `Standard`.
 
-Agent Tower saves your choice to `config.toml`, and open conversations use it from their next turn. To return to `Standard`, pick the same speed again.
+The conversation you pick a speed in uses it from its next turn, and Agent Tower saves it to `config.toml` for the conversations you start after it, as Codex's own page does. Other open conversations keep their own speed until you open them again. To return to `Standard`, pick the same speed again.
 
 ### Context window
 

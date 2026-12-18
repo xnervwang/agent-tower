@@ -1370,6 +1370,7 @@ function createEngine(ctx = {}) {
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r), config, memories });
+      if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
@@ -1452,6 +1453,7 @@ function createEngine(ctx = {}) {
       if (thread && thread.cwd && thread.cwd !== recorded) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); }
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null,
         memories: memoriesOfConfig(await folderRead) });
+      if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
       /* Its last activity is when its last turn read ended, as its row of the session list has it (session-list.js), or
          that of its record when none is read, until a message is sent or answered: opening it again is no activity of
          its own. */
