@@ -142,10 +142,11 @@ async function run(t) {
       if (x1 < 0) return { found: false, box: b, clip };
       const s = PX > 1 ? 1 / PX : drawn.width / clip.width;
       const cx = Math.floor((x0 + x1) / 2), cy = Math.floor((y0 + y1) / 2);
-      /* The thumb's edges in page pixels, from where the picture starts (cutOut's dx and dy, how far the clip is in from
-         it), and their distance from the empty page's own edges: the clip is laid on whole page pixels and the page's
-         box need not be, which in a zoomed-out window is more than a screen pixel at its foot. */
-      const ox = clip.x - (drawn.dx || 0), oy = clip.y - (drawn.dy || 0);
+      /* The thumb's edges in page pixels, from where the picture starts (in a zoomed-out window cutOut starts it at the
+         screen pixel the clip's top left is in), and their distance from the empty page's own edges: the clip is laid
+         on whole page pixels and the page's box need not be, which in a zoomed-out window is more than a screen pixel
+         at its foot. */
+      const ox = PX > 1 ? Math.floor(clip.x / PX) * PX : clip.x, oy = PX > 1 ? Math.floor(clip.y / PX) * PX : clip.y;
       return { found: true, clip, width: (x1 - x0 + 1) / s, right: right - (ox + (x1 + 1) / s), top: oy + y0 / s - top, bottom: top + b.h - (oy + (y1 + 1) / s),
         pixel: px(drawn, cx, cy), ground: px(bare, cx, cy) };
     };
@@ -221,7 +222,9 @@ async function run(t) {
         `(${name}) at its end the empty page's top ${PANEL.fade.top}px fade out and its bottom does not`, e && e.mask);
       await pointerAway(page, f, until);
       const end = ended ? await thumbOf() : null;
-      check(!!end && end.found && near(end.bottom, PANEL.thumb.bottom) && near(end.width, PANEL.thumb.width),
+      /* At the end its foot is within two screen pixels where a screen pixel is more than a page pixel: the track's
+         margins and the thumb's length and place are each laid on whole screen pixels. */
+      check(!!end && end.found && SP.near(end.bottom, PANEL.thumb.bottom, 1, PX > 1 ? 2 * PX : 0.5) && near(end.width, PANEL.thumb.width),
         `(${name}) at its end the thumb stops ${PANEL.thumb.bottom}px over the empty page's bottom, as the panel's`, end);
       if (name === 'light') {
         await pictures.light({ features: ['claude-start-scroll'],
