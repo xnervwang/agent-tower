@@ -1,0 +1,106 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The extensions Agent Tower replaces, as their users have them: the newest release of each on the two marketplaces,
+ * for the switch path of the chat window test (lib/corpus-switch.js).
+ *
+ * latest() asks the Visual Studio Marketplace (its extensionquery API, the one VS Code's gallery uses) and Open VSX
+ * (its REST API) for the newest version of each id that is not a pre-release, and takes the higher of the two;
+ * AGENT_TOWER_OLD_VERSIONS (id@version, comma-separated) gives the versions instead, for a run that has to repeat
+ * another. installArgs() says what to give `code --install-extension` for each: id@version, which VS Code fetches from
+ * the Visual Studio Marketplace with the official extensions they depend on; fetchVsix() downloads the same version
+ * from Open VSX instead, for a machine whose VS Code cannot reach the first.
+ */
+const fs = require('fs');
+const https = require('https');
+const path = require('path');
+
+/* In the order they are installed: the core, then the extensions that depend on it. */
+const IDS = Object.freeze(['xnervwang.agent-plus', 'xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus']);
+const OFFICIAL = Object.freeze(['anthropic.claude-code', 'openai.chatgpt']);
+const TIMEOUT_MS = 30000;
+
+function request(url, { method = 'GET', body = null, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const r = https.request(url, { method, headers: { 'User-Agent': 'agent-tower-window-test', ...headers }, timeout: TIMEOUT_MS }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) { res.resume(); resolve(request(new URL(res.headers.location, url).toString(), { headers })); return; }
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => (res.statusCode === 200 ? resolve(Buffer.concat(chunks)) : reject(new Error(`${url}: HTTP ${res.statusCode}`))));
+    });
+    r.on('timeout', () => r.destroy(new Error(`${url}: no answer in ${TIMEOUT_MS / 1000} s`)));
+    r.on('error', reject);
+    if (body) r.write(body);
+    r.end();
+  });
+}
+
+/* Whether version string `a` is higher than `b`, by their dotted numbers. */
+function newer(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+
+/* The Visual Studio Marketplace's newest version of each of `ids` that is not a pre-release: { id: version }. */
+async function fromMarketplace(ids) {
+  const body = JSON.stringify({ filters: [{ criteria: ids.map((value) => ({ filterType: 7, value })), pageSize: ids.length }], flags: 0x1 | 0x10 });
+  const got = JSON.parse(String(await request('https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery', { method: 'POST', body,
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json;api-version=7.2-preview.1' } })));
+  const out = {};
+  for (const e of ((got.results || [])[0] || {}).extensions || []) {
+    const id = `${e.publisher.publisherName}.${e.extensionName}`.toLowerCase();
+    const pre = (v) => (v.properties || []).some((p) => p.key === 'Microsoft.VisualStudio.Code.PreRelease' && p.value === 'true');
+    const v = (e.versions || []).find((x) => !pre(x));
+    if (v) out[id] = v.version;
+  }
+  return out;
+}
+
+/* Open VSX's newest version of each of `ids`: { id: version }. */
+async function fromOpenVsx(ids) {
+  const out = {};
+  for (const id of ids) {
+    const [ns, name] = id.split('.');
+    try { const d = JSON.parse(String(await request(`https://open-vsx.org/api/${ns}/${name}`))); if (d && d.version && !d.preRelease) out[id] = d.version; } catch (_) { /* not there */ }
+  }
+  return out;
+}
+
+/*
+ * The version of each of IDS to install: { versions: { id: version }, markets: { marketplace, openvsx }, from }, `from`
+ * saying where the versions came from. Throws when neither marketplace answers and AGENT_TOWER_OLD_VERSIONS is not set.
+ */
+async function latest(env = process.env) {
+  if (env.AGENT_TOWER_OLD_VERSIONS) {
+    const versions = Object.fromEntries(env.AGENT_TOWER_OLD_VERSIONS.split(',').map((x) => x.trim().split('@')).filter((x) => x.length === 2).map(([i, v]) => [i.toLowerCase(), v]));
+    return { versions, markets: {}, from: 'AGENT_TOWER_OLD_VERSIONS' };
+  }
+  const markets = { marketplace: {}, openvsx: {} };
+  const errors = [];
+  try { markets.marketplace = await fromMarketplace(IDS); } catch (e) { errors.push(`Visual Studio Marketplace: ${e.message}`); }
+  try { markets.openvsx = await fromOpenVsx(IDS); } catch (e) { errors.push(`Open VSX: ${e.message}`); }
+  const versions = {};
+  for (const id of IDS) {
+    const a = markets.marketplace[id], b = markets.openvsx[id];
+    if (a || b) versions[id] = !a ? b : !b ? a : newer(b, a) ? b : a;
+  }
+  if (!Object.keys(versions).length) throw new Error(`no marketplace gave a version: ${errors.join('; ')}`);
+  return { versions, markets, from: 'the marketplaces', errors };
+}
+
+/* Downloads `id`'s version `version` from Open VSX into `dir`; resolves with the .vsix's path. */
+async function fetchVsix(id, version, dir) {
+  const [ns, name] = id.split('.');
+  const file = path.join(dir, `${id}-${version}.vsix`);
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(file, await request(`https://open-vsx.org/api/${ns}/${name}/${version}/file/${ns}.${name}-${version}.vsix`));
+  }
+  return file;
+}
+
+module.exports = { IDS, OFFICIAL, latest, fetchVsix, newer };
