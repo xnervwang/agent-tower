@@ -248,7 +248,7 @@ The menu omits **Ask for approval** when requirements rule it out and greys out 
 
 If requirements say the conversation's model must use automatic review, where Codex reviews actions itself, Agent Tower switches the conversation to **Approve for me**. It is the only mode you can choose.
 
-When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it, as on Codex's own page. This happens even while you are typing in the message box, and what you typed stays in the box. If the keyboard is in another field, such as the Find bar, the focus stays there. After you answer a request and none is left waiting, the focus returns to the message box.
+When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it, as on Codex's own page. This happens even while you are typing in the message box. While the request waits, the message box and the row of buttons under it are hidden, as on Codex's own page; when you answer the request or fold it to its title, the box comes back with what you typed, your attachments and the cursor where you left them. If the keyboard is in another field, such as the Find bar, the focus stays there. After you answer a request and none is left waiting, the focus returns to the message box.
 
 ### Automatic review
 

@@ -197,7 +197,7 @@ async function run(t) {
     check(!!appr, `while the approval waits on the page ${NARROW}px wide, the card is out of the page and still asking, the approval whole with each answer its own to click, and the page's header in view`,
       appr || await yieldOf(fa));
     await shot('tka5-codex-approval-narrow', { features: ['token mode ask'], part: EDITOR,
-      expect: `A Codex conversation in a tab about ${NARROW} pixels wide beside an empty editor group. Its header row with the title at the top. In the log the user's message "${CX_APPROVE}" and a card asking to approve the command "echo hi", every one of its answers in view, none cut off and no scroll bar inside the card. No card "${TITLE}" anywhere on the page, and the message box at the bottom.` });
+      expect: `A Codex conversation in a tab about ${NARROW} pixels wide beside an empty editor group. Its header row with the title at the top. In the log the user's message "${CX_APPROVE}" and a card asking to approve the command "echo hi", every one of its answers in view, none cut off and no scroll bar inside the card. No card "${TITLE}" anywhere on the page; at the bottom Work locally, the message box not shown while the approval waits.` });
     await fa.click('#log > .permission:not(.settled) .perm-actions button[data-decision]');
     const back1 = await until(async () => { const y = await yieldOf(fa); return y && !y.request && !y.marked && y.cardRoom > 0 ? y : null; }, 20000);
     check(!!back1 && CARD(await fa.evaluate(readPage)), 'approved, the card is back over the message box as it was, still asking', back1 || await yieldOf(fa));

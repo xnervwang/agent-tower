@@ -585,6 +585,16 @@
     if (!active || active === box) return true;
     return typeof active.closest !== 'function' || !active.closest(TYPED_FIELD);
   }
+  /* The bar's mark that an approval takes the message box's place (chat.js coverBox), as Codex's own page takes its box
+     away while an approval waits and puts it back as the approval is answered: codex-chrome.css takes the box and its
+     row of buttons out of the page meanwhile, what is written in it, its files and its caret kept. */
+  const APPROVAL_COVERS = 'data-cx-approval';
+  /* Whether approval `entry`, the one the page's keys answer (chat.js openPermission: the oldest still waiting, not
+     answered here, its card shown), takes the message box's place: while its card is open; folded to its title, it
+     leaves the box. Questions and the suggestion of Approve for me are no approvals here. */
+  function approvalCovers(entry) {
+    return !!entry && !!entry.el && !(entry.el.classList && entry.el.classList.contains('folded'));
+  }
   /* The rule that ends the log's scrollbar over the bottom bar, `h` px tall, as Codex's page ends its scrollbar over its
      message box: the log runs down behind the bar (chat.css #log), so its track keeps clear of the bar's height. */
   const trackFootRule = (h) => `body[data-agent="Codex"] #log::-webkit-scrollbar-track { margin-bottom: ${Math.max(0, Math.round(Number(h) || 0))}px; }`;
@@ -2755,8 +2765,16 @@
         }
       };
       let queued = false;
+      /* While an approval takes the message box's place (APPROVAL_COVERS) the row is out of the page, of no width: it is
+         not laid out meanwhile, which would leave it marked for no room at all and drawn so for a frame as the box comes
+         back, a line too many. It keeps its marks, right again as it comes back at the same width; a change it missed
+         meanwhile (`missed`) is laid out as it comes back, before that frame is drawn. */
+      const outOfPage = () => row.getClientRects().length === 0;
+      let missed = false;
       const fitWords = () => {
         queued = false;
+        if (outOfPage()) { missed = true; return; }
+        missed = false;
         mark([]);
         markLine(false);
         if (getComputedStyle(row, '::before').content !== 'none') return;
@@ -2801,7 +2819,13 @@
         (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitWords);
       };
       let width = -1;
-      if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
+      if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => {
+          if (outOfPage() || (row.clientWidth === width && !missed)) return;
+          width = row.clientWidth;
+          if (missed) fitWords(); else later();
+        }).observe(row);
+      }
       /* On a resize the row is laid out for its new width at once. The resize event comes before the frame is laid out,
          while the observer above hears of the new width only after a frame has been laid out with the old width's
          marks, and that frame would be drawn with a part squeezed or a line too many. */
@@ -3536,7 +3560,7 @@
   return { ...HEADER_PARTS, PICKER_WORDS, PICKER_WIDTH, PICKER_LIST_MAX, PICKER_GAP, PICKER_EDGE, pickerRows, EXPERIMENT_PREFIX, pickerPlace, pickerStep, TYPE_MS, pickerMatch, pickerHead, pickerHeadPlain, USAGE_WORDS, USAGE_MS, usageNote, pickerShell, CHEVRON_MARK, CHECK_MARK, CHECK_IMAGE,
     POWER_WORDS, SAID_NAMES, saidName, powerSaid, LIST_SAID, MODEL_STATE_WORDS, RETRY_MARK, MODEL_RETRY_MS, modelRetries, modelPillState, SPEED_WORDS, BOLT_MARK, BOLT_FILLED, ULTRA_MARK, FAST_PILL_MARK, tierMark, speedKind, speedShape, speedControl, speedMenuLeft, PULL, DRAG_SLOP, WHEEL_NOTCH, WHEEL_GAP_MS, KEEP_WORDS, stopAt, wheelTurn, pickerDrag,
     EFFORT_NAMES, effortName, shortName, modelShort, modelWords, pillName, pillWords, pillKnown, hiddenOf, GIVEN_EFFORTS, SHOWN_EFFORTS, givenOption, EFFORT_ORDER, OFFERED_EFFORTS, offeredOf, hiddenOption, pickEffort, SOL_SET, TERRA_SET, defaultSet, resetTarget, resetShown, RESET_WORDS, sliderOf, persistentApart, persistentBack, PERSISTENT_MARK, meterModel, meterClick, COMPACT_BUSY, replyRows, chatActions, SETTINGS_ROWS, childHead, childTitle, childListed, NO_BOX_TAKES, SPARKS, sparksAt, orbitSparks, stopPlaces, isMax, STOP_INSET, stopPlace,
-    placeholderOf, askTakesFocus, approvalTakesFocus, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
+    placeholderOf, askTakesFocus, approvalTakesFocus, APPROVAL_COVERS, approvalCovers, TYPED_FIELD, trackFootRule, agentsShown, approvalRows, approvalWord, modeButtonMark, TICK_MARK, REASONING_TICK, LOCAL_MARK, BRAIN_MARK, FULL_ACCESS_LEARN, FULL_ACCESS_MARKS, fullAccessWords, WORDS_GIVE_WAY, wordsOff, MOVING_WORD, channelMoving, KIND_ICONS, PROFILE_LINE, DISABLED_WORDS, APPROVAL_TITLE, APPROVAL_LEARN, IDE_HOVER, IDE_TIP, IDE_OFF, ideSlashWords,
     IDE_MARK, PLAN_MARK, GOAL_MARK, swapMark, SLASH_HOVER,
     MODE_HOVER, MODEL_KEY, modelHover, TIP_GAP_MENU, GOAL_TIP_GAP, goalTipGap, STOP_ARM_MS, escapeStep, modelKey, MODE_ICONS, compactDescription, compactShare, SLASH_WORDS, planSlashWords, SUBMENUS, SLASH_TITLES, slashTitle, SLASH_ICONS, slashIcon, slashIdOf,
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,

@@ -11592,8 +11592,9 @@
      or while the card has the box lit, which an empty one left for outside the card is not (RC.litOnLeaving), else on
      the answer the focus was last on, else on the one the card lights; on a question's card, on what the focus
      was last on there. Otherwise it puts it in the message box. Codex's panel puts it in the message box while nothing
-     waits and leaves nothing focused while a request waits, its approval taking the box's place; this page keeps the
-     box under the request, and gives it the focus back when the focus was last in it, as Claude Code's panel does. A
+     waits and leaves nothing focused while a request waits, its approval taking the box's place; this page takes the
+     box away for an approval too (coverBox), and keeps it under a question, giving it the focus back then when the
+     focus was last in it, as Claude Code's panel does. A
      press on the page that brought the focus back leaves it where the press put it on Codex's page. Nothing moves
      while a dialog of the page's is open, which keeps its own focus.
      The log is the panels' list of messages: a region named for the session (Conversation on Codex's page) that a
@@ -13994,7 +13995,7 @@
     for (const e of nodes.values()) {
       if (e.item && (e.item.kind === 'permission' || e.item.kind === 'question' || e.item.kind === 'dialog') && !e.item.decision && !e.sent) asksWaiting++;
     }
-    if (CH) focusComingAsk(0);
+    if (CH) { coverBox(); focusComingAsk(0); }
     if (!was || asksWaiting) return;
     clearTimeout(refocusTimer);
     refocusTimer = setTimeout(() => {
@@ -14003,6 +14004,14 @@
       input.focus();
       refocusedAt = performance.now();
     }, 100);
+  }
+
+  /* On a Codex page an approval waiting with its card open takes the message box's place, as on Codex's own page
+     (codex-chrome.js approvalCovers): the bar is marked while it does, and codex-chrome.css takes the box out of the
+     page with what it holds kept, until the approval is answered, here or elsewhere, or its card is folded. */
+  function coverBox() {
+    const on = window.CodexChrome.approvalCovers(openPermission());
+    if (on !== bottom.hasAttribute(window.CodexChrome.APPROVAL_COVERS)) bottom.toggleAttribute(window.CodexChrome.APPROVAL_COVERS, on);
   }
 
   /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
@@ -17181,6 +17190,9 @@
            keeps the focus it had, as the panel's does, the fill having put it in the title again. */
         if (CS) CS.folded(entry, on, e.detail > 0);
         fill(entry, entry.item);
+        /* A Codex approval folded to its title leaves the message box, which comes back, and takes its place again as it
+           opens (coverBox). */
+        if (CH) coverBox();
         if (CS && kept && document.activeElement !== entry.fold && document.activeElement !== input) entry.fold.focus({ preventScroll: true });
         if (stick) scrollEnd();
       }

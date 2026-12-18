@@ -4,15 +4,16 @@
 
 'use strict';
 /*
- * Two parts of a Codex conversation's page that its own page has (media/codex-chrome.js, wired in media/chat.js):
+ * Parts of a Codex conversation's page that its own page has (media/codex-chrome.js, wired in media/chat.js):
  *   the scrollbar   the log's scrollbar ends over the bottom bar, as Codex's ends over its message box, though the log
  *                   runs down behind the bar: its track keeps clear of the bar's height, set in a sheet of the page's
  *                   own each time the bar is laid out
  *   an approval     one that comes in takes the focus on its first answer, Allow once, so that Enter allows it, from
- *                   anything that takes no typed text, once for each request; not from the message box, where the user
- *                   may be typing (Codex takes its box away when a request comes, this page keeps it), nor from
- *                   another field; but from the empty message box when the page put the focus back there itself once
- *                   the request before was answered, nothing typed since, so that Enter allows one after another
+ *                   anything that takes no typed text and from the message box whatever it holds, once for each
+ *                   request, not from another field; while it waits with its card open it takes the message box's
+ *                   place, the box out of the page with what it holds kept, until it is answered or folded
+ *   a question      one that comes in takes the focus only from what takes no typed text, or from the empty message box
+ *                   the page put the focus back in, nothing typed since
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -24,6 +25,8 @@ const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
 const SHARED_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
+const OWN_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+const FIT = fs.readFileSync(path.join(ROOT, 'media', 'composer-fit.js'), 'utf8');
 
 /* ---- the scrollbar ---- */
 
@@ -113,7 +116,7 @@ test('an approval takes the focus from the message box whatever it holds, as Cod
 });
 
 test('chat.js puts the focus on the first answer of a Codex approval once, as soon as its card can take it', () => {
-  assert.match(PAGE, /asksWaiting\+\+;\n\s*\}\n\s*if \(CH\) focusComingAsk\(0\);/, 'each time the page counts the requests waiting');
+  assert.match(PAGE, /asksWaiting\+\+;\n\s*\}\n\s*if \(CH\) \{ coverBox\(\); focusComingAsk\(0\); \}/, 'each time the page counts the requests waiting, once the box gives its place to the approval');
   const i = PAGE.indexOf('  function focusComingAsk(tries) {');
   assert.ok(i > 0);
   const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
@@ -156,13 +159,17 @@ function askPage(focus) {
   const frames = [];
   const card = (id) => {
     const answer = (name, primary) => el('button', { name, disabled: false, classList: { contains: (c) => primary && c === 'primary' } });
-    const entry = { item: { kind: 'permission' }, sent: false, el: { hidden: false, contains: () => false }, decide: [answer('Allow once', true), answer('Decline', false)] };
+    const entry = { item: { kind: 'permission' }, sent: false, folded: false, decide: [answer('Allow once', true), answer('Decline', false)] };
+    entry.el = { hidden: false, contains: () => false, classList: { contains: (c) => c === 'folded' && entry.folded } };
     nodes.set(id, entry);
     return entry;
   };
   const clock = { at: 1000 };
   let timer = null;
-  const env = { CS: null, nodes, CH: {}, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
+  /* The bottom bar, with its attributes. */
+  const marks = new Set();
+  const bottom = { hasAttribute: (n) => marks.has(n), toggleAttribute: (n, on) => { if (on) marks.add(n); else marks.delete(n); return on; }, marks };
+  const env = { CS: null, nodes, CH: {}, bottom, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
@@ -173,7 +180,7 @@ return { noteAsks, typed: (words) => { input.value = words; typedAt = performanc
   const { noteAsks, typed } = run(...Object.values(env));
   doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : focus === 'field' ? field : null;
   const timeUp = () => { const f = timer; timer = null; if (f) f(); };
-  return { doc, box, log, field, card, noteAsks, frames, clock, typed, timeUp };
+  return { doc, box, log, field, bottom, nodes, card, noteAsks, frames, clock, typed, timeUp };
 }
 /* The user allows request `e` from its card: what answer() does to it, then the page counts the requests again. */
 function allow(p, e) {
@@ -255,4 +262,79 @@ test('in a run of Codex approvals, each takes the focus on its Allow once from t
   p.noteAsks();
   assert.equal(p.doc.activeElement, three.decide[0], 'words typed since: the next takes it all the same');
   assert.equal(p.box.value, 'and then run the tests', 'the words staying in the box');
+});
+
+test('a Codex approval waiting with its card open takes the message box\'s place, the words typed kept, and gives it back once answered or folded', () => {
+  const covered = (p) => p.bottom.marks.has(CH.APPROVAL_COVERS);
+  const p = askPage('box');
+  p.typed('and then tell me what it printed');
+  assert.equal(covered(p), false, 'no mark before a request');
+  const one = p.card('c1');
+  p.noteAsks();
+  assert.equal(covered(p), true, 'the bar is marked while the approval waits');
+  assert.equal(p.box.value, 'and then tell me what it printed', 'the box keeps its words');
+  allow(p, one);
+  assert.equal(covered(p), false, 'answered here, the box is back at once, before its card goes');
+  /* A question waiting leaves the box: only approvals take its place. */
+  const q = askPage('log');
+  q.nodes.set('q1', { item: { kind: 'question' }, sent: false, el: { hidden: false, contains: () => false, classList: { contains: () => false } } });
+  q.noteAsks();
+  assert.equal(covered(q), false, 'a question');
+  /* Folded to its title the card leaves the box, and takes its place again as it opens. */
+  const two = p.card('c2');
+  p.noteAsks();
+  assert.equal(covered(p), true);
+  two.folded = true;
+  p.noteAsks();
+  assert.equal(covered(p), false, 'folded');
+  two.folded = false;
+  p.noteAsks();
+  assert.equal(covered(p), true, 'open again');
+  /* Hidden while another request shows, or answered elsewhere: none waits to take the place. */
+  two.el.hidden = true;
+  p.noteAsks();
+  assert.equal(covered(p), false, 'its card hidden');
+  two.el.hidden = false;
+  two.item.decision = 'accept';
+  p.noteAsks();
+  assert.equal(covered(p), false, 'answered elsewhere');
+  /* A run of approvals: the box is back between them and gone again as the next comes. */
+  const three = p.card('c3');
+  p.noteAsks();
+  assert.equal(covered(p), true);
+  allow(p, three);
+  assert.equal(covered(p), false);
+  p.card('c4');
+  p.noteAsks();
+  assert.equal(covered(p), true, 'the next one takes the place again');
+});
+
+test('the mark, its rule and the fold button on a Codex page: the box and its row out of the page, Work locally on its own, nothing on the other pages', () => {
+  assert.equal(CH.APPROVAL_COVERS, 'data-cx-approval');
+  assert.equal(CH.approvalCovers(null), false, 'no approval');
+  assert.equal(CH.approvalCovers({ el: { classList: { contains: () => false } } }), true, 'an open card');
+  assert.equal(CH.approvalCovers({ el: { classList: { contains: (c) => c === 'folded' } } }), false, 'a folded card');
+  const i = PAGE.indexOf('  function coverBox() {');
+  assert.ok(i > 0);
+  const body = PAGE.slice(i, PAGE.indexOf('\n  }\n', i));
+  assert.match(body, /window\.CodexChrome\.approvalCovers\(openPermission\(\)\)/, 'the approval the page\'s keys answer');
+  assert.match(body, /bottom\.toggleAttribute\(window\.CodexChrome\.APPROVAL_COVERS, on\)/, 'marks the bottom bar');
+  assert.match(PAGE, /fill\(entry, entry\.item\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(CH\) coverBox\(\);/, 'and again once the fold button folds or opens a card');
+  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] #composer \{\n\s*display: none;\n\}/, 'the box and its row of buttons, out of the page but not of the document');
+  assert.match(OWN_CSS, /body\[data-agent="Codex"\] #bottom\[data-cx-approval\] \.cx-where \{\n\s*margin-bottom: 0;[\s\S]*?border-radius: 16px;\n\}/, 'Work locally on its own');
+  assert.doesNotMatch(SHARED_CSS, /data-cx-approval/, 'nothing in the pages\' shared sheet');
+});
+
+test('while an approval has the message box out of the page, its row keeps its layout, and one it missed is laid out as the box comes back, before that frame is drawn', () => {
+  /* codex-chrome.js, the row of a box wider than the narrow box. */
+  const i = OWN.indexOf('      const fitWords = () => {');
+  assert.ok(i > 0);
+  assert.match(OWN, /const outOfPage = \(\) => row\.getClientRects\(\)\.length === 0;\n\s*let missed = false;\n\s*const fitWords = \(\) => \{\n\s*queued = false;\n\s*if \(outOfPage\(\)\) \{ missed = true; return; \}\n\s*missed = false;\n\s*mark\(\[\]\);/,
+    'not laid out while out of the page, its marks kept');
+  assert.match(OWN, /if \(outOfPage\(\) \|\| \(row\.clientWidth === width && !missed\)\) return;\n\s*width = row\.clientWidth;\n\s*if \(missed\) fitWords\(\); else later\(\);/,
+    'its width of none not taken; back at its width, laid out at once in the observer only for what it missed');
+  /* composer-fit.js, the narrow box's row, on a Codex page only. */
+  assert.match(FIT, /const outOfPage = \(\) => !!document\.body && document\.body\.dataset\.agent === 'Codex' && composer\.getClientRects\(\)\.length === 0;/, 'a Codex page\'s box only');
+  assert.match(FIT, /function fitRow\(\) \{\n\s*if \(outOfPage\(\)\) \{ queued = false; missed = true; return; \}/);
+  assert.match(FIT, /if \(outOfPage\(\) \|\| \(composer\.clientWidth === width && !missed\)\) return;\n\s*width = composer\.clientWidth;\n\s*if \(missed\) now\(\); else later\(\);/);
 });
