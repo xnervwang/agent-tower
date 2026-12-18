@@ -211,7 +211,7 @@ async function look(t) {
         check(column(fileRow) && has(fileRow.mask, OFFICIAL.file), `${name}: a file's row has the panel's File, ${got.icon}px in the middle of a 20px column`, fileRow);
         check(column(folderRow) && has(folderRow.mask, OFFICIAL.folder), `${name}: a folder's row has the panel's Folder, ${got.icon}px in the middle of a 20px column`, folderRow);
         if (tag === 'light') {
-          await shot('claude-official-glyphs-03-light-files', { features: ['claude-official-glyphs'], part: common.EDITOR,
+          await shot('claude-official-glyphs-03-light-files', { features: ['claude-official-glyphs', 'at-list-outside-changes'], part: common.EDITOR,
             expect: `${name}. The list of files open over the message box for "@glyph": a row "${FOLDER}/" whose mark is a folder drawn in thin lines with a tab at its top left that slopes down to the body, and a row "${FILE}" with "${FOLDER}/" after it, whose mark is a page with its top right corner folded, both marks grey and the same size, in a column a little wider than the mark. No red error card.` });
         }
       }
