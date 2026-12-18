@@ -5,7 +5,8 @@
 'use strict';
 /*
  * The page's side of the history list (media/history-list.js): the search, the line of counts, the label on a row
- * that waits or runs, the keys that move along the rows, and how the box keeps the page's own keys and clicks.
+ * that waits or runs, the archived rows under their heading, the keys that move along the rows, and how the box keeps
+ * the page's own keys and clicks.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -73,7 +74,7 @@ test('the box: Esc closes it before the page takes Esc to stop a turn, its keys 
   assert.match(PAGE, /e\.key === 'Enter'\) \{ e\.preventDefault\(\); pick\(rowsShown\(\)\[at >= 0 \? at : 0\]\); \}/, 'Enter opens the row marked, or the first');
   assert.match(PAGE, /e\.target\.closest\('#historyBtn'\)\)\) return;\n    close\(\);/, 'a click on the history button under the message box leaves the closing to the button');
   assert.match(PAGE, /input\.focus\(\);\n    input\.select\(\);/, 'the search field has the focus once the box opens');
-  assert.match(PAGE, /acts: \['archive'\],\n    draggable: false,/, 'a row has only the Archive button, and is not dragged');
+  assert.match(PAGE, /acts: \['archive', 'unarchive'\],\n    draggable: false,/, 'a row has only the Archive button, or Unarchive when archived, and is not dragged');
   assert.match(PAGE, /window\.ChatVsCodeApi/, 'the page\'s VS Code API is shared, as a page may acquire it only once');
   assert.match(PAGE, /send\(\{ type: 'historyReady' \}\);\n\}\(\)\);\s*$/, 'the host hears when the list\'s script has loaded');
 });
@@ -153,4 +154,48 @@ test('the history button\'s box has the words of the Claude Code panel\'s sessio
   assert.equal(L.emptyWords(some, [], false), 'No sessions found', 'what is typed matches none');
   assert.equal(L.emptyWords(some, some.rows, false), '');
   assert.equal(L.emptyWords(null, [], true), 'Loading conversations…', 'Codex\'s Recent chats keeps its own');
+});
+
+test('the archived conversations come after the others under Archived sessions, folded until it is clicked; a search shows those that match', () => {
+  const arch = { rows: [{ key: 'a', s: 'codex', title: 'Fresh work' }], archived: [{ key: 'z', s: 'codex', title: 'Panel pixel', archived: true }, { key: 'y', s: 'claude-code', title: 'Old notes', archived: true }],
+    archivedTotal: 2, sources: [{ id: 'codex', label: 'Codex' }, { id: 'claude-code', label: 'Claude Code' }] };
+  const part = (q, folded = true) => L.archivedPart(arch, q, false, folded);
+  assert.deepEqual(L.shown(arch, '').map((r) => r.key), ['a'], 'the rows not archived come first, without the archived ones');
+  assert.deepEqual([part('').rows, part('').head], [[], { count: 2, folded: true, toggles: true }], 'folded, the heading counts them');
+  assert.deepEqual([part('', false).rows.map((r) => r.key), part('', false).head], [['z', 'y'], { count: 2, folded: false, toggles: true }], 'unfolded, they show');
+  assert.deepEqual([part('panel').rows.map((r) => r.key), part('panel').head], [['z'], { count: 1, folded: false, toggles: false }],
+    'a search shows the archived rows it matches, however the heading was, and the heading does not fold then');
+  assert.deepEqual(part('claude').rows.map((r) => r.key), ['y'], 'matched by the agent\'s name too');
+  assert.deepEqual([part('nothing like it').rows, part('nothing like it').head], [[], null], 'none that match, no heading');
+  assert.deepEqual(L.archivedPart({ rows: [], sources: [] }, '').head, null, 'none archived, no heading');
+  assert.deepEqual(L.archivedPart({ ...arch, archivedTotal: 40 }, '').head.count, 40, 'the count is of all the archived ones, more than are sent');
+  assert.equal(L.emptyWords(arch, [], false, part('panel')), '', 'a search that only archived rows match does not say No sessions found');
+  assert.equal(L.emptyWords({ ...arch, rows: [] }, [], false, part('')), '', 'only archived ones: the heading shows, not No sessions yet');
+  assert.equal(L.emptyWords(arch, [], false, part('nothing like it')), 'No sessions found');
+  assert.equal(L.emptyWords({ rows: [], archived: [], sources: [] }, [], false, { rows: [], head: null }), 'No sessions yet');
+  assert.match(PAGE, /const archHead = el\('button', 'hl-arch'\);/);
+  assert.match(PAGE, /el\('span', 'hl-arch-name', 'Archived sessions'\)/, 'in the words of Claude Code\'s session history');
+  assert.match(PAGE, /let archFolded = true;/, 'folded at first');
+  assert.match(PAGE, /archHead\.addEventListener\('click', \(e\) => \{\n    e\.stopPropagation\(\);\n    if \(archHead\.disabled\) return;\n    archFolded = !archFolded;/, 'a click folds or unfolds them');
+  assert.match(PAGE, /const rowsShown = \(\) => \[\.\.\.listEl\.children\]\.filter\(\(x\) => x !== archHead\);/, 'Up and Down move along the rows, not the heading');
+  assert.match(CSS, /\.hl-root \.hl-arch\.hl-folded svg\.hl-arch-chev \{ transform: none; \}/, 'its chevron points right while they are folded');
+});
+
+test('Codex\'s Recent chats has no heading: a search matches the archived Codex conversations too, after the others, each saying Archived', () => {
+  const arch = { self: 'c1', rows: [{ id: 'c1', key: 'a', s: 'codex', title: 'Fresh panel' }], archived: [{ id: 'c9', key: 'z', s: 'codex', title: 'Panel pixel', archived: true },
+    { id: 'x', key: 'y', s: 'claude-code', title: 'Panel notes', archived: true }], sources: [{ id: 'codex', label: 'Codex' }] };
+  assert.deepEqual(L.archivedPart(arch, '', true), { rows: [], head: null }, 'nothing typed, none');
+  assert.deepEqual(L.archivedPart(arch, 'panel', true).rows.map((r) => r.key), ['z'], 'typed, the archived Codex ones that match, by title');
+  assert.deepEqual(L.archivedPart(arch, 'codex', true).rows, [], 'the agent\'s name is not matched there');
+  assert.deepEqual(L.archivedPart({ ...arch, rows: [], self: 'c9' }, 'panel', true).rows.map((r) => r.key), ['z'], 'the page\'s own conversation archived still says which agent is its own');
+  assert.deepEqual(L.labelOf(arch.archived[0], true), { text: 'Archived', kind: 'archived' });
+  assert.deepEqual(L.labelOf(arch.archived[0], false), { text: '', kind: '' }, 'the history button\'s box has the heading instead');
+  assert.deepEqual(L.labelOf({ archived: true, needs: true, wait: 'Needs input' }, true), { text: 'Needs input', kind: 'wait' }, 'what it waits for comes first');
+  assert.equal(L.emptyWords({ ...arch, rows: [] }, [], true, L.archivedPart({ ...arch, rows: [] }, '', true)), 'No chats yet');
+  assert.equal(L.emptyWords({ ...arch, rows: [] }, [], true, L.archivedPart({ ...arch, rows: [] }, 'panel', true)), '');
+  assert.match(CSS, /\.hl-tag\.hl-archived \{/);
+});
+
+test('an archived row\'s hover button unarchives it', () => {
+  assert.match(PAGE, /if \(act && act\.dataset\.act === 'unarchive'\) \{\n      e\.stopPropagation\(\);\n      send\(\{ type: 'historyUnarchive', key: r\._row\.key \}\);/);
 });

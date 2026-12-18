@@ -5,8 +5,8 @@
 'use strict';
 /*
  * sessionHistory, how the history list of Agent Tower's own chat pages reads this window's session list: its rows as
- * one list, most recently active first, without what the list hides and without archived ones, with what a waiting one
- * waits for; and opening or archiving a row as the row menu does.
+ * one list, most recently active first, without what the list hides and with the archived ones apart, with what a
+ * waiting one waits for; and opening, archiving or unarchiving a row as the row menu does.
  */
 const { boot } = require('../boot');
 
@@ -41,6 +41,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'the history lists the conversations of the session list, most recently active first, without the background one the list hides');
     eq([h.total, h.running, h.waiting, h.restricted, h.sources], [4, 1, 2, false, [{ id: 'codex', label: 'Codex' }]],
       'it counts the conversations it holds, those running and those waiting for the user');
+    eq([h.archived, h.archivedTotal], [[], 0], 'none archived yet');
     const by = Object.fromEntries(h.rows.map((r) => [r.id, r]));
     eq([by.ask.wait, by.qst.wait, by.run.wait, by.old.wait, by.ask.dot, by.run.dot, by.run.runs, by.ask.needs],
       ['Needs approval', 'Needs input', '', '', 'red', 'green', true, true],
@@ -61,7 +62,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await b.api.sessionHistory.archive(by.old.key);
     await wait(400);
     const after = b.api.sessionHistory.snapshot();
-    eq([after.rows.map((r) => r.id), after.total], [['ask', 'run', 'qst'], 3], 'an archived conversation leaves the history');
+    eq([after.rows.map((r) => r.id), after.total], [['ask', 'run', 'qst'], 3], 'an archived conversation leaves the rows');
+    const gone = after.archived[0] || {};
+    eq([after.archived.map((r) => r.id), after.archivedTotal, gone.archived, gone.key, gone.title, gone.s, gone.chatOpen, gone.depth],
+      [['old'], 1, true, by.old.key, 'Old idea', 'codex', true, 0], 'and is among the archived ones, marked so, a row as the others are');
+    eq([await b.api.sessionHistory.unarchive(by.old.key), await b.api.sessionHistory.unarchive('')], ['done', 'gone'], 'unarchive() does what the row menu\'s Unarchive does');
+    await wait(400);
+    const back = b.api.sessionHistory.snapshot();
+    eq([back.rows.map((r) => r.id), back.archived.length], [['ask', 'run', 'qst', 'old'], 0], 'unarchived, it is among the others again');
     sub.dispose();
     b.close();
   }
@@ -81,8 +89,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   {
     const b = boot(root, tmp, { views: false });
-    eq([b.api.sessionHistory.snapshot(), await b.api.sessionHistory.open('["codex","old"]', 'tab'), await b.api.sessionHistory.archive('["codex","old"]')],
-      [null, 'gone', 'gone'], 'without the views there is no history');
+    eq([b.api.sessionHistory.snapshot(), await b.api.sessionHistory.open('["codex","old"]', 'tab'), await b.api.sessionHistory.archive('["codex","old"]'),
+      await b.api.sessionHistory.unarchive('["codex","old"]')], [null, 'gone', 'gone', 'gone'], 'without the views there is no history');
     eq([Object.isFrozen(b.api.sessionHistory), b.api.features.includes('sessionHistory')], [true, false],
       'it is for the chat pages, not a feature of the protocol');
     b.close();

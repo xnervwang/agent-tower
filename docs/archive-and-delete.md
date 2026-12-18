@@ -1,6 +1,6 @@
 # Archive and delete conversations
 
-You can archive a conversation in Agent Tower to move it to the **Archived sessions** section of the **Conversations** sidebar, where you can still open it; this doesn't archive it in the agent's own app. After a set number of days without a message, a conversation moves to **Archived sessions** automatically. Archived conversations are deleted later. You can also delete a conversation yourself, whether it's archived or not.
+You can archive a conversation in Agent Tower to move it to the **Archived sessions** section of the **Conversations** sidebar, where you can still open it; this doesn't archive it in the agent's own app. The [history list](chat.md#moving-between-messages-and-conversations) of the chat pages also shows archived conversations under **Archived sessions**, and its search finds them. After a set number of days without a message, a conversation moves to **Archived sessions** automatically. Archived conversations are deleted later. You can also delete a conversation yourself, whether it's archived or not.
 
 ## Archive or restore a conversation
 

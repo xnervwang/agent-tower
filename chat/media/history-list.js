@@ -16,10 +16,16 @@
  * a label on those that wait for the user or run. Up and Down move along the rows, Enter opens the one marked, Esc and
  * a click outside the box close it. Hovering a row shows its Archive button in place of its time.
  *
+ * The archived conversations come after the others, under Archived sessions and its count, as in Claude Code's session
+ * history: folded until the heading is clicked, and while something is typed the ones that match show, the heading
+ * then not folding. An archived row's hover button is Unarchive.
+ *
  * A Codex page's header opens it as Codex's Recent chats: across the page under the header, "Search recent chats" in
  * its field with Clear search once something is typed, the typing matched against the titles alone, and only Codex's
  * conversations, each row its title and its time, with Needs approval or Needs input on one that waits for the user.
  * Its Archive button asks once more, as Confirm, before it archives; No chats yet or No chats found when it lists none.
+ * Codex archives nothing on its own, and so the conversations Agent Tower's list archived, which Codex's own Recent
+ * chats would still have, are matched by a search too, after the others, each with Archived on it.
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ChatHistoryLogic in the page; the box
  * is window.ChatHistory. The script needs src/page/session-row.js loaded before it.
@@ -42,15 +48,31 @@
     return words.every((w) => text.includes(w));
   }
 
-  /* The rows of `list` (the host's historyRows) that `query` keeps, in their order. With `own`, only those of the page's
-     own agent (the source of list.self's row), as a Codex page's Recent chats lists Codex's chats, matched by their
-     titles alone, every row there being Codex's. */
-  function shown(list, query, own = false) {
+  /* The rows of `list` (the host's historyRows) that `query` keeps, in their order: those not archived, or with
+     `archived` the archived ones. With `own`, only those of the page's own agent (the source of list.self's row,
+     archived or not), as a Codex page's Recent chats lists Codex's chats, matched by their titles alone, every row there
+     being Codex's. */
+  function shown(list, query, own = false, archived = false) {
     const labels = {};
     for (const s of (list && list.sources) || []) labels[s.id] = s.label;
-    const rows = ((list && list.rows) || []).filter((r) => r && matches(r, query, labels, own));
-    const self = own && list && list.self ? ((list && list.rows) || []).find((r) => r && r.id === list.self) : null;
+    const rows = ((list && (archived ? list.archived : list.rows)) || []).filter((r) => r && matches(r, query, labels, own));
+    const self = own && list && list.self ? [...(list.rows || []), ...(list.archived || [])].find((r) => r && r.id === list.self) : null;
     return self ? rows.filter((r) => r.s === self.s) : rows;
+  }
+
+  /* The archived rows the box shows after the others for `query`, and the heading over them: { rows, head }, `head`
+     { count, folded, toggles } or null. The history button's box has the heading whenever there are archived rows to
+     show, folded as `folded` says while nothing is typed; once something is, the rows that match show and the heading,
+     counting them, does not fold. Codex's Recent chats (`recent`) has no heading, and its archived rows show only for a
+     search. */
+  function archivedPart(list, query, recent = false, folded = true) {
+    const typed = wordsOf(query).length > 0;
+    if (recent) return { rows: typed ? shown(list, query, true, true) : [], head: null };
+    const rows = shown(list, query, false, true);
+    if (!rows.length) return { rows: [], head: null };
+    const fold = !typed && folded;
+    const count = typed ? rows.length : Math.max(rows.length, Number(list && list.archivedTotal) || 0);
+    return { rows: fold ? [] : rows, head: { count, folded: fold, toggles: !typed } };
   }
 
   /* The line under the search field: how many conversations run, and how many wait for the user when any do. */
@@ -62,21 +84,24 @@
   }
 
   /* The label on a row: what it waits for when it waits for the user, Running while a turn or background work runs.
-     Codex's Recent chats (`recent`) labels only what waits. */
+     Codex's Recent chats (`recent`) labels only what waits, and an archived row, which it has under no heading. */
   function labelOf(row, recent = false) {
     if (!row) return { text: '', kind: '' };
     if (row.needs && row.wait) return { text: row.wait, kind: 'wait' };
     if (row.runs && !recent) return { text: 'Running', kind: 'run' };
+    if (row.archived && recent) return { text: 'Archived', kind: 'archived' };
     return { text: '', kind: '' };
   }
 
   /* The words of the empty list: while the rows have not come, when there are none, when none match, as the Claude Code
-     panel's session history says them. Codex's Recent chats (`recent`) says it in Codex's words. */
-  function emptyWords(list, rows, recent = false) {
+     panel's session history says them. Codex's Recent chats (`recent`) says it in Codex's words. `archived` is the
+     archived part archivedPart() gives, whose heading or rows leave the list not empty. */
+  function emptyWords(list, rows, recent = false, archived = null) {
     if (!list) return recent ? 'Loading conversations…' : 'Loading sessions…';
-    const any = recent ? shown(list, '', true).length > 0 : ((list.rows || []).length > 0);
-    if (!any) return recent ? 'No chats yet' : 'No sessions yet';
-    if (!rows.length) return recent ? 'No chats found' : 'No sessions found';
+    const more = !!archived && (archived.rows.length > 0 || !!archived.head);
+    const any = recent ? shown(list, '', true).length > 0 : ((list.rows || []).length > 0 || (list.archived || []).length > 0);
+    if (!any && !more) return recent ? 'No chats yet' : 'No sessions yet';
+    if (!rows.length && !more) return recent ? 'No chats found' : 'No sessions found';
     return '';
   }
 
@@ -88,7 +113,7 @@
     return Math.max(0, Math.min(n - 1, at + delta));
   }
 
-  return { matches, shown, countWords, labelOf, emptyWords, step, wordsOf };
+  return { matches, shown, archivedPart, countWords, labelOf, emptyWords, step, wordsOf };
 }));
 
 (function () {
@@ -146,6 +171,20 @@
   const listEl = el('div', 'hl-list');
   listEl.setAttribute('role', 'listbox');
   listEl.setAttribute('aria-label', 'Conversations');
+  /* Archived sessions, the heading over the archived rows, with their count; a click folds or unfolds them while
+     nothing is typed (archivedPart). A chevron points right while they are folded and down while they show. */
+  const archHead = el('button', 'hl-arch');
+  archHead.type = 'button';
+  {
+    const s = document.createElementNS(SVG, 'svg');
+    s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('width', '12'); s.setAttribute('height', '12'); s.setAttribute('class', 'sl-icon hl-arch-chev'); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(SVG, 'path'); p.setAttribute('d', 'M6 4l4 4-4 4'); s.appendChild(p);
+    archHead.append(s, el('span', 'hl-arch-name', 'Archived sessions'));
+  }
+  const archCount = el('span', 'hl-arch-count', '');
+  archHead.appendChild(archCount);
+  /* Folded until the heading is clicked, each time the page is loaded, as Claude Code's session history starts it. */
+  let archFolded = true;
   const empty = el('div', 'hl-empty', '');
   box.append(search, head, listEl, empty);
   (document.body || document.documentElement).appendChild(box);
@@ -175,12 +214,12 @@
       setText(r._tag, tag.text);
       r._tag.hidden = !tag.text;
     },
-    acts: ['archive'],
+    acts: ['archive', 'unarchive'],
     draggable: false,
   });
   const cache = new Map();
 
-  const rowsShown = () => [...listEl.children];
+  const rowsShown = () => [...listEl.children].filter((x) => x !== archHead);
   function mark(i, scroll = true) {
     const rows = rowsShown();
     at = i;
@@ -190,26 +229,36 @@
 
   function draw() {
     const rows = list ? L.shown(list, input.value, recent) : [];
+    const arch = list ? L.archivedPart(list, input.value, recent, archFolded) : { rows: [], head: null };
     const seen = new Set();
     let i = 0;
-    for (const row of rows) {
+    const put = (node) => { const there = listEl.children[i]; if (there !== node) listEl.insertBefore(node, there || null); i++; };
+    const paint = (row) => {
       seen.add(row.key);
       let r = cache.get(row.key);
       if (!r) { r = painter.makeRow(); cache.set(row.key, r); }
       /* Codex's Recent chats says "just now" of a conversation active this minute. */
       painter.fillRow(r, recent && row.time === 'now' ? { ...row, time: 'just now' } : row, 'history');
-      const there = listEl.children[i];
-      if (there !== r) listEl.insertBefore(r, there || null);
-      i++;
-    }
+      put(r);
+    };
+    for (const row of rows) paint(row);
+    if (arch.head) {
+      setText(archCount, String(arch.head.count));
+      archHead.classList.toggle('hl-folded', arch.head.folded);
+      archHead.setAttribute('aria-expanded', arch.head.folded ? 'false' : 'true');
+      archHead.disabled = !arch.head.toggles;
+      put(archHead);
+    } else archHead.remove();
+    for (const row of arch.rows) paint(row);
     for (const [k, r] of cache) if (!seen.has(k)) { r.remove(); cache.delete(k); }
+    const rowsNow = rows.concat(arch.rows);
     setText(headCount, list ? L.countWords(list) : '');
-    const none = L.emptyWords(list, rows, recent);
+    const none = L.emptyWords(list, rows, recent, arch);
     clear.hidden = !recent || !input.value;
     setText(empty, none);
     empty.hidden = !none;
-    if (at >= rows.length) at = rows.length - 1;
-    mark(input.value.trim() && at < 0 && rows.length ? 0 : at, false);
+    if (at >= rowsNow.length) at = rowsNow.length - 1;
+    mark(input.value.trim() && at < 0 && rowsNow.length ? 0 : at, false);
   }
 
   /* `where` 'top' puts the box at the page's top right, as under the sidebar's title bar, or `top` and edgeAt (open()'s
@@ -284,10 +333,23 @@
   document.addEventListener('keydown', (e) => {
     if (opened && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopImmediatePropagation(); close(); }
   }, true);
+  archHead.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (archHead.disabled) return;
+    archFolded = !archFolded;
+    at = -1;
+    draw();
+    input.focus();
+  });
   listEl.addEventListener('click', (e) => {
     const r = e.target.closest('.sl-row');
     if (!r) return;
     const act = e.target.closest('.sl-act');
+    if (act && act.dataset.act === 'unarchive') {
+      e.stopPropagation();
+      send({ type: 'historyUnarchive', key: r._row.key });
+      return;
+    }
     if (act && act.dataset.act === 'archive') {
       e.stopPropagation();
       /* Codex's Recent chats asks once more: the button says Confirm, and a second click archives. */
