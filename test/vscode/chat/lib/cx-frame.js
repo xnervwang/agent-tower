@@ -9,11 +9,13 @@
  *                     conversation's tab, "Do anything" in a new one in the side bar, "Ask for follow-up changes" once
  *                     the conversation has a message, while a turn works too
  *   an approval       one that comes in with the keyboard on the log takes the focus on its first answer, Allow
- *                     once, so that Enter allows it; one that comes in while the user types in the message box leaves
- *                     the keyboard and the words there, and Enter sends the words without answering it; with the
- *                     keyboard in another field (the Find in session bar) it stays there too. On the stand-in
- *                     app-server's "four" (test/fake-codex/approvals.js), whose reply says how each of its four
- *                     commands was answered
+ *                     once, so that Enter allows it; so does the next, coming once the page has put the focus back in
+ *                     the empty message box after that answer, and Enter allows it too; one that comes in while the user
+ *                     types in the message box leaves the keyboard and the words there, and Enter sends the words
+ *                     without answering it; with the keyboard in another field (the Find in session bar) it stays there
+ *                     too. On the stand-in app-server's "four" (test/fake-codex/approvals.js), whose reply says how each
+ *                     of its four commands was answered, and which asks for each after the first only once the step
+ *                     lets it (CC.letAsk), so that each comes after what the step checks before it
  *   the scrollbar     scrolled to the end of a long conversation, the log's scrollbar thumb ends over the bottom bar,
  *                     with nothing of it beside the message box, read from the window's pixels
  *   the side bar      the header's title, cut to fit, ends in an ellipsis; the side bar is left shown or closed as the
@@ -119,19 +121,28 @@ async function run(t) {
     await CTR.pointerAway(chat);
     await shot('cx-frame-allow-focus', { features: ['codex-approval-focus', 'codex-box-placeholder'], part: EDITOR,
       expect: `A Codex conversation with the message "four". Above the message box the request "Allow this command?" for "$ echo 1" with its numbered answers; its first answer, Allow once, has the keyboard's focus ring. The empty message box says "${FOLLOW_UP}", and the send button is a stop button while the turn works.` });
-    /* Enter on it allows, and the next request comes. Where the keyboard is then depends on how soon it comes, the box
-       taking the focus back 100 ms after no request waits, so it is not read here. */
+    /* Enter on it allows it. With no request left waiting the page puts the focus back in the message box 100 ms on, and
+       the next request, let come only once that is seen, takes it from the empty box on its Allow once, as each of
+       Codex's takes it: Enter allows one request after another. */
     await page.keyboard.press('Enter');
+    const settled = (r) => (!r.open.length && r.focus.box && r.value === '' ? r : null);
+    const back = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
+    if (!check(!!settled(back), 'Enter on Allow once answers the request, and with none left waiting the page puts the focus back in the empty message box', back)) return;
+    CC.letAsk(2);
     const two = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 2' ? r : null)), 15000) || await chat.evaluate(readPage);
-    if (!check(two.open.join() === 'echo 2', 'Enter on Allow once answers the request, and the next one, to run echo 2, comes', two)) return;
-    /* With the user typing in the message box, the next request leaves the keyboard and the words there, and Enter sends
-       the words rather than answering the request. From here the request before each one is pressed from the page's
-       script, which leaves the keyboard where it is. */
-    await chat.focus('#input');
+    if (!check(two.open.join() === 'echo 2', 'the next request, to run echo 2, comes after that', two)) return;
+    const onTwo = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 2' && r.focus.answer ? r : null)), 5000) || await chat.evaluate(readPage);
+    check(onTwo.focus.card === 'echo 2' && onTwo.focus.text === 'Allow once' && !onTwo.focus.box && onTwo.value === '',
+      'from the empty message box the page put the focus back in, nothing typed since, the next request takes the focus on its Allow once', onTwo);
+    await page.keyboard.press('Enter');
+    /* With the user typing in the box the page put the focus back in, the next request leaves the keyboard and the words
+       there, and Enter sends the words rather than answering the request. */
+    const again = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
+    if (!check(!!settled(again), 'Enter allows that one too, and the page puts the focus back in the empty message box again', again)) return;
     await page.keyboard.type(TYPED);
     const typing = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && r.value === TYPED ? r : null)), 5000) || await chat.evaluate(readPage);
-    check(typing.focus.box && typing.value === TYPED && typing.open.join() === 'echo 2', 'the user types in the message box while the request to run echo 2 waits', typing);
-    await chat.evaluate(pressFirst, 'echo 2');
+    check(typing.focus.box && typing.value === TYPED && !typing.open.length, 'the user types in the message box before the next request comes', typing);
+    CC.letAsk(3);
     const three = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 3' ? r : null)), 15000) || await chat.evaluate(readPage);
     await chat.evaluate(frames, ASK_FRAMES);
     const typed = await chat.evaluate(readPage);
@@ -141,11 +152,13 @@ async function run(t) {
     const sent = await until(() => chat.evaluate(readPage).then((r) => (r.value === '' ? r : null)), 5000) || await chat.evaluate(readPage);
     check(sent.value === '' && sent.open.join() === 'echo 3' && sent.focus.box,
       'Enter in the message box sends the words typed and leaves the request to run echo 3 waiting with its answers', sent);
-    /* With the keyboard in the Find in session bar, the next request leaves it there. */
+    /* With the keyboard in the Find in session bar, the next request leaves it there. From here each request is pressed
+       from the page's script, which leaves the keyboard where it is. */
     await page.keyboard.press(FIND_KEY);
     const finding = await until(() => chat.evaluate(readPage).then((r) => (r.focus.find ? r : null)), 5000) || await chat.evaluate(readPage);
     check(finding.focus.find, `${FIND_KEY} opens the page's Find in session bar with the keyboard in its field`, finding);
     await chat.evaluate(pressFirst, 'echo 3');
+    CC.letAsk(4);
     const four = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 4' ? r : null)), 15000) || await chat.evaluate(readPage);
     await chat.evaluate(frames, ASK_FRAMES);
     const kept = await chat.evaluate(readPage);
@@ -154,7 +167,7 @@ async function run(t) {
     await chat.evaluate(pressFirst, 'echo 4');
     const reply = await until(() => chat.evaluate(() => (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] || null), 15000);
     check(reply === 'The commands were accept, accept, accept, accept.',
-      'Codex was told Allow once for each of the four: the first by Enter on the answer that had the focus, the others pressed on their cards', reply);
+      'Codex was told Allow once for each of the four: the first two by Enter on the answer that had the focus, the others pressed on their cards', reply);
     /* The words typed reach Codex as a message of their own, which starts a turn once the four's has ended. */
     const words = await until(() => CC.requests().find((r) => JSON.stringify(r.params || {}).includes(TYPED)) || null, 15000);
     check(!!words && ['turn/start', 'turn/steer', 'thread/queue/add'].includes(words.method), 'the words typed went to Codex as a message, not as an answer',
