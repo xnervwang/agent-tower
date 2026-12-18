@@ -46,8 +46,7 @@ function readForm(sel) {
     title: (card.querySelector('.perm-title') || {}).textContent || '',
     words: words ? { text: words.textContent, color: getComputedStyle(words).color, ...box(words) } : null,
     read: probe('color', 'var(--cc-ink-read)'), quiet: probe('color', 'var(--cc-quiet)'),
-    /* The page's main button: its deeper orange with white words outside high contrast (chat.css --at-main-button-*). */
-    main: { color: probe('color', 'var(--at-main-button-text)'), bg: probe('background-color', 'var(--at-main-button-fill)') },
+    main: { color: probe('color', 'var(--vscode-button-foreground)'), bg: probe('background-color', 'var(--vscode-button-background)') },
     second: { color: probe('color', 'var(--at-quiet-button-text)'), bg: probe('background-color', 'var(--at-fill-control)'), edge: probe('color', 'var(--at-quiet-button-border)'),
       raised: probe('background-color', 'var(--at-raised)') },
     buttons,
