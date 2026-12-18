@@ -36,7 +36,7 @@ function matchesOne(n, sel) {
   if (!Object.prototype.hasOwnProperty.call(n.attrs, m[2])) return false;
   return m[3] === undefined || n.attrs[m[2]] === m[3];
 }
-/* An element of a page: its tag, its parent and attributes, and what the page's code asks of one. */
+/* A stand-in page element: its tag, its parent and attributes, and the methods the page's code calls on it. */
 function node(tag, parent, attrs = {}) {
   const n = {
     tagName: tag.toUpperCase(), parentElement: parent || null, attrs: { ...attrs }, listeners: {}, focused: 0,
@@ -74,7 +74,7 @@ function cardPage() {
   return { body, log, input, card, title, words, allow, inner, deny, row, key, box, folder, link, command };
 }
 
-test('a press on the card leaves the focus where it was anywhere but on its controls, labels, text fields and own stops', () => {
+test('a press on the card leaves the focus where it was, except on its controls, labels, text fields and its own focusable parts', () => {
   const p = cardPage();
   assert.equal(P.pressKeepsFocus(p.words, p.card), true, 'the words of its title');
   assert.equal(P.pressKeepsFocus(p.title, p.card), true, 'its title');
@@ -129,7 +129,7 @@ test('the page gives the focus back after a press on the card\'s words, and keep
   const a = cardPage();
   const w = wire(a);
   const one = w.press(a.words);
-  assert.equal(one.tabindexDuring, false, 'the card is no stop for the press');
+  assert.equal(one.tabindexDuring, false, 'the card is not a tab stop during the press');
   assert.equal(a.input.focused, 1, 'the message box has the focus back');
   assert.equal(a.card.attrs.tabindex, '-1', 'and the card has tabindex -1 again');
   assert.equal(w.timers.length, 1, 'a timer also restores it if no click follows');

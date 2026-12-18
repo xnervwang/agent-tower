@@ -143,7 +143,7 @@ test('289 pixels wide with the cache cold and lines selected, the ring, the watc
   const w = row.widths(steps);
   assert.equal(w.model, 105, 'the model\'s name whole');
   assert.equal(row.look(steps).modeCut, 0, 'Manual whole');
-  assert.ok(w.pill >= row.pillNeed(steps), `the pill whole (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `the pill in full (${w.pill} of ${row.pillNeed(steps)})`);
   /* As the model lays them out, chat.css: the name in its own width and the pill growing into what is left. */
   assert.doesNotMatch(STEP_RULES, /\.model-pill \{[^}]*flex:/, 'the name given no flex of its own once steps are taken');
   assert.doesNotMatch(STEP_RULES, /\.ctx-pill \{[^}]*flex: none/, 'the pill not held whole');
@@ -182,7 +182,7 @@ test('240 pixels wide with nothing selected, the same three lines without the pi
 
 test('on a Claude Code or OpenCode page the mode keeps its words whole: the page\'s own buttons go up one at a time, the leftmost first, before the / button, which goes up only once they all have; a page that does not keep the words whole leaves a mode alone while no more of it is cut than shown', () => {
   const m = { off: false, modeCut: 4, modeShown: 80, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false, whole: true, icons: 3 };
-  assert.equal(F.next(m, []), 'icon1', 'a mode cut by a little takes the first of them up');
+  assert.equal(F.next(m, []), 'icon1', 'a mode cut short by a little moves the first of them up');
   assert.equal(F.next({ ...m, icons: 2 }, ['icon1']), 'icon2', 'then the next');
   assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'icon2', 'icon3']), 'menu', 'with none of them left on the buttons\' line, the / button');
   assert.equal(F.next({ ...m, off: true, modeCut: 0, icons: 1 }, []), 'icon1', 'the send button off its line takes them up too');

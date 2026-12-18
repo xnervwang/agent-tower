@@ -508,7 +508,7 @@ test('a page whose conversation has nothing to show yet has a panel of its own, 
   assert.strictEqual(await editor.handOver('n1', 'h1', { adopt: false }), true);
   assert.deepStrictEqual([shows.length, shows[2].id, shows[2].panel, shows[2].adopts], [3, 'h1', tab, null], 'h1 is shown in the tab on a new page');
   assert.deepStrictEqual([ended, manager.panelOf('n1'), manager.panelOf('h1'), closed], [['n1'], null, tab, 0], 'the new conversation releases the tab, which stays open');
-  assert.strictEqual(tab.title, 'Port the parser', 'the tab takes the title of the one it shows now');
+  assert.strictEqual(tab.title, 'Port the parser', 'the tab takes the title of the conversation it now shows');
   tab.dispose();
   other.dispose();
   assert.deepStrictEqual(ended, ['n1', 'h1', 'h2'], 'closing the tab lets go of the one it shows');

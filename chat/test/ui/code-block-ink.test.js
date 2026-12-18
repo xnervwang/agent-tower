@@ -82,7 +82,7 @@ test("on a Claude Code and an OpenCode page a shell block is coloured as the Cla
       'a program after a pipe is a function, a word it takes is plain, | and && are operators, a string keeps its variable'],
     ['brazil-build release > build.log 2>&1', `brazil-build release ${span('operator', '&gt;')} build.log ${span('number', '2')}${span('operator', '&gt;&amp;')}${span('number', '1')}`,
       'a word with a dash in it is plain, and a redirection an operator between numbers'],
-    ['export X=$(git rev-parse --short HEAD)', `${span('control', 'export')} X=${span('variable', '$(git rev-parse --short HEAD)')}`, "a command's output set in $( ) is a variable"],
+    ['export X=$(git rev-parse --short HEAD)', `${span('control', 'export')} X=${span('variable', '$(git rev-parse --short HEAD)')}`, "a command's output inside $( ) is a variable"],
     ['#!/bin/bash\nif [ -f a.txt ]; then rm -rf build; fi',
       `${span('comment', '#!/bin/bash')}\n${span('control', 'if')} [ ${span('constant', '-f')} a.txt ]; ${span('control', 'then')} ${span('function', 'rm')} ${span('constant', '-rf')} build; ${span('control', 'fi')}`,
       'the line a script opens with is a comment, and the shell\'s keywords are its control words'],
@@ -91,7 +91,7 @@ test("on a Claude Code and an OpenCode page a shell block is coloured as the Cla
   for (const [code, html, what] of cases) assert.equal(CD.blockHtml(hl, code, 'bash'), html, what);
 });
 
-test("a terminal's session, and a shell's block that starts at a prompt, are coloured on the lines after a prompt only", { skip: NO_HL }, () => {
+test("in a terminal session, and in a shell block that starts at a prompt, only the lines after a prompt are coloured", { skip: NO_HL }, () => {
   const session = '$ npm test\nok 1 - "quoted\n$ echo a \\\n  --now';
   const want = `$ ${span('function', 'npm')} test\nok 1 - &quot;quoted\n$ ${span('function', 'echo')} a \\\n  ${span('constant', '--now')}`;
   for (const fence of ['console', 'shell-session', 'terminal', 'bash', 'sh']) {

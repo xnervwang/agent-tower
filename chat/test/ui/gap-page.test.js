@@ -138,7 +138,7 @@ test('a conversation redrawn from scratch scrolls to its end once its latest row
   assert.match(latest, /const until = performance\.now\(\) \+ SLICE_MS;\n\s*while \(staged\.lastChild && performance\.now\(\) < until\) \{/, "within one slice's time");
   assert.match(latest, /showStaged\(until, n > LATEST_ROWS \? staged\.children\[n - LATEST_ROWS\] : undefined\);/, 'LATEST_ROWS at a time, the latest first');
   assert.match(latest, /if \(log\.clientHeight > 0 && log\.scrollHeight >= 2 \* log\.clientHeight\) break;/,
-    'until they are twice as tall as the log, not every row the slice could move; a log of no height takes them by the time alone');
+    'the slice stops once the rows are twice as tall as the log; for a log with no height only the time limit applies');
   assert.match(PAGE, /const LATEST_ROWS = 40;/);
   assert.match(reset, /staged\.replaceChildren\(\);/);
   assert.match(reset, /makeRows\(m\.items \|\| \[\], \(\) => \{\n\s*log\.replaceChildren\(\);/);
@@ -598,7 +598,7 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
     'a jump to your message, and the hold that keeps it there, leave its box no higher than where the pin stands');
   const land = /function landClear\(entry, at\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
-  assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'back by what it is over, and a screen pixel more where that is not enough');
+  assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'scrolls back by the overlap, adding a screen pixel each time that is not enough');
   assert.match(PAGE, /else \{ still = 0; scrollLogTo\(el, false, at\); if \(after\) after\(\); \}/);
   const clear = /function clearOfPin\(row\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(clear, /scrollLogTo\(row, false, 8\);\s*updatePin\(\);\s*if \(pinEl\.hidden\) return 8;/, 'the pin is placed for the row 8px below the top first; with none there the row stays there');

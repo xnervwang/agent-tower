@@ -8,7 +8,7 @@
  * over the page headed by the image's name (media/chat.js pictureName, viewerName), with Open in editor where the image
  * is a data: URL the panel opens (opensAsPicture) and Close preview (Esc); a click outside the box closes it, one in it
  * does not, Tab goes between its buttons and the focus starts on Close. A picture sent with a message has a card that
- * is a button opening that view. Open in editor opens the picture in an editor tab beside the conversation, one tab for
+ * is a button opening that view. Open in editor shows the picture in an editor tab beside the conversation, one tab for
  * the latest (src/host/diagram-tab.js openPicture). A Codex page keeps its own view.
  */
 const test = require('node:test');
@@ -47,14 +47,14 @@ test('Open in editor is offered for a PNG, JPEG, GIF or WebP given as base64, as
   assert.equal(P.opensAsPicture(undefined), false);
 });
 
-test("on a Claude Code or OpenCode page the view is the panel's box, headed by the name, with Open in editor and Close preview", () => {
+test("on a Claude Code or OpenCode page the view is a box like the panel's, with the name as its header and Open in editor and Close preview", () => {
   const build = PAGE.slice(PAGE.indexOf('function buildImageView() {'), PAGE.indexOf('function opensLarger(img) {'));
   assert.match(build, /if \(AGENT === 'Codex'\) box\.append\(stage, tools, prev, next, foot\);/, "a Codex page's view as it was");
   assert.match(build, /open = ivButton\('iv-open', 'screen-full', 'Open in editor', \(\) => openShownPicture\(\)\);/);
   assert.match(build, /close = ivButton\('iv-close', 'close', 'Close preview \(Esc\)', \(\) => closeImage\(\)\);/);
   assert.match(build, /head\.append\(title, open, close\);\n\s*card\.append\(head, stage\);/, 'the name, then the two buttons, the image under them');
   assert.match(build, /card\.addEventListener\('click', \(e\) => e\.stopPropagation\(\)\);/, 'a click in the box does not close it');
-  assert.match(build, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/, 'one outside it does');
+  assert.match(build, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/, 'a click outside the box closes it');
   assert.match(PAGE, /imageView\.name = imageView\.card \? viewerName\(img\) : '';/);
   assert.match(PAGE, /put\(imageView\.title, imageView\.name\);/);
   assert.match(PAGE, /imageView\.open\.hidden = !P\.opensAsPicture\(imageView\.shown\.getAttribute\('src'\) \|\| ''\);/, 'Open in editor only for a picture the panel opens');

@@ -178,7 +178,7 @@ test('on an OpenCode page Copy all under the rows copies each row as a "<label>:
   p.timers[0].fn();
   assert.equal(all.textContent, 'Copy all');
   p.showInfo({ type: 'info', rows: [], error: 'gone' });
-  assert.ok(!JSON.stringify(lines(p.infoBox)).includes('Copy all') && p.infoBox.children.every((c) => c.className !== 'secondary info-all'), 'no rows, no Copy all');
+  assert.ok(!JSON.stringify(lines(p.infoBox)).includes('Copy all') && p.infoBox.children.every((c) => c.className !== 'secondary info-all'), 'with no rows there is no Copy all');
   for (const agent of ['Claude Code', 'Codex']) {
     const q = boxPart(agent);
     q.showInfo({ type: 'info', rows: [{ label: 'Session', value: 's-1' }] });

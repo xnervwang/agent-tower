@@ -105,7 +105,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const later = await messages.countMessage(home, 'codex:a', 'claude-code:b', T + W);
     eq([later.counted, later.n], [true, 30], 'once the first message is ten minutes old the next one is sent, and the last ten minutes again hold thirty');
     const again = await messages.countMessage(home, 'claude-code:b', 'codex:a', T + W + 500);
-    eq([again.counted, again.retryAt], [false, T + 1000 + W], 'the one after it waits for the second message to be ten minutes old');
+    eq([again.counted, again.retryAt], [false, T + 1000 + W], 'the message after it waits until the second message is ten minutes old');
     eq(messages.limitNotices(home), [{ id: 'claude-code:b codex:a', a: 'codex:a', b: 'claude-code:b', at: T + 30000, n: 30, until: T + W, from: 'codex:a',
       titles: { 'codex:a': 'Alpha', 'claude-code:b': 'Beta' } }],
     'the first refusal leaves a record (the pair, the time, the count, when it can send again, the sender and both titles); later refusals within ten minutes leave none');
@@ -145,7 +145,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([messages.moveClock(5000), (() => { const was = process.env.AGENT_TOWER_CHAT_TEST_CONTROL; process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
       try { const moved = messages.moveClock(60000); const ahead = messages.clock() - Date.now(); messages.moveClock(0); return [moved, ahead >= 59000 && ahead <= 60000]; }
       finally { if (was === undefined) delete process.env.AGENT_TOWER_CHAT_TEST_CONTROL; else process.env.AGENT_TOWER_CHAT_TEST_CONTROL = was; } })()],
-    [false, [true, true]], 'the clock the pairs go by moves ahead only for the window tests');
+    [false, [true, true]], 'the clock used for the pairs is moved ahead only in the window tests');
   }
 
   /* ── Requests, through a window ── */

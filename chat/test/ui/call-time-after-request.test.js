@@ -89,7 +89,7 @@ const turn = (engine) => [
 
 for (const engine of ['claude', 'codex', 'opencode']) {
   const codex = engine === 'codex';
-  test(`on ${PAGES[engine]} page, a call that waited a minute on a request spans the wait, ${codex ? 'then its delay after your message' : 'with no figure after the span'}`, () => {
+  test(`on ${PAGES[engine]} page, the time line of a call that waited a minute on a request spans the wait, ${codex ? 'then its delay after your message' : 'with no figure after the span'}`, () => {
     const items = vm.reduceAll(turn(engine), vm.initialState(), T0 + 63000).items;
     const call = items.find((it) => it.kind === 'tool');
     assert.ok(call && call.at === T0 + 200 && call.doneAt === T0 + 61600, 'the call keeps the time it was made and the time its result came back');

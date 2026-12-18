@@ -10,7 +10,7 @@
  * message starts (createSession opts.replaces, as chat/index.js startFromStandby asks for it).
  *
  *   a model the list does not have   kept with a custom provider or an API key, at config.toml's effort, else the
- *                                    default model's default effort, which its turns carry; with a ChatGPT sign-in on
+ *                                    default model's default effort, which its turns use; with a ChatGPT sign-in on
  *                                    the openai provider, the list's default and its effort in its place
  *   the first message                its thread starts once Codex has answered configRequirements/read and
  *                                    permissionProfile/list, the page holding it back meanwhile
@@ -47,7 +47,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     eq(pick({ config: { model: 'gpt-test', model_provider: 'local' } }), ['gpt-test', 'low', false],
       'new-choice: a custom provider keeps config.toml\'s model the list does not have, at the default model\'s default effort');
     eq(pick({ config: { model: BEDROCK, model_provider: 'bedrock', model_reasoning_effort: 'high' } }), [BEDROCK, 'high', false], 'new-choice: and at config.toml\'s effort where it sets one');
-    eq(pick({ config: { model: 'gpt-test', model_provider: 'openai' } }), ['gpt-test', 'low', false], 'new-choice: so does the openai provider with an API key');
+    eq(pick({ config: { model: 'gpt-test', model_provider: 'openai' } }), ['gpt-test', 'low', false], 'new-choice: the openai provider with an API key keeps it too');
     eq(pick({ config: { model: 'gpt-test' }, chatgpt: true }), ['gpt-astra', 'low', true], 'new-choice: a ChatGPT sign-in on the openai provider takes the list\'s default and its default effort');
     eq(pick({ config: { model: 'gpt-test', model_reasoning_effort: 'high' }, chatgpt: true }), ['gpt-astra', 'high', true], 'new-choice: with config.toml\'s effort where the default takes it');
     eq(pick({ config: { model: 'gpt-test', model_reasoning_effort: 'xhigh' }, chatgpt: true }), ['gpt-astra', 'low', true], 'new-choice: else the default\'s own');
@@ -172,7 +172,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
         const conv = await making;
         eq(h.sent('thread/start').length, 1, 'once Codex answers, the thread starts');
         const settled = await until(() => !page.holdsFirstMessage() && events.some((e) => e.type === 'options'));
-        eq(!!settled, true, 'and the page no longer holds a message back, its options sent again to say so');
+        eq(!!settled, true, 'and the page stops holding the message back, with its options sent again to show it');
         conv.dispose();
         page.dispose();
       });
@@ -285,7 +285,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       allowed.conv.dispose();
       const left = await opened('win-no-read-only', { allowedSandboxModes: ['workspace-write'], allowedApprovalPolicies: ['on-request'] });
       eq([left.h.sent('turn/start').length, left.r && left.r.error && left.r.error.windowsSandbox], [0, true],
-        'win-no-read-only: where the requirements leave Read only out, it is kept back rather than sent read only');
+        'win-no-read-only: where the requirements leave Read only out, the message is held back');
       left.conv.dispose();
     });
   } finally {

@@ -73,7 +73,8 @@ test("under a reply the plain line takes the 16px the reply keeps under it after
   assert.equal(css.of(CHAT, '#log')['line-height'], '1.5');
   assert.ok(13 * 1.5 <= l.height);
   assert.equal(css.of(HINT, 'body[data-agent="Claude Code"] #status.working .stop-hint').height, 'calc(var(--vscode-chat-font-size, 13px) * 1.5)');
-  /* A reply marked as the log's end at rest, a remark excepted, and the rows marked again as the line shows or hides. */
+  /* A reply other than a remark is marked as the log's end at rest, and the rows are marked again when the line shows
+     or hides. */
   assert.ok(PAGE.includes("const rests = !!c && ((c.contains('msg') && c.contains('reply') && !c.contains('remark'))"));
   assert.ok(PAGE.includes('if (was !== statusEl.hidden && !resetting) markLines();'));
 });

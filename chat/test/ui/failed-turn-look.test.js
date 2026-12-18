@@ -49,7 +49,7 @@ test('the way on from an error is Switch model for a model the provider does not
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'API Error: 500 Internal server error' }), ['again']);
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'x', errorKind: 'serverBusy' }), ['again']);
   assert.deepEqual(P.errorWays({ text: 'Codex is experiencing high demand. Please try again.', errorKind: 'serverBusy' }), [],
-    'a Codex turn the busy server failed offers no Try again: Codex\'s own Retry under it is the one way on');
+    'a Codex turn that failed because the server was busy offers no Try again: Codex\'s own Retry under it is the only way on');
   assert.deepEqual(P.errorWays({ cause: 'auth', text: 'API Error: 401' }), [], 'signing in is not a way on from here');
   assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error: 400 max_tokens too large' }), []);
   assert.deepEqual(P.errorWays(null), []);
@@ -87,7 +87,7 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(CSS, /\.exit-logs,\n\.exit-help \{[\s\S]*?text-decoration: underline;/);
 });
 
-test("an error's web addresses are links, as Codex's own page links them, without the stop or the bracket after them", () => {
+test("an error's web addresses are links, as on Codex's own page, without the full stop or bracket that follows them", () => {
   const url = 'http://127.0.0.1:9/v1/responses';
   assert.deepEqual(P.webRuns(`error sending request for url (${url})`), [{ text: 'error sending request for url (' }, { text: url, href: url }, { text: ')' }]);
   assert.deepEqual(P.webRuns('See https://example.com/a_(b). Then go.'), [{ text: 'See ' }, { text: 'https://example.com/a_(b)', href: 'https://example.com/a_(b)' }, { text: '. Then go.' }],
