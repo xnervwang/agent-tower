@@ -2993,6 +2993,11 @@
   /* Page features the extension turned on (caps). */
   let caps = { images: false, files: false, selection: false, pdf: false, text: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
   let lastModels = null;
+  /* Whether the model button says Loading models… as it is painted again: while the extension has sent no list of
+     models, but not on a Claude Code page once its conversation names its model, whose name the button already shows
+     (applyHead), so that an options message or a newer reply that comes before the list does not put the loading
+     words back over that name. */
+  const modelWaits = () => !lastModels && !(MN && modelSel.dataset.current);
   let composerSet = { ctrlEnter: false, attachFile: true, attachSelection: true };
   /* What the editor offers ({ selection, file }), and the keys of what the user removed from this message. */
   let editorCtx = { selection: null, file: null };
@@ -11321,7 +11326,7 @@
       modelSel.dataset.current = h.model.id;
       paintModelBtn(false);
       if (!modelMenu.hidden) renderModelMenu();
-    } else if (MN && MN.servedKey(h.served) !== (modelSel.dataset.served || '')) paintModelBtn(!lastModels);
+    } else if (MN && MN.servedKey(h.served) !== (modelSel.dataset.served || '')) paintModelBtn(modelWaits());
 
     paintQueued(h);
 
@@ -13797,7 +13802,7 @@
     closeModels(true);
     /* A Claude Code page's pick, of the row in use too, leaves the newest reply's model out of the pill's name until
        the next reply, as the Claude Code panel's pick does (paintModelBtn). */
-    if (MN && row.dataset.modelId) { modelSel.dataset.servedOff = MN.servedKey(head && head.served); paintModelBtn(!lastModels); }
+    if (MN && row.dataset.modelId) { modelSel.dataset.servedOff = MN.servedKey(head && head.served); paintModelBtn(modelWaits()); }
     if (row.dataset.action === 'reload') {
       paintModelBtn(true);
       api.postMessage({ type: 'reloadModels' });
@@ -13956,7 +13961,7 @@
     }
     /* The effort is picked in the model list's popup and named on the model pill. */
     optionSels.effort.hidden = true;
-    paintModelBtn(!lastModels);
+    paintModelBtn(modelWaits());
     paintRing();
     /* An open list follows the options too: a Codex page's Default is checked by the effort in use. */
     if (!modelMenu.hidden) renderModelMenu();
