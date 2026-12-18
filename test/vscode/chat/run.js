@@ -5545,7 +5545,7 @@ async function main() {
        566; at the right end of the model's line at 346 and 393; and on a line of its own under the buttons at 262.
        Then the goal is cleared, once its button's fill under the pointer has been read, so that a later step starts
        without a goal (lib/cx-goalpill.js). */
-    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('cx-goalpill')) await require('./lib/cx-goalpill').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* A Codex sub-agent that asks to run a command once its parent's turn is over: answered, the background agents panel
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
