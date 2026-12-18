@@ -264,8 +264,9 @@
    * menu opens over it as the subagent filter's opens over its pill, and closes on Esc, a click elsewhere or a resize
    * (below, with the fitting's resize).
    */
+  /* The names are short enough for the menu in a box 200px wide, its check after them. */
   const MORE_WORDS = 'More actions';
-  const NAMES = Object.freeze({ historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when a turn finishes' });
+  const NAMES = Object.freeze({ historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' });
   const more = document.createElement('button');
   more.id = 'toolsMore';
   more.className = 'tool-btn';

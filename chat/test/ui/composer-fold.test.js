@@ -146,6 +146,11 @@ test('the … button shows while its menu lists any button, the buttons in it ar
   assert.match(SCRIPT, /more\.id = 'toolsMore';[\s\S]*more\.setAttribute\('aria-haspopup', 'menu'\);/);
   assert.match(SCRIPT, /menu\.setAttribute\('role', 'menu'\);/);
   assert.match(SCRIPT, /e\.hasAttribute\('data-folded'\) \|\| \(\(e\.id === 'historyBtn' \|\| e\.classList\.contains\('cl-review'\)\) && givenWay\(e\)\)/, 'it lists the folded buttons and those given way');
+  /* Each name, with the check after it, fits the menu's least width of 160px at the chat's 13px: none as long as the
+     button's own hover. */
+  const names = /const NAMES = Object\.freeze\(\{([^}]*)\}\);/.exec(SCRIPT);
+  assert.ok(names, 'the menu names the buttons');
+  for (const [, name] of names[1].matchAll(/'([^']+)'(?=[,\s]|$)/g)) if (!/Btn$|^sound$/.test(name)) assert.ok(name.length <= 26, `"${name}" is short`);
   assert.match(SCRIPT, /const choose = \(r\) => \{ const b = r && r\._button; closeMenu\(true\); if \(b\) b\.click\(\); \};/, 'a row clicks its button');
   assert.match(SCRIPT, /document\.addEventListener\('keydown', \(e\) => \{ if \(!menu\.hidden && e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopPropagation\(\); closeMenu\(true\); \} \}, true\);/,
     'Esc closes it before the page\'s Esc stops the turn');
