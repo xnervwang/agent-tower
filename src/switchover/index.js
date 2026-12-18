@@ -13,7 +13,10 @@
  * remote.SSH.defaultExtensions still lists one, one notice says what came over and asks: Uninstall Them uninstalls them
  * (old-extensions.js uninstall()) and puts Agent Tower in their place in remote.SSH.defaultExtensions; Keep Them for Now
  * leaves both, and the warning old-extensions.js gives for them is not given again on this profile either. The pick is
- * kept in the record, so no window asks again; closing the notice without a pick leaves it to the next window.
+ * kept in the record, so no window asks again; closing the notice without a pick leaves it to the next window. The old
+ * extensions are known by their ids alone (old-extensions.js), and Keep Them for Now covers each at the version it was
+ * picked for: a later release, such as the last one that only undoes what the earlier ones changed, is warned about
+ * once more by old-extensions.js.
  *
  * remote.SSH.defaultExtensions is an application setting of Remote - SSH, which runs where the window is shown. Written
  * with ConfigurationTarget.Global it goes into the user settings there, also from a remote window, whose extension host
@@ -162,8 +165,10 @@ const PANELS = Object.freeze([['Claude Code', ['xnervwang.claude-code-plus', 'xn
 const OWN_TABS = 'xnervwang.opencode-agent-plus';
 
 /* Where the old list opens conversations with `list` installed, as "the Claude Code and Codex panels and in OpenCode
-   Agent Plus's chat tabs"; '' when none of them gives it any. */
+   Agent Plus's chat tabs"; '' when none of them gives it any. A last release, which keeps only its settings
+   (old-extensions.js working()), opens nothing. */
 function opensIn(list) {
+  list = oldExtensions.working(list);
   const ids = list.map((x) => lower(x.id));
   const panels = PANELS.filter(([, of]) => of.some((id) => ids.includes(id))).map(([name]) => name);
   const places = panels.length ? [`the ${nameList(panels)} panel${panels.length > 1 ? 's' : ''}`] : [];
@@ -244,7 +249,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (st.answer) {
       const ids = Array.isArray(st.answer.ids) ? st.answer.ids : [];
       const list = oldExtensions.found(vscode.extensions.all);
-      if (st.answer.pick === 'keep' && list.length && list.every((x) => ids.includes(lower(x.id)))) quiet();
+      if (st.answer.pick === 'keep' && list.length && list.every((x) => ids.includes(oldExtensions.keyOf(x)))) quiet();
       return 'answered';
     }
     if (st.asking && st.asking.pid !== process.pid && st.asking.host === os.hostname() && alive(st.asking.pid)) { quiet(); return 'elsewhere'; }
@@ -260,7 +265,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     let pick;
     try { pick = await (w.warn ? noticeTime.warning : noticeTime.info)(vscode, w.message, w.go, w.keep); } finally {
       const answered = pick === w.go || pick === w.keep;
-      const ids = [...new Set([...list.map((x) => lower(x.id)), ...ssh.old.map(lower)])];
+      const ids = [...new Set([...list.map(oldExtensions.keyOf), ...ssh.old.map(lower)])];
       record.update((d) => {
         d.asking = null;
         if (answered) d.answer = { pick: pick === w.go ? 'uninstall' : 'keep', at: new Date().toISOString(), ids };
@@ -270,7 +275,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (pick === w.keep) {
       if (memento && list.length) {
         const kept = memento.get(oldExtensions.KEPT_KEY, []) || [];
-        await memento.update(oldExtensions.KEPT_KEY, [...new Set(kept.concat(list.map((x) => lower(x.id))))]);
+        await memento.update(oldExtensions.KEPT_KEY, [...new Set(kept.concat(list.map(oldExtensions.keyOf)))]);
       }
       return 'kept';
     }

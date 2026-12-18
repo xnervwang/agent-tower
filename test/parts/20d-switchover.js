@@ -119,8 +119,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq((await R.gatherHere(arg(k, []), { home: k.home, env: {} })).outcome, 'waiting', 'an old extension installed but not running in this window still counts');
     put(k.home, { '.vscode-server/extensions/xnervwang.codex-plus-2.0.0/package.json': { name: 'codex-plus', extensionDependencies: ['XnervWang.Agent-Tower'] } });
     fs.writeFileSync(path.join(k.exts, '.obsolete'), JSON.stringify({ 'xnervwang.claude-code-plus-1.34.0': true }));
+    eq([R.oldCopies(k.exts, k.home).map((d) => path.basename(d)), (await R.gatherHere(arg(k, []), { home: k.home, env: {} })).outcome],
+      [['xnervwang.codex-plus-2.0.0'], 'waiting'],
+      'one VS Code has marked for deletion does not; a release that depends on Agent Tower does, as they are known by their ids alone');
+    fs.writeFileSync(path.join(k.exts, '.obsolete'), JSON.stringify({ 'xnervwang.claude-code-plus-1.34.0': true, 'xnervwang.codex-plus-2.0.0': true }));
     eq([R.oldCopies(k.exts, k.home), (await R.gatherHere(arg(k, []), { home: k.home, env: {} })).final], [[], true],
-      'one VS Code has marked for deletion does not, nor a release of one that depends on Agent Tower');
+      'once that one is marked for deletion too, the last gather runs');
   }
 
   /* ── OpenCode Agent Plus's download of OpenCode ── */
@@ -311,7 +315,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
 
   /* ── the notice ── */
-  const ext = (id, name, deps) => ({ id, packageJSON: { displayName: name, version: '1.0.0', ...(deps ? { extensionDependencies: deps } : {}) } });
+  /* A full release, which contributes more than its settings. */
+  const ext = (id, name, deps) => ({ id, packageJSON: { displayName: name, version: '1.0.0', contributes: { commands: [{ command: `${id}.open`, title: 'Open' }] },
+    ...(deps ? { extensionDependencies: deps } : {}) } });
   const SELF = () => ({ id: 'xnervwang.agent-tower', packageJSON: { name: 'agent-tower', version: '1.0.0' } });
   const CORE = 'xnervwang.agent-plus', CCP = 'xnervwang.claude-code-plus';
   const olds = () => [SELF(), ext(CORE, 'Old Core'), ext(CCP, 'Old Claude', [CORE])];
@@ -382,8 +388,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     control.answer('Agent Tower has copied over', 'Keep Them for Now');
     const { w } = watch({ vscode, memento, home });
     eq(await w.check(), 'told', 'Keep Them for Now: the old warning is not given in this window');
-    eq([uninstalls(control), control.state.configWrites, S.read(home).answer.pick, memento.get(O.KEPT_KEY)], [[], [], 'keep', [CCP, CORE]],
-      'nothing is uninstalled or changed, and the pick is kept, with the ids the old warning keeps quiet about');
+    eq([uninstalls(control), control.state.configWrites, S.read(home).answer.pick, memento.get(O.KEPT_KEY), S.read(home).answer.ids],
+      [[], [], 'keep', [`${CCP}@1.0.0`, `${CORE}@1.0.0`], [`${CCP}@1.0.0`, `${CORE}@1.0.0`]],
+      'nothing is uninstalled or changed, and the pick is kept, with the ids and versions the old warning keeps quiet about');
     const next = fake.create();
     next.control.state.extensions = olds();
     eq([await watch({ vscode: next.vscode, memento, home }).w.check(), asked(next.control).length, warned(next.control).length], ['told', 0, 0],
@@ -450,7 +457,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* Where the old list opens conversations, by which of them are installed. */
   {
-    const opens = (...ids) => X.wording({ list: ids.map(([id, name]) => ({ id, name })), counts: {}, stamp: '', ssh: null, syncs: false }).message;
+    const opens = (...ids) => X.wording({ list: ids.map(([id, name]) => ({ id, name, works: true })), counts: {}, stamp: '', ssh: null, syncs: false }).message;
     const C = ['xnervwang.claude-code-plus', 'Old Claude'], CX = ['xnervwang.codex-plus', 'Old Codex'], OC = ['xnervwang.opencode-agent-plus', 'Old OpenCode'];
     const K = [CORE, 'Old Core'], CE = ['xnervwang.claude-code-extras', 'Older Claude'], CXE = ['xnervwang.codex-extras', 'Older Codex'];
     const beside = 'a second conversation list sits beside Agent Tower\'s and opens conversations in';

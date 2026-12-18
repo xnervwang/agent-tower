@@ -25,10 +25,10 @@ When the copy finishes, a notice like this one appears: `Agent Tower has copied 
 
 ## Choose whether to keep the old extensions
 
-The same notice names any old extensions still installed and enabled where Agent Tower runs. While they are installed, a second conversation list appears beside Agent Tower's in the activity bar. That list opens conversations in the Claude Code and Codex panels.
+The same notice names any old extensions still installed and enabled where Agent Tower runs, whatever release of them is installed. While a full release of Agent Plus is installed, a second conversation list appears beside Agent Tower's in the activity bar. That list opens conversations in the Claude Code and Codex panels. The last releases of the old extensions only undo what earlier releases changed outside their own folders, and the notice says nothing about a second list for them.
 
 - **Uninstall Them** (**Uninstall It** for one extension) removes the extensions. Agent Tower uninstalls Agent Plus last because the others depend on it. A notice confirms the uninstall; select **Reload Window** in it to stop the extensions.
-- Select **Keep Them for Now** (**Keep It for Now** for one extension) to leave the extensions and `remote.SSH.defaultExtensions` as they are. Agent Tower stops warning you about those extensions in this VS Code profile.
+- Select **Keep Them for Now** (**Keep It for Now** for one extension) to leave the extensions and `remote.SSH.defaultExtensions` as they are. Agent Tower stops warning you about those releases of the extensions in this VS Code profile. If one of them is later updated to another release, Agent Tower warns you about it once more.
 
 In a local window, if Settings Sync is on and syncs extensions, the notice warns that uninstalling the extensions here also uninstalls them on your other machines signed in to the same account. You won't see this warning if `settingsSync.ignoredExtensions` lists all of them or if you're in a remote window, where Settings Sync doesn't sync extensions installed on the remote machine.
 
@@ -58,7 +58,7 @@ Agent Tower shows a warning that names the old extensions installed and enabled 
 
 **Uninstall Them** works as it does [after a copy](#choose-whether-to-keep-the-old-extensions). If an uninstall fails, a warning shows the error VS Code reported. **Show in Extensions** opens that extension in the **Extensions** view.
 
-Select **Don't Show Again** to stop the warning for those extensions in this profile. Installing another of the old extensions later brings the warning back. Each window shows it once; if you close it without choosing, the next window shows it again.
+Select **Don't Show Again** to stop the warning for those releases of the extensions in this profile. Installing another of the old extensions, or another release of one, brings the warning back. Each window shows it once; if you close it without choosing, the next window shows it again.
 
 ## Your settings
 

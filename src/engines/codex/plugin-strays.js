@@ -11,7 +11,8 @@
  * being loaded (plugin.js install). Such a copy's registration is taken out, so that this extension's copy is loaded.
  *
  * A copy is kept by an extension when the folder of its marketplace (config.toml [marketplaces.<name>] source) is in
- * that extension's global storage and that extension is installed (`installed(id)`); when it is a folder of its own in
+ * that extension's global storage and that extension is installed (`installed(id)`) and is not one Agent Tower replaces
+ * (src/old-extensions.js IDS), whose last releases keep nothing; when it is a folder of its own in
  * the home folder, <home>/.<name>/marketplace/... (where an extension stages it for every editor on the machine, as this
  * one does in .agent-tower), while an extension named <name> of any publisher is installed; and, in no extension's
  * folder, while the folder is there. Such a home folder stays after its extension is uninstalled, so going by the folder
@@ -58,6 +59,8 @@ const path = require('path');
 const copies = require('../../../chat/src/shared/installed-copies');
 const names = require('./plugin-names');
 const plans = require('./plugin-plans');
+/* The extensions Agent Tower replaces, which keep no copy (kept()). */
+const REPLACED = require('../../old-extensions').IDS;
 
 /* How long the link at another copy's data folder stays after its plans moved. */
 const LINK_MS = 7 * 24 * 3600 * 1000;
@@ -101,14 +104,16 @@ function idsNamed(name, home = os.homedir()) {
   return [...ids];
 }
 
+/* Whether an installed extension keeps the copy `id` (see the top). The extensions Agent Tower replaces keep none,
+   installed or not: their last releases only undo what the earlier ones changed. */
 function kept(config, id, installed) {
   const m = config.marketplaces[marketOf(id)];
   const source = m && typeof m === 'object' && typeof m.source === 'string' ? m.source : '';
   if (!source) return true;
   const owner = ownerOf(source);
-  if (owner) { try { return !!installed(owner); } catch (_) { return true; } }
+  if (owner) { if (REPLACED.includes(owner)) return false; try { return !!installed(owner); } catch (_) { return true; } }
   const named = homeOwnerOf(source);
-  if (named) { try { return idsNamed(named).some((x) => installed(x)); } catch (_) { return true; } }
+  if (named) { try { return idsNamed(named).some((x) => !REPLACED.includes(x) && installed(x)); } catch (_) { return true; } }
   return fs.existsSync(source);
 }
 

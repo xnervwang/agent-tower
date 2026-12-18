@@ -25,8 +25,8 @@
  *   blocked      another gather holds the lock (`why`)
  *
  * A gather is final when none of the old extensions is installed, here or in any extensions folder of the home folder:
- * a final gather that goes through without a problem makes the record done. A release of one of them that depends on
- * Agent Tower is one of Agent Tower's sources, as old-extensions.js has it, and does not count. A final gather also rewrites the paths in
+ * a final gather that goes through without a problem makes the record done. They are known by their ids alone, as
+ * old-extensions.js knows them, whatever they depend on. A final gather also rewrites the paths in
  * the shared folder and brings OpenCode Agent Plus's downloads of OpenCode over, as the migration script's finish does, unless
  * Agent Plus's conversation host still runs; then the record stays as it is and the next start tries again. `sync` is
  * Settings Sync's switches in `userDir` (gather.syncState) when the window is a local one.
@@ -37,14 +37,10 @@ const record = require('./state');
 const copies = require('../../chat/src/shared/installed-copies');
 const { hostName } = require('../agent-host/dirs');
 
-/* The installed copies of the old extensions in the extensions folders of the home folder and `extensionsDir`, but
-   those whose manifest makes them depend on Agent Tower. */
+/* The installed copies of the old extensions in the extensions folders of the home folder and `extensionsDir`, whatever
+   they depend on. */
 function oldCopies(extensionsDir, home) {
-  const tower = (dir) => {
-    const deps = (gather.readJson(path.join(dir, 'package.json')) || {}).extensionDependencies;
-    return Array.isArray(deps) && deps.some((d) => typeof d === 'string' && d.toLowerCase() === gather.TOWER_ID);
-  };
-  return copies.roots(extensionsDir, home).filter(gather.isDir).flatMap((r) => copies.liveCopies(r, gather.OLD_EXTENSIONS)).filter((d) => !tower(d));
+  return copies.roots(extensionsDir, home).filter(gather.isDir).flatMap((r) => copies.liveCopies(r, gather.OLD_EXTENSIONS));
 }
 
 /* Whether Agent Plus's conversation host runs on this machine: the process holding its lock or one of its instances. */

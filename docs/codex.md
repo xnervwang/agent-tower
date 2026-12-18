@@ -430,7 +430,7 @@ Agent Tower's [work plan](work-plan.md) needs a plugin in Codex. Agent Tower ins
 
 If the plugin is missing or its hooks are not trusted, use the warning row above the plan in the Work plan view to install the plugin or run **Trust the Work Plan Hooks in Codex**. It shows you the hooks first. Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it.
 
-When Codex loads the same plugin from another extension, Agent Tower skips its own copy. The Work plan view shows `Another work plan plugin is loaded in Codex`.
+Agent Tower installs and loads its own copy even when Codex also loads the same plugin from another extension. While both are loaded, the Work plan view shows `Another work plan plugin is loaded in Codex`. Agent Tower removes the copy that Codex Plus or an uninstalled extension left in `config.toml`.
 
 Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/`. On its first start, Agent Tower copies any work plans that Codex Plus kept to that folder. See [Coming from the Codex extension and Codex Plus](#coming-from-the-codex-extension-and-codex-plus).
 
