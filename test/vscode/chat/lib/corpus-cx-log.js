@@ -305,7 +305,7 @@ async function run(t) {
       check(cards.length > 0 && cards.every((x) => x.got && same(x.want.del, x.got.del) && same(x.want.add, x.got.add)),
         `corpus-cx-log: in "${c.title}" each file change's row is a file change's card, its removed and added lines the patch's`, cards);
       await t.shot('corpus-cx-log-03-patch', { on: w.page, features: ['corpus-cx-log'],
-        expect: 'A Codex conversation an older Codex wrote, in an editor tab: in its last turn, between two replies, a row naming the file the model changed, with its lines added and removed counted, as a file change of a newer Codex is drawn. Not: the replies with nothing between them.' });
+        expect: 'A Codex conversation an older Codex wrote, in an editor tab: in its last turn, between two replies, a row naming the file the model changed, with its lines added and removed counted, as a file change of a newer Codex is drawn. Under the log, a bar saying the conversation is open in another app, as Codex\'s own page opened it first. Not: the replies with nothing between them.' });
       break;
     }
     if (patched.length && !drawn) check(false, 'corpus-cx-log: Agent Tower\'s Codex page draws a conversation with a file change an older Codex wrote', out.patch.map((r) => r.id));
