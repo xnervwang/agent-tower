@@ -15,7 +15,7 @@ From left to right, you'll see a list icon and `Plan`, a bubble for each state t
 | `All rows done`, with a green check | No row is open | | Shows the plan in the Work plan view |
 | `N to decide`, with a question mark, in a solid amber capsule | How many rows wait for your answer | `N questions for you`, then each question with its row number | Opens the first question in the [Answer view](conversations-panel.md#answer-a-question) |
 | The supervisor label | The lead supervisor, or in a supervisor's own conversation what it leads and observes (see [The supervisor label](#the-supervisor-label)) | The supervisors, or the conversations it manages | Goes to the lead supervisor's conversation; with no lead, shows the plan in the Work plan view. In a supervisor's own conversation, opens the [Supervisor panel](supervisor.md) |
-| The arrow | | The same list as `Plan` | Shows the plan in the Work plan view |
+| The arrow | | | Shows the plan in the Work plan view |
 
 The state bubbles appear in this order: doing, waiting, discussing, to do. Parked rows have no bubble. The state counts and `to decide` add up to the number of open rows that aren't parked.
 
@@ -33,7 +33,7 @@ Each row shows its number before its title, as in `2.1 Rewrite the parser`. The 
 
 In the `Plan` list, a question mark replaces the state icon on a row that needs your answer. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
 
-Each part of the bar opens its list after you hover over it for 350 ms. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
+Each part of the bar opens its list after you hover over it for 350 ms. Only the list icon and `Plan` open the list of open rows, and on a narrow bar only the list icon does. The space between the parts and the arrow open no list, so moving the pointer across the bar to the message box doesn't open one. Once a list is open, moving onto another part shows that part's list right away. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
 
 ### Use the keyboard
 
@@ -43,7 +43,7 @@ The supervisor label takes focus when your conversation has a lead or is itself 
 
 ## Waiting rows in the hover lists
 
-In the `Plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. The list stays open for 300 ms after your pointer leaves the bar or the list, so you can reach a link. If the list has a link, it stays open as long as your pointer is over it.
+In the `Plan` list and in a row's state list, look under the title of a waiting row to see the conversation or plan row it names. The list stays open for 300 ms after your pointer leaves the part you hovered, the bar or the list, so you can reach a link. If the list has a link, it stays open as long as your pointer is over it.
 
 For a conversation, the line reads `waiting for "<title>"`. As in the **Work plan** view, you see the current title if this window lists the conversation. Otherwise, you see the title recorded in the row, or the conversation's key if none was recorded. See [Rows that wait for something](work-plan.md#rows-that-wait-for-something).
 

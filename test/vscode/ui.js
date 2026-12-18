@@ -1418,8 +1418,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[name]), 10000, 200);
         await sleep(500);
         narrow = await f.evaluate(() => { const b = document.querySelector('[data-agent-tower-plan-bar]'); return b ? b.getAttribute('data-compact') === '1' : null; }).catch(() => null);
-        /* The list icon at the bar's start: the word Plan is left out of a narrow bar. */
-        await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover();
+        /* The list icon's part at the bar's start: the word Plan is left out of a narrow bar. */
+        await f.locator('[data-agent-tower-plan-bar] > .apb-plan').first().hover();
         await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list]')), 5000, 100);
         const c = await barColours(f);
         const icon = (s) => (c.bubbles[s] ? over(c.bubbles[s].icon, c.under) : null);
@@ -1554,9 +1554,35 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         'the to do bubble lists 30 of its 33 rows and counts the rest under "and 3 more"', todo && { ...todo, rows: todo.rows.slice(-1) });
       const ask = await listOf('.apb-q', /^1 question for you$/);
       check(!!ask && sameList(ask.rows, ['67 JSON or YAML?']), '"1 to decide" lists the question of row 67, the last row of the plan', ask);
-      const rest = await listOf('> .apb-icon', /^67 rows not done$/);
+      const rest = await listOf('> .apb-plan', /^67 rows not done$/);
       check(!!rest && rest.rows.length === 30 && rest.rows[29] === '30 Write part 30' && rest.more === 'and 37 more open',
-        'and the rest of the bar still lists the first 30 open rows, with the other 37 counted', rest && { ...rest, rows: rest.rows.slice(-1) });
+        'and the list icon and Plan still list the first 30 open rows, with the other 37 counted', rest && { ...rest, rows: rest.rows.slice(-1) });
+      /* Nowhere else on the bar opens that list, or any: moved from Plan onto the space between the parts the list goes,
+         and the arrow and the bar's edge above a bubble open none. */
+      const headNow = () => f.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
+      const barAt = await f.locator('[data-agent-tower-plan-bar]').boundingBox().catch(() => null);
+      /* The room's own element is empty and has no height, so the pointer goes onto the bar at the room's middle. */
+      const roomAt = await f.evaluate(() => {
+        const b = document.querySelector('[data-agent-tower-plan-bar]'), g = b && b.querySelector('.apb-gap');
+        if (!g) return null;
+        const br = b.getBoundingClientRect(), gr = g.getBoundingClientRect();
+        return gr.width >= 4 ? (gr.left + gr.width / 2 - br.left) / br.width : null;
+      }).catch(() => null);
+      if (barAt && roomAt !== null) await page.mouse.move(barAt.x + roomAt * barAt.width, barAt.y + barAt.height / 2);
+      const quiet = { room: barAt && roomAt !== null, gap: await until(async () => ((await headNow()) === null ? true : null), 3000, 100) };
+      await sleep(800);
+      quiet.gapAfter = await headNow();
+      quiet.hasArrow = (await f.locator('[data-agent-tower-plan-bar] .apb-chev').count().catch(() => 0)) > 0;
+      if (quiet.hasArrow) await f.locator('[data-agent-tower-plan-bar] .apb-chev').first().hover().catch(() => {});
+      await sleep(800);
+      quiet.arrow = await headNow();
+      const bubbleAt = await f.locator('[data-agent-tower-plan-bar] .apb-b[data-state="todo"]').first().boundingBox().catch(() => null);
+      if (barAt && bubbleAt) await page.mouse.move(bubbleAt.x + bubbleAt.width / 2, barAt.y + 2);
+      await sleep(800);
+      quiet.edge = barAt && bubbleAt ? await headNow() : 'no box';
+      quiet.compact = await f.evaluate(() => document.querySelector('[data-agent-tower-plan-bar]').getAttribute('data-compact')).catch(() => null);
+      check(quiet.room && !!quiet.gap && quiet.gapAfter === null && (quiet.hasArrow || quiet.compact === '1') && quiet.arrow === null && quiet.edge === null,
+        'moved off Plan onto the space between the bar\'s parts the list goes, and no list opens there, over the arrow or over the bar\'s edge above a bubble', quiet);
     } finally {
       await page.mouse.move(5, 5);
       await src('return src.close(arg);', 'long');
@@ -2007,7 +2033,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       await openConv('waits');
       await frontIs('Ships the release');
       /* The frame that draws the plan bar with `want` in it, and the hover list's waiting words once the pointer is on its
-         icon. The stand-in's page can be drawn again, in a new frame, while the old one is still listed: a frame that goes
+         list icon's part. The stand-in's page can be drawn again, in a new frame, while the old one is still listed: a frame that goes
          while it is hovered or read is looked for again, until the list is read or 20 seconds have passed. */
       const waitsIn = async (lang, want) => {
         check(!!await until(() => src('return src.showPlanBar(arg[0], arg[1]);', ['waits', lang]), 15000, 500), `the stand-in draws the plan bar in ${lang}`);
@@ -2022,7 +2048,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
           const f = await barFrame();
           if (!f) return null;
           try {
-            await f.locator('[data-agent-tower-plan-bar] > .apb-icon').first().hover({ timeout: 5000 });
+            await f.locator('[data-agent-tower-plan-bar] > .apb-plan').first().hover({ timeout: 5000 });
             await until(() => f.evaluate(() => !!document.querySelector('[data-agent-tower-plan-bar-list] .apb-wait')), 5000, 100);
             const words = await f.evaluate(() => [...document.querySelectorAll('[data-agent-tower-plan-bar-list] .apb-wait')].map((e) => [e.textContent, e.getAttribute('role')]));
             return { f, words };

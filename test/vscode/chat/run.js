@@ -1935,6 +1935,19 @@ async function main() {
               await shot('04b9-plan-bar-bubble-hover', { features: ['plan bar', 'plan bar hover'],
                 expect: 'Above the plan bar, a small framed list with "1 waiting" and under it one row, a grey clock and "2 Wait for the build"; while the pointer is on the bar, the bar\'s outline is in the focus colour (the picture does not show the pointer itself).',
                 part: '#workbench\\.parts\\.editor' });
+              /* Only the list icon and Plan open the list of every open row: off the bubble onto the space between the
+                 parts the list goes, and none opens there. */
+              const listHead = () => chat.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
+              const room = await require('./lib/plan-bar-hover').roomPoint(chat);
+              if (room) await page.mouse.move(room.x, room.y);
+              const offGone = await until(async () => ((await listHead()) === null ? true : null), 3000);
+              await sleep(800);
+              const offAfter = await listHead();
+              await chat.hover('[data-agent-tower-plan-bar] .apb-plan');
+              const onPlan = await until(async () => { const h = await listHead(); return h === '8 rows not done' ? h : null; }, 5000);
+              check(!!room && !!offGone && offAfter === null && onPlan === '8 rows not done',
+                "moved off the bubble onto the space between the bar's parts its list goes and no list opens there; the list icon and Plan open the list of every open row", { room, offGone, offAfter, onPlan });
+              await chat.hover('#input');
 
               await page.mouse.move(5, 5);
               await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
