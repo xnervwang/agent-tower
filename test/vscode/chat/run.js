@@ -4687,6 +4687,11 @@ async function main() {
        the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
     if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Failed calls' rows of every kind: Failed in the pill a failed Read has on each but a command's, which says its exit
+       code; a failed Glob's, Grep's, WebFetch's, WebSearch's and Skill's box the error's words alone; the box's edge in
+       the error text's colour in a high contrast theme, in four themes, on the stand-in claude program
+       (lib/claude-failed-calls.js). */
+    if (!real && step('claude-failed-calls')) await require('./lib/claude-failed-calls').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The corners of the rows of a Claude Code conversation's command menu, its sections' names and the lines between
        them, and the version row at its foot, as Claude Code's panel draws them in its new look, in a dark, a light and
        two high contrast themes, on the stand-in claude program (lib/claude-command-sections.js). */

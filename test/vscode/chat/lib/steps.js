@@ -293,6 +293,7 @@ const NEEDS = {
   'claude-served-label': [],
   'claude-model-menu-focus': [],
   'claude-edit-failure': [],
+  'claude-failed-calls': [],
   'claude-command-sections': [],
   'claude-write-name-link': [],
   'claude-slash-ultracode': [],
