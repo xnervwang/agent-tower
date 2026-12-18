@@ -385,13 +385,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     /* The next host takes the kept runner on and lets it run to its end; another it did not keep is stopped. */
     const followed = [], stopped = [];
     const child = (kept) => Object.assign(new EventEmitter(), { pid: 64300 + followed.length + stopped.length, kept,
-      follow: (from) => followed.push(from), stop: (ms) => stopped.push(ms) });
+      stdin: { writableEnded: false, end() { this.writableEnded = true; } }, follow: (from) => followed.push(from), stop: (ms) => stopped.push(ms) });
     const next = createEngine({ env, storageDir: store, channels: () => [{ name: 'Fake', program: process.execPath, args: [], env: {} }], spawn: fake.spawn, log: () => {} });
     const left = child({ engine: 'claude', sessionId: busy.id, finishing: true });
     const other = child({ engine: 'claude', sessionId: idle.id });
     const r = typeof next.adopt === 'function' ? await next.adopt([left, other]) : null;
-    eq([r && Array.isArray(r.conversations) ? r.conversations.length : null, followed, stopped.length], [0, [Number.MAX_SAFE_INTEGER], 1],
-      'adopt() takes the program left finishing a turn and reads none of its output; it gives no conversation, and stops the one it did not keep');
+    eq([r && Array.isArray(r.conversations) ? r.conversations.length : null, followed, stopped.length, left.stdin.writableEnded, other.stdin.writableEnded],
+      [0, [Number.MAX_SAFE_INTEGER, Number.MAX_SAFE_INTEGER], 0, false, true],
+      'adopt() takes the program left finishing a turn and reads none of its output; it gives no conversation, and does not kill the one it did not keep: its input closes, for it to finish by itself');
     if (r && typeof r.start === 'function') r.start();
     await next.dispose();
   }

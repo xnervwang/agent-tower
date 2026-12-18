@@ -4446,6 +4446,11 @@ async function main() {
        with a second channel, reading the one the conversation runs on, whose app-server goes on, and goes with one
        channel left, on the stand-in app-server (lib/cx-channel-options.js). */
     if (!real && step('cx-channel-options')) await require('./lib/cx-channel-options').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    /* A channel changed while the conversation has something to do: a Claude Code turn with a long command, a question
+       waiting for its answer, and nothing, on the stand-in claude program (lib/stop-claude-relaunch.js); a Codex command
+       left running in a background terminal, and nothing, on the stand-in app-server (lib/stop-codex-relaunch.js). */
+    if (!real && step('stop-claude-relaunch')) await require('./lib/stop-claude-relaunch').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('stop-codex-relaunch')) await require('./lib/stop-codex-relaunch').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
     /* How wide a Claude Code page's column is at five widths of the page, as the Claude Code panel's new look lays out its
        own: the same margin at both sides, at least the rail's room at the right while it shows, the message box and an
        open request over the same column, in a dark, a light and a high contrast theme and with conversation navigation

@@ -463,12 +463,21 @@ function createHost(deps) {
     const e = backend && typeof backend.engine === 'function' ? backend.engine(eid) : null;
     return !!e && typeof e.suspend === 'function';
   };
+  /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back while
+     a turn runs, which an engine whose suspend() leaves them (suspendDropsHeld, OpenCode's) would lose. */
+  const keepsAll = (rec) => {
+    if (!keepsPrograms(rec.engine)) return false;
+    const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+    return !(e && e.suspendDropsHeld === true && heldIds(rec) > 0);
+  };
   /* Whether handing over to a newer build now would cut off what `rec` does, so that the hand-over waits for it: its
      engine cannot leave its program to the next host, and a turn runs, waits in it for its user's answer, or work it
      left runs in the background, which the restart command asks about first. An engine that suspends leaves all of
      that to the next host, a turn with its prompts open too (Claude Code's and OpenCode's take the running program on
      there): what goes on is its suspend()'s to say, as when the restart command restarts the host. */
   function holdsHandover(rec) {
+    /* An engine that leaves the program but not the messages held back behind its turn (keepsAll()) waits for those. */
+    if (keepsPrograms(rec.engine) && !keepsAll(rec)) return true;
     if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
     return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
   }
@@ -505,6 +514,8 @@ function createHost(deps) {
     state.set(rec.key, row);
     review(rec);
     handoff.review();
+    /* With no runner and no window, the end of a conversation's work is what lets the host's wait to exit begin. */
+    if (!hostTimer && server && !(runners && runners.count()) && !authed().length) reviewHost();
   }
 
   /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached. */
@@ -1238,7 +1249,7 @@ function createHost(deps) {
     conversations() {
       return [...records.values()].filter((rec) => !standsBy(rec)).map((rec) => {
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
-          keeps: keepsPrograms(rec.engine) };
+          keeps: keepsAll(rec) };
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
         return o;
       });
@@ -1405,13 +1416,16 @@ function createHost(deps) {
     return false;
   }
 
+  /* Whether the host has nothing to keep it: no runner, no window, and no conversation with something going (busy()),
+     as one whose program starts again after it exited. */
+  const hostIdle = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
   function reviewHost() {
     if (reviewUninstalled()) return;
-    const idle = !(runners && runners.count()) && !authed().length && !closing;
+    const idle = hostIdle() && !closing;
     if (idle && !hostTimer && server) {
       hostTimer = setTimeout(() => {
         hostTimer = null;
-        if (!(runners && runners.count()) && !authed().length) { log(`exiting: no runner and no window for ${Math.round(idleHostMs / 60000)} min`); close({}); } else reviewHost();
+        if (hostIdle()) { log(`exiting: no runner and no window for ${Math.round(idleHostMs / 60000)} min, and no conversation busy`); close({}); } else reviewHost();
       }, idleHostMs);
     } else if (!idle && hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
   }
