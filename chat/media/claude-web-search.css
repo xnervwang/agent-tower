@@ -6,7 +6,8 @@
    after chat.css, claude-row-look.css, claude-call-box.css and claude-search-count.css, whose rules for the call's box
    and its list it adds to.
 
-   The box of what a search that lists no page gave the model has no OUT column, which is still read out. Under the
+   The box of what a search that lists no page gave the model has no OUT column, which is still read out; a row with
+   nothing to show under its head yet (running, declined) draws no empty box when it is opened. Under the
    head, 2px down, the sites the pages are on while the row is folded, one line cut with an ellipsis, a first site
    longer than the panel's cut at its start; and the line of the sites a search keeps to or keeps off. Both are in the
    quiet ink at the panel's secondary size, 12/13 of the chat's.
@@ -15,6 +16,9 @@
    most 40% of the row, cut at its start; the title is cut at its end with an ellipsis, in the colour of links when it
    is one, underlined under the pointer and always in a high contrast theme, as the list's file names are
    (claude-search-count.css). */
+body[data-agent="Claude Code"] .tool.web-search > .tool-body:not(:has(> :not([hidden]))) {
+  display: none;
+}
 body[data-agent="Claude Code"] .tool.web-search > .tool-body > .tool-out > .tool-row-label {
   position: absolute;
   width: 1px;
