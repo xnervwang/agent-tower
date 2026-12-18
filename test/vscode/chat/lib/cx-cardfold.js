@@ -33,8 +33,7 @@ function viewOf(now) {
   ], now);
 }
 
-/* In the page: the open request card, its title, the question's lines, the fold button with its chevron, and whether
-   anything is drawn over the middle of the fold button. */
+/* In the page: the open request card and its fold button, and whether anything is drawn over the button's middle. */
 function readCard() {
   const card = document.querySelector('#log .permission:not(.settled)');
   const title = card && card.querySelector('.perm-title');

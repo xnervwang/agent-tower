@@ -365,13 +365,11 @@ function readWords() {
       return { what: name(e), left: x.left, right: x.right, top: x.top, bottom: x.bottom, mid: x.top + x.height / 2 };
     }),
     box: { left: b.left, right: b.right },
-    /* The vertical middles of the approval mode's button, of the icon or words it shows, and of the send button. */
     modeAt: shown(mode) ? (() => {
       const x = mode.getBoundingClientRect();
       const inner = [...mode.querySelectorAll('.cx-mode-mark, .cx-mode-words')].filter(shown).map((n) => n.getBoundingClientRect());
       return { mid: x.top + x.height / 2, content: inner.length ? (Math.min(...inner.map((y) => y.top)) + Math.max(...inner.map((y) => y.bottom))) / 2 : null, send: s.top + s.height / 2 };
     })() : null,
-    /* The share after the context ring: whether its words are cut, and where it is against the ring's circle. */
     shareAt: shown(share) ? (() => {
       const circle = [...share.parentElement.children].find((c) => c !== share && shown(c));
       const sr = share.getBoundingClientRect(), cr = circle ? circle.getBoundingClientRect() : null;
@@ -403,10 +401,9 @@ function wordsWhole(r) {
 
 /* The page widths the row is read at; between them the row is drawn on one line, on two lines and in the narrow box. */
 const ROW_WIDTHS = [346, 393, 440, 500, 541, 566, 786];
-/* Whether the row's parts `r.parts` are laid out cleanly: no two of them meet, none runs past the
-   message box's sides, the parts of each line are level (their middles within 1px), each line clear of the one over
-   it, no line holding one part alone but the model's name, the send button in the box and the page not scrolling
-   sideways. A part dropped onto a line of its own, or wrapped over another, fails it. */
+/* Whether the row's parts `r.parts` are laid out cleanly: no two of them meet, none runs past the message box's sides,
+   the parts of each line are level (their middles within 1px), each line clear of the one over it, no line holding one
+   part alone but the model's name, the send button in the box and the page not scrolling sideways. */
 function rowClean(r) {
   if (!r || !Array.isArray(r.parts) || !r.parts.length || !r.box) return false;
   const P = r.parts;
@@ -481,7 +478,7 @@ async function narrowFoot(t) {
   await shot('cx-tl-plan-narrow', { features: ['codex-narrow-footer'], part: '#workbench\\.parts\\.editor',
     expect: `The editor area split in two: on the left a Codex conversation about ${NARROW_PAGE} pixels wide, the message "Look through the importers, then plan the refunds." and its reply; on the right an empty editor group. Under the conversation's message box's field, inside its rounded border, two lines. The first: +, /, the model's whole name, the Plan switch as a lightbulb with its word or alone, the IDE context switch as its icon with its whole words or alone where it is on, a pill "All · 1", then the approval mode as a small hand icon alone, with no words after it, and the round send button at the right end. The second: the information, Focus view and sound buttons at its left and the round context ring at its right end. No word is cut short, nothing of the rows is cut off at the box's right edge, and the page has no horizontal scroll bar along its bottom.` });
   /* Each side of MODE_ICON_ROW, about where the approval mode switches to its icon. Each row width is reached by
-     setting the page to that width plus what this page has beside its row (aside), which is the same at any width. */
+     setting the page to that width plus `aside`, which is the same at any width. */
   const aside = foot ? foot.page - foot.tools : 0;
   for (const [want, name] of [[MODE_ICON_ROW - 6, 'icon'], [MODE_ICON_ROW + 14, 'words']]) {
     if (!aside) break;
@@ -594,7 +591,7 @@ async function tabWords(t) {
       /* Fails for the share cut short, run over the ring's circle, or riding high or low of it. */
       check(!!got && !!got.share && got.share.words === '2%' && !!sa && !sa.cut && sa.circleRight !== null && sa.left >= sa.circleRight - 0.5 && Math.abs(sa.mid - sa.circleMid) <= 1
         && rowClean(got) && wordsWhole(got),
-        `${want} pixels wide with 2% of the window in use, the context ring has "2%" after it, its words whole, clear of the ring's circle and level with it, and the row's parts clear of each other`, got);
+        `${want} pixels wide with 2% of the window in use, the context ring has "2%" after it in full, clear of the ring's circle and level with it, and the row's parts are clear of each other`, got);
       if (got && got.layout === 'row') check(got.room >= GROUP_ROOM, `there the row on one line keeps at least ${GROUP_ROOM}px between its two groups, not crowded into one run`, { room: got.room, widths: got.widths });
       if (got) console.log(`  note  editor tab ${got.page}px with 2% in use: ${got.layout}, lines ${JSON.stringify(got.lines)}, share ${JSON.stringify(got.share)}, room ${got.room}`);
     }
@@ -783,7 +780,7 @@ async function sideFoot(t) {
       const good = (x) => x && Math.abs(x.page - want) <= 4 && wordsWhole(x) && !!x.model && !x.model.cut && rowClean(x);
       const r = (await until(async () => { const x = await f.evaluate(readWords); return good(x) ? x : null; }, 8000)) || await f.evaluate(readWords);
       check(!!r && wordsWhole(r) && !!r.model && !r.model.cut,
-        `the side bar's new Codex conversation ${want} pixels wide: the model's name whole, the approval mode, Plan and IDE context each with its words whole or its icon alone, none cut short`, r);
+        `the side bar's new Codex conversation ${want} pixels wide: the model's name whole, the approval mode, Plan and IDE context each with its words whole or its icon alone`, r);
       check(!!r && rowClean(r), "and no two parts of its row touch, all stay inside the box, each line is level and clear of the next, and no button is on a line by itself", r);
       check(modeClean(r), "and its approval mode's button level with the send button, its icon or words in its middle", r && { modeBox: r.modeBox, modeAt: r.modeAt, words: r.mode && r.mode.words });
       if (r && r.layout === 'row') check(r.room >= GROUP_ROOM, `and on its one line at least ${GROUP_ROOM}px between the row's two groups, not crowded into one run`, { room: r.room, widths: r.widths });
@@ -929,8 +926,8 @@ async function cards(t) {
     'the change card has a 1px edge that shows, and its icon, its words and its buttons all sit within the head\'s height', look);
   const ia = look.iconAt, ga = look.glyphAt;
   check(alpha(look.iconFill) > 0 && !!ia && Math.abs(ia.w - ia.h) <= 1 && !!ga && Math.abs(ga.midX - ia.midX) <= 1 && Math.abs(ga.midY - ia.midY) <= 1,
-    'its icon sits in the middle of a square block whose fill shows', look);
-  check(look.title.whole && look.counts.oneLine, 'its title is whole and its counts on one line', look);
+    'its icon sits in the middle of a square block', look);
+  check(look.title.whole && look.counts.oneLine, 'its title shows in full and its counts stay on one line', look);
   const u = look.undo, v = look.view;
   check(!!u && !!v && Math.abs(u.at.h - v.at.h) <= 1 && Math.abs(u.at.midY - v.at.midY) <= 1 && u.whole && v.whole
     && !!u.glyph && u.glyph.left >= u.at.left - 0.5 && u.glyph.right <= u.at.right + 0.5 && u.glyph.top >= u.at.top - 0.5 && u.glyph.bottom <= u.at.bottom + 0.5,
@@ -1134,7 +1131,6 @@ async function oneFileCard(t, chat, now) {
     document.body.append(probe);
     const dropDown = getComputedStyle(probe).backgroundColor;
     probe.remove();
-    /* With the box open, whether the box leaves the middle of the card's head uncovered. */
     const hr = (c.querySelector('.changes-head') || c).getBoundingClientRect();
     const atHead = document.elementFromPoint((hr.left + hr.right) / 2, (hr.top + hr.bottom) / 2);
     return { entered: window.cxEnter, hovered: c.matches(':hover'), before: window.cxOpenBefore, after, box: !!box, hidden: box ? box.hidden : null, card: r(c), cardBox: r(c.querySelector('.changes-box') || c), at: box && !box.hidden ? r(box) : null,
@@ -1151,8 +1147,6 @@ async function oneFileCard(t, chat, now) {
   /* Fails for a box the page shows through (a background alpha under 0.8), whose lines would lie over the page's. */
   check(!!shown.at && alphaOf(shown.fill) >= 0.8 && /\+2/.test(shown.text || '') && /-0/.test(shown.text || '') && !/new file mode/.test(shown.text || ''),
     'the box is on a background the page does not show through, its file +2 -0, git\'s new file mode line not among its lines', shown);
-  /* In the counts' place meanwhile, View changes and Codex's arrow up and out after it (lib/cx-icons.js), square, clear
-     of the words and level with them. */
   const arrow = await chat.evaluate(() => {
     const h = document.querySelector('#log .changes-card .cx-changes-hover');
     const n = h && h.querySelector('.codicon');
@@ -1233,7 +1227,7 @@ async function undoSpinner(t, chat) {
 }
 
 /* In the light themes Light 2026 and Light Modern too, View changes takes a different fill under the pointer. Each
-   theme is known to be in use by its colour for a list row under the pointer; the theme it had goes back after. */
+   theme is known to be in use by its colour for a list row under the pointer. */
 async function viewChangesLight(t, chat) {
   const { call, check, until, sleep } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -1765,9 +1759,8 @@ async function galleryLive(t) {
       over: i ? i.top - f.top : null, under: i ? f.bottom - i.bottom : null };
   }));
   const frames = (await until(async () => { const f = await readFrames(); return f.length === 2 && f.every((x) => x.ready) ? f : null; }, 8000)) || await readFrames();
-  /* Fails for a frame whose edge does not show, an image cut off by its frame, and one riding high or low in it. */
   check(frames.length === 2 && frames.every((x) => x.ready && x.image > 0 && parseFloat(x.edge) > 0 && alphaOf(x.edgeColour) > 0 && x.inside && Math.abs(x.over - x.under) <= 1),
-    'each image stands in its frame with an edge that shows round it, the image wholly inside the frame, as much room over it as under it', frames);
+    'each image sits wholly inside its frame and centred in its height, and the frame has an edge that shows', frames);
   /* The script ends: the usage of the call that ran it comes, and the looks take its figures, their share of the
      context (ctx) with them, which they had none of before; the reply has not come. */
   const before = await chat.evaluate(readLooks, galleryRun.REPLY);

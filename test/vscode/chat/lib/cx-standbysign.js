@@ -11,7 +11,7 @@
  * that takes an OpenAI sign-in (test/fake-codex/account.js).
  *
  * Before the sidebar is opened the step does what Stop Background Conversations does (src/host/background.js), once the
- * host the window started as it opened answers: it marks the host stopped by the user and asks the host to stop, so
+ * host the window started on opening answers: it marks the host stopped by the user and asks the host to stop, so
  * that the window is not connected and does not connect again by itself. The sidebar then asks for its new Codex
  * conversation, which starts a host as creating any conversation does; the view shows Codex's sign-in page, as without
  * the host, and holds no conversation waiting for its first message. The window and its host are stopped at the end.
@@ -88,7 +88,7 @@ async function run(t) {
     if (!check(await w.ext('return api.test.usesHost();').catch(() => false), 'cx-standbysign: the window\'s conversations run in the conversation host')) return;
 
     /* A host still starting is not listening yet, so the stop would not reach it and it would keep running once it
-       listens. If no host process runs, the window started none. */
+       listens. */
     const up = await until(async () => (hostProcesses(base).length === 0 || Array.isArray(await askHost('conversations', { d }).catch(() => null)) ? true : null), 30000);
     markStopped(d);
     await askHost('stop', { d }).catch(() => null);

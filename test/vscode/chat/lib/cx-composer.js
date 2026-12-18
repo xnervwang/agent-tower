@@ -20,12 +20,12 @@
  *                      the other rows' icons and in their colour; each effort of the list it opens led by the brain
  *                      too, in the colour of its words.
  *   cx-composer-page   another new conversation: a 6000-character paste leaves the box empty for a card over it with
- *                      its first words and Show in text field, its parts inside the card and none over another (Codex's
- *                      pasted-text mark in a filled square, another shade under the pointer, the × only under the
- *                      pointer and letting the pointer through until then), which puts the words back, and × takes it
- *                      away; the page's notes as toasts in one place, newest first, three at a time; the button back
- *                      to the end of a long log, round and over the middle of the box, marked with a dot that stands out
- *                      once rows come in below.
+ *                      its first words and Show in text field, which puts the words back, and an × that takes the card
+ *                      away; its parts inside the card and none over another (Codex's pasted-text mark in a filled
+ *                      square, another shade under the pointer, the × only under the pointer and letting the pointer
+ *                      through until then); the page's notes as toasts in one place, newest first, three at a time; the
+ *                      button back to the end of a long log, round and over the middle of the box, marked with a dot
+ *                      that stands out once rows come in below.
  *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
  *                      first answer, Enter after a click on the second's card answers that one, a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
@@ -52,8 +52,7 @@ function channels(c) {
   m = /color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?\)/.exec(s);
   return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
 }
-/* Whether colour `a` can be told from colour `b`: some channel apart by more than one step, and `a` not fully
-   transparent. */
+/* Whether colour `a` can be told from colour `b`, with `a` not fully transparent. */
 function standsOut(a, b) {
   const x = channels(a), y = channels(b);
   return !!x && !!y && x[3] > 0 && x.some((v, i) => i < 3 && Math.abs(v - y[i]) > 1);
@@ -382,8 +381,7 @@ async function menu(t) {
 }
 
 /* Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK): the "/" menu's Reasoning row and
-   the rows of the list it opens, each with its leading icon, and what it is set against: the icons of the menu's other
-   rows (their colour and box), and a list row's words. */
+   the rows of the list it opens, each with its leading icon. */
 function readReasoning() {
   const box = (n) => { const r = n.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; };
   const mid = (n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
@@ -439,14 +437,13 @@ async function pageStep(t) {
   const { chat } = await openCodex(t);
   if (!check(!!chat, 'a second new Codex conversation opens a Codex page')) { await leave(t, 1); return; }
 
-  /* The parts of the empty message box that it shares with the Claude Code panel, none drawn rougher than there. */
+  /* The parts of the empty message box that it shares with the Claude Code panel. */
   const px = await SP.screenPx(chat);
   const shared = await chat.evaluate(() => {
     const box = document.getElementById('input');
     const cs = getComputedStyle(box);
     const rect = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, mid: r.top + r.height / 2 }; };
     const b = rect(box);
-    /* The placeholder's words as drawn: the boxes of their lines, from a range over them. */
     const hintEl = box.nextElementSibling && box.nextElementSibling.classList.contains('cx-input-hint') ? box.nextElementSibling : null;
     let hintText = null;
     if (hintEl && hintEl.textContent.trim()) {
@@ -492,7 +489,7 @@ async function pageStep(t) {
   check(!!shared.focusOpacity && Number(shared.focusOpacity) > 0 && Number(shared.focusOpacity) < Number(shared.infoOpacity || 1),
     'the Focus view button is dimmer than the information button beside it while Focus view is off', shared);
   check(!shared.modelCut && shared.level.length > 0 && shared.level.every((x) => Math.abs(x.off) <= Math.max(1, px)) && shared.modelLabel === 'Switch model or effort',
-    'the model button\'s name is whole, the button level with the other buttons on its line, and read out as Switch model or effort', shared);
+    'the model button\'s name is whole, the button is level with the other buttons on its line, and its label is Switch model or effort', shared);
 
   const inks = () => chat.evaluate(() => {
     const model = document.getElementById('model');
@@ -569,7 +566,6 @@ async function pageStep(t) {
   check(!!pasted && pasted.name.startsWith('Reply with exactly: PASTED. The lines below are filler. line 0000') && pasted.name.endsWith('…')
     && pasted.show === 'Show in text field' && pasted.remove === 'Remove pasted text attachment' && pasted.above,
     'the card is over the box with the paste\'s first words on one line, Show in text field under them and Remove pasted text attachment', pasted);
-  /* Its look, read with the pointer off the card and then on it. */
   const pasteOff = () => chat.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   const pasteLook = () => chat.evaluate(() => {
     const card = [...document.querySelectorAll('#dock .att-paste, #composer .att-paste')].find((c) => c.getBoundingClientRect().width > 0);
@@ -626,7 +622,7 @@ async function pageStep(t) {
   const crossOf = cross && ICONS.against(cross.svg, 'remove');
   check(!!crossOf && crossOf.same && cross.text === '' && cross.hitSelf && standsOut(cross.color, cross.ground)
     && !overlap(cross.at, hovered.parts.name) && !overlap(cross.at, hovered.parts.show),
-    "its × is Codex's cross, standing out from its disc, on top where it is drawn and over none of the card's words", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf, name: hovered && hovered.parts.name });
+    "its × is Codex's cross, standing out from its disc, with nothing drawn over it, and clear of the card's words", { cross: cross && { ...cross, svg: cross.svg.slice(0, 60) }, crossOf, name: hovered && hovered.parts.name });
   check(!!looks && !!hovered && looks.opens && (looks.shade !== hovered.shade || standsOut(hovered.bg, looks.bg)),
     'the card can open its written file and takes another shade while the pointer is on it', { off: looks && [looks.shade, looks.bg], on: hovered && [hovered.shade.slice(0, 120), hovered.bg] });
   await pasteOff();

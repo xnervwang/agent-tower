@@ -11,7 +11,7 @@
  *   cx-cx101shared7  the line under the question with the file's folder and its lines added and removed in the panel's
  *                    green and red, clear of the question and of the change; the change in the card's well, inside the
  *                    card and clear of the answers; the words of all its lines, added, removed and unchanged, starting
- *                    in one column clear of each line's start; the card given its view as a card without a command is
+ *                    in one column clear of each line's start
  */
 const fs = require('fs');
 const os = require('os');
@@ -94,8 +94,6 @@ async function run(t) {
       'at its right the lines added and removed, a minus sign before those removed, in the panel\'s green and red', r && { add: r.add, del: r.del });
     check(!!r && !!r.box && r.box.bg !== r.page && !!place.box && !!place.card && !!place.answers && place.box.left >= place.card.left - 0.5 && place.box.right <= place.card.right + 0.5 && place.box.bottom <= place.answers.top + 0.5,
       'the change is in the card\'s well, not on the editor\'s background, inside the card and clear of the answers under it', r && { box: r.box, page: r.page, place });
-    /* Fails where a line added or removed has its words pushed out of the column of the others, or where a line's words
-       touch its start. */
     const lines = r ? [r.added, r.removed, r.same] : [];
     check(lines.every((x) => !!x && x.words !== null) && lines.every((x) => Math.abs(x.words - r.same.words) <= 1 && x.words - x.inner >= 2),
       'the words of all its lines, added, removed and unchanged, start in one column, clear of each line\'s start', r && { added: r.added, removed: r.removed, same: r.same });
