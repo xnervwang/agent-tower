@@ -49,7 +49,7 @@ test("under a reply the line takes the 16px the reply keeps under it once the tu
   const reply = 'body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply)';
   assert.equal(css.of(ROOM, reply)['padding-bottom'], '0');
   assert.equal(css.of(ROOM, reply)['--acts-below'], '0px');
-  assert.equal(css.of(ROOM, `${reply} > .meta`).margin, 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px))');
+  assert.equal(css.of(ROOM, `${reply} > .meta`).margin, 'var(--acts-gap) var(--meta-end) calc(var(--acts-below) + var(--line-room, 0px)) 0');
   /* The line's box goes 4px into the bar's fading strip; its words, a 13px line in the middle of its 24px, end over it. */
   assert.ok(-bottom <= (24 - 13 * 1.2) / 2, 'the words clear of the strip');
   /* A reply marked as the log's end at rest, a remark excepted, and the rows marked again as the line shows or hides. */

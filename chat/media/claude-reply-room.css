@@ -25,7 +25,8 @@
    still coming in, so that neither its words nor its line move when the turn's figures come in. Any other block keeps
    its time line's row as chat.css has it, 20px high, 3px under its words.
    Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other at the row's
-   right end. The row's height is a length worked out on the reply, so that the line, in the stamp's smaller type, is
+   right end, or on a row of their own under the line in a log too narrow for both (the end of this sheet). The row's
+   height is a length worked out on the reply, so that the line, in the stamp's smaller type, is
    exactly as high as the buttons' row. A remark's line is before its words, with no room for the buttons: a remark
    has none. */
 @property --acts-height {
@@ -85,4 +86,19 @@ body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room="turn-end"] + .msg.u
 }
 body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room][data-acts-line] {
   --line-room: 2px;
+}
+/* In a log under 230px (chat.css makes #log the container), too narrow for the line beside the buttons once it has a
+   duration of minutes and the context share, the buttons take a row of their own under the line, at its right end and
+   kept whether or not they show, and the line has the row's whole width. The class named twice outweighs the rules
+   above and claude-reply-body.css's under 381px. */
+@container (max-width: 229px) {
+  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) {
+    --meta-end: 0px;
+  }
+  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .meta {
+    margin-bottom: 0;
+  }
+  body:not([data-agent="Codex"]) .msg.reply.tl.tl:not(.remark) > .reply-acts {
+    margin-top: 0;
+  }
 }

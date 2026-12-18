@@ -141,10 +141,22 @@ test('claude-reply-room.css gives the rooms, on a Claude Code or OpenCode page o
   for (const [sel] of rules(ROOM)) {
     if (sel.startsWith('@property')) continue;
     for (const one of sel.replace(/:is\(\[data-acts-room\], \.last-reply\)/g, '[data-acts-room]').split(',')) {
-      assert.ok([`${CC}[data-acts-room`, `${CC}:not(.remark)`, `${CC}.remark`].some((x) => one.trim().startsWith(x)), `${one.trim()}: a Claude Code or OpenCode reply's row`);
+      assert.ok([`${CC}[data-acts-room`, `${CC}:not(.remark)`, `${CC}.remark`, `${CC}.tl:not(.remark)`].some((x) => one.trim().startsWith(x)), `${one.trim()}: a Claude Code or OpenCode reply's row`);
       assert.doesNotMatch(one, /:hover|:focus|\.on\b|reply-mark/, `${one.trim()}: the same room at rest, under the pointer, with the focus and bookmarked`);
     }
   }
+});
+
+test('in a log under 230px the buttons take a row of their own under the line, which has the whole width', () => {
+  const m = /\n@container \(max-width: 229px\) \{\n([\s\S]*?)\n\}\n/.exec(ROOM);
+  assert.ok(m, 'a rule for a narrow log');
+  const inner = m[1];
+  const NARROW = `${CC}.tl:not(.remark)`;
+  assert.equal(value(inner, NARROW, '--meta-end'), '0px', 'the line has the whole row');
+  assert.equal(value(inner, `${NARROW} > .meta`, 'margin-bottom'), '0', 'the room under the reply goes under the buttons');
+  assert.equal(value(inner, `${NARROW} > .reply-acts`, 'margin-top'), '0', 'the buttons not drawn back up onto the line');
+  assert.ok(ROOM.indexOf('@container (max-width: 229px)') > ROOM.lastIndexOf('--line-room: 2px;'), 'after the other rules of the sheet');
+  assert.match(read('chat.css'), /#log \{\n  scrollbar-color: auto;\n  container-type: inline-size;\n\}/, 'the log is the container it asks');
 });
 
 test('the row under a reply keeps its place whether or not Copy and Bookmark show', () => {

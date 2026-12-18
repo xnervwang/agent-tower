@@ -20,7 +20,9 @@
  *   narrow                            with the log 280, 230 and 190 pixels wide, where the line keeps the time, the
  *                                      duration and the context share alone (chat.css), each block's line is one
  *                                      line, not cut short, from its words' edge and ending before Copy and Bookmark
- *                                      at the row's right end, which take the pointer at their centres; and the
+ *                                      at the row's right end, or with them on a row of their own under it in a log
+ *                                      under 230px (claude-reply-room.css), which take the pointer at their centres;
+ *                                      and the
  *                                      figures on the last reply's line take the pointer too, for their hover, as
  *                                      the line itself lets it through (chat.css); the fake backend's OpenCode turns
  *                                      have no context share, so there the figures show nothing in so narrow a log
@@ -126,11 +128,11 @@ function readNarrow(width) {
     const ws = [...words.getClientRects()].filter((x) => x.width > 0);
     const mb = meta.getBoundingClientRect();
     const end = r.getBoundingClientRect().right - parseFloat(getComputedStyle(r).paddingRight);
-    const at = (e) => { const x = e.getBoundingClientRect(); const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { left: x.left, right: x.right, mid: (x.top + x.bottom) / 2, self: !!hit && e.contains(hit) }; };
+    const at = (e) => { const x = e.getBoundingClientRect(); const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2); return { left: x.left, right: x.right, top: x.top, mid: (x.top + x.bottom) / 2, self: !!hit && e.contains(hit) }; };
     const fig = meta.querySelector('.figures');
     out.push({ words: md.textContent.trim().slice(0, 24), lines: new Set(rs.map((x) => Math.round(x.top + x.height / 2))).size,
       cut: meta.scrollWidth > meta.clientWidth + 1, left: rs.length ? Math.min(...rs.map((x) => x.left)) : null, right: rs.length ? Math.max(...rs.map((x) => x.right)) : null,
-      wordsLeft: ws.length ? Math.min(...ws.map((x) => x.left)) : null, mid: (mb.top + mb.bottom) / 2, end,
+      wordsLeft: ws.length ? Math.min(...ws.map((x) => x.left)) : null, mid: (mb.top + mb.bottom) / 2, bottom: mb.bottom, end,
       buttons: [...r.querySelectorAll(':scope > .reply-acts > .reply-act')].map(at),
       figures: fig && fig.getClientRects().length ? { ...at(fig), tip: fig.title || '' } : null });
   }
@@ -233,11 +235,14 @@ async function run(t) {
       for (const width of [280, 230, 190]) {
         const n = await c.f.evaluate(readNarrow, width).catch(() => null);
         const rows = n ? n.rows.slice(-4) : [];
+        const beside = (r) => r.buttons.every((b) => Math.abs(b.mid - r.mid) <= 1) && r.right <= r.buttons[0].left + NEAR;
+        const under = (r) => r.buttons.every((b) => b.top >= r.bottom - NEAR);
         const fine = (r) => r.lines === 1 && !r.cut && r.left != null && Math.abs(r.left - r.wordsLeft) <= NEAR && r.buttons.length === 2
-          && r.right <= r.buttons[0].left + NEAR && Math.abs(r.buttons[1].right - r.end) <= NEAR && r.buttons.every((b) => b.self && Math.abs(b.mid - r.mid) <= 1);
-        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, from its words' edge and ending before Copy and Bookmark at the row's right end, which take the pointer at their centres`, n);
+          && Math.abs(r.buttons[1].right - r.end) <= NEAR && Math.abs(r.buttons[0].right - r.buttons[1].left) <= NEAR && r.buttons.every((b) => b.self) && (beside(r) || under(r));
+        const places = rows.map((r) => (r.buttons.length === 2 && beside(r) ? 'beside' : r.buttons.length === 2 && under(r) ? 'under' : 'neither'));
+        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, from its words' edge, and its Copy and Bookmark at the row's right end (${[...new Set(places)].join(', ')}) take the pointer at their centres`, n);
         /* The fake backend's OpenCode turns have no context share, so in so narrow a log their figures show nothing. */
-        const withFigures = rows.filter((r) => r.figures);
+        const withFigures = rows.filter((r) => r.figures && r.figures.right - r.figures.left > 0);
         check((withFigures.length >= 1 || p.name !== 'claude') && withFigures.every((r) => r.figures.self && !!r.figures.tip),
           `${p.agent}: with the log ${n && n.width}px wide the figures on a reply's line, where they show, take the pointer at their centre, for their hover`, withFigures);
       }
