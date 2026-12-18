@@ -214,7 +214,8 @@ function selectionPill() {
 async function selection(t, c, file) {
   const { check, until, call } = t;
   const layout = (share) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
-  const select = (range) => call(`const ed = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath === arg.file);
+  /* The file's editor, its path compared without case: Windows writes the drive's letter either way. */
+  const select = (range) => call(`const ed = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath.toLowerCase() === arg.file.toLowerCase());
     if (!ed) return false;
     ed.selection = new vscode.Selection(arg.range[0], arg.range[1], arg.range[2], arg.range[3]); return true;`, { file, range });
   const opened = await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
