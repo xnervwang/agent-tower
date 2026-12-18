@@ -473,6 +473,7 @@ const NEEDS = {
   'opencode-map-me-dot': [],
   'opencode-steady': [],
   'opencode-items': [],
+  'opencode-gaps': [],
   'cx-upgrade': [],
   'cx-hostreopen': [],
   'cx-hostreopen-off': [],

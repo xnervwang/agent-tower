@@ -5422,6 +5422,11 @@ async function main() {
     /* How an OpenCode page draws each kind of item: your messages and their cards, calls of every kind, requests,
        questions, errors, quiet turns, compactions and the model in the figures, live and opened again (lib/opencode-items.js). */
     if (!real && step('opencode-items')) await require('./lib/opencode-items').run({ page, call, check, shot, until, sleep });
+    /* What an OpenCode page does that the steps above read only at rest: the row under the box across widths, the box
+       growing, a message waiting, a request answered, a thinking row, a log scrolled up while a reply streams, frame by
+       frame; a model, an effort and the chimes for whom; a reload of the page; the sidebar opening and switching; and a
+       conversation of the conversation host opened after a reload (lib/opencode-gaps.js). */
+    if (!real && step('opencode-gaps')) await require('./lib/opencode-gaps').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, front, folder: p.folder, root, out: OUT });
     /* A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its Settings menu,
        which asks VS Code to open ChatGPT's pricing page; on the Plus plan it has none (lib/cx-upgrade.js). */
     if (!real && step('cx-upgrade')) await require('./lib/cx-upgrade').run({ page, call, check, shot, until, sleep, frameWith });
