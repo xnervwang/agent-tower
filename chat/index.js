@@ -1065,7 +1065,10 @@ function start(context, log, gate, channel, core) {
     /* What the page is given once it is made (adopt or replay, below): another page's view of the conversation, else its
        saved history. With messages in it, the page is built for them. */
     const twinFirst = [...chats].find((c) => !c.disposed && c.conversation === conv);
-    const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved);
+    /* The events kept for the first page count too: a conversation whose messages all came while the window reloaded has
+       none in its saved history. */
+    const lateFirst = !twinFirst && typeof conv.seeLate === 'function' ? conv.seeLate() : [];
+    const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved) || (lateFirst.length > 0 && hasMessages(historyFor(lateFirst)));
     /* The folder its worktree bar is asked for (worktreeOf below): when it is not the workspace's, the conversation may
        be in a worktree, and the page holds its log back until git has said. */
     const barFolder = (conv.engine === 'claude' && claudeFolderNow(entry.id, conv.cwd)) || conv.cwd;

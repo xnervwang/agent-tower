@@ -69,7 +69,7 @@ test('a history given as events after the page is made: the page is built for it
   assert.equal(welcomeTag(pageOf('claude', [], { opensOnMessages: false }).html), '<div id="welcome">');
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   const made = INDEX.indexOf('    const chat = new ChatPanel({');
-  const told = INDEX.lastIndexOf('const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved);', made);
+  const told = INDEX.lastIndexOf('const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved) || (lateFirst.length > 0 && hasMessages(historyFor(lateFirst)));', made);
   assert.ok(told > 0 && made > told && INDEX.indexOf('      opensOnMessages,\n', made) > made, 'chat/index.js show() works it out before it makes the panel and gives it');
 });
 
