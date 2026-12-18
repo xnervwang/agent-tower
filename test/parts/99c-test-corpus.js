@@ -104,7 +104,10 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
     const engine = createEngine({ env, storageDir: tmp('corpus-claude-storage'), channels: () => [{ name: 'Default', program: process.execPath, args: [], env: {} }], log: () => {} });
     try {
       const list = await engine.listSessions({ folders: [alpha] });
-      const want = transcripts.filter((r) => inside(r.folder, alpha)).map((r) => [r.id, r.title, r.kind === 'user' ? 'user' : 'background', 'idle']).sort();
+      /* A folder's list has the conversations started in the folder itself and in the worktrees Claude Code makes in it,
+         not those of the folders below it (src/engines/claude/sessions.js folderProjects). */
+      const own = (f) => f === alpha || inside(f, path.join(alpha, '.claude', 'worktrees'));
+      const want = transcripts.filter((r) => own(r.folder)).map((r) => [r.id, r.title, r.kind === 'user' ? 'user' : 'background', 'idle']).sort();
       const got = list.map((x) => [x.id, x.title, x.kind || 'user', x.status]).sort();
       eq(got, want, `the folder's Claude Code list has its ${want.length} conversations, each once, with its title and kind, idle, and no empty one`);
       const replay = async (shape) => H.historyOf(path.join(out, mine.find((r) => r.shape === shape).file), {});

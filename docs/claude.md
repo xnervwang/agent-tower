@@ -274,6 +274,8 @@ With `agentTower.chat.rememberModelPerConversation` on (the default), each conve
 
 `agentTower.chat.rememberEffortPerConversation`, also on by default, does the same for the effort level. When this setting is off, any effort level you choose except **Max** becomes Claude Code's saved default.
 
+Set both in your user settings. Each is one value for every VS Code window on this machine and for the conversations that run in the background.
+
 If `claude` gets `CLAUDE_CODE_EFFORT_LEVEL` from the environment, the channel's environment or `env` in a Claude Code settings file, it uses that effort for every turn. The model list shows only that level, with a label such as `Low (CLAUDE_CODE_EFFORT_LEVEL)`. The page doesn't send or save your effort selection. Hover over the model pill or the effort to see which variable sets the level. Remove the variable to choose an effort level on the page.
 
 To choose the model for new conversations, enter `claude/<model>` as the value of `agentTower.chat.model`. You can also set it with **Choose Model for New Conversations**, which lists models from all agents.
