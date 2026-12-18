@@ -22,10 +22,10 @@
  * environment of the window that configured last.
  *
  * Claude Code's and Codex's own settings (claudeSettings, codexSettings) are kept for each window the same way: what a
- * conversation does reads those of the window whose environment it runs with, so a workspace's value of a window
- * setting, or the window's own name, stays that window's. A window that configures again carries its earlier
- * environment along (update's `previous`), so a program started before reads that window's newer values. Outside a
- * conversation's work, as for a wake-up, they are those of the window that configured last.
+ * conversation does reads the settings of the window whose environment it runs with, so a workspace's value of a window
+ * setting, or the window's own name, applies only to work that runs with that window. A window that configures again
+ * carries its earlier environment along (update's `previous`), so a program started before reads that window's newer
+ * values. Outside a conversation's work, as for a wake-up, they come from the same window as ctx.env does then.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -131,10 +131,9 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
   };
   const settingsListeners = new Map();
   const SETTINGS = Object.freeze({ claude: 'claudeSettings', codex: 'codexSettings' });
-  /* Each window's own settings, by the environment of each of its configures: one record per window, which a later
-     configure of that window updates and links its new environment to. */
+  /* Each window's settings, keyed by the environment it sent in each configure; one record per window, which the
+     window's next configure updates and links its new environment to. */
   const windowOf = new WeakMap();
-  /* The settings `id` of the window whose environment the work in hand runs with, or null outside one. */
   const ownSettings = (id) => {
     const s = scope.getStore();
     const w = s && s.env ? windowOf.get(s.env) : null;

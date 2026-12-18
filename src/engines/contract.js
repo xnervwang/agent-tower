@@ -72,8 +72,8 @@
  *                              `elsewhere` while other programs have it open: [{ kind, label, detail, running }] as a
  *                              session's `elsewhere` in docs/protocol.md, `kind` 'vscode' for a program in another VS
  *                              Code window (one another window of this extension drives, and the agent's own panel
- *                              there), 'terminal', 'desktop', 'exec' (a background run) or
- *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
+ *                              there), 'terminal', 'desktop', 'exec' (a background run) or 'other' (such as the agent's
+ *                              own panel in this window), `label` a few words that read after "open in",
  *                              `detail` lines for the hover and `running` true while a turn runs there. An entry for
  *                              the agent's own official panel may also carry `official`, the agent whose panel it is
  *                              ('claude' for Claude Code's), and, when that panel is in the window the list is for (its
@@ -815,10 +815,10 @@
  *                    thought in that thinking block (a positive whole number of milliseconds), when the program says,
  *                    live and replayed. A Claude Code reasoning with an empty `delta` is a thinking block of a signature
  *                    and no words (as Amazon Bedrock gives them), or, live, just after the words of a block that
- *                    streamed, how long that block thought (`durationMs`), its words not given again. OpenCode, which
- *                    does not say how long the model thought, gives a live thought's `durationMs` the same way, on a
- *                    reasoning event without words before the event that ends it, and a replayed one's on the event
- *                    itself, from the times of its reasoning part in OpenCode's export. A live one carries the time it
+ *                    streamed, how long that block thought (`durationMs`), its words not given again. OpenCode does
+ *                    not say how long the model thought: for a live thought its engine gives `durationMs` the same way,
+ *                    on a reasoning event without words just before the thought ends, and for a replayed thought on the
+ *                    reasoning event itself, from the times OpenCode's export gives. A live one carries the time it
  *                    came as `at` (see `at`).
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
@@ -925,8 +925,9 @@
  *                    `reason`, why it retries when the program's words name it ('noAnswer' for no answer from the
  *                    server, 'overloaded', 'serverError' for a status of 500 or above); and `hears` once the program
  *                    has said it sends a model request, so that it will also say when the retried one goes out.
- *                    OpenCode's carries `reason` 'overloaded' for a rate limit, 'serverError' for a server's failure,
- *                    or else `cause`, the error's words, for a page to say why it retries.
+ *                    OpenCode's carries `reason` 'overloaded' for a rate limit, 'serverError' for a status of 500 or
+ *                    above or an error with neither a kind nor a status, or else `cause`, the error message, so that a
+ *                    page can say why it retries.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,

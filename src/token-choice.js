@@ -187,8 +187,8 @@ function create(host, opts = {}) {
   const ask = async () => {
     if (closed || start !== 'new' || !memento || memento.get(START_KEY) !== 'new' || !host.trusted()) return '';
     if (!users().length) return '';
-    /* A mode the user's settings already hold, such as the one carried over from Agent Plus's agentPlus.tokenMode
-       (chat/src/host/plus-settings.js), was chosen already. */
+    /* The user's settings already hold a mode, such as one carried over from Agent Plus's agentPlus.tokenMode
+       (chat/src/host/plus-settings.js): it counts as chosen. */
     if (inspect(tokenMode.SETTING).globalValue !== undefined) {
       start = 'asked';
       await memento.update(START_KEY, 'asked');

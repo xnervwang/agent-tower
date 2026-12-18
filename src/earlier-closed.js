@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * What the extensions Agent Tower replaces kept for Recently closed in a workspace, for the session list's one-time carry
- * of it into the machine's history (src/closed-history.js, carryEarlier() in src/session-list.js). Nothing here writes.
+ * The Recently closed lists that the extensions Agent Tower replaces kept in a workspace, which the session list copies
+ * once into the machine's history (src/closed-history.js, carryEarlier() in src/session-list.js). Nothing here writes.
  *
  *   Agent Plus         agentPlus.sessions.closed in its workspace state, [{ k, s, id, title, where, at }] newest first, `k`
  *                      being [source id, session id] as JSON. Claude Code Plus and Codex Plus hand their tabs' closings
@@ -48,7 +48,7 @@ const ID_MAX = 200;
 const isFile = (f) => { try { return fs.statSync(f).isFile(); } catch (_) { return false; } };
 const usable = (v) => typeof v === 'string' && v.length > 0 && v.length <= ID_MAX && v === v.trim();
 
-/* The entries of the rows `rows` ({ key, value }) of the database. */
+/* The closings found in `rows`, the { key, value } rows read from the database. */
 function entriesOf(rows) {
   const byExt = new Map();
   for (const r of Array.isArray(rows) ? rows : []) {

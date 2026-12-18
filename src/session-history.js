@@ -18,9 +18,9 @@
  * Each row is the list's own row (rowView), as src/page/session-row.js draws it, with only the fields that drawing and
  * the history read, `wait`: what a conversation that waits for the user waits for, in the words of Codex's list, and
  * `createdAt`: when it was started, in epoch milliseconds, 0 when its agent does not say, and `prompt`: its first
- * message from the user when its source gives one apart from the title (a rename's, or a title its agent gave it), for
- * the history's search. An archived row has `archived: true`, and its time is the countdown to its deletion when the
- * list deletes it on its own (`due`).
+ * message from the user, which the history's search also matches, given when the source has one and the title is
+ * something else (a name the user gave, or a title the agent made). An archived row has `archived: true`, and its time
+ * is the countdown to its deletion when the list deletes it on its own (`due`).
  */
 const { logoUri } = require('./session-list-view');
 

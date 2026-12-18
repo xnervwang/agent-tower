@@ -5,10 +5,9 @@
 'use strict';
 /*
  * Carries out the supervisors' requests beside the supervisors' table Agent Tower keeps (src/supervisors/table.js). The
- * requests have a folder layout and forms of their own
- * (docs/protocol.md, "Supervisor requests"): the shared Python (shared/plugin/hooks/supervising.py) and
- * steward-relay.py write <id>.v4.json in RELAY_DIR beside the table, a window takes one by renaming it, and answers with
- * <id>.result.json.
+ * requests have a folder layout and forms of their own (docs/protocol.md, "Supervisor requests"): the shared Python
+ * (shared/plugin/hooks/supervising.py) and steward-relay.py write <id>.v4.json in RELAY_DIR beside the table, a window
+ * takes one by renaming it, and answers with <id>.result.json.
  *
  * The window that shows the asking conversation takes its requests: the supervisor's, or for a handoff the managed
  * conversation's. Only there can the conversation's own source say whether it made the call (deps.confirm, the core's
@@ -24,11 +23,11 @@
  * lead acts on it (src/supervisors/leads.js), and only for the lead term the request was written under; take-lead and
  * hand-over change the lead.
  *
- * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code
- * supervisor moves conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most
- * TRANSFER_MAX, when the user asked for it typing there in the last 30 minutes (the message --said-at names); with
- * `auto` it moves exactly one that New conversations brought it to a supervisor, on its own, giving its reason as `text`
- * (deps.transfer, service.js, table.js transfer).
+ * Moving conversations to another supervisor (steward-relay.py --transfer): a Claude Code supervisor moves
+ * conversations it leads, or that have no lead, to a Claude Code conversation (`to`), at most TRANSFER_MAX, when the
+ * user asked for it typing there in the last 30 minutes (the message --said-at names); with `auto` it moves exactly one
+ * that New conversations brought it to a supervisor, on its own, giving its reason as `text` (deps.transfer,
+ * service.js, table.js transfer).
  *
  *   <dir>/relay/<id>.v4.json        the request
  *   <dir>/relay/<id>.taken-<pid>-<machine>    taken by the window of process <pid> on that machine
@@ -150,8 +149,8 @@ function noteSent(dir, key, now) {
     });
   } catch (_) { /* a repeat is then not caught */ }
 }
-/* Records a message sent for the user, kept SENDS_KEEP_MS. Only a conversation's lead
-   sends it messages, so no other supervisor's message is held back for one. */
+/* Records a message sent for the user, kept SENDS_KEEP_MS. Only a conversation's lead sends it messages, so no other
+   supervisor's message is held back for one. */
 function noteSend(dir, to, steward, title, text, now) {
   try {
     withLock(path.join(dir, SENDS_FILE), () => {
