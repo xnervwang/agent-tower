@@ -62,6 +62,8 @@ function cases({ cwd, now }) {
   };
   /* Codex's page folds the work of a finished turn under "Worked for …": each fold of the page opened, last first, and
      the page pictured again (worked-open), so that its rows show beside Agent Tower's. */
+  /* A check of Agent Tower's page (lib/cx-compare.js expect): it shows each text of `has`, none of `lacks`. */
+  const tower = (what, has, lacks = [], more = {}) => ({ expect: { side: 'tower', what, has, lacks, ...more } });
   const opened = (...at) => [{ expandAll: { official: true } }, { picture: 'worked-open' }, ...at.flatMap((text, i) => [{ scroll: text }, { picture: `worked-open-${i + 1}` }])];
 
   /* Opened first and not looked at: the first conversation a window opens in Codex's page can be pictured before that
@@ -78,12 +80,17 @@ function cases({ cwd, now }) {
       { raw: ['Raw reasoning text with no summary at all.'] },
       { say: 'It needs a regex that keeps quoted fields whole.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Think it through before you answer.', live: opened('The parser splits on every comma', 'Paragraph 1 of a long chain', 'It needs a regex') });
+  }, { ready: 'Think it through before you answer.', live: [tower('each reasoning item is a Thought row, the commentary and the answer replies of their own', ['Thought', 'The parser splits on every comma.', 'It needs a regex that keeps quoted fields whole.']),
+    ...opened('The parser splits on every comma', 'Paragraph 1 of a long chain', 'It needs a regex')] });
 
   add('replies', 2, (c) => {
     c.turn({ user: 'Summarise the change with examples.', steps: [{ say: MARKDOWN.replace('CWD/', `${cwd.replace(/\\/g, '/')}/`), phase: 'final_answer' }] });
     c.turn({ user: 'Explain every detail.', steps: [{ say: Array.from({ length: 50 }, (_, i) => `Point ${i + 1}: one more detail of the change and why it is safe to ship.`).join('\n\n'), phase: 'final_answer' }] });
-  }, { ready: 'What changed', marks: [{ name: 'table', text: 'quoted' }, { name: 'images', text: 'A quoted note' }, { name: 'long', text: 'Point 50:' }] });
+  }, { ready: 'What changed', marks: [{ name: 'table', text: 'quoted' }, { name: 'images', text: 'A quoted note' }, { name: 'long', text: 'Point 50:' }],
+    live: [tower('a reply\'s markdown: headings, lists, a table, a code block named by its language, links to a file\'s line and the web, a quote, and a long reply whole',
+      ['What changed', 'a nested point', 'Case', 'quoted', 'JavaScript', 'the parser (line 12)', 'the CSV rules', 'A quoted note about the change.', 'Point 50:']),
+      tower('an image a reply names by its whole path shows in the reply; one at a web address is a link that opens in the browser, never loaded by the page', [], [],
+        { hasSelector: ['img[alt="the blue picture by its whole path"]', 'a.image-link'], lacksSelector: ['img[src^="http:"]', 'img[src^="https:"]'] })] });
 
   add('plan', 3, (c) => {
     c.turn({ user: 'Fix the parser step by step.', steps: [
@@ -93,11 +100,12 @@ function cases({ cwd, now }) {
       { say: 'The plan is nearly done.', phase: 'final_answer' },
     ] });
     c.turn({ user: 'Finish it.', steps: [{ plan: [{ step: 'Read the parser', status: 'completed' }, { step: 'Handle quoted commas', status: 'completed' }, { step: 'Run the tests', status: 'completed' }] }, { say: 'All three steps are done.', phase: 'final_answer' }] });
-  }, { ready: 'Fix the parser step by step.', live: opened('Fix the parser step by step.', 'Finish it.') });
+  }, { ready: 'Fix the parser step by step.', live: [tower('each update_plan is a plan card with its steps\' states and its explanation, the replay reading them from the rollout', ['Update plan', '3 items · 1 done', '3 items · 2 done', '3 items · 3 done', 'Fixing the split in three steps.']),
+    ...opened('Fix the parser step by step.', 'Finish it.')] });
 
   add('proposal', 4, (c) => {
     c.turn({ user: 'Plan the migration first.', steps: [{ proposal: '# Migrate the parser\n\n1. Add the new split.\n2. Port the callers.\n3. Remove the old code.\n' }, { say: 'Here is the plan.', phase: 'final_answer' }] });
-  }, { ready: 'Plan the migration first.' });
+  }, { ready: 'Plan the migration first.', live: [tower('a plan proposed in plan mode is a row named after it that opens the plan', ['Codex’s plan', 'Migrate the parser'])] });
 
   add('commands', 5, (c) => {
     c.turn({ user: 'Run the checks.', steps: [
@@ -114,7 +122,9 @@ function cases({ cwd, now }) {
       { say: 'The checks ran; one file is missing.', phase: 'final_answer' },
     ] });
     c.turn({ user: 'Run the long test and stop it.', end: 'aborted', steps: [{ command: 'for i in $(seq 1 100); do echo test $i; sleep 0.2; done', output: 'test 1\ntest 2\n', exit: 130, status: 'failed' }] });
-  }, { ready: 'Run the checks.', live: opened('Run the checks.', 'red error', 'npm test', 'head -c 64', 'rm -rf build', 'Run the long test') });
+  }, { ready: 'Run the checks.', live: [tower('each command is a row named by what Codex read it as, with its output, its exit code when it failed, No output, the long output cut to a line count, a declined one saying so and a stopped turn ending Interrupted',
+      ['Listed', 'parser.js', 'for parse in src', 'Exit code 1', 'No output', 'npm test', 'more lines', 'The command was declined.', 'hello Ada', 'Exit code 130', 'Interrupted']),
+    ...opened('Run the checks.', 'red error', 'npm test', 'head -c 64', 'rm -rf build', 'Run the long test')] });
 
   add('files', 6, (c) => {
     c.turn({ user: 'Make the changes.', steps: [
@@ -126,7 +136,9 @@ function cases({ cwd, now }) {
       { patch: [{ path: 'secret.txt', add: 'do not write\n' }], status: 'declined' },
       { say: 'Four changes landed; one write failed and one you declined.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Make the changes.', live: opened('Make the changes.', 'generated.js', 'locked', 'secret.txt', 'Four changes landed') });
+  }, { ready: 'Make the changes.', live: [tower('each file change is an Edit row with its diff, a move and a deletion said so, a declined one saying so, and the turn ends with its change card',
+      ['Add notes.md', 'Update src/parser.js', 'Move to b.txt', 'Delete old.txt', 'Add src/generated.js', 'The change was declined.', 'Edited 5 files', 'Show 2 more files', 'View changes']),
+    ...opened('Make the changes.', 'generated.js', 'locked', 'secret.txt', 'Four changes landed')] });
 
   add('mcp', 7, (c) => {
     c.turn({ user: 'Use the demo tools.', steps: [
@@ -138,7 +150,9 @@ function cases({ cwd, now }) {
       { mcp: { server: 'demo', tool: 'delete_rows', args: { table: 'users', where: 'true' }, content: [{ type: 'text', text: 'user rejected MCP tool call' }], isError: true, readOnly: false } },
       { say: 'All the demo tools ran.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Use the demo tools.', live: opened('Use the demo tools.', 'table', 'All the demo tools ran.') });
+  }, { ready: 'Use the demo tools.', live: [tower('each MCP call is a row of its server and tool with its result: text, an error marked so, a protocol error, structured content and a call the user declined',
+      ['Echo text', 'echo: hello from the model', 'Draw a picture', 'The tool failed: the table "orders" does not exist.', 'Mcp error: -32603', '"rows"', 'user rejected MCP tool call']),
+    ...opened('Use the demo tools.', 'table', 'All the demo tools ran.')] });
 
   add('web-images', 8, (c) => {
     c.turn({ user: 'Look it up and show me.', steps: [
@@ -150,7 +164,8 @@ function cases({ cwd, now }) {
       { image: { prompt: 'A small red square icon for the parser', result: RED.toString('base64') } },
       { say: 'I looked it up, looked at two pictures and made an icon.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Look it up and show me.', live: opened('Look it up and show me.', 'I looked it up') });
+  }, { ready: 'Look it up and show me.', live: [tower('each web search is a row of what it searched, opened or found, two images looked at are one row, and a made image shows', ['Web search', 'csv split quoted commas javascript', 'https://example.com/csv', "'quoted' in https://example.com/csv", 'Viewed 2 images', 'A small red square icon for the parser']),
+    ...opened('Look it up and show me.', 'I looked it up')] });
 
   const child = conversation({ id: idOf(91), cwd, start: start + 120000 });
   add('agents', 9, (c) => {
@@ -174,7 +189,8 @@ function cases({ cwd, now }) {
     return [{ id: child.id, lines: child.lines }];
   }, { ready: 'Count the lines with a helper agent.', live: opened('Count the lines with a helper agent.', 'The helper counted') });
   /* The sub-agent's own conversation, opened by itself, as a click on its row opens it. */
-  out.push({ name: 'agent-transcript', rollouts: [{ id: child.id, lines: child.lines }, out[out.length - 1].rollouts[0]], ready: 'There are 42 lines in total.' });
+  out.push({ name: 'agent-transcript', rollouts: [{ id: child.id, lines: child.lines }, out[out.length - 1].rollouts[0]], ready: 'There are 42 lines in total.',
+    live: [tower('a sub-agent\'s own conversation shows each of its turns', ['wc -l src/*.js', 'There are 42 lines in total.', 'Also say which file is longer.', 'b.js is longer, with 22 lines.'])] });
 
   add('questions', 10, (c) => {
     c.turn({ user: 'Build it.', steps: [
@@ -190,7 +206,7 @@ function cases({ cwd, now }) {
 
   add('context', 11, (c) => {
     c.turn({ user: 'Read the whole log.', steps: [{ command: 'cat build.log', output: LONG_LINES + '\n' }, { tokens: 236000 }, { say: 'The log is long; the context is nearly full.', phase: 'final_answer' }], input: 236000 });
-  }, { ready: 'Read the whole log.', live: opened('Read the whole log.', 'The log is long') });
+  }, { ready: 'Read the whole log.', live: [tower('a turn with the context nearly full says how much of it is used', ['ctx 91%', 'build.log']), ...opened('Read the whole log.', 'The log is long')] });
 
   /* ---- a running turn: the model stand-in answers the message each case sends with its calls ---- */
   let callN = 0;
@@ -202,51 +218,52 @@ function cases({ cwd, now }) {
   const reply = (text, more = {}) => ({ items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text, annotations: [] }] }], ...more });
   const liveCase = (name, n, send, respond, wait, more = {}) => add(name, n, (c) => {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
-  }, { ready: 'Get ready.', live: [{ respond }, { send }, { wait }, { picture: 'live' }, ...(more.after || [])], note: more.note });
+  }, { ready: 'Get ready.', live: [{ respond }, { send }, { wait }, ...(more.checks || []), { picture: 'live' }, ...(more.after || [])], note: more.note });
   /* Once the turn has ended, Codex's fold of its work opened and the page pictured again (live-open). */
-  const afterEnd = (text) => ({ after: [{ wait: text }, { expandAll: { official: true } }, { picture: 'live-open' }] });
+  const afterEnd = (text, checks = []) => ({ after: [{ wait: text }, ...checks, { expandAll: { official: true } }, { picture: 'live-open' }] });
+  const checked = (...checks) => ({ checks });
 
   liveCase('live-approval-command', 21, 'Make the build folder outside the sandbox.',
     [{ items: [exec('mkdir -p /tmp/cxp-build', { sandbox_permissions: 'require_escalated', justification: 'Create the build folder the release needs' })] }, reply('Made it.')],
-    'cxp-build');
+    'cxp-build', checked(tower('a command\'s approval waits over the message box with the command, why and the answers', ['Allow this command?', 'mkdir -p /tmp/cxp-build', 'Create the build folder the release needs', 'Allow once', 'Deny'])));
   liveCase('live-approval-patch', 22, 'Write the note outside the project.',
     [{ items: [{ type: 'custom_tool_call', call_id: 'call_live_patch', name: 'apply_patch', status: 'completed', input: '*** Begin Patch\n*** Add File: /tmp/cxp-outside/note.md\n+# A note written outside the project\n*** End Patch' }] }, reply('Wrote it.')],
-    'note.md');
+    'note.md', checked(tower('a file change\'s approval waits with the file and its lines', ['Make this edit to note.md?', '# A note written outside the project', 'Allow once'])));
   liveCase('live-permission-network', 23, 'Fetch the dependency list.',
     [{ items: [search('permissions request network access')] }, { items: [call('request_permissions', { reason: 'Download the dependency list from the registry', permissions: { network: { enabled: true } } }, 'permissions')] }, reply('Fetched.')],
-    'Download the dependency list');
+    'Download the dependency list', checked(tower('a request for network access waits with why', ['Allow Codex to connect to the internet?', 'Download the dependency list from the registry'])));
   liveCase('live-permission-files', 24, 'Write the cache.',
     [{ items: [search('permissions request file system write')] }, { items: [call('request_permissions', { reason: 'Write the build cache', permissions: { file_system: { write: ['/tmp/cxp-cache'] } } }, 'permissions')] }, reply('Cached.')],
-    'Write the build cache');
+    'Write the build cache', checked(tower('a request to write a folder waits with the folder and why', ['/tmp/cxp-cache', 'Write the build cache'])));
   liveCase('live-mcp-form', 25, 'Clear the old orders.',
     [{ items: [search('demo delete rows')] }, { items: [call('delete_rows', { table: 'orders', where: 'id < 10' }, 'mcp__demo')] }, reply('Cleared.')],
-    'delete_rows');
+    'delete_rows', checked(tower('an MCP tool\'s approval form waits with the tool and its arguments', ['delete_rows', 'orders', 'id < 10'])));
   liveCase('live-question', 26, 'Build it.',
     [{ items: [search('ask user question input')] }, { items: [call('request_user_input', { questions: [{ id: 'target', header: 'Target', question: 'Which target should the build use?',
       options: [{ label: 'Release (Recommended)', description: 'Optimised, no debug info' }, { label: 'Debug', description: 'With symbols' }] }] }, 'message_user')] }, reply('Built.')],
-    'Which target should the build use?');
+    'Which target should the build use?', checked(tower('the model\'s question, not blocking as Codex sends it, is a card to answer with its options', ['Which target should the build use?', 'Release (Recommended)', 'Debug', 'Submit answer'], ["Couldn't show this part", 'Something went wrong'])));
   liveCase('live-command-running', 27, 'Run the slow tests.',
     [{ items: [exec('for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done', { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
-    { official: 'Running command', tower: 'slow test 6 passed' }, afterEnd('The slow tests passed.'));
+    { official: 'Running command', tower: 'slow test 6 passed' }, { ...afterEnd('The slow tests passed.'), ...checked(tower('a running command shows what it prints as it runs, and the terminal it holds', ['slow test 6 passed', '1 terminal'])) });
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
-    'running in the background', afterEnd('running in the background'));
+    'running in the background', { ...afterEnd('running in the background'), ...checked(tower('a command left running as its turn ends says it runs in the background', ['Started in the background', '1 terminal'])) });
   liveCase('live-streaming', 29, 'Explain the change slowly.',
     [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
-    'Sentence 3 of');
+    'Sentence 3 of', checked(tower('a reply shows as it streams', ['Sentence 3 of'])));
   liveCase('live-thinking', 30, 'Think about it first.',
     [{ gapMs: 1500, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null }] }, reply('The regex it is.')],
-    { official: 'Think about it first.', tower: 'Think about it first.' }, afterEnd('The regex it is.'));
+    { official: 'Think about it first.', tower: 'Think about it first.' }, afterEnd('The regex it is.', [tower('a streamed reasoning summary ends as a Thought row with how long it took', ['Thought for'])]));
   liveCase('live-mcp-running', 31, 'Wait for the slow tool.',
     [{ items: [search('demo slow')] }, { items: [call('slow', { ms: 25000 }, 'mcp__demo')] }, reply('The slow tool finished.')],
-    { official: 'Thinking', tower: 'Slow' }, afterEnd('The slow tool finished.'));
+    { official: 'Thinking', tower: 'Slow' }, { ...afterEnd('The slow tool finished.'), ...checked(tower('an MCP call in progress is its row while the turn works', ['Demo', 'Slow', 'Working'])) });
   liveCase('live-subagent-running', 32, 'Ask a helper to check the totals.',
     [{ items: [search('spawn agent wait')] }, { items: [call('spawn_agent', { message: 'Check the totals slowly.' }, 'multi_agent_v1')] }, { items: (body) => [call('wait_agent', { targets: [spawned(body)], timeout_ms: 60000 }, 'multi_agent_v1')] }, reply('The helper is done.'),
       { child: true, gapMs: 3000, items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Checking the totals one row at a time, which takes a while to finish, so the helper is still running when the page is pictured.' }] }] }],
-    { official: 'background agent', tower: 'Check the totals slowly' }, afterEnd('The helper is done.'));
+    { official: 'background agent', tower: 'Check the totals slowly' }, { ...afterEnd('The helper is done.'), ...checked(tower('a sub-agent at work is its row, running, and the background agents over the message box', ['Check the totals slowly.', 'Running', '1 background agent'])) });
   liveCase('live-plan', 33, 'Fix it step by step.',
     [{ items: [call('update_plan', { explanation: 'Three steps.', plan: [{ step: 'Read the parser', status: 'completed' }, { step: 'Handle quoted commas', status: 'in_progress' }, { step: 'Run the tests', status: 'pending' }] })] }, reply('Working through the plan.')],
-    'Working through the plan.', afterEnd('Working through the plan.'));
+    'Working through the plan.', { ...afterEnd('Working through the plan.'), ...checked(tower('a plan updated while the turn runs is a plan card', ['Update plan', '3 items · 1 done', 'Three steps.'])) });
 
   return out;
 }

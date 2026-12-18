@@ -505,8 +505,12 @@ async function live(t, frame, side, steps, dir, got) {
           /* Each fold is clicked once: a second click would fold it again. */
           const folds = [...area.querySelectorAll('[aria-expanded="false"], button, [role="button"]')].filter((e) => e.offsetParent !== null && !e.hasAttribute('data-cx-opened')
             && (e.getAttribute('aria-expanded') === 'false' || (re.test(String(e.innerText || '').trim()) && e.getAttribute('aria-expanded') !== 'true')));
-          for (const f of folds) { f.setAttribute('data-cx-opened', ''); f.click(); }
-          return folds.length;
+          /* A fold's heading and the button in it both match: only the innermost is clicked, or the second click folds it
+             again. */
+          const inner = folds.filter((f) => !folds.some((g) => g !== f && f.contains(g)));
+          for (const f of folds) f.setAttribute('data-cx-opened', '');
+          for (const f of inner) f.click();
+          return inner.length;
         }, words).catch(() => 0);
         await settled(frame, 6000);
         if (!n) break;
