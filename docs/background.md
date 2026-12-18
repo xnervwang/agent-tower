@@ -8,7 +8,7 @@ By default, Agent Tower runs Claude Code, Codex and OpenCode conversations in it
 
 If you close a tab during a turn, you can still see the conversation marked as working in the **Conversations** sidebar. It appears as unread when the turn ends.
 
-If you close a new conversation's tab before you send the first message, it stays in the background process for a while, like other closed conversations. You won't see it in the conversation lists or the **Supervisor** panel.
+If you close a new conversation's tab before you send the first message, the background process stops it at once. You won't see it in the conversation lists or the **Supervisor** panel.
 
 Reloading the window, quitting VS Code or losing the Remote-SSH connection leaves the turn running. Its permission requests and questions wait for you. When you reopen the conversation or VS Code restores its tab, you can see what happened and answer them.
 
