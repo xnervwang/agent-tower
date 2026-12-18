@@ -49,6 +49,7 @@ const OC = require('./opencode-turns');
 const { pointerAway } = require('./pointer-away');
 const TURN = require('../helper/stand-in-turns/claude-page-steady');
 const JW = require('./jump-watch');
+const SB = require('./steady-begun');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const CX_FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -562,10 +563,13 @@ async function runCodex(t) {
     await sleep(500);
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("agentTower.chat.newCodexConversation"); return true;').catch(() => {});
     if (!check(!!(await find()), 'cx-page-steady: a Codex page opens through the stand-in channel')) return;
-    /* One short turn first: a new conversation's first message starts its thread and loads the page again. */
+    /* One short turn first: a new conversation's first message starts its thread and loads the page again. Each turn's
+       lines are written once the stand-in has started it (lib/steady-begun.js): the page shows the turn running before
+       Codex starts it, and a line written before then would be counted as an earlier turn's. */
+    const first = SB.begun(ctl);
     await f.evaluate(sendThroughForm, 'Hold steady, first');
     await until(async () => ((await find()) && (await statusIs(until, () => f, 'busy', 2000)) ? true : null), 30000);
-    await sleep(300);
+    await SB.startedAfter(until, ctl, first);
     say('end');
     await find();
     check(await statusIs(until, () => f, 'idle', 30000), 'cx-page-steady: a first turn runs and ends');
@@ -581,8 +585,9 @@ async function runCodex(t) {
       async fill() {
         for (let i = 0; i < FILL_TURNS && !filled(await room()); i++) {
           const id = `fill${++fills}`;
+          const before = SB.begun(ctl);
           if (!(await f.evaluate(sendThroughForm, `Hold steady, fill ${fills}`).catch(() => false))) return false;
-          if (!(await statusIs(until, () => f, 'busy'))) return false;
+          if (!(await statusIs(until, () => f, 'busy')) || !(await SB.startedAfter(until, ctl, before))) return false;
           say(`stream ${id} ${FILL_WORDS}`);
           await until(() => f.evaluate((x) => (document.getElementById('log').textContent.includes(x) ? true : null), `done-${id}.`).catch(() => null), 30000);
           say('end');
@@ -592,9 +597,10 @@ async function runCodex(t) {
       },
       async turn(k, phase) {
         const id = `m${k}`;
+        const before = SB.begun(ctl);
         await f.evaluate(phaseIs, 'sending');
         if (!(await f.evaluate(sendThroughForm, `Hold steady, turn ${k}`).catch(() => false))) return false;
-        if (!(await statusIs(until, () => f, 'busy'))) return false;
+        if (!(await statusIs(until, () => f, 'busy')) || !(await SB.startedAfter(until, ctl, before))) return false;
         await phase('running', RUNNING_MS);
         say(`stream ${id} ${WORDS}`);
         await phase('streaming', 300, `done-${id}.`);
