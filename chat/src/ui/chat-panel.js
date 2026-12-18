@@ -1167,7 +1167,8 @@ class ChatPanel {
        empty page its hint, until the latest conversations come, which would take the hint's place ('recent'); and with
        Focus view on, the log, until the page has it on ('view'), which would otherwise show the rows it hides first. */
     let focusOn = false;
-    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus() === true; } catch (_) { focusOn = false; }
+    /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
+    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
