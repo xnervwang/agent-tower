@@ -16,9 +16,10 @@
  * ink, size and opacity of its row's time, in Dark 2026, Light 2026 and Default High Contrast; at 346 and 393 pixels
  * wide the rows' lines wrap between their figures, each figure whole and nothing past the log's column, and so do the
  * lines under the turns' last replies with the turn's figures, Copy and Bookmark level with the last line of the line
- * they share and clear of it; at 346 pixels the line over "Again." wraps, and the one under the last reply where it
- * does, their lines as far apart as the Read's beside them, in Dark 2026, Light 2026, Default High Contrast and Default
- * High Contrast Light. Then the same two turns in a conversation of the secondary side bar, laid out 346 pixels wide: the same.
+ * they share and clear of it, at 346 pixels in Dark 2026, Light 2026, Default High Contrast and Default High Contrast
+ * Light. Where the line over "Again." and the one under the last reply wrap, their lines are as far apart as the
+ * Read's beside them; whether they do at 346 and 393 pixels depends on the system's monospace font, so the page is
+ * read 262 pixels wide too, where both wrap in any of those fonts. Then the same two turns in a conversation of the secondary side bar, laid out 346 pixels wide: the same.
  * The channel setting, the engine for new conversations, the theme, the layout, the side bar and the tab are put back
  * as they were.
  */
@@ -27,11 +28,14 @@ const path = require('path');
 const common = require('./t3-replies-common');
 const { FILES, WORDS } = require('../helper/stand-in-turns/claude-row-figures');
 const { widthTo, sideKept, sideShown } = require('./editor-room');
+const { pointerAway } = require('./pointer-away');
 
 const THEMES = Object.freeze([['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']]);
 /* The themes the narrow page is read in. */
 const NARROW_THEMES = Object.freeze([...THEMES, ['Default High Contrast Light', 'high-contrast-light']]);
-const WIDTHS = Object.freeze([346, 393]);
+const WIDTHS = Object.freeze([346, 393, 262]);
+/* The width where the lines over "Again." and under the last reply wrap whatever the system's monospace font. */
+const NARROWEST = 262;
 /* How far two sizes or edges may be apart and still be the same. */
 const NEAR = 0.5;
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
@@ -179,8 +183,9 @@ async function run(t) {
     /* At `px` pixels wide, `where` naming the place and the theme: each row's line keeps each of its figures whole, on
        one line, inside the log's column; so does the line under each turn's last reply, with the turn's figures, Copy
        and Bookmark level with that line's last line and clear of it. Level is within LEVEL: each button is drawn a
-       pixel into the room over its row (claude-reply-tail.css), a line of one line as much as a wrapped line's last. At the narrower width the line over the words "Again." wraps, and the last reply's where it
-       does, their lines as far apart as the Read's beside them. */
+       pixel into the room over its row (claude-reply-tail.css), a line of one line as much as a wrapped line's last.
+       Where the line over the words "Again." and the last reply's wrap, and at NARROWEST, where they must, their lines
+       are as far apart as the Read's beside them. */
     const LEVEL = 1.5;
     const mid = (b) => (b.top + b.bottom) / 2;
     const apart = (a, b) => a.right <= b.left + NEAR || b.right <= a.left + NEAR || a.bottom <= b.top + NEAR || b.bottom <= a.top + NEAR;
@@ -200,15 +205,16 @@ async function run(t) {
           `${where}: Copy and Bookmark under the reply "${words}" are level with the last line of its line and clear of it`, r && { buttons: r.buttons, foot: r.foot, line: r.rects });
       }
       check(!v.sideways, `${where}: the log does not scroll sideways`, v.sideways);
-      if (px === WIDTHS[0]) {
-        const words = rowOf(v, 'words', WORDS.again), beside = rowsOf(v, 'call', readA).pop(), last = rowOf(v, 'words', WORDS.doneAgain);
-        check(!!words && !!beside && gap(words.tops) != null && gap(beside.tops) != null && Math.abs(gap(words.tops) - gap(beside.tops)) <= NEAR,
-          `${where}: the line over the words "${WORDS.again}" wraps with its lines as far apart as the Read's beside them`, { words: words && words.tops, read: beside && beside.tops });
-        /* Whether that line is too long for the column depends on the system's monospace font; where it wraps, its lines
-           are spaced as the Read's. */
-        check(!!last && !!beside && (last.turnTops.length < 2 || (gap(beside.tops) != null && Math.abs(gap(last.turnTops) - gap(beside.tops)) <= NEAR)),
-          `${where}: the line under the reply "${WORDS.doneAgain}", where it wraps, has its lines as far apart as the Read's over it`, { line: last && last.turnTops, read: beside && beside.tops });
-      }
+      const must = px === NARROWEST;
+      const words = rowOf(v, 'words', WORDS.again), beside = rowsOf(v, 'call', readA).pop(), last = rowOf(v, 'words', WORDS.doneAgain);
+      /* A line of one line passes but at NARROWEST; a wrapped one has its lines spaced as the Read's, which wraps too. */
+      const spaced = (tops) => !!beside && (gap(tops) == null ? !must : gap(beside.tops) != null && Math.abs(gap(tops) - gap(beside.tops)) <= NEAR);
+      check(!!words && spaced(words.tops), must
+        ? `${where}: the line over the words "${WORDS.again}" wraps with its lines as far apart as the Read's beside them`
+        : `${where}: the line over the words "${WORDS.again}", where it wraps, has its lines as far apart as the Read's beside them`, { words: words && words.tops, read: beside && beside.tops });
+      check(!!last && spaced(last.turnTops), must
+        ? `${where}: the line under the reply "${WORDS.doneAgain}" wraps with its lines as far apart as the Read's over it`
+        : `${where}: the line under the reply "${WORDS.doneAgain}", where it wraps, has its lines as far apart as the Read's over it`, { line: last && last.turnTops, read: beside && beside.tops });
     };
 
     /* The page narrowed beside an empty group: the rows' lines wrap between their figures. */
@@ -236,7 +242,7 @@ async function run(t) {
         await theme(THEMES[0][0]);
         await until(() => kindIs(c.f, THEMES[0][1]), 20000, 200);
         await shot('claude-row-figures-04-narrow', { features: ['claude-row-figures'], part: common.EDITOR,
-          expect: `The chat about ${px} pixels wide in Dark 2026 beside an empty group. The line over the words "${WORDS.one}", over the thinking row and over the words "${WORDS.again}" wraps, if it must, only between its parts (the time, the delay, "ctx …", "cost …", "stand-in-1"), each part whole, nothing running past the conversation's right edge; under "${WORDS.done}" and under "${WORDS.doneAgain}" the line with the turn's figures wraps the same way, "stand-in-1" whole on a line of its own, and under "${WORDS.doneAgain}" the copy and bookmark icons sit at the left of that line's last line, nothing drawn over them. Not: a part split across two lines, a part ending in "…", a scrollbar under the log.` });
+          expect: `The chat about ${px} pixels wide in Dark 2026 beside an empty group. The line over the words "${WORDS.one}", over the thinking row and over the words "${WORDS.again}" wraps, if it must, only between its parts (the time, the delay, "ctx …", "cost …", "stand-in-1"), each part whole, nothing running past the conversation's right edge; under "${WORDS.done}" and under "${WORDS.doneAgain}" the line with the turn's figures wraps the same way where it must, and under "${WORDS.doneAgain}" the copy and bookmark icons sit at the left of that line's last line, nothing drawn over them. Not: a part split across two lines, a part ending in "…", a scrollbar under the log.` });
       }
     }
 
@@ -301,7 +307,7 @@ async function run(t) {
       check(Math.abs(sideGot - WIDTHS[0]) <= 2, `the side bar's page is about ${WIDTHS[0]} pixels wide`, sideGot);
       await s.evaluate(`window.__readRowFigures = ${readRows.toString()}`);
       narrow(await s.evaluate(() => window.__readRowFigures()), `in the side bar ${WIDTHS[0]} pixels wide`, WIDTHS[0]);
-      await page.mouse.move(5, 5);
+      await pointerAway(page, s, until);
       await shot('claude-row-figures-05-side', { features: ['claude-row-figures'], part: SIDE,
         expect: `The secondary side bar about ${WIDTHS[0]} pixels wide in Dark 2026 with a Claude Code conversation of the same two turns. The line over "${WORDS.again}" and the line under "${WORDS.doneAgain}" wrap between their parts, "stand-in-1" whole on a line of its own, nothing past the side bar's right edge; under "${WORDS.doneAgain}" the copy and bookmark icons at the left of that line's last line. Not: a part split across two lines or ending in "…".` });
     }
