@@ -5,9 +5,14 @@
 /* What a Codex conversation's page draws as Codex's own panel does (media/codex-messages.js), over chat.css: only
    under body[data-agent="Codex"], so the other agents' pages keep theirs. */
 
-/* A reply's link to a file: the file's icon in front of its words and location. */
+/* A reply's link to a file: the file's icon in front of its words and location, kept on the line of the words' start
+   (the link does not wrap between the two; its words wrap as words do). */
 body[data-agent="Codex"] .md a.cx-file {
   text-decoration: none;
+  white-space: nowrap;
+}
+body[data-agent="Codex"] .md a.cx-file .cx-file-name {
+  white-space: normal;
 }
 body[data-agent="Codex"] .md a.cx-file .codicon {
   font-size: 14px;
@@ -453,6 +458,15 @@ body[data-agent="Codex"] .msg.user .bubble > .wake-badge {
   display: block;
   width: fit-content;
   margin: 1px 0 8px;
+}
+/* A message Codex gives no time for, as it gives none for the turns an older Codex wrote, keeps no room for one: its
+   first line starts where the lines under it do, as on Codex's panel, in the log and pinned at the top (chat.css keeps
+   6px after the time, .msg.user .meta and #pinned .pinned-text). */
+body[data-agent="Codex"] #log .msg.user .meta:has(> .time:empty):not(:has(> :not(.time))) {
+  margin-right: 0;
+}
+body[data-agent="Codex"] #pinned:not(.peer) .pinned-text[data-time=""]::before {
+  margin-right: 0;
 }
 /* Code in your words in the colour of the words, as Codex's panel draws it, rather than the colour VS Code gives code
    in a web view. */

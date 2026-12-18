@@ -2303,6 +2303,9 @@
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
+      /* Answered, its time is when it was asked and when it was answered (chat.js); the seconds after your message that
+         chat.js writes after a time would read as how long it waited (codex-timeline.css). */
+      entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
       if (!item.decision && !entry.cxDockable && (item.kind === 'permission' || entry.approvalCard || (entry.ccAsk && item.kind === 'question'))) asking.add(entry);
