@@ -8255,8 +8255,8 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
 }
 
 /* The header of a Claude Code or OpenCode page in a tab, as the Claude Code panel's new look has one over the
-   conversation: 34px high over a hairline, the title in bold from the column's left edge, and the three buttons ending
-   at the message box's right edge, 30px apart. */
+   conversation: 34px high over a hairline, the title in bold from the column's left edge, and its buttons ending at the
+   message box's right edge, 30px apart. */
 #pageHead {
   flex: none;
   display: flex;
@@ -8316,16 +8316,15 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
   opacity: 0.45;
   cursor: default;
 }
-/* The header's history button opens the folder's other conversations, so the row under the message box has none, as
-   the Claude Code panel's has none. The header and the bottom bar are both children of the body; a :has() rule on the
-   body would have the browser check the whole page again after any change in it. */
+/* A page with the header has no history button in the row under the message box, as the Claude Code panel's has
+   none: the conversation list opens the folder's other conversations. The header and the bottom bar are both children
+   of the body; a :has() rule on the body would have the browser check the whole page again after any change in it. */
 #pageHead ~ #bottom #tools #historyBtn {
   display: none;
 }
 /* In a tab a Codex page has the new look's header (claude-page-head.css), measured from the column's edges as a Codex
-   page lays out its log and its message box, the page's sides. Codex's More and Settings, and the spinner in place of
-   the history button's clock while a Codex conversation is in progress (codex-chrome.js), are as large as the drawn
-   marks. */
+   page lays out its log and its message box, the page's sides. Codex's More and Settings (codex-chrome.js) are as
+   large as the drawn mark. */
 body[data-agent="Codex"] #pageHead.cc-head {
   --chat-edge: var(--page-side);
 }

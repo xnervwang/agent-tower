@@ -77,7 +77,7 @@ function makeDoc() {
    order before the message box, as chat-panel.js puts #modelMenu before #composer), and the buttons after it. */
 function page({ filter = false, slider = true } = {}) {
   const { doc, node } = makeDoc();
-  const head = node('button', { name: 'headNew' });
+  const head = node('button', { name: 'headMarks' });
   const menu = node('div', { tabindex: '-1' });
   const box = filter ? node('input', { name: 'filter' }) : null;
   const list = node('div', { tabindex: '-1' });
