@@ -7172,7 +7172,7 @@
       box.append(el('div', 'goal-edit-title', 'Hook stats'), counts, el('div', 'hook-history', 'Run history'), list, row);
       cover.append(box);
       document.body.append(cover);
-      const shut = () => { cover.hidden = true; input.focus(); };
+      const shut = () => { cover.hidden = true; boxBack(); };
       close.addEventListener('click', shut);
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) shut(); });
       window.addEventListener('keydown', (e) => { if (!cover.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); } }, true);
@@ -7244,7 +7244,7 @@
       box.prepend(mark, shut);
       cover.append(box);
       document.body.append(cover);
-      const close = () => { cover.hidden = true; goalEdit.saving = false; input.focus(); };
+      const close = () => { cover.hidden = true; goalEdit.saving = false; boxBack(); };
       const go = () => {
         if (save.disabled) return;
         goalEdit.saving = true;
@@ -11384,6 +11384,13 @@
   /* The keyboard's focus in the message box, as Focus the Message Box asks. VS Code gives the page the focus only after
      it has brought the tab forward, and a page that has not got it yet cannot take it: then the box takes it once the
      page has it, if that comes within BOX_FOCUS_MS and nothing on the page has the focus by then. */
+  /* The keyboard given back to the message box as a bar or a dialog over the page closes, or, while the box is hidden,
+     to what is in its place: on a Codex page the suggestion of Approve for me, whose card hides the box
+     (codex-composer.js focusInPlace). */
+  function boxBack() {
+    if (CX && typeof CX.focusInPlace === 'function' && CX.focusInPlace()) return;
+    input.focus();
+  }
   const BOX_FOCUS_MS = 3000;
   let boxFocusUntil = 0;
   function focusBox() {
@@ -13870,7 +13877,7 @@
      Code panel (media/claude-find.js), Esc there closing it before what is below; a closed call's words come from its
      item. Where a call's row folds its change (DF), the lines it leaves out are looked in and shown when gone to, as
      the panel's find shows them; DF is undeclared where a check runs this line on its own. */
-  if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: () => input.focus(), untilFound: typeof DF !== 'undefined' && !!DF });
+  if (window.ClaudeFind) window.ClaudeFind.create({ log, item: (id) => (nodes.get(id) || {}).item || null, back: boxBack, untilFound: typeof DF !== 'undefined' && !!DF });
 
   /* Esc closes the open box or list, and otherwise declines the request or cancels the question waiting for an answer
      or stops the turn (C.escapeAction); 1, 2 and 3 answer a permission request; , and .
