@@ -11,7 +11,9 @@
  * worktree for a screen reader, its tip Open <name> in a new window); after a turn that left it, the bar goes. Each
  * call's row has the name the Claude Code panel's new look gives it, "Enter worktree" or "Exit worktree" and the
  * input's field it reads (the worktree's name, the action), and is open on the call's result, without the program's
- * sentence that the session now works in the worktree and with no box of the input. The folder is put back as it was.
+ * sentence that the session now works in the worktree where the result came as one text, the box then opening the
+ * whole result in an editor, and with that sentence where it came as a block of text, as the panel shows each; with no
+ * box of the input. The folder is put back as it was.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -92,6 +94,20 @@ async function run(t) {
     check(!!entered && entered.open && entered.output.startsWith(intoHead) && entered.output.endsWith(`${path.basename(treeOf(folder))}.`) && !entered.output.includes(TAIL.trim().split('.')[0])
       && entered.input === '', 'open on its result, without the program\'s sentence that the session now works in the worktree, and with no box of its input', { entered, intoHead });
     check(!!entered && !entered.outLabel && entered.outFont, 'its result in the font of the row\'s words, its OUT label kept for a screen reader only', entered);
+    /* The box opens the whole result in an editor, the sentence left off the box at its end, as the panel's box does
+       where it leaves the sentence off. Tabs an earlier step left open are closed first. */
+    const OUT_PRE = '#log .tool:not(.other) > .tool-body > .tool-out pre';
+    await t.call('for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) if (x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content") await vscode.window.tabGroups.close(x); return true;').catch(() => {});
+    const pre = c.f.locator(OUT_PRE).first();
+    await pre.hover().catch(() => {});
+    /* The page's own tip takes the title into data-tip while the pointer is on it (media/claude-page-tip.js). */
+    const opens = await until(() => c.f.evaluate((sel) => { const b = document.querySelector(sel).closest('.tool-out'); return b.classList.contains('opens') ? { tip: b.title || b.getAttribute('data-tip') || '' } : null; }, OUT_PRE), 5000, 100);
+    check(!!opens && opens.tip === 'Open in an editor', 'pointed at, its box says it opens in an editor', opens);
+    await pre.click().catch(() => {});
+    const tab = await until(() => t.call(`const e = vscode.window.activeTextEditor;
+      return e && e.document.uri.scheme === "agent-tower-content" ? { text: e.document.getText() } : null;`), 15000, 200);
+    check(!!tab && tab.text.startsWith(intoHead) && tab.text.endsWith(TAIL.trim()), 'clicked, it opens the whole result in an editor, the sentence at its end too', tab && { text: tab.text.slice(-160) });
+    if (tab) await t.call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await shot('claude-worktree-follow-01-entered', { features: ['claude-worktree-follow'], part: common.EDITOR,
       expect: `A Claude Code chat tab after the message "[turn:claude-worktree-follow] enter": a row "Enter worktree" with "${NAME}", open on a box that reads "Switched to worktree ${NAME} at" and the worktree's path, and the reply "${ENTERED}". At the top of the page, under the tab's header, a bar with a forked-branch icon, "In worktree", the name "${NAME}" and a small "Open" button at its right. Not: the page with no such bar, or a red error card.` });
 
@@ -103,6 +119,13 @@ async function run(t) {
     const [leftHead, leftTail] = saidOf(false, '\u0000').split('\u0000');
     check(!!left && left.summary === 'keep' && left.open && left.output.startsWith(leftHead) && left.output.endsWith(leftTail) && left.input === '',
       'the call that left it has its row named Exit worktree, its action keep, and is open on its result', await c.f.evaluate(readRows));
+
+    /* A result that came as a block of text shows whole, the sentence too, as the panel shows such a result. */
+    await c.send('[turn:claude-worktree-follow] enter blocks');
+    if (!check(!!(await c.ended(ENTERED)), 'a third message enters the worktree again, the call\'s result a block of text', await c.state().catch(() => null))) return;
+    const again = await until(async () => { const rows = (await c.f.evaluate(readRows)).filter((r) => r.name === 'Enter worktree'); return rows.length >= 2 ? rows[rows.length - 1] : null; }, 10000);
+    check(!!again && again.open && again.output.startsWith(intoHead) && again.output.endsWith(TAIL.trim()),
+      'its row is open on the whole result, the sentence that the session now works in the worktree at its end', again);
     common.drewCleanly(check, await c.state(), 'the conversation that entered and left a worktree');
   } finally {
     await c.close();

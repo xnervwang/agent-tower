@@ -15,14 +15,17 @@
  *     messages in a conversation it opens again;
  *   - while the subagent filter shows the main conversation only (body.hide-subagents).
  *
+ * A ToolSearch call is not drawn as a step either (HIDDEN_CALLS): the panel draws no row for it anywhere, and the view
+ * model draws none for one in the main conversation.
+ *
  *   steps(child, background)   the steps to draw: { entries, dropped }, or null for none.
  *   paint(entry, item, d)      draws them in a box at the end of call row `entry` (the box made the first time, kept
  *                              after that), `item` the call's view item with its `child`; `d`: { doc, background,
- *                              render(target, text) the page's markdown, name(tool) the name a call row shows for tool
- *                              `tool` }. A step that has not changed since the last draw keeps its row; a step's call
- *                              row that was open stays open when drawn again. The log's line runs from the call's dot
- *                              to the last step's (lineInto()), measured once the box is laid out and again as its size
- *                              changes.
+ *                              render(target, text) the page's markdown, name(tool, step) the name a call row shows for
+ *                              tool `tool`, `step` the step }. A step that has not changed since the last draw keeps
+ *                              its row; a step's call row that was open stays open when drawn again. The log's line
+ *                              runs from the call's dot to the last step's (lineInto()), measured once the box is laid
+ *                              out and again as its size changes.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
  * chat.js.
@@ -38,11 +41,13 @@
   const ROW_DOT = 22;
   const STEP_DOT = 10;
   const parts = new WeakMap();
+  /* The calls the panel draws no row for (src/ui/view-model.js HIDDEN_TOOLS). */
+  const HIDDEN_CALLS = new Set(['ToolSearch']);
 
   /* The steps to draw under the call row of subagent `child`. */
   function steps(child, background) {
     if (!child || typeof child !== 'object' || background) return null;
-    const all = Array.isArray(child.entries) ? child.entries : [];
+    const all = (Array.isArray(child.entries) ? child.entries : []).filter((e) => !(e && e.kind === 'tool' && HIDDEN_CALLS.has(String(e.name || ''))));
     const entries = all.filter((e) => e && typeof e === 'object' && e.replayed !== true && (e.kind === 'tool' || String(e.text || '').trim() !== ''));
     if (!entries.length) return null;
     /* How many earlier steps were dropped from the start of the child's list; counted only while none of its steps
@@ -59,7 +64,7 @@
     if (e.kind === 'tool') {
       const row = make('details', `agent-step step-call state-${e.state === 'error' ? 'error' : e.state === 'running' ? 'running' : 'done'}`);
       const head = make('summary', 'step-head');
-      const name = typeof d.name === 'function' ? d.name(String(e.name || '')) : '';
+      const name = typeof d.name === 'function' ? d.name(String(e.name || ''), e) : '';
       head.append(make('span', 'step-name', name || String(e.name || 'Tool')));
       if (e.summary) head.append(make('span', 'step-words', String(e.summary)));
       if (e.state === 'error' && e.end) head.append(make('span', 'step-end', String(e.end)));
@@ -145,5 +150,5 @@
     return true;
   }
 
-  return { steps, paint, lineInto, BOX, ROW, ROW_DOT, STEP_DOT };
+  return { steps, paint, lineInto, BOX, ROW, ROW_DOT, STEP_DOT, HIDDEN_CALLS };
 }));

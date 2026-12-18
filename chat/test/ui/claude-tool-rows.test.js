@@ -70,7 +70,7 @@ test('getDiagnostics: none is a line ending in an underlined "No problems report
   assert.equal(O.diagnosticsView(diag({ minSeverity: 'Error' }, [])).none, false, 'a call that asked for more than a file is not "none"');
   assert.match(PAGE, /const label = problems && problems\.label \? \(problems\.none \? problems\.label : ''\) :/, 'the count is not written when the problems are listed');
   assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && AGENT !== 'Codex' && \(\(!!problems && problems\.none\)/);
-  assert.match(PAGE, /const opensWords = oneLine && problems \? 'output' : !!review && !!review\.view && !review\.view\.findings\.length \? 'input' : '';/,
+  assert.match(PAGE, /const opensWords = oneLine && problems \? 'output' : !!review && !!review\.view && !review\.view\.findings\.length \? 'input' : entersOpen \? 'output' : '';/,
     'No findings opens the input, also above a result of its own');
   assert.match(PAGE, /const part = entry\.state\.dataset\.opens;\n\s*if \(!part \|\| !entry\.item\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/,
     'the click opens that part of the call and does not open the row');

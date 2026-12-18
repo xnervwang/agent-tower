@@ -262,7 +262,7 @@ test('the page wires a search\'s row on a Claude Code page', () => {
   assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && item\.name === 'WebSearch'\) \{\n\s+entry\.inBox\.hidden = true;\n\s+WS\.paint\(entry, item, \{ sites: listed \? SCT\.sitesOf\(entry\.countEnd\.hits \|\| \[\]\) : \[\], declined: !!declined, newLook: NEW_LOOK, doc: document \}\);/);
   assert.match(PAGE, /if \(!entry\.shownOnce && prompt == null && WS\.opensAtOnce\(item, \{ listed, declined: !!declined \}\)\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
   assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && it\.name === 'WebSearch'\) result = WS\.shownText\(it, result\);/, 'the box shows what the search said without its first line');
-  assert.match(PAGE, /CFD\.folds\(entry\)\)\n\s+\|\| \(part === 'output' && typeof WS !== 'undefined' && !!WS && WS\.boxOpens\(entry\.item\) && !box\.classList\.contains\('search-list'\)\)\n\s+\|\| part === 'output' && !!entry\.outMore/,
+  assert.match(PAGE, /CFD\.folds\(entry\)\)\n\s+\|\| \(part === 'output' && typeof WS !== 'undefined' && !!WS && WS\.boxOpens\(entry\.item\) && !box\.classList\.contains\('search-list'\)\)\n(?:\s+\|\| \(part === 'output' && typeof TN [^\n]+\n)?\s+\|\| part === 'output' && !!entry\.outMore/,
     'its box opens the whole text in an editor, like any box that shows only part of its text');
   assert.doesNotMatch(PAGE, /function paintHits\(|function searchHits\(|tool-hits/, 'no list of its own read from the text');
   assert.doesNotMatch(CHAT_SHEET, /\.tool-hits|\.tool-hit\b/);

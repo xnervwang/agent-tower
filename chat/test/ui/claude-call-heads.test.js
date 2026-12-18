@@ -211,7 +211,7 @@ test('chat.js gives an MCP call\'s row the tool\'s words alone and writes what i
   assert.match(PAGE, /return head \? \{ \.\.\.head, \.\.\.\(HD \? \{ summary: head\.tool \} : \{\}\), mcp: true \} : null;/);
   assert.match(PAGE, /if \(HD && \(mcp \|\| \(problems && !asking\)\)\) \{\n\s*const on = inFolder\(\(mcp \? own\.about : problems\.head\.about\) \|\| ''\);\n\s*HD\.about\(entry\.summary, FR && AGENT === 'Claude Code' \? FR\.escaped\(on\) : on, document\);\n\s*HD\.together\(entry\.summary, entry\.summary\.textContent\);/);
   assert.match(PAGE, /if \(FR\) entry\.lead = FR\.lead\(entry\.name, entry\.summary, document\);/);
-  assert.match(PAGE, /put\(entry\.exit, code == null \? '' : `Exit code \$\{code\}`\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(HD\) HD\.beside\(entry\.lead, code == null \? '' : `Exit code \$\{code\}`\);/);
+  assert.match(PAGE, /put\(entry\.exit, shown == null \? '' : `Exit code \$\{shown\}`\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*if \(HD\) HD\.beside\(entry\.lead, shown == null \? '' : `Exit code \$\{shown\}`\);/);
 });
 
 test('a PowerShell call is a shell call, its row open on its command after ">" and its silence the panel\'s', () => {

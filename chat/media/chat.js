@@ -1775,19 +1775,45 @@
     const t = String(text || '').trim();
     if (t.startsWith('[Request interrupted by user')) return { label: 'Interrupted', reason: '' };
     if (!DECLINED.test(t)) return null;
+    /* The words the user gave, after DECLINED_REASON or in the other form a result may hold them in, without the note
+       the program adds after them (claude-ended-words.js reasonOf, withoutNote). */
     const at = t.indexOf(DECLINED_REASON);
-    return { label: 'Declined', reason: at >= 0 ? t.slice(at + DECLINED_REASON.length).trim() : '' };
+    const EW = endedWorder();
+    const reason = at >= 0 ? t.slice(at + DECLINED_REASON.length) : EW ? EW.reasonOf(t) : '';
+    return { label: 'Declined', reason: (EW ? EW.withoutNote(reason) : reason).trim() };
   }
   /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
-     `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. Only the
-     label and those words show, not what the model was told. A call stopped while it ran is Stopped, one stopped while
-     its request waited (`beforeRun`) Interrupted. */
+     `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. The row
+     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped, one stopped while its request
+     waited (`beforeRun`) Interrupted. */
   const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
   function outcomeOf(agent, item) {
     const it = item && typeof item === 'object' ? item : {};
     if (it.outcome === 'interrupted' && it.beforeRun === true) return { label: 'Interrupted', reason: '' };
     if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
     return declineOf(agent, it.state, it.result || '');
+  }
+  /* What a call's OUT box shows once `o` (outcomeOf) says how it ended: the words the user gave; on a Claude Code page,
+     where there are none, the call's result unless it is the program's own sentence for such an end, as the Claude
+     Code panel shows it (claude-ended-words.js, which the tests require and the page loads before this file). */
+  const endedWorder = () => (typeof module === 'object' && module.exports ? require('./claude-ended-words.js')
+    : typeof self !== 'undefined' && self.ClaudeEndedWords ? self.ClaudeEndedWords : null);
+  function endedOut(agent, item, o) {
+    if (!o) return '';
+    if (o.reason || agent !== 'Claude Code') return o.reason || '';
+    const EW = endedWorder();
+    const it = item && typeof item === 'object' ? item : {};
+    return EW ? EW.shown(it.result || '', it.forClaudeParts) : '';
+  }
+  /* What a call's OUT box shows of its result: endedOut for one that `o` (outcomeOf) says how it ended; on a Claude
+     Code page a failed shell call's output without the parts the program marks as written for the model alone (the
+     engine's `forClaudeParts`), as the panel shows it; else the result as it is. */
+  function resultShown(agent, item, o) {
+    if (o) return endedOut(agent, item, o);
+    const it = item && typeof item === 'object' ? item : {};
+    const text = it.result || '';
+    const EW = agent === 'Claude Code' && it.state === 'error' && Array.isArray(it.forClaudeParts) ? endedWorder() : null;
+    return EW ? EW.withoutForClaude(text, it.forClaudeParts) : text;
   }
   function exitCode(name, text) {
     /* A PowerShell call's output keeps its exit line, which its failed box draws first (claude-failed-out.js). */
@@ -2861,7 +2887,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -3609,6 +3635,10 @@
   /* A failed edit's or write's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: Failed
      at its right, its result's words above its change (claude-edit-failure.js). */
   const EF = AGENT !== 'Codex' && window.ClaudeEditFailure ? window.ClaudeEditFailure : null;
+  /* The words a Claude Code page's rows end in where the Claude Code panel's new look words them by what the program
+     says of the call: Not applied, Failed or none for a call declined where the program did not say why, a failed
+     command's exit code only from its result's first line (claude-end-words.js). */
+  const CEW = AGENT === 'Claude Code' && window.ClaudeEndWords ? window.ClaudeEndWords : null;
   /* The working line's words and the note under it while the agent retries a model call, on a Claude Code or OpenCode
      page, as the Claude Code panel's new look writes them (retry-note.js). */
   const RN = AGENT !== 'Codex' && window.ChatRetryNote ? window.ChatRetryNote : null;
@@ -5530,7 +5560,7 @@
        the middle at each press, with Show less, as the panel's new look does (window.ClaudeOutTail). */
     const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;
     const tailed = !!TF && !OL.listsOnly(command, true, ps ? CF.linesOf(result) : undefined);
-    const again = () => { const declined = P.outcomeOf(AGENT, entry.item); showOutput(entry, declined ? declined.reason : (entry.item && entry.item.result) || ''); };
+    const again = () => { const declined = P.outcomeOf(AGENT, entry.item); showOutput(entry, P.resultShown(AGENT, entry.item, declined)); };
     if (tailed && TF.show(entry, result, command, again)) return;
     if (window.ClaudeOutTail) window.ClaudeOutTail.clear(entry);
     let fold = shell && !entry.outAll && !live ? foldOf(result) : null;
@@ -5538,9 +5568,11 @@
     entry.outSteps = !!CF;
     if (fold && CF && entry.outPresses && (!fold.tail || fold.diff)) { fold = fold.hints || fold.diff ? null : CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
-       ink (window.ClaudeFailedOut). */
-    const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
-      && window.ClaudeFailedOut.takes(it.name, shell && entry.exitAtEnd, result) ? window.ClaudeFailedOut : null;
+       ink (window.ClaudeFailedOut). Not the result of one you declined or stopped, which did not fail and whose words,
+       where they show (P.endedOut), are in the box's own ink, as the panel draws them. */
+    const ended = !!P.outcomeOf(AGENT, it);
+    const FO = AGENT !== 'Codex' && it.state === 'error' && !ended && window.ClaudeFailedOut
+      && window.ClaudeFailedOut.takes(it.name, shell && (entry.exitAtEnd || entry.exitKept), result) ? window.ClaudeFailedOut : null;
     if (!FO && window.ClaudeFailedOut) window.ClaudeFailedOut.clear(entry);
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
@@ -5551,7 +5583,7 @@
     else if (MR && MST && entry.outPre) MST.clear(entry.outPre);
     /* On every page a failed command's output is drawn a line at a time (window.ClaudeShellFailure) where
        ClaudeFailedOut does not draw it; not why auto mode refused one, which is no failing line (blockedLead). */
-    if (!OL && !FO && shell && it.state === 'error' && !fold && !(CL && CL.blockOf(it)) && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
+    if (!OL && !FO && shell && it.state === 'error' && !ended && !fold && !(CL && CL.blockOf(it)) && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
@@ -5686,10 +5718,12 @@
      as the Claude Code panel's new look draws a call's change: the removed lines on the left and the added ones on the
      right, each block of them paired row by row, an unchanged line on both sides. */
   /* The name a call's row starts with when nothing names it otherwise: the tool's name, and for a Codex call the
-     name of its kind of call, as the Claude Code panel's new look names a call by its tool (Bash, Edit, Agent). */
+     name of its kind of call, as the Claude Code panel's new look names a call by its tool (Bash, Edit, Agent); a
+     Claude Code call of a tool's older name has the tool's present name (TN.toolName: Task is Agent). */
   const CODEX_CALL_NAMES = Object.freeze({ shell: 'Shell', apply_patch: 'Edit', todowrite: 'Update plan', websearch: 'Web search', read: 'Read', task: 'Agent',
     imageGeneration: 'Image', sleep: 'Sleep' });
-  const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name] : item.name);
+  const callName = (item) => (AGENT === 'Codex' && Object.prototype.hasOwnProperty.call(CODEX_CALL_NAMES, item.name) ? CODEX_CALL_NAMES[item.name]
+    : TN ? TN.toolName(item.name) : item.name);
   /* What each agent gives as the result of a command that printed nothing: Codex gives nothing at all. */
   const SILENT_SHELL = Object.freeze({ 'Claude Code': /^\((?:Bash|PowerShell) completed with no output\)$/, OpenCode: /^\(no output\)$/, Codex: /^$/ });
   /* A Claude Code call named as the Claude Code panel's new look names it, or null for the call's own name: the file
@@ -5729,6 +5763,9 @@
     if (wt) return { name: wt.name, summary: wt.summary, worktree: wt };
     const cloud = CLOUD ? CLOUD.ownRow(item) : null;
     if (cloud) return cloud;
+    /* A SendUserFile's row, "Send" and the names of the files it sends (TN.sendRow). */
+    const sent = TN ? TN.sendRow(item) : null;
+    if (sent) return sent;
     /* Any other call of a tool the panel names in words of its own: "Send message", "Create task" (TN.rowName). */
     const named = TN ? TN.rowName(item.name) : '';
     return named ? { name: named, summary: String(item.summary || '') } : null;
@@ -6050,10 +6087,12 @@
        editor (it shows a long command whole where it is; Open in editor under a long output still opens the output),
        and a command too long for its box, as a narrow page makes many, stays in it. A folded command's box opens
        whatever it shows (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's
-       does (WS.boxOpens; WS is undeclared where a check runs this on its own). */
+       does (WS.boxOpens; WS is undeclared where a check runs this on its own), and so does a worktree call's box that
+       left the program's sentence after the result off (TN.worktreeRow `cut`), as the panel's opens the whole result. */
     const cut = () => !(CT && entry.item && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
+        || (part === 'output' && typeof TN !== 'undefined' && !!TN && !!entry.item && !!(TN.worktreeRow(entry.item) || {}).cut)
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
@@ -9030,15 +9069,22 @@
         } else if (!href && webLink && webLink.classList.contains('web-link')) entry.summary.textContent = webLink.textContent;
         if (SR) SR.paint(entry.summary, search ? SR.patternParts(said, item.input) : null, document);
         if (NBR && named && named.notebook) NBR.cellPart(entry.summary, named.notebook.cell, document);
-        /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
+        /* A SendUserFile's file names link the files the panel opens from its row (TN.paintSent). */
+        if (TN && own && own.files) TN.paintSent(entry.summary, own);
+        /* A shell command that ended with a non-zero exit code says which at the end of its row, in red; on a Claude
+           Code page only where its result's first line names it, as the panel reads it (CEW.leadCode), the output then
+           keeping a line elsewhere that names it (exitKept). */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
-        entry.exit.hidden = code == null;
-        put(entry.exit, code == null ? '' : `Exit code ${code}`);
+        const shown = code != null && given == null && CEW ? CEW.leadCode(item.name, item.result) : code;
+        entry.exitKept = code != null && shown == null;
+        entry.exit.hidden = shown == null;
+        put(entry.exit, shown == null ? '' : `Exit code ${shown}`);
         /* The row's words keep room for the exit code at the right of their first line (HD.beside). */
-        if (HD) HD.beside(entry.lead, code == null ? '' : `Exit code ${code}`);
-        /* That code is not written again in the output (showOutput). */
+        if (HD) HD.beside(entry.lead, shown == null ? '' : `Exit code ${shown}`);
+        /* That code is not written again in the output (showOutput), unless the row does not say it (exitKept). */
         entry.exitAtEnd = code != null;
+        if (entry.exitKept) entry.exitAtEnd = false;
         fromSubagent(entry.from, item.subagent);
         /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
         entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
@@ -9047,11 +9093,12 @@
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
-        /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave
-           (P.outcomeOf). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
+        /* A call you declined or stopped, or a plan you answered, is marked so (P.outcomeOf), and shows the words you
+           gave, or on a Claude Code page its result where that is not the program's own sentence for such an end
+           (P.endedOut). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
         const blocked = CL ? CL.blockOf(item) : null;
         const declined = blocked ? null : P.outcomeOf(AGENT, item);
-        const result = blocked ? `Auto mode: ${blocked}` : declined ? declined.reason : own && own.worktree ? own.worktree.said : item.result || '';
+        const result = blocked ? `Auto mode: ${blocked}` : declined ? P.endedOut(AGENT, item, declined) : own && own.worktree ? own.worktree.said : P.resultShown(AGENT, item, null);
         /* A plan kept with comments shows them as a list, as the Claude Code panel's new look reads them back: with the
            words the user gave (`reason`), or after the program's own sentence when the user gave only comments, which
            is not shown. */
@@ -9089,6 +9136,13 @@
            already says how it ended. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
+        /* On a Claude Code page a Bash call whose row says no exit code says Failed there when it failed of its own, and
+           a call declined where the program did not say why says what the panel says then (CEW): Failed for an MCP
+           call, drawn as a failed call's. */
+        const shellWord = CEW && EF && !declined && !blocked ? CEW.shellFailed(item, shown, EF.ownError) : '';
+        const declinedWord = declined ? (CEW ? CEW.declinedWord(item, declined.label) : declined.label) : '';
+        const declinedFailed = !!CEW && !!declined && declinedWord === CEW.FAILED;
+        if (shellWord || declinedFailed) entry.state.classList.add('ef-word');
         /* A Read's lines at its row's right (claude-read-lines.js). */
         entry.readLines = RL ? RL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
@@ -9100,7 +9154,7 @@
         entry.el.classList.toggle('search-listed', listed);
         const bgStopped = AGENT !== 'Codex' && P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'stopped';
         entry.state.classList.toggle('bg-stop-word', bgStopped);
-        if (declined) entry.state.textContent = declined.label;
+        if (declined) entry.state.textContent = declinedWord;
         /* One auto mode refused says Blocked there, its dot in the warning mark (claude-call-says.css). */
         else if (blocked) entry.state.textContent = 'Blocked';
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
@@ -9112,6 +9166,7 @@
         else if (own && own.says && own.says.end) entry.state.textContent = own.says.end;
         /* A command that ran on in the background until a TaskStop stopped it says Stopped, as on the panel. */
         else if (bgStopped) entry.state.textContent = 'Stopped';
+        else if (shellWord) entry.state.textContent = shellWord;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
            its lines as the panel's does then (HR.freed, HR.answered). */
         else if ((freed || unasked) && change) changeLabel(entry.state, change);
@@ -9142,7 +9197,10 @@
         const oneLine = item.state === 'done' && !declined && AGENT !== 'Codex' && ((!!problems && problems.none)
           || (!!own && item.name === 'WebFetch' && item.fetched === true) || (!!review && !!review.view && !review.view.findings.length && !review.view.output));
         entry.el.classList.toggle('tool-line', oneLine);
-        const opensWords = oneLine && problems ? 'output' : !!review && !!review.view && !review.view.findings.length ? 'input' : '';
+        /* An EnterPlanMode's Entered opens its result where that is not the program's own words for entering plan mode,
+           as the panel's does (TN.enteredOwn). */
+        const entersOpen = !!own && !!own.entered && item.state === 'done' && !!TN && !TN.enteredOwn(item.result);
+        const opensWords = oneLine && problems ? 'output' : !!review && !!review.view && !review.view.findings.length ? 'input' : entersOpen ? 'output' : '';
         if (opensWords) { entry.state.dataset.opens = opensWords; entry.state.setAttribute('role', 'link'); entry.state.tabIndex = 0; }
         else if (entry.state.dataset.opens && !(entry.countEnd && entry.countEnd.opens)) { delete entry.state.dataset.opens; entry.state.removeAttribute('role'); entry.state.removeAttribute('tabindex'); }
         /* SCT is undeclared where a check runs this on its own. */
@@ -9337,11 +9395,13 @@
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
         entry.state.classList.toggle('declined', !!declined);
+        /* Not where its words are Failed, which are a failed call's (CEW.declinedWord). */
+        if (declinedFailed) entry.state.classList.remove('declined');
         entry.el.classList.toggle('auto-blocked', !!blocked);
         const opensPage = item.fetched === true && item.state === 'done' && !declined;
         entry.state.classList.toggle('fetched-open', opensPage);
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
-        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason && !feedback)) setOpen(entry, true);
+        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !result && !feedback)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
@@ -9392,9 +9452,9 @@
         if (entry.el.classList.contains('mcp-bare')) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
         /* Nor does the row of an MCP call, the editor's problems among them, while the call waits on its request, nor once
-           it was declined or stopped with no words said: the Claude Code panel's new look draws nothing under such a row,
-           not even an empty box (claude-row-waits.css mcp-blank). */
-        const blank = entry.el.classList.contains('mcp-call') && (waiting || (!!declined && !declined.reason));
+           it was declined or stopped with nothing of its result to show (P.endedOut): the Claude Code panel's new look
+           draws nothing under such a row, not even an empty box (claude-row-waits.css mcp-blank). */
+        const blank = entry.el.classList.contains('mcp-call') && (waiting || (!!declined && !result));
         entry.el.classList.toggle('mcp-blank', blank);
         if (blank) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         /* On a Claude Code page a call's row has no hover on its head, nor on anything round it, as the panel's has none:
@@ -12704,7 +12764,7 @@
     /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
        of its calls named as the panel names that call's row (TN.stepName). */
     if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
-      render: (target, text) => renderMarkdown(target, text), name: (tool) => (TN ? TN.stepName(tool, O.mcpHead) : tool) });
+      render: (target, text) => renderMarkdown(target, text), name: (tool, step) => (TN ? TN.stepName(tool, O.mcpHead, step) : tool) });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
@@ -17186,7 +17246,7 @@
         entry.outAll = false;
         entry.outPresses = 0;
         const declined = P.outcomeOf(AGENT, entry.item);
-        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        showOutput(entry, P.resultShown(AGENT, entry.item, declined));
         if (focused && !entry.outMore.hidden) entry.outMore.focus({ preventScroll: true });
       }
       return;
@@ -17201,7 +17261,7 @@
             entry.outAll = false;
             entry.outPresses = 0;
             const declined = P.outcomeOf(AGENT, entry.item);
-            showOutput(entry, declined ? declined.reason : entry.item.result || '');
+            showOutput(entry, P.resultShown(AGENT, entry.item, declined));
           }, log);
           return;
         }
@@ -17216,7 +17276,7 @@
           else entry.outAll = true;
         }
         const declined = P.outcomeOf(AGENT, entry.item);
-        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        showOutput(entry, P.resultShown(AGENT, entry.item, declined));
         /* Turned into Show less, the button keeps the focus, and a key's press brings it into view (ClaudeOutLess.shown). */
         if (OF && OF.isLess(more)) OF.shown(more, e.detail === 0);
       }

@@ -488,6 +488,9 @@ const SCRIPTS = Object.freeze([
   /* The room kept for plan mode's words on a Claude Code page (claude-mode-pill.css --cl-plan-room). */
   ['media', 'claude-mode-hold.js'],
   ['media', 'claude-edit-failure.js'],
+  /* The words a Claude Code page's rows end in where the panel words them by what the program says of the call (Not
+     applied, Failed, a command's exit code), before chat.js, which reads it as window.ClaudeEndWords. */
+  ['media', 'claude-end-words.js'],
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
@@ -649,6 +652,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-diff-preview.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* What a declined, stopped or interrupted call's box shows of its result, which chat.js reads as
+     window.ClaudeEndedWords. */
+  ['media', 'claude-ended-words.js'],
   /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
   ['media', 'claude-edit-search.js'],
   /* The states of the Claude Code request that waits first, which chat.js gives its cards. */

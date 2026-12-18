@@ -118,7 +118,7 @@ test('a declined, kept, stopped or interrupted call and one the turn left get th
   ]);
   assert.ok(PAGE.includes("entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}"), "a call's row has its state as a class");
   assert.ok(PAGE.includes("entry.state.classList.toggle('declined', !!declined);"), 'and its words declined once it has an outcome');
-  assert.ok(PAGE.includes('if (declined) entry.state.textContent = declined.label;'), 'which are then that outcome');
+  assert.ok(PAGE.includes('if (declined) entry.state.textContent = declinedWord;'), 'which are then that outcome, as the panel words it (claude-end-words.js)');
 });
 
 test("the sheet comes after the page's, and the ring does not reach a Codex page", () => {
