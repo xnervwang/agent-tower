@@ -5,18 +5,19 @@
 'use strict';
 /*
  * A narrow chat's log on each agent's page, for test/vscode/chat/run.js: with an editor beside the chat and the chat's
- * group about 395 pixels wide, the page is drawn a turn with a thinking row that has its time, its delay and its model,
- * a command whose time line has its time, its delay and the turn's figures (the context's share, the cost and the
- * model), then an Agent Tower notice, the long line of the program's that tells of commands left running. On a Codex
- * page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in claude of
- * lib/t3-replies-common.js) and an OpenCode page alike, nothing of them runs past the log's column or under the rail,
- * and the log does not scroll sideways, so no scrollbar under it takes its height: the notice wraps on the Claude Code
- * and OpenCode pages and is cut with an ellipsis on a Codex page, whose notice is one folded line; the thinking row
- * wraps after its parts, its words with their arrow; the command's time line wraps between its parts, each whole. The
- * time line under the reply, one line, keeps the time, the turn's duration and the context share, each whole and with
- * no ellipsis: the cost and the model are left out of it in so narrow a log, and the hover of its figures names them.
- * The reply's Copy and Bookmark, which lie on the time line's row, take the pointer at their centres, the line letting
- * it through to them, there and again with the editor beside the chat closed and the chat as wide as the window.
+ * group about 395 pixels wide, the page is drawn a turn with a thinking row that has its time, its delay (none on a
+ * Codex page) and its model, a command whose time line has its time, its delay and the turn's figures (the context's
+ * share, the cost and the model), then an Agent Tower notice, the long line of the program's that tells of commands
+ * left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
+ * claude of lib/t3-replies-common.js) and an OpenCode page alike, nothing of them runs past the log's column or under
+ * the rail, and the log does not scroll sideways, so no scrollbar under it takes its height: the notice wraps on the
+ * Claude Code and OpenCode pages and is cut with an ellipsis on a Codex page, whose notice is one folded line; the
+ * thinking row wraps after its parts, its words with their arrow; the command's time line wraps between its parts, each
+ * whole. The time line under the reply, one line, keeps the time, the turn's duration and the context share, each whole
+ * and with no ellipsis: the cost and the model are left out of it in so narrow a log, and the hover of its figures
+ * names them. The reply's Copy and Bookmark, which lie on the time line's row, take the pointer at their centres, the
+ * line letting it through to them, there and again with the editor beside the chat closed and the chat as wide as the
+ * window.
  */
 const path = require('path');
 const fs = require('fs');
@@ -150,7 +151,7 @@ async function run(t) {
         const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
         return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(call); } } : null;
       },
-      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·" and model (gpt-5.5-codex-max medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its arrow starting a line of its own, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
+      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, "·" and model (gpt-5.5-codex-max medium), with no delay, wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its arrow starting a line of its own, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
     { engine: 'claude', agent: 'Claude Code', take: (o) => shot('nl2-claude-narrow-log', o),
       open: async () => {
         const c = await t3.open(t, 'narrow-log');
@@ -192,7 +193,11 @@ async function run(t) {
     if (p.engine === 'codex') check(!!notice && notice.folded && notice.cut, 'on the Codex page the notice is its one folded line, cut with an ellipsis where the column ends', notice);
     else check(!!notice && !notice.folded && notice.lines >= 2, `on the ${p.agent} page the notice wraps onto more lines, as the Claude Code panel wraps its own lines`, notice);
     const row = s && s.think[0];
-    check(!!row && inside(row) && row.elapsed && !!row.model, `on the ${p.agent} page the thinking row with its time, its delay and its model stays inside the log's column`, s && { column: [s.left, s.right], row });
+    /* A Codex page's thinking row has no delay from the message (codex-timeline.css), as Codex's page has none. */
+    const delayed = p.engine === 'codex' ? !row || !row.elapsed : !!row && row.elapsed;
+    check(!!row && inside(row) && delayed && !!row.model,
+      p.engine === 'codex' ? 'on the Codex page the thinking row with its time and its model, and no delay, stays inside the log\'s column'
+        : `on the ${p.agent} page the thinking row with its time, its delay and its model stays inside the log's column`, s && { column: [s.left, s.right], row });
     check(!!row && row.lines >= 2 && row.together && /^Thought for 3s$/.test(row.label), `on the ${p.agent} page the thinking row wraps after its parts, Thought for 3s with its arrow`, row);
     const call1 = s && s.calls[0];
     check(!!call1 && inside(call1) && /ctx \d+%/.test(call1.figures) && /cost /.test(call1.figures),
