@@ -19,8 +19,7 @@
  *       a dashed frame 1px inside, in the theme's focus colour;
  *   Copy and Bookmark are 24px wide, the row 5px out from the words; on a page 346px wide, under the panel's 380px
  *   breakpoint, they are 20px wide and the row 3px out; in place of a .png that is no picture, a 9 MB .png and a .txt
- *   named as an image, the page says why in Claude Code
- *       Plus's words.
+ *   named as an image, the page says why.
  * Colours are compared with the theme's variables as the page resolves them; every length is within half a pixel,
  * and the dashed frame lies on whole screen pixels where the window is zoomed out. The theme, the editor layout and
  * the tab are put back as they were.

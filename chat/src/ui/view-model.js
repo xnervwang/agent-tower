@@ -2808,8 +2808,8 @@ function reduce(s, ev, now) {
       /* `ringReset`: a Claude Code conversation's ring stands at 0% from a finished compaction until a call counts the
          context again, as the Claude Code panel zeroes its ring's count at a compact boundary; the counts it held then
          (`stale`: the head's and the last call's, `callContext`), which the turn's own end may report again, do not
-         count. The newest reply's line (`line`, newestLine) shows the context at 0% too, and the cost so far, as Claude
-         Code Plus keeps the newest reply's figures up to date until a newer reply shows. */
+         count. The newest reply's line (`line`, newestLine) shows the context at 0% too, and the cost so far, the
+         newest reply's figures kept up to date until a newer reply shows. */
       const line = status === 'completed' && s.engine === 'claude' ? newestLine(s) : '';
       if (line) s = emptyLine(s, line);
       const reset = status === 'completed' && s.engine === 'claude' ? { ringReset: { stale: [s.contextUsed, s.callContext], ...(line ? { line } : {}) } } : {};

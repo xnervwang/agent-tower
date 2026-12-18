@@ -265,8 +265,8 @@ body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
 }
 /* OpenCode names a model by its provider's long name ("Claude Haiku 4.5 (Global)"), which the box's width does not
    always hold beside the count: on an OpenCode page the name wraps under itself rather than being cut short, the count
-   at the right of its first line. A Claude Code page's short names are cut only where they do not fit, as Claude Code
-   Plus cuts them (chat.css .ctx-model). */
+   at the right of its first line. A Claude Code page's short names are cut only where they do not fit
+   (chat.css .ctx-model). */
 body[data-agent="OpenCode"] #ctxBox .ctx-head {
   align-items: flex-start;
 }

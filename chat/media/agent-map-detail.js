@@ -7,8 +7,8 @@
  * The parts of the agent map (chat.js) that a Claude Code or OpenCode conversation draws as the Claude Code panel draws
  * its own:
  *
- *   pillWords()    the background pill's words of a Claude Code conversation, Claude Code's own count first and Claude
- *                  Code Plus's kinds after it
+ *   pillWords()    the background pill's words of a Claude Code conversation, Claude Code's own count first and the
+ *                  agent map's own kinds after it
  *   subNumbers()   what the right side of a subagent's card and a background task's card says: how long it has run,
  *   taskNumbers()  and a subagent's tokens
  *   commandOf()    the command line a background task's details show after "$ "

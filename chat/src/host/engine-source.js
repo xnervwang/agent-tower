@@ -132,8 +132,8 @@
  *                           (src/host/claude-work-plan.js, src/host/codex-work-plan.js), [] while Agent Tower's keeps
  *                           them, and the change of that
  *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
- *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here, as Codex
- *                           Plus counts it for a Codex conversation; with `full`, also whether the agent has the plugin
+ *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here;
+ *                           with `full`, also whether the agent has the plugin
  *                           to load and the workspace is trusted. While it does not, planPath() gives null, 'setModel'
  *                           is not listed and a stopped conversation is not listed for its plan file; 'supervise' is
  *                           listed only while it does with `full`. Missing, it always does
@@ -239,8 +239,8 @@ function within(dir, folder, platform = process.platform) {
   return !!f && (d === f || d.startsWith(f + sep));
 }
 
-/* The title of a conversation that has none, in the Conversations view's entries and in the session list's rows: Codex
-   Plus calls a Codex one '(untitled)' and gives its row no title, which the list draws as '(untitled)'. */
+/* The title of a conversation that has none, in the Conversations view's entries and in the session list's rows: a
+   Codex one is '(untitled)' in an entry and has no title in its row, which the list draws as '(untitled)'. */
 const UNTITLED = Object.freeze({ codex: { entry: '(untitled)', row: '' } });
 const untitledOf = (engine) => UNTITLED[engine] || { entry: 'New conversation', row: 'New conversation' };
 

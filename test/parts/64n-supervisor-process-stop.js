@@ -36,8 +36,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'the button stops the process whose extension host has no window, else the one that started first; none with one process');
     eq([ps.windowless(procs[0], windows), ps.windowless(procs[1], windows), ps.windowless({ pid: 9, kind: 'other', host: 0 }, windows)], [true, false, false],
       'a process runs where its window is gone when its extension host has no window entry');
-    /* Processes on copies of the transcript in different folders: only the one on the old copy is old, as Claude Code
-       Plus has it; while no copy is old, no process is offered or stopped by itself. */
+    /* Processes on copies of the transcript in different folders: only the one on the old copy is old;
+       while no copy is old, no process is offered or stopped by itself. */
     {
       const onCopies = (a, b) => [{ ...procs[0], copy: a }, { ...procs[1], copy: b }];
       const row = (list) => [{ key: 'codex:A1', procs: list }];

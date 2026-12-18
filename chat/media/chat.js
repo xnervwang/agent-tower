@@ -11658,8 +11658,8 @@
     if (row) notes.push('Click to show it in the conversation.');
     const kind = kindOf(e);
     const lead = [kind, e.kind === 'claudeBg' && e.job ? `job ${e.job}` : '', e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
-    /* Without agent-map-detail.js, a Claude Code conversation's background command says how long it has run, as Claude
-       Code Plus writes it; the rest say when they started. */
+    /* Without agent-map-detail.js, a Claude Code conversation's background command says how long it has run;
+       the rest say when they started. */
     const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
     const meta = ran ? tickedMeta(() => [...lead, C.spanText(Math.max(0, hostNow() - e.startMs))]) : timedMeta(lead, e.startMs);
     const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title, meta, notes.filter(Boolean).join('\n'));
@@ -13154,8 +13154,8 @@
       const asleep = CC ? CC.status() : '';
       if (asleep) { statusEl.textContent = asleep; return; }
       /* The calls still running whose rows are not in view, by name and since when. In Focus view, which hides them
-         all, the line's right end says instead which call runs and since when, or when the last one ended, as Claude
-         Code Plus writes it beside the panel's spinner (media/focus-view.js clockWords). */
+         all, the line's right end says instead which call runs and since when, or when the last one ended, beside
+         the panel's spinner (media/focus-view.js clockWords). */
       const box = log.getBoundingClientRect();
       const out = view.focus ? [] : ordered.filter((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
         const r = e.el.getBoundingClientRect();

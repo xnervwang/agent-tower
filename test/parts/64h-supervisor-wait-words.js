@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * What a supervisor's notice says a waiting conversation waits on (src/supervisors/notices.js waitingWords), in Claude
- * Code Plus's words: for a Claude Code conversation the call it asks to approve with its command, the question it asked
+ * What a supervisor's notice says a waiting conversation waits on (src/supervisors/notices.js waitingWords):
+ * for a Claude Code conversation the call it asks to approve with its command, the question it asked
  * or its plan; for a Codex or OpenCode conversation, what the user answers in its window, where a message does not reach
  * it meanwhile. The conversation host's session table carries the command of the call (src/agent-host/module-api.js).
  */

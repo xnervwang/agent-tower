@@ -74,8 +74,8 @@
  * changed.
  *
  * A conversation with nothing chosen for it keeps the model and effort its program first says it applies
- * (choices.js keepShown). With setRemember({ model: false }) the model is not kept per conversation, as with Claude
- * Code Plus's rememberModelPerConversation off: the one the program first applies is not kept, the one kept for the
+ * (choices.js keepShown). With setRemember({ model: false }) the model is not kept per conversation, as with
+ * agentTower.chat.rememberModelPerConversation off: the one the program first applies is not kept, the one kept for the
  * conversation before is not passed when it starts again, so that it starts with Claude Code's own default, and a model
  * picked in a chat page is that default, written to the user's settings.json as Claude Code's panel writes it; with
  * { effort: false } the same for the effort, except that Max is not written, as Claude Code does not keep it. A

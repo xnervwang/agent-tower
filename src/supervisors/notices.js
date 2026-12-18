@@ -441,8 +441,7 @@ function create(deps) {
         if (!conv || details[c.id]) continue;
         names[c.id] = conv.title || '';
         const p = plan(c.id), word = STATE_WORDS[after.get(c.id)] || 'idle';
-        /* A supervisor that only observes it is told which of its questions and waits its lead was given, as Claude Code
-           Plus tells it who handles them. */
+        /* A supervisor that only observes it is told which of its questions and waits its lead was given. */
         if (leadOf(c.id) !== s) {
           const lead = leadOf(c.id), seen = [];
           const givenTo = (k) => { const g = given[c.id] && given[c.id][k]; return g && lead && g.steward === lead ? lead : ''; };

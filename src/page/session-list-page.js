@@ -4,8 +4,8 @@
 
 /*
  * Page script for the session list (src/session-list-view.js). The host posts { type: 'model' } whenever the list
- * changes, with the model src/session-list.js builds and each agent's logo as data URIs. From the page script of Codex
- * Plus's session list (its src/page/sessions-page.js): rows and sections are kept per key and reused, and a field is
+ * changes, with the model src/session-list.js builds and each agent's logo as data URIs. Rows and sections
+ * are kept per key and reused, and a field is
  * written only when its value differs, so a one-row change rewrites one row.
  *
  * A row has the stripe at its start (open here, open somewhere else, closed here lately), the agent's logo with the

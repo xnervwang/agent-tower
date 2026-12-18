@@ -987,8 +987,7 @@ async function main() {
           && /^\d\d:\d\d:\d\d$/.test(spacing.timeLine.time),
           "as in the Claude Code panel's new look, a thinking row's dot is 29.25px below your message's box, the reply's one-line remark before its call has a dot 40px below the thinking row's and its words 15px below the thinking row, and the call's row's first line about 30px below the words, its dot level with the call's name; the reply's time starts its first line", spacing);
         /* In the new look the date line goes only where the day changes, so the conversation's first message has none;
-           your message has its time at the start of its first line and a thinking row its time and delay, as Claude Code
-           Plus writes them. */
+           your message has its time at the start of its first line and a thinking row its time and delay. */
         const dayLine = await chat.evaluate(() => {
           const u = document.querySelector('#log .msg.user');
           const d = u && u.querySelector(':scope > .day-line');
@@ -5297,9 +5296,9 @@ async function main() {
        with the row also in a high contrast one (lib/claude-own-cards.js). */
     if (!real && step('claude-own-cards')) await require('./lib/claude-own-cards').run({ page, call, check, shot, until, folder: p.folder, root });
     /* Selected text in a Claude Code reply and in the message box, in the colours the panel works out from the theme; a
-       dark theme's links lightened once on a middling dark ground; the first word after the time line where Claude Code
-       Plus puts it; and Copy and Bookmark under the reply of a turn stopped while the reply was being written. On the
-       stand-in claude program (lib/claude-reply-body.js). */
+       dark theme's links lightened once on a middling dark ground; the first word after the time line; and Copy and
+       Bookmark under the reply of a turn stopped while the reply was being written. On the stand-in claude program
+       (lib/claude-reply-body.js). */
     if (!real && step('claude-reply-body')) await require('./lib/claude-reply-body').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A command's answer that the program gives as a note, both live and in a copy read from the transcript, and a
        command the transcript records, with its name in the command font. On the stand-in claude program

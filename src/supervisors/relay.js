@@ -426,8 +426,8 @@ function create(deps) {
     return Object.assign({ outcome: 'kept', reason: `the note did not reach it (${(r && r.reason) || 'no answer'}), and it is told who leads it at its next turn` }, lead);
   };
 
-  /* Whether a conversation on supervisor `s`'s full list may give up its place (deps.room, service.js roomOf), as Claude
-     Code Plus lets a supervisor open one then; true when this place cannot tell. */
+  /* Whether a conversation on supervisor `s`'s full list may give up its place (deps.room, service.js roomOf), which
+     lets a supervisor open one then; true when this place cannot tell. */
   const roomFor = (s) => { try { return typeof deps.room !== 'function' || (deps.room(s) || []).length > 0; } catch (_) { return true; } };
 
   /* The request's text for `action`, or a reason to refuse it. */

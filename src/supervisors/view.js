@@ -355,8 +355,8 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 @container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
 .row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(18px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
 
-/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page, as Claude Code
-   Plus's Supervisor panel draws the explanations it puts on data-why. */
+/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
+   explanations the panel puts on data-why. */
 let kit = null;
 const kitScript = () => {
   if (kit === null) {
@@ -372,8 +372,8 @@ function shell(content, nonce, cspSource) {
 <script nonce="${nonce}">${kitScript()}</script>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
-/* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on, as Claude
-   Code Plus's Supervisor panel shows it; a list drawn anew takes it away. */
+/* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on;
+   a list drawn anew takes it away. */
 const tips = typeof agentTowerKit === 'object' && agentTowerKit ? agentTowerKit.labels({ mark: ['data-sup-why', '1'],
   css: 'z-index:10;padding:6px 8px;border-radius:4px;font-size:.92em;'
     + 'background:var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));'
