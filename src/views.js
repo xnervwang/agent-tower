@@ -1704,6 +1704,7 @@ function create(host, opts = {}) {
         workOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.work) ? r.work : undefined; },
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
+        titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
         endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }

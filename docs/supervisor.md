@@ -36,7 +36,7 @@ You may also see `<N> ticked conversations are not open, so they are not listed 
 
 ### Groups of rows
 
-Only open conversations appear as rows. A conversation is open while a VS Code window shows it or while its agent continues in Agent Tower's background process without a page open. With no other conversation open, you'll see `No other conversation is open in a VS Code window or running in the background.`
+Only open conversations appear as rows. A conversation is open while a VS Code window shows it, or while its agent runs a turn, waits for you or runs background work in Agent Tower's background process without a page open. Once you close a conversation's tab and it goes idle, it no longer appears, even though the background process keeps it for a while; if it's on the list, it counts toward `M not open`. With no other conversation open, you'll see `No other conversation is open in a VS Code window or running in the background.`
 
 Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
 
@@ -52,7 +52,7 @@ The group box shows a dash when only some rows are ticked. When every row is a s
 
 A dot before each title shows what the conversation is doing. Hover over the dot to see its status: a filled green dot means `working`, a green ring means `turn ended; background work still running`, and a red dot means `waiting for you`.
 
-Click a title to open the conversation. An envelope after the title matches the one in the **Conversations** sidebar: you have an unread reply or you've marked the conversation with **Mark as Unread**.
+Click a title to open the conversation. An envelope after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have an orange dot in the **Conversations** sidebar.
 
 When more than one process has a Claude Code conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 

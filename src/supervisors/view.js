@@ -59,9 +59,11 @@ const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
    conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
    box and its session id on its row, as Claude Code Plus's panel does. The row of one that has had no message yet (the
-   session table's `empty`, src/supervisors/window.js) is named New conversation instead: its id is all it would show. */
+   session table's `empty`, src/supervisors/window.js) is named New conversation instead: its id is all it would show.
+   Codex's untitled one is '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
 const PLACEHOLDER = 'New conversation';
-const titled = (t) => { const s = plain(t); return s === PLACEHOLDER ? '' : s; };
+const PLACEHOLDERS = new Set([PLACEHOLDER, '(untitled)']);
+const titled = (t) => { const s = plain(t); return PLACEHOLDERS.has(s) ? '' : s; };
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
 const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
 /* What a managed conversation is doing, as Claude Code Plus's Supervisor panel words it. */
@@ -150,7 +152,8 @@ function model(svc, front, opts = {}) {
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
   const st = svc.state(), t = st.table;
-  const isOpen = typeof opts.isOpen === 'function' ? opts.isOpen : (c) => c.open === true;
+  /* Listed: as the session table's `onPanel` says (window.js), else, for a table without it, `open`. */
+  const isOpen = typeof opts.isOpen === 'function' ? opts.isOpen : (c) => (typeof c.onPanel === 'boolean' ? c.onPanel : c.open === true);
   const subjects = subjectsOf(svc, list, t, isOpen);
   const asked = typeof opts.subject === 'string' ? keys.managedId(opts.subject) : '';
   const chosen = asked && subjects.some((c) => c.key === asked) ? asked : '';
@@ -180,7 +183,15 @@ function model(svc, front, opts = {}) {
   const activeAt = (c) => Number(c.lastActiveAt) || 0;
   const planOf = typeof opts.planOf === 'function' ? opts.planOf : () => null;
   const rows = [];
-  const drawn = list.filter((x) => x.key !== key && open.has(x.key)).slice(0, MAX_ROWS);
+  /* Past MAX_ROWS, the ticked ones and then the last active are drawn, as each group orders them; a ticked one left out
+     counts with those not open. */
+  const candidates = list.filter((x) => x.key !== key && open.has(x.key));
+  const drawn = candidates.length <= MAX_ROWS ? candidates : candidates.slice().sort((a, b) => (!!mine && table.manages(t, key, b.key)) - (!!mine && table.manages(t, key, a.key))
+    || activeAt(b) - activeAt(a) || (a.key < b.key ? -1 : 1)).slice(0, MAX_ROWS);
+  if (mine && drawn.length < candidates.length) {
+    const kept = new Set(drawn.map((x) => x.key));
+    out.closed += mine.manages.filter((k) => open.has(k) && k !== key && !kept.has(k)).length;
+  }
   /* The keys of those the session list shows unread (opts.unreadOf), so that the envelope here is the one on its rows:
      a conversation the user marked unread, or one whose reply nobody has seen, wherever it was shown. */
   let listed = null;
@@ -196,7 +207,9 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    rows.push({ key: c.key, title: titled(c.title) || (c.empty === true ? PLACEHOLDER : c.sessionId), label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    /* Its title, else one the supervisors' table keeps for it (as the Supervisor box and the eyes name it), else, for one
+       with no message yet, New conversation, and only then its session id. */
+    rows.push({ key: c.key, title: titled(c.title) || titled(svc.titleOf(c.key)) || (c.empty === true ? PLACEHOLDER : c.sessionId), label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
