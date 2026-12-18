@@ -30,6 +30,12 @@
  *   PF4 corners  (all three) with a message pinned, in Dark Modern and Default High Contrast, the log and its rows dyed
  *                magenta: no magenta shows in the strip between the log's top and the pin or past the pin's round
  *                corners inside its box, so no row scrolling under it shows there
+ *   PF5 words    (all three) with a message pinned, its words given less width than its time and its first word take on
+ *                one line but more than either: the first word starts the second line, whole, rather than being cut
+ *                after a letter or two at the end of the time's line
+ *   PF6 room     (all three) with a message pinned, the bottom bar grown until the log shows about 120px above it: no
+ *                message is pinned, as the Claude Code panel pins none where the log has no room for it and its turn;
+ *                the bar back to its height, the message is pinned again
  *
  * The theme is put back, the bookmark taken off and the tabs closed.
  */
@@ -208,6 +214,41 @@ function recordScrolls(ms) {
 }
 const recorded = () => { const w = window.__pfSeen || {}; const f = w.frames || []; return { events: w.events || [], frames: f.filter((x, i) => i === 0 || x[1] !== f[i - 1][1]) }; };
 const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))));
+
+/* PF5: the pinned words given `width` between the widths of the time (with the room after it) and of the first word
+   and their sum, or, with no width, the widths it is picked from; where the first word is drawn: in how many pieces,
+   and how far under the top of the words. With `width` null the words get their width back. */
+function pinWords(width) {
+  const pin = document.getElementById('pinned');
+  const words = pin && !pin.hidden ? pin.querySelector('.pinned-text') : null;
+  if (!words || !words.firstChild) return null;
+  if (width === null) { words.style.flex = ''; words.style.width = ''; return true; }
+  const text = words.firstChild.nodeValue || '';
+  const r = document.createRange();
+  r.setStart(words.firstChild, 0);
+  r.setEnd(words.firstChild, text.search(/\s|$/));
+  const before = getComputedStyle(words, '::before');
+  const probe = document.createElement('span');
+  probe.style.cssText = `position: absolute; visibility: hidden; white-space: pre; font: ${before.fontStyle} ${before.fontWeight} ${before.fontSize} ${before.fontFamily}`;
+  probe.textContent = words.dataset.time || '';
+  document.body.append(probe);
+  const time = probe.getBoundingClientRect().width + (parseFloat(before.marginRight) || 0);
+  probe.remove();
+  if (width !== undefined) { words.style.flex = 'none'; words.style.width = `${width}px`; }
+  const pieces = [...r.getClientRects()].filter((x) => x.width > 0);
+  return { time: words.dataset.time || '', timeWidth: time, word: r.toString(), wordWidth: r.getBoundingClientRect().width, width: words.getBoundingClientRect().width,
+    pieces: pieces.length, wordTop: pieces.length ? pieces[0].top - words.getBoundingClientRect().top : null, line: parseFloat(getComputedStyle(words).lineHeight) || 0 };
+}
+/* PF6: the room the log shows above the bottom bar, after a block `grow` px tall is put at the top of the bar (0 takes
+   it away). */
+function growBar(grow) {
+  const bottom = document.getElementById('bottom');
+  let s = document.getElementById('pf-grow');
+  if (grow > 0 && !s) { s = document.createElement('div'); s.id = 'pf-grow'; bottom.prepend(s); }
+  if (s) { if (grow > 0) s.style.height = `${grow}px`; else s.remove(); }
+  const l = document.getElementById('log').getBoundingClientRect();
+  return Math.min(l.bottom, bottom.getBoundingClientRect().top) - l.top;
+}
 
 /* The rectangles PF4 reads against the top left of #middle, and the pin's corner radii. */
 function cornerParts() {
@@ -500,6 +541,38 @@ async function run(t) {
           check(seen.corners === 0, at(`${tag}: no row shows past the pinned message's round corners`), seen);
         }
         await inTheme(DARK, 'dark');
+
+        // PF5. The pinned words wrap after the time, not inside their first word.
+        await chat.evaluate(putBox, [2, 140]);
+        await settle();
+        await away();
+        const sizes = await until(() => chat.evaluate(pinWords).catch(() => null), 5000, 200);
+        if (check(!!sizes && !!sizes.time && sizes.timeWidth > 0 && sizes.wordWidth > 0, at('a message is pinned, with its time'), sizes || await read())) {
+          const width = Math.max(sizes.timeWidth, sizes.wordWidth) + Math.min(sizes.timeWidth, sizes.wordWidth) / 2;
+          const w = await chat.evaluate(pinWords, width).catch(() => null);
+          check(!!w && w.pieces === 1 && w.wordTop >= w.line / 2,
+            at(`its words ${Math.round(width)}px wide, too narrow for the time and "${sizes.word}" on one line: "${sizes.word}" starts the second line, whole`), w);
+          await chat.evaluate(pinWords, null).catch(() => {});
+          await settle();
+        }
+
+        // PF6. No room in the log, no pin.
+        await chat.evaluate(putBox, [2, 140]);
+        await settle();
+        await away();
+        const room = await chat.evaluate(growBar, 0).catch(() => null);
+        const before = await read();
+        if (check(!!before && !!before.pin && typeof room === 'number' && room > 160, at('a message is pinned, the log showing more than 160px above the bottom bar'), { room, before })) {
+          const short = await chat.evaluate(growBar, room - 120).catch(() => null);
+          await settle();
+          const r = await until(async () => { const x = await read(); return x && !x.pin ? x : null; }, 3000, 200) || await read();
+          check(typeof short === 'number' && Math.abs(short - 120) < 4 && !!r && !r.pin,
+            at(`the bottom bar grown until the log shows ${Math.round(short)}px above it: no message is pinned over the turn`), { short, pin: r && r.pin, want: r && r.want });
+          await chat.evaluate(growBar, 0).catch(() => {});
+          await settle();
+          const back = await until(async () => { const x = await read(); return x && x.pin ? x : null; }, 3000, 200) || await read();
+          check(!!back && !!back.pin, at('the bar back to its height, the message is pinned again'), back);
+        }
       } finally {
         await opened.done();
       }
@@ -511,4 +584,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewFor, readPin, readFold, magentaAround, MESSAGES, PAST };
+module.exports = { run, viewFor, readPin, readFold, magentaAround, pinWords, growBar, MESSAGES, PAST };

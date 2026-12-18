@@ -102,3 +102,23 @@ test("the pinned copy's time leaves its first line as high as the others, as you
   assert.match(body, /\n\s*font-size: var\(--at-stamp-size\);/, "in the times' smaller font");
   assert.match(body, /\n\s*line-height: 1;/, 'on a line of its own font size, inside the line of the words');
 });
+
+test("the pinned copy's time is a box of its own, so that its words wrap after it, not inside their first word", () => {
+  /* With the time drawn as text run on into the words, nothing between them could end a line, and a pin too narrow for
+     the time and the first word on one line cut that word after a letter or two ("16:26:54 R" over "eply fro…"). */
+  const sel = '\nbody:not([data-off~="timestamps"]) #pinned:not(.peer) .pinned-text::before {';
+  const at = CSS.indexOf(sel);
+  const body = CSS.slice(at, CSS.indexOf('}', at));
+  assert.match(body, /\n {2}content: attr\(data-time\);\n {2}display: inline-block;\n/, 'an inline box of its own, as your message\'s time in the log');
+  assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text\[data-time=""\]::before \{\n {2}display: inline;\n\}/,
+    'with no time, none, which would leave the first line empty over a word too long for it');
+  const MEDIA = path.join(__dirname, '..', '..', 'media');
+  for (const f of fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css'))) {
+    const text = fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of text.matchAll(/([^{}]*\.pinned-text[^{}]*::before[^{}]*)\{([^}]*)\}/g)) {
+      if (!/\bdisplay\s*:/.test(m[2])) continue;
+      const head = m[1].trim().replace(/\s+/g, ' ');
+      assert.ok(f === 'chat.css' && (head.endsWith('.pinned-text::before') || head.endsWith('.pinned-text[data-time=""]::before')), `${f}: ${head} sets how the time is drawn`);
+    }
+  }
+});
