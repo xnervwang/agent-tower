@@ -76,4 +76,5 @@ Agent Tower requires VS Code 1.96 or later. VS Code has the [request limit](requ
 - An OpenCode rewind left waiting for your confirmation when the window closes stays pending in OpenCode: [OpenCode](opencode.md#opencode-versions).
 - A Codex or OpenCode supervisor's tools need Python 3.7 or later: [Supervisor panel](supervisor.md#limits).
 - With every VS Code window closed, a conversation cannot rename itself: [Supervisor panel](supervisor.md#limits).
+- Signing in to Codex with GitHub Copilot works only in the Codex extension's own panel: [Codex](codex.md#limits).
 - Claude Code's and Codex's own limits: [Claude Code](claude.md), [Codex](codex.md).
