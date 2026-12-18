@@ -19,7 +19,8 @@
  *   the suggestion    Codex's suggestion of Approve for me, which comes in the message box's place after the third
  *                     request allowed by hand, takes the focus onto Approve for me as an approval does, but not from
  *                     the Find in session bar's field, where Enter would choose it; waited for before the fourth request
- *                     is let come, so that it comes while the keyboard is in that field on every system
+ *                     is let come, so that it comes while the keyboard is in that field on every system. Esc then
+ *                     closes the bar and puts the keyboard on Approve for me, in the hidden message box's place
  *   the scrollbar     scrolled to the end of a long conversation, the log's scrollbar thumb ends over the bottom bar,
  *                     with nothing of it beside the message box, read from the window's pixels
  *   the side bar      the header's title, cut to fit, ends in an ellipsis; the side bar is left shown or closed as the
@@ -179,6 +180,16 @@ async function run(t) {
     const stayed = await chat.evaluate(readPage);
     check(!!suggested && stayed.suggest && stayed.focus.find,
       'Codex\'s suggestion of Approve for me comes after the third request allowed, while the keyboard is in the Find in session bar, and leaves it in its field', stayed);
+    /* Esc in the field closes the bar, which gives the keyboard back to the message box it came from; the suggestion's
+       card hides the box, so the keyboard goes to the card's Approve for me, which takes the box's place, rather than
+       to nothing. The bar is opened again for the next request. */
+    await page.keyboard.press('Escape');
+    const closed = await until(() => chat.evaluate(readPage).then((r) => (!r.focus.find ? r : null)), 5000) || await chat.evaluate(readPage);
+    check(closed.suggest && closed.has && /^Approve for me/.test(closed.focus.text),
+      'Esc closes the Find in session bar and puts the keyboard on Approve for me, which takes the hidden message box\'s place', closed);
+    await page.keyboard.press(FIND_KEY);
+    const again2 = await until(() => chat.evaluate(readPage).then((r) => (r.focus.find ? r : null)), 5000) || await chat.evaluate(readPage);
+    check(again2.focus.find, `${FIND_KEY} opens the Find in session bar again, with the keyboard in its field`, again2);
     CC.letAsk(4);
     const four = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 4' ? r : null)), 15000) || await chat.evaluate(readPage);
     await chat.evaluate(frames, ASK_FRAMES);

@@ -9,8 +9,9 @@
  * an OpenCode conversation on the fake backend, a Codex one on the stand-in app-server (test/fake-codex-app-server.js,
  * the conversation lib/cx-reopentime.js opens) and a Claude Code one on the stand-in claude program
  * (lib/t3-replies-common.js), each with a message and its reply, opened with agentTower.chat.openConversation while no
- * tab shows it. From the command on, the window is recorded frame by frame (the DevTools screencast) and the chat page,
- * from the first of its frames a script can reach, is read on every animation frame. On each page:
+ * tab shows it. From the command on, the window is recorded frame by frame (the DevTools screencast) and the chat page
+ * is read just before each message the host sends it, the first included, and on every animation frame, by a script put
+ * in every frame the window loads (earlyRead). On each page:
  *   - the page is read before its messages are drawn, and then shows them;
  *   - on no frame does it show its empty page (#welcome: the agent's wordmark, its hint and the latest conversations),
  *     which a page shows while it is drawn as a new conversation, until its messages come (chat/src/ui/chat-panel.js
@@ -69,12 +70,39 @@ function readNow() {
     opening: body ? (body.dataset.opening || '') : '' };
 }
 
-/* In the page: reads the page now and on every later animation frame, into window.__openFlash. */
-function sample(read) {
-  const f = new Function(`return (${read})`)();
-  const S = window.__openFlash = { origin: performance.timeOrigin, samples: [f()] };
-  const tick = () => { S.samples.push(f()); if (S.samples.length < 2000 && !S.stop) requestAnimationFrame(tick); };
-  requestAnimationFrame(tick);
+/*
+ * In every frame the window loads until `until` (Playwright's addInitScript, before any script of the page runs): once
+ * the frame is the chat page of conversation `id`, reads it into window.__openFlash, first just before the page takes
+ * the first message the host sends it and then before each, and on every animation frame. VS Code writes a webview's
+ * page into a frame that first holds an empty document (document.open), which drops what was listening there, so the
+ * reader puts its listener in as the page's scripts put in their first listener for messages, and so before every one
+ * of theirs. The page draws its messages only from the host's messages, so the first read is always one from before
+ * they are drawn, however late the test finds the frame.
+ */
+function earlyRead(cfg) {
+  if (typeof window === 'undefined' || location.protocol === 'vscode-file:' || Date.now() > cfg.until) return false;
+  /* Each conversation's reader once in a frame: a frame loaded while an earlier one's time has not run out has both. */
+  const hooked = window.__openFlashHooks || (window.__openFlashHooks = new Set());
+  if (hooked.has(cfg.id)) return false;
+  hooked.add(cfg.id);
+  const f = new Function(`return (${cfg.read})`)();
+  let S = null;
+  const begin = () => {
+    if (S) return true;
+    const b = document.body;
+    if (!b || b.dataset.conversation !== cfg.id || !document.getElementById('log')) return false;
+    S = window.__openFlash = { origin: performance.timeOrigin, samples: [] };
+    return true;
+  };
+  const take = () => { if (begin() && !S.stop && S.samples.length < 2000) S.samples.push(f()); };
+  /* A frame that is not the page stops looking once the time is up. */
+  const tick = () => { take(); if (S ? !S.stop && S.samples.length < 2000 : Date.now() <= cfg.until) requestAnimationFrame(tick); };
+  const add = EventTarget.prototype.addEventListener;
+  let put = false;
+  EventTarget.prototype.addEventListener = function (type, fn, opts) {
+    if (!put && this === window && type === 'message') { put = true; add.call(window, 'message', take, true); requestAnimationFrame(tick); }
+    return add.call(this, type, fn, opts);
+  };
   return true;
 }
 
@@ -89,25 +117,22 @@ async function watch(t, id, go) {
     cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId }).catch(() => {});
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
+  /* The page is read from before the host's first message to it, in whichever frame it loads (earlyRead). */
+  await page.addInitScript(earlyRead, { id, read: String(readNow), until: Date.now() + OPEN_MS });
   const t0 = Date.now();
   let found = null;
   let foundAt = 0;
-  /* The search for the page starts before the command, so that the page is read from the earliest frame a script can
-     reach. */
   const finder = (async () => {
     while (!found && Date.now() - t0 < OPEN_MS) {
       for (const f of page.frames()) {
         if (found) break;
-        try {
-          if (await f.evaluate((x) => !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log'), id)) { found = f; foundAt = Date.now(); }
-        } catch (_) { /* not ready, or gone */ }
+        try { if (await f.evaluate(() => !!window.__openFlash)) { found = f; foundAt = Date.now(); } } catch (_) { /* not ready, or gone */ }
       }
       if (!found) await sleep(5);
     }
   })();
   const opened = Promise.resolve().then(go).catch((e) => ({ error: String((e && e.message) || e) }));
   await finder;
-  if (found) await found.evaluate(sample, String(readNow)).catch(() => {});
   let rowsAt = 0;
   while (found && Date.now() - t0 < OPEN_MS) {
     const s = await found.evaluate(() => { const S = window.__openFlash; const l = S && S.samples[S.samples.length - 1]; return l ? { rows: l.rows, welcome: l.welcome } : null; }).catch(() => null);

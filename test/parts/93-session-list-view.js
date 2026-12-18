@@ -225,6 +225,22 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     'each message of the page goes to the list, with only strings among the keys');
     eq([view.sent, v.selection], [[{ type: 'startRenameGroup', groupId: 'g1' }, { type: 'startRenameGroup', groupId: 'g2' }], ['k1']],
       'a new group is put up for naming at once, and the selection is kept');
+    /* A create the page numbered is answered once it is done, failed too, so that the page's New bar starts others
+       again (session-list-page.js startNew); not before. */
+    {
+      view.sent.length = 0;
+      let done = null;
+      list.create = () => new Promise((r) => { done = r; });
+      await say({ kind: 'create', id: 7, sourceId: 'codex', where: 'tab' });
+      const early = view.sent.slice();
+      done('done');
+      await wait(0); await wait(0);
+      list.create = async () => { throw new Error('no agent'); };
+      await say({ kind: 'create', id: 8, sourceId: 'codex', where: 'tab' });
+      list.create = rec('create');
+      eq([early, view.sent], [[], [{ type: 'created', id: 7 }, { type: 'created', id: 8 }]],
+        'a numbered create is answered with its number once it is done, and once it failed, and not before');
+    }
     /* A refused rename sends the unchanged model again, which the page redraws the row from. */
     view.sent.length = 0;
     list.rename = async () => 'refused';

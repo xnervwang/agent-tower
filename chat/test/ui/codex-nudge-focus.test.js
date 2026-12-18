@@ -109,7 +109,7 @@ function suggestWith(at, { draft = '' } = {}) {
   const restore = () => { global.document = saved.document; global.self = saved.self; if (had === undefined) delete global.CodexChrome; else global.CodexChrome = had; };
   part.createOther({}, NUDGE);
   const card = byClass(dock, 'cx-nudge-card');
-  return { card, approve: card ? byText(card, 'Approve for me') : null, form, input, findField, restore };
+  return { part, card, approve: card ? byText(card, 'Approve for me') : null, form, input, findField, restore };
 }
 
 test('Codex\'s suggestion of Approve for me leaves the keyboard in the Find in session bar, a rename or an editable part', async () => {
@@ -152,4 +152,21 @@ test('the suggestion asks where the focus is when its card takes it, the same fi
   /* The page has codex-chrome.js, which the card looks up when it appears, loaded after codex-composer.js. */
   const names = SCRIPTS.map((s) => s[s.length - 1]);
   assert.ok(names.indexOf('codex-composer.js') >= 0 && names.indexOf('codex-chrome.js') > names.indexOf('codex-composer.js'));
+});
+
+test('a bar that closes gives the keyboard to Approve for me while the suggestion hides the message box, and leaves it to the box once the box shows', async () => {
+  /* The Find in session bar gives the keyboard back to the box it came from as it closes (chat.js boxBack): the box is
+     hidden while the card is in its place, so the card's Approve for me takes it, as it would have from the box. */
+  const p = suggestWith('find');
+  try {
+    await settle();
+    assert.equal(doc.activeElement, p.findField, 'the suggestion came while the user typed in the Find bar');
+    assert.equal(p.part.focusInPlace(), true, 'something in the hidden box\'s place takes the keyboard');
+    assert.equal(doc.activeElement, p.approve, 'Approve for me, as the card takes it when it appears');
+    p.approve.click();
+    assert.equal(p.form.hidden, false, 'once chosen, the box is back');
+    p.findField.focus();
+    assert.equal(p.part.focusInPlace(), false, 'with the box shown, nothing is in its place');
+    assert.equal(doc.activeElement, p.findField, 'and the keyboard is not moved');
+  } finally { p.restore(); }
 });

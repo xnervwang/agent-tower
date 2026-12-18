@@ -1900,6 +1900,18 @@
       atItems: atMenuItems,
       rows,
       accept,
+      /* Puts the keyboard on what is in the message box's place while the box is hidden (paintForm): Approve for me on
+         the suggestion's card, which the card focuses as it appears, else the first button of a banner that closes the
+         box. False while the box shows, or when nothing in its place can take it. For a bar or a dialog that gives the
+         keyboard back to the message box as it closes (chat.js boxBack). */
+      focusInPlace() {
+        if (!deps.form.hidden) return false;
+        const to = nudgeShown && nudgeShown.approve && nudgeShown.approve.isConnected ? nudgeShown.approve
+          : stopBox && stopBox.closes ? [...stopBox.querySelectorAll('button')].find((b) => !b.disabled && !b.hidden) || null : null;
+        if (!to) return false;
+        to.focus();
+        return true;
+      },
       /* The menus this part draws in chat.js's list; the "@" menu is the "+" menu's, with the files found. */
       owns: (kind) => kind === 'skill' || kind === 'plus' || kind === 'approve' || kind === 'persistent' || kind === 'at',
       /* The conversation's options as the page draws them; their approval mode decides what the suggestion of Approve

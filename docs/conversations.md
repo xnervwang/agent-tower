@@ -59,6 +59,8 @@ At the top of the sidebar, the New bar shows the logo of the agent you'll use fo
 - **New in tab**: Open a conversation in a new editor tab.
 - **New in sidebar**: Open a conversation in the **Agent Tower Chat** view.
 
+Each click starts one conversation: a double click starts one, and a click while the conversation you asked for is still starting does nothing.
+
 Click the hourglass to the right of the New bar to make your next conversation [temporary](temporary-conversations.md). By default, Agent Tower deletes it 10 minutes after you close it (`agentTower.temporaryConversations.deleteAfterMinutes`).
 
 ![The New bar at the top of the Conversations sidebar, with the agent's logo, New in tab, New in sidebar and the hourglass](../images/shots/new-conversation.png)
