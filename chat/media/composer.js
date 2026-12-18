@@ -186,7 +186,11 @@
    * The sections of Claude Code's command menu in its panel's new look, in their order, and the page's commands that
    * are actions of that panel, which the menu lists by their names without a slash: by the page command's name, the
    * action's id, its name (`label`), the description it is searched by, the words beside it in the menu (`note`), its
-   * section and its place there; `filterOnly` for one listed only once words are typed.
+   * section and its place there; `filterOnly` for one listed only once words are typed. On a Claude Code page the words
+   * typed are matched as the panel matches them, against its rows as it registers them, each in the section it
+   * registers it in (`raw`, where that is not the section it lists it in), by the name it registers it by (`rawLabel`)
+   * and its id (`searchId`, where that is not the id the page knows it by). A `slashRow` is listed as a slash command
+   * too, once words are typed: in `section` by `id` (/login beside Switch account), else under Slash Commands.
    */
   const CLAUDE = 'Claude Code';
   const OPENCODE = 'OpenCode';
@@ -195,13 +199,13 @@
   const CLAUDE_ACTIONS = Object.freeze({
     attach: { id: 'attach-file', label: 'Attach file', description: 'Upload a file to include in your message', section: 'Context', place: 0 },
     mention: { id: 'mention-file', label: 'Mention file from this project', description: 'Reference a project file with @mention', section: 'Context', place: 1 },
-    rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0 },
-    bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1 },
-    export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2 },
+    rewind: { id: 'rewind', label: 'Rewind', description: 'Restore code and conversation to an earlier point', note: 'Code and conversation', section: 'Session', place: 0, raw: 'Context' },
+    bookmarks: { id: 'bookmarks', label: 'Bookmarks', description: 'Show your bookmarked responses beside the session', note: 'Saved responses', section: 'Session', place: 1, raw: 'Context' },
+    export: { id: 'export-conversation', label: 'Export session', description: 'Copy the session as plain text or save it to a file', note: 'Copy or save as text', section: 'Session', place: 2, raw: 'Context' },
     /* Listed once the host offers a 'clear' command of the page's, which starts a new session in the page's place. */
-    clear: { id: 'clear-conversation', label: 'Clear session', description: 'Start a new session', note: 'Start a new session', section: 'Session', place: 3, only: CLAUDE },
-    new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true },
-    history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true },
+    clear: { id: 'clear-conversation', label: 'Clear session', description: 'Start a new session', note: 'Start a new session', section: 'Session', place: 3, only: CLAUDE, raw: 'Context' },
+    new: { id: 'new-conversation', label: 'New session', description: 'Open a new session in a new tab or the sidebar', section: 'Session', place: 4, filterOnly: true, raw: 'Context' },
+    history: { id: 'resume-conversation', label: 'Resume session', description: 'Continue a previous session', section: 'Session', place: 5, filterOnly: true, raw: 'Context' },
     model: { id: 'model', label: 'Switch model', description: 'Change the AI model', section: 'Model', place: 0 },
     /* The page's /effort, listed while the model takes an effort: the level in use after its name and the levels as a
        slider at the right of its row (chat.js panelRow). */
@@ -212,29 +216,32 @@
       description: 'When safeguards flag a message, automatically switch to a different model to keep chatting. When off, your session will pause instead.', section: 'Model', place: 6 },
     /* A Claude Code page's alone (`only`): an OpenCode page's /mcp lists OpenCode's servers, a slash command of its own. */
     mcp: { id: 'mcp-config', label: 'MCP servers', description: 'Configure Model Context Protocol servers', note: 'Connected tools', section: 'Customize', place: 0, only: CLAUDE },
-    plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], description: 'Install, enable, or disable plugins', section: 'Customize', place: 1 },
+    plugin: { id: 'plugins', label: 'Plugins', aliases: ['Manage plugins'], rawLabel: 'Manage plugins', description: 'Install, enable, or disable plugins', section: 'Customize', place: 1,
+      slashRow: { filterOnly: true, description: 'Install, enable, or disable plugins' } },
     'browse-slash-commands': { id: 'browse-slash-commands', label: 'Slash commands', description: 'Browse slash commands', section: 'Customize', place: 2 },
     hooks: { id: 'hooks-config', label: 'Hooks', description: 'View and edit hooks', section: 'Customize', place: 3 },
     instructions: { id: 'instructions', label: 'Instructions', description: 'Edit CLAUDE.md files', note: 'CLAUDE.md files', section: 'Customize', place: 4 },
     memory: { id: 'memory', label: 'Memory', description: 'View and manage what Claude remembers about this project', note: 'What Claude remembers', section: 'Customize', place: 5 },
     'output-style': { id: 'output-style', label: 'Output styles', description: 'Change response formatting style', note: 'Response format', section: 'Customize', place: 6 },
     permissions: { id: 'permission-rules', label: 'Permissions', description: 'View and edit permission rules', section: 'Customize', place: 7 },
-    sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8 },
+    sandbox: { id: 'sandbox', label: 'Sandbox', description: 'View and change how commands are sandboxed', note: 'Limits for commands', section: 'Customize', place: 8, searchId: 'sandbox-settings' },
     /* Listed once the host offers a 'terminal' command of the page's, which opens Claude Code in a terminal. */
     terminal: { id: 'slash_command_terminal', label: 'Open Claude in Terminal', description: 'Open a new Claude instance in the Terminal', section: 'Customize', place: 9 },
     /* Named in the menu as the panel's new look names it, and found by the name the panel registers it by. */
-    'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], description: 'Open extension settings', section: 'Settings', place: 0 },
+    'extension-settings': { id: 'general-config', label: 'Extension settings', aliases: ['General config'], rawLabel: 'General config', description: 'Open extension settings', section: 'Settings', place: 0 },
     focus: { id: 'toggle-focus-view', label: 'Focus view', description: "Show only your prompts and Claude's responses", note: 'Hide tool calls', section: 'Settings', place: 1 },
     /* Listed while the host offers its 'chrome' command, which it does while the program offers Claude in Chrome to the
        account (src/host/claude-chrome.js); it opens the Claude in Chrome dialog. */
-    chrome: { id: 'chrome-settings', label: 'Claude in Chrome', description: 'Open Claude in Chrome settings', section: 'Settings', place: 3 },
-    usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0 },
+    chrome: { id: 'chrome-settings', label: 'Claude in Chrome', description: 'Open Claude in Chrome settings', section: 'Settings', place: 3, raw: 'Customize' },
+    usage: { id: 'account-usage', label: 'Account and usage', description: 'View account info and usage', section: 'Account', place: 0, raw: 'Model' },
     /* Listed while the host offers its 'login' and 'logout' commands, which it does while Claude Code signs in to an
        Anthropic account (src/host/claude-account.js accountActionsOffered). */
-    login: { id: 'login', label: 'Switch account', description: 'Sign in to Claude with another account', section: 'Account', place: 1, only: CLAUDE },
-    logout: { id: 'logout', label: 'Sign out', description: 'Sign out of Claude on this computer', section: 'Account', place: 2, only: CLAUDE },
-    status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
-    docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
+    login: { id: 'login', label: 'Switch account', description: 'Sign in to Claude with another account', section: 'Account', place: 1, only: CLAUDE, raw: 'Settings',
+      slashRow: { filterOnly: true, id: 'login-alias', section: 'Account', unlessTheirs: true } },
+    logout: { id: 'logout', label: 'Sign out', description: 'Sign out of Claude on this computer', section: 'Account', place: 2, only: CLAUDE, raw: 'Settings',
+      slashRow: { filterOnly: true, id: 'logout-alias', section: 'Account', unlessTheirs: true } },
+    status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0, raw: 'Customize' },
+    docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1, searchId: 'slash_command_help' },
     /* The host's /feedback, which it offers but where a turn said the organization refuses feedback; the panel leaves
        it out of a menu filtered by words typed in the box (`unfiltered`), and lists /feedback under Slash Commands
        too (`slash`). */
@@ -339,12 +346,14 @@
     for (const c of own) {
       const a = panelAction(c.name, agentName);
       if (a && a.filterOnly && !words) continue;
-      /* An action the panel lists as a slash command too has that row under Slash Commands as well. */
+      /* An action the panel lists as a slash command too has that row under Slash Commands as well; one the host marks
+         `slashOnly` that row alone (/feedback where the organization refuses feedback). */
       if (a && a.slash) bySection.get(SLASH_SECTION).push({ c, page: true, a: null });
-      if (a && a.unfiltered && unfiltered) continue;
+      if (a && ((a.unfiltered && unfiltered) || (a.slash && c.slashOnly === true))) continue;
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
     for (const c of theirs) bySection.get(SLASH_SECTION).push({ c, page: false, a: null });
+    if (agentName === CLAUDE && words) return claudeWords(bySection, theirs, query, words);
     /* An action is found by its panel's other names; on another agent's page also by the command's own (/undo for
        /rewind) and the page command's name, which its own menu found it by (/history for Resume session). On a Claude
        Code page the command's own names are only for typing in full (slashEnter, chat.js bareOver), as the panel's
@@ -366,6 +375,69 @@
       return {
         ...x.c, page: x.page, section, panel: true,
         ...(x.a ? { action: x.a.id, label, ...(wordsOf(x).note ? { note: wordsOf(x).note } : {}) } : {}),
+        ...(alias ? { aliasTyped: alias } : {}),
+      };
+    }));
+  }
+
+  /* The ids of the rows of each section Claude Code's panel registers its rows in, in the order it keeps them there:
+     Context's first three before the rest, Bookmarks after Rewind, Settings' account rows first and Model's in a fixed
+     order; the rest as the panel registers them. Slash Commands it keeps by name. */
+  const CLAUDE_RAW_ORDER = Object.freeze({
+    Context: ['attach-file', 'mention-file', 'clear-conversation', 'rewind', 'bookmarks', 'export-conversation', 'new-conversation', 'resume-conversation'],
+    Model: ['model', 'effort-level', 'effort-auto', 'ultracode', 'toggle-thinking', 'switch-models-on-flag', 'account-usage'],
+    Customize: ['output-style', 'mcp-config', 'hooks-config', 'permission-rules', 'status', 'sandbox-settings', 'browse-slash-commands', 'memory', 'instructions', 'plugins',
+      'slash_command_terminal', 'chrome-settings'],
+    Settings: ['login', 'login-alias', 'logout', 'logout-alias', 'general-config', 'toggle-focus-view'],
+    Support: ['slash_command_help', 'report-problem'],
+  });
+  const CLAUDE_RAW_SECTIONS = Object.freeze(['Context', 'Model', 'Customize', 'Settings', SLASH_SECTION, 'Support']);
+
+  /*
+   * A Claude Code page's command menu for `words` typed (claudePanel's `bySection`, the rows of each section of the new
+   * look, and the agent's commands `theirs`), as its panel lists it with words (slash-match.js claudeMenuRegrouped):
+   * each row searched in the section the panel registers it in, an action by the name and the id it is registered by,
+   * with no other names, and listed in its section of the new look by its name there, with the name it is registered by
+   * as another (Plugins, Manage plugins). An action's `slashRow` is a slash command's row too, by the command's name:
+   * in its `section` by its `id` (/login in Account, where it has no words beside it), else under Slash Commands with
+   * its `description` (/plugin), and with `unlessTheirs` only while the agent has no command of that name.
+   */
+  function claudeWords(bySection, theirs, query, words) {
+    const programs = new Set(named(theirs).map((c) => c.name.toLowerCase()));
+    const rows = [];
+    for (const [section, list] of bySection) for (const x of list) rows.push({ x, group: section });
+    for (const x of bySection.get('Account').concat(bySection.get('Customize'))) {
+      const r = x.a && x.a.slashRow;
+      if (!r || (r.unlessTheirs && programs.has(x.c.name.toLowerCase()))) continue;
+      rows.push({ x: { c: x.c, page: true, a: null, slashRow: r, of: x.a }, group: r.section || SLASH_SECTION });
+    }
+    const entry = ({ x, group }) => {
+      if (x.slashRow) {
+        const raw = x.slashRow.section ? x.of.raw || x.of.section : SLASH_SECTION;
+        return { raw, entry: { label: `/${x.c.name}`, id: x.slashRow.id || `slash-command-${x.c.name}`, description: x.slashRow.description || x.of.description, group, src: x } };
+      }
+      if (!x.a) return { raw: SLASH_SECTION, entry: { ...asClaude(x.c), group, src: x } };
+      const label = (typeof x.c.toggle === 'boolean' && x.c.label) || x.a.label;
+      return { raw: x.a.raw || x.a.section, entry: { label: x.a.rawLabel || label, id: x.a.searchId || x.a.id, description: x.a.description,
+        ...(x.a.note ? { hint: x.a.note } : {}), ...(typeof x.a.sortPriority === 'number' ? { sortPriority: x.a.sortPriority } : {}), group,
+        ...(x.a.rawLabel ? { shown: { label, aliases: [x.a.rawLabel] } } : {}), src: x } };
+    };
+    const raw = new Map(CLAUDE_RAW_SECTIONS.map((name) => [name, []]));
+    for (const r of rows.map(entry)) raw.get(raw.has(r.raw) ? r.raw : SLASH_SECTION).push(r.entry);
+    const sections = [...raw].map(([name, list]) => {
+      const order = CLAUDE_RAW_ORDER[name];
+      const at = (e) => { const i = order ? order.indexOf(e.id) : -1; return i < 0 ? Infinity : i; };
+      return [name, name === SLASH_SECTION ? list.sort((p, q) => p.label.localeCompare(q.label)) : list.sort((p, q) => at(p) - at(q))];
+    });
+    return matchOf().claudeMenuRegrouped(sections, query).flatMap(([section, list]) => list.slice(0, COMMANDS_SHOWN).map(({ label, src: x }) => {
+      if (x.slashRow) {
+        return { ...x.c, page: true, section, panel: true,
+          ...(x.slashRow.section ? { action: x.slashRow.id, label } : x.slashRow.description ? { description: x.slashRow.description } : {}) };
+      }
+      const alias = x.a ? '' : aliasTyped(x.c, words);
+      return {
+        ...x.c, page: x.page, section, panel: true,
+        ...(x.a ? { action: x.a.id, label, ...(x.a.note ? { note: x.a.note } : {}) } : {}),
         ...(alias ? { aliasTyped: alias } : {}),
       };
     }));
