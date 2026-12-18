@@ -1667,18 +1667,20 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-permissions', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: `Right above the message box the request "${PERMISSIONS.title}", written once, with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
+    expect: `At the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, the request "${PERMISSIONS.title}", written once, with "${PERMISSIONS.detail}" under it in grey, not in a box, and its answers Allow once, Allow this conversation and Deny. The question is not repeated on a second line.` });
   /* Where the focus goes back to once the page has it again with nothing on it focused (lib/focus-back.js), as Codex's
      panel puts it: nowhere while the request waits, its approval taking the message box's place; in the box after. */
   await call('await vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup"); return true;');
   await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
   const waitsBack = await awayAndBack(t, chat);
   check(waitsBack.left && waitsBack.back && waitsBack.at === 'body', 'from an answer of the request, while it waits: nothing on the page has the focus once the page has it back, as on Codex\'s panel', waitsBack);
-  /* This page keeps the message box under the request: the focus last in it goes back to it, as Claude Code's panel
-     puts it. A click on the log's empty room leaves the focus on the log, as on Codex's panel. */
+  /* The request takes the message box's place as on Codex's own page, the box out of the page while it waits: it takes
+     no focus, and the focus comes back to nothing then too. A click on the log's empty room leaves the focus on the
+     log, as on Codex's panel. */
+  const boxOut = await chat.evaluate(() => document.getElementById('input').getClientRects().length === 0);
   await chat.evaluate(() => document.getElementById('input').focus());
   const boxWaits = await awayAndBack(t, chat);
-  check(boxWaits.left && boxWaits.back && boxWaits.at === 'message box', 'from the message box under the request, while it waits: the message box has the focus again', boxWaits);
+  check(boxOut && boxWaits.left && boxWaits.back && boxWaits.at === 'body', 'the message box is out of the page while the request waits, and nothing on the page has the focus once the page has it back, as on Codex\'s panel', { boxOut, ...boxWaits });
   await chat.evaluate(() => { const b = document.querySelector('.permission .perm-actions button:not([hidden])'); if (b) b.focus(); });
   const answerByLog = await awayAndBackByLog(t, chat);
   check(answerByLog.left && answerByLog.clicked && answerByLog.back && answerByLog.at === 'log', "from an answer, back by a click on the log's empty room: the log has the focus, as Codex's panel's conversation takes it", answerByLog);
@@ -1728,7 +1730,7 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-mcp', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: 'A row for the ledger\'s get_totals call whose dot on the line down the left is blue with a ring around it, and right above the message box its approval "Allow the ledger MCP server to run tool "get_totals"?" with a grey box with round corners holding two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
+    expect: 'A row for the ledger\'s get_totals call whose dot on the line down the left is blue with a ring around it, and at the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, its approval "Allow the ledger MCP server to run tool "get_totals"?" with a grey box with round corners holding two lines, "Month  April" and "Currency  EUR", the names in grey, the values in the editor font, lined up; then the answers Allow once, Allow this conversation, Always allow and Deny.' });
 
   /* An MCP server's link (988). */
   const link = approvals.urlRequestOf(LINK).request;
@@ -1744,7 +1746,7 @@ async function requests(t) {
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-req-link', { features: ['codex-request-cards'], part: '#workbench\\.parts\\.editor',
-    expect: 'Right above the message box a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
+    expect: 'At the foot of the page, over Work locally, in the place of the message box, which is not shown while it waits, a card titled "MCP server “importer” asks you to open a link", the address https://example.com/bank/sign-in?from=importer with example.com in bold, "Sign in to the bank portal to allow the import." under it, and three buttons on one line: a filled "Open in browser", then "I’m done, continue" and "Decline" with grey borders. No numbers on the buttons, no "Press 1 to 3", no "Action required" and no "Requested by".' });
   await post(chat, viewOf([...linkEvents, { type: 'permissionSettled', requestId: 'rq-link', decision: 'deny', choice: 'decline', at: at(3) }], now));
   const gone3 = await until(async () => ((await cards()) === 0 ? true : null), 5000);
   check(!!gone3, 'declined, the link leaves no row of its own', await chat.evaluate(readRequest));

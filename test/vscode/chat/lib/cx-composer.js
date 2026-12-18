@@ -202,6 +202,7 @@ function readCards() {
     return { text: text(c).slice(0, 240), open: live.length > 0, first: live.length ? `${live[0].dataset.decision}|${text(live[0])}` : '' };
   }), users: document.querySelectorAll('#log .msg.user').length, input: document.getElementById('input').value,
   focus: !a || a === document.body ? 'body' : a.classList.contains('permission') ? 'card' : a.id || a.tagName,
+  focusText: a && a.tagName === 'BUTTON' ? text(a) : '', boxShown: document.getElementById('input').getClientRects().length > 0,
   reply: (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] };
 }
 /* Marks a part of the waiting card for command `cmd` that is no control, for a click on its words. */
@@ -808,25 +809,29 @@ async function turn(t) {
 
   const one = await waitFor(1);
   if (!check(!!one, 'the request to run echo 1 waits with its answers', await cards())) { await leave(t, 1); return; }
-  /* Enter in the empty box answers it with its first answer. */
-  await chat.focus('#input');
+  /* The request takes the message box's place as on Codex's own page, the box and its row of buttons out of the page
+     while it waits, with the keyboard on its first answer: Enter answers it with that answer. */
+  const onOne = await until(() => cards().then((r) => (r.focusText === 'Allow once' && !r.boxShown ? r : null)), 5000) || await cards();
+  check(onOne.focusText === 'Allow once' && !onOne.boxShown, 'the request takes the message box\'s place, the box out of the page, with the keyboard on its Allow once', onOne);
   await page.keyboard.press('Enter');
   const two = await waitFor(2);
-  check(!!two && two.users === one.users && two.input === '', 'Enter in the empty message box answers the waiting request with its first answer, and sends nothing', two || await cards());
+  check(!!two && two.users === one.users && two.input === '', 'Enter on it answers the waiting request with its first answer, and sends nothing', two || await cards());
   await shot('cx-composer-enter-card', { features: ['codex enter answers'], part: EDITOR,
-    expect: 'A Codex conversation with the message "three". Above the message box one request card, "Allow this command?" for "$ echo 2", with its numbered answers Allow once (highlighted), Deny and Deny and stop the turn. There is no card for "echo 1" any more, and the message box is empty.' });
-  /* A click on the second card's words leaves the focus in the message box, as a click on the official panels' card does;
-     Enter in the empty box answers it. */
-  await chat.focus('#input');
+    expect: 'A Codex conversation with the message "three". At the foot of the page, over Work locally, one request card, "Allow this command?" for "$ echo 2", with its numbered answers Allow once (highlighted, with the keyboard\'s focus), Deny and Deny and stop the turn. There is no card for "echo 1" any more, and the message box and its row of buttons are not shown while the request waits.' });
+  /* A click on the second card's words leaves the keyboard on its Allow once, where the request put it, as a click on
+     the official panels' card leaves the focus where it was; Enter answers it. */
+  const onTwo = await until(() => cards().then((r) => (r.focusText === 'Allow once' ? r : null)), 5000) || await cards();
   const marked = await chat.evaluate(markCardWords, 'echo 2');
   if (marked) await chat.click('[data-cx-words]');
   const focused = await cards();
-  check(marked && focused.focus === 'input', 'a click on the words of a request\'s card leaves the focus in the message box', focused);
+  check(marked && onTwo.focusText === 'Allow once' && focused.focusText === 'Allow once' && !focused.boxShown,
+    'a click on the words of a request\'s card leaves the keyboard on its Allow once, where the request put it', focused);
   await page.keyboard.press('Enter');
   const three = await waitFor(3);
-  check(!!three && three.users === one.users && three.input === '', 'Enter in the empty box then answers that request with its first answer, and sends nothing', three || await cards());
-  /* A draft in the box, then the third answered by its button. */
-  await chat.fill('#input', DRAFT);
+  check(!!three && three.users === one.users && three.input === '', 'Enter then answers that request with its first answer, and sends nothing', three || await cards());
+  /* A draft in the box while the third waits, put there by the page's script since the box is out of the page, as words
+     typed before the request came stay there; then the third answered by its button. */
+  await chat.evaluate((d) => { const i = document.getElementById('input'); i.value = d; i.dispatchEvent(new Event('input', { bubbles: true })); }, DRAFT);
   const pressed = await chat.evaluate(pressFirst, 'echo 3');
   check(pressed, 'the third request is answered by its first button');
   const nudge = await until(() => chat.evaluate(readNudge).then((n) => (n.card ? n : null)), 15000);

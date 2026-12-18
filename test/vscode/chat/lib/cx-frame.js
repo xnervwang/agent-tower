@@ -139,13 +139,14 @@ async function run(t) {
     check(sentOff.onLog && sentOff.value === '', 'the message "four" is sent with the keyboard on the log, in no field that takes typed text', sentOff);
     const one = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 1' ? r : null)), 30000) || await chat.evaluate(readPage);
     if (!check(one.open.join() === 'echo 1', 'the message starts a turn whose first request, to run echo 1, waits with its answers', one)) return;
-    check(one.working && one.placeholder === FOLLOW_UP, `while the turn works the message box says "${FOLLOW_UP}", not Queue another message…`, one);
+    check(!one.boxShown && !one.toolsShown && one.placeholder === FOLLOW_UP,
+      `the request takes the message box's place, the box and its row of buttons out of the page, the box still set to say "${FOLLOW_UP}"`, one);
     const onOne = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 1' && r.focus.answer ? r : null)), 5000) || await chat.evaluate(readPage);
     check(onOne.has && onOne.focus.card === 'echo 1' && onOne.focus.text === 'Allow once' && !onOne.focus.box,
       'with the keyboard on the log, the request takes the focus on its first answer, Allow once', onOne);
     await CTR.pointerAway(chat);
     await shot('cx-frame-allow-focus', { features: ['codex-approval-focus', 'codex-box-placeholder'], part: EDITOR,
-      expect: `A Codex conversation with the message "four". Above the message box the request "Allow this command?" for "$ echo 1" with its numbered answers; its first answer, Allow once, has the keyboard's focus ring. The empty message box says "${FOLLOW_UP}", and the send button is a stop button while the turn works.` });
+      expect: `A Codex conversation with the message "four". At the foot of the page, over Work locally, in the place of the message box, the request "Allow this command?" for "$ echo 1" with its numbered answers; its first answer, Allow once, has the keyboard's focus ring. The message box and its row of buttons are not shown while the request waits.` });
     /* Enter on it allows it. With no request left waiting the page puts the focus back in the message box 100 ms on, and
        the next request, let come only once that is seen, takes it from the empty box on its Allow once, as each of
        Codex's takes it: Enter allows one request after another. */
@@ -153,6 +154,11 @@ async function run(t) {
     const settled = (r) => (!r.open.length && r.focus.box && r.value === '' ? r : null);
     const back = await until(() => chat.evaluate(readPage).then(settled), 15000) || await chat.evaluate(readPage);
     if (!check(!!settled(back), 'Enter on Allow once answers the request, and with none left waiting the page puts the focus back in the empty message box', back)) return;
+    check(back.boxShown && back.toolsShown && back.working && back.placeholder === FOLLOW_UP,
+      `the box is back with its row of buttons, and while the turn works it says "${FOLLOW_UP}", not Queue another message…, its send button a stop button`, back);
+    await CTR.pointerAway(chat);
+    await shot('cx-frame-box-working', { features: ['codex-box-placeholder'], part: EDITOR,
+      expect: `A Codex conversation with the message "four" while its turn works, the request to run echo 1 answered and no request card waiting. At the foot of the page Work locally and under it the empty message box with the keyboard's caret, saying "${FOLLOW_UP}", its row of buttons under it with a stop button in place of the send button.` });
     CC.letAsk(2);
     const two = await until(() => chat.evaluate(readPage).then((r) => (r.open.join() === 'echo 2' ? r : null)), 15000) || await chat.evaluate(readPage);
     if (!check(two.open.join() === 'echo 2', 'the next request, to run echo 2, comes after that', two)) return;
