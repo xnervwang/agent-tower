@@ -13,7 +13,7 @@
  * program, its first argument, for anything else), Agent Tower's page through a channel of
  * agentTower.chat.claude.channels. So a live state is the same
  * turn on both (helper/stand-in-turns/cc-compare.js), and a conversation with history is the same transcript, written
- * twice so that each page opens a copy of its own (lib/cc-compare-data.js towerId()).
+ * again so that each page opens a copy of its own (lib/cc-compare-data.js towerId(), officialSideId()).
  *
  * The steps, each taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude Code's
  * extension (OFFICIAL) from the marketplace beside Agent Tower:
@@ -159,7 +159,7 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const pickShape = (shape) => {
     if (!corpus || !corpus.manifest) return '';
     const s = corpus.manifest.shapes && corpus.manifest.shapes[shape];
-    const ids = (s && Array.isArray(s.claude) ? s.claude : []).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) && !/^ee/i.test(id.split('-')[4]) && mtime(id) > 0);
+    const ids = (s && Array.isArray(s.claude) ? s.claude : []).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) && !data.isCopy(id) && mtime(id) > 0);
     return ids.sort((a, b) => mtime(b) - mtime(a))[0] || '';
   };
   const history = { history: pickShape('plain'), midturn: pickShape('mid-turn'), compacted: pickShape('compacted'), subagent: pickShape('subagent') };
@@ -167,7 +167,7 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
      or more; else a made-up one. */
   let longest = '';
   if (corpus && fs.existsSync(pd)) {
-    const big = fs.readdirSync(pd).filter((n) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i.test(n) && !/^ee/i.test(n.split('-')[4]))
+    const big = fs.readdirSync(pd).filter((n) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i.test(n) && !data.isCopy(n.slice(0, -6)))
       .map((n) => { const st = fs.statSync(path.join(pd, n)); return { id: n.slice(0, -6), size: st.size, at: st.mtimeMs }; })
       .sort((a, b) => b.size - a.size).slice(0, 20).sort((a, b) => b.at - a.at);
     longest = (big.find((x) => data.shapeOf(path.join(pd, `${x.id}.jsonl`)).lines >= LONG_RECORDS) || {}).id || '';
@@ -185,6 +185,7 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const shapes = {};
   for (const id of new Set(Object.values(sources))) {
     data.copyAs(home, folder, id, data.towerId(id));
+    data.copyAs(home, folder, id, data.officialSideId(id));
     shapes[id] = data.shapeOf(path.join(data.projectDir(home, folder), `${id}.jsonl`));
   }
   const settings = {
@@ -326,7 +327,7 @@ async function towerSidebarOpen(t, id) {
 async function open(t, prep, side, place, state) {
   const region = await regionOf(t, place);
   const hist = prep.sources[state];
-  const id = hist ? (side === 'tower' ? data.towerId(hist) : hist) : '';
+  const id = !hist ? '' : side === 'tower' ? data.towerId(hist) : place.where === 'sidebar' ? data.officialSideId(hist) : hist;
   const shape = hist ? prep.shapes[hist] : null;
   /* A conversation's page shows its newest turns first; the long one's last message is the one it is sure to show. */
   const ready = shape ? shape.last : '';

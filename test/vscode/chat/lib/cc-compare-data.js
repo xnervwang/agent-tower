@@ -20,7 +20,8 @@
  *
  * write(home, cwd, id, records) writes one, dated by its records; copyAs(home, cwd, from, to) copies conversation
  * `from` (and its folder of subagent transcripts) as `to`, every id in it changed; towerId(id) is the id of Agent Tower's
- * copy of a conversation, so that each page opens a conversation of its own and neither holds one the other opens.
+ * copy of a conversation, so that each page opens a conversation of its own and neither holds one the other opens;
+ * officialSideId(id) the copy Claude Code's side bar opens.
  */
 const fs = require('fs');
 const path = require('path');
@@ -32,12 +33,18 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAEklEQVR4nGNgYPiPhBg
 
 const projectDir = (home, cwd) => path.join(home, '.claude', 'projects', String(cwd).replace(/[^a-zA-Z0-9]/g, '-'));
 
-/* The id of Agent Tower's copy of conversation `id`: its last group's first two digits made "ee". */
-function towerId(id) {
+/* The ids of a compared conversation's copies, its last group's first two digits made these: Agent Tower's, and the one
+   Claude Code's side bar opens (once its side bar has shown a conversation, Claude Code's panel shows it there wherever
+   it is opened, so the side bar has a copy of its own). */
+const COPIES = Object.freeze({ tower: 'ee', officialSide: 'ed' });
+const isCopy = (id) => Object.values(COPIES).includes(String(id).split('-')[4] ? String(id).split('-')[4].slice(0, 2).toLowerCase() : '');
+function copyId(id, prefix) {
   const m = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-)([0-9a-f]{2})([0-9a-f]{10})$/i.exec(String(id));
-  if (!m || m[2].toLowerCase() === 'ee') throw new Error(`a compared conversation's id must be a UUID whose last group does not start with "ee": ${id}`);
-  return `${m[1]}ee${m[3]}`;
+  if (!m || isCopy(id)) throw new Error(`a compared conversation's id must be a UUID whose last group does not start with ${Object.values(COPIES).join(' or ')}: ${id}`);
+  return `${m[1]}${prefix}${m[3]}`;
 }
+const towerId = (id) => copyId(id, COPIES.tower);
+const officialSideId = (id) => copyId(id, COPIES.officialSide);
 
 /* Records in order, each chained to the one before, stamped `step` seconds apart from `at`. */
 function chain(id, cwd, at, items, step = 7) {
@@ -248,4 +255,4 @@ function shapeOf(file) {
   return { first: words(typed[0]), middle: words(typed[Math.floor(typed.length / 2)]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
 }
 
-module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, shapeOf, projectDir, VERSION };
+module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION };
