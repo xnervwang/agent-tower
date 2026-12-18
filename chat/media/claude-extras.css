@@ -2818,8 +2818,8 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row > .cl
   width: 14px;
   height: 14px;
 }
-/* In Status, a section's names are as wide as their longest word, past 40% of the dialog where that word is wider, and
-   its values take what is left. */
+/* In Status, a section's names take 40% of the dialog, or their longest word where that is wider, and its values take
+   what is left. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) .cl-rows {
   grid-template-columns: minmax(min-content, 40%) minmax(0, 1fr);
 }
