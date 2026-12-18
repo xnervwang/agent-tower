@@ -5321,6 +5321,9 @@ async function main() {
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
     if (!real && step('claude-ring-empty')) await require('./lib/claude-ring-empty').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The box over the context ring kept off a request waiting for its answer, on a Claude Code, a Codex and an OpenCode
+       page, and closed at once as the keyboard's focus moves on (lib/ring-box-asks.js). */
+    if (!real && step('ring-box-asks')) await require('./lib/ring-box-asks').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* A Claude Code reply's markdown as the Claude Code panel's new look draws it: its inks, headings, bold, the room
        between its blocks, its lists, code in a line, links and code blocks with their copy button, in Dark Modern, Light
        Modern and Default High Contrast, on the stand-in claude program (lib/claude-reply-prose.js). */

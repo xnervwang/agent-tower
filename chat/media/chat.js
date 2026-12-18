@@ -3335,8 +3335,11 @@
      message a chat page of the window sends puts up (media/token-ask.js). */
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
   /* That card, and the other cards over the message box that ask about a setting, out of the page while a request waits
-     on it (media/dock-yield.js). */
-  if (window.DockYield) window.DockYield.create({ doc: document, dock, log: $('log') });
+     on it (media/dock-yield.js). A request coming or going places the box over the context ring again (asksChanged,
+     set where the box is made). */
+  let asksChanged = null;
+  const DY = window.DockYield || null;
+  if (DY) DY.create({ doc: document, dock, log: $('log'), changed: (on) => { if (asksChanged) asksChanged(on); } });
   /* A Claude Code page's cards for the calls that reach claude.ai, such as SendToProject (media/claude-cloud.js). */
   const CLOUD = AGENT === 'Claude Code' && window.ClaudeCloud ? window.ClaudeCloud.create({ el, doc: document, win: window }) : null;
   /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). The
@@ -13527,6 +13530,7 @@
     ctxBox.style.bottom = `${Math.round(d.bottom - over)}px`;
     if (codex) {
       ctxBox.style.left = `${Math.round(Math.max(0, Math.min(r.right - d.left - ctxBox.offsetWidth, d.width - ctxBox.offsetWidth)))}px`;
+      yieldCtxBox();
       return;
     }
     /* The panel's own box, up to 286px wide, starts at the message box's left edge in a view under 520px wide and over
@@ -13535,7 +13539,16 @@
     const tip = window.innerWidth < 520 ? c.left : r.left;
     const left = ctxBox.classList.contains('ctx-brief') ? tip : Math.max(8, tip + Math.min(286, d.width) - ctxBox.offsetWidth);
     ctxBox.style.left = `${Math.round(Math.max(Math.min(0, 8 - d.left), Math.min(left - d.left, window.innerWidth - 8 - d.left - ctxBox.offsetWidth)))}px`;
+    yieldCtxBox();
   }
+  /* The box is not drawn over a request waiting for its answer (DY.overAsk): over the message box it would hide the
+     request's answers, the next Tab stops among them included, until the pointer or the focus left the ring. It closes
+     where it would cover one; the ring still names what the box says, and a click still opens the Context usage
+     dialog. */
+  function yieldCtxBox() {
+    if (!ctxBox.hidden && DY && DY.overAsk(document, ctxBox.getBoundingClientRect())) closeCtxBox();
+  }
+  asksChanged = (on) => { if (on && !ctxBox.hidden) placeCtxBox(); };
   /* What the work plan has added to the context, as the agent's information box says it (the panel's meterInfo), for a
      conversation whose box has the agent's own rows; asked for when the box opens, at most once in METER_INFO_MS. */
   let meterPlan = '';
@@ -13589,10 +13602,18 @@
   });
   ring.addEventListener('mouseleave', () => { clearTimeout(ctxOpenTimer); ctxOpenTimer = 0; leaveCtxBox(); });
   ring.addEventListener('focus', () => { if (!ctxRefocus && ring.matches(':focus-visible')) openCtxBox(false); });
-  ring.addEventListener('blur', leaveCtxBox);
+  /* The keyboard's focus leaving the ring or the box for elsewhere closes the box at once, as the Claude Code panel's
+     closes on blur: the next Tab stop is not left under it. One the pointer is still on stays until the pointer leaves. */
+  const blurCtxBox = (e) => {
+    const to = e.relatedTarget;
+    if (to && (to === ring || ctxBox.contains(to))) return;
+    if (ctxPinned || ring.matches(':hover') || ctxBox.matches(':hover')) { leaveCtxBox(); return; }
+    closeCtxBox();
+  };
+  ring.addEventListener('blur', blurCtxBox);
   ctxBox.addEventListener('mouseenter', () => clearTimeout(ctxTimer));
   ctxBox.addEventListener('mouseleave', leaveCtxBox);
-  ctxBox.addEventListener('focusout', leaveCtxBox);
+  ctxBox.addEventListener('focusout', blurCtxBox);
   /* A click opens the Context usage dialog; from the keyboard the focus comes back to the ring once it closes. Where the
      dialog is not there, it keeps the box open, or closes one it kept open. */
   ring.addEventListener('click', (e) => {

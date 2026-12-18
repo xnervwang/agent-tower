@@ -418,6 +418,7 @@ const NEEDS = {
   'own-message-buttons-room': [],
   'pin-and-fold': [],
   'claude-ring-empty': [],
+  'ring-box-asks': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
   'claude-usage-dialogs': [],
