@@ -87,7 +87,7 @@ module.exports = async ({ eq, root, tmp }) => {
     M.transcriptResultMeta({ toolResultRemedy: ADVICE, toolInputInvalid: true }),
     M.transcriptResultMeta({ toolResultRemedy: { kind: 'advice_to_claude', long_sleep: true } }),
     M.transcriptResultMeta({ toolResultRemedy: ADVICE, toolInputInvalid: true, toolResultRewritten: true }),
-    M.transcriptResultMeta({ toolResultRemedy: ADVICE, executedInput: { pattern: 'y' } }),
+    M.transcriptResultMeta({ toolResultRemedy: ADVICE, executedInput: { sources: ['settings-hook'] } }),
     M.transcriptResultMeta({ toolResultFileRefusal: { reason: 'not_read' } }),
     M.transcriptResultMeta(null),
   ], [

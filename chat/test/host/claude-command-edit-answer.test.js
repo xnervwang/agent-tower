@@ -104,7 +104,7 @@ test('a call the program ran with changed input says so, while it runs and once 
       rec({ type: 'user', uuid: 'u1', timestamp: at(0), message: { role: 'user', content: [{ type: 'text', text: 'List it.' }] } }),
       rec({ type: 'assistant', uuid: 'a1', timestamp: at(1), message: { id: 'm1', model: 'claude-x', role: 'assistant', content: [{ type: 'tool_use', id: 'tu-r', name: 'Bash', input: { command: 'ls' } }],
         stop_reason: 'tool_use', usage: { input_tokens: 1, output_tokens: 1 } } }),
-      rec({ type: 'user', uuid: 'u2', timestamp: at(2), executedInput: { command: 'ls -la' },
+      rec({ type: 'user', uuid: 'u2', timestamp: at(2), executedInput: { sources: ['permission-answer'] },
         message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 'tu-r', content: 'total 0', is_error: false }] } }),
       rec({ type: 'assistant', uuid: 'a2', timestamp: at(3), message: { id: 'm2', model: 'claude-x', role: 'assistant', content: [{ type: 'text', text: 'Listed.' }], stop_reason: 'end_turn',
         usage: { input_tokens: 1, output_tokens: 1 } } }),

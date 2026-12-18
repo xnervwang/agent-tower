@@ -90,7 +90,7 @@ module.exports = async ({ eq, root, tmp }) => {
   eq([
     M.failureOf(M.transcriptResultMeta({ toolResultFileRefusal: { reason: 'text_repeated', matches: 4 } }), true),
     M.failureOf(M.transcriptResultMeta({ toolResultFileRefusal: { reason: 'not_read' }, toolResultRewritten: true }), true),
-    M.failureOf(M.transcriptResultMeta({ toolResultFileRefusal: { reason: 'not_read' }, executedInput: { file_path: '/p/z' } }), true),
+    M.failureOf(M.transcriptResultMeta({ toolResultFileRefusal: { reason: 'not_read' }, executedInput: { sources: ['settings-hook'] } }), true),
     M.failureOf(M.transcriptResultMeta({ toolResultFileRefusal: { reason: 'not_read' } }), false),
   ], [{ fileRefusal: { reason: 'text_repeated', matches: 4 } }, null, { fileRefusal: { reason: 'not_read' }, inputChanged: true }, null],
   'a transcript record gives a replayed result the refusal it had while it ran, none once a plugin rewrote it, and none for a result that did not fail');

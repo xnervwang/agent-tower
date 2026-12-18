@@ -9,8 +9,9 @@
  * block as Claude Code's panel sends it and an attachment with its name, media type and size (documentBlockOf(),
  * documentAttachmentsOf()), a long paste, which goes to the program as text that the message lists as pasted
  * (wireContentOf()) and which a kept message gives back as a Pasted text attachment with the paste's text
- * (pastesRestored()), and the files its words mention with @, which the program reads itself and which the words show
- * as typed (mentions(), withoutNamedFiles()).
+ * (pastesRestored()), the files its words mention with @, which the program reads itself and which the words show
+ * as typed (mentions()), and the files and lines of files that went after its words, which show as cards beside the
+ * words alone (addedFilesOf(), withoutNamedFiles()).
  */
 const path = require('path');
 
@@ -260,17 +261,23 @@ function mentions(text, file, lines = '') {
 
 const absolute = (p) => path.posix.isAbsolute(p) || path.win32.isAbsolute(p);
 /* A line after a message's words that names a file for the program to read, and the head of a block of lines of one
-   (`<path>:<lines>:` and the lines in a ``` fence), each path absolute. */
+   (`<path>:<lines>:`, or `<path>:` for a selection that names no lines, and the lines in a ``` fence), each path
+   absolute. */
 const TAIL_FILE = /\n\n@(?:"([^"\n]+)"|(\S+))$/;
-const TAIL_LINES = /\n\n([^\n]+?):(\d+(?:-\d+)?):\n```\n/g;
+const TAIL_LINES = /\n\n([^\n]+?):(?:(\d+(?:-\d+)?):)?\n```\n/g;
 
 /*
- * `text`, a message's words, without the lines and blocks at its end (TAIL_FILE, TAIL_LINES) that name a file the words
- * before them mention. Transcripts written by earlier releases of this extension carry one for each file picked with
- * @, after what the user typed; the program read the file from the mention, so the message shows the words as typed.
+ * The lines and blocks at the end of `text`, a message's words, that went after what the user typed for the files and
+ * the lines of files that went with the message (TAIL_FILE, TAIL_LINES; conversation.js contentOf()): { words, added },
+ * `words` the text without them, as Claude Code's panel shows a message, its words alone and what went with them as
+ * cards, and `added` those cards in the order the lines and blocks were written: { kind 'file', name, path } for a file,
+ * { kind 'selection', name, path, startLine, endLine, text } for lines of one, `text` the block that went for them.
+ * One that names a file the words before it mention has no card: the program read the file from the mention, as for
+ * each file picked with @ that transcripts written by earlier releases of this extension carry.
  */
-function withoutNamedFiles(text) {
+function addedFilesOf(text) {
   let t = String(text || '');
+  const added = [];
   for (;;) {
     let cut = -1;
     let file = '';
@@ -279,15 +286,25 @@ function withoutNamedFiles(text) {
     if (f) { cut = f.index; file = f[1] !== undefined ? f[1] : f[2]; } else if (t.endsWith('\n```')) {
       let last = null;
       for (const m of t.matchAll(TAIL_LINES)) last = m;
-      if (last) { cut = last.index; file = last[1]; lines = last[2]; }
+      if (last) { cut = last.index; file = last[1]; lines = last[2] || ''; }
     }
-    if (cut < 0 || !absolute(file)) return t;
+    if (cut < 0 || !absolute(file)) return { words: t, added };
     const head = t.slice(0, cut);
-    if (!mentions(head, file, lines)) return t;
+    if (!mentions(head, file, lines)) {
+      const name = file.split(/[\\/]/).pop() || file;
+      const [from, to] = lines.split('-').map(Number);
+      added.unshift(f ? { kind: 'file', name, path: file }
+        : { kind: 'selection', name, path: file, ...(lines ? { startLine: from, endLine: to || from } : {}), text: t.slice(cut + 2) });
+    }
     t = head;
   }
 }
 
+/* `text`, a message's words, as the message shows them: without what went after them for its files (addedFilesOf()). */
+function withoutNamedFiles(text) {
+  return addedFilesOf(text).words;
+}
+
 module.exports = { imageAttachmentsOf, imageFieldsOf, textOfBytes, documentBlockOf, documentAttachmentOf, documentAttachmentsOf, mentionsIn, mentions,
-  withoutNamedFiles, pastedTextOf, wireContentOf, pastePieces, unwrapPastes, pastesRestored, IMAGE_DATA_MAX, EDITOR_CONTEXT, PASTED_CONTEXT, PASTED_NAME,
+  withoutNamedFiles, addedFilesOf, pastedTextOf, wireContentOf, pastePieces, unwrapPastes, pastesRestored, IMAGE_DATA_MAX, EDITOR_CONTEXT, PASTED_CONTEXT, PASTED_NAME,
   PASTE_SHOWN_MAX };

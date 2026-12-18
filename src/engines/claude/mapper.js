@@ -113,7 +113,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
-const { imageAttachmentsOf, documentAttachmentsOf, withoutNamedFiles, pastesRestored } = require('./attachments');
+const { imageAttachmentsOf, documentAttachmentsOf, addedFilesOf, pastesRestored } = require('./attachments');
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -269,8 +269,8 @@ function resultMetaOf(list, id) {
  * makes it: the transcript keeps why the call did not run as toolDenialKind, that it never ran as toolDenialBeforeRun
  * (before_run, as Claude Code's panel reads it from the transcript), how it ended as toolCallEnded, the remedy as
  * toolResultRemedy, the invalid input as toolInputInvalid, a file tool's refusal as toolResultFileRefusal, a plugin's
- * rewrite as toolResultRewritten and changed input as executedInput, and what refused the call as the program says it
- * live (refused_by, refusedByOf()). null when the record says none of these.
+ * rewrite as toolResultRewritten and what changed the input the call ran with as executedInput (inputChangedOf()), and
+ * what refused the call as the program says it live (refused_by, refusedByOf()). null when the record says none of these.
  */
 function transcriptResultMeta(r) {
   const rec = r && typeof r === 'object' ? r : {};
@@ -285,10 +285,22 @@ function transcriptResultMeta(r) {
     ...(refusal ? { file_refusal: refusal } : {}),
     ...(rec.toolInputInvalid === true && !rewritten ? { input_invalid: true } : {}),
     ...(rewritten ? { rewritten_by_plugin: true } : {}),
-    ...(rec.executedInput !== undefined && rec.executedInput !== null ? { input_changed: true } : {}),
+    ...(inputChangedOf(rec.executedInput) ? { input_changed: true } : {}),
     ...(refusedByOf(rec) ? { refused_by: refusedByOf(rec) } : {}),
   };
   return Object.keys(entry).length ? entry : null;
+}
+
+/* What can change the input a call runs with, as a transcript names it among executedInput's sources: a mod, a hook
+   of the settings, or the user's answer to the call's permission request. */
+const INPUT_CHANGERS = new Set(['mod', 'settings-hook', 'permission-answer']);
+
+/* Whether a transcript record's executedInput `x` says the call ran with input other than its own, as Claude Code's
+   panel reads it: its sources are a list of at least one, each of INPUT_CHANGERS. The program writes only that list
+   there; anything else says no change. */
+function inputChangedOf(x) {
+  const sources = x !== undefined && x !== null ? Object(x).sources : undefined;
+  return Array.isArray(sources) && sources.length > 0 && sources.every((s) => INPUT_CHANGERS.has(s));
 }
 
 /* What refused a call without asking the user, as the program says it live (tool_result_meta refused_by): a hook, a
@@ -1410,11 +1422,12 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       /* Its pastes as a replay of the transcript gives them: a long one as a Pasted text document (history.js). */
       const shown = pastesRestored(content);
-      const ev = { type: 'userMessage', text: withoutNamedFiles(userText(shown)), at, messageId: msg.uuid || undefined };
+      const words = addedFilesOf(userText(shown));
+      const ev = { type: 'userMessage', text: words.words, at, messageId: msg.uuid || undefined };
       if (msg.isSynthetic || text.startsWith(NOTICE_HEAD)) ev.synthetic = true;
-      /* The editor's file, the images and the documents that went with the message, as a replay of the transcript
-         gives them. */
-      const attached = [...ideContextOf(content), ...imageAttachmentsOf(content), ...documentAttachmentsOf(shown)];
+      /* The editor's file, the images, the documents and the files that went after the words of the message, as a
+         replay of the transcript gives them. */
+      const attached = [...ideContextOf(content), ...imageAttachmentsOf(content), ...documentAttachmentsOf(shown), ...words.added];
       if (attached.length) ev.attachments = attached;
       out.push(ev);
       return;
