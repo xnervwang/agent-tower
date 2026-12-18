@@ -883,7 +883,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       if (!e || !e.offsetParent) return null;
       const probe = document.createElement('div');
       probe.style.cssText = 'position: absolute; width: 0; height: 0; background: var(--vscode-statusBarItem-warningBackground); color: var(--vscode-statusBarItem-warningForeground);';
-      document.body.append(probe);
+      /* The theme's colours are set on the workbench, not on the document's body. */
+      (document.getElementById('workbench.parts.statusbar') || document.body).append(probe);
       const want = { bg: getComputedStyle(probe).backgroundColor, fg: getComputedStyle(probe).color };
       probe.remove();
       const label = e.querySelector('.statusbar-item-label') || e;
@@ -904,8 +905,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
           const vp = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
           const x = Math.max(0, Math.floor(box.x - 220)), y = Math.max(0, Math.floor(bar.y - 1));
           const clip = { x, y, width: Math.min(vp.width, Math.ceil(box.x + box.width + 220)) - x, height: Math.min(vp.height, Math.ceil(bar.y + bar.height + 1)) - y };
-          const png = await page.screenshot({ animations: 'disabled' }).catch(() => null);
-          if (png) fs.writeFileSync(path.join(shotsDir, `statusbar-need-you-${key}.png`), cut(png, clip));
+          await page.screenshot({ path: path.join(shotsDir, `statusbar-need-you-${key}.png`), clip, animations: 'disabled' }).catch(() => null);
         }
         const said = { expect: `The status bar at the bottom right in the ${name} theme: the entry with the speech-bubble icon reads 1 conversation needs you on the theme's warning background, its icon and words in the colour the theme gives words on that background, readable and not cut off.` };
         if (key === 'light') await look('status-need-you-light', said, page.locator('#workbench\\.parts\\.statusbar'));
