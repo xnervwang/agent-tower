@@ -265,6 +265,7 @@ test('the page wires a search\'s row on a Claude Code page, and the page\'s own 
   assert.ok(at('claude-web-search.js') > -1 && at('claude-web-search.js') < at('chat.js'));
   assert.match(SHEET, /\.tool\.web-search > \.tool-body > \.tool-out > \.tool-row-label \{[^}]*clip-path: inset\(50%\);/, 'no OUT over its box, still read out');
   assert.match(SHEET, /\.search-host \{[^}]*direction: rtl;[^}]*max-width: 40%;/);
+  assert.match(SHEET, /\.tool\.web-search > \.tool-body > \.tool-out pre \{\n\s+background: transparent;/, 'its text on the box\'s own fill');
   assert.match(SHEET, /\.tool\.open > \.search-sites \{\n\s+display: none;/, 'the sites only while the row is folded');
   assert.match(SHEET, /\.tool\.web-search > \.tool-body:not\(:has\(> :not\(\[hidden\]\)\)\) \{\n\s+display: none;/, 'no empty box under a row with nothing to show yet');
 });

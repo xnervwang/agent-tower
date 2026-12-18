@@ -56,6 +56,7 @@ function readSearches() {
     return { words: st.textContent, role: st.getAttribute('role'), label: st.getAttribute('aria-label'), expanded: st.getAttribute('aria-expanded'),
       caret: caret ? caret.getBoundingClientRect().width > 0 : false, failed: r.className.includes('state-error'), open,
       inShown: open && vis(inBox), outShown: open && vis(out), outText: open && vis(out) ? out.querySelector('pre').textContent : '',
+      textFill: open && vis(out) ? s(out.querySelector('pre')).backgroundColor : '',
       labelShown: !!label && label.getBoundingClientRect().width > 1 && s(label).clipPath === 'none',
       sites: vis(sites) ? { text: sites.textContent, color: s(sites).color, size: parseFloat(s(sites).fontSize) } : null,
       limits: vis(limits) ? { text: limits.textContent, color: s(limits).color } : null,
@@ -110,6 +111,7 @@ async function run(t) {
     check(!!pages.limits && pages.limits.text === `Not on ${LIST.pages.blocked}` && pages.limits.color === dark.quiet, 'and the site it kept off, in the quiet ink', pages.limits);
     check(text.words === '' && text.outShown && !text.inShown && !text.labelShown && text.outText === textShown && !text.sites && !text.limits,
       'the second shows what it gave the model from the start, without its first line or its reminder, with no input box and no OUT', text);
+    check(text.textFill === 'rgba(0, 0, 0, 0)', 'its text on the box\'s own fill, with no code block fill of its own', text.textFill);
     check(failed.failed && failed.outShown && !failed.inShown && !failed.labelShown && failed.outText.includes(LIST.failed.error),
       'the failed one shows its error with no input box and no OUT', failed);
     await shot('claude-web-search-01-dark', { features: ['claude-web-search'], part: EDITOR,
@@ -140,7 +142,7 @@ async function run(t) {
     // WS3. A click on the second search's box opens what it gave the model, whole, in an editor.
     await f.locator('#log .tool[data-tool="WebSearch"] > .tool-body > .tool-out pre').nth(1).click();
     const whole = textOf(LIST.text.query, LIST.text.links, LIST.text.said);
-    const opensText = await until(async () => ((await tabs()) || []).some((l) => l.trim() === 'WebSearch output') && ((await editorText()) || []).includes(whole) || null, 15000, 200);
+    const opensText = await until(async () => ((await tabs()) || []).some((l) => l.trim().startsWith('WebSearch output')) && ((await editorText()) || []).includes(whole) || null, 15000, 200);
     check(!!opensText, 'a click on the box opens a tab labelled "WebSearch output" holding the search\'s whole text', { tabs: await tabs(), texts: await editorText() });
     await closeTabs('^WebSearch output');
     await call('return vscode.commands.executeCommand("workbench.action.focusFirstEditorGroup");');
