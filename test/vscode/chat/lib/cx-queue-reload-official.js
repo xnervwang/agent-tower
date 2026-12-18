@@ -28,6 +28,9 @@ const FIRST = 'Queue check: the first message, answered slowly';
 const FOLLOW = 'Queue check: a follow-up queued while the turn runs';
 const FIRST_MS = 20000;
 const WAIT_MS = 30000;
+/* How often Codex's own page sent the follow-up after the reload on Linux and Windows, for a machine where it cannot be
+   looked at. */
+const OFFICIAL_SENDS = 1;
 const CHANNEL = 'Codex queue check';
 /* Codex's composer, by the words of the row under its box. */
 const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
@@ -143,8 +146,8 @@ async function run(t) {
   let v = null;
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   try {
-    // Codex's own page.
-    try {
+    // Codex's own page; where it cannot be looked at, Agent Tower's still is.
+    official: try {
       v = await instance('cx-queue-reload-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || OFFICIAL], tower: false, extra: { CODEX_HOME: offHome } });
       const frames = async () => {
         const got = [];
@@ -183,7 +186,7 @@ async function run(t) {
       await v.page.screenshot({ path: path.join(dir, '01-official-queued.png') }).catch(() => {});
       result.official.queued = { asked: !!firstAsked, shown: !!shownQueued, sentBeforeReload: sent('official', FOLLOW), key: firstAsked ? firstAsked.key : '', tabs: await tabs() };
       if (!check(!!firstAsked && !!shownQueued && result.official.queued.sentBeforeReload === 0,
-        'cx-queue-reload-official: on Codex\'s own page a follow-up typed while the first turn runs waits, not yet sent', { ...result.official.queued, frames: before.map((r) => r.text.slice(0, 400)) })) { save(); return; }
+        'cx-queue-reload-official: on Codex\'s own page a follow-up typed while the first turn runs waits, not yet sent', { ...result.official.queued, frames: before.map((r) => r.text.slice(0, 400)) })) break official;
       await sleep(1500);
       const reloadedAt = Date.now();
       await v.reload();
@@ -261,9 +264,17 @@ async function run(t) {
     }
     note(`cx-queue-reload-official: Agent Tower's Codex page sent the follow-up ${result.tower.after.sentAfterReload} time(s) in the ${WAIT_MS / 1000} s after the reload`);
     const off = result.official.after ? result.official.after.sentAfterReload : null;
-    check(off !== null && result.tower.after.sentAfterReload === off,
-      'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page does with the follow-up queued before it what Codex\'s own page does: sends it as often, or leaves it waiting',
-      { official: off, tower: result.tower.after.sentAfterReload });
+    if (off !== null) {
+      check(result.tower.after.sentAfterReload === off,
+        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page does with the follow-up queued before it what Codex\'s own page does: sends it as often, or leaves it waiting',
+        { official: off, tower: result.tower.after.sentAfterReload });
+    } else {
+      /* Where Codex's own page could not be looked at (a machine that cannot reach what its page loads), what it did on
+         the others: sent once. */
+      check(result.tower.after.sentAfterReload === OFFICIAL_SENDS,
+        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it once, as Codex\'s own page does where it could be looked at',
+        { tower: result.tower.after.sentAfterReload });
+    }
     if (result.tower.after.sentAfterReload === 0) {
       const row = now && now.queued.find((q) => q.text.includes(FOLLOW));
       const steerAt = Date.now();
