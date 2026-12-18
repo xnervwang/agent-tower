@@ -13,7 +13,10 @@
  * extension's workspace state), since each window has tabs of its own. The conversations of the extensions Agent Tower
  * replaces (src/old-extensions.js) open in those tabs, so the tabs a window reopens once they are uninstalled are the
  * ones to move, and a question asked while they were still installed came too early for them: the first start after
- * they have gone from the window asks once more (OLD_SEEN records that they were there). The command Move
+ * they have gone from the window asks once more (OLD_SEEN records that they were there). A release before OLD_SEEN
+ * (1.1.0) recorded only ASKED, so a workspace it asked in while they were installed would not be asked again: one
+ * whose ASKED no build since has seen (MARK) and has no OLD_SEEN, on a machine whose switchover record has a gather
+ * made while they were installed (`oldBefore`), is taken as one where they were there. The command Move
  * Conversations from Claude Code's Panel and Codex's Page asks at any time, and says so when there is nothing to move.
  *
  * A Claude Code panel tab names no conversation, so the conversations are those of the processes Claude Code's panel
@@ -25,6 +28,9 @@ const ASKED = 'officialTabs.offered';
 /* Workspace state: the extensions Agent Tower replaces were installed at a start of this window's workspace, and the
    question has not been asked since they went. */
 const OLD_SEEN = 'officialTabs.oldExtensionsSeen';
+/* Workspace state: a build that keeps OLD_SEEN has started in this workspace (BUILD_MARK). */
+const MARK = 'officialTabs.keptBy';
+const BUILD_MARK = 2;
 const noticeTime = require('../shared/notice-time');
 const CLAUDE_VIEW = /(^|-)claudeVSCodePanel$/;
 const CODEX_EDITOR = 'chatgpt.conversationEditor';
@@ -189,13 +195,22 @@ async function moveOne(id, deps) {
  *   chatTabs(id)            Agent Tower's own tabs of conversation id
  *   open(id, viewColumn)    opens conversation id in Agent Tower's chat page in that group
  *   oldInstalled()          whether one of the extensions Agent Tower replaces is installed here
+ *   oldBefore()             whether this machine's switchover record has a gather made while they were installed
  *   force                   ask even when asked before, and say so when there is nothing to move (the command)
  * Resolves to { asked, moved, missed }, with none: true when the window had no such tab.
  */
 async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end = () => {}, titleOf, titled = () => [], chatTabs, open, oldInstalled = () => false,
-  force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs }) {
+  oldBefore = () => false, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs }) {
   const old = !!oldInstalled();
   if (state && old && state.get(OLD_SEEN) !== true) await state.update(OLD_SEEN, true);
+  if (state && state.get(MARK) !== BUILD_MARK) {
+    /* ASKED from a release that kept no OLD_SEEN, on a machine the old extensions were on when Agent Tower came. */
+    if (!old && state.get(ASKED) === true && state.get(OLD_SEEN) === undefined && oldBefore()) {
+      log('official tabs: asked by an earlier release while the extensions Agent Tower replaces were on this machine; taken as asked beside them');
+      await state.update(OLD_SEEN, true);
+    }
+    await state.update(MARK, BUILD_MARK);
+  }
   /* The first start since they went from this window asks again, whatever was answered beside them. */
   const again = !old && !!state && state.get(OLD_SEEN) === true;
   const asked = async () => {
@@ -250,4 +265,5 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
   return { asked: true, moved, missed };
 }
 
-module.exports = { offer, officialTabs, matchClaude, threadOf, tabOf, bringForward, moveText, moveOne, moveTabs, missedText, MOVE, NONE, ASKED, OLD_SEEN, CLAUDE_VIEW, CODEX_EDITOR };
+module.exports = { offer, officialTabs, matchClaude, threadOf, tabOf, bringForward, moveText, moveOne, moveTabs, missedText, MOVE, NONE, ASKED, OLD_SEEN, MARK, BUILD_MARK,
+  CLAUDE_VIEW, CODEX_EDITOR };

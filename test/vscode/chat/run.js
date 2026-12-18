@@ -4449,6 +4449,11 @@ async function main() {
        with a second channel, reading the one the conversation runs on, whose app-server goes on, and goes with one
        channel left, on the stand-in app-server (lib/cx-channel-options.js). */
     if (!real && step('cx-channel-options')) await require('./lib/cx-channel-options').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    /* A channel changed while the conversation has something to do: a Claude Code turn with a long command, a question
+       waiting for its answer, and nothing, on the stand-in claude program (lib/stop-claude-relaunch.js); a Codex command
+       left running in a background terminal, and nothing, on the stand-in app-server (lib/stop-codex-relaunch.js). */
+    if (!real && step('stop-claude-relaunch')) await require('./lib/stop-claude-relaunch').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('stop-codex-relaunch')) await require('./lib/stop-codex-relaunch').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
     /* How wide a Claude Code page's column is at five widths of the page, as the Claude Code panel's new look lays out its
        own: the same margin at both sides, at least the rail's room at the right while it shows, the message box and an
        open request over the same column, in a dark, a light and a high contrast theme and with conversation navigation
@@ -5517,6 +5522,33 @@ async function main() {
       };
       await require('./lib/claude-other-process').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeO, folder: p.folder, env: qEnv, log: standInLog });
     }
+    /* The rows the Claude Code engine gives the session list, from made-up transcripts of the window's folder
+       (lib/claude-list-rows.js): a conversation of another working tree of the folder's repository with the tree's name,
+       one made here and named long before still the user's, one whose last message carries a large image with that
+       message's time, a claude --bg session indented below the conversation that started it, and one Claude Code's
+       panel of another window has open, open in that window. */
+    const listRows = { page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home, user: p.user };
+    if (!real && step('claude-list-worktree')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-worktree');
+    if (!real && step('claude-list-sent-old')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-sent-old');
+    if (!real && step('claude-list-long-tail')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-long-tail');
+    if (!real && step('claude-list-bg-parent')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-bg-parent');
+    if (!real && step('claude-list-other-panel')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-other-panel');
+    if (!real && step('claude-list-data-dir')) {
+      /* A window of its own whose engine starts for the first time with the storage folders of two VS Code profiles
+         already holding its files (lib/claude-list-rows.js runDataDir): a home, a chat home and a Codex home of its own. */
+      const q = { exts: path.join(root, 'exts-list-data'), user: path.join(root, 'user-list-data'), folder: p.folder, control: path.join(root, 'ctl-list-data') };
+      const homeD = path.join(root, 'home-list-data');
+      const homes = cleanEnv(homeD, {});
+      const dEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-list-data'), CODEX_HOME: path.join(root, 'codex-home-list-data'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (dEnv[k]) fs.mkdirSync(dEnv[k], { recursive: true });
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], dEnv);
+      if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-list-data-dir window failed: ${r.out}`);
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+      const openD = () => open({ exe, profile: q, env: dEnv, playwright, log: path.join(OUT, `vscode-list-data-${Date.now()}.log`) });
+      await require('./lib/claude-list-rows').runDataDir({ check, shot, until, sleep, folder: p.folder, home: homeD, user: q.user, open: openD });
+    }
     /* A Claude Code page's model and mode buttons while the folder's trust is asked and no program has started, and the
        mode button once the program is switched to auto mode (lib/claude-start-pills.js). */
     if (!real && step('claude-start-pills')) await require('./lib/claude-start-pills').run({ page, call, ext, check, shot, until, reload: w.reload, frameWith, root });
@@ -5704,6 +5736,9 @@ async function main() {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
     } finally { if (switched) await switched.close().catch(() => {}); }
+    /* From Agent Tower 1.1.0 with the replaced extensions kept to this build with their last releases, in a VS Code of
+       its own (lib/shells-upgrade.js); it needs no corpus. */
+    if (!real && step('shells-upgrade')) await require('./lib/shells-upgrade').run(corpusT);
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -1,8 +1,8 @@
 {
-  "name": "codex-plus",
+  "name": "window-test-source",
   "displayName": "Agent Tower window test source",
-  "description": "A stand-in for Codex Plus in test/vscode/ui.js: it registers a conversation source whose conversations the test changes at will.",
-  "publisher": "xnervwang",
+  "description": "A conversation source for test/vscode/ui.js, whose conversations the test changes at will. Its id is none of those Agent Tower replaces, which are never its sources.",
+  "publisher": "standin",
   "version": "0.0.1",
   "private": true,
   "license": "BSD-3-Clause",
