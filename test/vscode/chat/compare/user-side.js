@@ -182,8 +182,8 @@ function cases({ cwd, now }) {
   failed('turn-failed-connection', { message: 'stream disconnected before completion: error sending request for url (http://127.0.0.1:9/v1/responses)',
     codex_error_info: { response_too_many_failed_attempts: { http_status_code: null } } });
   add('turn-stop-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
-    { hold: true }, { send: 'Read every file of the project.' }, { wait: 'Read every file of the project.' }, { press: 'Escape' }, { press: 'Escape' },
-    { picture: 'stopped' }] });
+    { hold: true }, { send: 'Read every file of the project.' }, { requests: 1 }, { wait: { official: 'Thinking', tower: 'Working…' } },
+    { press: 'Escape' }, { press: 'Escape' }, { wait: { tower: 'Interrupted' } }, { picture: 'stopped' }] });
 
   /* The errors of a session, which only come live. */
   const liveError = (name, respond, more = []) => add(name, (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
@@ -192,7 +192,7 @@ function cases({ cwd, now }) {
      until it is pictured. */
   add('live-reconnect', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }, { hold: true }] },
-    { send: 'Make the cap configurable.' }, { requests: 2 }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
+    { send: 'Make the cap configurable.' }, { requests: 2 }, { wait: 'Reconnecting' }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
   /* Each picture waits for the words the error ends the turn with, as a page can draw them a moment after the request. */
   liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }],
     [{ wait: 'You\'ve hit your usage limit.' }]);
