@@ -47,10 +47,17 @@
  *              ('conversations' { rev, list, self }); a click opens one
  *   beforeSend runs before a message is sent to the conversation, for example to save edited files; if it fails, the
  *              message is still sent
- *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle }); the page's Focus button sets the
- *              first through it ('setFocusView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
+ *   marks      each conversation's bookmarks as this machine keeps them (src/host/bookmark-store.js): get(id) gives
+ *              them named by their replies' messages (src/ui/kept-marks.js), null before any were kept, and set(id,
+ *              marks, panel) keeps them and gives them to that conversation's other pages (postKeptMarks). Without it a
+ *              page keeps its bookmarks in its own saved state alone
+ *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle, sub }): focus(id) is whether
+ *              conversation `id` shows Focus view, which the page's Focus button turns for that conversation alone through
+ *              setFocus(on, id, panel) ('setFocusView'); its optional sub(id) is the line its subagent filter shows,
+ *              which the page's filter sets through setSub(view, id, panel) ('setSubView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
  *              colour of your own messages, which goes to the page as 'userColor' { color } after ownColor() has
- *              checked it, '' for none
+ *              checked it, '' for none; its optional width() gives agentTower.chat.transcriptWidth in pixels, which goes
+ *              to the page as 'width' { px }
  *
  * The page asks which paths in a reply are files ('checkPaths' { paths }, at most MAX_PATHS at a time) and
  * links those ('paths' { results: [{ path, ok }] }). A relative path counts only inside a workspace folder or the
@@ -208,6 +215,7 @@ const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
+const keptMarks = require('./kept-marks');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
@@ -925,6 +933,7 @@ class ChatPanel {
     this.links = opts.links && typeof opts.links.current === 'function' ? opts.links : null;
     this.beforeSend = typeof opts.beforeSend === 'function' ? opts.beforeSend : null;
     this.view = opts.view && typeof opts.view.focus === 'function' ? opts.view : null;
+    this.marks = opts.marks && typeof opts.marks.get === 'function' && typeof opts.marks.set === 'function' ? opts.marks : null;
     this.connectProvider = typeof opts.connectProvider === 'function' ? opts.connectProvider : null;
     this.visibleModels = typeof opts.visibleModels === 'function' ? opts.visibleModels : null;
     this.composer = typeof opts.composer === 'function' ? opts.composer : null;
@@ -1629,6 +1638,34 @@ ${files.scripts}
     return [...forkMarks.named(this.state.items, [...new Set([...this.pageMarks, ...this.sentMarks])]), ...(this.heldMarks || [])];
   }
 
+  /* Keeps the page's bookmarks as the conversation's (opts.marks), with those its view does not show yet. */
+  keepMarks() {
+    if (!this.marks || this.disposed) return;
+    const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+    if (!id) return;
+    try { this.marks.set(id, [...keptMarks.name(this.state.items, this.pageMarks), ...(this.heldMarks || [])], this); } catch (_) { /* not kept */ }
+  }
+
+  /* The conversation's bookmarks as this machine keeps them (opts.marks), `kept` or read anew, in place of the page's
+     own: the ids of those its view shows ('marks' { all }), the rest held until it shows them (postHeldMarks). With none
+     kept yet the page's own become the conversation's. */
+  postKeptMarks(kept) {
+    if (!this.marks || !this.ready || this.disposed) return;
+    const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+    if (!id) return;
+    let marks = kept;
+    if (marks === undefined) { try { marks = this.marks.get(id); } catch (_) { marks = null; } }
+    if (!Array.isArray(marks)) {
+      if (keptMarks.name(this.state.items, this.pageMarks).length) this.keepMarks();
+      return;
+    }
+    const { ids, left } = keptMarks.place(this.state.items, marks);
+    this.pageMarks = ids;
+    this.sentMarks = [];
+    this.heldMarks = left.length ? left : null;
+    this.post({ type: 'marks', all: ids });
+  }
+
   /* Gives the page of a copy the bookmarks it took over (fork-marks.js) whose replies its view now shows. */
   postHeldMarks() {
     if (!this.heldMarks || !this.ready || this.disposed) return;
@@ -2013,6 +2050,7 @@ ${files.scripts}
     else this.loadModels();
     this.lookForDetached(0);
     for (const m of this.waiting.splice(0)) this.post(m);
+    this.postKeptMarks();
     this.postHeldMarks();
   }
 
@@ -2530,17 +2568,26 @@ ${files.scripts}
   postView() {
     let focus = false;
     let pin = true;
+    let sub = null;
+    const viewOf = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
     try {
-      focus = this.view ? this.view.focus() === true : false;
+      focus = this.view ? this.view.focus(viewOf) === true : false;
       pin = this.view && typeof this.view.pin === 'function' ? this.view.pin() !== false : true;
+      if (this.view && typeof this.view.sub === 'function') sub = String(this.view.sub(viewOf) || 'all');
     } catch (_) { /* the defaults */ }
-    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function') });
+    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), ...(sub ? { sub } : {}) });
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
-    /* The parts of the page its settings turn off (view.partsOff(), chat/index.js PAGE_PARTS). */
+    /* How wide messages and the message box can get (view.width(), agentTower.chat.transcriptWidth). */
+    if (this.view && typeof this.view.width === 'function') {
+      let px = 1280;
+      try { px = [768, 960, 1280].includes(this.view.width()) ? this.view.width() : 1280; } catch (_) { px = 1280; }
+      this.post({ type: 'width', px });
+    }
+    /* The parts of the page its settings turn off (view.partsOff(engine), chat/index.js PAGE_PARTS), for its agent. */
     let off = [];
-    try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff() : []; } catch (_) { off = []; }
+    try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff(this.conversation && this.conversation.engine) : []; } catch (_) { off = []; }
     this.post({ type: 'parts', off: (Array.isArray(off) ? off : []).filter((k) => typeof k === 'string' && /^[A-Za-z]{1,40}$/.test(k)) });
     /* The conversation, for what the page's right-click menu does on it (chat/index.js). */
     this.post({ type: 'menuOf', id: this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '' });
@@ -2838,6 +2885,7 @@ ${files.scripts}
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);
         this.sentMarks = [];
+        this.keepMarks();
         break;
       case 'held':
         this.held = msg.on === true;
@@ -3207,8 +3255,17 @@ ${files.scripts}
         this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine), end).catch((err) => this.showError(err));
         break;
       }
+      case 'setSubView':
+        if (this.view && typeof this.view.setSub === 'function' && typeof msg.view === 'string') {
+          const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+          Promise.resolve().then(() => this.view.setSub(msg.view, id, this)).catch((err) => this.showError(err));
+        }
+        break;
       case 'setFocusView':
-        if (this.view && typeof this.view.setFocus === 'function') Promise.resolve().then(() => this.view.setFocus(msg.on === true)).catch((err) => this.showError(err));
+        if (this.view && typeof this.view.setFocus === 'function') {
+          const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+          Promise.resolve().then(() => this.view.setFocus(msg.on === true, id, this)).catch((err) => this.showError(err));
+        }
         break;
       case 'background':
         Promise.resolve().then(() => (typeof this.conversation.checkBackground === 'function' ? this.conversation.checkBackground() : undefined)).catch(() => {});

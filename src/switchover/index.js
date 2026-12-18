@@ -287,12 +287,14 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     }
     if (st.asking && st.asking.pid !== process.pid && st.asking.host === os.hostname() && alive(st.asking.pid)) { quiet(); return 'elsewhere'; }
     const last = lastMoved();
-    if (!last) return 'nothing';
     const list = oldExtensions.found(vscode.extensions.all);
     const ssh = sshDefaults(vscode);
+    /* With nothing come over, the old extensions installed are left to their warning (old-extensions.js); with none
+       installed, Remote - SSH's list is still asked about. */
+    if (!last && (list.length || !ssh.next)) return 'nothing';
     if (!list.length && !ssh.next) return tellMoved(last);
     const syncs = list.length > 0 && uninstallSyncs(vscode, result && result.sync, list.map((x) => x.id));
-    const w = wording({ list, counts: last.counts, stamp: last.stamp, ssh, syncs, home });
+    const w = wording({ list, counts: last ? last.counts : {}, stamp: last ? last.stamp : '', ssh, syncs, home });
     quiet();
     record.update((d) => { d.asking = { pid: process.pid, host: os.hostname(), at: new Date().toISOString() }; d.told = d.told || new Date().toISOString(); }, home);
     let pick;
@@ -367,7 +369,19 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
 
   /* Gathers once in this window and asks once on this machine, then lets the old extensions' warning look as it does. */
   async function check() {
-    if (!gathered) gathered = gatherOnce().catch((e) => ({ outcome: 'failed', why: String((e && e.message) || e) }));
+    const once = () => gatherOnce().catch((e) => ({ outcome: 'failed', why: String((e && e.message) || e) }));
+    if (!gathered) {
+      gathered = once();
+      /* A gather kept off by another one, such as the final gather of an earlier build after the uninstalls, finds the
+         record done once that one ends; when the key bindings step is still to do (an earlier build had none), it
+         runs here then rather than at the next start. */
+      gathered = gathered.then(async (r) => {
+        if (!r || r.outcome !== 'blocked') return r;
+        await lockGone();
+        const st = record.read(home);
+        return st.done && !st.keys ? once() : r;
+      });
+    }
     const result = await gathered;
     if (!asked) {
       asked = true;

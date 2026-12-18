@@ -28,8 +28,11 @@
  * engine's own listing, which would otherwise have read the files into the cache for it.
  *
  * <out>/probe.json: { corpus, engine: { firstMs, secondMs, rows }, window: { warnings: [{ text, firstAt, lastAt }],
- * firstRowAt, settledAt, rows: { <source>: n }, samples: [[t, rows, warnings]] } }, times in ms from when the view was
- * asked for; <out>/list.png, the list at the end; <out>/vscode-logs, the window's logs.
+ * firstRowAt, settledAt, rows: { <source>: n }, samples: [[t, rows, warnings]] }, codexNet: { path, refused } }, times in
+ * ms from when the view was asked for; <out>/list.png, the list at the end; <out>/vscode-logs, the window's logs. The
+ * codex on PATH, which Agent Tower lists the corpus's Codex conversations with, runs through the guard
+ * (test/vscode/lib/codex-net-guard.js) on a model provider on this machine, which the corpus's .codex/config.toml gets;
+ * codexNet.refused is what the guard refused, and the probe fails when it refused anything.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -37,6 +40,7 @@ const os = require('os');
 const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..', '..');
+const codexNetGuard = require(path.join(ROOT, 'test', 'vscode', 'lib', 'codex-net-guard.js'));
 const VSCODE_VERSION = process.env.AGENT_TOWER_CHAT_VSCODE_VERSION || '1.147.0';
 const args = process.argv.slice(2);
 const flag = (name, d = '') => { const i = args.indexOf(name); if (i < 0) return d; const v = args[i + 1] || ''; args.splice(i, 2); return v; };
@@ -111,18 +115,26 @@ async function main() {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(VSCODE_|ELECTRON_|AGENT_WORK_PLAN_)/.test(k) || k === 'LD_LIBRARY_PATH' || k === 'CLAUDE_CONFIG_DIR') delete env[k];
   Object.assign(env, { HOME: CORPUS, CODEX_HOME: path.join(CORPUS, '.codex'), AGENT_TOWER_CHAT_TEST_CONTROL: '1' });
+  const netGuard = await codexNetGuard.start({ dir: path.join(root, 'codex-net-guard') });
+  result.codexNet = { path: codexNetGuard.guardPath(env, netGuard), refused: [] };
+  if (result.codexNet.path) codexNetGuard.writeLocalConfig(env.CODEX_HOME);
+  /* On Windows the codex on PATH is not stood in for: its configuration is checked now and the window gets the guard's
+     proxy (test/vscode/lib/codex-net-guard.js, "On Windows"). */
+  const bare = process.platform === 'win32' && !!result.codexNet.path;
+  if (bare) codexNetGuard.refuseIfFar({ codexHome: env.CODEX_HOME, cwd: folder, env }, netGuard);
   const code = cliOf(exe);
   const inst = code(['--install-extension', vsix, `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`, '--force'], env);
   if (inst.status !== 0) throw new Error(`installing ${vsix} failed: ${inst.out}`);
   fs.mkdirSync(path.join(profile.user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(profile.user, 'User', 'settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false,
     'extensions.autoCheckUpdates': false, 'update.mode': 'none', 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'chat.disableAIFeatures': true,
-    'git.enabled': false, 'window.dialogStyle': 'custom', 'agentTower.webviewRequestLimit': 'leave', 'agentTower.chat.runInBackground': BACKGROUND }, null, 2));
+    'git.enabled': false, 'window.dialogStyle': 'custom', 'agentTower.webviewRequestLimit': 'leave', 'agentTower.chat.runInBackground': BACKGROUND,
+    ...(bare ? { 'http.proxySupport': 'off' } : {}) }, null, 2));
   if (COLD) result.evicted.push(evictCorpus(CORPUS));
   const busy = [];
   for (let i = 0; i < LOAD; i++) busy.push(cp.spawn(process.execPath, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
   result.load = LOAD;
-  const w = await open({ exe, profile, env, playwright, log: path.join(OUT, 'window.log') });
+  const w = await open({ exe, profile, env: bare ? { ...env, ...netGuard.env() } : env, playwright, log: path.join(OUT, 'window.log') });
   const win = { warnings: [], samples: [], firstRowAt: 0, settledAt: 0, rows: {} };
   try {
     await w.hostUp();
@@ -156,12 +168,16 @@ async function main() {
     await w.close();
     for (const b of busy) { try { b.kill('SIGKILL'); } catch (_) { /* gone */ } }
     try { fs.cpSync(path.join(profile.user, 'logs'), path.join(OUT, 'vscode-logs'), { recursive: true }); } catch (_) { /* none */ }
+    netGuard.stop();
+    result.codexNet.refused = netGuard.events().filter((e) => e.kind !== 'local' && e.kind !== 'window');
     fs.rmSync(root, { recursive: true, force: true });
   }
   result.window = win;
   if (WINDOW_FIRST) engineNow();
   fs.writeFileSync(path.join(OUT, 'probe.json'), JSON.stringify(result, null, 1));
   console.log(`window: first row at ${win.firstRowAt} ms, settled at ${win.settledAt} ms, rows ${JSON.stringify(win.rows)}, warnings ${JSON.stringify(win.warnings)}`);
+  for (const e of result.codexNet.refused) console.log(`codex-net-guard: ${codexNetGuard.describe(e)}`);
+  if (result.codexNet.refused.length) process.exitCode = 1;
 }
 
 main().catch((e) => { console.error(`list-probe.js: ${e && e.stack || e}`); process.exitCode = 1; });

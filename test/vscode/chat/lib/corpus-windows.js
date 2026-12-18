@@ -29,6 +29,9 @@
  */
 const fs = require('fs');
 const path = require('path');
+
+/* One folder, as VS Code and this step write it: on Windows VS Code gives the drive letter in lower case (c:\a\_temp). */
+const samePath = (x, y) => { const n = (v) => path.resolve(v).replace(/^[a-z]:/, (d) => d.toUpperCase()); return n(x) === n(y); };
 const kit = require('./t7-bg-kit');
 const sessionList = require('./session-list');
 const { CHAT } = require('./window');
@@ -72,7 +75,7 @@ async function run(t) {
     const up = await until(() => w.ext('return !!(api && api.test);').catch(() => false), 60000);
     const at = await w.call('return { folders: (vscode.workspace.workspaceFolders || []).map((f) => f.uri.fsPath), file: vscode.workspace.workspaceFile ? vscode.workspace.workspaceFile.fsPath : "" };').catch((e) => ({ error: String(e.message) }));
     const want = k === 'c' ? folderC : folderA;
-    check(!!up && !!at && Array.isArray(at.folders) && at.folders.length === 1 && path.resolve(at.folders[0]) === path.resolve(want),
+    check(!!up && !!at && Array.isArray(at.folders) && at.folders.length === 1 && samePath(at.folders[0], want),
       `corpus-windows: window ${k.toUpperCase()} is up with Agent Tower's test handle, on ${k === 'c' ? 'another folder' : 'the corpus folder'}${k === 'b' ? ' through a workspace file of its own' : ''}`, { up, at, want });
   }
   /* A conversation open in window B. */

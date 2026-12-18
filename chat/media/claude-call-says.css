@@ -60,3 +60,95 @@ body.vscode-high-contrast[data-agent="Claude Code"] .tool > .tool-head > .tool-s
   outline-color: var(--vscode-contrastBorder);
   background: none;
 }
+/* An MCP call's result that is a list of records (claude-call-says.js paintRecords), as the Claude Code panel's new
+   look draws one: a table in the chat's font and the reading ink, the list's field name over it in the quiet ink, the
+   columns' names in the strong ink at the secondary size and weight 600, a hairline over each row and a stronger one
+   under the head; a cell shows two lines at most and a name one, cut with an ellipsis, all of them once the table is
+   unfolded; a record's other fields under its row, set in, a name and a value a line; the button that unfolds it, and
+   the object's other fields, under the table. */
+body[data-agent="Claude Code"] .tool-out pre[data-records] {
+  white-space: normal;
+  font-family: var(--vscode-chat-font-family, var(--at-page-font));
+  font-size: var(--vscode-chat-font-size, 13px);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+body[data-agent="Claude Code"] .rec-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+body[data-agent="Claude Code"] .rec-table > caption {
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  color: var(--at-ink-quiet);
+}
+body[data-agent="Claude Code"] .rec-table tr.rec-row > :is(th, td) {
+  padding: 0 6px 0 0;
+  text-align: left;
+  vertical-align: top;
+  border-top: 1px solid var(--at-hairline);
+}
+body[data-agent="Claude Code"] .rec-table > thead > tr.rec-row > th {
+  border-top: none;
+  border-bottom: 1px solid var(--at-hairline-strong);
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+  white-space: nowrap;
+}
+body[data-agent="Claude Code"] .rec-table .rec-cell {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+body[data-agent="Claude Code"] pre[data-unfolded] .rec-table .rec-cell {
+  display: inline;
+}
+body[data-agent="Claude Code"] .rec-table tr.rec-rest > td {
+  padding: 1px 3px 6px 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+body[data-agent="Claude Code"] .rec-table .rec-field {
+  display: block;
+}
+body[data-agent="Claude Code"] .rec-table .rec-field-name,
+body[data-agent="Claude Code"] .rec-table tr.rec-cut > td {
+  color: var(--at-ink-quiet);
+}
+body[data-agent="Claude Code"] .tool-out pre[data-records] > .rec-more {
+  margin: 6px 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--at-ink-quiet);
+  cursor: pointer;
+}
+body[data-agent="Claude Code"] .tool-out pre[data-records] > .rec-more:hover {
+  color: var(--at-fg);
+}
+body[data-agent="Claude Code"] .tool-out pre[data-records] > .rec-others {
+  margin: 6px 0 0;
+  padding: 0;
+  background: transparent;
+}
+/* A stopped task's id at the start of a TaskStop's words in the code font, and a wake-up's wait after its name while
+   it runs (" · 10m") in the quiet ink, as the panel writes them (claude-call-says.js paintHead). */
+body[data-agent="Claude Code"] .tool-summary > .says-code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+body[data-agent="Claude Code"] .tool.state-running .tool-name[data-delay]::after {
+  content: " \00b7  " attr(data-delay) / ": " attr(data-delay);
+  color: var(--at-ink-quiet);
+  font-weight: 400;
+}

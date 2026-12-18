@@ -13,9 +13,9 @@
  * Linux lists every held lock in /proc/locks by device and inode, so the engine can name the holder before it tries to
  * open the conversation. On other systems the only sign is the app-server's refusal.
  *
- * Each Codex engine also keeps a host record, <storage folder>/hosts/<machine>/<extension host pid>.json: the
+ * Each Codex engine also keeps a host record, <engine folder>/hosts/<machine>/<extension host pid>.json: the
  * conversations it has open, the ones it let go of lately, and whether it is stopping. Every window on the machine shares
- * the storage folder, so a lock held by Agent Tower's app-server can be told apart: one whose extension host has gone (the
+ * the engine folder, so a lock held by Agent Tower's app-server can be told apart: one whose extension host has gone (the
  * window reloaded or closed), one whose window let the conversation go or is closing, and one whose window has it open.
  * Off Linux the records alone say which Agent Tower window has a conversation open. There a window is told to run only by
  * whether a process has its id, and a window that was killed or crashed never says it is closing, so once the system
@@ -27,7 +27,7 @@
  * another window for gone only when no process has its extension host's id (recordRuns `waking`, elsewhere.js).
  *
  * <machine> is the machine's name as the conversation host's run folder has it (src/agent-host/dirs.js hostName()).
- * Machines that share a home folder over NFS share the storage folder too, and a process id, /proc and the lock list
+ * Machines that share a home folder over NFS share the engine folder too, and a process id, /proc and the lock list
  * mean something only on the machine they come from, so each machine reads and sweeps only its own records.
  */
 const fs = require('fs');
@@ -293,7 +293,7 @@ const lettingGo = (rec, threadId, now = Date.now()) => {
  *                       VS Code's, it has the variables an extension host passes on (HOST_MARKS); 'panelHere' when
  *                       one of its parents is `hostPid`
  *   ''                  anything else, such as Codex's terminal interface
- * Without `hosts` (no storage folder) an app-server of another live extension host is 'agentTower'.
+ * Without `hosts` (no engine folder) an app-server of another live extension host is 'agentTower'.
  */
 function holderKind(pid, { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', threadId = '', now = Date.now() } = {}) {
   const own = argvOf(pid, { proc, readFile });
