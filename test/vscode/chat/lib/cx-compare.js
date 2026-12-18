@@ -265,6 +265,34 @@ function writeConfig(file, url) {
 }
 
 /*
+ * The tables of TOML file `file` that come more than once, one table each: the keys of a later one join the first,
+ * a key a later one sets again taking its value. A module's table (a [features] of its own, say) then sits with the
+ * one the comparison wrote, as Codex reads a file only when no table is in it twice.
+ */
+function joinTables(file) {
+  const lines = fs.readFileSync(file, 'utf8').split('\n');
+  const firstTable = lines.findIndex((l) => /^\s*\[/.test(l));
+  if (firstTable < 0) return;
+  const top = lines.slice(0, firstTable);
+  const tables = [];
+  const byHead = new Map();
+  let cur = null;
+  for (const l of lines.slice(firstTable)) {
+    const head = /^\s*\[([^\]]+)\]\s*$/.exec(l);
+    if (head) {
+      cur = byHead.get(head[1]);
+      if (!cur) { cur = { head: l.trim(), keys: [] }; byHead.set(head[1], cur); tables.push(cur); }
+      continue;
+    }
+    if (!l.trim()) continue;
+    const key = (/^\s*([A-Za-z0-9_."-]+)\s*=/.exec(l) || [])[1];
+    const at = key ? cur.keys.findIndex((k) => (/^\s*([A-Za-z0-9_."-]+)\s*=/.exec(k) || [])[1] === key) : -1;
+    if (at >= 0) cur.keys[at] = l; else cur.keys.push(l);
+  }
+  fs.writeFileSync(file, [...top, ...tables.flatMap((t) => [t.head, ...t.keys, ''])].join('\n'));
+}
+
+/*
  * Before the window starts: the model stand-in, CODEX_HOME's config.toml naming it, and both copies of every case.
  * Resolves to { cases, model, stop }.
  */
@@ -277,6 +305,7 @@ async function prepare({ codexHome, folder, now = Date.now() }) {
   const extra = [...new Set(cases.map((c) => c.module))].map((m) => require(path.join(CASES, `${m}.js`)))
     .filter((m) => typeof m.config === 'function').map((m) => m.config({ cwd: folder }));
   if (extra.length) fs.appendFileSync(path.join(codexHome, 'config.toml'), `${extra.join('\n')}\n`);
+  joinTables(path.join(codexHome, 'config.toml'));
   /* Codex sends nothing past this machine: the metrics exporter and the plugins feature off, which
      test/vscode/lib/codex-net-guard.js adds where they are not set, under the tables a module may have added: a codex
      start otherwise fetches the curated plugins from GitHub. */
@@ -805,4 +834,4 @@ async function run(t) {
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
 }
 
-module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };
+module.exports = { run, prepare, wanted, official, towerId, casesOf, startModel, writeConfig, joinTables, openOfficial, openTower, scrollToText, picture, close, settled, dismissDialogs, STEP, OFFICIAL };
