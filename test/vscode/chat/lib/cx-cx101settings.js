@@ -256,10 +256,7 @@ const rowRoomy = (r) => !!r && r.wordsWhole && r.summary.width >= Math.min(r.tex
 const COMMAND = 'touch report.md';
 const rowOf = (rows, words) => (Array.isArray(rows) ? rows.find((r) => r.words === words) || null : null);
 const commandRow = (rows) => rowOf(rows, COMMAND);
-/* Copy command shown on a row under the pointer: all of it in the row's head, nothing over its middle, and crossing
-   neither the state's words, the arrow nor the exit code. */
 const copyClear = (r) => !!r && !!r.copy && r.copy.own && r.copy.inside && r.copy.crosses.length === 0;
-/* The other calls read on a narrow page, each as [what it is, the words its row shows]. */
 const LONG = 'python3 scripts/build_monthly_report.py --month 2024-03 --out report.md';
 const FAILED = 'ls missing-report-folder';
 const CALL_ROWS = [['read', 'monthly-report.md'], ['search', 'for quarterly_total in src/reports'], ['command that printed nothing', COMMAND], ['long command', LONG], ['failed command', FAILED]];
