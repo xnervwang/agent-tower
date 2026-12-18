@@ -194,14 +194,14 @@ async function run(t) {
 
       /* The tab: no badge while the conversation is stopped and read; the panel's orange dot once it is marked unread. */
       if (tag === 'dark') {
-        /* A reply is read only while the window has the system's focus (src/session-list.js markSeen), which a step
-           before this one, or the desktop the run is on, may have left elsewhere: the window is brought to the front
-           first, and the tab read once it has the focus. */
+        /* A reply counts as read only while the window has the system's focus (src/session-list.js markSeen). An
+           earlier step, or the desktop the run is on, may have moved the focus elsewhere, so the window is brought to
+           the front and the tab is checked once the window has the focus. */
         await page.bringToFront().catch(() => {});
         const focused = await until(async () => ((await call('return vscode.window.state.focused;').catch(() => null)) === true) || null, 10000, 200);
         const plain = iconName('stopped', tag);
         const before = focused && await until(async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 15000, 200);
-        check(!!before, `${name}: the stopped, read conversation's tab has Claude Code's logo with no badge (${plain})`, { icon: await tabIcon(), focused: !!focused });
+        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no badge (${plain})`, { icon: await tabIcon(), focused: !!focused });
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', c.id);
       }
       const done = iconName('done', tag);

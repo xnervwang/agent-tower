@@ -21,8 +21,8 @@ const { RUN } = require('../helper/stand-in-turns/claude-ended-subagents');
 const SP = require('./screen-px');
 
 const THEMES = [['dark', 'Default Dark Modern'], ['light', 'Default Light Modern']];
-/* One screen pixel in the page's pixels: the focus ring's offset is laid on whole screen pixels where the window is
-   zoomed out (screen-px.js). */
+/* The size of a screen pixel in page pixels. When the window is zoomed out, the focus ring's offset is a whole number
+   of screen pixels (screen-px.js). */
 let PX = 1;
 
 /* In the page: the filter's button, the Agent call's row and what the map shows. */

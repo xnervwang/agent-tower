@@ -110,7 +110,7 @@ function readCard() {
       rowTop: w.top, rowBottom: w.bottom, answersTop: a.top, cssInView: px(row.style.getPropertyValue('--in-view')), cssSunk: px(row.style.getPropertyValue('--sunk')),
       marks: { sunk: row.hasAttribute('data-sunk'), covers: row.hasAttribute('data-covers'), noFoot: row.hasAttribute('data-no-foot'), risen: row.dataset.risen || '' },
       shadow: getComputedStyle(row).boxShadow, foot: getComputedStyle(row, '::after').content, tab: more.tabIndex,
-      /* What the page reckons the row's place from (claude-command-cap.js measures), for a failure's report. */
+      /* The values the page uses to place the row (claude-command-cap.js measures), for the report of a failure. */
       seen: { boxTop: x.top, boxBottom: x.bottom, scroll: card.scrollTop, areaBottom: top + card.clientHeight, pad: px(getComputedStyle(card).paddingBottom),
         stick: px(getComputedStyle(row).bottom), answers: card.style.getPropertyValue('--answers'), dpr: devicePixelRatio } };
   }

@@ -8,8 +8,8 @@
  * it in the window of test/vscode/chat/run.js, which share that window: with the side bar closed as the step begins,
  * New Conversation in Side Bar shows it, and closing the conversation alone leaves it shown, a column of about 300px
  * beside the editor area; lib/editor-room.js sideLeftAsFound() then closes it. A Claude Code page in a tab is then laid
- * out 742px wide beside an empty group (a screen pixel off where the window is zoomed out), which the editor area of
- * the run's window gives only without the side bar.
+ * out 742px wide beside an empty group, give or take a screen pixel where the window is zoomed out. The run's window
+ * has room for that width only when the side bar is closed.
  * The layout and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
@@ -49,7 +49,7 @@ async function run(t) {
     const px = await SP.screenPx(page);
     const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), WIDTH, { hit: (w) => close(w, px) });
     await c.again(5000);
-    check(close(sized.width, px), `a Claude Code page in a tab is then laid out ${WIDTH}px wide beside an empty group, the room the side bar would take free`, sized);
+    check(close(sized.width, px), `with the side bar closed again, a Claude Code page in a tab is laid out ${WIDTH}px wide beside an empty group`, sized);
     await shot('claude-side-left-as-found-01-room', { features: ['claude-side-left-as-found'],
       expect: `The whole window: on the left of the editor area a Claude Code chat tab about ${WIDTH} pixels wide with its empty message box, on the right an empty editor group. At the window's right edge no secondary side bar: no chat page or "Agent Tower" view beside the editor area there. Not: a column at the right with a chat page or a home page in it, or the chat tab narrower than the empty group.` });
   } finally {

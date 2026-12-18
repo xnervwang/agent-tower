@@ -62,20 +62,21 @@ function room(on) {
   w.scrollTop = 0;
   return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(w.scrollHeight > w.clientHeight && w.hasAttribute('data-overflows')))));
 }
-/* In the page: whether the last element it has under the pointer is the box `sel` or in it. */
+/* In the page: whether the innermost hovered element is the box `sel` or inside it. */
 function pointerIn(sel) {
   const box = document.querySelector(sel);
   const under = [...document.querySelectorAll(':hover')].pop() || null;
   return !!box && !!under && box.contains(under);
 }
-/* In the page, for a failure's report: what it has under the pointer, outermost first, what is at 12px into the box
-   `sel` halfway down, and whether it has the focus. */
+/* In the page, for the report of a failure: the hovered elements, outermost first, the element 12px inside the box
+   `sel` at half its height, and whether the page has the focus. */
 function pointerNow(sel) {
   const name = (e) => (e ? `${e.tagName.toLowerCase()}${e.id ? `#${e.id}` : ''}${typeof e.className === 'string' && e.className ? `.${e.className.split(/\s+/).join('.')}` : ''}` : null);
   const r = document.querySelector(sel).getBoundingClientRect();
   return { hover: [...document.querySelectorAll(':hover')].map(name), at: name(document.elementFromPoint(r.left + 12, r.top + r.height / 2)), focus: document.hasFocus() };
 }
-/* In the window, for a failure's report: the element at point [x, y] and those around it, innermost first. */
+/* In the window, for the report of a failure: the element at [x, y] and up to five of its ancestors, innermost
+   first. */
 function windowAt([x, y]) {
   const out = [];
   for (let e = document.elementFromPoint(x, y); e && out.length < 6; e = e.parentElement) {
@@ -188,9 +189,9 @@ async function run(t) {
           expect: 'An empty Claude Code conversation in Dark Modern in a window about 320 pixels high. In the middle a square block with a thin grey outline, its lower part fading out above the message box; at the right edge of the page, a few pixels under the header, a narrow grey thumb about 4 pixels wide and 2 pixels from the edge. Not a block running on under the message box with no thumb beside it.' });
       }
 
-      /* A turn of the wheel scrolls it to its end, turned once the page has the pointer over the empty page. A move into
-         the page can leave it with the pointer where it was (seen on Windows in the second theme), so the pointer is
-         moved again, a pixel to one side and back, until the page has it there. */
+      /* One turn of the wheel scrolls the empty page to its end, but only once the page reports the pointer over it.
+         A move into the page can leave the page reporting the pointer where it was (seen on Windows in the second
+         theme), so the pointer is moved a pixel to one side and back until the page reports it over the box. */
       const outer = await f.locator(BOX).first().boundingBox();
       let pointed = false;
       if (outer) {
@@ -202,12 +203,12 @@ async function run(t) {
         }, 5000, 100));
         if (pointed) await page.mouse.wheel(0, 600);
       }
-      check(pointed, `(${name}) the page has the pointer over the empty page before the wheel turns`,
+      check(pointed, `(${name}) the page reports the pointer over the empty page before the wheel turns`,
         pointed || { outer, away, page: await f.evaluate(pointerNow, BOX).catch((x) => String(x)),
           window: outer && await page.evaluate(windowAt, [outer.x + 12, outer.y + outer.height / 2]).catch((x) => String(x)) });
       const ended = pointed && !!(await until(async () => (await f.evaluate(atEnd)) || null, 15000, 100));
       const e = ended ? await f.evaluate(startPage) : null;
-      check(ended && !!e && e.top > 0, `(${name}) a turn of the wheel over the empty page scrolls it to its end`, e ? { top: e.top, end: e.end } : await f.evaluate(startPage));
+      check(ended && !!e && e.top > 0, `(${name}) one turn of the wheel over the empty page scrolls it to its end`, e ? { top: e.top, end: e.end } : await f.evaluate(startPage));
       check(!!e && /rgb\(0, 0, 0\) 16px/.test(e.mask) && /rgb\(0, 0, 0\) 100%/.test(e.mask),
         `(${name}) at its end the empty page's top ${PANEL.fade.top}px fade out and its bottom does not`, e && e.mask);
       await pointerAway(page, f, until);

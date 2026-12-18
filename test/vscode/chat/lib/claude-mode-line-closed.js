@@ -15,14 +15,15 @@
  *   keepPage(f, { clear })     the same for the pages' storage of the lines, on frame `f` of a chat page; the function it
  *                              resolves with takes the frame of any chat page, the storage being theirs in common
  *   closedKinds(call)          the kinds the file holds closed ('fromDefault', 'on')
- *   autoFirst(f, until)        on frame `f` of a first chat page, Auto picked where the program says another mode: a new
- *                              conversation starts in the mode used last in this window (chat/src/host/claude-settings.js),
- *                              which an earlier step may leave other than Auto, and the line shows in auto mode alone.
- *                              Resolves with { was, picked, ok }: the mode the program said ('' where it said none within
- *                              30 s), whether Auto was picked, and whether the page then shows Auto with its line, which
- *                              says the extension has taken the pick before a second page asks it for its mode
- *   modeBack(f, was, until)    `was` picked again on frame `f` of any chat page where autoFirst() picked Auto, for the
- *                              mode used last to be as it was
+ *   autoFirst(f, until)        on frame `f` of a first chat page, picks Auto when the program reports another mode. A
+ *                              new conversation starts in the mode used last in this window
+ *                              (chat/src/host/claude-settings.js), an earlier step may have left that at another mode,
+ *                              and the line shows only in auto mode. Resolves with { was, picked, ok }: the mode the
+ *                              program reported ('' if it reported none within 30 s), whether Auto was picked, and
+ *                              whether the page then shows Auto with its line, which means the extension has stored
+ *                              the pick before a second page asks for its mode
+ *   modeBack(f, was, until)    on frame `f` of any chat page, picks `was` again after autoFirst() picked Auto, so that
+ *                              the mode used last is restored
  *
  * `call` is run.js's: it runs its code in the extension host, `arg` its second argument; `until` is run.js's too.
  */
@@ -80,12 +81,12 @@ async function keepPage(f, { clear = false } = {}) {
 const closedKinds = (call) => call(`${KEPT}
   return K.closedKinds(K.fileOf());`);
 
-/* In the page: the mode picker's value, '' till the program has said its mode. */
+/* In the page: the mode picker's value, or '' until the program has reported its mode. */
 function modeNow() {
   const s = document.getElementById('mode');
   return s ? s.value : '';
 }
-/* In the page: whether the page is in Auto with the auto mode line at the top of its message box. */
+/* In the page: whether Auto is picked and the auto mode line shows at the top of the message box. */
 function autoShown() {
   return (document.getElementById('mode') || {}).value === 'auto' && !!document.querySelector('#composer > .cl-mode-line');
 }

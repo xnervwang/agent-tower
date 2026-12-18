@@ -182,13 +182,14 @@ async function look(t) {
   try {
     const shown = await until(async () => { const x = await lineNow(); return x && x.learn && x.box ? x : null; }, 30000, 300);
     if (!check(!!shown, 'a new conversation in auto mode as the default shows the auto mode line at the top of its message box', await lineNow())) return;
-    /* The panel titles the line by whether the program fell back to auto mode by itself: Auto picked on the first page is
-       the mode used last, which the second page's program starts in by name, so its line is "Auto mode is on". Otherwise
-       it is either, as the mode used last is Auto or none. The pictures' words are the title drawn. */
+    /* The panel picks the line's title by whether the program fell back to auto mode by itself. When Auto was picked
+       on the first page it is the mode used last, the second page's program is started in it by name, and the title
+       is "Auto mode is on". When the mode used last was already Auto, or there was none, either title can show. The
+       screenshots expect the title that was drawn. */
     const title = shown.title;
     const picked = !!modeWas && modeWas !== 'auto';
     check(picked ? title === 'Auto mode is on' : ['Auto mode is now the default', 'Auto mode is on'].includes(title),
-      picked ? 'Auto picked on the first page and so the mode used last, the line\'s title is "Auto mode is on"' : 'the line\'s title is one of the panel\'s two',
+      picked ? 'Auto was picked on the first page and is therefore the mode used last; the line\'s title is "Auto mode is on"' : 'the line\'s title is one of the panel\'s two titles',
       { title, modeWas });
 
     // ML1. A page as wide as the tab: Learn more at the right end of the words' one line.
@@ -208,7 +209,7 @@ async function look(t) {
     await live();
     const pictures = {
       dark: () => shot('mode-line-look-02-narrow-dark', { features: ['claude-mode-line-look'], part: C.EDITOR,
-        expect: `The chat about 393px wide beside an empty editor group, in a dark theme. The message box's top line: a blue info sign, "${title} · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right: at the right end of that second line when the words leave room for it there, else on a third line of its own. The edge is Claude's orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.` }),
+        expect: `The chat about 393px wide beside an empty editor group, in a dark theme. The message box's top line: a blue info sign, "${title} · Runs what it" on the first line with a grey close cross at its right end, "judges lower-risk, blocks the rest, rarely asks" on the second, and a small bordered button "Learn more" at the right end of that second line when the words leave room for it, else on a third line of its own. The edge is Claude's orange around the line and the box together, a hairline between them. Not: Learn more at the left of its line, straight after "asks", or on a third line while the second has room for it.` }),
       light: () => shot('mode-line-look-03-narrow-light', { features: ['claude-mode-line-look'], part: C.EDITOR,
         expect: 'The same in a light theme: the info sign a darker blue, the words dark grey with the title darker, "Learn more" a white button with a thin grey edge at the right, where it is in the dark picture. Not: a grey info sign, or the button at the left.' }),
       hc: () => shot('mode-line-look-04-narrow-hc', { features: ['claude-mode-line-look'], part: C.EDITOR,
