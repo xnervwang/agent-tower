@@ -404,8 +404,8 @@ const STYLES = Object.freeze([
   /* A background command's row, a subagent's call row and a background task's end on a Claude Code page, after
      chat.css, claude-row-look.css and claude-look.css, whose rules for them it replaces and whose inks it uses. */
   ['media', 'claude-running-rows.css'],
-  /* A subagent's steps under its call's row on a Claude Code page, after claude-running-rows.css, whose row it adds
-     to, and claude-look.css, whose inks it uses. */
+  /* The steps a subagent takes, drawn under the row of the call that started it on a Claude Code page, after
+     claude-running-rows.css, whose row it adds to, and claude-look.css, whose inks it uses. */
   ['media', 'claude-agent-steps.css'],
   /* The box of a call that moved the session into a worktree or out of it on a Claude Code page, after chat.css, whose
      rules for a call's box it replaces there. */

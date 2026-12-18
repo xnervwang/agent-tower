@@ -122,7 +122,7 @@ test('sent the view with its request answered, after the card opened in the box\
   assert.equal(p.box.hasAttribute('aria-description'), false);
 });
 
-test('sent the view with its request still waiting, the new card keeps the state the card was in, and nothing is said again', () => {
+test('sent the view with its request still waiting, the new card keeps the old card\'s state, and nothing is said again', () => {
   const p = page();
   const a = p.ask('dr-a3');
   p.toggle(a);
@@ -160,7 +160,7 @@ test('in the same conversation, a request waiting after the one answered in the 
   p.toggle(a);
   p.toggle(a);
   p.reset(['dr-a5', 'dr-a6'], [['dr-a5', { decision: 'allowOnce' }], ['dr-a6', {}]]);
-  assert.equal(p.states.stateOf('dr-a6'), S.OPENED, 'as on the panel, the next request of the conversation in the place the last one was answered in');
+  assert.equal(p.states.stateOf('dr-a6'), S.OPENED, 'as on the panel, the conversation\'s next request comes in where the last one was answered');
 });
 
 /* ---------- the dock cleared ---------- */
@@ -259,7 +259,7 @@ function railStage() {
   return { rail: ids.rail, card, gone: () => { shown.length = 0; card.isConnected = false; } };
 }
 
-test('a request the page took away without painting it, as a reset does: measured again, the rail is no longer kept off it nor hidden for it', () => {
+test('a request the page took away without painting it, as a reset does: measured again, the rail is shown and no longer kept off where the request was', () => {
   const s = railStage();
   try {
     const ro = RailOver.create();

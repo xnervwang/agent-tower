@@ -10,10 +10,10 @@
  *
  * - before(items), called as the reset arrives, before the page forgets its rows: each question card waiting in the
  *   dock above the message box (`.question.docked`: a Claude Code page's question card, and the cards a Codex page
- *   docks the same way) leaves it, letting go of the room the page held for it (claude-ask-room.js, which marks the
- *   page's body while it holds a card) and of the figure on its top edge (claude-perch.js); and the states of a Claude
- *   Code page's request cards (claude-card-states.js) forget the cards they were given, keeping the state of the
- *   request that waited first only while that request is still in the view (`items`).
+ *   docks the same way) is taken out of it, and the page lets go of the room it held for the card (claude-ask-room.js,
+ *   which marks the page's body while it holds a card) and of the figure on the card's top edge (claude-perch.js); and
+ *   the states of a Claude Code page's request cards (claude-card-states.js) forget the cards they were given, keeping
+ *   the state of the request that waited first only while that request is still in the view (`items`).
  * - after(), once the view's rows are drawn: the rail is measured again (rail-over.js), so that it is no longer kept
  *   off a card that is gone, nor left hidden for one.
  *

@@ -4,8 +4,9 @@
 
 'use strict';
 /*
- * Two more parts of Claude Code's panel: a WebSearch call's row named "Web search" (its pages:
- * claude-web-search.test.js), and the Status dialog with no second MCP section where the program's own status has one.
+ * Two parts of Claude Code's panel: a WebSearch call's row named "Web search" (the pages it lists:
+ * claude-web-search.test.js), and the Status dialog with no second MCP section when the program's own status already
+ * has one.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

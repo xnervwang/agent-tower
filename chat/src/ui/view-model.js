@@ -1910,11 +1910,11 @@ function changeOf(name, input, engine = '') {
 /* The file name that sets how a cell's lines are coloured, by the cell's kind. */
 const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
 /*
- * The cell a Claude Code NotebookEdit writes, as the Claude Code panel's new look draws it under the call's row: the
- * cell's new source, its lines numbered from 1 and counted at the row's right ("1 line": `whole`, `lines` and
- * `uncounted`, as claude-count-lead.js writes them), or, for a cell the call inserts, its lines marked as added;
- * `colorPath` the file name its lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a
- * cell the call deletes, and for an empty source, which have no lines.
+ * The cell a Claude Code NotebookEdit writes, as the panel's new look draws it under the call's row: the cell's new
+ * source, its lines numbered from 1 and counted at the row's right ("1 line": `whole`, `lines` and `uncounted`, as
+ * claude-count-lead.js writes them), or, for a cell the call inserts, its lines marked as added; `colorPath` the file
+ * name its lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes,
+ * and for an empty source, which have no lines.
  */
 function cellChange(input, engine) {
   const where = typeof input.notebook_path === 'string' ? input.notebook_path : '';

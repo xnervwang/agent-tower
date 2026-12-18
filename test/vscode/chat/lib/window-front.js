@@ -8,10 +8,10 @@
  * (vscode.window.state.focused), for test/vscode/chat/run.js and its steps. Page.bringToFront (Playwright) does it on
  * Linux and macOS. On Windows it raises the window within VS Code only: the system keeps the focus with the window that
  * had it, as it does whenever a program in the background asks for the focus. Once a step's own VS Code has quit, the
- * focus goes to whatever window the system picks, and the run's window is left without it. There the window of the VS
- * Code process `proc` is put in front with SetForegroundWindow, its thread's input joined for that moment to the input
- * of the window in front (AttachThreadInput), which the system lets through. Resolves with the outcome: 'front',
- * 'already', 'refused', 'no window', or the reason the call failed.
+ * focus goes to whatever window the system picks. There the window of the VS Code process `proc` is put in front with
+ * SetForegroundWindow, its thread's input joined for that moment to the input of the window in front
+ * (AttachThreadInput), which the system lets through. Resolves with the outcome: 'front', 'already', 'refused', 'no
+ * window', or the reason the call failed.
  */
 const cp = require('child_process');
 

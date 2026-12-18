@@ -343,7 +343,7 @@ async function run(t) {
       if (check(!!failed && failed.failed === 'Couldn’t load servers: Unsupported: mcp_status' && failed.retry, '/mcp says Couldn\'t load servers: with the program\'s words, and Try again',
         failed || await g.evaluate(readUnread))) {
         check(failed.add === 'Add server', 'Add server is in the title bar beside the failure', failed);
-        check(failed.link === 'Learn more about MCP' && failed.href === 'https://code.claude.com/docs/en/mcp', 'Learn more about MCP ends the dialog and links to the page the panel links to', failed);
+        check(failed.link === 'Learn more about MCP' && failed.href === 'https://code.claude.com/docs/en/mcp', 'Learn more about MCP ends the dialog', failed);
         await g.locator('.cl-dialog-head-slot .cl-hook-add').first().click({ timeout: 5000 });
         const form = await until(async () => { const x = await g.evaluate(readForm); return x && x.boxes.length >= 4 ? x : null; }, 5000);
         check(!!form && form.title === 'Add MCP server' && form.nameFocused, 'Add server opens the Add MCP server form with the focus in its Name box', form || await g.evaluate(readForm));

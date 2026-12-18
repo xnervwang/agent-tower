@@ -19,8 +19,8 @@
  * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so this step puts the pages' storage of
  * it and the extension's file back as it found them, for the later steps that look at the line.
  *
- * Then, with no mode used last (the window tests' handle api.test.claudeLastMode, put back at the end), on a program
- * whose Default model's row leaves supportsAutoMode out while another model runs auto mode
+ * Then the step clears the mode used last (the window tests' handle api.test.claudeLastMode, put back at the end) and
+ * runs a program whose Default model's row leaves supportsAutoMode out while another model runs auto mode
  * (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new conversation starts in
  * Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto greyed with "Not available
  * for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab in the message box goes
@@ -202,7 +202,7 @@ async function modelOff(t) {
     if (!conv) return;
     ({ f } = conv);
     const next = await said(f);
-    check(!!next && next.mode === 'default' && !next.line, 'the next conversation on that model starts in Manual too, after the program has listed its models', next || await f.evaluate(readMode));
+    check(!!next && next.mode === 'default' && !next.line, 'the next conversation on that model starts in Manual too', next || await f.evaluate(readMode));
     await conv.close();
     conv = null;
 

@@ -3512,7 +3512,7 @@ ${files.scripts}
             settled();
             this.dispatch({ type: 'ui.model', model });
             /* Once the pick is set, a Claude Code page gets its list again, checking the conversation's choice as it
-               now is (a list sent meanwhile checked the pick). */
+               now is. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
           },
           (err) => {
