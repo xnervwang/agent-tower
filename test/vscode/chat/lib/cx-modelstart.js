@@ -30,7 +30,8 @@
  *              answered then, the home page's model button names the Bedrock name too long for the pill as the pill
  *              does where Codex's home page says Custom: cut short at 200px with an ellipsis inside the message box, the
  *              effort after it, the row keeping the room the button takes, and the hover naming it whole; the page
- *              New Codex Conversation opens then has the same words
+ *              New Codex Conversation opens then has the same words, and the home page's send button and its message
+ *              box's edge with the focus in it have that page's colours, a Codex page's green, not the theme's
  *
  * Pictures: the cut-short name with its hover, the page holding its first message back, and the home page's button
  * with its hover. The channel and engine settings go back as they were, the tabs close, and the secondary side bar is
@@ -111,6 +112,29 @@ function readHome() {
     width: b ? Math.round(r(b).width) : 0, copyWidth: copy ? Math.round(r(copy).width) : 0,
     tip: [...document.querySelectorAll('.home-tip')].map(text).join(' | ') };
 }
+/* In `f`, a home page or a conversation's page: whether its body says Codex, its send button's fill and the colour of
+   its arrow as when there are words to send (`send` the button's id; a conversation's page marks it empty meanwhile),
+   and with the focus put in its box (`input`) the edge of the box (`box` its id), '' when the focus does not reach it;
+   and the theme's own button and focus colours, as the page's root draws them outside its body. `until` is the run's. */
+const readLook = async (until, f, input, send, box) => {
+  await f.focus(input).catch(() => {});
+  const look = () => f.evaluate(([sendId, boxId]) => {
+    const b = document.getElementById(sendId), form = document.getElementById(boxId);
+    if (!b || !form) return null;
+    const empty = b.classList.contains('empty');
+    b.classList.remove('empty');
+    const cs = getComputedStyle(b), fill = cs.backgroundColor, ink = cs.color;
+    b.classList.toggle('empty', empty);
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;width:0;height:0;background:var(--vscode-button-background);color:var(--vscode-focusBorder)';
+    document.documentElement.appendChild(probe);
+    const themeFill = getComputedStyle(probe).backgroundColor, themeFocus = getComputedStyle(probe).color;
+    probe.remove();
+    const focused = form.matches(':focus-within');
+    return { agent: document.body.dataset.agent || '', fill, ink, focused, edge: focused ? getComputedStyle(form).borderTopColor : '', themeFill, themeFocus };
+  }, [send, box]).catch(() => null);
+  return (await until(async () => { const x = await look(); return x && x.focused ? x : null; }, 5000)) || look();
+};
 /* The words of the hover box on the page, '' for none. */
 const readTip = () => [...document.querySelectorAll('.cx-tip')].map((b) => b.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
 const notices = (page) => page.evaluate(() => [...document.querySelectorAll('.notification-list-item')].filter((n) => n.offsetParent)
@@ -397,9 +421,15 @@ async function run(t) {
             await shot('cx-modelstart-3-home', { features: ['codex new chat model'], part: AUX, settle: 0,
               expect: `The secondary side bar shows Agent Tower Chat's home page, its Codex message box at the bottom with the placeholder "Do anything". On the box's toolbar the model button reads the start of "${LONG}" cut short with an ellipsis, then "Light" right after it, inside the box and clear of the buttons beside it and of the round send button. Over or under the button a hover box names the model whole, "${LONG}" (on one line, or broken after a hyphen), over Codex's "Select model" or "Select effort" with its key Ctrl+Shift+M.` });
             await home.evaluate(() => { const b = document.getElementById('homeModel'); if (b) b.dispatchEvent(new MouseEvent('mouseleave')); }).catch(() => {});
+            const homeLook = await readLook(until, home, '#homeInput', 'start', 'home');
             const p = await openNew();
             check(!!p && !!r && `${p.r.name} ${p.r.effort}` === r.label,
               'cx-modelstart: home: the page New Codex Conversation opens then names the model with the words the home page\'s button has', { home: r && r.label, page: p && p.r });
+            const pageLook = p ? await readLook(until, p.f, '#input', 'send', 'composer') : null;
+            check(!!homeLook && !!pageLook && homeLook.agent === 'Codex' && homeLook.fill === pageLook.fill && homeLook.ink === pageLook.ink && homeLook.fill !== homeLook.themeFill,
+              'cx-modelstart: home: Codex\'s home page\'s send button has the fill and the arrow\'s colour of a Codex conversation\'s send button, the green, not the theme\'s button colour', { home: homeLook, page: pageLook });
+            check(!!homeLook && !!pageLook && homeLook.edge !== '' && homeLook.edge === pageLook.edge && homeLook.edge !== homeLook.themeFocus,
+              'cx-modelstart: home: with the focus in it, Codex\'s home page\'s message box has the edge of a Codex conversation\'s message box, the green, not the theme\'s focus colour', { home: homeLook, page: pageLook });
           } finally {
             if (widthWas) await widthTo(widthWas);
           }
