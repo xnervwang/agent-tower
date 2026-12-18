@@ -149,7 +149,7 @@ function cases({ cwd, now }) {
     ask(t, 'And the cap?', 'The cap is `MAX_BACKOFF_MS`, 8 s.');
   }, { ready: 'And the cap?', live: openWorked }, { dialect: 'legacy' });
   add('compact-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
-    { hold: true }, { send: '/compact' }, { picture: 'compacting' }, { release: true }, { requests: 1 }, { picture: 'compacted' }] });
+    { hold: true }, { send: '/compact' }, { wait: 'Compacting context' }, { picture: 'compacting' }, { release: true }, { requests: 1 }, { picture: 'compacted' }] });
 
   /* The context Codex adds. */
   add('context-items', (t) => t.turn({ context: [
@@ -193,11 +193,16 @@ function cases({ cwd, now }) {
   add('live-reconnect', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { respond: [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }, { hold: true }] },
     { send: 'Make the cap configurable.' }, { requests: 2 }, { picture: 'reconnecting' }, { release: true }, { wait: 'Done.' }, { picture: 'after' }] });
-  liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }]);
+  /* Each picture waits for the words the error ends the turn with, as a page can draw them a moment after the request. */
+  liveError('live-usage-limit', [{ status: 429, body: { error: { type: 'usage_limit_reached', message: 'The usage limit has been reached', plan_type: 'plus', resets_in_seconds: 3600 } } }],
+    [{ wait: 'You\'ve hit your usage limit.' }]);
   liveError('live-unauthorized', [{ status: 401, body: { error: { message: 'Incorrect API key provided.', type: 'invalid_request_error', code: 'invalid_api_key' } } }], [{ wait: 'Done.' }]);
-  liveError('live-context-window', [{ status: 400, body: { error: { message: 'Your input exceeds the context window of this model.', type: 'invalid_request_error', code: 'context_length_exceeded' } } }]);
-  liveError('live-bad-request', [{ status: 400, body: { error: { message: 'Invalid value for \'reasoning.effort\'.', type: 'invalid_request_error', code: 'invalid_value' } } }]);
-  liveError('live-server-error', Array.from({ length: 6 }, () => ({ status: 500, body: { error: { message: 'The server had an error while processing your request.', type: 'server_error' } } })));
+  liveError('live-context-window', [{ status: 400, body: { error: { message: 'Your input exceeds the context window of this model.', type: 'invalid_request_error', code: 'context_length_exceeded' } } }],
+    [{ wait: { official: 'context limit', tower: 'context window' } }]);
+  liveError('live-bad-request', [{ status: 400, body: { error: { message: 'Invalid value for \'reasoning.effort\'.', type: 'invalid_request_error', code: 'invalid_value' } } }],
+    [{ wait: 'Invalid value for \'reasoning.effort\'.' }]);
+  liveError('live-server-error', Array.from({ length: 6 }, () => ({ status: 500, body: { error: { message: 'The server had an error while processing your request.', type: 'server_error' } } })),
+    [{ wait: 'Done.' }]);
 
   /* Review mode, a change of model, a fork, an old rollback. */
   const review = (t) => {
@@ -297,6 +302,8 @@ const CHECKS = {
     { what: 'once the reply goes on, the line is gone', at: 'after', has: ['Done.'], hasNot: ['Reconnecting'] }],
   'live-usage-limit': [{ what: 'the usage limit live', at: 'error', has: ['usage limit'] }],
   'live-unauthorized': [{ what: 'a 401 Codex reconnects after leaves no line once the reply came', at: 'error', has: ['Done.'], hasNot: ['Reconnecting'] }],
+  'live-context-window': [{ what: 'a full context window live, in Codex\'s words', at: 'error', has: ['Codex ran out of room in the model\'s context window.'] }],
+  'live-server-error': [{ what: 'a turn that went on after the server failed again and again has its reply and no line of reconnects', at: 'error', has: ['Done.'], hasNot: ['Reconnecting'] }],
   'live-bad-request': [{ what: 'a provider\'s JSON answer is shown by its sentence', at: 'error', has: ['Invalid value for \'reasoning.effort\'.'], hasNot: ['"error":', 'invalid_request_error'] }],
   'review': [{ what: 'a review is one line across the log, with its result', has: ['Code review: current changes', 'No issues found in the change to the backoff cap.'] }],
   'review-legacy': [{ what: 'in an older rollout too', has: ['Code review: current changes'] }],

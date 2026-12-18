@@ -458,7 +458,7 @@ async function boxOf(frame, side) {
  *                          may be { label } for a button that is an icon (its aria-label), or { official, tower }
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
- *   { wait: text }         waits until the page shows `text`
+ *   { wait: text }         waits until the page shows `text`; { official, tower } waits for each page's own words
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
  */
@@ -489,7 +489,8 @@ async function live(t, frame, side, steps, dir, got) {
       const hit = await target.hover({ timeout: 10000, force: typeof click === 'object' }).then(() => target.click({ timeout: 5000, force: typeof click === 'object' })).then(() => true, () => false);
       if (!hit) missing.push(`${side}: nothing to click that says ${JSON.stringify(click)}`);
     }
-    if (s.wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), s.wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(s.wait)} on the page`);
+    const wait = s.wait && typeof s.wait === 'object' ? s.wait[side] : s.wait;
+    if (wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(wait)} on the page`);
     if (s.requests && !(await until(() => model.turns() - base >= s.requests, 90000, 300))) missing.push(`${side}: the model stand-in had ${model.turns() - base} of ${s.requests} requests`);
     if (s.picture) {
       await settled(frame, 8000);
