@@ -200,7 +200,7 @@ async function run(t) {
     await sleep(500);
 
     // 1b. Focus view, kept for the conversation it was turned on in.
-    /* The page's own Focus button, which turns the page and tells the extension. */
+    /* The page's own Focus button: it switches the page to Focus view and tells the extension. */
     await x.f.click('#focusBtn', { timeout: 10000 }).catch(() => {});
     const focusX = await until(async () => { const r = await look(x.f); return r && r.focus ? r : null; }, 10000);
     await sleep(800);
@@ -298,7 +298,7 @@ async function run(t) {
       await b.page.bringToFront();
       const focusedB = await until(async () => ((await b.call('return vscode.window.state.focused;').catch(() => null)) === true) || null, 10000, 200);
       const offB = await until(async () => { const r = await look(y.f); return r && !r.ide ? r : null; }, 15000);
-      if (!check(!!offB, 'cx-scope: once window B comes to the front, its page shows IDE context off too', { page: await look(y.f), focused: !!focusedB })) await keepB('ide');
+      if (!check(!!offB, 'cx-scope: window B\'s page shows IDE context off too, once window B comes to the front', { page: await look(y.f), focused: !!focusedB })) await keepB('ide');
       await page.bringToFront();
       await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setIdeContext', on: true }));
       await until(async () => { const r = await look(x.f); return r && r.ide ? r : null; }, 10000);

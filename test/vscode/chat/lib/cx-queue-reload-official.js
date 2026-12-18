@@ -36,9 +36,9 @@ const CHANNEL = 'Codex queue check';
 const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
 
 /* The model stand-in: POST .../responses streams a reply, after FIRST_MS when the request's last user message is
-   FIRST. Each request is noted with that message, its ends trimmed (Codex's own page ends it with a line break), the
-   part of the step it came in (`part()`) and its prompt_cache_key, the conversation's id. A request for a title has its
-   own words as its last user message, so it is not taken for the message it names. */
+   FIRST. Each request is noted with that message, its ends trimmed (Codex's own page adds a line break at the end),
+   the part of the step it came in (`part()`) and its prompt_cache_key, the conversation's id. A request for a title
+   has its own words as its last user message, so it is not taken for the message it names. */
 function startModel(part) {
   const seen = [];
   const lastUser = (body) => {
@@ -189,8 +189,8 @@ async function run(t) {
       await sleep(1500);
       const reloadedAt = Date.now();
       await v.reload();
-      /* The tab comes back on the new chat's route, its composer holding the first message's words; the chat is opened by
-         its id, the prompt_cache_key of its requests. */
+      /* The tab comes back on the new chat's route with the first message's words in its composer; the chat is opened
+         by its id, the prompt_cache_key of its requests. */
       await withText(COMPOSER, 40000);
       result.official.tabsAfter = await tabs();
       result.official.tabFirst = await keep('02a-official-tab-after-reload');
@@ -268,7 +268,6 @@ async function run(t) {
         'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it as many times as Codex\'s own page does',
         { official: off, tower: result.tower.after.sentAfterReload });
     } else {
-      /* Where Codex's own page could not be read, what it did on the machines that could: sent once. */
       check(result.tower.after.sentAfterReload === OFFICIAL_SENDS,
         'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it once, as Codex\'s own page does where it could be read',
         { tower: result.tower.after.sentAfterReload });

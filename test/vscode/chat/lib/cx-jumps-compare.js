@@ -53,8 +53,7 @@ function callFor(body, line) {
   if (tools.includes('shell_command')) return { name: 'shell_command', arguments: JSON.stringify({ command: line }) };
   return { name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', line] }) };
 }
-/* `call` with arguments that ask Codex to run the command outside the sandbox, which Codex asks the user about
-   first. */
+/* `call` with arguments that ask Codex to run the command outside the sandbox. */
 function escalated(call) {
   const args = JSON.parse(call.arguments);
   return { ...call, arguments: JSON.stringify({ ...args, sandbox_permissions: 'require_escalated', justification: 'It writes the report outside the workspace.' }) };
@@ -217,7 +216,7 @@ async function run(t) {
         await page.keyboard.press('Enter');
         await f.evaluate(JW.mark, 'turn');
         /* Where Codex asks before it runs a command (on Windows, until its sandbox is set up), each is allowed once, so
-           that the turn goes on to its end on both pages. */
+           that the turn finishes on both pages. */
         const done = await until(() => f.evaluate((w) => {
           if (document.body.innerText.includes(w)) return true;
           /* Codex's own button has its keyboard shortcut after the words, so only the start is matched. */

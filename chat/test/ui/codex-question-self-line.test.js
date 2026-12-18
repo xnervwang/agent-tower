@@ -68,8 +68,8 @@ function cut(from, to) {
 }
 
 const NOW = 1_000_000;
-/* The page's answeredRow and paintSelfAnswer for a question Codex answers by itself, on a Codex page whose clock reads
-   NOW; the timers they start are kept in `timers`. */
+/* The page's answeredRow and paintSelfAnswer for a question Codex answers by itself; the timers they start are kept
+   in `timers`. */
 function page() {
   const timers = new Map();
   let next = 0;
