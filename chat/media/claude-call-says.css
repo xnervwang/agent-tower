@@ -1,0 +1,62 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A call auto mode refused (`auto-blocked`, chat.js fill), on a Claude Code page, as the Claude Code panel's new look
+   draws one: its dot in the panel's warning mark, Blocked at the right of its head in a pill of that mark, a quarter of
+   it over the page (15% in a light theme), its word in weight 500; and under its command "Auto mode:" in weight 600
+   before the classifier's words, which are in the reading ink rather than the error ink of a failed call's output. A
+   high contrast theme draws the pill as a ring of the mark around the word in that colour. */
+body[data-agent="Claude Code"] .tool.auto-blocked.tl::before {
+  background: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
+}
+body[data-agent="Claude Code"] .tool.auto-blocked > .tool-head > .tool-state {
+  font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
+  line-height: normal;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-warning-mark, var(--vscode-editorWarning-foreground)) 24%, transparent);
+  border-radius: 1em;
+  padding-inline: .5em;
+  font-weight: 500;
+}
+body.vscode-light[data-agent="Claude Code"] .tool.auto-blocked > .tool-head > .tool-state {
+  background: color-mix(in srgb, var(--cc-warning-mark, var(--vscode-editorWarning-foreground)) 15%, transparent);
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool.auto-blocked > .tool-head > .tool-state {
+  background: none;
+  padding-block: 1px;
+  outline-color: var(--vscode-editorWarning-foreground);
+  color: var(--vscode-editorWarning-foreground);
+}
+body[data-agent="Claude Code"] .tool.auto-blocked > .tool-body > .tool-out pre {
+  color: var(--at-ink-read, var(--vscode-foreground));
+}
+body[data-agent="Claude Code"] .tool.auto-blocked > .tool-body > .tool-out .auto-lead {
+  font-weight: 600;
+}
+/* Its count on Focus view's line of the run ("1 blocked") is in that warning mark, as the panel's is. */
+body[data-agent="Claude Code"] .focus-state.blocked {
+  color: var(--cc-warning-mark, var(--vscode-editorWarning-foreground));
+}
+/* A command that ran on in the background until a TaskStop stopped it (`bg-stop-word`, chat.js fill) says Stopped at
+   the right of its row in the pill of a call that ended so (claude-row-look.css), as the panel marks it. */
+body[data-agent="Claude Code"] .tool > .tool-head > .tool-state.bg-stop-word:not(:empty) {
+  padding-inline: .5em;
+  border-radius: 1em;
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--cc-ink-read, var(--at-ink-read)) 17%, transparent);
+  color: var(--cc-ink-read, var(--at-ink-read));
+  font-weight: 500;
+  line-height: normal;
+}
+body.vscode-light[data-agent="Claude Code"] .tool > .tool-head > .tool-state.bg-stop-word:not(:empty) {
+  background: color-mix(in srgb, var(--cc-ink-strong, var(--at-ink-strong)) 15%, transparent);
+  color: var(--cc-ink-strong, var(--at-ink-strong));
+}
+body.vscode-high-contrast[data-agent="Claude Code"] .tool > .tool-head > .tool-state.bg-stop-word:not(:empty) {
+  padding-block: 1px;
+  outline-color: var(--vscode-contrastBorder);
+  background: none;
+}
