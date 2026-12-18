@@ -9,11 +9,13 @@
 
    The run is the tool's name, its description and, for an MCP call, what it works on, set as text from the row's left:
    a line too short for them breaks between words, and the next line starts under the tool's name. On a row with nothing
-   at the right of its first line the lines are evened out, as the panel's are. */
+   at the right of its first line the lines are evened out, as the panel's are. The run is never wider than the row, so
+   that a part that takes no room, the arrow among them, stays on its first line and adds no empty line under it. */
 body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead {
   display: flow-root;
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   white-space: normal;
   text-wrap: pretty;
 }

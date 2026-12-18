@@ -8,6 +8,7 @@
  * with what is wrong and where. Such a check still runs: a failure is reported as skipped with that reason, and a pass
  * says that its entry can go. Fixing the fault and removing the entry are one change.
  */
-const KNOWN = new Map([]);
+const KNOWN = new Map([
+]);
 
 module.exports = { KNOWN };

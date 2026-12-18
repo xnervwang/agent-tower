@@ -29,15 +29,15 @@ function visibleModels(list, mode, current) {
   return l.filter((x) => providerOf(x) !== OPENCODE || (current && fullId(x) === current));
 }
 
-/* The OpenCode model picked last, in the extension's global state (every window has it, and a reload): new OpenCode
-   conversations start with it while agentTower.chat.model names none of OpenCode's models. The picker of an OpenCode
+/* The OpenCode model picked last, in the extension's global state (shared by every window and kept across a reload):
+   new OpenCode conversations start with it unless agentTower.chat.model is an OpenCode model. The picker of an OpenCode
    conversation's first message keeps its choice only here unless agentTower.chat.engine is opencode: in the setting, at
    auto, an OpenCode model would make New Conversation start OpenCode (src/host/new-engine.js chosen). OpenCode Agent
    Plus's model is carried over here, not to the setting, for the same reason (src/host/plus-settings.js). */
 const KEPT_KEY = 'agentTower.chat.openCodeModel';
 
 const groupOf = (m) => (providerOf(m) === OPENCODE ? "OpenCode's free models (opencode.ai)" : (m && (m.vendor || m.providerId)) || 'Other');
-/* `list` with Claude Code's models first, then Codex's, then OpenCode's (new-engine.js ORDER), each agent's as listed. */
+/* `list` sorted by agent in new-engine.js ORDER (Claude Code, Codex, OpenCode), each agent's models in listed order. */
 const byAgent = (list) => list.map((m, i) => [m, i]).sort((a, b) => ORDER.indexOf(engineOfModel(a[0])) - ORDER.indexOf(engineOfModel(b[0])) || a[1] - b[1]).map(([m]) => m);
 const matches = (m, name) => !!name && (fullId(m) === name || m.id === name || m.invokeId === name);
 
@@ -65,8 +65,8 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
 
   /* `opts.agent`: the models of that agent alone, as for an OpenCode conversation's first message, which cannot run on
      another agent's model. Without it every agent's are listed (Choose Model for New Conversations). The model picked
-     goes in agentTower.chat.model, except with `opts.firstMessage` (the picker of an OpenCode conversation's first
-     message) while agentTower.chat.engine is not opencode; an OpenCode model is kept in the global state as well. */
+     goes in agentTower.chat.model, except with `opts.firstMessage` while agentTower.chat.engine is not opencode; an
+     OpenCode model is kept in the global state as well. */
   async function pick(placeHolder, opts) {
     const agent = opts && typeof opts.agent === 'string' ? opts.agent : '';
     const all = await list();
@@ -81,7 +81,7 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(m);
     }
-    /* Claude Code's groups first, then Codex's, then OpenCode's; within each, in the order the models were listed. */
+    /* The groups in the same agent order as byAgent(). */
     const rank = (models) => { const i = ['claude', 'codex', 'opencode'].indexOf(engineOfModel(models[0])); return i < 0 ? 3 : i; };
     const items = [];
     for (const [g, models] of [...groups].sort((x, y) => rank(x[1]) - rank(y[1]))) {
@@ -122,9 +122,9 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
     return pick();
   }
 
-  /* The kept OpenCode model as the last list has it, for a new OpenCode conversation; null while agentTower.chat.model
-     names one of OpenCode's models (the setting comes first), when none was kept, or when the list no longer has it,
-     so that the conversation's first message asks. */
+  /* The kept OpenCode model, taken from the last list, for a new OpenCode conversation. null when agentTower.chat.model
+     already names an OpenCode model, when none was kept, or when the last list no longer has it; the conversation's
+     first message then asks. */
   function keptListed() {
     if (openCodeSetting()) return null;
     const k = kept();

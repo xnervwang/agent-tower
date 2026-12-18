@@ -739,8 +739,24 @@ test('on Codex\'s page a path in a reply\'s words and a name taken for an addres
   assert.ok(fn.indexOf('if (CM) return;') > 0 && fn.indexOf('if (CM) return;') < fn.indexOf('document.createTreeWalker('), 'no path in the words is linked');
 });
 
-test('on Codex\'s page Edit, Fork and Rewind sit over your message, as on the other pages', () => {
+test('on Codex\'s page Copy, Edit, Fork and Rewind are a row under your message, none over its words, each on one line', () => {
+  const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'codex-messages.css'), 'utf8');
+  const body = (sel) => { const i = SHEET.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return SHEET.slice(i + sel.length + 2, SHEET.indexOf('}', i)).replace(/\s+/g, ' ').trim(); };
+  const ROW = 'body[data-agent="Codex"] .msg.user > .user-actions';
+  assert.strictEqual(body(ROW), 'position: static; justify-content: flex-end; align-items: center; min-height: 24px; margin-top: 4px;',
+    'in the flow under the box, at its right end, the row\'s height kept while the pointer is away');
+  assert.match(SHEET, /body\[data-agent="Codex"\] \.msg\.user\.peer > \.user-actions,\nbody\.outline-open\[data-agent="Codex"\] \.msg\.user > \.user-actions \{\n {2}justify-content: flex-start;/,
+    'at the left under another conversation\'s message and while the list of your messages is open');
+  assert.strictEqual(body(`${ROW} > :is(button, .cx-user-time)`), 'flex: none; white-space: nowrap;', 'no button is squeezed or wraps');
+  assert.strictEqual(body(`${ROW} > button:has(> span)`), 'flex: 0 1 auto; min-width: 0;', 'Fork from here and Rewind to here give way');
+  assert.strictEqual(body(`${ROW} > button > span`), 'min-width: 0; overflow: hidden; text-overflow: ellipsis;', 'their words cut short with an ellipsis');
+  assert.match(SHEET, /@container \(max-width: 28em\) \{\n {2}body\[data-agent="Codex"\] \.msg\.user > \.user-actions > button > span \{\n {4}display: none;/,
+    'their icons alone in a narrow log');
+  /* Their names stay in their tooltips and for a screen reader. */
+  assert.match(PAGE, /entry\.rewindBtn\.title = `Rewind to here\\n\$\{rewindTitle\(\)\}`;\n\s*entry\.rewindBtn\.setAttribute\('aria-label', 'Rewind to here'\);/);
+  assert.match(PAGE, /entry\.forkBtn\.title = 'Fork from here\\nCopy the conversation before this message into a new one, in a new tab';\n\s*entry\.forkBtn\.setAttribute\('aria-label', 'Fork from here'\);/);
+  assert.match(PAGE, /entry\.rewindBtn\.hidden = !\(caps\.rewind && idle\); entry\.rewindBtn\.title = `Rewind to here\\n\$\{rewindTitle\(\)\}`;/, 'kept as the caps change');
+  /* The page puts no rule of its own over them in chat.css: the other pages keep theirs (claude-own-message.css). */
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-  assert.match(CSS, /\.user-actions \{\n\s+position: absolute;\n\s+top: -10px;\n\s+right: 8px;/);
-  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user > .user-actions'), 'no place of their own');
+  assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user > .user-actions'));
 });

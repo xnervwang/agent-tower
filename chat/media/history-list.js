@@ -11,11 +11,11 @@
  * conversation has it too. The rows come from the host (src/host/history-list.js) while the box is open.
  *
  * The box has a search field at its top, which has the focus while the box is open and narrows the rows to those whose
- * title, first message from the user (`prompt`, given when the title is another, as a rename) and agent hold every word
- * typed; a line saying how many conversations run and how many wait for the user; and
- * the rows, most recently active first, each drawn as the Conversations view draws it (src/page/session-row.js), with
- * a label on those that wait for the user or run. Up and Down move along the rows, Enter opens the one marked, Esc and
- * a click outside the box close it. Hovering a row shows its Archive button in place of its time.
+ * title, first message from the user (`prompt`, sent only when the title differs from it, as after a rename) and agent
+ * hold every word typed; a line saying how many conversations run and how many wait for the user; and the rows, most
+ * recently active first, each drawn as the Conversations view draws it (src/page/session-row.js), with a label on those
+ * that wait for the user or run. Up and Down move along the rows, Enter opens the one marked, Esc and a click outside
+ * the box close it. Hovering a row shows its Archive button in place of its time.
  *
  * The archived conversations come after the others, under Archived sessions and its count, as in Claude Code's session
  * history: folded until the heading is clicked, and while something is typed the ones that match show, the heading
@@ -65,9 +65,8 @@
 
   /* The archived rows the box shows after the others for `query`, and the heading over them: { rows, head }, `head`
      { count, folded, toggles } or null. The history button's box has the heading whenever there are archived rows to
-     show, folded as `folded` says while nothing is typed; once something is, the rows that match show and the heading,
-     counting them, does not fold. Codex's Recent chats (`recent`) has no heading, and its archived rows show only for a
-     search. */
+     show. Until a search is typed it folds them as `folded` says; with a search, it counts the matches and stays open.
+     Codex's Recent chats (`recent`) has no heading, and its archived rows show only for a search. */
   function archivedPart(list, query, recent = false, folded = true) {
     const typed = wordsOf(query).length > 0;
     if (recent) return { rows: typed ? shown(list, query, true, true) : [], head: null };
@@ -186,7 +185,7 @@
   }
   const archCount = el('span', 'hl-arch-count', '');
   archHead.appendChild(archCount);
-  /* Folded until the heading is clicked, each time the page is loaded, as Claude Code's session history starts it. */
+  /* Folded again each time the page loads, as in Claude Code's session history. */
   let archFolded = true;
   const empty = el('div', 'hl-empty', '');
   box.append(search, head, listEl, empty);

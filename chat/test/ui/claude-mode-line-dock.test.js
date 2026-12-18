@@ -62,12 +62,19 @@ test('the sheet comes after the rules for the line inside the box', () => {
 test("the line takes the box's edge and corners at its top and sides, and the box under it square corners and a hairline", () => {
   const line = rule('body[data-agent="Claude Code"] #dock > .cl-mode-line');
   assert.deepEqual([line.margin, line.border, line['border-bottom'], line['border-radius'], line.background],
-    ['0', '1px solid var(--at-hairline-strong)', 'none', '12px 12px 0 0', 'var(--at-raised)']);
+    ['0', '1px solid var(--cl-mode-at-rest, var(--at-hairline-strong))', 'none', '12px 12px 0 0', 'var(--at-raised)']);
+  /* The box's edge at rest, as chat.css works it out for #composer (--box-at-rest) and for the trust line over it
+     (--cc-trust-at-rest): the page's mark 30% into the raised surface, the strong hairline in high contrast. */
+  assert.equal(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock > .cl-mode-line')['--cl-mode-at-rest'],
+    'color-mix(in srgb, var(--at-page-mark) 30%, var(--at-raised))', "at rest the line's edge is the box's, outside high contrast");
+  const chat = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
+  assert.match(chat, /--box-at-rest: color-mix\(in srgb, var\(--at-page-mark, var\(--at-fg\)\) 30%, var\(--box-raised\)\);/, "the box's own edge at rest is the same mix");
+  assert.match(chat, /--cc-trust-at-rest: color-mix\(in srgb, var\(--at-page-mark\) 30%, var\(--at-raised\)\);/, 'and so is the trust line\'s');
   assert.equal(line.position, undefined, "not positioned, so the box's focus ring is drawn over the line's bottom row");
   assert.equal(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within) > .cl-mode-line')['border-color'], 'var(--cc-edge)',
     "the box's colour while the focus is in it");
   assert.equal(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #dock:has(> #composer:focus-within button:focus-visible) > .cl-mode-line')['border-color'],
-    'var(--at-hairline-strong)', 'its edge at rest while a button in the box has the keyboard focus');
+    'var(--cl-mode-at-rest, var(--at-hairline-strong))', 'its edge at rest while a button in the box has the keyboard focus');
   const box = rule('body[data-agent="Claude Code"] #dock:has(> .cl-mode-line):not(:has(> :is(#menu, #modelMenu, .mode-menu):not([hidden]))) > #composer');
   assert.deepEqual([box['border-top-color'], box['border-top-left-radius'], box['border-top-right-radius']], ['var(--at-hairline-strong)', '0', '0']);
 });

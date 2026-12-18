@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The views and what keeps them current: the work plan of the conversation in front, the Conversations tree with its
- * status bar entry, and the Answer view with the delivery of answers. No source
- * is built in: every conversation comes from a registered source.
+ * status bar entry, and the Answer view with the delivery of answers. No source is built in: every conversation comes
+ * from a registered source.
  *
  * Built by src/host.js once something uses this extension. In Restricted Mode they read and draw only: no answer is
  * sent or taken, no icon is written, VS Code's files are left alone.
@@ -343,9 +343,9 @@ function create(host, opts = {}) {
     give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
     /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
-       bar's own background; otherwise the entry keeps the bar's own colours. The colour (package.json contributes.colors)
-       is the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme
-       whose status bar is blue, on which the chart blue does not read, can be given another in
+       bar's background; otherwise the entry keeps the bar's colours. The colour (package.json contributes.colors) is
+       the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme with
+       a blue status bar, where the chart blue is hard to read, can set another colour in
        workbench.colorCustomizations. */
     give('color', count ? 'attention' : '', (v) => { statusEntry.color = v ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
     give('shown', true, () => statusEntry.show());
@@ -594,9 +594,9 @@ function create(host, opts = {}) {
   };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
      window or the window that shows it. When no window has it, it opens here if its source can (openHere);
-     otherwise, or when that fails, it says so. With `onlyOpen`, as a
-     supervisor's label or badge opens its supervisor, one that no window shows and the conversation
-     host does not hold is not opened here: that it is open nowhere is said. */
+     otherwise, or when that fails, it says so. With `onlyOpen`, as a supervisor's label or badge opens its supervisor,
+     one that no window shows and the conversation host does not hold is not opened here: that it is open nowhere is
+     said. */
   const openAnywhere = async (target, { onlyOpen = false } = {}) => {
     const source = registry.get(target.sourceId);
     if (!source) return 'nowhere';

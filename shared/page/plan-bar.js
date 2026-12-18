@@ -24,9 +24,9 @@
  *
  * Each bubble, "to decide" and the supervisor label has its own hover list. The list of all open rows belongs to the
  * part at the bar's start: the list icon and the word Plan, from the bar's left edge, the full height of the bar; on a
- * compact bar, the icon alone. The rest of the bar (the room between the parts, the arrow, the edges) has none, so a
- * pointer crossing the bar on its way to the input box does not open the long list. Once a list has shown, the next
- * part the pointer moves onto shows its own at once, until the pointer leaves the bar.
+ * compact bar, the icon alone. The rest of the bar has none, so a pointer crossing the bar on its way to the input box
+ * does not open the long list. After one list has appeared, moving onto another part shows that part's list right away,
+ * until the pointer leaves the bar.
  *
  * In a hover list, a waiting row with `awaits` (in the summary's `open`) gets a second line, indented to its title,
  * naming what it waits for: another conversation or another row of the plan. A hover list with such a link takes the
@@ -38,7 +38,7 @@ var agentTowerPlanBar = (function () {
   /* In CSS pixels of the bar's measured width; four bubbles and "to decide" still fit below it. */
   var COMPACT_BELOW = 400;
   var HYSTERESIS = 24;
-  /* The bar's padding at its left, in CSS pixels. The list icon's part takes it in, so that the part starts at the
+  /* The bar's padding at its left, in CSS pixels. The list icon's part covers it, so that the part starts at the
      bar's edge. */
   var LEFT = 10;
   /* A hover list shows at most this many rows, the same limit as the summary's. */
@@ -432,8 +432,7 @@ var agentTowerPlanBar = (function () {
     if (o.css) el.style.cssText = o.css;
     el.style.display = 'none';
     var shown = null, summary = null, width = 0, compact = false, drawn = '', list = null, timer = 0, hovering = false, key = '';
-    /* `warm`: a list has shown since the pointer came onto the bar, so the next part it moves onto shows its list at
-       once. */
+    /* `warm`: a list has shown since the pointer came onto the bar (see the top of this file). */
     var linger = 0, warm = false;
     var paintedWidth = -1, lang = o.lang, supText = null;
     var win = doc.defaultView || (typeof window === 'object' ? window : null);
@@ -454,8 +453,7 @@ var agentTowerPlanBar = (function () {
       if (list && list.getAttribute(MARK + '-links') === '1') linger = setTimeout(done, LINGER_MS);
       else done();
     }
-    /* The pointer is still on the bar, but on none of its parts with a list: a list about to show does not, and the
-       one showing goes as when the pointer leaves the bar, though the bar stays warm. */
+    /* The pointer is still on the bar, but on no part with a list; the bar stays warm. */
     function off() {
       if (timer) { clearTimeout(timer); timer = 0; }
       if (!list) { hovering = false; key = ''; return; }
@@ -648,8 +646,7 @@ var agentTowerPlanBar = (function () {
       if (over(box, 0)) fit('none');
     }
 
-    /* The key in the model's lists of the part of the bar under `target`, or null for a place on the bar that is in no
-       part with a list. */
+    /* The model's list key for the part of the bar under `target`, or null where `target` is on no part with a list. */
     var keyOf = function (target) {
       for (var n = target; n && n !== el; n = n.parentNode) {
         var k = n.getAttribute ? n.getAttribute('data-key') : null;

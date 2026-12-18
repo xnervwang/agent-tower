@@ -33,10 +33,9 @@ function historyFor(history) {
   return { records, events };
 }
 
-/* The events of a message: the user's, the agent's reply and a call the agent made. */
+/* The event types that count as a message: the user's message, the agent's reply text and a tool call. */
 const MESSAGE_EVENTS = new Set(['userMessage', 'text', 'toolCall']);
-/* Whether a conversation's history, as historyFor() gives it, holds a message: a session record of one, or an event of
-   one. */
+/* Whether a conversation's history (from historyFor()) holds a message. */
 function hasMessages(saved) {
   if (!saved || typeof saved !== 'object') return false;
   if ((Array.isArray(saved.records) ? saved.records : []).some((r) => r && r.kind === 'message')) return true;

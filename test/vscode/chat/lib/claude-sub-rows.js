@@ -7,7 +7,7 @@
  * A subagent's parts on a Claude Code page once the subagent has ended, as in the Claude Code panel's new look, for
  * test/vscode/chat/run.js, on the stand-in claude program's turn claude-ended-subagents (helper/stand-in-turns/
  * claude-ended-subagents.js, on the background profile of lib/t7-bg-kit.js), in a dark and a light theme:
- *   - the subagent filter's button "All · 1" with no fill and as tall as its row, 26px, its focus ring 1px outside it;
+ *   - the subagent filter's button "Agents · 1" with no fill and as tall as its row, 26px, its focus ring 1px outside it;
  *   - the Agent call's row, which a click opens into one box: the prompt the subagent was given after the quiet word
  *     Prompt, the box's IN label kept for a screen reader only, no box of the call's result (its agent id and usage),
  *     and a caret right after the row's description in place of the arrow at the row's end;
@@ -34,7 +34,11 @@ function read() {
   const row = document.querySelector('#log .tool.agent-prompt');
   const head = row ? row.querySelector(':scope > .tool-head') : null;
   const summary = head ? head.querySelector('.tool-summary') : null;
-  const caret = summary && summary.nextElementSibling && summary.nextElementSibling.classList.contains('agent-caret') ? summary.nextElementSibling : null;
+  /* The carets after the description that are drawn: the subagent's row has one in its title, the row's button
+     (claude-running-rows.js), and the prompt's after the title is left out there (claude-sub-rows.css). */
+  const carets = head ? [...head.querySelectorAll('.agent-caret')].filter((e) => getComputedStyle(e).display !== 'none') : [];
+  const caret = carets[0] || null;
+  const inSight = (e) => (e.tagName.toLowerCase() === 'svg' ? getComputedStyle(e).stroke : getComputedStyle(e).visibility === 'visible' ? 'visible' : 'rgba(0, 0, 0, 0)');
   const inBox = row ? row.querySelector(':scope > .tool-body > .tool-in') : null;
   const pre = inBox ? inBox.querySelector('pre') : null;
   const outBox = row ? row.querySelector(':scope > .tool-body > .tool-out') : null;
@@ -55,7 +59,7 @@ function read() {
     theme: t, status: document.body.dataset.status || '', log: text(document.getElementById('log')).slice(-300), pill: bg && !bg.hidden ? text(bg.querySelector('summary')) : null,
     button: btn && !btn.hidden ? { label: text(btn), runs: btn.classList.contains('runs'), fill: bs.backgroundColor, ...box(btn), focused: btn.matches(':focus-visible'),
       offset: bs.outlineOffset, outline: bs.outlineStyle, margin: bs.margin } : null,
-    row: row ? { open: row.classList.contains('open'), caret: !!caret, caretStroke: caret ? getComputedStyle(caret).stroke : '', chev: box(chev),
+    row: row ? { open: row.classList.contains('open'), caret: !!caret, carets: carets.length, caretStroke: caret ? inSight(caret) : '', chev: box(chev),
       inShown: !!box(inBox) && box(inBox).shown, prompt: pre ? pre.textContent : '', label: box(inBox && inBox.querySelector('.tool-row-label')),
       before: pre ? getComputedStyle(pre, '::before').content : '', font: pre ? getComputedStyle(pre).fontFamily : '', outShown: !!box(outBox) && box(outBox).shown,
       /* What the open row shows as drawn; a hidden box adds nothing. */
@@ -90,8 +94,8 @@ async function run(t) {
       await pointerAway(page, c.f, until);
       const r = await when((x) => x.theme === tag && !!x.button, 20000);
       const b = r && r.button;
-      check(!!b && b.label === 'All · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && Math.abs(b.h - 26) <= 0.5,
-        `${tag}: with no subagent running the filter's button "All · 1" has no fill and is 26px tall, its row's height`, b);
+      check(!!b && b.label === 'Agents · 1' && !b.runs && b.fill === 'rgba(0, 0, 0, 0)' && Math.abs(b.h - 26) <= 0.5,
+        `${tag}: with no subagent running the filter's button "Agents · 1" has no fill and is 26px tall, its row's height`, b);
       check(!!b && b.margin === '0px', `${tag}: it has no margin of its own`, b);
       await c.f.evaluate(() => document.getElementById('subBtn').focus({ focusVisible: true }));
       const f = await when((x) => !!x.button && x.button.focused, 5000);
@@ -110,10 +114,10 @@ async function run(t) {
     check(!!row && /Prompt/.test(row.before) && !!row.label && row.label.w <= 1 && row.label.h <= 1 && !/monospace/i.test(row.font.split(',')[0]),
       'after the quiet word Prompt, in the chat\'s words, the box\'s IN label kept for a screen reader only', row);
     check(!!row && !row.outShown && !/agentId:|<usage>|subagent_tokens/.test(row.words), 'and no box of the call\'s result: no agent id, no usage', row);
-    check(!!row && row.caret && row.caretStroke !== 'rgba(0, 0, 0, 0)' && !(row.chev && row.chev.shown),
-      'a caret right after the row\'s description, in sight while it is open, and no arrow at the row\'s end', row);
+    check(!!row && row.caret && row.carets === 1 && row.caretStroke !== 'rgba(0, 0, 0, 0)' && !(row.chev && row.chev.shown),
+      'one caret right after the row\'s description, in sight while it is open, and no arrow at the row\'s end', row);
     await shot('claude-sub-rows-01-prompt', { features: ['claude-agent-prompt-box'], part: kit.EDITOR,
-      expect: `A Claude Code chat tab in a dark theme: the row "Agent List expense files" with a small down-pointing caret right after "List expense files", and under it one rounded box that reads "Prompt" in a quieter colour followed by "${RUN.agent.prompt}" in the chat's normal font. Under the message box, the button "All · 1" with no grey fill. Not: a box with "IN" and the lines "description:", "subagent_type:", "prompt:"; a box with "OUT", "This agent's report", "agentId:" or "<usage>"; an arrow at the right end of the Agent row.` });
+      expect: `A Claude Code chat tab in a dark theme: the row "Agent List expense files" with one small down-pointing caret right after "List expense files", and under it one rounded box that reads "Prompt" in a quieter colour followed by "${RUN.agent.prompt}" in the chat's normal font. Under the message box, the button "Agents · 1" with no grey fill. Not: a box with "IN" and the lines "description:", "subagent_type:", "prompt:"; a box with "OUT", "This agent's report", "agentId:" or "<usage>"; an arrow at the right end of the Agent row.` });
 
     // The agent map: this conversation's ring and the subagent's second line.
     await c.f.click('#background > summary');

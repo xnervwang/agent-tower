@@ -103,12 +103,17 @@ test('the header\'s Chat actions and Settings menus have Codex\'s rows', () => {
   for (const name of ['Chat actions', 'Recent chats', 'Settings', 'New chat']) assert.ok(OWN.includes(`'${name}'`), name);
 });
 
-test('the box keeps Codex\'s own placeholder only for what is Codex\'s own: plan mode, and tagging an agent', () => {
+test('the box reads as Codex\'s composer has it: a new conversation asks for anything, one under way for a follow-up, while a turn works too', () => {
   assert.equal(CH.placeholderOf({ plan: true, started: true }), 'Describe your task to generate a plan...', 'three full stops, as Codex writes it');
   assert.equal(CH.placeholderOf({ goal: true }), 'Describe your goal, define measurable outcomes for best results');
   assert.equal(CH.placeholderOf({ started: true, agents: true }), 'Ask for follow up changes or @ to tag an agent');
-  assert.match(PAGE, /if \(CH && !busy && \(T\.planOn\(lastOptions\) \|\| window\.CodexChrome\.agentsShown\(ordered\.map\(\(e\) => e\.item\)\)\)\) \{\n\s*input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: userEntries\.length > 0 \}\);\n\s*\}\n\s*if \(goalMode\)/,
-    'otherwise the box reads Ask Codex, as the Claude Code panel reads Ask Claude');
+  assert.equal(CH.placeholderOf({ started: true }), 'Ask for follow-up changes', 'a conversation under way');
+  assert.equal(CH.placeholderOf({ started: true, home: true }), 'Ask for follow-up changes', 'in the sidebar too');
+  assert.equal(CH.placeholderOf({}), 'Ask Codex anything. @ to use plugins or mention files', 'a new conversation in a tab');
+  assert.equal(CH.placeholderOf({ home: true }), 'Do anything', 'a new conversation in the sidebar, Codex\'s home page there');
+  assert.equal(CH.placeholderOf({ home: true, plan: true }), 'Describe your task to generate a plan...', 'plan mode before the home page\'s words');
+  assert.match(PAGE, /if \(CH\) \{\n\s*input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started: userEntries\.length > 0 \|\| welcomeHeld,\n\s*home: document\.documentElement\.dataset\.place === 'sidebar' \}\);\n\s*\}\n\s*if \(goalMode\)/,
+    'chat.js puts it in a Codex page\'s box whether or not a turn works, in place of Ask Codex and Queue another message…');
 });
 
 test('the model pill names the model and the effort as Codex does', () => {

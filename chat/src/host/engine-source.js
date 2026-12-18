@@ -132,11 +132,11 @@
  *                           (src/host/claude-work-plan.js, src/host/codex-work-plan.js), [] while Agent Tower's keeps
  *                           them, and the change of that
  *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
- *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here;
- *                           with `full`, also whether the agent has the plugin
- *                           to load and the workspace is trusted. While it does not, planPath() gives null, 'setModel'
- *                           is not listed and a stopped conversation is not listed for its plan file; 'supervise' is
- *                           listed only while it does with `full`. Missing, it always does
+ *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here; with
+ *                           `full`, also whether the agent has the plugin to load and the workspace is trusted. While
+ *                           it does not, planPath() gives null, 'setModel' is not listed and a stopped conversation is
+ *                           not listed for its plan file; 'supervise' is listed only while it does with `full`.
+ *                           Missing, it always does
  *   missingNoted(engine), onDidChangeMissingNoted(fn)  optional: whether the session list says that agent's program
  *                           is missing when it is (false leaves the row out), and its change
  *   log(line)
@@ -271,7 +271,7 @@ function toConversation(s, untitled = 'New conversation') {
   return out;
 }
 
-/* Why a message cannot go to conversation `s` of `engine` now, or '', in words of its own for each agent. A question
+/* Why a message cannot go to conversation `s` of `engine` now, worded for that agent, or '' when it can. A question
    its plan put to the user (`planQuestion`) counts as well. */
 function busyReason(s, engine) {
   if (!s || s.activity !== 'waiting') return '';
@@ -350,8 +350,7 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
    that the conversation is a supervisor, which the list crowns. */
 function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false } = {}) {
-  /* `untitled` names one that has had no message, a new conversation; one with messages and no title yet has none,
-     which the list draws as (untitled). */
+  /* `untitled` is the title of a new conversation, one with no message yet. */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
     || !!(here && (Number(here.lastUserAt) > 0 || Number(here.lastReplyAt) > 0));
   const out = {
@@ -363,7 +362,8 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     kind: ['background', 'subagent'].includes(row.kind) ? row.kind : 'user',
   };
   if (row.parentId) out.parentId = String(row.parentId);
-  /* Its first message from the user, when its title is another (src/engines/contract.js listSessions `prompt`). */
+  /* Its first message from the user, when that differs from its title (src/engines/contract.js listSessions
+     `prompt`). */
   const prompt = typeof row.prompt === 'string' ? row.prompt.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
   if (prompt && prompt !== out.title) out.prompt = prompt;
   if (steward === true) out.steward = true;
@@ -375,9 +375,10 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
      the session list counts as seen. */
   const viewed = Math.max(Number(row.viewedAt) || 0, (here && Number(here.viewedAt)) || 0);
   if (viewed) out.viewedAt = viewed;
-  /* Its engine still runs it, as the conversation host does after its tab closed (src/engines/contract.js listSessions):
-     the list does not count it closed. With `keptIsLive`, for an engine whose rows never say so, the conversation host
-     keeping it (hostRuns `kept`) says so, as OpenCode's source has it (session-source.js hostRuns). */
+  /* Its engine still runs it, as the conversation host does after its tab closed (src/engines/contract.js
+     listSessions): the list does not count it closed. With `keptIsLive`, for an engine whose rows never set `live`, a
+     conversation the host keeps (hostRuns `kept`) counts as live, as in OpenCode's source (session-source.js
+     hostRuns). */
   if (row.live === true || (keptIsLive && host && host.kept === true)) out.live = true;
   /* The engine's lines for the hover, such as what still runs after the turn, as the list takes them. */
   const hover = (Array.isArray(row.hover) ? row.hover : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 6).map((l) => l.slice(0, 200));
@@ -452,9 +453,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     out.activity = 'stopped';
     out.running = false;
   }
-  /* Its engine has not read when its last turn ended and its last reply landed yet (Codex's, src/engines/codex/
-     session-list.js): nothing unread is counted until it has. One that runs, waits or has work running, as Codex's own
-     list, its marks or this window says, keeps the dot that shows it. */
+  /* Its engine has not yet read the times its last turn ended and its last reply landed (Codex's,
+     src/engines/codex/session-list.js): nothing unread is counted until it has. One that runs, waits or has work
+     running keeps the dot that shows it, whether Codex's own list, its marks or this window says so. */
   if (row.detail === false && !here && !host && out.activity === 'stopped') out.detail = false;
   return out;
 }
@@ -798,7 +799,7 @@ function createEngineSource(agent, deps) {
      turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, quietAt when its latest
      turn ended answering with quiet replies only, and lastTurnByUser false when a message from another conversation or
      a notice started its last turn and the user wrote nothing in it. Every one the host keeps open is there, with
-     `kept`, which makes a Codex row `live` (toSession keptIsLive): Codex's engine does not say so of its rows. */
+     `kept` (toSession keptIsLive). */
   async function hostRuns() {
     const out = new Map();
     if (typeof deps.hosted !== 'function') return out;
@@ -948,8 +949,8 @@ function createEngineSource(agent, deps) {
           throw e;
         }
         saidDeleted(id);
-        /* The sub-agents Codex deleted with it (its engine's deleteSession gives their ids), whose records go with
-           it. */
+        /* The sub-agents Codex deleted with it (its engine's deleteSession gives their ids), whose records go
+           with it. */
         const children = agent.engine === 'codex' && r && Array.isArray(r.children) ? r.children.map(String).filter((x) => SESSION_ID.test(x) && x !== id) : [];
         /* Its plan, wake-up and the other files beside them, which the confirmation listed: nothing else clears them. */
         if (agent.engine === 'codex') {
@@ -961,7 +962,7 @@ function createEngineSource(agent, deps) {
             await dropPastes(x);
           }
         }
-        /* What the window keeps of each by its id, such as its Focus view (deps.dropped). */
+        /* Lets the window forget what it keeps for each by id, such as its Focus view (deps.dropped). */
         if (typeof deps.dropped === 'function') { try { deps.dropped([id, ...children]); } catch (_) { /* nothing kept */ } }
         return { sessionId: id, outcome: 'done', reason: '', ...(children.length ? { children } : {}) };
       }

@@ -157,11 +157,11 @@
  * puts a message from another conversation in an empty box without taking the focus.
  *
  * The plan bar's fragment brings its own style element, so the page's policy lets inline styles in. A diff opened from
- * a permission card gets Allow Once, Allow in This Project and Deny in its editor's title bar (see answerFromDiff), an
- * OpenCode request's "Yes", "Yes, and Don't Ask Again" and "No" from its card, and
- * a Claude Code request's Accept Proposed Changes and Reject Proposed Changes instead, as Claude Code's own diff;
- * its right side's path is listed under the context key agentTower.chat.openDiffs while the request is open, and a
- * Claude Code request's under agentTower.chat.proposedDiffs too. That of a
+ * an OpenCode or Codex permission card gets Allow Once, Allow in This Project and Deny in its editor's title bar, the
+ * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
+ * Changes instead, as Claude Code's own diff; its right side's path is listed under the context key
+ * agentTower.chat.openDiffs while the request is open, and a Claude Code request's under agentTower.chat.proposedDiffs
+ * too. That of a
  * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
  * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
  * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
@@ -197,6 +197,7 @@ const pageLogic = require('../../media/composer.js');
 const monitorStarted = require('../../media/claude-monitor-started.js');
 /* The round × on the buttons of a row on a Codex page (media/codex-chrome.js swapMark). */
 const { CLEAR_MARK: CODEX_CLEAR_MARK } = require('../../media/codex-home.js');
+const { placeholderOf: codexPlaceholder } = require('../../media/codex-chrome.js');
 const { PlanPreview, FROM_PAGE: PLAN_TAB_SAYS } = require('../host/plan-preview');
 /* The most comments one plan request keeps, and the longest words of one, as a denial takes them. */
 const MAX_PLAN_NOTES = 50;
@@ -224,9 +225,6 @@ const PROBLEMS_TITLE = 'Diagnostics: editor problems';
 const OPEN_DIFFS_KEY = 'agentTower.chat.openDiffs';
 /* The open diffs whose tab has Allow in This Project (publishDiffs). */
 const GRANT_DIFFS_KEY = 'agentTower.chat.grantDiffs';
-/* The open diffs of OpenCode's requests, whose title bar has the request card's answers in place of Allow Once, Allow
-   in This Project and Deny (publishDiffs). */
-const OPENCODE_DIFFS_KEY = 'agentTower.chat.openCodeDiffs';
 /* The open diffs of Claude Code's requests, whose tab has Accept Proposed Changes and Reject Proposed Changes in
    place of Allow Once and Deny, as Claude Code's own diff has. */
 const PROPOSED_DIFFS_KEY = 'agentTower.chat.proposedDiffs';
@@ -483,8 +481,6 @@ function publishDiffs() {
      its grant is named on the request's card, not by this button. */
   const granting = [...openDiffs].filter(([, v]) => !(v && v.panel && v.panel.state && v.panel.state.engine === 'claude')).map(([k]) => k);
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', GRANT_DIFFS_KEY, granting)).catch(() => {});
-  const openCode = [...openDiffs].filter(([, v]) => v && v.panel && v.panel.state && (v.panel.state.engine || 'opencode') === 'opencode').map(([k]) => k);
-  Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPENCODE_DIFFS_KEY, openCode)).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', PROPOSED_DIFFS_KEY, [...openDiffs.keys()].filter((k) => !granting.includes(k)))).catch(() => {});
   Promise.resolve(diffKeyVscode.commands.executeCommand('setContext', OPEN_DIFFS_KEY, [...openDiffs.keys()])).catch(() => {});
   const under = JSON.stringify([...reviews.keys()]);
@@ -1189,8 +1185,10 @@ class ChatPanel {
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
-       placeholder). */
-    const idleWords = engine === 'claude' ? 'Ask Claude' : `Ask ${agent}`;
+       placeholder): on a Codex page Codex's composer's, a follow-up's on a page that opens on messages and else a new
+       conversation's, Codex's home page's in the sidebar (media/codex-chrome.js placeholderOf). */
+    const idleWords = engine === 'claude' ? 'Ask Claude'
+      : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
@@ -1249,7 +1247,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
         <button id="planToggle" class="pill turn-toggle" type="button" aria-pressed="false" hidden>${icon('checklist')}<span>Plan</span></button>
         <span id="ctxPill" class="pill ctx-pill" hidden><button id="addSelection" type="button" hidden></button><button id="ctxDrop" class="ctx-drop" type="button" title="Remove from message" aria-label="Remove from message" hidden>×</button></span>
         ${ideCtx}
-        <span class="spacer"></span><button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>All</button>
+        <span class="spacer"></span><button id="subBtn" class="pill" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="subMenu" hidden>Agents</button>
         ${infoSound}
         <label class="mode-pick channel-pick" title="Channel: how the agent's program is started">${icon('plug')}<select id="channel" class="option" hidden></select></label><span class="send-group"><label class="mode-pick">${icon('robot')}<select id="mode" class="option" hidden></select></label>
         <button id="stop" class="send-btn" type="button" title="Stop (Esc)" aria-label="Stop" hidden><span class="stop-mark" aria-hidden="true"></span></button>
@@ -2819,8 +2817,12 @@ ${files.scripts}
     if (msg.action === 'accept') {
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
-      if (errors.length) { this.post({ type: 'questionErrors', requestId, errors }); return; }
-      answer = { action: 'accept', content };
+      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none needed, as
+         Claude Code's card does, with the place its grant is kept in when the page names one. */
+      const always = msg.always === true && !!item.grant;
+      if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
+      const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
+      answer = { action: 'accept', content, ...(always ? { always: true, ...(destination ? { destination } : {}) } : {}) };
     }
     Promise.resolve().then(() => this.conversation.respondQuestion(requestId, answer)).then((ok) => {
       if (ok === false) this.post({ type: 'questionErrors', requestId, errors: ['The question is no longer open.'] });
@@ -4230,4 +4232,4 @@ function readOnlyOf(info) {
     ...(info.live === true ? { live: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, OPENCODE_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText, commandOfInput };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText, commandOfInput };

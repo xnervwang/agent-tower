@@ -411,10 +411,10 @@
   }
 
   let queued = false;
-  /* The wide box's fit last taken, with what it was taken for: the box's width and the parts the row shows (rowKey). A
-     fitting for the same width and parts, which changed only in their words, as the selection's pill going from a
-     file's name to "N lines selected" and back, keeps the fit that takes more off the row of the two, so that the pill
-     changing its words back does not fit the row the other way again and move its other parts. */
+  /* The wide box's last fit and the key it was made for: the box's width and the parts the row shows (rowKey). When
+     only the parts' words changed, as when the selection's pill goes from a file's name to "N lines selected" and
+     back, the tighter of the old and new fits is kept, so the row's other parts do not move each time the pill's words
+     change back. */
   let held = null;
   /* The parts the row shows, and with them the box's width (rowKey). */
   const partsKey = () => {
@@ -474,10 +474,10 @@
     F.fits = (F.fits || 0) + 1;
     (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitRow);
   };
-  /* The row fitted at once, in the microtask after its parts or the page's looks changed (the mutation observers'), so
-     that the frame that shows the change shows the row fitted to it. A fitting put off to an animation frame comes a
-     frame late where the change is made while the page draws in one, as chat.js shows the sub-agent filter there: for
-     that frame the send button would be off its line or the row a line too many. */
+  /* The row is fitted at once, in the microtask after its parts or the page's looks changed (the mutation observers'),
+     so the first frame with the change already has the row fitted to it. A fitting put off to an animation frame comes
+     a frame late when the change itself is made in an animation frame, as chat.js shows the sub-agent filter: for that
+     frame the send button would be off its line or the row a line too many. */
   const now = () => {
     watchParts();
     F.fits = (F.fits || 0) + 1;
@@ -489,8 +489,8 @@
     new ResizeObserver(() => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } }).observe(composer);
     sizes = new ResizeObserver(later);
   }
-  /* The page resized, as it does each time its tab or the side bar is made wider or narrower: the row is fitted to the
-     new width in the same frame. The resize event comes before that frame's animation frame callbacks and its layout,
+  /* When the page is resized (its tab or the side bar changed width), the row is fitted to the new width in the same
+     frame. The resize event comes before that frame's animation frame callbacks and its layout,
      while the observer above hears of the new width only once the frame has been laid out with the old width's steps,
      and the row would be drawn so for that frame (a line too many, or a part squeezed). The fitting goes to the frame's
      animation frame callbacks rather than here, so that it reads the row as every listener of the resize left it, as

@@ -1,0 +1,54 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The second answer of a Claude Code question's card (claude-ask-always.js), after chat.css and claude-look.css: on a
+   row of its own under the main button, 4px under it (8px in a high contrast theme, as the card's answers stand), the
+   card's width, its words where the main button's start, on no fill and with no edge at rest, as the Claude Code
+   panel's new look draws an answer that is not lit; on the hover fill under the pointer, and ringed with the keys'
+   focus as a request's answers are. The card gives the questions' box that much less room (--always-row, which
+   claude-ask-room.css takes from the box): one line of the button's words, its 5px above and below, and the gap over
+   it. */
+.question.cc-ask[data-always] {
+  --always-row: calc(var(--vscode-chat-font-size, 13px) + 5px + 2 * 5px + 4px);
+}
+body.vscode-high-contrast .question.cc-ask[data-always] {
+  --always-row: calc(var(--vscode-chat-font-size, 13px) + 5px + 2 * 5px + 8px);
+}
+.question.cc-ask[data-always] .perm-actions {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+body.vscode-high-contrast .question.cc-ask[data-always] .perm-actions {
+  row-gap: 8px;
+}
+.question.cc-ask .perm-actions > button.q-always {
+  flex: 0 0 100%;
+  justify-content: flex-start;
+  padding: 5px 8px 5px 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--at-ink-read, var(--vscode-foreground));
+  font-weight: 500;
+  line-height: calc(1em + 5px);
+  box-shadow: inset 0 0 0 1px transparent;
+  overflow-wrap: anywhere;
+}
+.question.cc-ask .perm-actions > button.q-always:hover:enabled {
+  background: var(--at-fill-hover, var(--vscode-list-hoverBackground));
+}
+body:not(.vscode-high-contrast) .question.cc-ask .perm-actions > button.q-always:focus {
+  outline: 1px solid var(--at-accent, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+body.vscode-high-contrast .question.cc-ask .perm-actions > button.q-always {
+  box-shadow: inset 0 0 0 1px var(--at-hairline-strong, var(--vscode-contrastBorder));
+}
+body.vscode-high-contrast .question.cc-ask .perm-actions > button.q-always:hover:enabled {
+  box-shadow: inset 0 0 0 1px var(--at-accent, var(--vscode-focusBorder));
+}
+body.vscode-high-contrast .question.cc-ask .perm-actions > button.q-always:focus {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}

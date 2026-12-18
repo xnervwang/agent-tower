@@ -19,7 +19,7 @@
  * that `sources` (the sources of the hooks that gave a hook's feedback) are in, if they are in one (codex-settings.js
  * hooksLayer). 'codexHooksRead' reads them again: the page says it
  * once the line over its box about the work plan hooks goes (chat/media/codex-composer.js), as the window may have
- * installed the work plan plugin meanwhile with another app-server, whose hooks a trust dialog then left untrusted.
+ * installed the work plan plugin meanwhile with another app-server, and left its hooks untrusted.
  * The window asks the same of the open pages with no such line (followPlan, below) each time the work plan lists
  * another set of hooks waiting for trust: it installs, loads and trusts them with that other app-server, which tells
  * the conversations' own nothing.
