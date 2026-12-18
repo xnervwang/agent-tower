@@ -5,93 +5,119 @@
 'use strict';
 /*
  * The listings of the conversations the host makes (listSessions, for a window or for the host's modules), one at a
- * time. An engine's listing can hold the host's only thread for seconds: Claude Code's looks at each process that has a
- * conversation open, and on macOS each look starts ps. While one runs nothing else in the host moves, so a message a
- * window sends then is written to its program only after it, and a program that starts gets no further than its next
- * step. A window that opens a conversation asks for several listings at once.
+ * time in each lane. An engine's listing can hold the host's only thread for seconds: Claude Code's looks at each
+ * process that has a conversation open, and on macOS each look starts ps. While one runs nothing else in the host moves,
+ * so a message a window sends then is written to its program only after it, and a program that starts gets no further
+ * than its next step. A window that opens a conversation asks for several listings at once.
  *
+ *   - A lane is the engines a listing names (host.js laneOf): Claude Code's listings and Codex's go in lanes of their
+ *     own, so that one engine's listing, which may spend seconds waiting for its program's answers with the thread free,
+ *     does not hold back the other's. In a lane the listings run one at a time.
  *   - A listing asked for again under the same key (the same connection and options) while the earlier ask still waits
  *     to run is answered by that one run.
  *   - Each listing starts in a turn of the event loop of its own, after what came in meanwhile (setImmediate), and no
- *     sooner than min(T, gapMaxMs) after the one before it ended, T being how long that one took: the thread is free for
- *     the rest of the host at least as long as listings take it.
+ *     sooner than min(B, gapMaxMs) after the one before it in its lane ended, B being how long the thread was busy while
+ *     that one ran (busy()): the thread is free for the rest of the host at least as long as listings take it. A listing
+ *     that waits for its program's answers takes little of it.
  *   - While holding() is true, none starts: the host holds them while a message it handed to a conversation lately has
- *     not reached the conversation's program yet, so that the message gets there first.
+ *     not reached the conversation's program yet, so that the message gets there first. A listing waits so for at most
+ *     holdMaxMs after it was asked, well within the time a window waits for its answer (src/session-list.js PAGE_MS): a
+ *     program that takes seconds to start would otherwise hold every listing asked meanwhile past it.
  *
- * createListings({ holding, now, setTimer, clearTimer, defer, gapMaxMs, holdStepMs }) gives
- *   run(key, job)   Promise of what job() resolves to; '' as the key shares the run with no other ask
+ * createListings({ holding, now, setTimer, clearTimer, defer, gapMaxMs, holdStepMs, holdMaxMs, busy }) gives
+ *   run(key, job, lane)   Promise of what job() resolves to; '' as the key shares the run with no other ask; `lane`
+ *                         defaults to ''
  *   nudge()         holding() may have turned false: a queue waiting only for that looks again now
- *   stop(error)     the asks still waiting are refused with `error`; the one running ends as it does
- *   size()          the asks waiting and running
+ *   stop(error)     the asks still waiting are refused with `error`; the ones running end as they do
+ *   size()          the asks waiting and running, in every lane
+ * busy() gives how long the thread has been busy so far, in milliseconds (by default the event loop's own count,
+ * performance.eventLoopUtilization); where it gives no number, a listing's whole run counts as busy.
  */
 const { AsyncResource } = require('async_hooks');
+const { performance } = require('perf_hooks');
 
 const GAP_MAX_MS = 2000;
 /* How often a held queue looks again whether it still has to wait. */
 const HOLD_STEP_MS = 50;
+/* How long a listing waits at most for a message just handed to reach its program. */
+const HOLD_MAX_MS = 2000;
+const threadBusy = () => { try { return performance.eventLoopUtilization().active; } catch (_) { return NaN; } };
 
 function createListings({ holding = () => false, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, defer = setImmediate,
-  gapMaxMs = GAP_MAX_MS, holdStepMs = HOLD_STEP_MS } = {}) {
-  const queue = [];
-  let running = false;
-  let starting = false;
-  let timer = null;
-  let nextAt = 0;
+  gapMaxMs = GAP_MAX_MS, holdStepMs = HOLD_STEP_MS, holdMaxMs = HOLD_MAX_MS, busy = threadBusy } = {}) {
+  /* lane -> { queue, running, starting, timer, nextAt } */
+  const lanes = new Map();
   let stopped = null;
   /* A job runs in the context the queue was made in, not in that of whichever ask happened to start it: a job that
      needs an environment of its own sets it itself. */
   const outside = AsyncResource.bind((fn) => fn());
   const held = () => { try { return holding() === true; } catch (_) { return false; } };
+  const laneOf = (name) => {
+    let l = lanes.get(name);
+    if (!l) { l = { queue: [], running: false, starting: false, timer: null, nextAt: 0 }; lanes.set(name, l); }
+    return l;
+  };
+  /* Whether the first listing of lane `l` still waits for a message handed lately. */
+  const holds = (l) => !!l.queue.length && now() - l.queue[0].askedAt < holdMaxMs && held();
+  const busyNow = () => { try { const b = Number(busy()); return Number.isFinite(b) ? b : NaN; } catch (_) { return NaN; } };
 
-  function pump() {
-    if (running || starting || timer || !queue.length) return;
-    const wait = Math.max(0, nextAt - now());
-    if (wait > 0 || held()) {
-      timer = setTimer(() => { timer = null; pump(); }, wait > 0 ? wait : holdStepMs);
+  function pump(l) {
+    if (stopped || l.running || l.starting || l.timer || !l.queue.length) return;
+    const wait = Math.max(0, l.nextAt - now());
+    if (wait > 0 || holds(l)) {
+      l.timer = setTimer(() => { l.timer = null; pump(l); }, wait > 0 ? wait : holdStepMs);
       return;
     }
-    starting = true;
+    l.starting = true;
     defer(() => outside(() => {
-      starting = false;
-      if (!queue.length) return;
-      if (held()) { pump(); return; }
-      running = true;
-      const item = queue.shift();
+      l.starting = false;
+      if (stopped || !l.queue.length) return;
+      if (holds(l)) { pump(l); return; }
+      l.running = true;
+      const item = l.queue.shift();
       const began = now();
+      const busyAt = busyNow();
       Promise.resolve().then(item.job).then(
         (value) => { for (const w of item.waiters) w.resolve(value); },
         (error) => { for (const w of item.waiters) w.reject(error); },
       ).finally(() => {
-        running = false;
-        nextAt = now() + Math.min(gapMaxMs, Math.max(0, now() - began));
-        pump();
+        l.running = false;
+        const spent = busyNow() - busyAt;
+        const took = Number.isFinite(spent) ? spent : now() - began;
+        l.nextAt = now() + Math.min(gapMaxMs, Math.max(0, took));
+        pump(l);
       });
     }));
   }
 
   return {
-    run(key, job) {
+    run(key, job, lane = '') {
       if (stopped) return Promise.reject(stopped);
+      const l = laneOf(String(lane || ''));
       return new Promise((resolve, reject) => {
-        const same = key ? queue.find((x) => x.key === key) : null;
+        const same = key ? l.queue.find((x) => x.key === key) : null;
         if (same) same.waiters.push({ resolve, reject });
-        else queue.push({ key: String(key || ''), job, waiters: [{ resolve, reject }] });
-        pump();
+        else l.queue.push({ key: String(key || ''), job, waiters: [{ resolve, reject }], askedAt: now() });
+        pump(l);
       });
     },
     nudge() {
-      if (!timer || nextAt > now()) return;
-      clearTimer(timer);
-      timer = null;
-      pump();
+      for (const l of lanes.values()) {
+        if (!l.timer || l.nextAt > now()) continue;
+        clearTimer(l.timer);
+        l.timer = null;
+        pump(l);
+      }
     },
     stop(error) {
       stopped = error || new Error('the listings stopped');
-      if (timer) { clearTimer(timer); timer = null; }
-      for (const item of queue.splice(0)) for (const w of item.waiters) w.reject(stopped);
+      for (const l of lanes.values()) {
+        if (l.timer) { clearTimer(l.timer); l.timer = null; }
+        for (const item of l.queue.splice(0)) for (const w of item.waiters) w.reject(stopped);
+      }
     },
-    size: () => queue.length + (running ? 1 : 0),
+    size: () => [...lanes.values()].reduce((n, l) => n + l.queue.length + (l.running ? 1 : 0), 0),
   };
 }
 
-module.exports = { createListings, GAP_MAX_MS, HOLD_STEP_MS };
+module.exports = { createListings, GAP_MAX_MS, HOLD_STEP_MS, HOLD_MAX_MS };

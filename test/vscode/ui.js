@@ -3729,7 +3729,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await slAct(SLT.quiet, 'archive');
     const arch = await slWait((r) => slFind(r, SLT.quiet, 'archived') && !slFind(r, SLT.quiet, 'ungrouped'));
     check(!!arch && !slFind(arch, SLT.quiet, 'archived').pinned, 'Archive moves it to Archived and unpins it', arch && slFind(arch, SLT.quiet));
-    await slOpen('Archived');
+    await slOpen('Archived sessions');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
     /* Opening the section leaves the pointer on its header, and the scroll puts the last row under it. The page keeps
        that hover after the pointer leaves the page, so the pointer rests on the section's padding, where nothing has a
@@ -3740,8 +3740,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
        makes the list check at once what to archive and delete, which would archive Quiet for a month and Quiet for
        three weeks, just unpinned, and sessions-rules counts on finding them unarchived. The countdown at other
        settings is shot there. */
-    await look('sessions-archived', { expect: 'The ARCHIVED section expanded under Ungrouped, listing Nothing going on (green title, no pin) ending with "90d left", and Archived long ago with the dark OpenCode logo ending with "30d left". Both times are grey, and their numbers line up.' }, sidebarBox());
-    const unarchiveSpec = (which) => ({ pointer: true, expect: `The pointer is on Nothing going on in the ARCHIVED section, ${which}. At the right end are two buttons, Rename (a pencil) and Unarchive, a U-turn arrow pointing left drawn with lines as thin as the pencil. Unarchive is not an archive box with an arrow. The row's hover box, with its agent, session ID and times, may show beside it and cover the rows and the section header next to it.` });
+    await look('sessions-archived', { expect: 'The ARCHIVED SESSIONS section expanded under Ungrouped, listing Nothing going on (green title, no pin) ending with "90d left", and Archived long ago with the dark OpenCode logo ending with "30d left". Both times are grey, and their numbers line up.' }, sidebarBox());
+    const unarchiveSpec = (which) => ({ pointer: true, expect: `The pointer is on Nothing going on in the ARCHIVED SESSIONS section, ${which}. At the right end are two buttons, Rename (a pencil) and Unarchive, a U-turn arrow pointing left drawn with lines as thin as the pencil. Unarchive is not an archive box with an arrow. The row's hover box, with its agent, session ID and times, may show beside it and cover the rows and the section header next to it.` });
     await slRowLoc(SLT.quiet, 'archived').hover();
     await sleep(500);
     await look('sessions-unarchive-dark', unarchiveSpec('in a dark theme'), sidebarBox());
@@ -3788,7 +3788,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!await frontIs(SLT.quiet), 'a conversation opened from the list is in front');
     await slAct(SLT.quiet, 'archive');
     await slWait((r) => slFind(r, SLT.quiet, 'archived'));
-    await slOpen('Archived');
+    await slOpen('Archived sessions');
     const shown = await markUnread();
     await sleep(3000);
     check(shown && await envelope('archived') && !!await frontIs(SLT.quiet),
@@ -3833,7 +3833,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     for (const t of Object.values(R)) await slAct(t, 'archive');
     const archived = await slWait((r) => Object.values(R).every((t) => slFind(r, t, 'archived')));
     check(!!archived, 'Archive moves the three to Archived');
-    await slOpen('Archived');
+    await slOpen('Archived sessions');
     const timeOf = (t) => sl.evaluate((x) => {
       const r = [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')].find((y) => y.querySelector('.sl-title').textContent === x);
       return r ? r.querySelector('.sl-time').textContent : '';
@@ -3850,7 +3850,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await page.mouse.move(5, 5);
     await sl.locator('.sl-section[data-key="archived"] .sl-list').hover({ position: { x: 1, y: 1 } });
     await sleep(300);
-    await look('sessions-archived-in-use', { expect: 'The ARCHIVED section, open, with Back in use in a tab (blue Codex square), Back in use in the sidebar (orange Claude Code circle) and Back in use in a terminal (dark OpenCode square, dimmed, with an outlined stripe). The first two have the solid blue stripe of a conversation open in this window. All three end with "3d" in grey, and none of them says "left".' }, sidebarBox());
+    await look('sessions-archived-in-use', { expect: 'The ARCHIVED SESSIONS section, open, with Back in use in a tab (blue Codex square), Back in use in the sidebar (orange Claude Code circle) and Back in use in a terminal (dark OpenCode square, dimmed, with an outlined stripe). The first two have the solid blue stripe of a conversation open in this window. All three end with "3d" in grey, and none of them says "left".' }, sidebarBox());
     /* The user writes in each: in the tab, in the sidebar, and in the terminal. */
     const wrote = Date.now();
     await patch('re-cx', { lastUserAt: wrote, lastActiveAt: wrote });
@@ -4000,7 +4000,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const gm = await slMenu();
     check(!!gm && ['New Conversation in This Group', 'New Group', 'Rename Group', 'Delete Group'].every((x) => gm.includes(x)), 'a group\'s menu offers a new conversation in it, a new group, renaming and deleting it', gm);
     await slItem('New Conversation in This Group').click();
-    await look('sessions-menu', { pointer: true, expect: 'The PLUGINS group\'s right-click menu with its first item, New Conversation in This Group, opened, and a submenu listing Codex, Claude Code and OpenCode, each with its logo. Where there is room, the submenu is beside the menu, which shows New Group, Rename Group and Delete Group, and does not cover the item it belongs to. In a side bar too narrow for that, the submenu lies over the right part of the menu, with the start of New Conversation in This Group still in view to its left. If even that does not fit, the submenu replaces the menu, under a first line ‹ New Conversation in This Group, with nothing of the menu showing through.' }, sidebarBox());
+    await look('sessions-menu', { pointer: true, expect: 'The PLUGINS group\'s right-click menu with its first item, New Conversation in This Group, opened, and a submenu listing Claude Code, Codex and OpenCode, each with its logo. Where there is room, the submenu is beside the menu, which shows New Group, Rename Group and Delete Group, and does not cover the item it belongs to. In a side bar too narrow for that, the submenu lies over the right part of the menu, with the start of New Conversation in This Group still in view to its left. If even that does not fit, the submenu replaces the menu, under a first line ‹ New Conversation in This Group, with nothing of the menu showing through.' }, sidebarBox());
     const placed = await sl.evaluate(() => {
       const sub = document.querySelector('.sl-ctx-sub'), item = document.querySelector('.sl-ctx:not(.sl-ctx-sub) .sl-ctx-open');
       if (!sub || !item) return null;
@@ -4025,9 +4025,17 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await page.mouse.move(5, 5);
     await sleep(300);
     const edges = await slLabelEdges();
-    check(inLine(edges) && edges.some((e) => e.icon && e.key === slGroup) && edges.some((e) => !e.icon && e.key === 'ungrouped') && edges.some((e) => !e.icon && e.key === 'archived'),
-      'the label of each section header starts at the same place, after a group\'s folder icon and after a blank of the same width on Ungrouped and Archived', edges);
-    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the filter button and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it and perhaps ARCHIVED below that; each section header is a band with a line above and below. UNGROUPED and ARCHIVED have no icon, only a blank space as wide as the folder icon after their arrow, so PLUGINS, UNGROUPED and ARCHIVED begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
+    check(inLine(edges) && edges.some((e) => e.icon && e.key === slGroup) && edges.some((e) => e.icon && e.key === 'ungrouped') && edges.some((e) => e.icon && e.key === 'archived'),
+      'the label of each section header starts at the same place, after its icon: a group\'s folder, the list of Ungrouped and the archive box of Archived sessions', edges);
+    await look('sessions-groups', { expect: 'The list scrolled down to its group, so that the New bar, the filter button and any Recently closed section above it are out of view. At the top of the view, a PLUGINS section (a folder icon, count 2) holding A Claude Code conversation and Waits for a permission in either order, then UNGROUPED below it and perhaps ARCHIVED SESSIONS below that; each section header is a band with a line above and below. UNGROUPED has a small list icon (three lines with a dot before each) and ARCHIVED SESSIONS an archive box icon after their arrow, drawn in the same thin line and size as the folder icon, so PLUGINS, UNGROUPED and ARCHIVED SESSIONS begin in the same column. The PLUGINS header may have a blue focus outline instead, since it was named from the keyboard.' }, sidebarBox());
+    /* A conversation of the group closed in this window is in Recently closed too, and its row in the group has the grey
+       stripe of one closed here lately. */
+    await openConv('sl-perm');
+    await frontIs(SLT.perm);
+    await src('return src.close(arg);', 'sl-perm');
+    const closedInGroup = await slWait((r) => !!slFind(r, SLT.perm, 'closed') && (slFind(r, SLT.perm, slGroup) || {}).stripe === 'closed' && !slFind(r, SLT.perm, 'ungrouped'));
+    check(!!closedInGroup, 'a conversation of a group closed in this window is in Recently closed, and its row stays in the group with the grey stripe',
+      closedInGroup ? closedInGroup.filter((r) => r.title === SLT.perm) : await slRows().catch(() => null));
     await slHead('Plugins').click({ button: 'right' });
     await slItem('Delete Group').click();
     check(!!await slWait((r) => slFind(r, SLT.cc, 'ungrouped') && slFind(r, SLT.perm, 'ungrouped')), 'Delete Group puts its conversations back in Ungrouped');
@@ -4218,8 +4226,22 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!await until(() => sl.evaluate(() => { const s = document.querySelector('.sl-section[data-key="closed"]'); return !s || s.classList.contains('sl-hidden'); }), 8000, 300),
       'with agentTower.sessions.recentlyClosed 0 the section goes');
     await setting('agentTower.sessions.recentlyClosed', null);
+    /* Another window, of another project, closes a conversation this list has, later: it is in Recently closed here too.
+       That window is a line in the machine's history (src/closed-history.js). */
+    const history = path.join(profile.shared, 'session-list', 'closed.json');
+    const putHistory = (edit) => { const d = JSON.parse(fs.readFileSync(history, 'utf8')); d.closed = edit(d.closed); fs.writeFileSync(`${history}.tmp`, JSON.stringify(d)); fs.renameSync(`${history}.tmp`, history); };
+    const otherKey = JSON.stringify(['codex', 'sl-month']);
+    check(fs.existsSync(history) && JSON.parse(fs.readFileSync(history, 'utf8')).closed.some((c) => c.k === JSON.stringify(['codex', 'sl-quiet'])),
+      'the closing is in the machine\'s history in the shared folder', fs.existsSync(history) ? fs.readFileSync(history, 'utf8').slice(0, 400) : 'no file');
+    putHistory((list) => [{ k: otherKey, at: Date.now(), where: 'tab', p: 'another-project' }, ...list]);
+    const both = await slWait((r) => slFind(r, SLT.month, 'closed') && slFind(r, SLT.quiet, 'closed'), 10000);
+    check(!!both && both.filter((r) => r.section === 'closed').map((r) => r.title).slice(0, 2).join('|') === `${SLT.month}|${SLT.quiet}`
+      && (both.find((r) => r.title === SLT.month && r.section !== 'closed') || {}).stripe === 'closed',
+    'a conversation another window closed later is in Recently closed too, first, with the grey stripe on its own row', both && both.filter((r) => [SLT.month, SLT.quiet].includes(r.title)));
     await exec('agentTower.reopenClosedConversation');
-    check(!!await frontIs(SLT.quiet), 'Reopen Closed Conversation opens it again in a tab');
+    check(!!await frontIs(SLT.quiet), 'Reopen Closed Conversation opens again the one closed in this project\'s window, though the other window closed one later');
+    putHistory((list) => list.filter((c) => c.k !== otherKey));
+    check(!!await slWait((r) => !slFind(r, SLT.month, 'closed'), 10000), 'and the other window\'s closing leaves Recently closed when the history drops it');
   });
 
   /* A conversation its agent still runs with no tab open (a Session's `live`), as the conversation host keeps one whose
@@ -4291,6 +4313,18 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await look('sessions-live-hc-light', { expect: `The same close view in a high contrast light theme, on white: ${SLT.quiet} has ${short}, of a muted blue, plainly visible, and told at a glance from the full-height dark blue stripe of a conversation open in this window where one is in view, and from the full-height grey stripes of closed rows.` },
       await box());
     await slTheme(THEMES.dark);
+    /* Pinned while it runs with no tab open, its row keeps the short bar and has the pin at its end as well. */
+    await slAct(SLT.quiet, 'pin', 'ungrouped');
+    const pinnedLive = await slWait((r) => { const x = slFind(r, SLT.quiet, 'ungrouped'); return !!x && x.stripe === 'live' && x.pinned && !slFind(r, SLT.quiet, 'closed'); });
+    check(!!pinnedLive, 'pinned while its agent runs it with no tab open, its row keeps the short bar and has the purple pin, still out of Recently closed',
+      pinnedLive ? pinnedLive.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
+    await slAct(SLT.quiet, 'unpin', 'ungrouped');
+    /* Once the agent keeps it idle, it counts as closed from when its tab closed: in Recently closed, the grey stripe on
+       its own row. */
+    await patch('sl-quiet', { live: true, state: 'idle', activity: 'stopped', running: false });
+    const idle = await slWait((r) => !!slFind(r, SLT.quiet, 'closed') && (slFind(r, SLT.quiet, 'ungrouped') || {}).stripe === 'closed');
+    check(!!idle, 'once its agent keeps it idle, it is in Recently closed and its own row has the grey stripe of one closed here lately',
+      idle ? idle.filter((r) => r.title === SLT.quiet) : await slRows().catch(() => null));
     const before = (await calls('codex')).length;
     await slRowLoc(SLT.quiet).click();
     const front = await frontIs(SLT.quiet);
@@ -4311,7 +4345,16 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const HELD = 'Held by the background process';
     const held = conv('cc-bg', HELD, 'idle', 'stopped', false, { running: false, lastActiveAt: Date.now() - 30e3,
       elsewhere: [{ kind: 'other', label: BG, detail: ['pid 4194305, running for 2m'], running: false, background: true }] });
-    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...slClaude(slAt), held]]);
+    /* And one Claude Code's own panel in this window has open, as Claude Code's engine names that place: drawn open
+       somewhere else, its icon at the end naming the panel and the usual pointer over it, since a click brings that
+       panel's tab to the front. */
+    const PANEL = "Claude Code's panel in this window";
+    const IN_PANEL = 'Open in the official panel';
+    const inPanel = conv('cc-panel', IN_PANEL, 'idle', 'stopped', false, { running: false, lastActiveAt: Date.now() - 40e3,
+      elsewhere: [{ kind: 'other', label: PANEL, detail: [], running: false, official: 'claude', thisWindow: true, pid: 4194306 }] });
+    /* And one with no title of its own: the list draws it as (untitled). */
+    const nameless = conv('cc-nameless', '', 'idle', 'stopped', false, { running: false, lastActiveAt: Date.now() - 50e3 });
+    await src('return src.setOther(arg[0], arg[1]);', ['claude-code', [...slClaude(slAt), held, inPanel, nameless]]);
     try {
       await showSessions('agentTower.sessions');
       await exec('notifications.clearAll');
@@ -4330,6 +4373,18 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       }, HELD);
       check(!!drawn && drawn.away === 'background' && drawn.shown && drawn.drawing && drawn.tip === `Open in ${BG}` && drawn.cursor === 'pointer',
         'its row ends in the terminal drawing, named Open in the Agent Tower background process, and the pointer over it is the usual hand, not the not-allowed one', drawn);
+      const panelRow = slFind(await slWait((r) => !!slFind(r, IN_PANEL, 'ungrouped')), IN_PANEL, 'ungrouped');
+      const panelEnd = await sl.evaluate((t) => {
+        const r = [...document.querySelectorAll('.sl-section[data-key="ungrouped"] .sl-row')].find((x) => x.querySelector('.sl-title').textContent === t);
+        const a = r && r.querySelector('.sl-away');
+        return r ? { away: r.dataset.away, shown: !!a && !a.classList.contains('sl-hidden') && !!a.querySelector('svg'), tip: a ? a.title : '', cursor: getComputedStyle(r).cursor } : null;
+      }, IN_PANEL);
+      check(!!panelRow && panelRow.stripe === 'elsewhere' && panelRow.dim && !!panelEnd && panelEnd.away === 'panel' && panelEnd.shown && panelEnd.tip === `Open in ${PANEL}`
+        && panelEnd.cursor === 'pointer',
+      'a conversation Claude Code\'s own panel in this window has open is drawn open somewhere else, its icon at the end named for that panel, not for a terminal, with the usual pointer over it',
+      { row: panelRow, end: panelEnd });
+      const untitled = await slWait((r) => r.some((x) => x.section === 'ungrouped' && x.title === '(untitled)'));
+      check(!!untitled, 'a conversation with no title of its own is drawn as (untitled)', untitled ? untitled.filter((x) => x.title === '(untitled)') : await slRows().catch(() => null));
       const at = await slRowLoc(HELD, 'ungrouped').boundingBox().catch(() => null);
       await look('sessions-background-held', { expect: `A close view of a few rows of the session list in a dark theme, ${HELD} in the middle. Its row has the Claude Code logo faded to a dull orange, as on the other rows open somewhere else, a hollow stripe outlined in blue at its start and a dimmed title, like a row open in another program, and just before its time at the right a small terminal icon (a box with a prompt and a line). No row is hovered, and nothing covers the row.` },
         at ? { x: at.x, y: Math.max(0, at.y - 2 * at.height), width: at.width, height: at.height * 5 } : sidebarBox());
@@ -4350,15 +4405,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await showSessions('agentTower.sessions');
     /* Archived starts collapsed; in a whole run sessions-actions has opened it by now, and renamed the unread
        conversation. */
-    const archivedWasOpen = await slHead('Archived').evaluate((e) => e.parentElement.classList.contains('sl-open'));
-    await slOpen('Archived');
+    const archivedWasOpen = await slHead('Archived sessions').evaluate((e) => e.parentElement.classList.contains('sl-open'));
+    await slOpen('Archived sessions');
     await exec('agentTower.searchSessions');
     await until(() => sl.evaluate(() => document.activeElement && document.activeElement.tagName === 'INPUT'), 5000, 200);
     await page.keyboard.type('archive');
     const found = await slWait((r) => { const s = r.filter((x) => x.shown && x.section !== 'closed'); return s.length >= 2 && s.every((x) => /archive/i.test(x.title)); });
     check(!!found, 'Search keeps only the conversations whose title matches', found && found.filter((x) => x.shown).map((x) => x.title));
     const kept = (found || []).find((x) => x.shown && x.section === 'ungrouped');
-    await look('sessions-search', { expect: `A search box under the filter button holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED, which is open.` }, sidebarBox());
+    await look('sessions-search', { expect: `A search box under the filter button holding "archive", and the list narrowed to the two conversations with "archive" in their title, the word highlighted in each: ${kept ? kept.title : SLT.unread} in Ungrouped, and Archived long ago in ARCHIVED SESSIONS, which is open.` }, sidebarBox());
     await slChoose();
     const searching = await slChoices();
     await slClose();
@@ -4367,7 +4422,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       'while the search is on, the filter menu still counts every conversation, as Claude Code\'s view does', { searching, unsearched });
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
-    if (!archivedWasOpen) await slHead('Archived').click();
+    if (!archivedWasOpen) await slHead('Archived sessions').click();
     const closed = await until(() => sl.evaluate(() => { const b = document.querySelector('.sl-search'); return !!b && b.classList.contains('sl-hidden') && !b.offsetParent; }), 5000, 200);
     check(!!closed, 'the first Escape empties the search box, and the second closes it');
     const shownNow = (r) => r.filter((x) => x.shown && x.section !== 'closed').map((x) => x.title);
@@ -4486,9 +4541,40 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!folded, 'Account & usage starts collapsed');
     await slAway();
     const edges = await slLabelEdges();
-    check(inLine(edges) && edges.some((e) => e.icon && e.key === 'account') && edges.some((e) => !e.icon && e.key === 'ungrouped'),
-      'the label ACCOUNT & USAGE, after its icon, starts at the same place as UNGROUPED, which has no icon', edges);
-    await look('sessions-account-folded', { expect: 'An ACCOUNT & USAGE band at the top of the list, collapsed: its chevron points right, and the next section follows right under the band. ACCOUNT & USAGE, after its person icon, starts in line with the labels of the sections below it, including UNGROUPED, which has no icon.' }, sidebarBox());
+    check(inLine(edges) && edges.some((e) => e.icon && e.key === 'account') && edges.some((e) => e.icon && e.key === 'ungrouped'),
+      'the label ACCOUNT & USAGE, after its icon, starts at the same place as UNGROUPED after its own', edges);
+    await look('sessions-account-folded', { expect: 'An ACCOUNT & USAGE band at the top of the list, collapsed: its chevron points right, and the next section follows right under the band. ACCOUNT & USAGE, after its person icon, starts in line with the labels of the sections below it, including UNGROUPED after its list icon.' }, sidebarBox());
+    /* Each fixed section's header, Account & usage, Recently closed, Ungrouped and Archived sessions: an icon before its
+       name, of the size and line width of the others, centred on the name's line and as far from it, plainly visible in
+       each of the four themes; the archived section reads ARCHIVED SESSIONS. */
+    const fixedHeads = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')].filter((h) => h.offsetParent)
+      .filter((h) => ['account', 'closed', 'ungrouped', 'archived'].includes(h.parentElement.dataset.key)).map((h) => {
+        const ic = [...h.querySelectorAll('svg.sl-icon')].find((x) => !x.classList.contains('sl-chevron'));
+        const b = ic ? ic.getBoundingClientRect() : null, lb = h.querySelector('.sl-head-label').getBoundingClientRect();
+        const cs = ic ? getComputedStyle(ic) : null;
+        let bg = '';
+        for (let e = h; e && !bg; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) bg = c; }
+        return { key: h.parentElement.dataset.key, text: h.querySelector('.sl-head-label').innerText, icon: !!ic, paths: ic ? ic.querySelectorAll('path').length : 0,
+          w: b ? Math.round(b.width) : 0, h: b ? Math.round(b.height) : 0, stroke: cs ? cs.strokeWidth : '', colour: cs ? cs.color : '',
+          mid: b ? Math.round(Math.abs((b.top + b.bottom) / 2 - (lb.top + lb.bottom) / 2) * 10) / 10 : 99, gap: b ? Math.round(lb.left - b.right) : -1,
+          bg: bg || getComputedStyle(document.body).backgroundColor };
+      }));
+    /* The pictures of the four themes, each by its name (test/parts/77-ui-features.js reads look('<name>' calls). */
+    const headsLook = { dark: (o, box) => look('sessions-heads-dark', o, box), light: (o, box) => look('sessions-heads-light', o, box),
+      'high contrast': (o, box) => look('sessions-heads-high-contrast', o, box), 'high contrast light': (o, box) => look('sessions-heads-high-contrast-light', o, box) };
+    for (const [which, theme] of [['dark', THEMES.dark], ['light', THEMES.light], ['high contrast', THEMES.hcDark], ['high contrast light', THEMES.hcLight]]) {
+      if (theme !== THEMES.dark) await slTheme(theme);
+      const hs = await fixedHeads();
+      const same = (k) => new Set(hs.map((x) => x[k])).size === 1;
+      const seen = hs.map((x) => { const c = rgbaOf(x.colour), g = rgbaOf(x.bg); return c && g ? contrast(c, g) : 0; });
+      check(hs.length >= 3 && ['account', 'ungrouped', 'archived'].every((k) => hs.some((x) => x.key === k)) && hs.every((x) => x.icon && x.paths > 0 && x.w === 16 && x.h === 16 && x.mid <= 1.5)
+        && same('stroke') && same('gap') && seen.every((v) => v >= 3),
+      `${which}: each fixed section's header has an icon before its name, 16 by 16 in the same line width as the others, centred on the name's line and as far from it, at least 3:1 against its band`,
+      { hs, seen });
+      check(hs.some((x) => x.key === 'archived' && x.text === 'ARCHIVED SESSIONS'), `${which}: the archived section reads ARCHIVED SESSIONS`, hs.map((x) => [x.key, x.text]));
+      await headsLook[which]({ expect: `The Conversations side bar in the ${which} theme, its section bands in view: ACCOUNT & USAGE after a person icon, RECENTLY CLOSED after a clock if it is there, UNGROUPED after a small list icon (three short lines with a dot before each) and ARCHIVED SESSIONS after an archive box. Each icon is drawn in the same thin line and size as the others, sits at the same distance before its name and is plainly visible on its band; the names begin in one column. Not: a band with a blank where its icon should be, an icon much bigger, bolder or fainter than the rest, ARCHIVED alone.` }, sidebarBox());
+    }
+    await slTheme(THEMES.dark);
     await slOpen('Account & usage');
     const shown = await until(() => sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return a && !a.classList.contains('sl-hidden') && a.classList.contains('sl-open') && /Signed in with/.test(a.innerText) && a.innerText; }), 10000, 300);
     check(!!shown && /Signed in with\s+API key/.test(shown) && /5-hour limit\s+32%\s+resets 2h 1\dm/.test(shown) && /This conversation\s+Asked which branch to release/i.test(shown),
@@ -4504,12 +4590,12 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       return { names: b.map((x) => x.querySelector('.sl-acct-name').textContent), lines: b.map((x) => `${st(x).borderTopStyle} ${st(x).borderTopWidth}`),
         subs: [...document.querySelectorAll('.sl-section[data-key="account"] .sl-acct-sub')].map((x) => st(x).borderTopStyle) };
     }), 10000, 300);
-    check(!!blocks && sameList(blocks.names, ['Codex', 'Claude Code', 'OpenCode']) && blocks.lines[0].startsWith('none') && blocks.lines.slice(1).every((l) => l === 'solid 1px')
+    check(!!blocks && sameList(blocks.names, ['Claude Code', 'Codex', 'OpenCode']) && blocks.lines[0].startsWith('none') && blocks.lines.slice(1).every((l) => l === 'solid 1px')
       && blocks.subs.length === 2 && blocks.subs.every((x) => x === 'none'),
     'each agent has a block of its own, with a line between two blocks, none above the first, and none above a block\'s THIS CONVERSATION heading', blocks);
     /* Scrolls to the end of the section: the three blocks are taller than the view. */
     const toEnd = () => sl.evaluate(() => { const b = [...document.querySelectorAll('.sl-section[data-key="account"] .sl-acct')].pop(); if (b) b.scrollIntoView({ block: 'end' }); });
-    const LINES_LOOK = 'the end of the Codex block (THIS CONVERSATION, with no line above that heading, Asked which branch to release and Tokens 412k), then a thin line across, a Claude Code block with its logo, Plan Max and its own THIS CONVERSATION heading, also with no line above it, with A Claude Code conversation and Context 38%, then another thin line, and an OpenCode block with its logo and Provider Bedrock. The top of the section may be scrolled out of view.';
+    const LINES_LOOK = 'the end of the Claude Code block (Plan Max and its THIS CONVERSATION heading, with no line above that heading, with A Claude Code conversation and Context 38%), then a thin line across, a Codex block with its logo, its bars and its own THIS CONVERSATION heading, also with no line above it, with Asked which branch to release and Tokens 412k, then another thin line, and an OpenCode block with its logo and Provider Bedrock. The top of the section may be scrolled out of view.';
     await toEnd();
     await look('sessions-account-lines', { expect: `The ACCOUNT & USAGE section in a dark theme, scrolled to its end: ${LINES_LOOK}` }, sidebarBox());
     await slTheme(THEMES.light);
@@ -4603,10 +4689,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await page.mouse.move(5, 5);
     await sl.locator('.sl-new-agent').click();
     const m = await slMenu();
-    check(!!m && sameList(m, ['Codex', 'Claude Code', 'OpenCode']), 'the New bar\'s logo opens a list of the agents', m);
+    check(!!m && sameList(m, ['Claude Code', 'Codex', 'OpenCode']), 'the New bar\'s logo opens a list of the agents', m);
     const onTick = await sl.evaluate(() => { const f = document.activeElement; return f && f.classList.contains('sl-ctx-item') ? [f.textContent.trim(), !!f.querySelector('.sl-checked')] : null; });
     check(!!onTick && onTick[0] === 'Claude Code' && onTick[1], 'it opens with the ticked agent focused', onTick);
-    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Codex, Claude Code and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices. The highlighted item is Claude Code.' }, sidebarBox());
+    await look('sessions-new-menu', { pointer: true, expect: 'Under the New bar\'s logo, a small menu listing Claude Code, Codex and OpenCode, each with its logo, with a tick in a column before Claude Code\'s logo only, as the agents filter marks its choices. The highlighted item is Claude Code.' }, sidebarBox());
     await slItem('Claude Code').click();
     await until(() => sl.evaluate(() => /Claude Code/.test(document.querySelector('.sl-new-agent').getAttribute('aria-label'))), 5000, 200);
     await sl.locator('.sl-new-half[data-where="sidebar"]').click();
@@ -4820,15 +4906,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!countdown && countdown.month.first && countdown.old.first && countdown.month.n === '65d' && countdown.old.n === '5d' && !countdown.month.soon && countdown.old.soon
       && countdown.old.color !== countdown.month.color,
     'in Archived each row ends with how long is left before the list deletes it, the number first in its fixed-width column, and at 7d or less in the warning colour', countdown || await archivedTimes());
-    await slOpen('Archived');
+    await slOpen('Archived sessions');
     await sl.evaluate(() => { const r = [...document.querySelectorAll('.sl-section[data-key="archived"] .sl-row')]; if (r.length) r[r.length - 1].scrollIntoView({ block: 'nearest' }); });
     await sl.locator('.sl-section[data-key="archived"] .sl-list').hover({ position: { x: 1, y: 1 } });
     await sleep(300);
-    await look('sessions-archived-countdown', { expect: 'The ARCHIVED section, open, with Quiet for a month ending with "65d left" and Archived long ago with the dark OpenCode logo ending with "5d left" in the theme\'s warning colour (yellow or orange), brighter than the grey "65d left".' }, sidebarBox());
+    await look('sessions-archived-countdown', { expect: 'The ARCHIVED SESSIONS section, open, with Quiet for a month ending with "65d left" and Archived long ago with the dark OpenCode logo ending with "5d left" in the theme\'s warning colour (yellow or orange), brighter than the grey "65d left".' }, sidebarBox());
     await slRowLoc(SLT.ocOld, 'archived').hover();
     const deleting = await until(async () => { const t = await slHover(); return /Deleted on .+ \(in 5 days\): 65 days after it was archived or last active, whichever is later/.test(t) && t; }, 5000, 200);
     check(!!deleting, 'the hover box of Archived long ago gives the deletion date and the rule at 65 days', deleting || await slHover());
-    await look('sessions-archived-hover', { pointer: true, expect: 'A hover box next to the row Archived long ago in ARCHIVED, saying OpenCode · Archived, its session ID and times, and a line beginning Deleted on with a date five days from now, "(in 5 days)", and that it is deleted 65 days after it was archived or last active, whichever is later.' }, sidebarBox());
+    await look('sessions-archived-hover', { pointer: true, expect: 'A hover box next to the row Archived long ago in ARCHIVED SESSIONS, saying OpenCode · Archived sessions, its session ID and times, and a line beginning Deleted on with a date five days from now, "(in 5 days)", and that it is deleted 65 days after it was archived or last active, whichever is later.' }, sidebarBox());
     await page.mouse.move(5, 5);
     await setting('agentTower.sessions.deleteArchived', false);
     await setting('agentTower.sessions.deleteAfterDays', 30);
@@ -5541,14 +5627,14 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(Array.isArray(archived) && archived.length === 1 && archived[0].sessionId === 'act-old' && archived[0].outcome === 'archived',
       'archive() returns archived for the Codex conversation', archived);
     check(!!await slWait((r) => !!slFind(r, T.old, 'archived')), 'the session list shows it under Archived', await slRows().catch(() => null));
-    await slOpen('Archived');
+    await slOpen('Archived sessions');
     /* Recently closed starts collapsed, and an earlier step may have opened it: it is folded for the picture and opened
        again after. The pointer goes to the New bar, so that no row is drawn hovered here or in the next step. */
     const recent = slHead('Recently closed');
     const recentOpen = await recent.evaluate((e) => e.parentElement.classList.contains('sl-open'));
     if (recentOpen) await recent.click();
     await slAway();
-    await look('conversation-actions-archived', { expect: `The session list in the side bar, its ARCHIVED section open with "${T.old}" among its rows, `
+    await look('conversation-actions-archived', { expect: `The session list in the side bar, its ARCHIVED SESSIONS section open with "${T.old}" among its rows, `
       + 'along with any rows earlier steps archived. '
       + `"${T.stored}", "${T.busy}" and "${T.idle}" are in a section above it, "${T.stored}" with the solid stripe of a conversation shown in this window, `
       + `"${T.busy}" (with a green dot) and "${T.idle}" with the grey stripe of one closed in this window. The collapsed RECENTLY CLOSED section counts them.` }, sidebarBox());
@@ -6328,7 +6414,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
      sources registered. Before the window opens, lib/cc-earlier.js writes the conversations' transcripts into the
      window's Claude Code folder, Claude Code Plus's title colours and pins into its global storage folder, and Claude
      Code's archive, the project's groups (one folded) and its unread marks into its global state in VS Code's state
-     database. Claude Code Plus itself is not installed; only its files are there. */
+     database; and into the project folder's workspace state, the conversations Agent Plus's list and Claude Code
+     Plus's listed as recently closed there. Claude Code Plus itself is not installed; only its files are there. */
   if (!picked || picked.has('cc-earlier-lists')) {
     const ccEarlier = require('./lib/cc-earlier');
     const CCW = path.join(path.dirname(profile.folder), 'cc-earlier-project');
@@ -6338,7 +6425,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await step('cc-earlier-lists', async () => {
       await showSessions('agentTower.sessions');
       const { ids, titles } = seeded;
-      const rows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
+      /* A row of Recently closed repeats one of another section, so only those of the other sections are looked at here. */
+      const rows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
         color: r._row.color || '', pinned: !!r._row.pinned, archived: !!r._row.archived, unread: !!r._row.unread,
         group: r.closest('.sl-section').querySelector('.sl-head-label').textContent }))).catch(() => []);
       const sections = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section')].map((x) => ({ label: (x.querySelector('.sl-head-label') || {}).textContent || '',
@@ -6369,6 +6457,19 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
       await page.mouse.move(5, 5);
       await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; a group named ${seeded.folded} is folded, its conversation not shown; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark, ${titles.unread} has the orange dot of an unread reply and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
+      /* The closings the earlier lists kept in this workspace, newest first, in Recently closed. */
+      if (!seeded.closed.by) note('cc-earlier-lists: nothing here could write VS Code\'s workspace state database; the carry of Recently closed is not checked');
+      else {
+        const closedIds = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="closed"] .sl-row')].filter((r) => r._row).map((r) => r._row.id)).catch(() => []);
+        const carried = await until(async () => { const ids = await closedIds(); return ids.length === seeded.closed.ids.length ? ids : null; }, 20000, 500) || await closedIds();
+        const used = ccEarlier.storageOf(profile.user, CCW);
+        check(JSON.stringify(carried) === JSON.stringify(seeded.closed.ids),
+          'the conversations Agent Plus\'s list and Claude Code Plus\'s listed as recently closed in this workspace are in Recently closed, the latest first',
+          { carried, want: seeded.closed.ids, storage: used, seeded: seeded.closed.dirs, seededHere: seeded.closed.dirs.includes(used) });
+        await slOpen('Recently closed');
+        const times = await sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="closed"] .sl-row .sl-time')].map((t) => t.textContent)).catch(() => []);
+        check(times.length === 2 && times.every((t) => /^closed \d+m$/.test(t)), 'each says how long ago it was closed then', times);
+      }
     });
     await shut();
   }
@@ -6674,9 +6775,9 @@ exports.handle = (method, p, fake) => {
       check(!!await until(() => !fs.existsSync(wakeupFile(id)), 10000, 250), 'Archive and remove removes the wake-up');
       const archived = await cxRowWait(id, (r) => r.archived, 15000);
       check(!!archived, 'and the session list shows the conversation under Archived', archived || await cxRow(id));
-      await slOpen('Archived').catch(() => {});
+      await slOpen('Archived sessions').catch(() => {});
       await cxRest();
-      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED section open, holding Watch the nightly build with the blue Codex logo.' }, sidebarBox());
+      await look('cx-archive-wakeup-done', { expect: 'The Conversations side bar with its ARCHIVED SESSIONS section open, holding Watch the nightly build with the blue Codex logo.' }, sidebarBox());
     });
 
     await step('cx-quiet-reply', async () => {
