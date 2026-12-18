@@ -129,6 +129,10 @@ const PLUGIN_NOTE = /^\s*<system-update>/;
 const KIND_TOOL = Object.freeze({ execute: 'bash', edit: 'edit', delete: 'delete', move: 'move', read: 'read', search: 'search', fetch: 'webfetch', think: 'think' });
 
 /* 2.x names the tool; 1.x puts the name in the first title of a live call but a human title (`ls -la`) in replays. */
+/* Whether call `t` runs a shell command: OpenCode 1's bash, OpenCode 2's shell, or a call of the execute kind. */
+const SHELL_TOOLS = new Set(['bash', 'shell']);
+const isShell = (t) => SHELL_TOOLS.has(t.name) || t.kind === 'execute';
+
 function toolNameOf(tc) {
   if (tc && typeof tc.name === 'string' && tc.name) return tc.name;
   const title = tc && typeof tc.title === 'string' ? tc.title : '';
@@ -468,7 +472,11 @@ function createMapper({ now = Date.now } = {}) {
       const display = { title: typeof u.title === 'string' ? u.title : '', kind: t.kind || '' };
       if (meta && typeof meta.sessionID === 'string' && meta.sessionID) display.childId = meta.sessionID;
       const text = contentText(u.content) || (u.rawOutput && typeof u.rawOutput.output === 'string' ? u.rawOutput.output : '');
-      out.push({ type: 'toolResult', id, content: text, isError: false, display, at: now() });
+      /* OpenCode reports a shell command that exited with a non-zero code as completed, the code only in its result's
+         metadata: the call failed, and its row names the code. */
+      const exit = meta && Number.isInteger(meta.exit) && isShell(t) ? meta.exit : null;
+      if (exit !== null) display.exitCode = exit;
+      out.push({ type: 'toolResult', id, content: text, isError: exit !== null && exit !== 0, display, at: now() });
     } else if (status === 'failed') {
       t.done = true;
       const text = contentText(u.content) || (u.rawOutput && (u.rawOutput.error || u.rawOutput.output)) || 'The tool failed.';
