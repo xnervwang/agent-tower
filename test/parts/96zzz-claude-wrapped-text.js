@@ -98,7 +98,8 @@ module.exports = async ({ bad, eq, root, tmp }) => {
   vscode.languages = { setTextDocumentLanguage: async (doc, id) => { docs.push([doc.uri.path, id]); return { ...doc, languageId: id }; } };
   vscode.workspace.openTextDocument = async (uri) => ({ uri, languageId: /\.py$/.test(uri.path) ? 'python' : 'plaintext' });
   const shown = [];
-  vscode.window.showTextDocument = async (doc) => { shown.push([doc.uri.path.replace(/ \([a-z0-9]+\)$/, ''), doc.languageId]); };
+  /* The tab's label: the last part of the document's path, the letters that tell two apart in the folder before it. */
+  vscode.window.showTextDocument = async (doc) => { shown.push([doc.uri.path.split('/').pop().trimEnd(), doc.languageId]); };
   const panel = createFakePanel();
   const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'claude' });
   const chat = new ChatPanel({ vscode, panel, extensionUri: Uri.file(path.join(root, 'chat')), conversation, listModels: async () => [], respond() {} });
@@ -122,7 +123,7 @@ module.exports = async ({ bad, eq, root, tmp }) => {
     await until(() => shown.length >= 2);
     panel.fromPage({ type: 'openFetched', itemId: idOf('WebFetch') });
     await until(() => shown.length >= 3);
-    eq(shown, [['/Bash output', 'plaintext'], ['/Bash input', 'claude-wrapped-text'], ['/WebFetch output', 'claude-wrapped-text']],
+    eq(shown, [['Bash output', 'plaintext'], ['Bash input', 'claude-wrapped-text'], ['Web fetch output', 'claude-wrapped-text']],
       'a command\'s long output of many lines opens as plain text, as the Claude Code panel opens it; its input and a fetched page in Plain Text (wrapped)');
 
     const dir = tmp('changed-parts');

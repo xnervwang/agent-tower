@@ -392,7 +392,7 @@ const editSearch = require('../host/claude-edit-search');
 const { drawnAgain } = require('../host/claude-drawn-again');
 const { followUpModeOf } = require('../host/codex-settings');
 const codexTimeline = require('../host/codex-timeline');
-const { openContent, asChangedParts, partWraps } = require('../host/open-content');
+const { openContent, asChangedParts, partWraps, partTitle } = require('../host/open-content');
 const brand = require('../brand');
 /* Codex's Full access mode and the confirmation Codex's own panel shows before it is turned on. */
 const FULL_ACCESS = 'full-access';
@@ -776,6 +776,18 @@ function commandOfInput(input) {
   let v = null;
   try { v = typeof input === 'string' && input.trim().startsWith('{') ? JSON.parse(input) : null; } catch (_) { v = null; }
   return v && typeof v.command === 'string' ? v.command : '';
+}
+
+/* The prompt call `item` shows alone in its box on a page of `engine`, the whole of it from the call's input: a Claude
+   Code Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view
+   keeps of another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
+function promptOfCall(item, engine) {
+  const claude = engine === 'claude';
+  if (!item || (claude ? !/^(Agent|Task)$/.test(String(item.name || '')) : typeof item.prompt !== 'string')) return '';
+  let v = null;
+  try { v = typeof item.input === 'string' && item.input.trim().startsWith('{') ? JSON.parse(item.input) : null; } catch (_) { v = null; }
+  const prompt = v && typeof v.prompt === 'string' ? v.prompt : (claude ? '' : item.prompt);
+  return typeof prompt === 'string' && prompt.trim() ? prompt : '';
 }
 
 /* A text or reasoning delta with nothing beside its text and time. */
@@ -3115,30 +3127,36 @@ ${files.scripts}
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
       /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
-         titled as the Claude Code panel titles it, such as "Bash input" or "Bash output". */
+         titled as the Claude Code panel's new look titles it, "Bash input", "Bash output", "Web fetch output" (partTitle),
+         in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open (`named`). Every
+         page names it so. */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
-        /* `command`: a shell call's command alone, from its input, in a tab titled command, as the Claude Code panel opens
-           a folded command (media/claude-command-fold.js). */
+        const engine = this.state.engine;
+        /* `command`: a shell call's command alone, from its input, in a tab labelled Command, as the Claude Code panel's
+           new look opens a folded command (media/claude-command-fold.js). */
         if (msg.part === 'command') {
           const command = item ? commandOfInput(item.input) : '';
-          if (command) openContent(this.vscode, { title: 'command', text: command, wraps: true }).catch((err) => this.showError(err));
+          if (command) openContent(this.vscode, { title: 'command', text: command, wraps: true, named: true }).catch((err) => this.showError(err));
           break;
         }
         const part = msg.part === 'output' ? 'output' : 'input';
-        const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
-        /* `whole`: the words of a started Monitor's line ask for the call's input and what the program said, wrapped,
-           in a tab labelled with its title alone, as the Claude Code panel opens them (media/claude-monitor-started.js
-           wholeText). */
-        if (text && msg.whole === true && part === 'output') {
-          openContent(this.vscode, { title: `${item.name || 'Tool'} output`, text: monitorStarted.wholeText(item.input, item.result), wraps: true,
-            named: this.state.engine === 'claude' }).catch((err) => this.showError(err));
+        /* The input of a call whose box shows its prompt alone, a Claude Code Agent's (media/claude-agent-prompt.js) or
+           another page's subagent's: the prompt, titled "Agent prompt", as the panel opens an Agent's. */
+        const prompt = item && part === 'input' ? promptOfCall(item, engine) : '';
+        if (prompt) {
+          openContent(this.vscode, { title: partTitle(item.name, 'prompt', engine), text: prompt, wraps: true, named: true }).catch((err) => this.showError(err));
           break;
         }
-        /* A Claude Code Grep's or Glob's result, which its count at the row's right opens (media/claude-search-count.js),
-           is in a tab labelled with its title alone, "Grep output", as the panel labels it. */
-        const named = this.state.engine === 'claude' && part === 'output' && (item.name === 'Grep' || item.name === 'Glob');
-        if (text) openContent(this.vscode, { title: `${item.name || 'Tool'} ${part}`, text, wraps: partWraps({ tool: item.name, part, text }), ...(named ? { named } : {}) }).catch((err) => this.showError(err));
+        const text = item ? String((part === 'input' ? item.input : item.result) || '') : '';
+        /* `whole`: the words of a started Monitor's line ask for the call's input and what the program said, wrapped,
+           as the Claude Code panel opens them (media/claude-monitor-started.js wholeText). */
+        if (text && msg.whole === true && part === 'output') {
+          openContent(this.vscode, { title: partTitle(item.name, 'output', engine), text: monitorStarted.wholeText(item.input, item.result), wraps: true,
+            named: true }).catch((err) => this.showError(err));
+          break;
+        }
+        if (text) openContent(this.vscode, { title: partTitle(item.name, part, engine), text, wraps: partWraps({ tool: item.name, part, text }), named: true }).catch((err) => this.showError(err));
         break;
       }
       /* A text an editor command attached, clicked on its card above the message box: the text in an editor of its own,
@@ -3162,10 +3180,11 @@ ${files.scripts}
         break;
       }
       /* A web fetch's Fetched: the page it got, as its address, a blank line and the text, wrapped in a read-only
-         editor of its own, as the Claude Code panel opens a fetch's output. */
+         editor of its own, as the Claude Code panel opens a fetch's output: "Web fetch output" on a Claude Code page. */
       case 'openFetched': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool' && it.fetched === true);
-        if (item) openContent(this.vscode, { title: `${item.name || 'WebFetch'} output`, text: fetchedText(item), wraps: true }).catch((err) => this.showError(err));
+        if (item) openContent(this.vscode, { title: partTitle(item.name || 'WebFetch', 'output', this.state.engine), text: fetchedText(item), wraps: true,
+          named: true }).catch((err) => this.showError(err));
         break;
       }
       /* Editor problems' Found N new problems: the list, in an editor titled as the Claude Code panel titles it. */
@@ -4249,4 +4268,4 @@ function readOnlyOf(info) {
     ...(info.live === true ? { live: true } : {}) };
 }
 
-module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText, commandOfInput };
+module.exports = { ChatPanel, DIFF_SCHEME, OPEN_DIFFS_KEY, PROPOSED_DIFFS_KEY, REVIEW_DIFFS_KEY, MAX_IMAGE_BYTES, MAX_IMAGES, CONTEXT_FRESH_MS, answerFromDiff, decideChange, ownColor, reviewBranches, branchesIn, contextEventOf, fetchedText, commandOfInput, promptOfCall };
