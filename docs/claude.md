@@ -531,10 +531,10 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | --- | --- |
 | Terminal mode (`claudeCode.useTerminal`) | Run `claude` in a terminal yourself; those conversations appear in the Conversations sidebar |
 | The Local and Cloud tabs of the Sessions view, and sessions brought over from the cloud | claude.ai/code, or `claude --teleport` in a terminal |
-| Remote Control | `claude remote-control` in a terminal |
+| Remote Control, with `/remote-control` and **Enable Remote Control for all sessions** in the `/` menu | `claude remote-control` in a terminal |
 | Design-system sign-in for Claude Design (`/design-login`) | `claude design-login` in a terminal |
 | Voice calls | Not available |
-| The switch between the panel's old and new look | One look, the new one |
+| The switch between the panel's old and new look, **Turn off new look** in the `/` menu | One look, the new one |
 | **Sign in to your organization** and Cloud gateway sign-in | **Sign In to Claude Code or Codex** |
 | `claudeCode.continueAfterReload` | With `agentTower.chat.runInBackground` on (the default), conversations run in Agent Tower's background process and go on across a reload: [Background work](#background-work) |
 | Suggested tasks on a new session's page | Not available |
@@ -556,6 +556,7 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | `.claude/settings.json` is checked against the Claude Code extension's own schema | It is checked against SchemaStore's schema, which can lag behind a new Claude Code |
 | The Context usage dialog has Claude Code count each category | The categories are Claude Code's estimate from the last reply |
 | Export session's text comes from the program | Agent Tower writes the same terminal-style text from the page |
+| The `/` menu lists `/status` and `/export` under Slash commands, besides **Status** and **Export session** | Only **Status** and **Export session** are listed; typing `/status` or `/export` still opens them |
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |
 | Whether Claude is told a long paste was pasted depends on a switch on Anthropic's side | Agent Tower always tells Claude Code it was pasted |

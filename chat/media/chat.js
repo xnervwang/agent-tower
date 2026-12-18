@@ -14602,7 +14602,9 @@
   }
   /* A Codex page has Codex's speed control there in a row of its own (codex-chrome.js speedRow). */
   function renderSwitches() {
-    const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
+    /* Thinking where the conversation lists it for the model menu too (`modelMenu`); the command menu has it for
+       every model whose thinking can be turned off. */
+    const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id) && (o.id !== 'thinking' || o.modelMenu === true));
     const speed = CH ? CH.speedRow() : null;
     switchBox.hidden = !list.length && !speed;
     switchBox.replaceChildren(...(speed ? [speed] : []), ...list.map((o) => {
@@ -15989,7 +15991,7 @@
   }
   function pageCommands() {
     /* One the host gives `unlisted` stays out of the menu and runs typed in full (composer.js slashItems, bareOver). */
-    const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon,
+    const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon, ...(c.filterOnly === true ? { filterOnly: true } : {}),
       ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}), ...(c.unlisted === true ? { unlisted: true } : {}),
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
     const own = (c) => { const i = list.findIndex((x) => x.name === c.name); if (i >= 0) list.splice(i, 1); list.push(c); };

@@ -236,9 +236,10 @@
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
     /* The host's /feedback, which it offers but where a turn said the organization refuses feedback; the panel leaves
-       it out of a menu filtered by words typed in the box (`unfiltered`). */
+       it out of a menu filtered by words typed in the box (`unfiltered`), and lists /feedback under Slash Commands
+       too (`slash`). */
     feedback: { id: 'report-problem', label: 'Report a problem', description: 'Send feedback to Anthropic or report a bug', section: 'Support', place: 3, only: CLAUDE,
-      sortPriority: 0, unfiltered: true },
+      sortPriority: 0, unfiltered: true, slash: true },
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
@@ -338,6 +339,8 @@
     for (const c of own) {
       const a = panelAction(c.name, agentName);
       if (a && a.filterOnly && !words) continue;
+      /* An action the panel lists as a slash command too has that row under Slash Commands as well. */
+      if (a && a.slash) bySection.get(SLASH_SECTION).push({ c, page: true, a: null });
       if (a && a.unfiltered && unfiltered) continue;
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
