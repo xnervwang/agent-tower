@@ -73,7 +73,7 @@ async function run(t) {
     const seen = ended || await f.evaluate(readPage);
     check(!!ended && seen.log.includes(LONG.output) && !STOPPED.test(seen.log),
       'the command runs to its end, its output shows, the turn ends with its last reply, and the page does not say Claude Code stopped unexpectedly', { log: seen.log.slice(-1500) });
-    await shot('stop-claude-relaunch-01-long', { features: ['claude relaunch after turn'], part: EDITOR,
+    await shot('stop-claude-relaunch-01-long', { features: ['stop-claude-relaunch'], part: EDITOR,
       expect: `A Claude Code chat tab: the message "${longWords}", the reply "${LONG.said}", a Bash row "${LONG.description}" done, with "${LONG.output}" under its command, and the last reply "${LONG.done}". No red card saying "Claude Code stopped unexpectedly" anywhere.` });
     await until(() => !alive(longPid), 20000);
     const next1 = ask('AFTERLONG');

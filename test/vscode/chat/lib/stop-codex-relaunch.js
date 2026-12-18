@@ -27,6 +27,7 @@ const EXTRAS = ['channel-move.js', 'background.js'].map((f) => path.join(ROOT, '
 const LEAVE = 'leave for 9000';
 const NEXT = 'And once it is done';
 const STOPPED = /Codex stopped|stopped unexpectedly/i;
+const EDITOR = '#workbench\\.parts\\.editor';
 
 function readPage() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -36,7 +37,7 @@ function readPage() {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, out } */
 async function run(t) {
-  const { page, call, check, until, sleep, frameWith, out } = t;
+  const { page, call, check, shot, until, sleep, frameWith, out } = t;
   const { setting } = require('./window').helpers(call);
   const work = path.join(out, 'stop-codex-relaunch');
   const home = path.join(work, 'codex-home');
@@ -78,6 +79,9 @@ async function run(t) {
     check(!!moved && Date.now() - changedAt > 5000 && !sent(1, 'thread/backgroundTerminals/terminate').length && !STOPPED.test(page2.log),
       'once the command has ended by itself the conversation goes on in an app-server started as the settings now say, the command never asked to stop and the page saying nothing stopped',
       { moved: !!moved, after: Date.now() - changedAt, log: page2.log.slice(-1200) });
+    await page.mouse.move(2, 450);
+    await shot('stop-codex-relaunch-01-after', { features: ['stop-codex-relaunch'], part: EDITOR,
+      expect: `A Codex chat tab with the message "${LEAVE}" in its bubble and Codex's answer "started" under it, with the command the turn left running shown in the conversation. No red error card and no "Codex stopped" anywhere on the page.` });
 
     // SX2. Nothing running: a change moves the conversation at once, and the next message runs there.
     await setting('agentTower.chat.codex.channels', [channel(3)]);
