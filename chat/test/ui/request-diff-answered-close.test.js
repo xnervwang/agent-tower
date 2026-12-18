@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * A Claude Code request's diff that opened by itself in another group than the conversation's, its group made the
- * active one (src/ui/chat-panel.js keepDiffAhead()), and answered in its title bar at once: its tab closes, which gives
- * the conversation the active place, and VS Code may say so before its tab list drops the closed tab. The diff is not
- * opened again then, as it would come back with no answers in its title bar; it is made the active one again only
- * while its request still waits there.
+ * A Claude Code request's diff opened by itself in a group other than the conversation's, with its group made the
+ * active one (src/ui/chat-panel.js keepDiffAhead()), and is answered at once from its title bar: its tab closes, the
+ * conversation becomes active again, and VS Code may report that before its tab list drops the closed tab. The diff is
+ * not opened again then, because it would come back without the answers in its title bar; it is made active again
+ * only while its request is still waiting there.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,8 @@ class TabInputTextDiff { constructor(original, modified) { this.original = origi
 class TabInputCustom { constructor(uri, viewType) { this.uri = uri; this.viewType = viewType; } }
 
 /* Two groups: the conversation's tab in the first, a file in the second. _workbench.diff and vscode.diff open a diff's
-   tab in the group of their column, in front; _workbench.diff with activation 1 makes that group the active one. */
+   tab at the front of the group in the column they are given; _workbench.diff with activation 1 also makes that group
+   active. */
 function area(vscode, panel) {
   const groups = [];
   let current = null;
@@ -52,8 +53,8 @@ function area(vscode, panel) {
     g.activeTab = tab;
     return g;
   };
-  /* Closing a diff's tab: the conversation's group becomes the active one and its page says so first, then the tab
-     goes from the group. */
+  /* Closing a diff's tab: the conversation's group becomes active and its page reports that first; only then is the
+     tab removed from its group. */
   const close = async (tabs) => {
     current = chat;
     panel.show();
@@ -90,7 +91,7 @@ function area(vscode, panel) {
   return { calls, diffTabs, close, inFront: () => current !== chat };
 }
 
-test('a request answered in its diff\'s title bar at once: the diff\'s tab closes and is not opened again', async () => {
+test('a request answered right away from its diff\'s title bar: the diff\'s tab closes and is not opened again', async () => {
   const vscode = createFakeVscode();
   const panel = createFakePanel();
   const ui = area(vscode, panel);
@@ -103,10 +104,11 @@ test('a request answered in its diff\'s title bar at once: the diff\'s tab close
     conversation.emit({ type: 'turnStart', turnId: 'turn-1', at: 1 });
     conversation.emit({ type: 'permission', requestId: 'r9q2', request: { kind: 'edit', tool: 'Edit', title: 'Allow Edit?', path: '/w/beta.txt',
       diff: { path: '/w/beta.txt', before: 'version = 1\n', after: 'version = 2\n' } } });
-    assert.ok(await until(() => ui.diffTabs().length === 1 && ui.inFront()), 'the diff opens by itself, its group the active one');
+    assert.ok(await until(() => ui.diffTabs().length === 1 && ui.inFront()), 'the diff opens by itself and its group becomes the active one');
     assert.deepEqual(ui.calls, ['_workbench.diff']);
     const right = ui.diffTabs()[0].input.modified;
-    /* Accept Proposed Changes in its title bar, as chat/index.js answerDiff() does it: the answer, then its tab closed. */
+    /* Accept Proposed Changes in the diff's title bar the way chat/index.js answerDiff() does: send the answer, then
+       close the tab. */
     assert.equal(answerFromDiff(right, 'allowOnce'), true);
     await ui.close(ui.diffTabs());
     for (let i = 0; i < 10; i++) await turnOver();

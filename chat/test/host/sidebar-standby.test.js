@@ -167,7 +167,7 @@ test('New Conversation starting another agent, model or folder draws the empty v
   delete control.state.config['agentTower.chat.engine'];
 });
 
-test('the setting for the mode new Claude Code conversations start in changed: the empty view is drawn again for it', async () => {
+test('changing the permission mode new Claude Code conversations start in draws the empty view again', async () => {
   const { opened, starts, build, choice } = make();
   build();
   await until(() => opened.length);
@@ -175,7 +175,7 @@ test('the setting for the mode new Claude Code conversations start in changed: t
   control.setConfig('agentTower.chat.claude.initialPermissionMode', 'plan');
   await until(() => opened.length === 2);
   assert.deepStrictEqual([opened[0].panel.disposed, opened[1] && opened[1].uri.path, starts.length], [true, '/ses_n2', 2],
-    'the one made for the earlier setting gives way to one made for this one');
+    'the conversation made for the earlier mode closes and another is started for the new one');
   delete control.state.config['agentTower.chat.claude.initialPermissionMode'];
 });
 
@@ -225,10 +225,11 @@ test('through extension.js: New Conversation set to start Claude Code fills the 
     assert.strictEqual(await control.state.handlers['agentTower.chat.closeSidebarConversation'](), false, 'nothing for Close to take out');
     assert.ok(await until(() => api.test.snapshot(id)), 'the conversation is open in the view');
 
-    /* Another mode for new Claude Code conversations to start in: the one made before it is not shown again. */
+    /* After a change to the permission mode new Claude Code conversations start in, the sidebar shows a newly made
+       conversation in place of the earlier one. */
     control.setConfig('agentTower.chat.claude.initialPermissionMode', 'plan');
     const again = await until(() => { const now = api.test.sidebar().standby; return now && now !== id ? now : null; });
-    assert.ok(again, 'with the setting for the mode new conversations start in changed, another new conversation in the empty sidebar');
+    assert.ok(again, 'after the permission mode changes, the empty sidebar shows another new conversation');
     assert.strictEqual(api.test.sidebar().current, again);
 
     /* Another agent for new conversations: the home page. */

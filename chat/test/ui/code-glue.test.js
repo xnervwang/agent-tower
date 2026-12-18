@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Tests for where a long line of a reply's code block may break, as the Claude Code panel's new look lets one break
- * (media/chat.js codeLines and codeGlue, the styles in media/chat.css): which spaces a line holds, which words keep
- * whole, and where a long word gets a <wbr>.
+ * Tests for where a long line in a reply's code block may break, following the Claude Code panel's new look
+ * (media/chat.js codeLines and codeGlue, and the styles in media/chat.css): which spaces are held so that they do not
+ * break, which words stay whole, and where a long word gets a <wbr>.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,7 +17,7 @@ const P = require('../../media/chat.js');
 const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
 const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&#x27;': "'" };
 const decode = (s) => s.replace(/&(?:amp|lt|gt|quot|#39|#x27);/g, (e) => ENTITIES[e]);
-/* A piece of code of kind `kind`, as a Claude Code or OpenCode page colours it. */
+/* Code text `t` in the span a Claude Code or OpenCode page colours as kind `kind`. */
 const K = (kind, t) => `<span class="cc-code-${kind}">${t}</span>`;
 const H = (scope, t) => `<span class="hljs-${scope}">${t}</span>`;
 const HELD = '\u00a0';
@@ -40,7 +40,7 @@ function marked(html) {
   }
   return out;
 }
-/* Line `i` of block `html` in language `lang` with its marks (marked). */
+/* Line `i` of block `html` in language `lang`, written out by marked(). */
 const line = (html, lang = 'language-python', i = 0) => marked(P.codeLines(html, { lang })).split('\n')[i];
 /* The parts of that line that do not break inside: its words, cut at the spaces it may break at. */
 const held = (html, lang, i) => line(html, lang, i).replace(/[|¦^]/g, '').trim().split(/ +/).map((s) => s.replace(new RegExp(HELD, 'g'), ' '));
@@ -53,11 +53,11 @@ test('a long Python line breaks where the Claude Code panel breaks it: return su
   assert.deepEqual(held(EXAMPLE, 'language-python', 1), ['return sum(item.amount', 'for item in items)']);
   const out = P.codeLines(EXAMPLE, { lang: 'language-python' });
   assert.match(out, /^<span class="code-line" style="--hang: 3ch">/, 'the short first line is no container');
-  assert.match(out, /<span class="code-line code-long" style="--hang: 7ch"><span class="code-indent">    <\/span>/, 'the long one is, and keeps its hang and its indent whole');
+  assert.match(out, /<span class="code-line code-long" style="--hang: 7ch"><span class="code-indent">    <\/span>/, 'the long line is a container and keeps its hang and indent whole');
   assert.equal(decode(out.replace(/<[^>]*>/g, '')), decode(EXAMPLE.replace(/<[^>]*>/g, '')), 'the text is unchanged');
 });
 
-test('a line of at most 24 characters without a "-" is left as it is, and so is one in a block of no language the panel lays out by lines', () => {
+test('a line of at most 24 characters without a "-" is left as it is, and so is any line in a block with no language or a language the panel does not lay out', () => {
   const short = `x = ${K('function', 'foo')}(a, b) + bar(c)`;
   assert.equal(P.codeLines(short, { lang: 'language-python' }), P.codeLines(short));
   for (const lang of ['', 'language-text', 'language-markdown', 'language-md', 'language-nosuch']) {
@@ -79,7 +79,7 @@ test('a keyword holds the space after it, and the space before it after a word',
   assert.deepEqual(held(`alpha beta ${K('control', 'if')} gamma delta epsilon`), ['alpha', 'beta if gamma', 'delta', 'epsilon']);
   assert.deepEqual(held(`alpha beta ${K('modifier', 'static')} gamma delta`), ['alpha', 'beta static gamma', 'delta']);
   assert.deepEqual(held(`alpha beta) ${K('wordOperator', 'in')} gamma delta`), ['alpha', 'beta)', 'in gamma', 'delta'], 'not after a bracket');
-  assert.deepEqual(held(`alpha beta ${K('constant', 'None')} gamma delta epsilon`), ['alpha', 'beta', 'None', 'gamma', 'delta', 'epsilon'], 'a constant is no keyword');
+  assert.deepEqual(held(`alpha beta ${K('constant', 'None')} gamma delta epsilon`), ['alpha', 'beta', 'None', 'gamma', 'delta', 'epsilon'], 'a constant is not a keyword');
 });
 
 test('"=" holds a value of at most eight characters', () => {
@@ -163,7 +163,7 @@ test('on a Codex page the kinds are read from highlight.js\'s classes', () => {
   assert.equal(P.codeKind(['<span class="hljs-built_in">'], 'str'), 'primitive');
   assert.equal(P.codeKind(['<span class="hljs-type">'], 'int'), 'primitive');
   assert.equal(P.codeKind(['<span class="hljs-comment">', '<span class="hljs-doctag">'], 'TODO:'), 'comment', 'a part of a comment is the comment');
-  assert.equal(P.codeKind(['<span class="hljs-string">', '<span class="hljs-subst">'], 'x'), '', 'the code inside ${} is none');
+  assert.equal(P.codeKind(['<span class="hljs-string">', '<span class="hljs-subst">'], 'x'), '', 'the code inside ${} has no kind');
   assert.equal(P.codeKind(['<span class="cc-code-wordOperator">'], 'in'), 'wordOperator');
 });
 
@@ -191,5 +191,5 @@ test('the page\'s styles: a held space or word does not break, a last-resort bre
   assert.match(CSS, /\n\.md pre code \.code-last-resort,\n\.md pre code \.code-glue \.code-before-arrow \{\n\s*display: none;\n\}/);
   assert.match(CSS, /\n\.md pre code \.code-long \{\n\s*container-type: inline-size;\n\}/);
   assert.match(CSS, /\n@container \(width <= 26ch\) \{\n\s*\.md pre code \.code-long \.code-glue \{\n\s*white-space: inherit;\n\s*\}\n\s*\.md pre code \.code-long \.code-last-resort,\n\s*\.md pre code \.code-long \.code-before-arrow \{\n\s*display: inline;\n\s*\}\n\}/);
-  assert.match(CSS, /\nbody:not\(\.cx-prose\) \.md \.code:has\(> \.wrap-code\):not\(\.wrapped\) pre code \.code-long \{\n\s*container-type: normal;\n\}/, 'a Codex block let go scrolls');
+  assert.match(CSS, /\nbody:not\(\.cx-prose\) \.md \.code:has\(> \.wrap-code\):not\(\.wrapped\) pre code \.code-long \{\n\s*container-type: normal;\n\}/, 'a Codex block that is not wrapped scrolls');
 });

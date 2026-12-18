@@ -4,14 +4,15 @@
 
 'use strict';
 /*
- * The room a Claude Code or OpenCode page keeps under the row its log ends with and under a boxed row before a reply
+ * The room a Claude Code or OpenCode page leaves under the last row of its log, and under a boxed row before a reply
  * (media/chat.js markLines and renderStatus, media/chat.css):
- *   - markLines marks the row the log ends with at rest, while nothing shows after it (data-log-end): a reply, a note
- *     or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or its figures; not a call's row,
- *     a request waiting for its answer or your message, and nothing on a Codex page;
- *   - each of them has the same room under it, so that the conversation's end does not sit on the bar's fading strip;
- *   - under a call whose subagent's steps are not shown and an answered question's form, a reply's words are as far
- *     under the box as under an open call's box (claude-box-foot.css).
+ *   - at rest, with nothing shown after it, markLines marks the last row with data-log-end. That row can be a reply, a
+ *     note or a grey line, a compaction's line, a failed reply, a turn's Interrupted row or its figures, but never a
+ *     call's row, a request waiting for its answer or your message; a Codex page marks nothing;
+ *   - every row it marks gets the same room under it, so the end of the conversation does not sit on the bar's
+ *     fading strip;
+ *   - after a call whose subagent's steps are hidden, and after an answered question's form, a reply's words start as
+ *     far below the box as after an open call's box (claude-box-foot.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,8 +32,8 @@ const GAPS = rulesOf(read('claude-log-gaps.css'));
 const PAGES = 'body:not([data-agent="Codex"])';
 const px = (v) => { const m = /^(-?[\d.]+)px$/.exec(String(v || '').trim()); return m ? Number(m[1]) : NaN; };
 
-/* markLines on its own, on a page of agent `agent`: the log's rows `rows`, then the working line and the queue, as
-   keepQueuedLast keeps them; `off` the page's parts turned off (body data-off). */
+/* markLines run on its own on a page of agent `agent`, over a log of `rows` followed by the working line and the
+   queue (the order keepQueuedLast keeps them in); `off` lists the page's parts turned off (body data-off). */
 function marker(agent, rows, { status, queued, off = '' } = {}) {
   const from = PAGE.indexOf('  function markLines() {');
   const body = PAGE.slice(from, PAGE.indexOf('\n  }\n', from) + 4);
@@ -87,7 +88,7 @@ test('nothing is marked while the working line or a queued message shows after t
   assert.deepEqual(marks(c), ['r1'], 'the hidden working line and the empty queue are passed over');
 });
 
-test('the rows that show nothing after it are passed over', () => {
+test('rows that show nothing are skipped when finding the end', () => {
   const quiet = row('figures-row quiet', 'f1');
   const a = [user('u1'), row('compaction status-completed', 'c1'), quiet];
   marker('Claude Code', a).mark();
@@ -99,7 +100,7 @@ test('the rows that show nothing after it are passed over', () => {
   assert.deepEqual(marks(b), ['r1'], 'a hidden row');
   const d = [user('u1'), reply('r1'), row('figures-row', 'f3')];
   marker('Claude Code', d, { off: 'cost turnFigures' }).mark();
-  assert.deepEqual(marks(d), ['r1'], 'figures with the turn figures turned off');
+  assert.deepEqual(marks(d), ['r1'], 'a figures row while turn figures are turned off');
 });
 
 test('the mark moves to the new end and a Codex page marks nothing', () => {
@@ -134,16 +135,17 @@ test('the room under the end is the same under each, clear of the bar\'s fading 
   const sel = `${PAGES} #log > [data-log-end]:not(#status)`;
   const room = px(of(CHAT, sel)['margin-bottom']);
   assert.ok(room > 0, `${room}px over the strip`);
-  /* Over every rule that gives a row that can end the log its own room under it, such as the note's (claude-log-gaps.css). */
+  /* The rule must outrank every rule that sets its own room under a row that can end the log, such as the note's
+     (claude-log-gaps.css). */
   for (const own of [`${PAGES} #log > .notice.level-local.panel-note`]) {
     assert.ok(compare(specificity(sel), specificity(own)) > 0, own);
   }
   const lines = CSS.split('\n').filter((l) => /data-log-end/.test(l) && /\{\s*$/.test(l));
   assert.equal(lines.length, 1, 'one rule, the same room for every row it marks');
-  assert.ok(lines.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule asks a row about the rows after it');
+  assert.ok(lines.every((l) => !/:last-child|:has\(~|:has\(\+/.test(l)), 'no rule looks at the rows after a row');
 });
 
-test('under a subagent\'s call or an answered question\'s form a reply\'s words are as far down as under an open call\'s box', () => {
+test('a reply after a subagent\'s call or an answered question\'s form starts as far below it as after an open call\'s box', () => {
   const KINDS = ':is(.tool.has-prompt:not(:has(> .child:not([hidden]))), body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)';
   const sel = `${PAGES} ${KINDS}[data-next="reply"]:not(:has(+ .msg.reply.remark))`;
   const open = of(FOOT, `${PAGES} .tool.open:not(.has-prompt)[data-next="reply"]:not(:has(+ .msg.reply.remark))`)['padding-bottom'];

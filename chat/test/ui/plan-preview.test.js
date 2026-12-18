@@ -330,7 +330,7 @@ test("a link in the plan's tab opens on a plain click and with Ctrl (Cmd on a Ma
 
 const FB_PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const FB_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
-/* media/chat.js's planFeedbackList(), taken out of the page and run with a stand-in for its el(). */
+/* Runs media/chat.js's planFeedbackList() on its own, with a stand-in el(). */
 function feedbackOf(comments) {
   const start = FB_PAGE.indexOf('  const FEEDBACK_SHOWN = ');
   const end = FB_PAGE.indexOf('  function showPlanFeedback(entry, parts) {');
@@ -345,7 +345,7 @@ function feedbackOf(comments) {
   return make((tag, cls, text) => node(tag, cls, text))({ item: { id: 'x' } }, comments);
 }
 
-test('kept-planning comments read back as the Claude Code panel\'s new look reads them: "Comments (N)", a numbered pill each, Show more past four', () => {
+test('comments sent with keep planning read back as in the Claude Code panel\'s new look: "Comments (N)", a numbered pill for each, Show more past four', () => {
   assert.match(FB_PAGE, /if \(NEW_LOOK\) \{\n\s*entry\.outPre\.replaceChildren\(\.\.\.\(parts\.said \? \[el\('div', 'plan-reason', parts\.said\)\] : \[\]\), \.\.\.planFeedbackList\(entry, parts\.comments\)\);/,
     'a Claude Code or OpenCode page; a Codex page keeps its own list');
   const two = feedbackOf([{ quote: 'Step one', comment: 'Smaller' }, { quote: 'x'.repeat(90), comment: 'Why?' }]);
@@ -367,11 +367,11 @@ test('kept-planning comments read back as the Claude Code panel\'s new look read
   five[1].on({ stopPropagation() {} });
   assert.deepEqual(five[0].children.slice(1).map((r) => r.hidden), [false, false, false, false, false], 'Show more shows them all');
   const long = feedbackOf([{ quote: 'a', comment: 'w'.repeat(300) }, { quote: 'b', comment: 'w'.repeat(200) }]);
-  assert.deepEqual(long[0].children.slice(1).map((r) => r.hidden), [false, true], 'two running past 400 characters show the first');
+  assert.deepEqual(long[0].children.slice(1).map((r) => r.hidden), [false, true], 'when two comments run past 400 characters together, only the first shows');
   const plain = feedbackOf([{ quote: '', comment: 'No quote' }])[0];
   assert.equal(plain.children[0].textContent, 'Comments', 'comments that do not each quote the plan are not counted');
   assert.equal(plain.children[1].children[0].children.length, 1, 'nor numbered');
   assert.match(FB_CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.plan-feedback\.numbered \.plan-note-n \{\n\s*background: var\(--at-fill-control\);\n\s*color: var\(--vscode-foreground\);/,
-    'its pills in the controls\' fill, as the panel\'s read-back');
+    'its pills use the controls\' fill, as the panel\'s do');
   assert.match(FB_CSS, /\.plan-feedback\.numbered > \.plan-note\[hidden\] \{\n\s*display: none;/);
 });

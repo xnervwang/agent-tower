@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * Tests for the files of a reply drawn already (media/chat.js relinkFiles): a file the panel confirms only after the
- * reply's last drawing is linked in the reply where it stands, and the word breaks the page gives long words after it
- * links them (media/claude-word-breaks.js), which cut a path before its dot, are taken out for that and put back.
+ * Tests for linking files in a reply that is already drawn (media/chat.js relinkFiles): a file the panel confirms only
+ * after the reply was last drawn is linked in place. The word breaks the page adds to long words after linking
+ * (media/claude-word-breaks.js) cut a path before its dot, so they are taken out while the files are linked and put
+ * back after.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,7 +19,7 @@ const WB = require('../../media/claude-word-breaks.js');
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 const fn = (name) => new RegExp(`\\n  function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}\\n`).exec(PAGE)[0];
 
-/* ---- a DOM of its own: elements, text nodes, a tree walker over the text, normalize ---- */
+/* ---- a DOM of its own: elements, text nodes, a tree walker over the text, and normalize() ---- */
 
 class FakeNode {
   remove() { if (this.parentNode) this.parentNode.childNodes.splice(this.parentNode.childNodes.indexOf(this), 1); this.parentNode = null; }
@@ -79,7 +80,8 @@ function fakeDocument() {
   };
   return doc;
 }
-/* A reply as markdown-it draws the one the window step sends for: a path in inline code and two in its words. */
+/* The reply the window test step asks for, as markdown-it draws it: one path in inline code and three in its words,
+   one of them a file that does not exist. */
 function reply() {
   const doc = fakeDocument();
   const body = doc.createElement('div');
@@ -90,12 +92,12 @@ function reply() {
   p.appendChild(doc.createTextNode(', and README.md describes the project. notes.txt holds notes; src/missing.js does not exist.'));
   return body;
 }
-/* The paths each text node of `body` names on its own, as linkFiles looks for them (P.pathRefs). */
+/* The paths found in each text node of `body` separately, the way linkFiles finds them (P.pathRefs). */
 const pathsInTexts = (body) => body.descendants().filter((n) => n.nodeType === 3).flatMap((n) => P.pathRefs(n.nodeValue).map((r) => r.path));
 const breaks = (body) => body.querySelectorAll('wbr[aria-hidden="true"]').length;
 
-/* The page's relinkFiles and joinBreaks, with a linkFiles that records the paths it finds and the paths filesSeen
-   collects them into. */
+/* The page's relinkFiles and joinBreaks, with a stand-in linkFiles that records the paths it would find and the set
+   they would go into (filesSeen). */
 function page(agent, wb) {
   const make = new Function('window', 'AGENT', 'record',
     `let filesSeen = null; const linkFiles = (target) => record(target, filesSeen);${fn('joinBreaks')}${fn('relinkFiles')}return relinkFiles;`);
@@ -104,7 +106,7 @@ function page(agent, wb) {
   return { relink, seen };
 }
 
-test('a reply whose long words are broken has its paths cut before their dots, so that its text no longer names them whole', () => {
+test('once a reply\'s long words get breaks, the paths in its words are cut before their dots and no text node holds them whole', () => {
   const body = reply();
   assert.ok(WB.apply(body) > 0, 'the reply gets breaks');
   const found = pathsInTexts(body);
@@ -112,7 +114,7 @@ test('a reply whose long words are broken has its paths cut before their dots, s
   assert.ok(!found.includes('README.md') && !found.includes('notes.txt'), `the paths in its words are cut: ${JSON.stringify(found)}`);
 });
 
-test('a file confirmed after the reply was drawn is looked for in its words with the breaks taken out, and the breaks are put back after', () => {
+test('for a file confirmed after the reply was drawn, the breaks are taken out, the reply\'s words are searched, and the breaks are put back', () => {
   for (const agent of ['OpenCode', 'Claude Code']) {
     const body = reply();
     const before = WB.apply(body);
@@ -147,7 +149,7 @@ test('a <wbr> the reply\'s Markdown wrote is left in place, and Codex\'s page, w
   assert.equal(seen.length, 1);
 });
 
-test('an answer that confirms a file in a reply drawn already links it through relinkFiles; one that removes a link draws the reply again', () => {
+test('when an answer confirms a file in an already drawn reply, relinkFiles links it; when an answer removes a link, the reply is drawn again', () => {
   assert.match(PAGE, /else if \(gone\) scheduleRender\(e\);\n[^\n]*\n\s*else if \(e\.rendered === e\.text\) relinkFiles\(e\);/);
   const body = fn('relinkFiles');
   assert.ok(body.indexOf('joinBreaks(e.body)') < body.indexOf('linkFiles(e.body)') && body.indexOf('linkFiles(e.body)') < body.indexOf('WB.apply(e.body)'),
