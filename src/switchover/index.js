@@ -153,7 +153,7 @@ const LOCAL_KEYS = 'Agent Tower runs on the remote machine in this window, so it
 /* The buttons of the notices that say what came over and what changed in the key bindings. A notification with a button
    is shown whole, where VS Code draws one with none as a single line cut at its width, and these say more than one
    line holds. KEYS_OPEN opens the user's keybindings.json (workbench.action.openGlobalKeybindingsFile), the file both
-   key binding notices are about; a remote window's is the one on the computer it is shown on. */
+   key binding notices are about; for a remote window, the file on the computer the window is shown on. */
 const OK = 'OK';
 const KEYS_OPEN = 'Open Keyboard Shortcuts (JSON)';
 const KEYS_COMMAND = 'workbench.action.openGlobalKeybindingsFile';
@@ -355,7 +355,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
   /*
    * With none of the old extensions here to ask about, what came over (`last`, the newest gather that copied anything)
    * and where the backup is are said in a notice of their own, once on this machine (the record's `told`), as the
-   * question says them when there is one, with an OK button so that it is shown whole. The notice is not waited for.
+   * question says them when there is one, with an OK button (OK above). The notice is not waited for.
    */
   function tellMoved(last) {
     let first = false;

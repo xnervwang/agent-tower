@@ -67,10 +67,12 @@
  * Approval requests and questions from the app-server wait for
  * respondPermission() and respondQuestion(); serverRequest/resolved settles one that was answered elsewhere. Codex
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
- * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
- * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once; the
- * requests of its sub-agents are not counted, nor those of a conversation the Windows sandbox not set up has run in
- * Read only. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
+ * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change
+ * or permission request allowed by hand while the conversation is in Codex's default mode (`auto`: Ask for approval in
+ * the workspace sandbox), an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once
+ * (nudgeCounts); the requests of its sub-agents are not counted, nor those allowed in Codex's Read only or granular
+ * mode, which Ask for approval also stands for, such as those of a conversation that runs in Read only while the
+ * Windows sandbox is not set up. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
  * panel defers its automatic turns, until the mode changes, the user sends a message, or dismissNudge() says the
  * suggestion was answered. A notice (sendNotice) and a wake-up (wakeup.js) go at their time all the same: neither is the
  * user's message, and neither needs the suggestion answered.
@@ -216,9 +218,15 @@ const TOWER_MODE = Object.freeze({ 'read-only': 'ask', auto: 'ask', granular: 'a
  */
 function modeOf(policy) {
   if (!policy || typeof policy !== 'object' || !policy.approvalPolicy) return null;
-  const sandbox = policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : PROFILE_SANDBOX[policy.profile] || null;
-  const m = permissionPicks.agentModeOf({ approvalPolicy: policy.approvalPolicy, approvalsReviewer: policy.approvalsReviewer || 'user', sandbox });
+  const m = codexModeOf(policy);
   return m ? TOWER_MODE[m] : 'custom';
+}
+/* Codex's own name for the mode of settings `policy` read as modeOf() reads them (permission-picks.js agentModeOf):
+   'read-only', 'auto', 'granular', 'guardian-approvals', 'full-access' or 'custom'; null for no policy. */
+function codexModeOf(policy) {
+  if (!policy || typeof policy !== 'object' || !policy.approvalPolicy) return null;
+  const sandbox = policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : PROFILE_SANDBOX[policy.profile] || null;
+  return permissionPicks.agentModeOf({ approvalPolicy: policy.approvalPolicy, approvalsReviewer: policy.approvalsReviewer || 'user', sandbox });
 }
 const DECISION = { allowOnce: 'accept', allowSession: 'acceptForSession', deny: 'decline' };
 /* Codex's first protocol, which some builds still use for a few approvals. Its denial is an object carrying the text
@@ -491,8 +499,7 @@ function createConversation(opts) {
   /* Not before the permission choices have been read: whether the requirements allow Read only is not known then, and
      what starts a turn waits for them (windows-sandbox.js gate). */
   const sandboxReadOnly = (menu = menuNow()) => sandboxWants && picksSettled && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
-  const readOnlyNow = () => !!policy && permissionPicks.agentModeOf({ approvalPolicy: policy.approvalPolicy, approvalsReviewer: policy.approvalsReviewer || 'user',
-    sandbox: policy.sandbox && typeof policy.sandbox === 'object' ? policy.sandbox : PROFILE_SANDBOX[policy.profile] || null }) === 'read-only';
+  const readOnlyNow = () => codexModeOf(policy) === 'read-only';
   /*
    * The mode picked last on this machine (opts.keptMode(), index.js), where Codex's composer has it in place of the
    * conversation's own: on settings of one of Codex's built-in profiles or of none, in a mode other than the
@@ -525,6 +532,25 @@ function createConversation(opts) {
     if (prof && !prof.startsWith(':')) return `profile:${prof}`;
     const m = keptOver(menu) || mode || '';
     return m === 'ask' && menu && !menu.defaultOk ? 'custom' : m;
+  }
+  /* The mode Codex's composer has the conversation in, by Codex's own names (codexModeOf): Read only while the Windows
+     sandbox has it run so, Approve for me where the requirements make its model run with automatic review, the mode
+     picked last on this machine where that stands in (keptOver), and the conversation's own settings otherwise. */
+  function codexModeNow(menu = menuNow()) {
+    if (sandboxReadOnly(menu)) return 'read-only';
+    if (menu && menu.required) return 'guardian-approvals';
+    const kept = keptOver(menu);
+    return codexModeOf(kept ? policyOfSettings(settingsOf(kept, menu)) : policy);
+  }
+  /* Whether an approval given by hand now counts toward the suggestion of Approve for me, as Codex's panel judges it at
+     the answer: the conversation in Codex's default mode (`auto`), not its Read only or granular mode; its permission
+     choices read, Codex's panel counting nothing while its settings are still loading; and Approve for me a mode the
+     menu lets it be in. Where Codex lists no permission profiles (picks null) the menu offers every mode. A change of
+     mode clears no count: the approvals given in another mode are simply not counted. */
+  function nudgeCounts() {
+    if (!picksSettled) return false;
+    const menu = menuNow();
+    return codexModeNow(menu) === 'auto' && (!menu || menu.modes.includes('auto-review'));
   }
   /* The collaboration mode, 'plan' or 'default', and whether the next turn is the first after plan mode. */
   let collab = opts.collaborationMode && opts.collaborationMode.mode === 'plan' ? 'plan' : 'default';
@@ -1031,7 +1057,7 @@ function createConversation(opts) {
   /* A message's words, with the files and selections that go with it listed before them as Codex's own panel lists
      them (mapper.js filesHead): by name, path and lines, for Codex to read itself, and its long pastes after them by
      the start of their words (pasted.js). A selection's own text does not go, as it does not from Codex's panel, and no
-     mention item goes for a file: Codex gives the model nothing for one. send() gives the text documents it wrote
+     mention item goes for a file: Codex gives the model nothing for one. send() gives the documents it wrote
      (writeDocuments) as files after those of `extra`. */
   function inputOf(text, extra = {}) {
     const input = [];
@@ -1084,12 +1110,12 @@ function createConversation(opts) {
     return { additionalContext: { ...out, ...(time || {}) } };
   }
 
-  /* A message's text documents (send's extra.documents), [] for none. A PDF among them is not sent: attachments()
-     takes none. */
-  const textDocumentsOf = (extra) => (extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && d.kind === 'text') : []);
+  /* A message's documents that go as files (send's extra.documents), [] for none: its text files and its files of any
+     other type (documents.js KINDS). A 'pdf' among them is not sent: attachments() takes none. */
+  const keptDocumentsOf = (extra) => (extra && !Array.isArray(extra) && Array.isArray(extra.documents) ? extra.documents.filter((d) => d && documents.KINDS.includes(d.kind)) : []);
   /* How many messages are having their documents written now. */
   let writing = 0;
-  /* Writes `list` (textDocumentsOf) for Codex to read (documents.js): [{ path, name }]. */
+  /* Writes `list` (keptDocumentsOf) for Codex to read (documents.js): [{ path, name }]. */
   async function writeDocuments(list) {
     if (!list.length) return [];
     let home = '';
@@ -1569,14 +1595,14 @@ function createConversation(opts) {
     const command = /^\/(review|init)(?:\s+([\s\S]*))?$/.exec(String(text || '').trim());
     if (command && command[1] === 'review' && review.inRepository(thread.cwd)) return runReview(command[2] || '');
     if (command && command[1] === 'init' && !command[2] && commandList().some((c) => c.name === 'init')) return runInit();
-    /* The text documents go as files of the conversation's own (documents.js), named in the message's list of files
+    /* The documents go as files of the conversation's own (documents.js), named in the message's list of files
        after the files it names; the message is not sent when one cannot be written. A message with none goes on at
        once, as before; while one's files are written, no notice of the engine's starts ahead of it (sendNotice). */
     let docs = [];
-    const texts = textDocumentsOf(extra);
-    if (texts.length) {
+    const kept = keptDocumentsOf(extra);
+    if (kept.length) {
       writing++;
-      try { docs = await writeDocuments(texts); } catch (e) {
+      try { docs = await writeDocuments(kept); } catch (e) {
         log(`codex could not write a document of a message to ${id}: ${e.message}`);
         return { type: 'turnEnd', turnId: '', reason: 'error', at: now(), error: { kind: 'badRequest', message: `The attached file could not be kept for Codex to read: ${e.message}` } };
       } finally { writing--; }
@@ -2122,9 +2148,8 @@ function createConversation(opts) {
     if (p.commandCall && (choice ? choice.decision : decision) === 'deny') userDeclined.add(p.commandCall);
     emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
     /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand in the
-       conversation itself, not those of MCP tools nor of its sub-agents, and not while the Windows sandbox is not set
-       up, when the conversation runs in Read only whatever its mode (sandboxReadOnly). */
-    const suggest = p.mcp || p.from || sandboxReadOnly() ? null : nudge.note(choice ? choice.decision : decision, mode);
+       conversation itself, not those of MCP tools nor of its sub-agents, and only in its default mode (nudgeCounts). */
+    const suggest = p.mcp || p.from ? null : nudge.note(choice ? choice.decision : decision, nudgeCounts());
     if (suggest) {
       nudgeOpen = true;
       emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });
@@ -2525,7 +2550,7 @@ function createConversation(opts) {
     refreshCommands,
     /* ideContext: a message may carry the IDE's state for the model (contextOf). `text`: a text file goes as a file
        Codex reads (documents.js); no `pdf`, since Codex cannot read one. */
-    attachments: () => ({ images: true, files: true, selection: true, ideContext: true, text: true }),
+    attachments: () => ({ images: true, files: true, selection: true, ideContext: true, text: true, anyFile: true }),
     respondPermission,
     respondQuestion,
     /* A conversation opened again may have commands that its earlier opening left running in this app-server; they

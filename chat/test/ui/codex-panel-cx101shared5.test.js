@@ -111,7 +111,7 @@ test('chat.js fills a command\'s lines, caps its box and draws a failed command\
   assert.match(js, /else if \(lines\.mono && window\.CommandLines\) window\.CommandLines\.fill\(entry\.what, inFolder\(lines\.what\)\);/);
   assert.match(js, /\n\s*if \(window\.ClaudeCommandCap\) window\.ClaudeCommandCap\.paint\(entry\.el, entry\.what, document\);/);
   /* ClaudeFailedOut (FO) draws it on the other pages, and is null on a Codex page. */
-  assert.match(js, /if \(!OL && !FO && shell && it\.state === 'error' && !fold && !\(CL && CL\.blockOf\(it\)\) && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);
+  assert.match(js, /if \(!OL && !FO && shell && it\.state === 'error' && !ended && !fold && !\(CL && CL\.blockOf\(it\)\) && window\.ClaudeShellFailure\) window\.ClaudeShellFailure\.paint\(entry, result\);/);
   assert.doesNotMatch(js, /AGENT !== 'Codex' && window\.(CommandLines|ClaudeCommandCap|ClaudeShellFailure)\b/);
 });
 

@@ -114,7 +114,7 @@ test('the caches of coloured code and of images drop their oldest entries when t
 });
 
 test("a closed tool row gets its input and output once it is opened; a subagent's call shows them while closed", () => {
-  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\) && !\(declined && !declined\.reason && !feedback\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\n\s*else if \(feedback\) showPlanFeedback\(entry, feedback\);\n\s*else showOutput\(entry, result\);/,
+  assert.match(PAGE, /if \(item\.state === 'error' && \(!prev \|\| prev\.state !== 'error'\) && !\(declined && !result && !feedback\)\) setOpen\(entry, true\);[\s\S]{0,200}if \(entry\.open \|\| prompt != null\) \{\n\s*setText\(entry, 'inShown', entry\.inPre, prompt != null \? prompt : shownInput\(entry, item\.input\)\);\n\s*if \(problems && problems\.rows\.length\) showProblems\(entry, problems\);\n\s*else if \(feedback\) showPlanFeedback\(entry, feedback\);\n\s*else showOutput\(entry, result\);/,
     'after a failed call has opened its row');
   assert.match(PAGE, /function showOutput\(entry, result\) \{[\s\S]*?setText\(entry, 'outShown', entry\.outPre, fold \? fold\.head : result\);/, 'the output goes in whole or folded');
   assert.match(PAGE, /if \(entry && entry\.head === toolHead && !entry\.el\.classList\.contains\('asking'\) && \(!HR \|\| HR\.opens\(entry\)\)\) \{ entry\.touched = true; setOpen\(entry, !entry\.open\); fill\(entry, entry\.item\); \}/, 'opening a row draws it again');
@@ -847,8 +847,8 @@ test('files dropped anywhere on the page go with the message, and a cover shows 
   assert.doesNotMatch(PAGE, /overBar|onBar/, 'not only on the bottom bar');
   assert.match(PAGE, /document\.addEventListener\('dragover', \(e\) => \{\n\s*if \(takesDrag\(e\.dataTransfer\)\) e\.preventDefault\(\);/);
   assert.match(PAGE, /document\.addEventListener\('drop', \(e\) => \{\n\s*const dt = e\.dataTransfer;/, 'the document takes the drop wherever it lands');
-  assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text\)\) \|\| \(k\.resources && caps\.files\);/,
-    'files from the system if the page takes images, PDF or text files, and VS Code\'s files if it takes @ files');
+  assert.match(PAGE, /return \(k\.files && \(caps\.images \|\| caps\.pdf \|\| caps\.text \|\| caps\.anyFile\)\) \|\| \(k\.resources && caps\.files\);/,
+    'files from the system if the page takes images, PDF, text or any files, and VS Code\'s files if it takes @ files');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'dropFiles', paths \}\);/, 'VS Code\'s files go to the extension, which makes their @ references');
   assert.match(PAGE, /const files = \[\.\.\.\(dt\.files \|\| \[\]\)\];\n\s*if \(!files\.length\) return;\n\s*e\.preventDefault\(\);\n\s*addFiles\(files\);/,
     'files from the system are told apart as a pasted or picked one is (addFiles)');

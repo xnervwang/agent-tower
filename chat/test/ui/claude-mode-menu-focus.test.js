@@ -198,14 +198,15 @@ test('Tab on the mode button goes into the menu, which stays open; Shift+Tab mov
 
 test('Shift+Tab moves the mode on from the message box and from the mode button through the one stepMode', () => {
   const src = partOf('  function stepMode() {', '  /* The pill\'s icon is the mode\'s');
-  const make = new Function('optionSels', 'C', 'modeOption', 'CL', 'Event', `${src}\nreturn stepMode;`);
+  /* Without the Claude Code page's run of presses (MPK, claude-mode-picks.test.js checks it). */
+  const make = new Function('optionSels', 'C', 'modeOption', 'CL', 'Event', 'MPK', 'modeCycle', 'stepCycle', `${src}\nreturn stepMode;`);
   const C = require('../../media/composer.js');
   const run = ({ values, value, refused, asks }) => {
     const changes = [];
     const sel = { hidden: false, disabled: false, value, options: values.map((v) => ({ value: v, disabled: false })), dispatchEvent: (e) => changes.push([e.type, sel.value]) };
     const asked = [];
     const cl = { askBypassSwitch: (cycled) => { asked.push(cycled); return !!asks; } };
-    const stepMode = make({ mode: sel }, C, () => ({ id: 'mode', bypassRefused: refused === true }), cl, class { constructor(type) { this.type = type; } });
+    const stepMode = make({ mode: sel }, C, () => ({ id: 'mode', bypassRefused: refused === true }), cl, class { constructor(type) { this.type = type; } }, null, null, undefined);
     return { got: stepMode(), value: sel.value, changes, asked };
   };
   assert.deepEqual(run({ values: ['default', 'acceptEdits', 'plan', 'auto'], value: 'auto' }), { got: 'set', value: 'default', changes: [['change', 'default']], asked: [] }, 'round to the first');

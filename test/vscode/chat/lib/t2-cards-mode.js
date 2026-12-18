@@ -24,10 +24,14 @@
  * model runs auto mode (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new
  * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto
  * greyed with "Not available for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab
- * in the message box goes round the three, passing over Auto; and the next conversation, once the program has listed
- * its models, starts in Manual too. On the stand-in's built-in model list (no profile), where no model says it runs
- * auto mode, the menu has no Auto at all.
+ * in the message box goes round the three, passing over Auto, each press sent while the program has yet to answer the
+ * ones before it (the stand-in keeps its answers to set_permission_mode until the presses are done,
+ * CLAUDE_STAND_IN_HOLD), and the page stays on Manual, where the presses came round to, as the answers come; and the
+ * next conversation, once the program has listed its models, starts in Manual too. On the stand-in's built-in model
+ * list (no profile), where no model says it runs auto mode, the menu has no Auto at all.
  */
+const fs = require('fs');
+const path = require('path');
 const C = require('./t2-cards');
 const LC = require('./claude-mode-line-closed');
 const { CHAT } = require('./window');
@@ -144,6 +148,22 @@ async function run(t) {
 const MODEL_OFF = 'Not available for the selected model';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
+/* Starts noting each value the page gives its mode select's data-current, the mode the page holds as in use: the
+   value before each change, and readModes() adds the one it holds now. */
+function watchModes() {
+  const sel = document.getElementById('mode');
+  if (window.__t2ModeWatch) window.__t2ModeWatch.disconnect();
+  window.__t2Modes = [];
+  if (!sel) return false;
+  window.__t2ModeWatch = new MutationObserver((records) => { for (const r of records) window.__t2Modes.push(r.oldValue || ''); });
+  window.__t2ModeWatch.observe(sel, { attributes: true, attributeFilter: ['data-current'], attributeOldValue: true });
+  return true;
+}
+function readModes() {
+  const sel = document.getElementById('mode');
+  return [...(window.__t2Modes || []), sel ? sel.dataset.current || '' : ''];
+}
+
 /* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program none of whose models says it
    runs auto mode (see the file's header comment). */
 async function modelOff(t) {
@@ -164,9 +184,12 @@ async function modelOff(t) {
   };
   let conv = null;
   try {
-    // TM6. A first conversation on a model that does not run auto mode, though another model does.
+    // TM6. A first conversation on a model that does not run auto mode, though another model does. Its stand-in
+    // answers set_permission_mode while the file `answers` is there (TM7 takes it away and puts it back).
     await noLast();
-    conv = await C.open(t, { channel: 'Stand-in auto model', profile: 't2-cards-auto-model' });
+    const answers = path.join(t.root, 't2-cards-mode-answers');
+    fs.writeFileSync(answers, 'go');
+    conv = await C.open(t, { channel: 'Stand-in auto model', profile: 't2-cards-auto-model', env: { CLAUDE_STAND_IN_HOLD: `set_permission_mode=${answers}` } });
     if (!conv) return;
     let { f } = conv;
     const first = await said(f);
@@ -185,7 +208,10 @@ async function modelOff(t) {
     check(still.mode === 'default' && !!still.menu, 'a click on the greyed Auto picks nothing: the menu stays open and the conversation stays in Manual', still);
     await closeMenu(f);
 
-    // TM7. Shift+Tab in the message box goes round the modes the menu offers, skipping Auto.
+    // TM7. Shift+Tab in the message box goes round the modes the menu offers, skipping Auto, with the program
+    // answering none of the presses until the last: each is sent, and as the answers come the page stays on Manual,
+    // which is also kept as the mode used last.
+    fs.unlinkSync(answers);
     const seen = [];
     for (let i = 0; i < 3; i++) {
       const before = (await f.evaluate(readMode)).mode;
@@ -194,6 +220,13 @@ async function modelOff(t) {
       seen.push(m ? m.mode : '');
     }
     check(same(seen, ['acceptEdits', 'plan', 'default']), 'Shift+Tab in the message box goes from Manual to Accept edits, then Plan, then back to Manual, skipping Auto', seen);
+    const watching = await f.evaluate(watchModes);
+    fs.writeFileSync(answers, 'go');
+    const kept = await until(async () => ((await ext('return api.test.claudeLastMode();').catch(() => '')) === 'default' ? true : null), 15000, 200);
+    const shown = await until(async () => { const v = await f.evaluate(readModes); return v.length > 1 && v[v.length - 1] === 'default' ? v : null; }, 5000, 200) || await f.evaluate(readModes);
+    check(watching && !!kept && shown.length > 1 && shown.every((v) => v === 'default') && (await f.evaluate(readMode)).mode === 'default',
+      'with the program answering the three presses only after the last, the page names Manual as each answer comes, never Accept edits or Plan again, and Manual is kept as the mode used last',
+      { kept: !!kept, shown, last: await ext('return api.test.claudeLastMode();').catch(() => null) });
     await conv.close();
     conv = null;
 

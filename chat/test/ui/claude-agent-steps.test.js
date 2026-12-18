@@ -9,11 +9,13 @@
  *   - a subagent's steps under its Agent call's row, while the turn waiting on the subagent runs
  *     (media/claude-agent-steps.js, its sheet, its wiring in media/chat.js): the subagent's words and calls as rows on
  *     the log's line (the vertical line through the rows' dots), none for a subagent in the background or for steps
- *     read back from a transcript (history.js marks them `replayed`, the view model keeps the mark on each step);
- *   - the names the panel gives calls it has no dedicated row for, and the row of a call that moves the session into a
- *     worktree or out of it (media/claude-tool-names.js): "Enter worktree" or "Exit worktree" and the worktree name or
- *     exit action after it, its box open once the call ended, without the note the program adds to the result after
- *     moving the session.
+ *     read back from a transcript (history.js marks them `replayed`, the view model keeps the mark on each step), and
+ *     none for a ToolSearch call, which the panel draws nowhere;
+ *   - the names the panel gives calls it has no dedicated row for, a Task call named Agent, and the row of a call that
+ *     moves the session into a worktree or out of it (media/claude-tool-names.js): "Enter worktree" or "Exit worktree"
+ *     and the worktree name or exit action after it, its box open once the call ended, without the note the program
+ *     adds to the result after moving the session;
+ *   - a SendUserFile call's row: "Send" and the names of the files it sends, each a link to its file.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -32,7 +34,8 @@ const CSS = fs.readFileSync(path.join(MEDIA, 'claude-agent-steps.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const H = require('../../../src/engines/claude/history.js');
 
-/* Just enough of a document for paint(): elements with classes, children in order, a parent, a style and a frame. */
+/* Just enough of a document for paint() and TN.paintSent(): elements with classes, children in order (a string for a
+   run of text), a parent, a style and a frame. */
 function fakeDoc() {
   const frames = [];
   const doc = { defaultView: { requestAnimationFrame: (fn) => { frames.push(fn); return frames.length; } }, frames };
@@ -50,10 +53,17 @@ function fakeDoc() {
       },
       get children() { return this.kids; },
       get lastElementChild() { return this.kids[this.kids.length - 1] || null; },
-      get textContent() { return this.kids.length ? this.kids.map((c) => c.textContent).join('') : this._text; },
+      get textContent() { return this.kids.length ? this.kids.map((c) => (typeof c === 'string' ? c : c.textContent)).join('') : this._text; },
       set textContent(v) { this.kids = []; this._text = String(v); },
-      append(...more) { for (const k of more) { if (k.parentNode) k.parentNode.kids.splice(k.parentNode.kids.indexOf(k), 1); k.parentNode = this; this.kids.push(k); } },
-      replaceChildren(...more) { this.kids.forEach((k) => { k.parentNode = null; }); this.kids = []; this.append(...more); },
+      append(...more) {
+        for (const k of more) {
+          if (typeof k === 'string') { this.kids.push(k); continue; }
+          if (k.parentNode) k.parentNode.kids.splice(k.parentNode.kids.indexOf(k), 1);
+          k.parentNode = this;
+          this.kids.push(k);
+        }
+      },
+      replaceChildren(...more) { this.kids.forEach((k) => { if (typeof k !== 'string') k.parentNode = null; }); this.kids = []; this.append(...more); },
     };
     return node;
   };
@@ -198,27 +208,117 @@ test('a subagent\'s step names its call as the panel names the row of that call'
     ['mcp__importer__import_details', 'Importer MCP \u00b7 import details'], ['FindSymbols', 'Find symbols'], ['bash', '[bash]'], ['', '']];
   for (const [tool, named] of cases) assert.equal(name(tool), named, tool || 'no name');
   assert.equal(TN.stepName('mcp__importer__import_details'), 'mcp__importer__import_details', 'an MCP tool by its own name where nothing names its server');
-  assert.match(PAGE, /render: \(target, text\) => renderMarkdown\(target, text\), name: \(tool\) => \(TN \? TN\.stepName\(tool, O\.mcpHead\) : tool\) \}\);/,
+  assert.match(PAGE, /render: \(target, text\) => renderMarkdown\(target, text\), name: \(tool, step\) => \(TN \? TN\.stepName\(tool, O\.mcpHead, step\) : tool\) \}\);/,
     'the page names each step so');
 });
 
 test('a worktree call\'s row: name, words, other fields and result, without the program\'s note that it moved the session', () => {
   const result = `Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.${TN.ENTERED_TAIL}`;
   assert.deepEqual(TN.worktreeRow({ kind: 'tool', name: 'EnterWorktree', state: 'done', input: '{"name":"wt-follow"}', result }),
-    { name: 'Enter worktree', summary: 'wt-follow', fields: '', said: 'Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.' });
+    { name: 'Enter worktree', summary: 'wt-follow', fields: '', said: 'Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.', cut: true });
   assert.equal(TN.worktreeRow({ kind: 'tool', name: 'EnterWorktree', state: 'done', input: {}, result: 'Switched to worktree wt at /w.' }).said, 'Switched to worktree wt at /w.',
     'a result without that sentence is shown whole');
   assert.equal(TN.worktreeRow({ kind: 'tool', name: 'EnterWorktree', state: 'error', input: {}, result }).said, result, 'as is the result of one that failed');
   assert.deepEqual(TN.worktreeRow({ kind: 'tool', name: 'ExitWorktree', state: 'done', input: { action: 'remove', discard_changes: true }, result: 'Removed.' }),
-    { name: 'Exit worktree', summary: 'remove', fields: '{"discard_changes":true}', said: 'Removed.' });
+    { name: 'Exit worktree', summary: 'remove', fields: '{"discard_changes":true}', said: 'Removed.', cut: false });
   assert.equal(TN.worktreeRow({ kind: 'tool', name: 'Bash', input: {} }), null);
   assert.match(PAGE, /if \(own && own\.worktree && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/,
     'its box opens once the call ended');
   assert.match(PAGE, /if \(own && own\.worktree && !own\.worktree\.fields\) entry\.inBox\.hidden = true;/, 'and no input box when the call has no other field');
-  assert.match(PAGE, /: own && own\.worktree \? own\.worktree\.said : item\.result \|\| '';/, 'the result it shows');
+  assert.match(PAGE, /: own && own\.worktree \? own\.worktree\.said : P\.resultShown\(AGENT, item, null\);/, 'the result it shows');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('worktree-row', !!own && !!own\.worktree && !asking\);/, 'the row gets the worktree-row class');
   const WT = fs.readFileSync(path.join(MEDIA, 'claude-tool-names.css'), 'utf8');
   assert.match(WT, /#log \.tool\.worktree-row \.tool-out > \.tool-row-label \{[^}]*clip-path: inset\(50%\);/, 'its OUT label for a screen reader only');
   assert.match(WT, /#log \.tool\.worktree-row \.tool-out pre \{[^}]*font-family: inherit;/, 'its result in the page text\'s font');
   assert.ok(at('claude-tool-names.css') > at('chat.css'), 'after chat.css, whose rules for the box it replaces');
+});
+
+test('a call of Task, Agent\'s older name, is named Agent, as the panel draws it as an Agent call, on a Claude Code page only', () => {
+  assert.match(PAGE, /const callName = \(item\) => \(AGENT === 'Codex' && Object\.prototype\.hasOwnProperty\.call\(CODEX_CALL_NAMES, item\.name\) \? CODEX_CALL_NAMES\[item\.name\]\n\s*: TN \? TN\.toolName\(item\.name\) : item\.name\);/,
+    'a row named by nothing else takes the tool\'s present name');
+  assert.equal(TN.toolName('Task'), 'Agent');
+  for (const tool of ['Agent', 'Bash', 'TaskOutput', 'TaskCreate', 'task', '']) assert.equal(TN.toolName(tool), tool, tool || 'no name');
+  assert.equal(TN.rowName('Task'), '', 'the name is not one of a row of its own, which would take the Agent row\'s drawing from it');
+  assert.match(PAGE, /const TN = AGENT === 'Claude Code' && window\.ClaudeToolNames \? window\.ClaudeToolNames : null;/, 'which only a Claude Code page has');
+});
+
+test('a ToolSearch is not drawn among a subagent\'s steps, as the panel draws no row for it anywhere', () => {
+  const said = { kind: 'text', text: 'Loading the tools.' };
+  const search = { kind: 'tool', id: 'c1', name: 'ToolSearch', summary: 'select:Monitor', state: 'done', result: 'Found 1 tool' };
+  const read = { kind: 'tool', id: 'c2', name: 'Read', summary: 'README.md', state: 'done', result: '# Demo' };
+  assert.deepEqual(AS.steps({ entries: [said, search, read], dropped: 4 }, false), { entries: [said, read], dropped: 4 },
+    'the others drawn, the steps that fell off the start still counted');
+  assert.deepEqual([...AS.HIDDEN_CALLS], [...vm.HIDDEN_TOOLS], 'the calls the main conversation draws no row for either');
+  assert.equal(AS.steps({ entries: [search], dropped: 0 }, false), null, 'no box for a subagent that only searched for tools');
+  const doc = fakeDoc();
+  const entry = callRow(doc);
+  AS.paint(entry, agentCall([search, read]), { doc, name: (tool) => TN.stepName(tool, O.mcpHead) });
+  assert.deepEqual(entry.el.lastElementChild.children.map(textOf), ['ReadREADME.md# Demo'], 'the Read alone under the call');
+});
+
+test('a SendUserFile\'s row is "Send" and the names of the files it sends, linked, or its own name when it names none', () => {
+  assert.equal(TN.rowName('SendUserFile'), '', 'not "Send user file"');
+  assert.deepEqual(TN.sentFiles({ files: ['/w/out/chart.png', ' C:\\w\\notes.txt ', '', 3], caption: 'The chart' }),
+    [{ path: '/w/out/chart.png', name: 'chart.png', opens: true }, { path: 'C:\\w\\notes.txt', name: 'notes.txt', opens: true }]);
+  assert.deepEqual(TN.sentFiles('{"files":"/w/a.md"}'), [{ path: '/w/a.md', name: 'a.md', opens: true }], 'one file, the input as its JSON');
+  assert.deepEqual(TN.sentFiles({ files: ['\\\\server\\share\\r.pdf', '\\\\wsl$\\Ubuntu\\home\\r.txt', '\\??\\C:\\x.log', '//wsl.localhost/./r.txt'] }).map((f) => [f.name, f.opens]),
+    [['\\\\server\\share\\r.pdf', false], ['r.txt', true], ['\\??\\C:\\x.log', false], ['//wsl.localhost/./r.txt', false]],
+    'a file on a network share, whole and not opened from the row; one in a WSL distribution by its name');
+  assert.equal(TN.sentWords({ files: ['/w/out/chart.png', '/w/notes.txt'] }), 'chart.png, notes.txt');
+  assert.equal(TN.sentWords({ caption: 'Nothing' }), '');
+  assert.equal(TN.sendName('chart.png'), 'Send');
+  assert.equal(TN.sendName(''), 'SendUserFile', 'the tool\'s own name for one that names no file');
+  const input = JSON.stringify({ files: ['/w/out/chart.png', '\\\\server\\share\\r.pdf'] }, null, 2);
+  assert.deepEqual(TN.sendRow({ kind: 'tool', name: 'SendUserFile', summary: 'chart.png, \\\\server\\share\\r.pdf', input }),
+    { name: 'Send', summary: 'chart.png, \\\\server\\share\\r.pdf', files: [{ path: '/w/out/chart.png', name: 'chart.png', opens: true }, { path: '\\\\server\\share\\r.pdf', name: '\\\\server\\share\\r.pdf', opens: false }] });
+  assert.deepEqual(TN.sendRow({ kind: 'tool', name: 'SendUserFile', summary: '', input: '{}' }), { name: 'SendUserFile', summary: '', files: [] });
+  assert.equal(TN.sendRow({ kind: 'tool', name: 'Read', summary: 'a' }), null);
+  assert.equal(TN.stepName('SendUserFile', O.mcpHead, { summary: 'chart.png' }), 'Send', 'a subagent\'s step names it so too');
+  assert.equal(TN.stepName('SendUserFile', O.mcpHead, { summary: '' }), 'SendUserFile');
+  assert.equal(TN.stepName('SendUserFile', O.mcpHead), 'SendUserFile');
+
+  const doc = fakeDoc();
+  const node = doc.createElement('span');
+  const row = TN.sendRow({ kind: 'tool', name: 'SendUserFile', summary: 'chart.png, \\\\server\\share\\r.pdf, notes.txt', input: { files: ['/w/out/chart.png', '\\\\server\\share\\r.pdf', '/w/notes.txt'] } });
+  node.textContent = row.summary;
+  assert.equal(TN.paintSent(node, row), true);
+  assert.deepEqual(node.children.map((c) => (typeof c === 'string' ? c : [c.tagName, c.className, c.textContent, c.dataset.path])),
+    [['A', 'file-link', 'chart.png', '/w/out/chart.png'], ', ', '\\\\server\\share\\r.pdf', ', ', ['A', 'file-link', 'notes.txt', '/w/notes.txt']],
+    'a link to each file the panel opens from the row, the others as they are');
+  assert.equal(node.textContent, row.summary, 'the same words');
+  const first = node.children[0];
+  TN.paintSent(node, row);
+  assert.equal(node.children[0], first, 'drawn once');
+  const other = doc.createElement('span');
+  other.textContent = 'chart.png, r.pdf…';
+  assert.equal(TN.paintSent(other, row), false, 'words that are not the names are left as they are');
+  assert.equal(TN.paintSent(node, { files: [] }), false);
+});
+
+test('the view model names a Claude Code SendUserFile by the files it sends, in the main conversation and a subagent\'s steps, and no other agent\'s call', () => {
+  const input = { files: ['/w/out/chart.png', '/w/notes.txt'], caption: 'The chart and the notes' };
+  const call = (engine) => vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'toolCall', id: 'c1', name: 'SendUserFile', input, at: 1 }])
+    .items.find((it) => it.kind === 'tool');
+  assert.equal(call('claude').summary, 'chart.png, notes.txt');
+  assert.equal(call('opencode').summary, 'The chart and the notes', 'an OpenCode conversation\'s words as they were');
+  assert.equal(call('codex').summary, 'The chart and the notes', 'and a Codex one\'s');
+  assert.equal(vm.summarizeInput('SendUserFile', { files: [] }, 'claude'), '');
+  assert.equal(vm.summarizeInput('SendUserFile', input), 'The chart and the notes', 'no engine given: as before');
+  const base = [{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1 }, { type: 'toolCall', id: 't1', name: 'Agent', input: { description: 'Send the chart' }, at: 1 },
+    { type: 'subagent', childId: 't1', title: 'Send the chart', status: 'running', toolId: 't1', at: 1 },
+    { type: 'subagent', childId: 't1', title: 'Send the chart', status: 'running', toolId: 't1', event: { type: 'toolCall', id: 'c2', name: 'SendUserFile', input } }];
+  const child = vm.reduceAll(base).items.find((it) => it.kind === 'tool' && it.child).child;
+  assert.deepEqual(child.entries.map((e) => [e.name, e.summary]), [['SendUserFile', 'chart.png, notes.txt']]);
+  const doc = fakeDoc();
+  const entry = callRow(doc);
+  AS.paint(entry, { kind: 'tool', name: 'Agent', child }, { doc, name: (tool, step) => TN.stepName(tool, O.mcpHead, step) });
+  assert.deepEqual(entry.el.lastElementChild.children.map(textOf), ['Sendchart.png, notes.txt'], 'its step "Send" and the names');
+});
+
+test('a Claude Code page draws the SendUserFile row sendRow gives, its names linked', () => {
+  assert.match(PAGE, /const sent = TN \? TN\.sendRow\(item\) : null;\n\s*if \(sent\) return sent;\n(?:\s*\/\*[^\n]*\*\/\n)?\s*const named = TN \? TN\.rowName\(item\.name\) : '';/,
+    'its row before any other call of a tool the panel names in words of its own');
+  assert.match(PAGE, /if \(TN && own && own\.files\) TN\.paintSent\(entry\.summary, own\);/, 'after the other parts of the row\'s words are drawn');
+  assert.ok(require('../../media/claude-file-name-link.js').TIPLESS.has('SendUserFile'), 'the names with no hover, as the panel\'s links have none');
+  assert.match(PAGE, /const file = target\.closest\('\.file-link'\);\n\s*if \(file && file\.dataset\.path\) \{/, 'a click on a name opens its file, as a file\'s row opens its file');
 });

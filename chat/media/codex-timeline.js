@@ -17,10 +17,13 @@
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
-  const api = factory(node ? require('./rail-over.js') : root.RailOver);
+  const api = factory(node ? require('./rail-over.js') : root.RailOver, node ? () => require('./codex-chrome.js') : () => root.CodexChrome);
   if (node) module.exports = api;
   else root.CodexTimeline = api;
-}(typeof self !== 'undefined' ? self : this, (RailOver) => {
+}(typeof self !== 'undefined' ? self : this, (RailOver, chromeOf) => {
+  /* The keys and the focus of a box over the page while it is open (codex-chrome.js holdDialog). Returns the function
+     that lets them go. */
+  const holdDialog = (...a) => { const CH = chromeOf(); return CH && typeof CH.holdDialog === 'function' ? CH.holdDialog(...a) : () => {}; };
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* The time of day as Codex's page writes it: "1:59 AM", "10:10 PM". */
@@ -1525,14 +1528,26 @@
       raw.setAttribute('aria-label', 'Show raw tool call output');
       tip(raw, 'Show raw tool call output');
       raw.append(icon('json'));
-      raw.addEventListener('click', (e) => { e.stopPropagation(); showRaw(entry.item || item); });
+      raw.addEventListener('click', (e) => { e.stopPropagation(); showRaw(entry.item || item, raw); });
       kids.push(raw);
       entry.cxMcp.replaceChildren(...kids);
     }
     /* The raw output of an MCP call in a box over the page, as Codex's page opens it: its heading and the JSON, closed by
-       its × , Esc or a click outside it. */
+       its × , Esc or a click outside it. As Codex's dialog, it keeps the focus until it closes, Esc closing it wherever
+       the focus is, and then gives it back to the button that opened it (`from`). */
     let rawBox = null;
-    function showRaw(item) {
+    let rawRelease = null;
+    let rawFrom = null;
+    function hideRaw() {
+      if (!rawBox || rawBox.hidden) return;
+      if (rawRelease) rawRelease();
+      rawRelease = null;
+      rawBox.hidden = true;
+      const b = rawFrom;
+      rawFrom = null;
+      if (b && b.isConnected !== false && typeof b.focus === 'function') b.focus();
+    }
+    function showRaw(item, from) {
       const host = typeof document !== 'undefined' && document.body ? document.body : null;
       if (!host) return;
       const r = rawOutput(item);
@@ -1540,8 +1555,7 @@
         rawBox = el('div', 'cx-raw');
         rawBox.setAttribute('role', 'dialog');
         rawBox.setAttribute('aria-modal', 'true');
-        rawBox.addEventListener('click', (e) => { if (e.target === rawBox) rawBox.hidden = true; });
-        rawBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); rawBox.hidden = true; } });
+        rawBox.addEventListener('click', (e) => { if (e.target === rawBox) hideRaw(); });
         host.append(rawBox);
       }
       const panel = el('div', 'cx-raw-panel');
@@ -1550,13 +1564,16 @@
       close.type = 'button';
       close.setAttribute('aria-label', 'Close');
       close.append(icon('close'));
-      close.addEventListener('click', () => { rawBox.hidden = true; });
+      close.addEventListener('click', hideRaw);
       head.append(el('span', 'cx-raw-title', r.heading), close);
       panel.append(head, el('pre', 'cx-raw-json', r.json));
       rawBox.replaceChildren(panel);
       rawBox.setAttribute('aria-label', r.heading);
       rawBox.hidden = false;
+      rawFrom = from || null;
       if (typeof close.focus === 'function') close.focus();
+      if (rawRelease) rawRelease();
+      rawRelease = holdDialog(document, rawBox, { dismiss: hideRaw });
     }
 
     /* An automatic review's row, as Codex's page draws it (reviewView): the action reviewed in its words, and under it

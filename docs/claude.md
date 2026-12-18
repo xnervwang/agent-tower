@@ -96,7 +96,7 @@ Rows use the same names as in Claude Code's panel, such as `Send message` or `Cr
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13` | The call's fields and its result, if the result doesn't say when it wakes |
 | `CronCreate` | `Schedule` | Its prompt and its schedule | The call's fields and its result |
 | `TaskStop` | `Stop task` | The task and the stopped command's description; the command it stopped says **Stopped** | The result, listed one field per line |
-| `EnterWorktree` | `Enter worktree` | The worktree's name | Its result |
+| `EnterWorktree` | `Enter worktree` | The worktree's name | Its result. When Claude Code returns it as one text, the row leaves off its closing note that the session now works in the worktree; click the result to open all of it in an editor |
 | `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep` | Its result |
 
 When you type a command such as `/cost` in a message, its output appears under the message in a box, with the columns lined up. After you pick a model with `/model`, a line across the log shows the model's name after `Switched to`.
@@ -250,7 +250,7 @@ Click the mode pill under the message box to open the **Mode** menu. You see the
 | Don’t ask | Denies actions that need approval |
 | Bypass permissions | Runs even dangerous commands without asking |
 
-To choose the permission mode for new Claude Code conversations, set `agentTower.chat.claude.initialPermissionMode` to `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. Without a previous choice, Claude Code uses its own default, usually **Auto**.
+To choose the permission mode for new Claude Code conversations, set `agentTower.chat.claude.initialPermissionMode` to `manual`, `acceptEdits`, `plan` or `bypassPermissions`. You can also use `default` for `manual`. If you leave the setting empty (the default), a new conversation starts in the mode you last picked, except for **Plan** and **Bypass permissions**. When Shift+Tab passes **Accept edits** or **Auto** on the way to **Plan** or **Bypass permissions**, the mode you had before those presses stays the one used last. Without a previous choice, Claude Code uses its own default, usually **Auto**.
 
 **Bypass permissions** runs even dangerous commands without asking. Use it only in a sandbox with no internet access. The menu offers it only when `agentTower.chat.claude.allowDangerouslySkipPermissions` is on. While it's off, new conversations use **Manual** even when `agentTower.chat.claude.initialPermissionMode` is `bypassPermissions`.
 
@@ -531,10 +531,10 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | --- | --- |
 | Terminal mode (`claudeCode.useTerminal`) | Run `claude` in a terminal yourself; those conversations appear in the Conversations sidebar |
 | The Local and Cloud tabs of the Sessions view, and sessions brought over from the cloud | claude.ai/code, or `claude --teleport` in a terminal |
-| Remote Control | `claude remote-control` in a terminal |
+| Remote Control, with `/remote-control` and **Enable Remote Control for all sessions** in the `/` menu | `claude remote-control` in a terminal |
 | Design-system sign-in for Claude Design (`/design-login`) | `claude design-login` in a terminal |
 | Voice calls | Not available |
-| The switch between the panel's old and new look | One look, the new one |
+| The switch between the panel's old and new look, **Turn off new look** in the `/` menu | One look, the new one |
 | **Sign in to your organization** and Cloud gateway sign-in | **Sign In to Claude Code or Codex** |
 | `claudeCode.continueAfterReload` | With `agentTower.chat.runInBackground` on (the default), conversations run in Agent Tower's background process and go on across a reload: [Background work](#background-work) |
 | Suggested tasks on a new session's page | Not available |
@@ -556,6 +556,7 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | `.claude/settings.json` is checked against the Claude Code extension's own schema | It is checked against SchemaStore's schema, which can lag behind a new Claude Code |
 | The Context usage dialog has Claude Code count each category | The categories are Claude Code's estimate from the last reply |
 | Export session's text comes from the program | Agent Tower writes the same terminal-style text from the page |
+| The `/` menu lists `/status` and `/export` under Slash commands, besides **Status** and **Export session** | Only **Status** and **Export session** are listed; typing `/status` or `/export` still opens them |
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |
 | Whether Claude is told a long paste was pasted depends on a switch on Anthropic's side | Agent Tower always tells Claude Code it was pasted |

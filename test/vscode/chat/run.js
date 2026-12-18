@@ -4493,6 +4493,11 @@ async function main() {
        the panel's secondary size, in a dark, a light and the two high contrast themes, on the stand-in claude program
        (lib/claude-row-state.js). */
     if (!real && step('claude-row-state')) await require('./lib/claude-row-state').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The words at the end of a call's row by what the program says of the call: Not applied, nothing or Failed for a
+       call declined where it did not say why, Declined where it did, "3 lines" for a Write whose result tells no lines
+       it added, Failed for a command whose exit code its result names only on its last line, on the stand-in claude
+       program (lib/claude-end-words.js). */
+    if (!real && step('claude-end-words')) await require('./lib/claude-end-words').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The page's well by where the page is, the editor's background in a light theme's side bar, and the model menu's
        switch drawn on it, on the stand-in claude program (lib/claude-side-well.js). */
     if (!real && step('claude-side-well')) await require('./lib/claude-side-well').run({ page, call, ext, check, shot, until, folder: p.folder, root });
@@ -6056,9 +6061,9 @@ async function main() {
     /* A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs, streams its reply, shows a status
        line and ends: the log's and the message box's edges stay put and the page never scrolls, on the stand-ins and the
        fake backend (lib/claude-page-steady.js). */
-    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
-    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
+    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith, out: OUT });
+    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep, out: OUT });
     /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
        page in a dark and a light theme (lib/turn-end-pill.js). */
     if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -6088,6 +6093,9 @@ async function main() {
     /* The same two pages, with a click, a key or a turn done on both, to show what a picture of a state alone cannot
        (lib/cc-probe.js). */
     if (!real && step('cc-probe')) await require('./lib/cc-probe').run({ ...ccT, reload: w.reload, openWindow: w.openWindow });
+    /* Cmd+Esc to the editor and back with Claude Code's own panel open beside Agent Tower's pages: each press back goes
+       to the chat page it came from (lib/claude-esc-official.js). */
+    if (!real && step('claude-esc-official')) await require('./lib/claude-esc-official').run({ ...ccT, user: p.user });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

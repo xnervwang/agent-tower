@@ -3,10 +3,10 @@
    All rights reserved. */
 
 /* The ask for a token mode over the message box of every chat page (token-ask.js), drawn as the banner of Codex's
-   Windows sandbox setup (codex-composer.css .cx-winsandbox): the token mode's dashboard icon, the question over its
-   words with Learn More at their end as a link, and Not now and Choose a Mode... at the right. In a card narrower than
-   434 pixels, as in the sidebar, the two buttons go under the words, sharing the card's width. While the list of modes
-   is open, the buttons wait. */
+   Windows sandbox setup (codex-composer.css .cx-winsandbox): the token mode's dashboard icon, the question with its
+   detail under it and a Learn More link at the detail's end, and Not now and Choose a Mode... at the right. In a card
+   narrower than 434 pixels, as in the sidebar, the two buttons go under the words, sharing the card's width. While the
+   list of modes is open, the buttons wait. */
 .tk-ask-wrap {
   container: tk-ask / inline-size;
   margin-bottom: 8px;

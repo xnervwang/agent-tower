@@ -161,13 +161,12 @@
  * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
  * Changes instead, as Claude Code's own diff; its right side's path is listed under the context key
  * agentTower.chat.openDiffs while the request is open, and a Claude Code request's under agentTower.chat.proposedDiffs
- * too. That of a
- * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
- * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
- * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
- * 'deny', { message }) is called with them, and without the third argument for a denial with none. An OpenCode
- * request is denied without them, its answer having no room for them, and the words then go as the user's next
- * message, which OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
+ * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
+ * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
+ * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
+ * { message }) is called with them, and without the third argument for a denial with none. An OpenCode request is
+ * denied without them, its answer having no room for them, and the words then go as the user's next message, which
+ * OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -334,6 +333,7 @@ const CHILD_FLUSH_MS = 200;
 const HIDDEN_FLUSH_MS = 1000;
 const ownId = require('../host/source-id');
 const codexPolicy = require('../host/codex-policy');
+const { createModePicks } = require('../host/claude-mode-picks');
 const sendBlocked = require('../host/send-blocked');
 const { imageBytes, CODEX_MAX_BYTES } = require('../host/reply-images');
 const { messageOf } = require('../host/rewind');
@@ -710,9 +710,10 @@ function subscribe(conversation, listener) {
 
 const fileRef = (p) => (typeof p === 'string' && p && p.length <= 1024 && !/[\0\r\n]/.test(p) ? p : '');
 
-/* The PDF and text files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from the
-   page's: of the kinds the agent takes (`takes`, its attachments()), each a file's name without a folder and the
-   base64 of a file that is not empty, within the page's limits (media/composer.js documentFits), counted again here.
+/* The PDF, text and other files of a message as send() takes them (src/engines/contract.js DocumentAttachment), from
+   the page's: of the kinds the agent takes (`takes`, its attachments(): `pdf`, `text`, and `anyFile` for a 'file'),
+   each a file's name without a folder and the base64 of a file that is not empty, within the page's limits
+   (media/composer.js documentFits), counted again here.
    A text an editor command attached (`context` 'editor': a notebook cell, the problems at a place, a failed test)
    keeps that mark and its whole name, as its card shows it: a slash there is part of a problem's message, not a
    folder.
@@ -725,13 +726,14 @@ function documentsOf(list, takes) {
   const out = [];
   const sizes = [];
   for (const d of Array.isArray(list) ? list : []) {
-    if (!d || (d.kind !== 'pdf' && d.kind !== 'text') || !takes || takes[d.kind] !== true) continue;
+    if (!d || !takes || (d.kind === 'file' ? takes.anyFile !== true : (d.kind !== 'pdf' && d.kind !== 'text') || takes[d.kind] !== true)) continue;
     if (typeof d.data !== 'string' || !d.data || d.data.length % 4 !== 0 || !BASE64.test(d.data)) continue;
     const size = base64Bytes(d.data);
     if (!size || pageLogic.documentFits(size, sizes)) continue;
     sizes.push(size);
     const editor = d.kind === 'text' && d.context === 'editor';
-    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType: d.kind === 'pdf' ? 'application/pdf' : 'text/plain', data: d.data,
+    const mediaType = d.kind === 'pdf' ? 'application/pdf' : d.kind === 'file' ? 'application/octet-stream' : 'text/plain';
+    out.push({ kind: d.kind, name: editor ? editorTextName(d.name) : documentName(d.name), mediaType, data: d.data,
       ...(editor ? { context: 'editor' } : {}), ...(d.kind === 'text' && d.pasted === true ? { pasted: true } : {}) });
   }
   return out;
@@ -778,9 +780,9 @@ function commandOfInput(input) {
   return v && typeof v.command === 'string' ? v.command : '';
 }
 
-/* The prompt call `item` shows alone in its box on a page of `engine`, the whole of it from the call's input: a Claude
-   Code Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view
-   keeps of another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
+/* The prompt that call `item` shows alone in its box on a page of `engine`, whole, from the call's input: a Claude Code
+   Agent's (Task in older versions), as media/claude-agent-prompt.js promptOf finds it, or the prompt the view keeps of
+   another page's subagent call (view-model.js SUBAGENT_CALLS); '' for any other call. */
 function promptOfCall(item, engine) {
   const claude = engine === 'claude';
   if (!item || (claude ? !/^(Agent|Task)$/.test(String(item.name || '')) : typeof item.prompt !== 'string')) return '';
@@ -1192,9 +1194,10 @@ class ChatPanel {
     let focusOn = false;
     /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
     try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
-    /* A Codex page that opens on a conversation's messages holds back the whole page until they are drawn and the message
-       box's row with them ('rows'), Codex's mark in its middle meanwhile, as Codex's page opens one: its first frame is
-       then the page as it stays, not its header without the title, an empty log and an empty message box. */
+    /* A Codex page that opens on a conversation's messages holds back the whole page, with Codex's mark in its middle,
+       until they are drawn and the message box's row with them ('rows'), as Codex's own page opens a conversation: its
+       first frame is then the page as it stays, not its header without the title, an empty log and an empty message
+       box. */
     const wholePage = engine === 'codex' && heldWelcome;
     /* A Claude Code or OpenCode page in the sidebar that opens on a conversation's messages holds back the whole page
        until they are drawn ('title'): its header is drawn there only once the conversation has a title
@@ -1203,9 +1206,10 @@ class ChatPanel {
     const sideHeld = sideBar && (engine === 'claude' || engine === 'opencode') && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : []), ...(sideHeld ? ['title'] : [])].join(' ');
-    /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
-       placeholder): on a Codex page Codex's composer's, a follow-up's on a page that opens on messages and else a new
-       conversation's, Codex's home page's in the sidebar (media/codex-chrome.js placeholderOf). */
+    /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
+       placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
+       messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js
+       placeholderOf). */
     const idleWords = engine === 'claude' ? 'Ask Claude'
       : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
@@ -1216,9 +1220,9 @@ class ChatPanel {
     /* The page is drawn before its style sheets apply, VS Code's own padding still round it, and laid out again once
        they do, its header, log and message box all moving: it stays hidden until the last of them
        (media/page-shown.css) shows it. */
-    /* A Codex page is given where the conversation's folder is (src/host/codex-chrome.js whereOf) in its HTML, so that
-       its Work locally row and its header in the sidebar are as they will stay from its first frame
-       (media/codex-chrome.js): the host's word after the page has loaded can come after the page's first frames. */
+    /* A Codex page gets the conversation's folder (src/host/codex-chrome.js whereOf) in its HTML, so that its Work
+       locally row and its header in the sidebar are as they will stay from its first frame (media/codex-chrome.js): the
+       host's message after the page has loaded can arrive after the page's first frames. */
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
@@ -2236,7 +2240,7 @@ ${files.scripts}
         if (!refs.length && !draft) return;
       }
     }
-    /* `pastes`, the words of Pasted text cards to put in the box again, as a restored tab's draft held them. */
+    /* `pastes`: the text of the Pasted text cards a restored tab's draft held, to put in the box as cards again. */
     const pastes = Array.isArray(payload.pastes) ? payload.pastes.filter((t) => typeof t === 'string' && t).slice(0, 20) : [];
     const msg = { type: 'compose', refs, draft, ...(pastes.length ? { pastes } : {}) };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
@@ -2380,8 +2384,11 @@ ${files.scripts}
     /* With them, for the mode's tooltip, the approval policy and sandbox of a conversation whose engine says them
        (`policy`, src/host/codex-policy.js: null while Codex has reported none). */
     const policy = codexPolicy.policyOf(this.conversation);
-    this.post({ type: 'options', options: this.options, ...(policy === undefined ? {} : { policy }),
-      ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
+    /* A Claude Code conversation's mode picked in the page and not yet answered, with how many picks the page had sent
+       (claude-mode-picks.js). */
+    const picks = this.conversation.engine === 'claude' ? this.modePicks || (this.modePicks = createModePicks()) : null;
+    this.post({ type: 'options', options: picks ? picks.shown(this.options) : this.options, ...(picks ? { modePicks: picks.heard() } : {}),
+      ...(policy === undefined ? {} : { policy }), ...(this.movingTo ? { moving: { id: 'channel', value: this.movingTo } } : {}) });
   }
 
   /* Calls the conversation's optional method `name`; `fallback` if it is missing, throws or returns null. */
@@ -2433,7 +2440,7 @@ ${files.scripts}
         /* Other names a command answers to in the / list (/checkpoint and /undo for /rewind). */
         const aliases = Array.isArray(c.aliases) ? c.aliases.filter((a) => typeof a === 'string' && /^[\w:.-]{1,64}$/.test(a)).slice(0, 8) : [];
         return { name: c.name, description: String(c.description || ''), icon: typeof c.icon === 'string' ? c.icon : '', ...(c.args === true ? { args: true } : {}), ...(c.over === true ? { over: true } : {}),
-          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}) };
+          ...(aliases.length ? { aliases } : {}), ...(c.unlisted === true ? { unlisted: true } : {}), ...(c.filterOnly === true ? { filterOnly: true } : {}) };
       });
     /* The agent's program's version, for the foot of the command menu (contract.js programVersion). */
     const version = String(this.read('programVersion', '') || '').trim();
@@ -2443,7 +2450,7 @@ ${files.scripts}
   postCaps() {
     const a = this.read('attachments', {});
     this.post({ type: 'caps', images: a.images === true, files: a.files === true && !!this.findFiles, selection: a.selection === true && !!this.selection,
-      pdf: a.pdf === true, text: a.text === true,
+      pdf: a.pdf === true, text: a.text === true, anyFile: a.anyFile === true,
       rewind: !!this.rewind, info: !!this.info, replyImages: this.drawsImages(), connect: !!this.connectProvider, forkFrom: !!this.forkFrom,
       rewindModes: this.rewind ? this.rewindModes.slice() : [],
       /* Where putting back the code alone is offered in a message's menu, as Claude Code's Rewind code to here. Codex's
@@ -3144,9 +3151,9 @@ ${files.scripts}
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
       /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
-         titled as the Claude Code panel's new look titles it, "Bash input", "Bash output", "Web fetch output" (partTitle),
-         in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open (`named`). Every
-         page names it so. */
+         under the title the Claude Code panel's new look gives it, "Bash input", "Bash output", "Web fetch output"
+         (partTitle), in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open
+         (`named`). Every page names it so. */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const engine = this.state.engine;
@@ -3533,19 +3540,25 @@ ${files.scripts}
       case 'setOption': {
         const id = String(msg.id || '');
         const value = String(msg.value || '');
+        /* A Claude Code page numbers its mode picks (`pick`), and the latest one shows until it is answered, one the
+           conversation does not offer too (claude-mode-picks.js); a Shift+Tab press says when its run began (`cycle`). */
+        const claudeMode = id === 'mode' && this.conversation.engine === 'claude';
+        const pick = claudeMode ? (this.modePicks || (this.modePicks = createModePicks())).pick(value, msg.pick) : null;
+        const cycle = claudeMode && typeof msg.cycle === 'number' && Number.isFinite(msg.cycle) ? msg.cycle : undefined;
         const opt = this.options.find((o) => o && o.id === id);
-        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) break;
+        if (!opt || !Array.isArray(opt.values) || !opt.values.some((v) => v && v.value === value)) { if (pick) { this.modePicks.answered(pick); this.postOptions(); } break; }
         /* A Codex conversation changing channel waits, up to about a minute, for Codex on the old one to let go of it:
            meanwhile the options the page is given say where it is going (`moving`). */
         const moves = id === 'channel' && this.conversation.engine === 'codex';
         Promise.resolve().then(() => this.confirmOption(opt, value, { inPage: msg.inPage === true })).then((go) => {
           if (!go) return undefined;
           if (moves) { this.movingTo = value; this.postOptions(); }
-          return this.conversation.setOption(id, value);
+          return cycle === undefined ? this.conversation.setOption(id, value) : this.conversation.setOption(id, value, { cycle });
         }).then(
-          () => { if (moves) this.movingTo = ''; this.options = this.readOptions(); this.postOptions(); },
+          () => { if (moves) this.movingTo = ''; if (pick) this.modePicks.answered(pick); this.options = this.readOptions(); this.postOptions(); },
           (err) => {
             if (moves) this.movingTo = '';
+            if (pick) this.modePicks.answered(pick);
             this.showError(this.conversation.engine === 'codex' && id === 'mode' ? new Error(PERMISSIONS_FAILED) : err);
             this.options = this.readOptions();
             this.postOptions();
@@ -3791,11 +3804,11 @@ ${files.scripts}
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
     } else if (action === 'delete') {
-      /* Delete, as on Codex's own page: the message goes and the message box is left as it is. */
+      /* Delete, as on Codex's own page: removes the message and leaves the message box as it is. */
       await c.unqueue(id);
     } else if (action === 'edit') {
-      /* Edit message, as on Codex's own page: the message comes out of the queue and its words and images go into the
-         message box, after what the box holds, so that it is sent again only when you send it. */
+      /* Edit message, as on Codex's own page: the message comes out of the queue, and its words and images go into the
+         message box after what the box holds; it is not sent until you send it again. */
       const got = await c.unqueue(id);
       if (!got) return;
       if (typeof got.text === 'string' && got.text) this.post({ type: 'compose', refs: [], draft: got.text });

@@ -82,7 +82,7 @@ const STYLES = Object.freeze([
      ink, after chat.css, whose rules for the box's text and height it replaces. */
   ['media', 'claude-failed-out.css'],
   /* Show less under a command's whole output on any agent's page, after chat.css, claude-out-fold.css and
-     claude-out-tail.css, whose rules for the box's button it sets again for that button. */
+     claude-out-tail.css, whose rules for the box's button it overrides. */
   ['media', 'claude-out-less.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
@@ -95,7 +95,7 @@ const STYLES = Object.freeze([
   ['media', 'claude-review-offer.css'],
   ['media', 'signin-page.css'],
   ['media', 'claude-signin.css'],
-  /* Codex's sign-in page over a new Codex conversation's page in a tab (media/codex-signin.js). */
+  /* Codex's sign-in page, over the page of a new conversation in a tab (media/codex-signin.js). */
   ['media', 'codex-signin.css'],
   ['media', 'send-blocked.css'],
   ['media', 'resume-failed.css'],
@@ -488,6 +488,9 @@ const SCRIPTS = Object.freeze([
   /* The room kept for plan mode's words on a Claude Code page (claude-mode-pill.css --cl-plan-room). */
   ['media', 'claude-mode-hold.js'],
   ['media', 'claude-edit-failure.js'],
+  /* The words a Claude Code page's rows end in where the panel words them by what the program says of the call (Not
+     applied, Failed, a command's exit code), before chat.js, which reads it as window.ClaudeEndWords. */
+  ['media', 'claude-end-words.js'],
   ['media', 'claude-shell-failure.js'],
   ['media', 'claude-tool-notes.js'],
   ['media', 'tool-file-row.js'],
@@ -552,6 +555,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-model-name.js'],
   /* What the model and mode buttons say before the program has said, which chat.js reads as window.ClaudeStartPills. */
   ['media', 'claude-start-pills.js'],
+  /* Which mode a Claude Code page keeps as Shift+Tab goes round faster than the program answers (window.ClaudeModePicks),
+     before chat.js. */
+  ['media', 'claude-mode-picks.js'],
   ['media', 'claude-row-sides.js'],
   ['media', 'claude-whole-file.js'],
   ['media', 'claude-write-open.js'],
@@ -624,7 +630,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-tail.js'],
   /* What a failed command printed, line by line, which chat.js draws its box with. */
   ['media', 'claude-failed-out.js'],
-  /* Show less under a command's whole output on any agent's page, which chat.js folds the box again with. */
+  /* Show less under a command's whole output on any agent's page; chat.js folds the box again with it. */
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
@@ -649,6 +655,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-diff-preview.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* What a declined, stopped or interrupted call's box shows of its result, which chat.js reads as
+     window.ClaudeEndedWords. */
+  ['media', 'claude-ended-words.js'],
   /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
   ['media', 'claude-edit-search.js'],
   /* The states of the Claude Code request that waits first, which chat.js gives its cards. */

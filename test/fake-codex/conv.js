@@ -123,14 +123,14 @@ function handle(method, params, fake) {
       write(s);
       const t = threadOf(fake, tid, kept);
       fake.threads.set(tid, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/resume': {
       const kept = of(read(), id);
       const t = threadOf(fake, id, kept);
       fake.threads.set(id, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/read': {
@@ -163,7 +163,7 @@ function handle(method, params, fake) {
       write(s);
       const t = threadOf(fake, tid, kept);
       fake.threads.set(tid, t);
-      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } });
+      fake.reply({ thread: t, model: kept.model, modelProvider: 'test', reasoningEffort: kept.effort, ...fake.asking(t.cwd) });
       return true;
     }
     case 'thread/revert': {

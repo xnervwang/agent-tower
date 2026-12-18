@@ -95,6 +95,37 @@ async function faKeys(t, chat, key, n) {
   return out;
 }
 const wentRound = (presses) => presses.length > 0 && presses.every((x) => x.open && x.page && x.want !== null && x.at === x.want);
+/* In the page: the last drawn dialog matching `sel`, its controls in the order Tab goes through them (taken as the page
+   takes them, codex-chrome.js focusables), which of them has the keyboard's focus, and whether the page has it at all. */
+function readBoxFocus(sel) {
+  const ds = [...document.querySelectorAll(sel)].filter((d) => d.getClientRects().length > 0);
+  const d = ds[ds.length - 1] || null;
+  const a = document.activeElement;
+  const name = (n) => (n.getAttribute('aria-label') || n.textContent || n.placeholder || n.className || n.tagName).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const ring = d ? [...d.querySelectorAll('button, a[href], [tabindex], input, select, textarea')]
+    .filter((n) => !n.disabled && !(n.tabIndex < 0) && n.getClientRects().length > 0) : [];
+  const i = ring.indexOf(a);
+  return { open: !!d, at: i >= 0 ? `${i} ${name(a)}` : `outside (${a ? a.id || String(a.className || '') || a.tagName : 'none'})`,
+    ring: ring.map((n, k) => `${k} ${name(n)}`), page: document.hasFocus() };
+}
+/*
+ * Presses `key` (Tab or Shift+Tab) `n` times in the open dialog `sel` of chat page `chat`; resolves with where the focus
+ * was after each press, and where it was to be (`want`): the control after the one it was on, or before it for
+ * Shift+Tab, round the dialog's controls (the same one again in a dialog of one control).
+ */
+async function boxKeys(t, chat, sel, key, n) {
+  const { page, until } = t;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const was = await chat.evaluate(readBoxFocus, sel);
+    const k = was.ring.indexOf(was.at);
+    const want = k < 0 ? null : was.ring[(k + (key === 'Shift+Tab' ? was.ring.length - 1 : 1)) % was.ring.length];
+    await page.keyboard.press(key);
+    const now = await until(async () => { const x = await chat.evaluate(readBoxFocus, sel); return x.at === want || x.at !== was.at || !x.page ? x : null; }, 2000, 50) || await chat.evaluate(readBoxFocus, sel);
+    out.push({ ...now, want });
+  }
+  return out;
+}
 /* In the page: the hover of one of Codex's controls, its ground and words, and the ground of the page under it (the
    body's fill, or the editor's where the body has none). */
 function readTip() {
@@ -232,4 +263,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readEdge, readDialog, readTip, readFaFocus, faKeys, wentRound };
+module.exports = { run, readEdge, readDialog, readTip, readFaFocus, faKeys, wentRound, readBoxFocus, boxKeys };

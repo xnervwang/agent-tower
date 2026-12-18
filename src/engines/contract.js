@@ -867,7 +867,7 @@
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *                    Claude Code's `besideWords` is true on a call of the conversation's own that came in one message
- *                    with words of the model's (a record of the transcript holding a text besides the call, live and
+ *                    with words of the model's (a transcript record that holds text alongside the call, live and
  *                    replayed), which Claude Code's panel draws in the row of those words and its Focus view keeps.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
  *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
@@ -878,7 +878,9 @@
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
- *                    it rather than by what the program told the model.
+ *                    it rather than by what the program told the model. A declined one also has `unrecorded: true`
+ *                    when the program's entry for the result does not say why the call did not run (an older
+ *                    transcript), for which the Claude Code panel does not write Declined at the row's end.
  *                    Claude Code's `failed: true` is set on a result whose `isError` is false but whose words, as the
  *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no
  *                    `Links:` line); a page draws it as a failed call. A WebSearch's `display.query` is the query the
@@ -891,6 +893,9 @@
  *                    removed, more?, written? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`)
  *                    and the new (`n`), { k: '@', t: '' } between two runs; a Write's also has `written`, the text its
  *                    result says it wrote, left out over 20000 characters; a declined edit and an older transcript give none.
+ *                    A Write that ended done without `display.patch` and without an account that says it made the file
+ *                    has `uncounted: true`: its result tells no lines it added or removed, and a page counts the text
+ *                    of its input by its lines alone, as the Claude Code panel does.
  *                    A Codex command gives `display.durationMs` and `display.processId`, how long it ran and its process
  *                    as Codex gives them (null when not). A Codex MCP call that did not fail gives `display.mcp`,
  *                    { content: its result's content blocks as the tool gave them, a block too large marked
@@ -1157,30 +1162,34 @@
  * or the web address it was sent as, which the page does not fetch. Codex's carry them live and replayed. Codex's long
  * paste is a 'paste' named by its start, and the first message of a Codex subagent that took over its parent's turns
  * carries a 'parent-context' first, named "Parent chat" (src/engines/codex/subagent-open.js).
- * A 'document' is a PDF or a text file sent with the message (send's extra.documents): `name` is the file's name
- * ('Document' when it had none), `mediaType` 'application/pdf' or 'text/plain', and `size` its bytes; it carries
+ * A 'document' is a file sent with the message (send's extra.documents): `name` is the file's name ('Document' when
+ * it had none), `mediaType` 'application/pdf', 'text/plain' or, for a file of another type, 'application/octet-stream',
+ * and `size` its bytes; it carries
  * none of the file, live or replayed, but a long paste of a Claude Code message (DocumentAttachment `pasted`), which
  * carries the paste's whole `text` for the page to open: live, from the userMessage the message is sent with on, and
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
  * A 'selection' carries the `text` that went to the agent for it, for its card's Show the text that was sent, where
- * the engine has it: Claude Code's the words of its <ide_selection> block, live and replayed, or, live, the lines it
- * sent after the message's words; OpenCode's the selection as it sent it, live and replayed; none of Codex's, whose
- * panel sends no selection's text.
+ * the engine has it: Claude Code's, the words of its <ide_selection> block, live and replayed, or the lines it sent
+ * after the message's words (live only); OpenCode's, the selection as it sent it, live and replayed; none of Codex's,
+ * whose panel sends no selection's text.
  * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 
 /**
  * A PDF or a text file the user attached to a message, as Claude Code's panel takes one: `kind` 'pdf' with
- * `mediaType` 'application/pdf', or 'text' with 'text/plain'; `name` the file's name without a folder; `data` the
- * file's bytes in base64, as they were (a text file is not decoded on the page: the engine decodes it as its agent
- * needs). The page sends one only to an engine whose attachments() says `pdf` or `text`, at most 8 with a message,
- * each at most 32 MB and together at most 64 MB, and none that is empty. An engine sends them after the message's
- * images and before its words, in the order given, and gives each a 'document' Attachment on the userMessage.
- * Codex's takes `text` alone, since Codex has no way to read a PDF and takes no file's content with a message: each
- * text file is written, decoded to UTF-8, to a folder of the conversation's own and named by its path in the message's
- * list of files, after the files the message names and before its words, as Codex's panel sends a file attached; the
- * message's images go as their own items after its text, as ever (src/engines/codex/documents.js).
+ * `mediaType` 'application/pdf', or 'text' with 'text/plain'; or, for an engine whose attachments() says `anyFile`,
+ * 'file' with 'application/octet-stream', a file of any other type; `name` the file's name without a folder; `data`
+ * the file's bytes in base64, as they were (a text file is not decoded on the page: the engine decodes it as its agent
+ * needs). The page sends one only to an engine whose attachments() says `pdf`, `text` or `anyFile` for its kind, at
+ * most 8 with a message, each at most 32 MB and together at most 64 MB, and none that is empty. An engine sends them
+ * after the message's images and before its words, in the order given, and gives each a 'document' Attachment on the
+ * userMessage.
+ * Codex's takes `text` and `anyFile`, and no `pdf`, since Codex takes no file's content with a message: each file is
+ * written to a folder of the conversation's own, a text one decoded to UTF-8 and any other as it is, and named by its
+ * path in the message's list of files, after the files the message names and before its words, as Codex's panel sends
+ * a file picked with its "+"; the message's images go as their own items after its text, as ever
+ * (src/engines/codex/documents.js).
  * `context` 'editor' marks a text an editor command attached (a notebook cell, the problems at a place, a failed
  * test), named as its card shows it rather than by a file; a Claude Code message sends it with the context Claude
  * Code's panel gives such a text (src/engines/claude/attachments.js EDITOR_CONTEXT), and the other engines as any text
@@ -1189,7 +1198,7 @@
  * Code's panel sends a paste, as a text block in its place and listed in the message's inline_pastes, so that Claude
  * Code tells the model it was pasted (src/engines/claude/attachments.js wireContentOf()), and the other engines as any
  * text file.
- * @typedef {{ kind: 'pdf' | 'text', name: string, mediaType: string, data: string, context?: 'editor', pasted?: true }} DocumentAttachment
+ * @typedef {{ kind: 'pdf' | 'text' | 'file', name: string, mediaType: string, data: string, context?: 'editor', pasted?: true }} DocumentAttachment
  */
 
 /**
@@ -1466,7 +1475,7 @@
  *   options(): ConfigOption[],
  *   setOption(id: string, value: string): Promise<void>,
  *   commands(): Array<{ name: string, description: string }>,
- *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
+ *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean, anyFile?: boolean },
  *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string, byEscape?: boolean }): boolean,
  *   respondQuestion(requestId: string, answer: { action: 'accept', content: object, always?: true, destination?: string } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,

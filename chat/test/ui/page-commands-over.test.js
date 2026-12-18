@@ -33,7 +33,7 @@ async function until(ok, what) {
 }
 
 test("the host's page commands keep `over` and `args` in the menu, so the page's stand in for the program's of their name", () => {
-  assert.match(PAGE, /const list = hostCommands\.map\(\(c\) => \(\{ name: c\.name, description: c\.description, icon: c\.icon,\n\s*\.\.\.\(c\.over === true \? \{ over: true \} : \{\}\), \.\.\.\(c\.args === true \? \{ args: true \} : \{\}\),/);
+  assert.match(PAGE, /const list = hostCommands\.map\(\(c\) => \(\{ name: c\.name, description: c\.description, icon: c\.icon,(?: \.\.\.\(c\.filterOnly === true \? \{ filterOnly: true \} : \{\}\),)?\n\s*\.\.\.\(c\.over === true \? \{ over: true \} : \{\}\), \.\.\.\(c\.args === true \? \{ args: true \} : \{\}\),/);
   const agent = [{ name: 'copy', description: "the program's" }, { name: 'model', description: "the program's" }, { name: 'review', description: '' }];
   const page = [{ name: 'copy', description: 'Copy the latest reply', over: true, args: true }, { name: 'model', description: 'Choose the model', over: true }];
   const got = C.slashItems(agent, page, '', {});

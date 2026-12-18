@@ -33,13 +33,13 @@
  * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
  * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
  * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
- * runs only that conversation. A conversation that has had no message, and was never handed one, is closed at once when
- * the last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens
- * it again has its engine open it as after the idle close. The host uses the `pending` list alone to check for work:
+ * runs only that conversation. A conversation that has had no message, sent or handed to it, is closed at once when the
+ * last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens it
+ * again has the engine open it, as after the idle close. The host uses the `pending` list alone to check for work:
  * Claude Code starts MCP servers on stdio at startup, and counting them would keep the conversation open forever
  * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits;
- * stop() stops each turn that runs and the commands each conversation left running in the background, waits a few
- * seconds for them to end, and then closes everything at once.
+ * stop() stops every running turn and the background commands each conversation left, waits a few seconds for them to
+ * end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -193,7 +193,8 @@ const RUNNERS_STOP_MS = 3000;
 const OWN_SESSIONS = new Set(['session', 'worker']);
 /* Why the host closes a conversation a window asked it to let go of (letGo). */
 const LET_GO = 'a window that runs its conversations itself opens it';
-/* Why the host closes a conversation the last window that showed it left before its first message (leftUnspoken). */
+/* The reason logged when the host closes a conversation whose last window left before its first message
+   (leftUnspoken). */
 const LEFT_UNSPOKEN = 'it had no message and no window shows it any more';
 /* How long a conversation a window waits to have let go of (letGo) is kept once background work of it ended: its
    program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
@@ -571,10 +572,11 @@ function createHost(deps) {
       closeRecord(rec, { why: LET_GO });
     });
   }
-  /* Whether `rec` is to be closed at once: a window attached to it since it opened here (`shown`), the last one has
-     left, and it has had no message (unspoken()) nor been handed one, with no turn running and no work going on. One
+  /* Whether `rec` is to be closed at once: a window has attached to it since it opened here (`shown`) and the last one
+     has left, while it has had no message (unspoken()) and none was handed to it, no turn runs and no work goes on. One
      no window has attached to (a supervisor's --open before its first message, one taken on from an earlier host) is
-     left to the idle close, and so is every one while the host stops or hands over, which keeps what it hands on. */
+     left to the idle close, and so is every one while the host stops or hands over: a handover keeps what it passes
+     on. */
   const leftUnspoken = (rec) => !closing && rec.shown === true && !rec.clients.size && !rec.receipts.size && !rec.handed.length && unspoken(rec)
     && turnOver(rec.conv) && !busy(rec);
   function reviewLeft(rec) {
@@ -742,7 +744,7 @@ function createHost(deps) {
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
       /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
       userAt: 0, otherAt: 0,
-      /* Whether a window has attached to it since it opened here (leftUnspoken). */
+      /* Set once a window attaches to it (leftUnspoken). */
       shown: false,
       /* Whether it has had a message (SPOKE): from its history, the events an earlier host took, or what its engine says
          of its last message and reply. */

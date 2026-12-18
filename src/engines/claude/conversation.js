@@ -147,11 +147,11 @@
  *
  * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
  * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
- * setting the next start applies again), Thinking (`thinking`, for a model whose entry says supportsThinkingOff: off
- * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it and sets
- * it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`, Switch
- * models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to the
- * user's settings.json.
+ * setting the next start applies again), Thinking (`thinking`, unless the model's entry says supportsThinkingOff
+ * false: off starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it
+ * and sets it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`,
+ * Switch models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to
+ * the user's settings.json.
  *
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
@@ -745,6 +745,13 @@ function createConversation(opts) {
   let initMode = '';
   /* Whether the mode the program starts in is still the engine's to decide (holdMode()), until a mode is picked. */
   let modeHeld = false;
+  /* The latest mode picked ({ value, n }) while the program has yet to answer its set_permission_mode, else null. The
+     options name it meanwhile, as Claude Code's panel shows a mode from the moment it is picked, so that the answer to
+     an earlier pick (Shift+Tab pressed again before the program answered) does not bring the earlier mode back.
+     `modePicks` numbers the picks and `modeAnswered` is the number of the latest one whose answer set `mode`. */
+  let modeAsked = null;
+  let modePicks = 0;
+  let modeAnswered = 0;
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
@@ -2197,7 +2204,8 @@ function createConversation(opts) {
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    const named = mode || initMode;
+    /* A mode picked is shown from the pick on, before the program has answered it (modeAsked). */
+    const named = (modeAsked && modeAsked.value) || mode || initMode;
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
@@ -2218,7 +2226,12 @@ function createConversation(opts) {
       ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
-    if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
+    /* As Claude Code's panel offers Thinking in its command menu: unless the model's row says supportsThinkingOff:
+       false, so also before the program has listed its models. The panel's model menu has no Thinking; the page's
+       lists it there only for a row that says true (`modelMenu`). */
+    if (!now_ || now_.supportsThinkingOff !== false) {
+      out.push({ ...toggle('thinking', !thinkingOff), ...(now_ && now_.supportsThinkingOff === true ? { modelMenu: true } : {}) });
+    }
     if (info) out.push(toggle('switchModelsOnFlag', applied.switchModelsOnFlag));
     return out;
   };
@@ -2255,9 +2268,12 @@ function createConversation(opts) {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
       if (value === 'bypassPermissions' && !allowBypass()) throw new Error('Bypass permissions is not allowed: turn on the setting that allows it (Allow Dangerously Skip Permissions) first.');
       let took = true;
+      const pick = { value, n: ++modePicks };
       if (proto && !proto.closed) {
         const asked = proto;
+        modeAsked = pick;
         try { await asked.request('set_permission_mode', { mode: value }); } catch (e) {
+          if (modeAsked === pick) modeAsked = null;
           if (value !== 'bypassPermissions') throw e;
           /* Refused, as by a program started without allowing it: the mode stays, and unless "Switch to bypass
              permissions?" is on offer the conversation says so, as Claude Code's panel does. */
@@ -2270,8 +2286,10 @@ function createConversation(opts) {
           }
         }
       }
-      /* A mode picked ends the engine's hold on it (holdMode()). */
-      if (took) { mode = value; modeHeld = false; }
+      if (modeAsked === pick) modeAsked = null;
+      /* A mode picked ends the engine's hold on it (holdMode()). An answer that comes after a later pick's answer does
+         not undo that pick. */
+      if (took && pick.n > modeAnswered) { modeAnswered = pick.n; mode = value; modeHeld = false; }
     } else if (optionId === 'ultracode' || optionId === 'thinking' || optionId === 'switchModelsOnFlag') {
       if (value !== 'on' && value !== 'off') throw new Error(`${SWITCHES[optionId].name} is on or off, not ${value}`);
       const on = value === 'on';

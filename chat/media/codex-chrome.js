@@ -1801,17 +1801,32 @@
 
   /* ---------- the page ---------- */
 
+  /* What in `box` takes the keyboard's focus, in the order Tab goes through it: its buttons, links, fields and anything
+     else given a tab stop, but for what is disabled, out of the tab order or not drawn. */
+  const FOCUSABLE = 'button, a[href], [tabindex], input, select, textarea';
+  function focusables(box) {
+    if (!box || typeof box.querySelectorAll !== 'function') return [];
+    return [...box.querySelectorAll(FOCUSABLE)].filter((n) => !n.disabled && !(n.tabIndex < 0) && (typeof n.getClientRects !== 'function' || n.getClientRects().length > 0));
+  }
+  /* The modal dialogs holdDialog holds the keys of now: Esc is theirs before it stops a turn (escapeTaken). */
+  const held = new Set();
+
   /*
    * The keys of a dialog over a Codex page while it is open, as Codex's dialogs take them: the focus stays among its
    * controls, Tab from the last going on to the first and Shift+Tab from the first back to the last, and Esc dismisses
    * it wherever the focus is; a focus that comes to rest outside it some other way is brought back to the control
-   * that had it last. holdDialog(doc, box, { controls, dismiss }): `controls()` gives the dialog's controls in their
-   * order, `dismiss()` is run for Esc. Returns the function that lets the keys and the focus go, to run as it closes.
+   * that had it last. holdDialog(doc, box, { controls, dismiss, modal }): `controls()` gives the dialog's controls in
+   * their order (by default what in `box` takes the focus, focusables), `dismiss()` is run for Esc. With `modal` false,
+   * as Codex's Share feedback dialog, which leaves the page under it usable, Tab, Shift+Tab and Esc are the dialog's only
+   * while the focus is in it, and a focus that goes out of it stays there. Returns the function that lets the keys and
+   * the focus go, to run as it closes.
    */
-  function holdDialog(doc, box, { controls, dismiss }) {
+  function holdDialog(doc, box, { controls, dismiss, modal = true } = {}) {
+    if (!doc || typeof doc.addEventListener !== 'function') return () => {};
     let last = null;
-    const usable = () => (typeof controls === 'function' ? controls() : []).filter((c) => c && !c.disabled && !c.hidden && c.isConnected !== false);
+    const usable = () => (typeof controls === 'function' ? controls() : focusables(box)).filter((c) => c && !c.disabled && !c.hidden && c.isConnected !== false);
     const onKey = (e) => {
+      if (!modal && !(doc.activeElement && box.contains(doc.activeElement))) return;
       if (e.key === 'Escape' && !e.isComposing) {
         e.preventDefault();
         e.stopPropagation();
@@ -1834,13 +1849,19 @@
       if (back) back.focus();
     };
     doc.addEventListener('keydown', onKey, true);
-    doc.addEventListener('focusin', onIn, true);
+    if (modal) {
+      doc.addEventListener('focusin', onIn, true);
+      held.add(box);
+    }
     return () => {
+      held.delete(box);
       if (typeof doc.removeEventListener !== 'function') return;
       doc.removeEventListener('keydown', onKey, true);
       doc.removeEventListener('focusin', onIn, true);
     };
   }
+  /* Whether a modal dialog holdDialog holds is open. */
+  const dialogHeld = () => held.size > 0;
 
   function create(deps) {
     const { api, el, icon } = deps;
@@ -3346,11 +3367,18 @@
         box.append(title, body, row);
         cover.append(box);
         document.body.append(cover);
-        turnBox = { cover, box, title, body, close, back: null };
-        const shut = () => { cover.hidden = true; const b = turnBox.back; turnBox.back = null; if (b && b.isConnected) b.focus({ preventScroll: true }); };
+        turnBox = { cover, box, title, body, close, back: null, release: null };
+        const shut = () => {
+          if (turnBox.release) turnBox.release();
+          turnBox.release = null;
+          cover.hidden = true;
+          const b = turnBox.back;
+          turnBox.back = null;
+          if (b && b.isConnected) b.focus({ preventScroll: true });
+        };
+        turnBox.shut = shut;
         close.addEventListener('click', shut);
         cover.addEventListener('mousedown', (e) => { if (e.target === cover) shut(); });
-        window.addEventListener('keydown', (e) => { if (!cover.hidden && e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); shut(); } }, true);
       }
       const words = kind === 'autoReview' ? 'Auto-review stats' : 'Memories cited';
       turnBox.title.textContent = words;
@@ -3383,6 +3411,9 @@
       turnBox.back = back || null;
       turnBox.cover.hidden = false;
       turnBox.close.focus();
+      /* As Codex's dialog, it keeps the focus until it closes, and Esc closes it wherever the focus is. */
+      if (turnBox.release) turnBox.release();
+      turnBox.release = holdDialog(document, turnBox.box, { dismiss: turnBox.shut });
     }
     /* Before the … of each reply whose turn's auto-review rejected any, its own Auto-review stats button, as on Codex's
        page; the reply is found by its item's id (chat.js marks each reply with it), its turn by the item. */
@@ -3457,7 +3488,7 @@
     window.addEventListener('message', (ev) => { const m = ev && ev.data; if (m && m.type === 'composer') escStops = m.escapeStops !== false; });
     const disarm = () => { clearTimeout(stopArmed); stopArmed = 0; if (stopBtn) stopBtn.classList.remove('cx-stop-armed'); };
     const escapeTaken = () => {
-      if (pop) return true;
+      if (pop || dialogHeld()) return true;
       for (const id of ['menu', 'modelMenu', 'infoBox', 'subMenu', 'ctxBox', 'outline', 'implementAsk']) { const n = $(id); if (n && !n.hidden) return true; }
       const bg = $('background');
       if (bg && bg.open) return true;
@@ -3511,5 +3542,5 @@
     recentMenuRows, reasoningRows, RECENT_KEY, recentKey, WHERE_HOVER, whereTitle, localHover, whereShown, whereBoot, COMPACT_SAID, COMPACT_WAIT_MS, FLASH_MS, compactSaid, mcpMenuRows,
     rowLayout,
     ROW_KEEP, ringShareWords, heardAgents,
-    FOCUS_KEYS, keyboardFocus, holdDialog, create };
+    FOCUS_KEYS, keyboardFocus, holdDialog, focusables, dialogHeld, create };
 }));

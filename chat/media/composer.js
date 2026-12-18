@@ -236,9 +236,10 @@
     status: { id: 'status', label: 'Status', description: 'Version, session, account, model and server details', note: 'Version, model, servers', section: 'Support', place: 0 },
     docs: { id: 'help-docs', label: 'View help docs', description: 'Open help documentation', section: 'Support', place: 1 },
     /* The host's /feedback, which it offers but where a turn said the organization refuses feedback; the panel leaves
-       it out of a menu filtered by words typed in the box (`unfiltered`). */
+       it out of a menu filtered by words typed in the box (`unfiltered`), and lists /feedback under Slash Commands
+       too (`slash`). */
     feedback: { id: 'report-problem', label: 'Report a problem', description: 'Send feedback to Anthropic or report a bug', section: 'Support', place: 3, only: CLAUDE,
-      sortPriority: 0, unfiltered: true },
+      sortPriority: 0, unfiltered: true, slash: true },
   });
 
   /* The words of an action that another agent's page gives in place of the panel's, where they name Claude Code's own
@@ -338,6 +339,8 @@
     for (const c of own) {
       const a = panelAction(c.name, agentName);
       if (a && a.filterOnly && !words) continue;
+      /* An action the panel lists as a slash command too has that row under Slash Commands as well. */
+      if (a && a.slash) bySection.get(SLASH_SECTION).push({ c, page: true, a: null });
       if (a && a.unfiltered && unfiltered) continue;
       bySection.get(a ? a.section : SLASH_SECTION).push({ c, page: true, a });
     }
@@ -744,11 +747,12 @@
   }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
      says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
-     files }, files meaning the agent reads files named with an @); `tooMany`, `tooLarge` and `overTotal` are the
-     documents past the limits above; `more` the page's own sentences for images past its limits, each said once. */
+     anyFile, files }, files meaning the agent reads files named with an @, anyFile that it takes a file of any type);
+     `tooMany`, `tooLarge` and `overTotal` are the documents past the limits above; `more` the page's own sentences for
+     images past its limits, each said once. */
   function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
     const they = (list) => (list.length === 1 ? 'it’s' : 'they’re');
-    const docs = takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
+    const docs = takes.anyFile ? 'files' : takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
     const works = [...(takes.images ? ['PNG', 'JPG', 'GIF', 'WebP'] : []), ...(takes.pdf ? ['PDF'] : []), ...(takes.text ? ['common text files'] : [])];
     if (works.length && !takes.text) works[works.length - 1] += ' files';
     const listed = works.length < 3 ? works.join(' and ') : `${works.slice(0, -1).join(', ')}, and ${works[works.length - 1]}`;
@@ -889,8 +893,8 @@
   }
   /* How long a value of the information box says "copied" in its place once a click has copied it. */
   const INFO_COPIED_MS = 900;
-  /* What Copy all at the bottom of the information box copies: each of its `rows` ({ label, value }) as
-     "<label>: <value>", one a line, as OpenCode Agent Plus copies them. */
+  /* The text Copy all, at the bottom of the information box, puts on the clipboard: each of its `rows`
+     ({ label, value }) as "<label>: <value>", one a line, as OpenCode Agent Plus copies them. */
   const infoCopyAll = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.label === 'string')
     .map((r) => `${r.label}: ${r.value == null ? '' : r.value}`).join('\n');
   /* Where the information box goes: its bottom 6px above the ℹ button, its left edge
@@ -1341,8 +1345,8 @@
   }
 
   /* The words on the filter's pill: "Agents · 2" with the number of subagents while it shows them all, so that the
-     pill reads as the subagents' filter on its own, in the Claude Code panel's word for them; "Main"; or the subagent's
-     title. The same on every agent's page. */
+     pill alone says it filters subagents, in the Claude Code panel's word for them; "Main"; or the subagent's title.
+     The same on every agent's page. */
   function subagentViewLabel(view, views) {
     const list = Array.isArray(views) ? views : [];
     if (view === 'main') return 'Main';

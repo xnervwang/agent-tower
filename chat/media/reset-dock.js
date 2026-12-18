@@ -32,7 +32,7 @@
   /* The cards in the dock a reset takes away. */
   const DOCKED = ':scope > .question.docked';
 
-  /* The requests named in a view's items: those of its request cards, waiting or answered. */
+  /* The requests of a view's request cards, waiting or answered. */
   function requestsOf(items) {
     const ids = new Set();
     for (const it of Array.isArray(items) ? items : []) {

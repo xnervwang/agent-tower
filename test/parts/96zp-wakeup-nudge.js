@@ -26,7 +26,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   fs.mkdirSync(plans, { recursive: true });
   const logFile = path.join(tmp('codex-wakeup-nudge-log'), 'fake.log');
   let clock = Date.UTC(2026, 11, 13, 12, 0, 0);
-  const env = { CODEX_HOME: home, FAKE_CODEX_LOG: logFile, FAKE_CODEX_EXTRA: extra };
+  /* In Codex's default mode, the one mode in which Codex's panel counts approvals. */
+  const env = { CODEX_HOME: home, FAKE_CODEX_LOG: logFile, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_MODE: 'auto' };
   const engineWith = (timing) => createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }],
     env: { ...process.env, CODEX_HOME: home }, home, codexSettings: () => ({ wakeUps: true }), wakeupTiming: timing });
 
@@ -43,8 +44,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   });
   const isWake = (ev) => ev.type === 'userMessage' && !!wakeup.wakeupMessage(ev.text);
   const isEnd = (ev) => ev.type === 'turnEnd';
-  /* Three commands approved by hand in Ask for approval mode, the third of which brings the suggestion. */
+  /* Three commands approved by hand in Codex's default mode, once its settings are read, the third of which brings the
+     suggestion. */
   const approveThree = async (conv, tag) => {
+    await conv._picksRead();
     for (let k = 1; k <= 3; k++) {
       const requestId = `${tag}-${k}`;
       const shown = next(conv, (ev) => ev.type === 'permission' && ev.requestId === requestId);

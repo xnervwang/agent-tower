@@ -23,12 +23,14 @@
  *                      its first words and Show in text field, which puts the words back, and an × that takes the card
  *                      away; its parts inside the card and none over another (Codex's pasted-text mark in a filled
  *                      square, another shade under the pointer, the × only under the pointer and letting the pointer
- *                      through until then); the page's notes as toasts in one place, newest first, three at a time; the
- *                      button back to the end of a long log, round and over the middle of the box, marked with a dot
- *                      that stands out once rows come in below.
- *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
- *                      first answer; a click on the second's card leaves the focus in the box, where Enter answers that
- *                      one; a click the third; then
+ *                      through until then); the page's notes as toasts in one place, newest first, three at a time;
+ *                      files dropped from the system, a PDF among them, as the squares of files picked with "+", once
+ *                      each and with no toast, a picture's chip beside them in line; the button back to the end of a
+ *                      long log, round and over the middle of the box, marked with a dot that stands out once rows come
+ *                      in below.
+ *   cx-composer-turn   a turn, in Codex's default mode, that asks to run three commands: Enter in the empty box answers
+ *                      the first request with its first answer; a click on the second's card leaves the focus in the
+ *                      box, where Enter answers that one; a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
  *                      Keep manual approvals putting the box back; the Status card with the conversation's id; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
@@ -88,10 +90,13 @@ function letAsk(n) {
 function requests() {
   try { return fs.readFileSync(standDir().log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
 }
-/* Codex for the window is the stand-in, from now until leave(). */
-async function standIn(t) {
+/* Codex for the window is the stand-in, from now until leave(): its conversations in Codex's Read only mode, or in the
+   mode `mode` names (FAKE_CODEX_MODE), such as auto, Codex's default, the one in which Codex's panel counts approvals
+   toward its suggestion of Approve for me. */
+async function standIn(t, { mode = '' } = {}) {
   const s = standDir();
-  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go } };
+  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go,
+    ...(mode ? { FAKE_CODEX_MODE: mode } : {}) } };
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global); return true;', [channel]);
 }
 /* Closes the `tabs` chat tabs in front and gives the window its own Codex back. */
@@ -743,25 +748,87 @@ async function pageStep(t) {
   /* Any left are closed by their ×, so that they are not in the next picture. */
   await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
 
-  /* A PDF dropped on the page, a file Codex takes none of from the computer: one toast says so, once. */
-  const dropped = await chat.evaluate(() => {
+  /* Files dropped from the system go as a file picked with "+" goes (chat.js addFiles, codex-messages.js fileTile): a
+     PDF, which "+" takes by its path, is taken with no toast, as the same square as the picked file, the two names on
+     one line, and a picture's chip beside them has its name on that line too. The picked file dropped again, twice,
+     goes in once, as Codex's panel keeps a file picked twice once, and a file picked after a copy of it was dropped
+     takes the copy's place. The extension compares the bytes ('sameFile'): the page counts its answers, and each look
+     is taken once they have all come. "+" > Files and folders hands the extension the paths it picked
+     ('dropFiles', codex-chrome.js cxChromePicked), as the page does here. */
+  const dropDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-composer-drop-'));
+  const NOTE_WORDS = 'Export notes\nRows are joined with commas.\n';
+  const OTHER_WORDS = 'Other notes\n';
+  const notesPath = path.join(dropDir, 'notes.txt');
+  const otherPath = path.join(dropDir, 'other.txt');
+  fs.writeFileSync(notesPath, NOTE_WORDS);
+  fs.writeFileSync(otherPath, OTHER_WORDS);
+  const b64 = (b) => Buffer.from(b).toString('base64');
+  /* A card's title is the path as VS Code gives it, which on Windows has its drive letter in lower case. */
+  const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
+  /* A PDF's start, its second line the bytes a PDF puts there to say it is binary, so it does not read as text. */
+  const PDF = b64([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10]);
+  const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
+  await chat.evaluate(() => {
+    window.cxSameAnswers = 0;
+    window.addEventListener('message', (e) => { if (e.data && e.data.type === 'sameFile') window.cxSameAnswers++; });
+  });
+  const pick = (file) => chat.evaluate((p) => window.ChatVsCodeApi().postMessage({ type: 'dropFiles', paths: [p] }), file);
+  const drop = (list) => chat.evaluate((given) => {
     const dt = new DataTransfer();
-    /* A PDF's start, its second line the bytes a PDF puts there to say it is binary, so it does not read as text. */
-    dt.items.add(new File([new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10])], 'notes.pdf', { type: 'application/pdf' }));
+    for (const f of given) dt.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
     const ev = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
     document.getElementById('input').dispatchEvent(ev);
     return ev.defaultPrevented;
+  }, list);
+  const readRow = () => chat.evaluate(() => {
+    const mid = (n) => { if (!n) return null; const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
+    const row = document.getElementById('attachments');
+    const tiles = [...row.querySelectorAll(':scope > .cx-file-tile')].map((x) => {
+      const r = x.getBoundingClientRect();
+      return { name: (x.querySelector('.cx-tile-name') || {}).textContent || '', title: x.title, w: r.width, h: r.height, bottom: r.bottom, nameMid: mid(x.querySelector('.cx-tile-name')) };
+    });
+    const chips = [...row.querySelectorAll(':scope > .att-chip')].map((x) => ({ name: (x.querySelector('.att-name') || {}).textContent || '', nameMid: mid(x.querySelector('.att-name')) }));
+    const others = [...row.children].filter((x) => !x.classList.contains('cx-file-tile') && !x.classList.contains('att-chip')).map((x) => x.className);
+    return { tiles, chips, others, answers: window.cxSameAnswers };
   });
-  const refusal = (r) => r.toasts.filter((x) => x.text.startsWith('Couldn’t attach notes.pdf.'));
-  const said = await until(() => chat.evaluate(readToasts).then((r) => (refusal(r).length ? r : null)), 5000);
-  /* Two frames later, for any other toast the same drop would add. */
-  await chat.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  const once = await chat.evaluate(readToasts);
-  check(dropped && !!said && refusal(once).length === 1 && /Only PNG, JPG, GIF, WebP/.test(refusal(once)[0].text),
-    'a PDF dropped on the page is refused in one toast, which says which files work', { dropped, toasts: once.toasts });
-  await shot('cx-composer-pdf-refused', { features: ['codex-pdf-refused-once'], settle: 100,
-    expect: 'At the top of the Codex page, one toast with a close ×: "Couldn’t attach notes.pdf. Only PNG, JPG, GIF, WebP, and common text files work." and how to give the file instead. The same words are not shown in a second toast, and no card for notes.pdf is over the message box.' });
-  await chat.evaluate(() => { for (const x of document.querySelectorAll('.cx-toasts .cx-toast-x')) x.click(); });
+  const clearRow = () => chat.evaluate(() => {
+    for (let i = 0; i < 20; i++) {
+      const x = document.querySelector('#attachments .cx-res-remove, #attachments button[data-remove]');
+      if (!x) break;
+      x.click();
+    }
+  });
+  const refusals = () => chat.evaluate(readToasts).then((r) => r.toasts.filter((x) => /^Couldn’t attach/.test(x.text)).map((x) => x.text));
+  await pick(notesPath);
+  const picked = await until(() => readRow().then((r) => (r.tiles.length === 1 ? r : null)), 10000);
+  const before = picked ? picked.answers : 0;
+  const took = await drop([{ name: 'notes.pdf', type: 'application/pdf', b64: PDF }, { name: 'notes.txt', type: 'text/plain', b64: b64(NOTE_WORDS) }]);
+  await drop([{ name: 'notes.txt', type: 'text/plain', b64: b64(NOTE_WORDS) }]);
+  const row = await until(() => readRow().then((r) => (r.answers >= before + 2 && r.tiles.length >= 2 ? r : null)), 10000);
+  const said = await refusals();
+  check(took && !!picked && !!row && row.tiles.map((x) => x.name).join(', ') === 'notes.txt, notes.pdf' && samePath(row.tiles[0].title, notesPath) && !said.length
+    && !row.chips.length && !row.others.length,
+  'a PDF dropped on a Codex page goes as a file picked with "+" does, with no toast, and the picked file dropped again twice goes in once', { took, picked, row: row || await readRow(), said });
+  check(!!row && row.tiles.length === 2 && SP.near(row.tiles[0].w, row.tiles[1].w, px, 1) && SP.near(row.tiles[0].h, row.tiles[1].h, px, 1)
+    && SP.near(row.tiles[0].bottom, row.tiles[1].bottom, px, 1) && SP.near(row.tiles[0].nameMid, row.tiles[1].nameMid, px, 1),
+  'the dropped file is the same square as the picked one, bottoms in line and the two names on one line', row);
+  await drop([{ name: 'chart.png', type: 'image/png', b64: PNG }]);
+  const withPicture = await until(() => readRow().then((r) => (r.chips.length === 1 ? r : null)), 10000);
+  check(!!withPicture && withPicture.tiles.length === 2 && withPicture.chips[0].name === 'chart.png' && SP.near(withPicture.chips[0].nameMid, withPicture.tiles[0].nameMid, px, 1),
+    'a picture dropped beside them is its chip, its name on the line of the squares\' names', withPicture || await readRow());
+  await shot('cx-composer-dropped-files', { features: ['codex-dropped-files'], settle: 100,
+    expect: 'Over the Codex page\'s message box, one row: two squares of the same size, notes.txt and notes.pdf, each with a file\'s glyph and its name in a bar along its foot, and a small chip chart.png with its thumbnail, its name level with the squares\' names. No toast at the top of the page, and notes.txt only once.' });
+  await clearRow();
+  const cleared = await until(() => readRow().then((r) => (!r.tiles.length && !r.chips.length ? r : null)), 5000);
+  const now2 = cleared ? cleared.answers : 0;
+  await drop([{ name: 'other.txt', type: 'text/plain', b64: b64(OTHER_WORDS) }]);
+  const copy = await until(() => readRow().then((r) => (r.tiles.length === 1 ? r : null)), 10000);
+  await pick(otherPath);
+  const swapped = await until(() => readRow().then((r) => (r.answers >= now2 + 1 && r.tiles.length === 1 && samePath(r.tiles[0].title, otherPath) ? r : null)), 10000);
+  check(!!cleared && !!copy && copy.tiles[0].title === 'other.txt' && !!swapped,
+    'a file picked after a copy of it was dropped takes the copy\'s place: one square, the picked file\'s', { cleared: !!cleared, copy, swapped: swapped || await readRow() });
+  await clearRow();
+  fs.rmSync(dropDir, { recursive: true, force: true });
 
   /* The button back to the end, on a log long enough to scroll. */
   const now = Date.now();
@@ -791,7 +858,7 @@ async function pageStep(t) {
 
 async function turn(t) {
   const { page, ext, check, shot, until, sleep, frameWith } = t;
-  await standIn(t);
+  await standIn(t, { mode: 'auto' });
   /* Keep manual approvals, chosen below, is kept for every Codex conversation of this VS Code; the step puts it back as
      it found it, so that a later step (cx-frame) still sees Codex's suggestion of Approve for me. */
   const keptManual = typeof ext === 'function' ? await ext('return api.test.keepManualApprovals();').catch(() => null) : null;

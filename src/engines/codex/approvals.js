@@ -29,8 +29,8 @@
  *
  * bufferingOf() is the row of Codex holding a reply back for a safety check (model/safetyBuffering/updated).
  *
- * createNudge() counts the approvals the user gives by hand in one conversation in Ask for approval mode; on the third,
- * as Codex's panel does, it suggests Approve for me, once per conversation.
+ * createNudge() counts the approvals the user gives by hand in one conversation while it is in Codex's default mode;
+ * on the third, as Codex's panel does, it suggests Approve for me, once per conversation.
  *
  * A turn Codex stops for a safety reason (an `error` notification whose codexErrorInfo is cyberPolicy,
  * misalignmentPolicyViolation or tooManyDenials, or whose message is Codex's refusal for biology, which Codex's panel
@@ -318,17 +318,17 @@ const NUDGE_TEXT = 'Codex can automatically approve eligible actions while it wo
 const NUDGE_TEXT_CHATGPT = 'Codex can automatically approve eligible actions while it works. Approve for me is in the approval mode menu.';
 
 /*
- * The suggestion of Approve for me in one conversation: note(decision, mode) counts an allowing answer given while the
- * conversation is in Ask for approval mode and returns the row to show on the third, once; null otherwise.
- * `withoutCredits()` says, when the row is made, whether the conversation is signed in with ChatGPT on the openai
- * provider.
+ * The suggestion of Approve for me in one conversation: note(decision, counts) counts an allowing answer where `counts`
+ * says it counts (the conversation in Codex's default mode, conversation.js nudgeCounts) and returns the row to show on
+ * the third, once; null otherwise. An answer that does not count leaves the count as it was. `withoutCredits()` says,
+ * when the row is made, whether the conversation is signed in with ChatGPT on the openai provider.
  */
 function createNudge({ withoutCredits = () => false } = {}) {
   let count = 0;
   let shown = false;
   return {
-    note(decision, mode) {
-      if (shown || mode !== 'ask' || (decision !== 'allowOnce' && decision !== 'allowSession')) return null;
+    note(decision, counts) {
+      if (shown || counts !== true || (decision !== 'allowOnce' && decision !== 'allowSession')) return null;
       count++;
       if (count < NUDGE_AFTER) return null;
       shown = true;
