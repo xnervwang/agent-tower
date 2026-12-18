@@ -15,9 +15,11 @@
  *   { dir: 'held', id, threadId }              a thread/turns/list kept back (below)
  *   { dir: 'released', count }                 the ones kept back, sent once the gate is open
  *
- * A thread/turns/list of a thread CODEX_PROXY_HOLD names (ids, separated by commas) is kept back until the file
- * CODEX_PROXY_GATE exists, so that a step sees the list while those readings have not come. The codex program is the
- * newest openai.chatgpt-* folder's bin/<platform>/codex under CODEX_PROXY_EXTS.
+ * With CODEX_PROXY_HOLD_AFTER=<n>, a thread/turns/list of the summary view (the session list's reading of when a
+ * conversation's last turn ended, src/engines/codex/session-list.js) of any thread past the first <n> threads read so is
+ * kept back until the file CODEX_PROXY_GATE exists: the list reads the newest it has before it answers, <n> of them, and
+ * the rest after, so a step sees the list while those readings have not come. The codex program is the newest
+ * openai.chatgpt-* folder's bin/<platform>/codex under CODEX_PROXY_EXTS.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -25,7 +27,9 @@ const path = require('path');
 
 const exts = process.env.CODEX_PROXY_EXTS || '';
 const logFile = process.env.CODEX_PROXY_LOG || '';
-const hold = new Set(String(process.env.CODEX_PROXY_HOLD || '').split(',').filter(Boolean));
+const holdAfter = Number(process.env.CODEX_PROXY_HOLD_AFTER) >= 0 && process.env.CODEX_PROXY_HOLD_AFTER !== '' ? Number(process.env.CODEX_PROXY_HOLD_AFTER) : Infinity;
+/* The threads whose summary turns were read, in the order they were first asked for. */
+const summaries = [];
 const gate = process.env.CODEX_PROXY_GATE || '';
 /* How often the gate is looked for while something is kept back. */
 const GATE_EVERY_MS = 100;
@@ -66,7 +70,10 @@ process.stdin.on('data', (d) => {
       const threadId = String((m.params && m.params.threadId) || '');
       methods.set(String(m.id), m.method);
       note({ dir: 'in', id: m.id, method: m.method, threadId, ...(m.method === 'thread/list' ? { params: m.params } : {}) });
-      if (m.method === 'thread/turns/list' && hold.has(threadId) && !gateOpen()) { held.push(line); note({ dir: 'held', id: m.id, threadId }); continue; }
+      if (m.method === 'thread/turns/list' && m.params && m.params.itemsView === 'summary') {
+        if (!summaries.includes(threadId)) summaries.push(threadId);
+        if (summaries.indexOf(threadId) >= holdAfter && !gateOpen()) { held.push(line); note({ dir: 'held', id: m.id, threadId }); continue; }
+      }
     }
     toCodex(line);
   }

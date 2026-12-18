@@ -13,11 +13,11 @@
  * off), and background runs and sub-agents are shown (agentTower.sessions.hideBackground off).
  *
  *   rows not read yet    the conversations of the window's folder past the newest the list reads before it answers are
- *                        listed while their reading is kept back, as old as they are and in their place among the
- *                        others (not as new as when Codex took them in), with no dot; once it goes on, the list reads
- *                        again
- *   other folders        the newest conversations of the machine, another folder's, which Codex gives with the
- *                        window's, are read for nothing more: no request about one of them, and none is listed
+ *                        listed while their reading is kept back, with no dot and with the time and place they have once
+ *                        read; once it goes on, the list reads again
+ *   other folders        the newest conversations of the machine, other folders', which Codex gives with the
+ *                        window's, are read for nothing more: every request about one conversation is about a row the
+ *                        window lists, and none of them is listed
  *   sub-agents           a sub-agent whose conversation is not there is listed at the top of its section, and one whose
  *                        conversation is listed right under it, indented
  *   held elsewhere       a conversation a terminal holds is dimmed, its hover naming the terminal, with no process
@@ -84,7 +84,7 @@ async function run(t) {
   const a = await t.instance('cx-list', { install: ['openai.chatgpt'], settings: {
     'agentTower.chat.engine': 'auto', 'agentTower.chat.runInBackground': false, 'agentTower.sessions.hideBackground': false,
     'agentTower.chat.codex.channels': [{ name: 'Codex', program: process.execPath, args: [PROXY],
-      env: { CODEX_HOME: codexHome, CODEX_PROXY_EXTS: path.join(root, 'exts-cx-list'), CODEX_PROXY_LOG: log, CODEX_PROXY_HOLD: made.held.join(','), CODEX_PROXY_GATE: gate } }] } });
+      env: { CODEX_HOME: codexHome, CODEX_PROXY_EXTS: path.join(root, 'exts-cx-list'), CODEX_PROXY_LOG: log, CODEX_PROXY_HOLD_AFTER: String(SYNC_READS), CODEX_PROXY_GATE: gate } }] } });
   const done = { close: async () => {
     letGo();
     if (b) await b.close().catch(() => {});
@@ -103,46 +103,56 @@ async function run(t) {
 
     /* ── rows not read yet ── */
     const listed = await waitRows((r) => made.many.every((x) => byId(r).has(x)), LIST_MS);
-    seen.first = listed && made.held.map((x) => byId(listed).get(x));
-    check(!!listed, 'corpus-cx-list: the window\'s Codex conversations are listed, those whose reading is kept back among them', { listed: listed ? listed.length : null });
-    const heldNow = requests().filter((r) => r.dir === 'held').map((r) => r.threadId);
-    check(!!listed && heldNow.length > 0 && heldNow.every((x) => made.held.includes(x)) && made.held.every((x) => !byId(listed).get(x).dot),
-      'corpus-cx-list: the list gives the rows whose turns it reads after it answers while that reading is kept back, with no dot', { heldNow, rows: seen.first });
-    /* Their time and place: the newest of the folder's, read, is a day older than none of them would be were they dated
-       to when Codex took them in. */
-    const order = listed ? listed.filter((r) => r.section !== 'closed' && r.section !== 'archived').map((r) => r.id) : [];
-    const readOnes = made.many.filter((x) => !made.held.includes(x));
-    const newest = listed && byId(listed).get(made.many[made.many.length - 1]);
-    seen.place = { newest, held: seen.first, lastRead: Math.max(...readOnes.map((x) => order.indexOf(x))), firstHeld: Math.min(...made.held.map((x) => order.indexOf(x))) };
-    check(!!listed && seen.place.firstHeld > seen.place.lastRead && made.held.every((x) => byId(listed).get(x).time === newest.time),
-      'corpus-cx-list: while not read, those rows are as old as their last write and come after the newer ones read, not first as conversations just taken in', seen.place);
+    check(!!listed, 'corpus-cx-list: the window\'s Codex conversations are listed', { listed: listed ? listed.length : null });
+    const heldNow = [...new Set(requests().filter((r) => r.dir === 'held').map((r) => r.threadId))];
+    const whileHeld = await rows();
+    const shown = byId(whileHeld);
+    /* Each held row's time, and the held rows in the order the list has them. */
+    const heldView = (rs) => { const m = byId(rs); return { times: heldNow.map((x) => (m.get(x) || {}).time), order: rs.map((r) => r.id).filter((x) => heldNow.includes(x)) }; };
+    seen.held = { ids: heldNow, before: heldView(whileHeld), rows: heldNow.map((x) => shown.get(x)) };
+    check(heldNow.length > 0 && heldNow.every((x) => shown.has(x) && !shown.get(x).dot),
+      'corpus-cx-list: the list gives the rows whose turns it reads after it answers while that reading is kept back, with no dot', seen.held);
     const releasedAt = Date.now();
     fs.writeFileSync(gate, '');
+    /* Every reading kept back has its answer, and the list has read Codex again since the last of them. */
     const again = await until(() => {
       const rs = requests();
-      const released = rs.find((r) => r.dir === 'released');
-      return released && rs.some((r) => r.dir === 'in' && r.method === 'thread/list' && r.at > released.at) ? { released } : null;
-    }, 60000);
+      const ids = new Set(rs.filter((r) => r.dir === 'held').map((r) => String(r.id)));
+      const answered = rs.filter((r) => r.dir === 'out' && ids.has(String(r.id)));
+      if (!ids.size || answered.length < ids.size) return null;
+      const last = Math.max(...answered.map((r) => r.at));
+      return rs.some((r) => r.dir === 'in' && r.method === 'thread/list' && r.at > last) ? { answered: answered.length, last } : null;
+    }, 90000);
     check(!!again, 'corpus-cx-list: once that reading goes on, the list reads Codex again', { since: releasedAt, again });
+    const afterRead = await waitRows((r) => { const v = heldView(r); return v.times.every((x, k) => x === seen.held.before.times[k]) ? r : null; }, 30000) || await rows();
+    seen.held.after = heldView(afterRead);
+    check(JSON.stringify(seen.held.after) === JSON.stringify(seen.held.before),
+      'corpus-cx-list: while not read, those rows have the time and the place they have once read', seen.held);
 
     /* ── other folders ── */
     const listedNow = await rows();
+    const mine = new Set(listedNow.map((r) => r.id));
     const rs = requests();
-    const given = made.other.filter((x) => rs.some((r) => r.dir === 'out' && Array.isArray(r.threads) && r.threads.includes(x)));
-    const askedOther = rs.filter((r) => r.dir === 'in' && PER_ROW.includes(r.method) && made.other.includes(r.threadId));
-    const askedMine = rs.filter((r) => r.dir === 'in' && PER_ROW.includes(r.method) && made.many.includes(r.threadId));
-    seen.other = { given: given.length, askedOther: askedOther.slice(0, 10), askedMine: askedMine.length };
-    check(given.length > 0, 'corpus-cx-list: Codex gives the other folder\'s newest conversations with the window\'s, as the newest of the machine', seen.other);
-    check(given.length > 0 && !askedOther.length && askedMine.length > 0,
-      'corpus-cx-list: nothing more is asked about a conversation of another folder, while the window\'s are read for', seen.other);
-    check(!made.other.some((x) => byId(listedNow).has(x)), 'corpus-cx-list: no conversation of another folder is listed', made.other.filter((x) => byId(listedNow).has(x)));
+    const givenIds = new Set(rs.filter((r) => r.dir === 'out' && Array.isArray(r.threads)).flatMap((r) => r.threads));
+    const notMine = [...givenIds].filter((x) => !mine.has(x));
+    const askedAbout = [...new Set(rs.filter((r) => r.dir === 'in' && PER_ROW.includes(r.method)).map((r) => r.threadId))];
+    const strays = askedAbout.filter((x) => !mine.has(x));
+    seen.other = { given: givenIds.size, notListed: notMine.length, madeOtherGiven: made.other.filter((x) => givenIds.has(x)).length, askedAbout: askedAbout.length, strays: strays.slice(0, 20) };
+    check(notMine.length > 0 && made.other.some((x) => givenIds.has(x)),
+      'corpus-cx-list: Codex gives conversations of other folders with the window\'s, as the newest of the machine', seen.other);
+    check(notMine.length > 0 && askedAbout.length > 0 && !strays.length,
+      'corpus-cx-list: every request about one conversation is about a row the window lists: nothing is asked about another folder\'s', seen.other);
+    check(!made.other.some((x) => mine.has(x)), 'corpus-cx-list: no conversation of another folder is listed', made.other.filter((x) => mine.has(x)));
 
     /* ── sub-agents ── */
-    const subs = await waitRows((r) => byId(r).has(made.orphan) && byId(r).has(made.kid), 30000);
+    /* The corpus's own, when its generator wrote one (test/corpus/generate.js, shape subagent-orphan). */
+    const orphans = [made.orphan, ...(((corpus.manifest.shapes || {})['subagent-orphan'] || {}).codex || [])];
+    const subs = await waitRows((r) => orphans.every((x) => byId(r).has(x)) && byId(r).has(made.kid), 30000);
     const subOrder = (subs || []).filter((r) => r.section !== 'closed' && r.section !== 'archived').map((r) => r.id);
     const kid = subs && byId(subs).get(made.kid), orphan = subs && byId(subs).get(made.orphan);
-    seen.subagents = { kid, orphan, parentAt: subOrder.indexOf(made.parent), kidAt: subOrder.indexOf(made.kid) };
-    check(!!orphan && !orphan.indent, 'corpus-cx-list: a sub-agent whose conversation is not there is listed, at the top of its section', seen.subagents);
+    seen.subagents = { kid, orphan, orphans: orphans.map((x) => subs && byId(subs).get(x)), parentAt: subOrder.indexOf(made.parent), kidAt: subOrder.indexOf(made.kid) };
+    check(!!orphan && orphans.every((x) => byId(subs).get(x) && !byId(subs).get(x).indent),
+      'corpus-cx-list: a sub-agent whose conversation is not there is listed, at the top of its section', seen.subagents);
     check(!!kid && !!kid.indent && subOrder.indexOf(made.kid) === subOrder.indexOf(made.parent) + 1,
       'corpus-cx-list: a sub-agent whose conversation is listed is right under it, indented', seen.subagents);
     await rowAt(made.orphan).scrollIntoViewIfNeeded().catch(() => {});

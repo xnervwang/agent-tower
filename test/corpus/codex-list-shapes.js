@@ -16,7 +16,9 @@
  *   parent, kid      a conversation of the first folder and a sub-agent it spawned
  *   orphan    a sub-agent of the first folder whose conversation is not there
  *
- * write({ codexHome, folders: [first, second], many, other, syncReads, start }) writes them and returns their ids.
+ * write({ codexHome, folders: [first, second], many, other, syncReads, start }) writes them and returns their ids;
+ * orphan({ codexHome, folder, at }) writes one sub-agent whose conversation is not there, for generate.js, the shape
+ * subagent-orphan of its manifest.
  * Each file's modification time is the time of its last line, as Codex leaves it.
  */
 const fs = require('fs');
@@ -72,4 +74,12 @@ function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, star
   return out;
 }
 
-module.exports = { write, idOf };
+/* For the corpus generator (generate.js): a sub-agent of `folder` whose conversation is not there, last written at
+   `at`; its id. */
+function orphan({ codexHome, folder, at }) {
+  const id = idOf(4, 1);
+  rollout(codexHome, { id, cwd: folder, at, source: spawned(idOf(4, 9), 'Galileo'), words: 'Measure how long the parser takes.' });
+  return id;
+}
+
+module.exports = { write, orphan, idOf };
