@@ -105,13 +105,13 @@ test('register stages the plugin and registers it with Claude Code once; a plugi
   assert.deepEqual([none.ok, none.step], [false, 'finding the claude program']);
 });
 
-test('others() lists the copies of the plugin from other marketplaces that Claude Code loads', () => {
+test('copiesLoaded() lists the copies of the plugin from other marketplaces that Claude Code loads', () => {
   const config = tmp();
-  assert.deepEqual(cw.others({ config }), []);
+  assert.deepEqual(cw.copiesLoaded(config), []);
   write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ version: 2,
     plugins: { 'agent-work-plan@other-market': [{}], [cw.REF]: [{}], 'another-plugin@other-market': [{}] } }));
   write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { 'agent-work-plan@third': true, 'agent-work-plan@off': false } }));
-  assert.deepEqual(cw.others({ config }), ['agent-work-plan@other-market', 'agent-work-plan@third'],
+  assert.deepEqual(cw.copiesLoaded(config), ['agent-work-plan@other-market', 'agent-work-plan@third'],
     'this plugin, another plugin and a copy turned off in settings.json are left out');
 });
 

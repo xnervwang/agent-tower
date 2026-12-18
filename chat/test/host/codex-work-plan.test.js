@@ -116,48 +116,25 @@ test('a copy from another marketplace that no installed extension keeps has its 
   t.plan.dispose();
 });
 
-test('while Codex loads the plugin from another marketplace, a pass writes nothing, the row names that copy, and Codex is not asked again until config.toml changes', async () => {
+test('while Codex loads the plugin from another marketplace, a pass installs and loads this one beside it, and the row says both run', async () => {
   const t = make();
   t.f.st.others = [OTHER_ID];
   touchConfig(t, `[plugins."${OTHER_ID}"]\nenabled = true\n`, 0);
-  const before = files(t.home, t.codexHome, t.storage);
   await t.plan.start();
-  t.control.setConfig('agentTower.tokenMode', 'interface');
-  t.control.setConfig(KEYS.conversationBrief, false);
-  await t.plan.writeZone('Europe/Paris');
   await t.plan.whenIdle();
   const row = t.plan.planNotice();
-  assert.deepEqual([t.f.names(), t.f.writes(), files(t.home, t.codexHome, t.storage)], [['pluginStatus', 'dropStrayPlugins'], [], before],
-    'one look at what Codex holds and at whether an installed extension still keeps the other copy, then no write and no file');
-  assert.deepEqual([!!row, row && row.command, row && row.title, row && row.detail.includes(OTHER_ID), /does not install or load its own/.test(row && row.detail)],
-    [true, COMMANDS.install, 'Another work plan plugin is loaded in Codex', true, true], 'the row says which copy holds the plugin back, and a click looks again');
-  assert.equal(t.control.state.context[CONTEXT], true, 'the commands stay offered, to say why');
-  const otherPlans = path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-elsewhere');
-  assert.deepEqual([t.plan.plansFrom(), /The plans shown are the ones that copy keeps/.test(row.detail), fs.existsSync(otherPlans)], [[otherPlans], true, false],
-    'the plans are read from the data folder Codex gives that copy, which nothing here makes, and the row says the plans shown are that copy\'s');
-  let fired = 0;
-  const sub = t.plan.onDidChangePlansFrom(() => fired++);
-
-  await t.plan.sync();
-  await t.plan.whenIdle();
-  assert.deepEqual([t.f.opens, t.f.names().length], [1, 2], 'config.toml unchanged: no app-server is started for another look');
-
-  assert.equal(await t.control.state.handlers[COMMANDS.trust](), false, 'Trust refuses while the other copy is loaded');
-  assert.ok(said(t, OTHER_ID).length >= 1, 'and names it');
-  assert.equal(await t.control.state.handlers[COMMANDS.install](), false, 'Install looks again and refuses');
-  assert.deepEqual([t.f.names().slice(2), t.f.st.current, said(t, 'is not ready in Codex').length],
-    [['pluginStatus', 'dropStrayPlugins'], false, 1], 'Install asked Codex again, installed nothing, and said why');
-
+  assert.deepEqual([t.f.names().slice(0, 3), t.f.st.current, t.f.st.loaded], [['pluginStatus', 'dropStrayPlugins', 'installPlugin'], true, true],
+    'one look at what Codex holds and at whether an installed extension still keeps the other copy, then this copy is installed and loaded');
+  assert.deepEqual([!!row, row && row.command, row && row.title, row && row.detail.includes(OTHER_ID), /as well as Agent Tower's copy/.test(row && row.detail)],
+    [true, COMMANDS.install, 'Another work plan plugin is loaded in Codex', true, true], 'the row names the other copy and says both copies\' hooks run');
+  assert.deepEqual(t.plan.plansFrom(), [], 'the plans are this copy\'s');
+  assert.equal(await t.control.state.handlers[COMMANDS.install](), true, 'Install goes ahead beside the other copy');
+  assert.equal(said(t, 'is not ready in Codex').length, 0, 'and does not say the plugin is not ready');
   t.f.st.others = [];
   touchConfig(t, '');
-  /* Interface features above would keep the plugin out of Codex (the work plan does not run). */
-  t.control.setConfig('agentTower.tokenMode', 'all');
   await t.plan.sync();
   await t.plan.whenIdle();
-  assert.deepEqual([t.f.st.current, t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, true, null],
-    'once config.toml changed and Codex loads no other copy, the next pass installs this one');
-  assert.deepEqual([t.plan.plansFrom(), fired], [[], 1], 'and its own plans are read again, which is told once');
-  sub.dispose();
+  assert.equal(t.plan.planNotice(), null, 'once Codex loads no other copy, the row has nothing to say');
   t.plan.dispose();
 });
 
@@ -168,12 +145,12 @@ test('when Codex loads another copy as well as this one, the row says both run, 
   await t.plan.start();
   await t.plan.whenIdle();
   let row = t.plan.planNotice();
-  assert.deepEqual([t.f.writes(), /as well as Agent Tower's copy/.test(row.detail), /Stop Loading the Work Plan Plugin in Codex/.test(row.detail)], [[], true, true],
-    'nothing is changed, and the row says both plugins\' hooks run and how to stop this one');
+  assert.deepEqual([t.f.writes().includes('installPlugin'), /as well as Agent Tower's copy/.test(row.detail), /Stop Loading the Work Plan Plugin in Codex/.test(row.detail)],
+    [false, true, true], 'nothing is installed again, and the row says both plugins\' hooks run and how to stop this one');
   assert.deepEqual(t.plan.plansFrom(), [], 'while this copy runs too, its own plans are read');
   assert.equal(await t.control.state.handlers[COMMANDS.stop](), true);
   row = t.plan.planNotice();
-  assert.deepEqual([t.f.st.loaded, t.f.writes(), /does not install or load its own/.test(row.detail)], [false, ['setPluginLoaded'], true]);
+  assert.deepEqual([t.f.st.loaded, t.f.writes().slice(-1), /and not Agent Tower's copy/.test(row.detail)], [false, ['setPluginLoaded'], true]);
   assert.deepEqual(t.plan.plansFrom(), [path.join(t.codexHome, 'plugins', 'data', 'agent-work-plan-elsewhere')], 'once it stops, the other copy\'s plans are read');
   t.plan.dispose();
 });
@@ -403,9 +380,9 @@ test('the window\'s opener runs the engine\'s methods against one app-server per
     return { methods, before, st, hooks, install, after: started.length };
   });
   assert.deepEqual(r.methods, METHODS.slice().sort(), 'the engine gives these methods and no others');
-  assert.deepEqual([r.before, r.after, r.st.others, r.st.home, r.hooks.review, r.install.others, fs.existsSync(path.join(home, 'marketplace'))],
-    [0, 1, [OTHER_ID], codexHome, [], [OTHER_ID], false],
-    'one app-server for the session; the copy Codex loads from another marketplace is named, the stopped one is not, and nothing is staged for an install it holds back');
+  assert.deepEqual([r.before, r.after, r.st.others, r.st.home, r.hooks.review, r.install.skipped, fs.existsSync(path.join(home, 'marketplace'))],
+    [0, 1, [OTHER_ID], codexHome, [], undefined, true],
+    'one app-server for the session; the copy Codex loads from another marketplace is named, the stopped one is not, and the install goes ahead beside it');
   assert.ok(started[0].exited, 'the app-server is stopped when the session ends');
 });
 
@@ -500,15 +477,17 @@ test('a change to Codex\'s config.toml starts a pass soon, without waiting ten m
   t.f.st.others = [];
   /* The watch compares config.toml with the file as it was at its first look, which happens a moment after start()
      returns, with nothing to tell when; a change made before that look is not a change to it. So the file is written
-     again, dated later each time, until a pass installs the plugin: any write after that look is one the watch sees.
+     again, dated later each time, until a pass has looked again: any write after that look is one the watch sees.
      The bound only ends a run that hangs. */
+  const looks = () => t.f.names().filter((n) => n === 'pluginStatus').length;
+  const first = looks();
   const end = Date.now() + 60000;
-  for (let n = 0; !t.f.names().includes('installPlugin') && Date.now() < end; n++) {
+  for (let n = 0; looks() === first && Date.now() < end; n++) {
     touchConfig(t, '', 5000 + n * 1000);
     await new Promise((r) => setTimeout(r, 50));
   }
   await t.plan.whenIdle();
-  assert.deepEqual([t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, this one is installed at once');
+  assert.deepEqual([looks() > first, t.plan.planNotice()], [true, null], 'the other copy gone from config.toml, a pass looks again at once and the row goes');
   t.plan.dispose();
 });
 
@@ -522,13 +501,15 @@ test('a change to config.toml made before the watch has taken its first look sti
     t.f.st.others = [OTHER_ID];
     touchConfig(t, `[plugins."${OTHER_ID}"]\nenabled = true\n`, 0);
     await t.plan.start();
+    await t.plan.whenIdle();
+    const first = t.f.names().filter((n) => n === 'pluginStatus').length;
     t.f.st.others = [];
     touchConfig(t, '', 5000);
-    /* Waits for the install itself; the bound only ends a run that hangs. */
+    /* Waits for the next look; the bound only ends a run that hangs. */
     const end = Date.now() + 10000;
-    while (!t.f.names().includes('installPlugin') && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
+    while (t.f.names().filter((n) => n === 'pluginStatus').length === first && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
     await t.plan.whenIdle();
-    assert.deepEqual([t.f.names().includes('installPlugin'), t.plan.planNotice()], [true, null], 'the change before the watch looked is seen, and this copy is installed');
+    assert.equal(t.plan.planNotice(), null, 'the change before the watch looked is seen, and a pass looks again');
     t.plan.dispose();
   } finally { fs.watchFile = realWatch; }
 });

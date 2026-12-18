@@ -8,7 +8,8 @@
  * window runs once while they are installed and once more, the last time, after they are gone; a gather that was killed
  * half way picked up by the next; temporary files left out; the backup while files change and go; and the one notice
  * that says what came over and asks whether to uninstall them, with its Settings Sync sentence and the Remote - SSH
- * setting it changes, asked once on the machine.
+ * setting it changes, asked once on the machine; and once that is done, the notice in each profile that says how to hide
+ * the Claude Code and Codex extensions' icon and buttons.
  */
 const fs = require('fs');
 const path = require('path');
@@ -119,8 +120,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq((await R.gatherHere(arg(k, []), { home: k.home, env: {} })).outcome, 'waiting', 'an old extension installed but not running in this window still counts');
     put(k.home, { '.vscode-server/extensions/xnervwang.codex-plus-2.0.0/package.json': { name: 'codex-plus', extensionDependencies: ['XnervWang.Agent-Tower'] } });
     fs.writeFileSync(path.join(k.exts, '.obsolete'), JSON.stringify({ 'xnervwang.claude-code-plus-1.34.0': true }));
+    eq([R.oldCopies(k.exts, k.home).map((d) => path.basename(d)), (await R.gatherHere(arg(k, []), { home: k.home, env: {} })).outcome],
+      [['xnervwang.codex-plus-2.0.0'], 'waiting'],
+      'one VS Code has marked for deletion does not; a release that depends on Agent Tower does, as they are known by their ids alone');
+    fs.writeFileSync(path.join(k.exts, '.obsolete'), JSON.stringify({ 'xnervwang.claude-code-plus-1.34.0': true, 'xnervwang.codex-plus-2.0.0': true }));
     eq([R.oldCopies(k.exts, k.home), (await R.gatherHere(arg(k, []), { home: k.home, env: {} })).final], [[], true],
-      'one VS Code has marked for deletion does not, nor a release of one that depends on Agent Tower');
+      'once that one is marked for deletion too, the last gather runs');
   }
 
   /* ── OpenCode Agent Plus's download of OpenCode ── */
@@ -311,7 +316,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
 
   /* ── the notice ── */
-  const ext = (id, name, deps) => ({ id, packageJSON: { displayName: name, version: '1.0.0', ...(deps ? { extensionDependencies: deps } : {}) } });
+  /* A full release, which contributes more than its settings. */
+  const ext = (id, name, deps) => ({ id, packageJSON: { displayName: name, version: '1.0.0', contributes: { commands: [{ command: `${id}.open`, title: 'Open' }] },
+    ...(deps ? { extensionDependencies: deps } : {}) } });
   const SELF = () => ({ id: 'xnervwang.agent-tower', packageJSON: { name: 'agent-tower', version: '1.0.0' } });
   const CORE = 'xnervwang.agent-plus', CCP = 'xnervwang.claude-code-plus';
   const olds = () => [SELF(), ext(CORE, 'Old Core'), ext(CCP, 'Old Claude', [CORE])];
@@ -382,8 +389,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     control.answer('Agent Tower has copied over', 'Keep Them for Now');
     const { w } = watch({ vscode, memento, home });
     eq(await w.check(), 'told', 'Keep Them for Now: the old warning is not given in this window');
-    eq([uninstalls(control), control.state.configWrites, S.read(home).answer.pick, memento.get(O.KEPT_KEY)], [[], [], 'keep', [CCP, CORE]],
-      'nothing is uninstalled or changed, and the pick is kept, with the ids the old warning keeps quiet about');
+    eq([uninstalls(control), control.state.configWrites, S.read(home).answer.pick, memento.get(O.KEPT_KEY), S.read(home).answer.ids],
+      [[], [], 'keep', [`${CCP}@1.0.0`, `${CORE}@1.0.0`], [`${CCP}@1.0.0`, `${CORE}@1.0.0`]],
+      'nothing is uninstalled or changed, and the pick is kept, with the ids and versions the old warning keeps quiet about');
     const next = fake.create();
     next.control.state.extensions = olds();
     eq([await watch({ vscode: next.vscode, memento, home }).w.check(), asked(next.control).length, warned(next.control).length], ['told', 0, 0],
@@ -450,7 +458,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
 
   /* Where the old list opens conversations, by which of them are installed. */
   {
-    const opens = (...ids) => X.wording({ list: ids.map(([id, name]) => ({ id, name })), counts: {}, stamp: '', ssh: null, syncs: false }).message;
+    const opens = (...ids) => X.wording({ list: ids.map(([id, name]) => ({ id, name, works: true })), counts: {}, stamp: '', ssh: null, syncs: false }).message;
     const C = ['xnervwang.claude-code-plus', 'Old Claude'], CX = ['xnervwang.codex-plus', 'Old Codex'], OC = ['xnervwang.opencode-agent-plus', 'Old OpenCode'];
     const K = [CORE, 'Old Core'], CE = ['xnervwang.claude-code-extras', 'Older Claude'], CXE = ['xnervwang.codex-extras', 'Older Codex'];
     const beside = 'a second conversation list sits beside Agent Tower\'s and opens conversations in';
@@ -515,6 +523,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await watch({ vscode: none.vscode, memento: fake.memento(), home: quiet }).w.check();
     eq([asked(none.control).length, warned(none.control).length], [0, 1], 'when nothing came over, the old warning is given as before');
 
+    /* None of them installed and nothing to change in Remote - SSH's list: what came over is said once on the machine. */
+    {
+      const gone = machine();
+      const first = fake.create();
+      first.control.state.extensions = [SELF()];
+      await watch({ vscode: first.vscode, memento: fake.memento(), home: gone }).w.check();
+      const said = asked(first.control);
+      eq([said.length, said[0] && said[0].kind, said[0] && said[0].message, said[0] && said[0].buttons, !!S.read(gone).told, S.read(gone).answer],
+        [1, 'info', `${MOVED} A backup of everything as it was is in ${path.join(gone, '.agent-tower-migration', STAMP)}.`, [], true, null],
+        'with none of them installed, one notice says what came over and where the backup is, with no buttons, and the record notes it was said');
+      const second = fake.create();
+      second.control.state.extensions = [SELF()];
+      await watch({ vscode: second.vscode, memento: fake.memento(), home: gone }).w.check();
+      eq(asked(second.control).length, 0, 'a later window does not say it again');
+      const askedFirst = machine();
+      const a = fake.create();
+      a.control.state.extensions = olds();
+      await watch({ vscode: a.vscode, memento: fake.memento(), home: askedFirst }).w.check();
+      const b = fake.create();
+      b.control.state.extensions = [SELF()];
+      await watch({ vscode: b.vscode, memento: fake.memento(), home: askedFirst }).w.check();
+      eq([asked(a.control).length, !!S.read(askedFirst).told, asked(b.control).length], [1, true, 0],
+        'once the question has said what came over, a window after the old extensions went, with no answer kept, does not say it again');
+    }
+
     /* A window whose gather found another one gathering waits for that one, then asks about what it copied. */
     const late = fs.realpathSync(tmp('switch-late'));
     put(late, { '.agent-plus/switch.json': {} });
@@ -531,17 +564,129 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([before, asked(lw.control).length, warned(lw.control).length], [[0, 0], 1, 0], 'a window that found another gather running says nothing until it ends, then asks about what it copied');
 
     const done = fs.realpathSync(tmp('switch-done'));
-    S.update((d) => { d.done = 'then'; }, done);
+    S.update((d) => { d.done = 'then'; d.keys = 'then'; }, done);
     const d = fake.create();
     const dw = watch({ vscode: d.vscode, memento: fake.memento(), home: done });
     await dw.w.check();
     await dw.w.check();
-    eq(dw.calls.length, 0, 'once the record is done no gather starts');
+    eq(dw.calls.length, 0, 'once the record is done, the key bindings looked at too, no gather starts');
+    const before1 = fs.realpathSync(tmp('switch-done-before-keys'));
+    S.update((d) => { d.done = 'then'; }, before1);
+    const k = fake.create();
+    const kw = watch({ vscode: k.vscode, memento: fake.memento(), home: before1, result: { outcome: 'keys', counts: { keys: 2 }, stamp: STAMP } });
+    await kw.w.check();
+    const keySaid = k.control.state.said.filter((s) => s.message.startsWith('Agent Tower changed'));
+    eq([kw.calls.length, keySaid.map((s) => [s.kind, s.message, s.buttons])], [1, [['info', 'Agent Tower changed 2 keyboard shortcuts in keybindings.json from Agent Plus\'s '
+      + `commands to Agent Tower's. A copy of the file as it was is in ${path.join(before1, '.agent-tower-migration', STAMP)}.`, []]]],
+    'a record done before the key bindings step existed has the gather process run it once, and the window says what it changed and where the copy is');
     const two = fake.create();
     two.control.state.extensions = olds();
     const tw = watch({ vscode: two.vscode, memento: fake.memento(), home: makeHome(tmp).home });
     await Promise.all([tw.w.check(), tw.w.check()]);
     eq(tw.calls.length, 1, 'a window starts the gather once, however often it looks');
+  }
+
+  /* Once the switchover is done: how to hide the Claude Code and Codex extensions' icon and buttons, once in a profile. */
+  {
+    const T = require(path.join(root, 'src', 'switchover', 'official.js'));
+    const CLAUDE = () => ({ id: 'Anthropic.claude-code', packageJSON: { displayName: 'Claude Code' } });
+    const CODEX_EXT = () => ({ id: 'openai.chatgpt', packageJSON: { displayName: 'Codex' } });
+    const HOW = 'you can hide what opens';
+    const told = (control) => control.state.said.filter((s) => s.message.includes(HOW));
+    const finished = (counts = COUNTS) => { const home = machine(counts); S.update((d) => { d.done = 'then'; }, home); return home; };
+    const BOTH = 'Agent Tower now lists your Claude Code and Codex conversations and opens them in its own chat pages. If you no longer use the Claude Code '
+      + 'and Codex panels, you can hide what opens them: right-click Claude Code\'s icon in the activity bar and choose Hide \'Claude Code\', and right-click '
+      + 'the Claude Code and Codex buttons at the top right of an editor and choose Hide on each. The extensions stay installed. To show one again, '
+      + 'right-click the activity bar, or another button at the top right of an editor, and select it.';
+    const CLAUDE_ONLY = 'Agent Tower now lists your Claude Code conversations and opens them in its own chat pages. If you no longer use the Claude Code '
+      + 'panel, you can hide what opens it: right-click Claude Code\'s icon in the activity bar and choose Hide \'Claude Code\', and right-click Claude Code\'s '
+      + 'button at the top right of an editor and choose Hide. The extension stays installed. To show one again, right-click the activity bar, or another '
+      + 'button at the top right of an editor, and select it.';
+    const CODEX_ONLY = 'Agent Tower now lists your Codex conversations and opens them in its own chat pages. If you no longer use the Codex panel, you can '
+      + 'hide what opens it: right-click Codex\'s button at the top right of an editor and choose Hide. The extension stays installed. To show it again, '
+      + 'right-click another button at the top right of an editor and select it.';
+    eq([T.wording({ claude: true, codex: true }), T.wording({ claude: true }), T.wording({ codex: true }), T.wording({})], [BOTH, CLAUDE_ONLY, CODEX_ONLY, ''],
+      'the notice says where to right-click for each of the two that is installed, and is empty with neither');
+    eq([T.installed([CLAUDE(), SELF()]), T.installed([CODEX_EXT()]), T.installed(undefined)],
+      [{ claude: true, codex: false }, { claude: false, codex: true }, { claude: false, codex: false }], 'it finds them by id, in any case');
+    const chapter = fs.readFileSync(path.join(root, 'docs', 'migrate.md'), 'utf8');
+    eq([/^## Hide the Claude Code and Codex buttons$/m.test(chapter), T.DOC.replace(/^.*\/docs\/migrate\.md#/, '')], [true, 'hide-the-claude-code-and-codex-buttons'],
+      'Learn More opens the section of docs/migrate.md that says the same');
+
+    /* Done, both installed: one notice with Learn More, which opens the chapter, and the profile is marked. */
+    const home = finished();
+    const memento = fake.memento();
+    const { vscode, control } = fake.create();
+    control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    control.answer(HOW, 'Learn More');
+    const { w } = watch({ vscode, memento, home });
+    await w.check();
+    const pick = await w.hiding();
+    const [s] = told(control);
+    eq([told(control).length, s && s.kind, s && s.message, s && s.buttons, !!s && !!s.stamp, pick, control.state.external, !!memento.get(T.TOLD_KEY)],
+      [1, 'info', BOTH, ['Learn More'], true, 'Learn More', [T.DOC], true],
+      'once the record is done after a gather that copied something, one notice starting with the time says how to hide them, and Learn More opens the chapter');
+    eq([asked(control).map((x) => [x.kind, x.buttons]), warned(control).length, uninstalls(control)], [[['info', []]], 0, []],
+      'nothing else is asked, and nothing is uninstalled or hidden by Agent Tower: what came over is said in a notice of its own, with no buttons');
+    await w.check();
+    const next = fake.create();
+    next.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    const again = watch({ vscode: next.vscode, memento, home });
+    await again.w.check();
+    eq([told(control).length, told(next.control).length, again.w.hiding()], [1, 0, null], 'the window says it once, and a later window of the same profile not at all');
+    const other = fake.create();
+    other.control.state.extensions = [SELF(), CLAUDE()];
+    const third = watch({ vscode: other.vscode, memento: fake.memento(), home });
+    await third.w.check();
+    await third.w.hiding();
+    eq(told(other.control).map((x) => x.message), [CLAUDE_ONLY], 'a window of another profile says it there too, naming only Claude Code when Codex is not installed');
+
+    /* Closed without a pick: the profile is still told. */
+    const closed = fake.memento();
+    const c1 = fake.create();
+    c1.control.state.extensions = [SELF(), CODEX_EXT()];
+    const cw = watch({ vscode: c1.vscode, memento: closed, home });
+    await cw.w.check();
+    eq([await cw.w.hiding(), told(c1.control).map((x) => x.message), c1.control.state.external], [undefined, [CODEX_ONLY], []], 'closed without a pick, nothing is opened');
+    const c2 = fake.create();
+    c2.control.state.extensions = [SELF(), CODEX_EXT()];
+    await watch({ vscode: c2.vscode, memento: closed, home }).w.check();
+    eq(told(c2.control).length, 0, 'and the next window does not say it again');
+
+    /* Neither installed: nothing, and the profile is not taken as told, so it is said once one of them is there. */
+    const bare = fake.memento();
+    const n1 = fake.create();
+    n1.control.state.extensions = [SELF()];
+    await watch({ vscode: n1.vscode, memento: bare, home }).w.check();
+    eq([told(n1.control).length, bare.get(T.TOLD_KEY)], [0, undefined], 'with neither of them installed nothing is said and nothing is kept');
+    const n2 = fake.create();
+    n2.control.state.extensions = [SELF(), CODEX_EXT()];
+    const nw = watch({ vscode: n2.vscode, memento: bare, home });
+    await nw.w.check();
+    await nw.w.hiding();
+    eq(told(n2.control).map((x) => x.message), [CODEX_ONLY], 'a later window with Codex installed says it, for Codex alone');
+
+    /* Not done yet, or done with nothing copied: nothing. */
+    const notYet = fake.create();
+    notYet.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    await watch({ vscode: notYet.vscode, memento: fake.memento(), home: machine() }).w.check();
+    const empty = fs.realpathSync(tmp('switch-empty'));
+    S.update((d) => { d.done = 'then'; d.gathers.push({ at: 'then', stamp: '', counts: { paths: 2 }, problems: 0 }); }, empty);
+    const nothing = fake.create();
+    nothing.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    await watch({ vscode: nothing.vscode, memento: fake.memento(), home: empty }).w.check();
+    eq([told(notYet.control).length, told(nothing.control).length], [0, 0], 'not while there is still something to gather, and not on a machine where nothing came over');
+
+    /* The Remote - SSH question first, then this one. */
+    const ssh = fake.create();
+    ssh.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    ssh.control.state.config['remote.SSH.defaultExtensions'] = ['xnervwang.agent-plus'];
+    ssh.control.answer('remote.SSH.defaultExtensions lists', 'Leave It');
+    const sw = watch({ vscode: ssh.vscode, memento: fake.memento(), home: finished() });
+    await sw.w.check();
+    await sw.w.hiding();
+    eq(ssh.control.state.said.map((x) => (x.message.includes(HOW) ? 'hide' : x.message.includes('remote.SSH.defaultExtensions lists') ? 'ssh' : x.message)), ['ssh', 'hide'],
+      'when the switchover still has a question, this notice comes after it is answered');
   }
 
   /* runGather: the process it starts, what it prints, and one that prints nothing. */

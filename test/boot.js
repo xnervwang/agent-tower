@@ -10,9 +10,11 @@
 const path = require('path');
 const fake = require('./fake-vscode');
 
-const CODEX = (over = {}) => ({ id: 'xnervwang.codex-plus', packageJSON: { name: 'codex-plus', displayName: 'Codex Plus',
+/* Stand-ins of extensions that use Agent Tower through its protocol. Their ids are none of those Agent Tower replaces
+   (src/old-extensions.js IDS), which are never sources of its, whatever they depend on. */
+const CODEX = (over = {}) => ({ id: 'standin.codex-source', packageJSON: { name: 'codex-source', displayName: 'Codex Plus',
   version: '0.1.0', extensionDependencies: ['openai.chatgpt', 'xnervwang.agent-tower'], agentTower: { protocol: 1 }, ...over } });
-const CLAUDE = (over = {}) => ({ id: 'xnervwang.claude-code-plus', packageJSON: { name: 'claude-code-plus',
+const CLAUDE = (over = {}) => ({ id: 'standin.claude-source', packageJSON: { name: 'claude-source',
   displayName: 'Claude Code Plus', version: '1.1.0', extensionDependencies: ['xnervwang.agent-tower'], agentTower: { protocol: 1 }, ...over } });
 const SELF = () => ({ id: 'xnervwang.agent-tower', packageJSON: { name: 'agent-tower', version: require('../package.json').version } });
 
