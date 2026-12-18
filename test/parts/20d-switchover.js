@@ -486,6 +486,24 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'and its button leaves Agent Tower there once, in their place');
   }
 
+  /* Nothing of the old extensions on the machine, only Remote - SSH's list: asked all the same, with nothing said about
+     what came over. */
+  {
+    const home = fs.realpathSync(tmp('switch-ssh-only'));
+    const { vscode, control } = fake.create();
+    control.state.extensions = [SELF()];
+    control.state.config['remote.SSH.defaultExtensions'] = ['xnervwang.claude-code-plus', 'xnervwang.agent-plus'];
+    control.answer('remote.SSH.defaultExtensions lists', 'Use Agent Tower There');
+    const ow = watch({ vscode, memento: fake.memento(), home });
+    await ow.w.check();
+    const said = asked(control);
+    eq([ow.calls.length, said.map((x) => [x.kind, x.message, x.buttons]), control.state.configWrites], [0,
+      [['info', 'remote.SSH.defaultExtensions lists xnervwang.claude-code-plus and xnervwang.agent-plus, so Remote - SSH installs them on every remote it connects to.',
+        ['Use Agent Tower There', 'Leave Them']]],
+      [['remote.SSH.defaultExtensions', ['xnervwang.agent-tower']]]],
+    'with no old data at all, no gather starts, and Remote - SSH\'s list is asked about and fixed with the button');
+  }
+
   /* The setting cannot be written. */
   {
     const home = machine();
@@ -579,6 +597,25 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([kw.calls.length, keySaid.map((s) => [s.kind, s.message, s.buttons])], [1, [['info', 'Agent Tower changed 2 keyboard shortcuts in keybindings.json from Agent Plus\'s '
       + `commands to Agent Tower's. A copy of the file as it was is in ${path.join(before1, '.agent-tower-migration', STAMP)}.`, []]]],
     'a record done before the key bindings step existed has the gather process run it once, and the window says what it changed and where the copy is');
+    /* Kept off by an earlier build's final gather, which leaves the record done with no key bindings step: once it ends,
+       that step runs in this window. */
+    const blockedKeys = fs.realpathSync(tmp('switch-blocked-keys'));
+    put(blockedKeys, { '.agent-plus/switch.json': {} });
+    const bLock = path.join(blockedKeys, '.agent-tower-migration', 'lock');
+    fs.mkdirSync(bLock, { recursive: true });
+    const bk = fake.create();
+    const bCalls = [];
+    const results = [{ outcome: 'blocked', why: 'another migration holds it' }, { outcome: 'keys', counts: { keys: 1 }, stamp: STAMP }];
+    const bw = X.create({ vscode: bk.vscode, context: { globalStorageUri: bk.vscode.Uri.file(path.join(blockedKeys, 'User', 'globalStorage', 'xnervwang.agent-tower')) },
+      memento: fake.memento(), olds: O.create({ vscode: bk.vscode, memento: fake.memento() }), home: blockedKeys, env: {}, pollMs: 20,
+      run: async (a) => { bCalls.push(a); return results[Math.min(bCalls.length - 1, results.length - 1)]; } });
+    const bPending = bw.check();
+    await wait(100);
+    S.update((d) => { d.done = 'then'; }, blockedKeys);
+    fs.rmdirSync(bLock);
+    await bPending;
+    eq([bCalls.length, bk.control.state.said.filter((x) => x.message.startsWith('Agent Tower changed 1 keyboard shortcut')).length], [2, 1],
+      'a gather kept off by another, which leaves the record done without the key bindings step, runs that step once the other ends');
     const two = fake.create();
     two.control.state.extensions = olds();
     const tw = watch({ vscode: two.vscode, memento: fake.memento(), home: makeHome(tmp).home });

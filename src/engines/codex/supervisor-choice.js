@@ -6,7 +6,7 @@
 /*
  * A supervisor's choice of model and effort for a Codex conversation no window shows (keepSupervisorChoice,
  * src/engines/contract.js). Codex changes a conversation's settings only while an app-server has it loaded, so the
- * choice is kept in a file of the engine's storage folder, which the windows of one VS Code share, and set on the
+ * choice is kept in a file of the engine's own folder, which every window on the machine shares, and set on the
  * conversation when a window opens it: the conversation then sends it to Codex's own settings for it
  * (src/engines/codex/conversation.js), and the entry goes. A conversation open in this window takes it at once.
  *
@@ -23,7 +23,9 @@ const THREAD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
 
 function create(api) {
   const { ctx, log } = api;
-  const file = ctx.storageDir ? path.join(ctx.storageDir, FILE) : '';
+  /* In the engine's own folder for the whole machine (index.js), else its storage folder. */
+  const own = ctx.dataDir || ctx.storageDir;
+  const file = own ? path.join(own, FILE) : '';
   const now = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
   const read = () => {
     if (!file) return {};
@@ -62,7 +64,7 @@ function create(api) {
   return {
     engine: {
       /* Keeps the model and effort a supervisor chose for a conversation; false for an id that is not a thread's, or
-         when the engine has no storage folder to keep it in. */
+         when the engine has no folder to keep it in. */
       async keepSupervisorChoice(id, { model = '', effort = '' } = {}) {
         const key = String(id || '');
         if (!THREAD_ID.test(key) || !file || (!model && !effort)) return false;

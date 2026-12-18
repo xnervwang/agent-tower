@@ -140,4 +140,27 @@ async function run({ ok, bad, eq, tmp }) {
     const few = filesOf(await pass(c, [ID(2)]));
     eq(few[ID(2)], [path.join(p, '-work-new', `${ID(2)}.jsonl`)], 'so does a pass with a single id');
   }
+
+  /* ── The engine works out its Claude Code folders once for a pass, however many conversations it keeps: they come from
+     its channels, which read the window's Claude Code settings each time, and a session list keeps thousands */
+  {
+    const { createEngine } = require('../../src/engines/claude/index.js');
+    const c = tmp('claude-config-engine-pass');
+    fs.mkdirSync(path.join(c, 'projects', '-work-a'), { recursive: true });
+    const n = { channels: 0, settings: 0 };
+    const engine = createEngine({ env: { PATH: '/nowhere', HOME: tmp('engine-pass-home'), CLAUDE_CONFIG_DIR: c }, storageDir: tmp('engine-pass-store'), log: () => {},
+      channels: () => { n.channels++; return [{ name: 'Fake', program: process.execPath, args: ['-e', ''], env: {} }]; },
+      claudeSettings: () => { n.settings++; return {}; }, leftRunning: { scan: async () => ({ jobs: [], workers: [] }) } });
+    const reads = async (count) => {
+      n.channels = 0; n.settings = 0;
+      const r = await engine.keepFromCleanup(Array.from({ length: count }, (_, i) => ID(5000 + i)), { folders: [] });
+      return { channels: n.channels, settings: n.settings, missing: r && Array.isArray(r.results) ? r.results.filter((x) => x.outcome === 'missing').length : -1 };
+    };
+    try {
+      const one = await reads(1), many = await reads(300);
+      eq([one.missing, many.missing], [1, 300], 'the engine\'s pass looks for every conversation asked for in its Claude Code folder');
+      eq([many.channels <= one.channels + 1, many.settings <= one.settings + 1, one.channels > 0], [true, true, true],
+        `a pass that keeps 300 conversations reads the channels and the Claude Code settings no more often than one that keeps one (${JSON.stringify({ one, many })})`);
+    } finally { await engine.dispose(); }
+  }
 }

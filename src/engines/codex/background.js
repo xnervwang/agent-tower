@@ -27,8 +27,8 @@
  *
  * /proc is read every LEFT_EVERY_MS, when a turn that ran a command ends, when the page asks (detached()), and when the
  * session list is read and the last reading is older than ROW_MS. A reading covers every conversation on the machine,
- * and the windows share it: each writes the one it made to <storage folder>/left-running/<machine>/reading.json
- * (machines that share a home folder share the storage folder, and a pid means something only on its own machine),
+ * and the windows share it: each writes the one it made to <engine folder>/left-running/<machine>/reading.json
+ * (machines that share a home folder share the engine folder, and a pid means something only on its own machine),
  * and a window that would read /proc takes that file instead while it is younger than SHARE_MS, or IDLE_SHARE_MS while
  * the window is not focused (ctx.focused()), the last reading could read /proc and no open conversation has written for
  * QUIET_MS, unless it needs the processes as they are now (a turn that ran a command ended, a stop). The reading also
@@ -619,7 +619,9 @@ function create(api) {
   };
 
   /* ── the reading the windows of this machine share ── */
-  const shareDir = ctx.storageDir ? require('./holders').recordFolder(path.join(ctx.storageDir, SHARE_DIR)) : '';
+  /* In the engine's own folder for the whole machine (index.js), else its storage folder. */
+  const ownDir = ctx.dataDir || ctx.storageDir;
+  const shareDir = ownDir ? require('./holders').recordFolder(path.join(ownDir, SHARE_DIR)) : '';
   const shareFile = shareDir ? path.join(shareDir, 'reading.json') : '';
   let shared = { checkedAt: 0, reading: null };
   /* The reading in the shared file, or null; the file is read at most every SHARED_READ_MS. One of an earlier format
