@@ -15,9 +15,11 @@
  *                     answered
  *   the scrollbar     scrolled to the end of a long conversation, the log's scrollbar thumb ends over the bottom bar,
  *                     with nothing of it beside the message box, read from the window's pixels
- *   the side bar      the header's title, cut to fit, ends in an ellipsis
+ *   the side bar      the header's title, cut to fit, ends in an ellipsis; the side bar is left shown or closed as the
+ *                     step found it
  */
 const pixels = require('../../lib/pixels');
+const { sideLeftAsFound } = require('./editor-room');
 const CC = require('./cx-composer');
 const CTR = require('./cx-timeline-rows');
 
@@ -213,4 +215,6 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readPage, readTrack, readSideHead };
+/* The side bar the step opens for its page there is left as the step found it: a wide one left open would squeeze the
+   editor area of the steps after this one. */
+module.exports = { run: sideLeftAsFound(run), readPage, readTrack, readSideHead };
