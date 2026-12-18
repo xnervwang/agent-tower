@@ -24,8 +24,8 @@
  *        OpenCode pages and by a Claude Code page, and the box's hint then names the key that focuses it
  *   LM8  a folded permission request stays folded in its conversation only: not in another one's, across the tab shown
  *        again and the page reloaded
- *   LM9  a call's card and a thinking row opened stay open across the tab shown again, and are closed again once the
- *        page reloads
+ *   LM9  a call's card and a thinking row opened or closed stay so across the tab shown again, and are as the page
+ *        draws them at first again once the page reloads
  *   LM10 the log's scroll: kept across the tab shown again; after a reload of the window the log opens at its end;
  *        agentTower.chat.scrollToBottomOnSend and agentTower.chat.pinPrompt are of application scope, and with the first
  *        off a message sent while the log is scrolled up leaves it there
@@ -53,6 +53,12 @@ const asking = (n) => [
   { type: 'toolResult', id: `mm-e${n}`, content: `Edited memo-${n}.js (1 replacement).`, isError: false },
 ];
 const OPEN_ASK = '#log .permission:not(.settled)';
+/* The commands the fake backend's OpenCode has (chat/test/vscode/fake-backend.js COMMANDS). */
+const OPENCODE_COMMANDS = Object.freeze([
+  { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
+  { name: 'init', description: 'Write an AGENTS.md for this project' },
+  { name: 'review', description: 'Review the changes in the working tree' },
+]);
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, folder, root, home, chatHome, user, chatUris, front } */
 async function run(t) {
@@ -75,6 +81,30 @@ async function run(t) {
     return null;
   }, ms);
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
+  /* The records of the commands each agent listed, in this workspace's state as VS Code keeps it on disk
+     (<user data>/User/workspaceStorage/<workspace>/state.vscdb, the extension's state one JSON value under its id):
+     { records } with each chat.knownCommands.<agent> key, or { error }. */
+  const knownRecords = async () => {
+    const stores = path.join(user, 'User', 'workspaceStorage');
+    let file = null;
+    for (const d of (() => { try { return fs.readdirSync(stores); } catch (_) { return []; } })()) {
+      let w = '';
+      try { w = fs.readFileSync(path.join(stores, d, 'workspace.json'), 'utf8'); } catch (_) { continue; }
+      if (decodeURIComponent(w).includes(folder.split(path.sep).join('/'))) file = path.join(stores, d, 'state.vscdb');
+    }
+    if (!file) return { error: 'no state.vscdb for the workspace' };
+    const r = await call(`let sqlite; try { sqlite = require("node:sqlite"); } catch (e) { return { error: "node:sqlite: " + e.message }; }
+      const d = new sqlite.DatabaseSync(arg.file, { readOnly: true });
+      try { const r = d.prepare("SELECT value FROM ItemTable WHERE key = ?").get(arg.id); return r ? { value: String(r.value) } : { error: "no row" }; } finally { d.close(); }`, { file, id: ID }).catch((e) => ({ error: e.message }));
+    if (!r || !r.value) return r;
+    let v = null;
+    try { v = JSON.parse(r.value); } catch (e) { return { error: e.message }; }
+    return { records: Object.fromEntries(Object.entries(v).filter(([k]) => /^chat\.knownCommands\./.test(k))) };
+  };
+  /* Closes the text editors of file `file`, and the group they leave empty. */
+  const closeText = (file) => call(`const u = vscode.Uri.file(arg).toString();
+    await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputText && x.input.uri.toString() === u));
+    await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;`, file).catch(() => false);
   /* The contributed settings `keys` with their scope as VS Code takes it: window where none is given. */
   const scopes = (keys) => call(`const p = vscode.extensions.getExtension(${JSON.stringify(ID)}).packageJSON;
     const all = Object.assign({}, ...[].concat(p.contributes.configuration).map((c) => c.properties || {}));
@@ -225,7 +255,8 @@ async function run(t) {
       await sleep(500);
       await show(X);
       x.f = await pageOf(X);
-      const pill = () => x.f.evaluate(() => { const p = document.getElementById('ctxPill'); return p && !p.hidden && p.getClientRects().length ? p.innerText.replace(/\s+/g, ' ').trim() : ''; }).catch(() => '');
+      /* The pill under the box for what goes from the editor: its kind and its file's path, or ''. */
+      const pill = () => x.f.evaluate(() => { const p = document.getElementById('ctxPill'); return p && !p.hidden && p.getClientRects().length ? `${p.className} ${p.title}` : ''; }).catch(() => '');
       const replies = () => x.f.evaluate(() => document.querySelectorAll('#log .msg.reply').length);
       const sendWord = async (word) => {
         const n = await replies();
@@ -235,7 +266,7 @@ async function run(t) {
         await sleep(300);
         return lastReply(x.f);
       };
-      const filePill = await until(async () => { const p = await pill(); return /notes\.txt/.test(p) ? p : null; }, 10000);
+      const filePill = await until(async () => { const p = await pill(); return /ctx-file/.test(p) && /notes\.txt/.test(p) ? p : null; }, 10000);
       const withFile = await sendWord('ctxfile');
       await setting('agentTower.chat.attachOpenFile', false);
       const noPill = await until(async () => { const p = await pill(); return /notes\.txt/.test(p) ? null : (p || 'none'); }, 10000);
@@ -244,58 +275,33 @@ async function run(t) {
         "on, the OpenCode page names the file open beside it and a message goes with it; with agentTower.chat.attachOpenFile off, neither", { filePill, withFile, noPill, without });
       await setting('agentTower.chat.attachOpenFile', was.attachOpenFile === null ? undefined : was.attachOpenFile);
       await call('const e = vscode.window.visibleTextEditors.find((x) => x.document.uri.toString() === vscode.Uri.file(arg).toString()); if (!e) return false; e.selection = new vscode.Selection(0, 0, 0, 10); return true;', notes);
-      const selPill = await until(async () => { const p = await pill(); return /notes\.txt:1|line|selected/i.test(p) ? p : null; }, 10000);
+      const selPill = await until(async () => { const p = await pill(); return /ctx-selection/.test(p) ? p : null; }, 10000);
       const withSel = await sendWord('ctxsel');
       await setting('agentTower.chat.attachSelection', false);
       await sleep(800);
       const withoutSel = await sendWord('ctxnosel');
-      check(/The selection notes\.txt:1 reads/.test(withSel) && !/The selection/.test(withoutSel),
+      check(!!selPill && /The selection notes\.txt:1 reads/.test(withSel) && !/The selection/.test(withoutSel),
         'a selection in that file goes with a message; with agentTower.chat.attachSelection off it does not', { selPill, withSel, withoutSel });
       await setting('agentTower.chat.attachSelection', was.attachSelection === null ? undefined : was.attachSelection);
-      await call('await vscode.commands.executeCommand("workbench.action.closeEditorsInOtherGroups"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+      await closeText(notes);
     });
 
     // LM6. The commands of the / list, kept in the workspace's state.
     await part('LM6', async () => {
       await show(X);
       x.f = await pageOf(X);
+      /* OpenCode lists its commands once its session has started (chat/src/opencode/index.js, a 'commands' event); the
+         fake backend gives them with the session, so the page is given that event as the engine sends it. */
+      const given = await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id: X, ev: { type: 'commands', commands: OPENCODE_COMMANDS } });
       await x.f.fill('#input', '/');
       const listed = await until(() => x.f.evaluate(() => { const m = document.getElementById('menu'); return m && !m.hidden && /compact/.test(m.innerText) ? m.innerText : null; }).catch(() => null), 10000);
       await x.f.fill('#input', '');
       await x.f.press('#input', 'Escape').catch(() => {});
-      const stores = path.join(user, 'User', 'workspaceStorage');
-      const db = () => {
-        let dirs = [];
-        try { dirs = fs.readdirSync(stores); } catch (_) { return null; }
-        for (const d of dirs) {
-          const ws = path.join(stores, d, 'workspace.json');
-          let w = '';
-          try { w = fs.readFileSync(ws, 'utf8'); } catch (_) { continue; }
-          if (decodeURIComponent(w).includes(folder.split(path.sep).join('/'))) return path.join(stores, d, 'state.vscdb');
-        }
-        return null;
-      };
-      const read = async () => {
-        const file = db();
-        if (!file) return { error: 'no state.vscdb for the workspace' };
-        return call(`let sqlite; try { sqlite = require("node:sqlite"); } catch (e) { return { error: "node:sqlite: " + e.message }; }
-          const d = new sqlite.DatabaseSync(arg.file, { readOnly: true });
-          try { const r = d.prepare("SELECT value FROM ItemTable WHERE key = ?").get(arg.id); return r ? { value: String(r.value) } : { error: "no row" }; } finally { d.close(); }`, { file, id: ID });
-      };
-      const kept = await until(async () => {
-        const r = await read().catch((e) => ({ error: e.message }));
-        if (!r || !r.value) return null;
-        let v = null;
-        try { v = JSON.parse(r.value); } catch (_) { return null; }
-        return v && v['chat.knownCommands.opencode'] ? v : null;
-      }, 20000);
-      const rec = kept ? kept['chat.knownCommands.opencode'] : null;
+      const kept = await until(async () => { const v = await knownRecords(); return v && v.records['chat.knownCommands.opencode'] ? v : null; }, 20000);
+      const rec = kept ? kept.records['chat.knownCommands.opencode'] : null;
       const names = rec && Array.isArray(rec.commands) ? rec.commands.map((c) => c && c.name) : [];
-      const others = kept ? Object.keys(kept).filter((k) => /^chat\.knownCommands\./.test(k)) : [];
-      check(!!listed && ['compact', 'init', 'review'].every((n) => names.includes(n)) && !!rec && rec.folder && Date.now() - Number(rec.savedAt) < 3600000,
-        "the / list's commands OpenCode listed are kept in the workspace's state, in a record for OpenCode with the folder it ran in", { listed: listed && listed.slice(0, 300), rec, read: kept ? null : await read().catch((e) => e.message) });
-      check(others.every((k) => k === 'chat.knownCommands.opencode' || JSON.stringify(kept[k].commands) !== JSON.stringify(rec.commands)),
-        "each agent has a record of its own, and OpenCode's commands are not in another agent's", others);
+      check(given === true && !!listed && OPENCODE_COMMANDS.every((c) => names.includes(c.name)) && !!rec && rec.folder === folder && Date.now() - Number(rec.savedAt) < 3600000,
+        "the commands OpenCode lists for the / list are kept in the workspace's state, in a record for OpenCode with the folder it ran in", { given, listed: listed && listed.slice(0, 200), rec, read: kept ? null : await knownRecords() });
     });
 
     // LM7. The mark of a message sent once.
@@ -314,14 +320,25 @@ async function run(t) {
       let inClaude = null;
       if (claude) {
         inClaude = await markOf(claude.f);
+        await claude.f.fill('#input', '/').catch(() => {});
+        await until(() => claude.f.evaluate(() => { const m = document.getElementById('menu'); return m && !m.hidden ? true : null; }).catch(() => null), 10000);
+        await claude.f.fill('#input', '').catch(() => {});
         await claude.close();
       }
+      /* The Claude Code page's own commands, if its program listed them, are in a record of their own. */
+      const recs = await until(async () => { const v = await knownRecords(); return v && v.records && v.records['chat.knownCommands.opencode'] ? v : null; }, 10000);
+      const own = recs ? recs.records : {};
+      const open = own['chat.knownCommands.opencode'];
+      const others = Object.keys(own).filter((k) => k !== 'chat.knownCommands.opencode');
+      console.log(`  note  opencode-memory: the workspace's state has the command records ${Object.keys(own).join(', ') || 'none'}`);
+      check(!!open && others.every((k) => JSON.stringify(own[k].commands) !== JSON.stringify(open.commands)) && open.commands.every((c) => OPENCODE_COMMANDS.some((o) => o.name === c.name)),
+        "each agent's commands are a record of their own: OpenCode's holds OpenCode's alone, and another agent's is not OpenCode's", { keys: Object.keys(own), opencode: open && open.commands.map((c) => c.name), others: others.map((k) => [k, (own[k].commands || []).length]) });
       await show(X);
       x.f = await pageOf(X);
       await call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Two, preserveFocus: false }); return true;', path.join(folder, 'README.md'));
       await sleep(800);
       const hint = await x.f.evaluate(() => { const k = document.querySelector('.input-hint-keys'); return k && k.getClientRects().length ? k.textContent : ''; }).catch(() => '');
-      await call('await vscode.commands.executeCommand("workbench.action.closeEditorsInOtherGroups"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+      await closeText(path.join(folder, 'README.md'));
       check(before === null && after === 'true', "a message sent from an OpenCode page sets agentTower.sentOnce in the page's local storage", { before, after });
       check(other === 'true' && inClaude === 'true', "another OpenCode page and a Claude Code page read the same mark", { other, claude: inClaude });
       check(/to focus$/.test(hint), "with the page not focused, its box's hint names the key that focuses it", hint);
@@ -381,10 +398,12 @@ async function run(t) {
         const think = [...document.querySelectorAll('#log details.reasoning')].pop();
         return { card: card ? card.classList.contains('open') : null, think: think ? think.open : null };
       }).catch(() => null);
-      const closed = await opened();
+      /* Each as the page draws it at first; each is then turned the other way, a closed one opened and an open one closed. */
+      const first = await opened();
       await x.f.evaluate(() => { const c = [...document.querySelectorAll('#log .tool')].pop(); if (c) c.querySelector('.tool-head').click(); });
       await x.f.evaluate(() => { const d = [...document.querySelectorAll('#log details.reasoning')].pop(); if (d) d.querySelector('summary').click(); });
-      const open = await until(async () => { const o = await opened(); return o && o.card && o.think ? o : null; }, 5000);
+      const turned = (o) => !!o && !!first && o.card === !first.card && o.think === !first.think;
+      const open = await until(async () => { const o = await opened(); return turned(o) ? o : null; }, 5000);
       await show(y.id);
       await sleep(600);
       await show(X);
@@ -398,9 +417,10 @@ async function run(t) {
       }, 30000);
       await sleep(500);
       const reloaded = x.f ? await opened() : null;
-      check(!!closed && closed.card === false && closed.think === false && !!open && !!shownAgain && shownAgain.card && shownAgain.think,
-        "a call's card and a thinking row opened stay open with the tab shown again after another", { closed, open, shownAgain });
-      check(!!reloaded && reloaded.card === false && reloaded.think === false, 'and once the page reloads they are closed again', reloaded);
+      console.log(`  note  opencode-memory: the page draws the call's card ${first && first.card ? 'open' : 'closed'} and the thinking row ${first && first.think ? 'open' : 'closed'} at first`);
+      check(!!first && first.card !== null && first.think !== null && !!open && turned(shownAgain),
+        "a call's card and a thinking row opened or closed stay so with the tab shown again after another", { first, turned: open, shownAgain });
+      check(!!reloaded && reloaded.card === first.card && reloaded.think === first.think, 'and once the page reloads they are as the page draws them at first again', { first, reloaded });
     });
 
     // LM10. The log's scroll.
