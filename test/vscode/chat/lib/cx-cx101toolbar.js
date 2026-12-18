@@ -11,7 +11,7 @@
  *   IDE context, Plan, Goal  Codex's own icons (cx-icons.js ideContext, planMode, goalMode) before whole words, not
  *                            over them and level with them, inside the button, the button level with the row's other
  *                            buttons, another fill under the pointer and the round × in the icon's place; Goal one
- *                            button, Clear goal, with no × of its own beside it, its icon alone in its middle at 262px
+ *                            button, Clear goal, with no separate × beside it, and at 262px only its icon, centred
  *   the send button          with nothing to send, the green at 18% under a dimmed green mark, as the other pages'
  *   the / button             its hover "Show command menu (/)", the Claude Code panel's
  *   the placeholder          the page's layer over the empty box, in the quiet ink, one line cut with an ellipsis where
@@ -27,16 +27,16 @@ const TL = require('./cx-timeline-rows');
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Whether box `a` lies inside box `b`, to within a pixel. */
 const inside = (a, b) => !!a && !!b && a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
-/* Whether button `b` (readButton) is drawn without a rough edge: its icon and its whole words inside it, the icon before
-   the words and not over them, the two level, and the button level with the row's other parts on its line. */
+/* Whether button `b` (readButton) is drawn without a rough edge: its icon and its words inside it, the words whole, the
+   icon before the words and not over them, the two level, and the button level with the other parts of its line. */
 function plain(b) {
   const d = Math.max(1, (b && b.px) || 1);
   return !!b && b.codicons === 0 && !!b.cell && !!b.wordsAt && !b.wordsCut && inside(b.cell, b.at) && inside(b.wordsAt, b.at)
     && b.cell.right <= b.wordsAt.left + 0.5 && Math.abs(b.cell.mid - b.wordsAt.mid) <= d && (b.level === null || b.level <= d);
 }
 
-/* A button of the row: its box, its look and its icon cell, where its icon and its words are, whether its words are cut,
-   and how far its middle is from the middles of the row's other parts on its line; or null where it is not shown. */
+/* A button of the row, or null where it is not shown. `level` is the largest gap between its middle and the middle of
+   another part of its line. */
 function readButton(sel) {
   const b = document.querySelector(sel);
   if (!b || b.hidden || !b.getClientRects().length || getComputedStyle(b).display === 'none') return null;
@@ -111,13 +111,13 @@ async function run(t) {
   const ide = await until(() => chat.evaluate(readButton, '#ideCtx'), 5000);
   if (check(!!ide, 'IDE context shows in the row while it is on', ide)) {
     check(plain(ide),
-      'IDE context\'s icon and words are inside the button, the words whole, after the icon and level with it, and the button level with the row\'s other buttons', ide);
+      'IDE context\'s icon and its whole words are inside the button, the words after the icon and level with it, and the button is level with the row\'s other buttons', ide);
     check(ICONS.against(ide.icon, 'ideContext').same && ide.ownShown === 'visible' && ide.xShown === 'hidden',
       'IDE context\'s icon is Codex\'s pointer with the rays of a click, and the round × is hidden', { ...ide, icon: ICONS.against(ide.icon, 'ideContext') });
     await chat.hover('#ideCtx', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#ideCtx'); return b && b.xShown === 'visible' ? b : null; }, 3000) || await chat.evaluate(readButton, '#ideCtx');
     check(!!hot && hot.ownShown === 'hidden' && hot.xShown === 'visible' && hot.background !== ide.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background) && Math.abs(hot.width - ide.width) < 0.5,
-      'under the pointer IDE context shows the round × in its icon\'s place and another fill than at rest, one that shows, its width the same', { rest: ide.background, hot });
+      'under the pointer IDE context shows the round × in its icon\'s place and a visible fill other than its fill at rest, at the same width', { rest: ide.background, hot });
     await shot('cxtb-ide-hover', { part: EDITOR, expect: 'A Codex conversation, the pointer on IDE context in the row under the message box: the button has a faint round fill and a round × in place of its icon, then the words "IDE context".' });
     await off();
   }
@@ -140,11 +140,11 @@ async function run(t) {
         crossShown: !!x && getComputedStyle(x).display !== 'none', label: offBtn.getAttribute('aria-label') };
     });
     check(plain(goal) && goal.words === 'Goal' && ICONS.against(goal.icon, 'goalMode').same && parts.over && !parts.crossShown && parts.label === 'Clear goal',
-      'Goal is one Clear goal button as Codex\'s: Codex\'s target and "Goal" inside it, whole, level and not over each other, no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts });
+      'Goal is a single Clear goal button, as on Codex\'s page, with Codex\'s target and "Goal" inside it, whole, level and not over each other, and no × of its own beside it', { goal: { ...goal, icon: ICONS.against(goal.icon, 'goalMode') }, parts });
     await chat.hover('#tools > .goal-chip', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await chat.evaluate(readButton, '#tools > .goal-chip'); return b && b.xShown === 'visible' ? b : null; }, 3000);
     check(!!hot && hot.ownShown === 'hidden' && hot.background !== goal.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background),
-      'under the pointer Goal shows the round × in its icon\'s place and another fill than at rest, one that shows', { rest: goal.background, hot });
+      'under the pointer Goal shows the round × in its icon\'s place and a visible fill other than its fill at rest', { rest: goal.background, hot });
     await shot('cxtb-goal-hover', { part: EDITOR, expect: 'A Codex conversation in goal mode, the pointer on Goal in the row under the message box: a faint round fill, a round × in place of the target, then "Goal"; no separate × beside it. The box\'s placeholder asks to describe the goal.' });
     await off();
     /* At 262 pixels Goal shows only its icon, and the goal mode's placeholder is cut with an ellipsis. */
@@ -153,7 +153,7 @@ async function run(t) {
     const cut = await hintNow();
     check(!!narrow && !narrow.words && !!narrow.cell && inside(narrow.cell, narrow.at)
       && Math.abs((narrow.cell.left - narrow.at.left) - (narrow.at.right - narrow.cell.right)) <= Math.max(1, narrow.px),
-      'at 262 pixels Goal shows its icon alone, inside the button and in its middle', narrow);
+      'at 262 pixels Goal has no words, and its icon is in the middle of the button', narrow);
     check(cut.hint && cut.shown && cut.cut && cut.ellipsis === 'ellipsis' && cut.text === cut.placeholder,
       'at 262 pixels the goal mode\'s placeholder is cut with an ellipsis on its one line, not mid-letter at the box\'s edge', cut);
     await shot('cxtb-goal-262', { part: EDITOR, expect: 'A Codex conversation 262 pixels wide in goal mode: the placeholder on one line ending in an ellipsis; Goal in the row as its target icon alone.' });
@@ -163,10 +163,8 @@ async function run(t) {
     const left = await until(() => chat.evaluate(() => { const g = document.querySelector('#tools > .goal-chip'); return !g || g.hidden ? true : null; }), 5000);
     check(!!left, 'a click on Goal clears the goal and takes the box out of goal mode');
   }
-  /* Work locally alone over the box, the rail's one row as on Codex's page: as far in from the box's left side as from
-     its right, its words whole, running on under the box's top corners at least as far down as they are round, so that
-     no notch of the page shows there, the box drawn over it. The page draws it over a conversation outside a git
-     repository only once it has begun (codex-chrome.js whereShown): a message first, the stand-in's turn run to its
+  /* Work locally alone over the box. The page draws it over a conversation outside a git repository only once the
+     conversation has begun (codex-chrome.js whereShown), so a message goes first and the stand-in's turn runs to its
      end. */
   await chat.fill('#input', 'Hello');
   await chat.press('#input', 'Enter');
@@ -199,11 +197,11 @@ async function run(t) {
       wordsCut: !!words && words.scrollWidth > words.clientWidth + 1, px: 1 / window.devicePixelRatio,
       boxOnTop: !!hit && !!hit.closest && !!hit.closest('#composer') };
   }), 8000);
-  check(!!lone && !lone.goal, 'Work locally is alone over the box once the goal is cleared, with no goal bar over it', lone);
+  check(!!lone && !lone.goal, 'once the goal is cleared, Work locally is alone over the box', lone);
   check(!!lone && lone.inLeft >= 0 && lone.inRight >= 0 && Math.abs(lone.inLeft - lone.inRight) <= Math.max(1, lone.px) && !lone.wordsCut
     && lone.under >= lone.corner - 0.5 && lone.boxOnTop,
-    'Work locally over the box is as far in from the box\'s left side as from its right, its words whole, and runs on under the box\'s round top corners, the box drawn over it, so that no notch shows there', lone);
-  await shot('cxtb-where-alone', { part: EDITOR, expect: 'A Codex conversation 541 pixels wide: over the message box, "Work locally" with its icon in a panel a little narrower than the box, as far in at the left as at the right, no visible edge, only its fill, its top corners round, meeting the box with no notch at the box\'s top corners.' });
+    'Work locally over the box is as far in from the box\'s left side as from its right, has its words whole and runs on under the box\'s round top corners, with the box drawn over it', lone);
+  await shot('cxtb-where-alone', { part: EDITOR, expect: 'A Codex conversation 541 pixels wide: over the message box, "Work locally" with its icon in a panel a little narrower than the box, as far in at the left as at the right, with no visible edge, only its fill, and round top corners; where it meets the box\'s top corners there is no notch.' });
   if (begun) await begun.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; }).catch(() => {});
 
   if (!begun) await width(0).catch(() => {});
@@ -218,11 +216,11 @@ async function run(t) {
     await pc.evaluate(() => document.getElementById('planToggle').click());
     const plan = await until(() => pc.evaluate(readButton, '#planToggle'), 8000);
     check(plain(plan) && plan.words === 'Plan' && ICONS.against(plan.icon, 'planMode').same && plan.ownShown === 'visible' && plan.xShown === 'hidden',
-      'Plan is Codex\'s light bulb with rays and "Plan" inside the button, whole, level and not over each other, the button level with the row\'s other buttons', plan && { ...plan, icon: ICONS.against(plan.icon, 'planMode') });
+      'Plan is Codex\'s light bulb with rays and "Plan" inside the button, whole, level and not over each other, and the button is level with the row\'s other buttons', plan && { ...plan, icon: ICONS.against(plan.icon, 'planMode') });
     await pc.hover('#planToggle', { timeout: 5000 }).catch(() => {});
     const hot = await until(async () => { const b = await pc.evaluate(readButton, '#planToggle'); return b && b.xShown === 'visible' ? b : null; }, 3000);
     check(!!hot && !!plan && hot.ownShown === 'hidden' && hot.background !== plan.background && !/^rgba\(\d+, \d+, \d+, 0\)$/.test(hot.background),
-      'under the pointer Plan shows the round × in its icon\'s place and another fill than at rest, one that shows', { rest: plan && plan.background, hot });
+      'under the pointer Plan shows the round × in its icon\'s place and a visible fill other than its fill at rest', { rest: plan && plan.background, hot });
     await shot('cxtb-plan-hover', { part: EDITOR, expect: 'A Codex conversation in plan mode, the pointer on Plan in the row under the message box: a faint round fill, a round × in place of the light bulb, then "Plan".' });
     await pc.hover('#log', { position: { x: 4, y: 24 }, timeout: 5000 }).catch(() => {});
   }

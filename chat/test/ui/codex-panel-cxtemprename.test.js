@@ -9,7 +9,7 @@
  * menu offers no Rename and the command refuses, saying why, and Codex is asked for no name; once the message is sent
  * its tab's menu offers Rename, and a rename asks Codex for the name as for any conversation (thread/name/set), without
  * the hourglass, which its tab still draws before the new title. A reply that comes while the window has no focus is
- * unread, and a rename then keeps the envelope after the new title, as the window step cx-cxtemprename takes it
+ * unread, and a rename then keeps the envelope after the new title, which the window step cx-cxtemprename accepts
  * (test/vscode/chat/lib/cx-cxtemprename.js titledOk). Codex here is the stand-in app-server
  * (test/fake-codex-app-server.js), whose requests are logged.
  */
@@ -134,8 +134,8 @@ test('a temporary Codex conversation is renamed once its first message is sent, 
   assert.ok(await until(() => panel.title === `${HOURGLASS} From the page`), panel.title);
   assert.strictEqual(api.test.told().filter((t) => t === REFUSAL).length, 1, 'the refusal was said only before the first message');
 
-  /* A reply while the window has no focus, as a window beside another on one screen may not have it: unread, so its
-     tab draws the envelope after the title, and keeps it after a rename. */
+  /* A reply that comes while the window has no focus, as when it sits beside another window, is unread: its tab draws
+     the envelope after the title and keeps it after a rename. */
   vscode.window.state.focused = false;
   try {
     const at = api.test.snapshot(id).lastReplyAt;
@@ -145,11 +145,11 @@ test('a temporary Codex conversation is renamed once its first message is sent, 
     assert.strictEqual(await rename(id, 'While away'), true);
     assert.ok(await until(() => panel.title === `${HOURGLASS} While away ${ENVELOPE}`), 'its tab draws the hourglass, the new title and the envelope', panel.title);
     const read = { label: panel.title, unseen: api.test.snapshot(id).unseen };
-    assert.strictEqual(STEP.titledOk(read, `${HOURGLASS} While away`), true, 'which the window step takes for the new title');
-    assert.strictEqual(STEP.titledOk({ ...read, unseen: false }, `${HOURGLASS} While away`), false, 'and an envelope after a title with no unread reply it does not');
-    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} While away`, unseen: true }, `${HOURGLASS} While away`), false, 'nor an unread reply with no envelope');
-    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} Something else ${ENVELOPE}`, unseen: true }, `${HOURGLASS} While away`), false, 'nor another title');
-    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} While away`, unseen: null }, `${HOURGLASS} While away`), false, 'nor a reading with no record of the reply');
+    assert.strictEqual(STEP.titledOk(read, `${HOURGLASS} While away`), true, 'the window step takes it for the new title');
+    assert.strictEqual(STEP.titledOk({ ...read, unseen: false }, `${HOURGLASS} While away`), false, 'an envelope with no unread reply is refused');
+    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} While away`, unseen: true }, `${HOURGLASS} While away`), false, 'an unread reply with no envelope is refused');
+    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} Something else ${ENVELOPE}`, unseen: true }, `${HOURGLASS} While away`), false, 'another title is refused');
+    assert.strictEqual(STEP.titledOk({ label: `${HOURGLASS} While away`, unseen: null }, `${HOURGLASS} While away`), false, 'a reading with no record of the reply is refused');
   } finally {
     vscode.window.state.focused = true;
   }
@@ -159,5 +159,5 @@ test('the window step cx-cxtemprename reads both new titles with the conversatio
   const src = fs.readFileSync(path.join(REPO, 'test', 'vscode', 'chat', 'lib', 'cx-cxtemprename.js'), 'utf8');
   assert.match(src, /ext\('const s = api\.test\.snapshot\(arg\); return s \? s\.unseen === true : null;', id\)/, 'the record is the snapshot\'s unseen');
   assert.equal((src.match(/check\(!!await titled\(id, `\$\{HOURGLASS\} \$\{FROM_(?:TAB|PAGE)\}`\), /g) || []).length, 2, 'both titles are judged by titledOk');
-  assert.doesNotMatch(src, /\(await labelOf\(id\)\) === `\$\{HOURGLASS\}/, 'and neither by its label alone');
+  assert.doesNotMatch(src, /\(await labelOf\(id\)\) === `\$\{HOURGLASS\}/, 'neither is judged by its label alone');
 });

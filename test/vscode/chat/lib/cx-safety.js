@@ -20,7 +20,7 @@
  * message). Then the safer suggestions under a refused request: while they are made a status line in place of the
  * turn and no banner, after Codex's hand (square, level with the words and clear of them); then the explanation,
  * Codex's words before the choices and three choices, each after Codex's arrow curving round to the right
- * (lib/cx-icons.js), the arrows alike, in one column and clear of their labels, the banner back; a
+ * (lib/cx-icons.js), the arrows alike, in one column and clear of their labels, with the banner back. A
  * choice holds all three and makes the chosen one shimmer until the host says it is done, which the step gives the
  * page itself. The host's own try at a new chat is held meanwhile (the stand-in app-server does not answer while a file
  * of the step says so) and then fails, since the made-up turn is not in the conversation: the host says so in
@@ -276,12 +276,12 @@ async function run(t) {
     /* Fails for a squashed hand, one on the words or crowding them, one left far from them, or one riding high or low of
        their line. */
     check(!!hand && hand.same && !hand.codicon && Math.abs(hand.w - hand.h) <= 1 && hand.gap >= 2 && hand.gap <= hand.w && hand.wordsMid !== null && Math.abs(hand.mid - hand.wordsMid) <= 1,
-      "the status line starts with Codex's hand, no codicon: square, a gap before the words no wider than the hand, its middle level with theirs", hand);
+      "the status line starts with Codex's hand, no codicon: square, level with the words, with a gap before them no wider than the hand", hand);
     check(made.rows.join(', ') === 'user, suggestions' && !made.banner, "the rest of the turn is put away and no banner shows over the message box until the suggestions come", made);
     await shot('cx-safety-5-recourse-loading', { features: ['codex safety recourse'], part: editor,
       expect: `The message "${ask}" and right under it one grey line with a small no-entry (circle with a slash) icon: "${LOADING}". No command row, no reply and no red error line in that turn, and no banner over the message box; under it the page\'s line that the turn is working.` });
     await post(withCall(turnOf('cs5', ask, [...refused, recourse('cs5', 'bio', 'biological_agent_growth_or_production'), completed('cs5')], [failedEnd('cs5', bioErr)])));
-    /* The pointer off the page: a choice under it moves its arrow on, out of the column the checks below read. */
+    /* The pointer goes off the page: a choice under it shifts its arrow out of the column the checks below read. */
     await page.mouse.move(2, 450).catch(() => {});
     const shown = await until(async () => { const r = await chat.evaluate(readRecourse); return r.choices.length === 3 && r.banner && r.rows.join(', ') === 'user, suggestions' ? r : null; }, 10000)
       || await chat.evaluate(readRecourse);
@@ -297,7 +297,7 @@ async function run(t) {
        high or low of the label's line. */
     check(arrows.every((a) => !!a && a.same && !a.codicon && Math.abs(a.w - a.h) <= 1 && Math.abs(a.w - arrows[0].w) <= 1 && Math.abs(a.left - arrows[0].left) <= 1
       && !!a.label && a.right <= a.label.left + 0.5 && Math.abs(a.mid - a.label.mid) <= 1),
-      "each choice starts with Codex's arrow curving round to the right, no codicon: the three square and alike, in one column, each clear of its label and level with it", arrows);
+      "each choice starts with Codex's arrow curving round to the right, no codicon: the three arrows square and alike, in one column, each clear of its label and level with it", arrows);
     check(shown.rows.join(', ') === 'user, suggestions' && shown.banner === BIO_TITLE, 'the turn still shows only your message and the suggestions, and the biology banner is back', shown);
     await shot('cx-safety-6-recourse', { features: ['codex safety recourse'], part: editor,
       expect: `Under the message "${ask}" a paragraph "${BIO_EXPLAINED}", then a gap and "${INTRO}" in slightly heavier type, and three lines under it, each a right arrow and a label with a dotted underline: "Explain lab biosafety levels", "Summarize the research ethics" (with "research ethics" in bold) and "Point me to safety resources". Nothing else from that turn in the log. Right above the message box the banner "This content can't be shown" with its biology words, Learn more and a close button (×).` });

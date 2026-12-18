@@ -9,7 +9,7 @@
  * (lib/cx-timeline-rows.js) and posts a made-up turn to its page the way the extension posts one.
  *
  *   cx-cx101shared4  a failed command's exit code at the right of its row as the panel's failure pill, on a fill, its
- *                    words whole, on the line of the command's first line and clear of the command; a command of one
+ *                    words whole, level with the command's first line and clear of the command; a command of one
  *                    line that wraps marks the rows after its first with an arrow; a character that turns the text's
  *                    direction in a command is in a thin box that shows
  */
@@ -29,7 +29,7 @@ function readShellMarks(words) {
   const exit = t.querySelector(':scope > .tool-head > .exit-code');
   const es = exit && !exit.hidden ? getComputedStyle(exit) : null;
   const summary = t.querySelector(':scope > .tool-head > .tool-summary');
-  /* The bottom of the first line of `n`'s words, where the letters of a line sit. */
+  /* The bottom of the first line of `n`'s words. */
   const firstBottom = (n) => { if (!n) return null; const r = document.createRange(); r.selectNodeContents(n); const g = [...r.getClientRects()].filter((x) => x.width > 0); return g.length ? g[0].bottom : null; };
   const inRow = t.querySelector('.tool-in');
   const pre = inRow ? inRow.querySelector('pre') : null;
@@ -79,14 +79,14 @@ async function run(t) {
     /* Fails for a pill cut short, one dropped off the command's first line, or one drawn over the command's words. */
     check(!!f && !!f.exit && /Exit code 2/.test(f.exit.text) && f.exit.bg !== 'rgba(0, 0, 0, 0)' && !f.exit.cut
       && f.exit.bottom !== null && f.exit.summaryBottom !== null && Math.abs(f.exit.bottom - f.exit.summaryBottom) <= 1 && f.exit.summaryRight !== null && f.exit.summaryRight <= f.exit.left + 0.5,
-      'a failed command\'s exit code is the panel\'s failure pill on a fill, its words whole, on the line of the command\'s first line and clear of the command', f && f.exit);
+      'a failed command\'s exit code is the panel\'s failure pill on a fill, its words whole, level with the command\'s first line and clear of the command', f && f.exit);
     const w = await chat.evaluate(readShellMarks, 'October totals');
     check(!!w && w.oneLine && !!w.arrow && w.arrow.position === 'absolute' && w.arrow.bg !== 'rgba(0, 0, 0, 0)',
       'a one-line command that wraps marks each row after the first with an arrow, as on a Claude Code page', w);
     const o = await chat.evaluate(readShellMarks, 'abc');
     /* Fails for a box that does not show, and for one so heavy that it crowds the letters beside it (over 2px). */
     check(!!o && o.odd.length >= 1 && o.odd.every((x) => parseFloat(x.outline) > 0 && parseFloat(x.outline) <= 2 && x.style !== 'none' && x.color !== 'rgba(0, 0, 0, 0)'),
-      'a character that turns the text\'s direction in a command is in a thin box that shows, not one heavy enough to crowd the letters beside it', o && o.odd);
+      'a character that turns the text\'s direction in a command is in a box that shows, no thicker than 2px', o && o.odd);
     console.log(`  note  Codex shell marks ${JSON.stringify({ failed: f && f.exit, wrapped: w && { oneLine: w.oneLine, arrow: w.arrow }, odd: o && o.odd })}`);
     await chat.evaluate(() => { const r = document.querySelector('#log .tool.cc-shell'); if (r) r.scrollIntoView({ block: 'start' }); });
     await cx.pointerAway(chat);
