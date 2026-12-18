@@ -1669,4 +1669,6 @@
   "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ,{ "id": "at-list-outside-changes", "what": "The @ list of the message box keeps up with files created, deleted or renamed outside VS Code, as an agent's tools write them: once VS Code's file watcher reports the change, the next search lists a new file and no longer lists a deleted one, without waiting for the list's 30 seconds to run out; a file's contents changing does not read the list again",
   "steps": ["claude-official-glyphs"], "looks": ["claude-official-glyphs-03-light-files"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-compare", "what": "Each made-up Codex conversation of test/vscode/chat/compare/ opens in Codex's own page (the official extension installed beside Agent Tower) and in Agent Tower's Codex page, each alone in an editor tab of the same width, with a picture of each at the start and at each place the case names, for reading the two side by side; a run takes it only when its steps name it",
+  "steps": ["cx-compare"], "looks": ["cx-compare-last"], "settings": [], "commands": [], "views": [] }
 ]
