@@ -21,6 +21,13 @@
  *                            asks that it wraps at one of the widths at least
  *   the selection's path     claude-sent-selection-eye looks for the file's path in the text that went for a selection
  *                            as VS Code has it, with a lower-case drive letter on Windows, not as the run gave the folder
+ *   the arrow's picture      claude-answer-arrow cuts the strip out of a picture of the whole window by its box, read
+ *                            just before and just after the picture and taken only when the two agree, not from a
+ *                            picture of the strip alone, which on Windows showed it 2 pixels from its box
+ *   the long open's limit    claude-long-open gives Windows, whose test machine opens the conversation slower, a limit
+ *                            of its own, the same share above that machine's time as Linux's
+ *   the read tab             claude-official-glyphs reads the tab while the window has the focus, putting the window in
+ *                            front again whenever another program's window has taken the focus back
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -98,4 +105,57 @@ test('the text that went for a selection is looked for with the file\'s path as 
   assert.match(src, /const editorSaid = `The user selected the lines \$\{EDITOR_LINE \+ 1\} to \$\{EDITOR_LINE \+ 1\} from \$\{sentPath\}:/);
   assert.match(src, /const addedSaid = `\$\{sentPath\}:\$\{ADDED_LINE \+ 1\}:/);
   assert.doesNotMatch(src, /Said = `[^`]*\$\{file\}/, 'neither text is looked for with the path the run gave');
+});
+
+test("the arrow's strip is cut out of a picture of the whole window by a box that reads the same before and after it", async () => {
+  const AA = require('./lib/claude-answer-arrow');
+  const pixels = require('../lib/pixels');
+  /* A 40 by 30 window, black, with one white pixel at (12, 9). */
+  const data = Buffer.alloc(40 * 30 * 4);
+  for (let i = 3; i < data.length; i += 4) data[i] = 255;
+  data.fill(255, (9 * 40 + 12) * 4, (9 * 40 + 12) * 4 + 3);
+  const png = pixels.encode({ width: 40, height: 30, data });
+  const fakeStrip = (boxes) => {
+    let n = 0;
+    return { scrollIntoViewIfNeeded: async () => {}, boundingBox: async () => boxes[Math.min(n++, boxes.length - 1)] };
+  };
+  let shots = 0;
+  const page = { screenshot: async () => { shots++; return png; } };
+  const box = { x: 10, y: 8, width: 5, height: 4 };
+  const got = await AA.stripPicture(page, fakeStrip([box, box]));
+  assert.ok(got.img, 'a box that reads the same before and after the picture is taken');
+  assert.deepEqual([got.img.width, got.img.height, got.img.dx, got.img.dy], [5, 4, 0, 0]);
+  assert.equal(got.img.data.readUInt32BE((1 * 5 + 2) * 4) >>> 8, 0xffffff, "the cut-out is the window's pixels in the box");
+  shots = 0;
+  const moved = { x: 10, y: 10, width: 5, height: 4 };
+  const later = await AA.stripPicture(page, fakeStrip([box, moved, moved, moved]));
+  assert.deepEqual([shots, later.boxes.length, later.img && later.img.data.readUInt32BE((1 * 5 + 2) * 4) >>> 8], [2, 2, 0],
+    'a box that moved during the picture is read again, and the picture taken again, until the two agree');
+  const never = await AA.stripPicture(page, { scrollIntoViewIfNeeded: async () => {}, boundingBox: (() => { let y = 0; return async () => ({ x: 10, y: y++, width: 5, height: 4 }); })() }, 3);
+  assert.deepEqual([never.img, never.boxes.length], [null, 3], 'a box that never agrees gives no picture');
+  const src = fs.readFileSync(path.join(LIB, 'claude-answer-arrow.js'), 'utf8');
+  assert.doesNotMatch(src, /strip\.screenshot\(/, 'no picture of the strip alone');
+  assert.match(src, /const pic = await stripPicture\(page, strip\);\n\s*if \(!check\(!!pic\.img, /);
+});
+
+test("the long conversation's limit is 2.5 s on Windows and 2 s elsewhere", () => {
+  const LO = require('./lib/claude-long-open');
+  assert.deepEqual([LO.openMs('win32'), LO.openMs('linux'), LO.openMs('darwin')], [2500, 2000, 2000]);
+  assert.equal(LO.OPEN_MS, LO.openMs(process.platform));
+  assert.match(fs.readFileSync(path.join(LIB, 'claude-long-open.js'), 'utf8'), /check\(!!frame && observed\.ms <= OPEN_MS, /);
+});
+
+test('the stopped tab is read while the window has the focus, the window put in front again each time it has lost it', async () => {
+  const { readFocused } = require('./lib/window-front');
+  /* The window loses the focus twice before the tab reads as read; front() on this system only raises the page. */
+  const focus = [false, true, false, true, true];
+  let i = 0, raised = 0, reads = 0;
+  const page = { bringToFront: async () => { raised++; } };
+  const got = await readFocused(page, null, async () => focus[Math.min(i++, focus.length - 1)], async () => (++reads >= 2 ? 'plain' : null), 5000, 1);
+  assert.deepEqual([got.value, got.fronted.length, raised, reads], ['plain', 2, 2, 2]);
+  const none = await readFocused(page, null, async () => false, async () => 'plain', 30, 5);
+  assert.equal(none.value, null, 'without the focus the tab is not read at all');
+  assert.ok(none.fronted.length >= 2, 'and the window is put in front each time');
+  const src = fs.readFileSync(path.join(LIB, 'claude-official-glyphs.js'), 'utf8');
+  assert.match(src, /const read = await readFocused\(page, proc, isFocused, /);
 });

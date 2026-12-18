@@ -8,8 +8,8 @@
  * TURNS turns of work in the window's folder (lib/cc-compare-data.js long()), with the stand-in claude program
  * (helper/claude-stand-in.js) as the conversation's program, opened in a tab of its own with
  * agentTower.chat.openConversation. Claude Code's panel shows such a conversation about a second after it is asked for;
- * the step passes when the extension's page shows the conversation's last reply within OPEN_MS of the command. The time
- * it took, and the transcript's size, are written to <out>/claude-long-open.json.
+ * the step passes when the extension's page shows the conversation's last reply within OPEN_MS of the command (2 s, on
+ * Windows 2.5 s). The time it took, the limit and the transcript's size are written to <out>/claude-long-open.json.
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,9 +19,16 @@ const kit = require('./t7-bg-kit');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const ID = '4d1c7a2e-5b3f-4c6d-8e9a-0b1c2d3e4f5a';
 const TURNS = 300;
-/* A 300-turn conversation's first open in a window took about 1.5 s on the Linux test machine (c7a.2xlarge); the
-   limit leaves room for a slower machine. */
-const OPEN_MS = 2000;
+/* How long the page may take to show the conversation's last reply after the command, by the system it runs on. A
+   300-turn conversation's first open in a window took 1.3 to 1.5 s on the Linux test machine (c7a.2xlarge) and 1.7 s
+   on the Windows one (Windows Server 2025 on an m7a.2xlarge; 2.1 s in a batch of other steps), and each limit is about
+   one and a half times its machine's time, so that a slowdown of a half or more fails on either. Claude Code's panel,
+   which shows such a conversation in about a second, is not timed beside it: a window has Claude Code's extension
+   only when it runs the cc-compare steps, and agent-logos, which may run in the same window as this, checks that it
+   is not installed. */
+const OPEN_MS_ON = Object.freeze({ win32: 2500 });
+const openMs = (platform = process.platform) => OPEN_MS_ON[platform] || 2000;
+const OPEN_MS = openMs();
 /* The words of the conversation's last reply, as long() writes it. */
 const LAST = `Step ${TURNS} done`;
 
@@ -43,7 +50,7 @@ async function run(t) {
     return null;
   };
   const file = data.write(home, folder, ID, data.long(ID, folder, Date.now() - 2 * 3600e3, TURNS));
-  const observed = { turns: TURNS, bytes: fs.statSync(file).size, records: fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length, ms: -1 };
+  const observed = { turns: TURNS, bytes: fs.statSync(file).size, records: fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).length, ms: -1, limit: OPEN_MS, platform: process.platform };
   try {
     await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN], env: {} }]);
     const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
@@ -68,4 +75,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, TURNS, OPEN_MS };
+module.exports = { run, TURNS, OPEN_MS, openMs };

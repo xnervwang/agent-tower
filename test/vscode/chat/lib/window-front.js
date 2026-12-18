@@ -11,7 +11,8 @@
  * instance some steps start) has quit, the focus goes to whatever window the system picks. In that case the window of
  * the VS Code process `proc` is put in front with SetForegroundWindow while the PowerShell script's thread shares input
  * with the window in front (AttachThreadInput), so that the system lets it come to the front. Resolves with the
- * outcome: 'front', 'already', 'refused', 'no window', or the reason the PowerShell call failed.
+ * outcome: 'front', 'already', 'refused', 'no window', or the reason the PowerShell call failed. readFocused() reads
+ * something that needs the focus, putting the window in front again whenever it has lost it.
  */
 const cp = require('child_process');
 
@@ -62,4 +63,21 @@ async function front(page, proc, focused, ms = 10000) {
   return said;
 }
 
-module.exports = { front, SCRIPT };
+/* Waits up to `ms` for `read()` to give a value while VS Code has the focus (`focused()`), putting the window of `page`
+   in front again (front()) each time it finds the window without it: another program's window can take the focus
+   back after front() has given it to VS Code. Resolves to { value (null after `ms`), fronted (each front()'s
+   outcome, in order) }. */
+async function readFocused(page, proc, focused, read, ms = 20000, every = 200) {
+  const end = Date.now() + ms;
+  const fronted = [];
+  for (;;) {
+    if ((await focused().catch(() => null)) === true) {
+      const v = await Promise.resolve().then(read).catch(() => null);
+      if (v) return { value: v, fronted };
+    } else fronted.push(await front(page, proc, focused, Math.max(0, Math.min(3000, end - Date.now()))));
+    if (Date.now() > end) return { value: null, fronted };
+    await new Promise((r) => setTimeout(r, every));
+  }
+}
+
+module.exports = { front, readFocused, SCRIPT };

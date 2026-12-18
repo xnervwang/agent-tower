@@ -26,7 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { CHAT } = require('./window');
-const { front } = require('./window-front');
+const { readFocused } = require('./window-front');
 const { GLYPHS } = require('../helper/stand-in-turns/claude-official-glyphs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -233,14 +233,16 @@ async function look(t) {
       /* The tab: no badge while the conversation is stopped and read; the panel's orange dot once it is marked unread. */
       if (tag === 'dark') {
         /* A reply counts as read only while the window has the system's focus (src/session-list.js markSeen). An
-           earlier step, or the desktop the run is on, may have moved the focus elsewhere, so the window is put in
-           front of the system's windows (lib/window-front.js, which on Windows takes the focus back from another
-           program's window) and the tab is checked once the window has the focus. */
-        const fronted = await front(page, proc, () => call('return vscode.window.state.focused;'));
-        const focused = await until(async () => ((await call('return vscode.window.state.focused;').catch(() => null)) === true) || null, 10000, 200);
+           earlier step, or the desktop the run is on, may have moved the focus elsewhere, and on Windows another
+           program's window can take it back after the window was put in front, so the tab is read while the window
+           has the focus, the window put in front of the system's windows again each time it is found without it
+           (lib/window-front.js readFocused, which on Windows takes the focus back from another program's window). */
+        const isFocused = () => call('return vscode.window.state.focused;');
         const plain = iconName('stopped', tag);
-        const before = focused && await until(async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 15000, 200);
-        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no badge (${plain})`, { icon: await tabIcon(), focused: !!focused, fronted });
+        const read = await readFocused(page, proc, isFocused, async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 25000);
+        const before = read.value;
+        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no badge (${plain})`,
+          { icon: await tabIcon(), focused: (await isFocused().catch(() => null)) === true, fronted: read.fronted.length > 12 ? [...read.fronted.slice(0, 6), `… ${read.fronted.length - 12} more …`, ...read.fronted.slice(-6)] : read.fronted });
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', c.id);
       }
       const done = iconName('done', tag);
