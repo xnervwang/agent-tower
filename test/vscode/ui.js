@@ -5999,6 +5999,62 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }
   });
 
+  /* The keys Agent Tower binds as the Claude Code extension does (Ctrl+Esc, Cmd+Esc on macOS, Alt+Y on Windows), with a
+     stand-in of the Claude Code extension that binds the same key in an editor to a command it does not have: pressed
+     in an editor, the key is Agent Tower's, which focuses its chat page, and not the stand-in's, whose command VS Code
+     would say it cannot find. */
+  await step('official-keys', async () => {
+    needs('first-start');
+    const cp = require('child_process');
+    const CLAUDE = 'anthropic.claude-code';
+    const dir = path.join(out, 'official-keys');
+    const file = packStandIn(dir, CLAUDE, { displayName: 'Claude Code', contributes: {
+      commands: [{ command: 'claude-vscode.focus', title: 'Claude Code: Focus' }],
+      keybindings: [{ command: 'claude-vscode.focus', key: 'cmd+escape', mac: 'cmd+escape', win: 'alt+y', linux: 'ctrl+escape', when: '!config.claudeCode.useTerminal && editorTextFocus' }] } });
+    check(file.endsWith('.vsix') && fs.existsSync(file), 'a stand-in of the Claude Code extension with its Ctrl+Esc in an editor is packed', file);
+    if (!file.endsWith('.vsix')) return;
+    const listedIds = () => { try { return JSON.parse(fs.readFileSync(path.join(profile.exts, 'extensions.json'), 'utf8')).map((e) => e.identifier && String(e.identifier.id).toLowerCase()).filter(Boolean); } catch (_) { return []; } };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const chatTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").length;');
+    const KEY = process.platform === 'darwin' ? 'Meta+Escape' : process.platform === 'win32' ? 'Alt+y' : 'Control+Escape';
+    await exec('notifications.clearAll');
+    try {
+      const put = await call('await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(arg)); return "";', file, 300000).catch((e) => String(e.message || e));
+      const there = await until(() => listedIds().includes(CLAUDE), 30000, 300);
+      check(!put && !!there, 'the stand-in is installed from the window', { put, listed: listedIds() });
+      check(!!await reloadHere(), 'the window reloads with it installed');
+      await exec('workbench.action.closeAllEditors');
+      await openNotes();
+      await sleep(1000);
+      await page.locator('.monaco-editor .view-lines').first().click();
+      const before = await chatTabs();
+      await page.keyboard.press(KEY);
+      const opened = await until(async () => ((await chatTabs()) > before || await page.evaluate(() => !!document.querySelector('.part.sidebar [id*="agentTower.chat.sidebar"], .part.auxiliarybar [id*="agentTower.chat"]'))) || null, 15000, 300);
+      const missing = (await toasts()).filter((x) => /claude-vscode\.focus/.test(x.text));
+      check(!!opened && !missing.length, `${KEY} in an editor is Agent Tower's: its chat page comes forward, and the stand-in's command is not run`, { opened, missing, toasts: await toasts() });
+      await look('official-keys', { toasts: true, expect: `The window just after ${KEY} was pressed in notes.txt: Agent Tower's chat page is in front, its message box focused. `
+        + 'No notification saying that a command claude-vscode.focus was not found.' });
+    } finally {
+      if (listedIds().includes(CLAUDE)) {
+        const [tool] = require('@vscode/test-electron').resolveCliArgsFromVSCodeExecutablePath(exe, { reuseMachineInstall: true });
+        const cliEnv = Object.assign({}, env);
+        delete cliEnv.VSCODE_IPC_HOOK_CLI;
+        const shell = process.platform === 'win32';
+        const argv = ['--uninstall-extension', CLAUDE, `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`];
+        cp.spawnSync(shell ? `"${tool}"` : tool, shell ? argv.map((x) => `"${x}"`) : argv, { env: cliEnv, encoding: 'utf8', shell, timeout: 180000 });
+        await reloadHere().catch(() => {});
+      }
+      await exec('workbench.action.closeAllEditors').catch(() => {});
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
   /* A later version of this extension is installed while the window runs an earlier one, first by the window's own
      install command, as the Extensions view and Install from VSIX do, then from the command line of the VS Code that
      runs it. The editor neither restarts the extension nor tells it, so the extension shows a notice that the window
