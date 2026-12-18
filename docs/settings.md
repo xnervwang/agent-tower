@@ -23,7 +23,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentTower.messages.maxInARow` | `5` | User or Workspace | [Messages between conversations](messages.md#limit-messages-in-a-row) |
 | `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.openCodeModels` | `auto` | User or Workspace | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.attachOpenFile` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.attachSelection` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
@@ -37,7 +37,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.environment` | `{}` | User or Remote | [OpenCode](opencode.md#settings) |
-| `agentTower.chat.todoList` | `true` | User or Workspace | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.todoList` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.profile` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.region` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.engine` | `auto` | User or Workspace | [Chat pages](chat.md#settings) |

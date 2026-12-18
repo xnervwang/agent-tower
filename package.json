@@ -1755,7 +1755,8 @@
             "Leave them out, and turn off OpenCode's own provider."
           ],
           "default": "auto",
-          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.model."
+          "scope": "application",
+          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.model. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
         },
         "agentTower.chat.autosave": {
           "type": "boolean",
@@ -1835,7 +1836,8 @@
         "agentTower.chat.todoList": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn."
+          "scope": "application",
+          "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
         },
         "agentTower.chat.bedrock.profile": {
           "type": "string",
