@@ -56,12 +56,11 @@ function readRow() {
   if (drawn(copy)) parts.copy = r(copy);
   if (arrow && chev.getBoundingClientRect().width > 0.5) parts.arrow = r(chev);
   if (drawn(exit)) parts.exit = r(exit);
-  const lead = head.querySelector(':scope > .tool-lead');
+  /* The row's name and words, in its lead on a Claude Code or OpenCode page and in the head itself on a Codex page. */
+  const said = [...head.querySelectorAll('.tool-name, .tool-summary')].filter((e) => e.getClientRects().length > 0);
   const words = [];
-  if (lead) {
-    const range = document.createRange();
-    range.selectNodeContents(lead);
-    const rects = [...range.getClientRects()].filter((x) => x.width > 0.5);
+  if (said.length) {
+    const rects = said.flatMap((e) => { const range = document.createRange(); range.selectNodeContents(e); return [...range.getClientRects()]; }).filter((x) => x.width > 0.5);
     const top = rects.length ? Math.min(...rects.map((x) => x.top)) : 0;
     for (const x of rects) if (x.top < top + 4) words.push({ l: x.left, t: x.top, r: x.right, b: x.bottom });
   }
