@@ -9,11 +9,15 @@
  * them, where that list keeps it in the window's User folder: Claude Code Plus's title colours and pins in its global
  * storage folder (session-colors.json, session-pins.json), and, in Claude Code's global state in the default profile's
  * state database, its archive, the project's groups (one of them folded) and its unread marks
- * (src/engines/claude/earlier-lists.js). The ids are made up.
+ * (src/engines/claude/earlier-lists.js); and in the workspace state of the project folder, the conversations Agent
+ * Plus's list and Claude Code Plus's listed as recently closed there (src/earlier-closed.js). The ids are made up.
  *
- *   seed({ home, user, folder })   writes them before the window opens: { ids, titles, group, folded, by, files }, `by` naming
- *                                  what wrote the state database ('' when nothing here could), `files` the sha256 of
- *                                  each of Claude Code Plus's files, for unchanged()
+ *   seed({ home, user, folder })   writes them before the window opens: { ids, titles, group, folded, by, files, closed },
+ *                                  `by` naming what wrote the state database ('' when nothing here could), `files` the
+ *                                  sha256 of each of Claude Code Plus's files, for unchanged(), and `closed` { ids,
+ *                                  dirs, by }: the ids closed, newest first, the workspace storage folders written and
+ *                                  what wrote them
+ *   storageOf(user, folder)        the workspace storage folder VS Code made for the window on `folder`, '' for none
  *   unchanged(files)               the files in `files` whose bytes have changed since they were written
  */
 const crypto = require('crypto');
@@ -61,6 +65,38 @@ function writeState(file, key, value) {
   return '';
 }
 
+/*
+ * The workspace storage folders VS Code may give a window on the local folder `folder`: the md5 of the folder's path
+ * with, as extra salt, its inode number on Linux and its birth time in milliseconds on macOS and Windows
+ * (getSingleFolderWorkspaceIdentifier in VS Code's src/vs/platform/workspaces/node/workspaces.ts). The path as given
+ * and its real path, and on Windows each with its drive letter in either case, since VS Code may take any of them.
+ */
+function workspaceDirs(user, folder) {
+  const out = new Set();
+  const paths = new Set([path.resolve(folder), fs.realpathSync(folder)]);
+  if (process.platform === 'win32') for (const p of [...paths]) { paths.add(p.charAt(0).toLowerCase() + p.slice(1)); paths.add(p.charAt(0).toUpperCase() + p.slice(1)); }
+  for (const p of paths) {
+    const st = fs.statSync(p);
+    const salt = process.platform === 'linux' ? st.ino : process.platform === 'darwin' ? st.birthtime.getTime() : Math.floor(st.birthtimeMs);
+    out.add(path.join(user, 'User', 'workspaceStorage', crypto.createHash('md5').update(p).update(salt ? String(salt) : '').digest('hex')));
+  }
+  return [...out];
+}
+
+/* The workspace storage folder whose workspace.json names `folder`. */
+function storageOf(user, folder) {
+  const root = path.join(user, 'User', 'workspaceStorage');
+  const want = new Set([path.resolve(folder), fs.realpathSync(folder)].map((p) => p.replace(/\\/g, '/').toLowerCase()));
+  for (const d of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+    try {
+      const w = JSON.parse(fs.readFileSync(path.join(root, d, 'workspace.json'), 'utf8'));
+      const p = decodeURIComponent(String(w.folder || '').replace(/^file:\/\//, '')).replace(/^\/([A-Za-z]:)/, '$1').replace(/\\/g, '/').toLowerCase();
+      if (want.has(p)) return path.join(root, d);
+    } catch (_) { /* not a workspace's */ }
+  }
+  return '';
+}
+
 function seed({ home, user, folder }) {
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'notes.txt'), 'A file of the project.\n');
@@ -86,9 +122,18 @@ function seed({ home, user, folder }) {
     [`sessionGroups:${scopeOf(folder)}`]: [{ id: 'g-1', name: GROUP, collapsed: false, sessionIds: [IDS.grouped] }, { id: 'g-2', name: FOLDED, collapsed: true, sessionIds: [IDS.folded] }],
     [`sessionUnread:${scopeOf(folder)}`]: [`remote:${IDS.coloured}`, IDS.unread] };
   const by = writeState(path.join(user, 'User', 'globalStorage', 'state.vscdb'), 'anthropic.claude-code', JSON.stringify(state));
-  return { ids: IDS, titles: TITLES, group: GROUP, folded: FOLDED, by, files: { [colours]: sha(colours), [pins]: sha(pins) } };
+  /* Agent Plus's list kept its closings as [{ k, s, id, title, where, at }], Claude Code Plus's as [{ id, at }]. */
+  const dirs = workspaceDirs(user, folder);
+  let closedBy = '';
+  for (const d of dirs) {
+    const db = path.join(d, 'state.vscdb');
+    closedBy = writeState(db, 'xnervwang.agent-plus', JSON.stringify({ 'agentPlus.sessions.closed': [{ k: JSON.stringify(['claude-code', IDS.grouped]), s: 'claude-code',
+      id: IDS.grouped, title: TITLES.grouped, where: 'tab', at: now - 2 * 60e3 }] })) && writeState(db, 'xnervwang.claude-code-plus', JSON.stringify({ 'cce.recentClosed': [{ id: IDS.pinned, at: now - 60e3 }] }));
+  }
+  return { ids: IDS, titles: TITLES, group: GROUP, folded: FOLDED, by, files: { [colours]: sha(colours), [pins]: sha(pins) },
+    closed: { ids: [IDS.pinned, IDS.grouped], dirs, by: closedBy } };
 }
 
 const unchanged = (files) => Object.entries(files).filter(([f, h]) => { try { return sha(f) !== h; } catch (_) { return true; } }).map(([f]) => f);
 
-module.exports = { seed, unchanged, IDS, TITLES, GROUP, FOLDED };
+module.exports = { seed, unchanged, storageOf, IDS, TITLES, GROUP, FOLDED };
