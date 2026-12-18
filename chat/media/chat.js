@@ -18358,6 +18358,8 @@
   /* Tells the host that this window still shows the page. A hidden tab keeps its page, so it reports too. */
   setInterval(() => api.postMessage({ type: 'alive' }), 30000);
   /* Tells the host that the page took the focus: the chat page in front, a tab's or the sidebar's, is the one Next and
-     Previous Conversation step from. */
+     Previous Conversation step from. And that it let the focus go, for Cmd+Esc beside Claude Code's panel
+     (src/host/page-keys.js). */
   window.addEventListener('focus', () => api.postMessage({ type: 'pageFocused' }));
+  window.addEventListener('blur', () => api.postMessage({ type: 'pageBlurred' }));
 })();

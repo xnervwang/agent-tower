@@ -604,6 +604,7 @@ const NEEDS = {
   'cc-compare-mid': [],
   'cc-compare-wide': [],
   'cc-probe': [],
+  'claude-esc-official': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
