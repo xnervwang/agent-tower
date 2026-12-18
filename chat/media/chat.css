@@ -5985,6 +5985,17 @@ body.vscode-high-contrast[data-agent="OpenCode"] #stop {
 body.vscode-high-contrast-light[data-agent="OpenCode"] #stop {
   --oc-deep: #2a78cc;
 }
+/* An OpenCode page's MCP form card has its Send in the page's main button colours, over claude-mcp-form-card.css's
+   theme button colours. */
+html body[data-agent="OpenCode"]:not(.vscode-high-contrast) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary {
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
+  border-color: var(--at-main-button-fill);
+}
+html body[data-agent="OpenCode"]:not(.vscode-high-contrast) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary:hover:not(:disabled) {
+  background: var(--at-main-button-hover);
+  border-color: var(--at-main-button-hover);
+}
 /* An OpenCode page's context ring in a high contrast light theme takes that deeper blue too, over
    claude-composer-footer.css's. */
 html body.vscode-high-contrast-light[data-agent="OpenCode"] #ring {
