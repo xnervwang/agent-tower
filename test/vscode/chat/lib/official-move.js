@@ -41,8 +41,8 @@ const CLOSE_CHAT_TAB = 'await vscode.window.tabGroups.close(vscode.window.tabGro
 const CHAT_TABS = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => ({ id: x.input.uri.path.split("/")[1], column: g.viewColumn })));';
 /* A second editor group, made beside the first. */
 const SECOND_GROUP = 'if (vscode.window.tabGroups.all.length < 2) await vscode.commands.executeCommand("workbench.action.newGroupRight"); return vscode.window.tabGroups.all.length;';
-/* The workspace's folder trusted for Claude Code, as Claude Code records it, so that a new Claude Code conversation's
-   page asks nothing about it. */
+/* The workspace's folder trusted for Claude Code, as Claude Code records it, so that the page of a Claude Code
+   conversation opened here asks nothing about it. */
 const TRUST = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
   const folder = (vscode.workspace.workspaceFolders || [])[0];
   return !!folder && require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(folder.uri.fsPath).trusted;`;
@@ -118,6 +118,11 @@ async function run(t) {
   const towerUp = () => until(() => w.ext('return !!(api && api.test && api.test.officialTabsState);').catch(() => false), 90000);
   const expectAsk = 'The dialog\'s detail reads "1 tab in Claude Code\'s panel holds a conversation that Agent Tower cannot continue while it is open there. '
     + 'Close it there and open the same conversation in Agent Tower\'s chat page?"';
+
+  /* The workspace's folder trusted for Claude Code first: a Claude Code conversation the move opens here would
+     otherwise ask about it in a dialog that waits over every question after it. */
+  const trusted = await w.call(TRUST).catch((e) => String(e));
+  check(trusted === true, 'the workspace\'s folder is trusted for Claude Code, so that the pages of the conversations moved here ask nothing', trusted);
 
   /* The first start, beside the stand-in of Claude Code Plus, with no tab to move. */
   const first = await until(async () => { const s = await stateOf(); return s && s.asked ? s : null; }, 60000, 500) || await stateOf();
@@ -198,8 +203,6 @@ async function run(t) {
   /* A tab no message was sent in, in the second group: its conversation has no transcript. */
   await quiet();
   const before = new Set(((await w.call(CHAT_TABS).catch(() => [])) || []).map((x) => x.id));
-  const trusted = await w.call(TRUST).catch((e) => String(e));
-  check(trusted === true, 'the workspace\'s folder is trusted for Claude Code, so that the new conversation\'s page asks nothing', trusted);
   const groups = await w.call(SECOND_GROUP).catch((e) => String(e));
   check(groups === 2, 'the window has a second editor group', groups);
   await w.call(STAND_UP, { session: EMPTY, title: EMPTY_TITLE, column: 2 }).catch((e) => check(false, 'the stand-in of a Claude Code tab no message was sent in opens', String(e)));
