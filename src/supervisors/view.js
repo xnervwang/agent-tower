@@ -26,7 +26,6 @@ const keys = require('./keys');
 const leads = require('./leads');
 const table = require('./table');
 const titleMarks = require('../title-marks');
-const envelope = require('../envelope');
 const processLines = require('../process-lines');
 const path = require('path');
 const fs = require('fs');
@@ -103,6 +102,12 @@ const NEW_WHY = 'Ticks every conversation that starts from now on, except superv
 const EYE = '<svg viewBox="0 0 16 16" width="1.1em" height="1.1em" aria-hidden="true"><path fill="none" stroke="currentColor" '
   + 'stroke-width="1.3" d="M1.5 8C3.2 5 5.4 3.5 8 3.5S12.8 5 14.5 8C12.8 11 10.6 12.5 8 12.5S3.2 11 1.5 8Z"/>'
   + '<circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>';
+/* A supervisor's crown and the envelope of a reply not read yet, drawn as the session list draws them
+   (src/page/session-list-page.js) rather than as the emoji, which a machine without a colour emoji font shows as a box.
+   The crown is the session list's yellow in every theme; the envelope takes the colour of the row's text. */
+const CROWN = '<span class="crown" role="img" aria-label="supervisor"><svg viewBox="0 0 16 16" aria-hidden="true">'
+  + '<path d="M3 12.5h10"/><path d="M3.2 11L2.5 5l3.2 2.6L8 3.5l2.3 4.1L13.5 5l-.7 6z"/></svg></span>';
+const ENVELOPE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11v8h-11z"/><path d="M2.5 4.5L8 9l5.5-4.5"/></svg>';
 const eyesText = (n) => `Also managed by ${n} other supervisor${n === 1 ? '' : 's'}`;
 
 /* A window's name without the " [SSH: host]" VS Code adds for a remote one, else its first folder's name. */
@@ -152,8 +157,7 @@ function subjectsOf(svc, list, t, isOpen) {
  * (opts.canStop(sourceId), or true for every row).
  */
 function model(svc, front, opts = {}) {
-  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [],
-    envelope: opts.envelope || envelope.COLOUR };
+  const out = { front: null, why: 'none', ledBy: null, choose: null, all: false, newer: false, count: 0, closed: 0, observed: 0, full: false, stale: false, groups: [] };
   if (!svc) return out;
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
@@ -277,7 +281,7 @@ function body(m) {
   const row = (r) => {
     const why = r.supervisor ? SUPERVISOR_WHY : lockWhy;
     const box = `<input type="checkbox" data-key="${esc(r.key)}"${r.ticked ? ' checked' : ''}${m.all || r.supervisor || locked ? ' disabled' : ''}${why ? ` aria-label="${esc(why)}"` : ' title="Managed by this conversation"'}>`;
-    const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${esc(m.envelope)}</span>` : '';
+    const env = r.unseen ? `<span class="env" title="${ENVELOPE_TEXT}" aria-label="${ENVELOPE_TEXT}">${ENVELOPE}</span>` : '';
     const twice = r.processes ? `<span class="twice" title="${esc(r.processesText)}">${r.processes} processes</span>` : '';
     const stopOld = r.processes && r.old && r.stoppable ? `<button class="stop-old" data-stop-old="${esc(r.key)}" title="${esc(`Stops pid ${r.old.pid}${r.old.startedAt ? `, started ${stampOf(r.old.startedAt)}` : ''}, in ${r.old.where || r.old.label || 'another program'}`)}">Stop the old process</button>` : '';
     const when = `<span class="when">${esc(r.ago)}</span>`;
@@ -286,7 +290,7 @@ function body(m) {
     const managed = r.ticked ? `<span class="doing">${esc(r.doing.join(' · ') || r.state)}</span>`
       + `${r.questions ? `<span class="questions">${r.questions} question${r.questions === 1 ? '' : 's'} for you</span>` : ''}${r.role === 'observer' ? take(r) : ''}` : '';
     return `<li class="row${r.ticked ? ' managed' : ''}">${wrap(why, box)}${role(r)}<span class="dot ${r.dot}"${r.dot ? ` title="${esc(DOT_TEXT[r.dot])}"` : ''}></span>`
-      + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(r.supervisor ? titleMarks.withMarks(r.title, { steward: true }) : r.title)}</a>`
+      + `<a href="#" class="name" data-open="${esc(r.key)}" title="Go to the conversation">${esc(titleMarks.withoutMarks(r.title))}${r.supervisor ? CROWN : ''}</a>`
       + `${r.supervisor ? `<span class="by" data-why="${esc(SUPERVISOR_WHY)}">a supervisor</span>` : ''}${env}${twice}${stopOld}${managed}${when}${eyes}</li>`;
   };
   const group = (g) => {
@@ -302,7 +306,7 @@ function body(m) {
     lines.push(`<p class="led">${m.ledBy.lead ? `Led by ${named(m.ledBy.lead)}` : 'No supervisor leads it now'}${m.ledBy.observers.length ? `; observed by ${m.ledBy.observers.map(named).join(', ')}` : ''}</p>`);
   }
   const notOpen = m.closed ? `, <span class="not-open" data-why="${esc(`${m.closed} of the ${m.count} conversations on this list ${m.closed === 1 ? 'is' : 'are'} not open and not listed below. They still count toward the list's limit of ${table.MAX_MANAGED}.`)}">${m.closed} not open</span>` : '';
-  const crown = m.count || m.all || m.newer ? `<span class="crown"> ${titleMarks.CROWN}</span>` : '';
+  const crown = m.count || m.all || m.newer ? CROWN : '';
   const sw = (which, on, label, why) => `<label class="every" ${locked ? `data-why="${esc(lockWhy)}"` : `title="${esc(why)}"`}><input type="checkbox" data-switch="${which}"${on ? ' checked' : ''}${locked ? ' disabled' : ''}> ${esc(label)}</label>`;
   lines.push(`<div class="head"><span class="who"><span>Managed by </span><b><span class="t">${esc(m.front.title || UNTITLED)}</span>${crown}</b>`
     + `<span>: ${m.count}${notOpen}${m.observed ? `, ${m.observed} observed` : ''}</span></span>`
@@ -348,8 +352,10 @@ p{margin:.3em 0}ul{list-style:none;margin:0;padding:0}
 .head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:6px}
 .pick{margin-bottom:6px}.pick label{display:flex;align-items:center;gap:6px;opacity:.85}
 .pick select{flex:0 1 auto;min-width:0;max-width:100%;background:var(--vscode-dropdown-background);color:var(--vscode-dropdown-foreground);border:1px solid var(--vscode-dropdown-border,transparent)}
-.who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child,.who .crown{white-space:pre}
-.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto}
+.who{display:flex;align-items:baseline;flex:1 1 auto;min-width:0;max-width:100%;white-space:nowrap;opacity:.85}.who>span:first-child{white-space:pre}
+.who b{display:inline-flex;min-width:0}.who .t{overflow:hidden;text-overflow:ellipsis;min-width:0}.who .t.cut{text-overflow:clip}.who .crown{flex:0 0 auto;align-self:center}
+.crown{display:inline-flex;margin-left:6px;vertical-align:-.15em}.crown svg{width:15px;height:15px;margin:0 0 0 -2px;fill:none;stroke:var(--vscode-charts-yellow,#cca700);stroke-width:1.3;stroke-linejoin:round;stroke-linecap:round}
+.crown svg path:last-child{fill:var(--vscode-charts-yellow,#cca700)}
 .ctl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;flex:0 1 auto;min-width:0;max-width:100%}.acts{display:inline-flex;gap:8px;flex:0 0 auto}.head button{flex:0 0 auto;white-space:nowrap}
 button{font:inherit;color:var(--vscode-button-secondaryForeground);background:var(--vscode-button-secondaryBackground);border:none;padding:2px 8px;cursor:pointer}
 button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.5;cursor:default}
@@ -378,7 +384,7 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 .twice{color:var(--vscode-errorForeground,#f14c4c)}.stop-old{padding:0 6px;flex:0 0 auto}.when{opacity:.6;margin-left:auto;flex:0 0 auto}
 .dot{box-sizing:border-box;display:inline-block;width:8px;height:8px;border-radius:50%;flex:0 0 auto}.dot.working{background:var(--vscode-charts-green,#3c3)}
 .dot.background{border:2px solid var(--vscode-charts-green,#3c3)}.dot.waiting{background:var(--vscode-charts-red,#c33)}
-.env{flex:0 0 auto;line-height:1}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
+.env{flex:0 0 auto;display:inline-flex;line-height:1}.env svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linejoin:round}.empty,.away,.stale,.full{opacity:.7}.away button,.stale button{margin-left:6px}
 .group{margin-bottom:6px}.ghead{display:flex;align-items:center;gap:6px;padding:2px 0;font-weight:600}.ghead .count{opacity:.6;font-weight:normal}.group ul{padding-left:18px}
 @container (max-width:420px){.row:has(.doing),.row:has(.by){flex-wrap:wrap;row-gap:2px}.row:has(.doing)::before,.row:has(.by)::before{content:'';order:1;flex-basis:100%;height:0}
 .row:has(.doing) .name,.row:has(.by) .name{flex:1 1 0}.row .doing,.row .by{order:2;flex:0 1 auto;margin-left:calc(18px + 6px)}.row .questions,.row .take{order:2}}`;
@@ -503,7 +509,7 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
     }
     return out;
   };
-  const m = () => model(service(), front(), { envelope: envelope.envelope(vscode), windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
+  const m = () => model(service(), front(), { windows: windows(), isOpen, planOf: (file) => (file ? notices.planOf(file) : null),
     canStop: (sourceId) => processStop.available(sourceId), subject, unreadOf });
   const paint = () => {
     if (!view || !view.visible) return;
@@ -601,12 +607,11 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
   };
   let reg = null;
   try { reg = vscode.window.registerWebviewViewProvider(VIEW, provider, { webviewOptions: { retainContextWhenHidden: false } }); } catch (e) { say(`supervisor panel: ${(e && e.message) || e}`); }
-  let tabs = null, theme = null;
+  let tabs = null;
   try { tabs = vscode.window.tabGroups.onDidChangeTabs(() => paint()); } catch (_) { tabs = null; }
-  try { theme = envelope.onEnvelopeChange(vscode, () => paint()); } catch (_) { theme = null; }
   return {
     paint, model: m, act,
-    dispose() { if (reg) reg.dispose(); if (tabs) tabs.dispose(); if (theme) theme.dispose(); view = null; },
+    dispose() { if (reg) reg.dispose(); if (tabs) tabs.dispose(); view = null; },
   };
 }
 

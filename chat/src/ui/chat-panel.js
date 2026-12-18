@@ -212,7 +212,6 @@ const noticeTime = require('../shared/notice-time');
    it passed on, and on the plan bar's supervisor label. */
 const SUPERVISOR_UNKNOWN = "Agent Tower: the supervisor's conversation that sent this message is not among the conversations Agent Tower knows of.";
 const PLAN_BAR_SUPERVISOR_UNKNOWN = "Agent Tower: this conversation's supervisor is not among the conversations Agent Tower knows of.";
-const envelope = require('../shared/envelope');
 const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
@@ -1858,9 +1857,7 @@ ${files.scripts}
 
   /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
   mapToSend() {
-    const built = this.buildMap();
-    /* A subagent with a reply nobody has read has the envelope the tabs have for the theme after its name. */
-    const map = built.shown && built.subagents.some((s) => s.unseen) ? { ...built, envelope: envelope.envelope(this.vscode) } : built;
+    const map = this.buildMap();
     const key = JSON.stringify(map);
     if (key === this.mapKey) return null;
     this.mapKey = key;
