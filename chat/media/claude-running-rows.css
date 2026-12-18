@@ -180,6 +180,11 @@ body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report {
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report[hidden] {
   display: none;
 }
+/* Where the row's own word says how the call ended (agent-said), the icon comes after that word, which a row's head
+   puts at its right (chat.css: the state's order and its margin), as it comes after the subagent's words otherwise. */
+body[data-agent="Claude Code"] .tool.agent-row.agent-said > .tool-head > .agent-report {
+  order: 5;
+}
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report:hover,
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-report:focus-visible {
   color: var(--cc-primary);
@@ -204,6 +209,10 @@ body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
 /* No box under the line: the subagent's box shows once the row is opened, under what went in and came out. With the
    subagent filter on one subagent the box shows anyway, since it holds what that subagent said. */
 body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child {
+  display: none;
+}
+/* Nor for a call the user declined, open or not: its subagent never ran, and the row says Declined already. */
+body[data-agent="Claude Code"] .tool.agent-row.agent-declined > .child {
   display: none;
 }
 /* The arrow after the title shows only while the row is pointed at or the title has keyboard focus; the page's focus

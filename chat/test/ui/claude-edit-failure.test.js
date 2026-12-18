@@ -33,7 +33,8 @@ test('a failed edit, write or notebook edit says Failed, and nothing else does',
   for (const name of ['Edit', 'Write', 'NotebookEdit', 'edit', 'write']) assert.equal(E.failedWord(edit({ name })), 'Failed', name);
   assert.equal(E.failedWord(edit({ name: 'edit' }), 'OpenCode'), 'Failed', 'an OpenCode page says it too');
   assert.equal(E.failedWord(edit(), 'Codex'), '', 'a Codex page keeps its row');
-  for (const name of ['Bash', 'REPL', 'MultiEdit']) assert.equal(E.failedWord(edit({ name })), '', `${name} is not drawn as a change of its own`);
+  for (const name of ['Bash', 'PowerShell', 'Agent']) assert.equal(E.failedWord(edit({ name })), '', `${name}'s row says how it ended in its own words`);
+  for (const name of ['REPL', 'MultiEdit']) assert.equal(E.failedWord(edit({ name }), 'OpenCode'), '', `${name} is not drawn as a change of its own`);
   assert.equal(E.failedWord(edit({ state: 'done' })), '');
   assert.equal(E.failedWord(edit({ state: 'running' })), '');
   assert.equal(E.failedWord(edit({ state: 'aborted' })), '');
@@ -247,8 +248,8 @@ test('the style sheets draw the pill, the arrow, the box and the line as the pan
      no rule draws the icon font's arrow there. */
   assert.ok(!/\.tool-state\.ef-word\) > \.chev/.test(CSS), "no rule draws the row's arrow after Failed");
   assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool-head > .tool-state.ef-word::before').includes('display: none;'), 'nor one before it');
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
-  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
+  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .tool-row-label').includes('clip-path: inset(50%);'));
+  assert.ok(rule(CSS, 'body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   const line = rule(NOTES_CSS, '.tool > .cn-why');
   assert.ok(line.includes('margin-top: 2px;') && line.includes('font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);'));
   assert.ok(rule(NOTES_CSS, '.tool .cn-why-btn').includes('color: var(--cc-primary, var(--vscode-foreground));'));

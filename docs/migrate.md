@@ -89,7 +89,7 @@ When Agent Tower copies data from the extensions it replaces, it also checks eac
 
 If Agent Tower finished copying your data before it included this step (for example, with Agent Tower 1.1.0), it updates your shortcuts once at its next start, saves the original files in a separate backup under `~/.agent-tower-migration/`, and shows a notice with the number of shortcuts it changed.
 
-In a Remote - SSH window, Agent Tower runs on the remote machine and cannot read or change the keyboard shortcuts file on your computer. It shows a notice about this once per remote machine. To update those shortcuts on your computer, run **Preferences: Open Keyboard Shortcuts (JSON)** and replace `agentPlus.` with `agentTower.` in the affected shortcuts.
+In a Remote - SSH window, Agent Tower runs on the remote machine and cannot read or change the keyboard shortcuts file on your computer. It shows a notice about this once per remote machine. To update those shortcuts on your computer, click **Open Keyboard Shortcuts (JSON)** on the notice, or run **Preferences: Open Keyboard Shortcuts (JSON)**, and replace `agentPlus.` with `agentTower.` in the affected shortcuts.
 
 Five OpenCode settings apply to the machine: `opencode.path`, `opencode.askPermissions`, `opencode.environment`, `bedrock.profile` and `bedrock.region`. In a Remote - SSH window, Agent Tower copies the OpenCode Agent Plus values to the matching `agentTower.chat` settings once per machine. Both sets of settings are in the remote machine's Remote settings. It copies these values from your local user settings only in a local window.
 
@@ -273,7 +273,7 @@ While the extensions Agent Tower replaces (Claude Code Plus, Codex Plus, OpenCod
 
 If Agent Tower started at least once in the workspace while one of those extensions was installed, it asks one more time at the first window start after you uninstall or disable those extensions. This includes a workspace where Agent Tower 1.1.0 asked while they were installed, if they were on the machine when Agent Tower first started there. After that second question, Agent Tower does not ask again on startup.
 
-Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. **Cancel** leaves them where they are.
+Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. A Claude Code conversation opens once the process of its closed tab has ended, which can take some seconds. If the window reloads before then, for example because you reload it right after uninstalling an extension, Agent Tower opens those conversations when the window starts again. **Cancel** leaves them where they are.
 
 If Agent Tower cannot tell which conversation a Claude Code tab holds, that tab stays where it is. A notification names the tab and tells you to close it there and open the conversation from Agent Tower's list.
 

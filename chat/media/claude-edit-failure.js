@@ -4,12 +4,14 @@
 
 'use strict';
 /*
- * A failed edit's or write's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it
- * (media/chat.js fill, media/claude-tool-notes.js):
+ * A failed call's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it (media/chat.js
+ * fill, media/claude-tool-notes.js):
  *
  * - Failed at the right of the row's head (failedWord), in a pill of the error colour (claude-edit-failure.css), for
- *   an edit, a write, a notebook edit or a Claude Code read that ended in an error of its own: not one the user
- *   declined or stopped, nor one auto mode refused, nor one whose error says nothing.
+ *   a call that ended in an error of its own: not one the user declined or stopped, nor one auto mode, a rule, a hook
+ *   or the settings refused, nor one a plugin withheld the result of or the program cancelled with another, nor one
+ *   whose error says nothing. On a Claude Code page that is any call but those whose row says how it ended in words
+ *   of its own (OWN_ENDS); on an OpenCode page an edit or a write.
  * - Under the head, a sentence saying what went wrong (sentenceOf), when the engine says why the file tool turned the
  *   call down (`fileRefusal`): for an edit's or a write's own refusals (the file changed since it was read, it was not
  *   read, the text to replace is not there or is there more than once, the old and new text are the same) only while
@@ -19,8 +21,10 @@
  *   folds the result's words under it.
  * - The result's words in a box above the change's lines and joined to them, its OUT label read only by a screen
  *   reader (paint); and no lines at all for an edit whose old and new text are the same, while a notebook cell's
- *   source stays under them. A failed read's box of the
- *   result's words has that label read only by a screen reader too, and the same edge.
+ *   source stays under them. Any other failed call's box of the result's words has that label read only by a screen
+ *   reader too, and the same edge, while it is all the box shows; a Glob's, a Grep's, a Skill's, a WebFetch's and a
+ *   WebSearch's shows only that (RESULT_ONLY), as the panel's card of one draws no input. One that still shows its
+ *   input is marked so (WITH_INPUT) and keeps both labels.
  *
  * The page loads it as window.ClaudeEditFailure before claude-tool-notes.js and chat.js; the tests require it.
  */
@@ -32,8 +36,21 @@
   /* The calls drawn as a change of their own: Claude Code's, and OpenCode's edit and write. */
   const FILE_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'edit', 'write']);
   const FAILED = 'Failed';
-  /* The calls whose row says Failed: those, and Claude Code's Read. */
+  /* The calls whose row says Failed on an OpenCode page: those, and Claude Code's Read. */
   const FAILED_ROWS = new Set([...FILE_TOOLS, 'Read']);
+  /* Claude Code's calls whose row says how it ended in words of its own, as the panel's do: a command's exit code (Bash,
+     PowerShell, TaskOutput), a question's and a plan's own rows, and a subagent's pill (claude-running-rows.js). */
+  const OWN_ENDS = new Set(['Bash', 'PowerShell', 'TaskOutput', 'AskUserQuestion', 'ExitPlanMode', 'Agent', 'Task']);
+  /* Claude Code's calls whose failed row shows the result alone, as the panel's card of one has no input. */
+  const RESULT_ONLY = new Set(['Glob', 'Grep', 'Skill', 'WebFetch', 'WebSearch']);
+  /* The class of a failed row that still shows the call's input. */
+  const WITH_INPUT = 'ef-with-input';
+  /* The program's results the panel says Blocked or Stopped for rather than Failed: a file the settings deny, and a call
+     cancelled because another one made with it failed (its <tool_use_error> wrapper left out, as the engine gives it). */
+  const DENIED = new Set(['File is in a directory that is denied by your permission settings.',
+    'File is covered by a Read deny rule in your permission settings and cannot be edited.',
+    'File is covered by a Read deny rule in your permission settings and cannot be written.']);
+  const CANCELLED = /^Cancelled: parallel tool call [^\n]{1,200} errored$/;
 
   /* What the program tells the model when a file tool turns a call down, which the row puts in a sentence only when
      the result says just that. */
@@ -134,14 +151,22 @@
   /* Whether `item` is drawn as a change of its own. */
   const isFileRow = (item) => isTool(item) && FILE_TOOLS.has(String(item.name || ''));
 
-  /* Failed for a file row or a read `item` on a page of agent `agent` that ended in an error of its own; '' for any
+  /* Whether call `item` on a page of agent `agent` is one whose failed row says Failed. */
+  function failsAloud(item, agent) {
+    if (agent === 'Codex' || !isTool(item)) return false;
+    const name = String(item.name || '');
+    return agent === 'Claude Code' ? !!name && !OWN_ENDS.has(name) : FAILED_ROWS.has(name);
+  }
+
+  /* Failed for call `item` on a page of agent `agent` that ended in an error of its own (failsAloud); '' for any
      other. */
   function failedWord(item, agent = 'Claude Code') {
-    if (agent === 'Codex' || !isTool(item) || !FAILED_ROWS.has(String(item.name || ''))) return '';
+    if (!failsAloud(item, agent)) return '';
     const it = item;
-    if (it.state !== 'error' || it.outcome || it.autoBlock) return '';
+    if (it.state !== 'error' || it.outcome || it.autoBlock || it.refusedBy) return '';
     const t = resultOf(it).trim();
     if (!t || /^\[Request interrupted by user/.test(t) || /^The user doesn't want to (?:proceed with this tool use|take this action right now)\b/.test(t)) return '';
+    if (DENIED.has(t) || CANCELLED.test(t) || t.startsWith(`${it.name} ran, and a plugin withheld its result: `)) return '';
     return FAILED;
   }
 
@@ -176,15 +201,19 @@
     && (change.rows.some((r) => r && (r.k === '+' || r.k === '-')) || (change.whole === true && change.rows.length > 0));
 
   /*
-   * A file row's boxes (chat.js entry: el, bodyBox, diffBox, outBox, inBox) for `item` on a page of agent `agent`: on a
-   * row that failed of its own, its result's box above the change's lines, the two drawn as one box
-   * (claude-edit-failure.css, row class `ef-failed`), and no lines for a change that adds and removes none. Before
-   * claude-tool-notes.js paints the row, whose line may fold that box.
+   * A failed row's boxes (chat.js entry: el, bodyBox, diffBox, outBox, inBox) for `item` on a page of agent `agent`:
+   * on a row that failed of its own (row class `ef-failed`), a file row's result's box above the change's lines, the
+   * two drawn as one box (claude-edit-failure.css), and no lines for a change that adds and removes none; a Glob's, a
+   * Grep's, a Skill's, a WebFetch's or a WebSearch's result without the call's input (RESULT_ONLY), and any other
+   * marked WITH_INPUT while its input shows. After chat.js has shown or hidden the boxes, before claude-tool-notes.js
+   * paints the row, whose line may fold the result's box.
    */
   function paint(entry, item, agent = 'Claude Code') {
     if (!entry || !entry.el || !entry.bodyBox || !entry.diffBox || !entry.outBox) return;
     const failed = !!failedWord(item, agent);
     entry.el.classList.toggle('ef-failed', failed);
+    if (failed && agent === 'Claude Code' && entry.inBox && RESULT_ONLY.has(String(item.name || ''))) entry.inBox.hidden = true;
+    entry.el.classList.toggle(WITH_INPUT, failed && !!entry.inBox && !entry.inBox.hidden);
     if (!failed || !isFileRow(item)) return;
     if (!changes(item.change)) entry.diffBox.hidden = true;
     const box = entry.bodyBox;
@@ -192,5 +221,5 @@
     if (entry.diffBox.parentNode === box && !(entry.outBox.parentNode === box && at(entry.outBox) < at(entry.diffBox))) box.insertBefore(entry.outBox, entry.diffBox);
   }
 
-  return { failedWord, sentenceOf, refusalSentence, paint, says, sizeWords, readsAsIs, isFileRow, FILE_TOOLS, FAILED_ROWS, FAILED, SHOWN };
+  return { failedWord, sentenceOf, refusalSentence, paint, says, sizeWords, readsAsIs, isFileRow, FILE_TOOLS, FAILED_ROWS, OWN_ENDS, RESULT_ONLY, WITH_INPUT, FAILED, SHOWN };
 }));
