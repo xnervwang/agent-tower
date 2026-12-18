@@ -218,8 +218,14 @@ function paintOf(value) {
   return c;
 }
 const ringOf = (sel) => [sel, '::before', ['background-color', 'box-shadow', 'width', 'height', 'display']];
-/* The alpha of a colour as the page gives it: rgb(), rgba() or color(... / a); 0 for none. */
-const alphaOf = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c || '') || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c || ''); return m ? Number(m[1]) : (/^rgb\(/.test(c || '') ? 1 : 0); };
+/* The alpha of a colour as the page gives it: that of rgba() or of a colour function with "/ a" (color(), oklab() ...);
+   1 for one written without an alpha, such as rgb(), or oklab() as the page works out a colour relative to another
+   (--at-theme-accent); 0 for none. */
+const alphaOf = (c) => {
+  const s = String(c || '').trim();
+  const m = /\/\s*([\d.]+)\s*\)$/.exec(s) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(s);
+  return m ? Number(m[1]) : (/^(rgb|hsl|hwb|lab|lch|oklab|oklch|color)\(/.test(s) ? 1 : 0);
+};
 
 /* ---------- cx-tl-plan ---------- */
 
