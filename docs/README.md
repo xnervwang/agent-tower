@@ -17,11 +17,11 @@
 
 - [Conversations sidebar](conversations.md): one list of this workspace's conversations, and how to find and open them
 - [Organize conversations](organize-conversations.md): pins, title colours, read marks and groups
-- [Archive and delete conversations](archive-and-delete.md): archiving, restoring, and the automatic clean-up
+- [Archive and delete conversations](archive-and-delete.md): archiving, restoring, and how conversations without a message for some days are archived and later deleted on their own
 - [Temporary conversations](temporary-conversations.md): conversations deleted a few minutes after you close them
 - [Work plan](work-plan.md): the Work plan view, its rows and their states
 - [Plan bar](plan-bar.md): the plan's row counts, questions and supervisor, above the message box
-- [Conversations panel](conversations-panel.md): questions from your plans, the Answer view, and briefs
+- [Conversations panel](conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands
 - [Notifications and the status bar](notifications.md): when Agent Tower tells you a conversation needs you
 - [Messages between conversations](messages.md): how a message arrives, who can be messaged, and the limit on messages in a row
 - [Supervisor panel](supervisor.md): letting one conversation look after others
