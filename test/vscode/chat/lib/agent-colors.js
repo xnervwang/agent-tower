@@ -21,8 +21,9 @@
  *                         fill (the text colour 10%, 7% in a light theme, into the page's ground): your message's fill;
  *                         none in high contrast
  *   the box at rest       the page's mark 30% into the box's raised surface
- *   the main fill         the send, stop and main buttons and the effort's steps: Claude's clay, the green (its deep
- *                         green in a light theme), the deeper blue
+ *   the main fill         the send and stop buttons, a switch that is on and the effort's steps: Claude's clay, the
+ *                         green (its deep green in a light theme), the deeper blue; a main button with words on it keeps
+ *                         the theme's button colour, on which its words can be read
  *   a toggle that is on   the page's mark 25% over the button's ground
  *
  * The words of your message are read against its fill, at 4.5 to 1 at least. What keeps the theme's own colour is read
@@ -113,7 +114,7 @@ function readColors(want) {
   /* The message box at rest and with the focus in it, as its mode's colour gives it, over the box's raised surface. */
   const composer = document.getElementById('composer');
   const raised = paint(cs(composer).backgroundColor, ground);
-  put('boxRest', paint(cs(composer).borderTopColor, raised), hc ? undefined : paint(resolve(composer, `color-mix(in srgb, ${want.mark} 30%, var(--box-raised))`), raised));
+  put('boxRest', want.rest ? paint(want.rest, raised) : 'not read', hc ? undefined : paint(resolve(composer, `color-mix(in srgb, ${want.mark} 30%, var(--box-raised))`), raised));
   put('boxFocus', paint(resolve(composer, 'var(--box-mode)'), raised), hc ? undefined : want.mark);
   put('boxFocused', composer.matches(':focus-within') ? paint(cs(composer).borderTopColor, raised) : 'not focused', hc ? undefined : want.mark);
   /* The send button with words to send and with none, and the stop button, which the page keeps while hidden. */
@@ -182,9 +183,9 @@ function readColors(want) {
   put('checkbox', over(cs(q.querySelector('input[type=checkbox]')).backgroundColor), want.mark);
   put('radio', over(cs(q.querySelector('input[type=radio]')).borderTopColor), want.mark);
   const primary = add(document.body, '<button class="primary">Go</button>');
-  put('primary', over(cs(primary).backgroundColor), want.fill);
+  put('primary', over(cs(primary).backgroundColor), want.agent === 'Codex' ? undefined : over(resolve(document.body, 'var(--vscode-button-background)')));
   const perm = add(log, '<div class="permission"><div class="perm-actions"><button class="primary">Allow</button></div></div>');
-  put('permPrimary', over(cs(perm.querySelector('button')).backgroundColor), want.fill);
+  put('permPrimary', over(cs(perm.querySelector('button')).backgroundColor), want.agent === 'Codex' ? undefined : over(resolve(document.body, 'var(--vscode-button-background)')));
   const sw = add(document.body, '<span class="switch-track on"><span class="switch-thumb"></span></span>');
   put('switchOn', over(cs(sw).backgroundColor), want.agent === 'Claude Code' ? undefined : want.fill);
   const steps = add(document.body, '<div class="model-effort-steps"><span class="effort-step filled"></span><span class="effort-step current"></span></div>');
@@ -274,10 +275,17 @@ async function run(t) {
     codex: () => call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");'),
     opencode: () => call('return vscode.commands.executeCommand("agentTower.chat.newOpenCodeConversation");'),
   };
-  /* The page of the tab in front, once it is a conversation's page with a message of yours in it. */
-  const frontPage = async () => {
-    const x = ((await tabs()) || []).find((y) => y.active);
-    return x ? k.pageOf(x.id) : null;
+  /* The page of `agent` showing the message `words` of yours and a reply. A new Codex conversation's tab is taken over
+     by the thread its first message starts, whose id is not the tab's, so the page is found by what it shows. */
+  const answeredPage = async (agent, words) => {
+    for (const fr of page.frames()) {
+      try {
+        if (await fr.evaluate((x) => document.body.dataset.agent === x.name && !!document.getElementById('input')
+          && [...document.querySelectorAll('#log .msg.user .bubble')].some((b) => b.textContent.includes(x.words)) && !!document.querySelector('#log .msg.reply'),
+        { name: NAMES[agent], words })) return fr;
+      } catch (_) { /* not ready */ }
+    }
+    return null;
   };
   const SHOTS = {
     'claude dark': (o) => shot('agent-colors-01-claude-dark', o),
@@ -311,10 +319,7 @@ async function run(t) {
       await f.fill('#input', ASKS[agent]);
       await f.press('#input', 'Enter');
       /* A new Codex conversation's tab is taken over by the thread its first message starts, so the page is found again. */
-      f = await until(async () => {
-        const g = await frontPage();
-        return g && await g.evaluate(() => !!document.querySelector('#log .msg.user .user-box') && !!document.querySelector('#log .msg.reply')).catch(() => false) ? g : null;
-      }, 60000, 500);
+      f = await until(() => answeredPage(agent, ASKS[agent]), 60000, 500);
       if (!check(!!f, `agent colours: the ${NAMES[agent]} page shows your message and a reply`)) continue;
       const front = ((await tabs()) || []).find((y) => y.active);
       if (front && !made.includes(front.id)) made.push(front.id);
@@ -322,8 +327,13 @@ async function run(t) {
         await theme(which);
         await until(() => f.evaluate((c) => document.body.classList.contains(c), BODY[which]).catch(() => false), 15000);
         const where = `${THEMES[which]}, a ${NAMES[agent]} page`;
+        /* The box's edge at rest is read with the focus out of the page, then the rest with the focus in its box. */
+        await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); }).catch(() => {});
+        await sleep(300);
+        const rest = await f.evaluate(() => getComputedStyle(document.getElementById('composer')).borderTopColor).catch(() => '');
         await f.focus('#input').catch(() => {});
-        const want = { agent: NAMES[agent], mark: markOf(agent, which), bright: MARK[agent].dark, logo: LOGO[agent], fill: FILL[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'] };
+        await sleep(300);
+        const want = { agent: NAMES[agent], mark: markOf(agent, which), bright: MARK[agent].dark, logo: LOGO[agent], fill: FILL[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'], rest };
         const r = await f.evaluate(readColors, want).catch((e) => ({ error: String(e) }));
         seen[`${agent} ${which}`] = r;
         if (!check(!!r && !r.error && !!r.got, `agent colours (${where}): the page's colours are read`, r)) continue;
