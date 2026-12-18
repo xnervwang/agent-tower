@@ -478,6 +478,7 @@ async function runSignIn(t) {
       }
       return null;
     }, 30000);
+    const pagesBefore = new Set((await ext('return api.test.chatPages();').catch(() => null)) || []);
     void call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
     const inTab = await until(async () => { const d = await dialogText(page); if (d && d.includes(TRUST_ASK)) { await dialogButton(page, 'Cancel'); return null; } return signInTab(); }, 45000);
     const tabSign = inTab ? await until(() => inTab.evaluate(readSignIn).then((s) => (s && s.ways.length ? s : null)), 10000) : null;
@@ -487,8 +488,11 @@ async function runSignIn(t) {
     if (inTab) {
       await shot('cxs1b-codex-signin-tab', { features: ['cx-chrome-signin'], part: '#workbench\\.parts\\.editor',
         expect: 'An editor tab of a new Codex conversation whose whole page is Codex\'s sign-in page: the "Codex" wordmark, the bold question "How do you want to sign in?", the blue "Sign in with ChatGPT" card and under it "Use API Key" and "Use device code". No message box, no conversation and no "Recent sessions" list.' });
-      await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
     }
+    /* The tab that command opened goes again, whatever it showed. */
+    const opened = await until(async () => (((await ext('return api.test.chatPages();').catch(() => null)) || []).some((x) => !pagesBefore.has(x)) ? true : null), 5000);
+    if (opened) await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    await until(async () => (!((await ext('return api.test.chatPages();').catch(() => null)) || []).some((x) => !pagesBefore.has(x)) ? true : null), 10000);
 
     /* The API key step, and a key the stand-in does not take. */
     await home.evaluate(() => { const b = [...document.querySelectorAll('#cxSignIn .signin-way')].find((x) => x.textContent.trim() === 'Use API Key'); if (b) b.click(); });

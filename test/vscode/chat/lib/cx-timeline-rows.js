@@ -588,7 +588,11 @@ async function tabWords(t) {
     const boxHigh = () => chat.evaluate(() => Math.round(document.getElementById('composer').getBoundingClientRect().height * 10) / 10);
     const mapOf = (subs) => chat.evaluate((list) => window.postMessage({ type: 'agentMap', shown: list.length > 0, me: { title: 'This one', dot: 'stopped' },
       subagents: list.map((x) => ({ ...x, startMs: Date.now() - 5000, lastActiveMs: Date.now() })), background: [], detached: [], runs: [], now: Date.now() }, '*'), subs);
-    const pillWords = () => chat.evaluate(() => { const bg = document.getElementById('background'); return bg && !bg.hidden && bg.getBoundingClientRect().width > 0 ? bg.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    const pillWords = () => chat.evaluate(() => {
+      const bg = document.getElementById('background');
+      const summary = bg ? bg.querySelector(':scope > summary') : null;
+      return bg && !bg.hidden && summary && bg.getBoundingClientRect().width > 0 ? summary.textContent.replace(/\s+/g, ' ').trim() : '';
+    });
     for (const want of ONE_LINE_WIDTHS) {
       await toWidth(want);
       await pointerAway(chat);
@@ -600,7 +604,7 @@ async function tabWords(t) {
       if (!PILL_WIDTHS.includes(want)) continue;
       const high = await boxHigh();
       await mapOf([{ key: 'subagent:cl-explorer', kind: 'subagent', id: 'cl-explorer', title: 'Explorer', dot: 'running', ended: false }]);
-      const words = await until(async () => { const w = await pillWords(); return /^1 agent\b/.test(w) ? w : null; }, 5000);
+      const words = await until(async () => { const w = await pillWords(); return /^1 agent$/.test(w) ? w : null; }, 5000);
       const withPill = (await until(async () => { const r = await chat.evaluate(readWords); return words && laid(r) && r.layout === 'row' ? r : null; }, 5000)) || await chat.evaluate(readWords);
       const highWith = await boxHigh();
       check(!!words && !!withPill && laid(withPill) && withPill.layout === 'row' && Math.abs(highWith - high) <= 0.5,
