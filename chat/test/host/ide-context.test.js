@@ -55,7 +55,7 @@ test('a switch another window changed reaches this window\'s pages when it comes
   let tick = null;
   const vscode = { window: { state: { focused: false }, onDidChangeWindowState: (fn) => { onState = fn; return { dispose() {} }; } } };
   const every = (fn) => { tick = fn; return 1; };
-  /* One global state for both windows, as VS Code keeps it; only the window that writes hears its own change. */
+  /* One global state for both windows, as VS Code keeps it; only the window that writes is told of its own change. */
   const store = new Map();
   const memo = { get: (k, d) => (store.has(k) ? store.get(k) : d), update: async (k, v) => { store.set(k, v); } };
   const here = createIdeContext({ vscode, memo, every, stop: () => {} });
@@ -65,20 +65,20 @@ test('a switch another window changed reaches this window\'s pages when it comes
   await there.set(false);
   assert.deepEqual(told, [], 'nothing is heard here while the other window has the focus');
   onState({ focused: false });
-  assert.deepEqual(told, [], 'losing the focus tells nothing');
+  assert.deepEqual(told, [], 'losing the focus sends the pages nothing');
   onState({ focused: true });
-  assert.deepEqual(told, [false], 'coming to the front, the pages here are told the switch is off');
+  assert.deepEqual(told, [false], 'when the window comes to the front, its pages are told the switch is off');
   onState({ focused: true });
-  assert.deepEqual(told, [false], 'and only once, while it stays as it is');
+  assert.deepEqual(told, [false], 'only once, while the switch stays the same');
   await here.set(true);
   onState({ focused: true });
-  assert.deepEqual(told, [false, true], 'a change made here is told as before, and not again on the focus');
+  assert.deepEqual(told, [false, true], 'a change made here reaches the pages at once, and not again on the focus');
   /* The other window's change reaches this window's copy of the state after its focus event: read again while it has
      the focus. */
   vscode.window.state.focused = true;
   store.set('agentTower.chat.ideContext', false);
   tick();
-  assert.deepEqual(told, [false, true, false], 'a change that comes while the window has the focus is told at the next look');
+  assert.deepEqual(told, [false, true, false], 'a change that arrives while the window has the focus reaches the pages at the next poll');
   vscode.window.state.focused = false;
   store.set('agentTower.chat.ideContext', true);
   tick();

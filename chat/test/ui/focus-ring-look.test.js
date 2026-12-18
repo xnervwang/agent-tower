@@ -80,8 +80,8 @@ test("the focus ring is 1px of the accent, 2px in a high contrast theme, on a Cl
   assert.equal(value(declsOf('body.vscode-high-contrast:not([data-agent="Codex"])'), '--at-focus-outline'), '2px solid var(--at-accent)');
   const setters = CHAT.filter(([, d]) => /--at-focus-outline\s*:/.test(d)).map(([s]) => s);
   assert.deepEqual(setters, [TOKENS, 'body.vscode-high-contrast:not([data-agent="Codex"])', 'body[data-agent="Codex"]'], 'a Codex page sets its own');
-  /* A Codex page points the theme's focus colour at its green on its body; its ring takes the theme's own accent,
-     worked out on the root. */
+  /* A Codex page sets the theme's focus colour to its green on its body; its ring uses the theme's own accent,
+     computed on the root. */
   assert.equal(value(declsOf('body[data-agent="Codex"]'), '--at-focus-outline'), '1px solid var(--at-theme-accent)');
   assert.equal(value(declsOf(':root'), '--at-theme-accent'), 'oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha))');
 });

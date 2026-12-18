@@ -7,7 +7,7 @@
  * How src/host/retitle.js takes a Codex conversation's rename request: the folder is read every
  * half second whether or not a conversation is open here; a conversation no window shows is renamed after
  * OTHERS_WAIT_MS once its rollout has the set_title call or a shell command that runs retitle.py with the title; any
- * file older than ten minutes goes; and a refusal gives its reason with no suggestion the plugin adds itself.
+ * file older than ten minutes is deleted; and a refusal gives its reason without a suggestion added by the plugin.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -117,7 +117,7 @@ test("asked is refused when a supervisor's message is the latest in the rollout 
   assert.deepEqual((await run([[TYPED, 31 * MIN], [PEER, 10 * MIN]])).slice(0, 2), ['refused', []], 'the user typed 31 minutes before the call');
 });
 
-test("a refusal gives its reason, and a title the user gave is refused with no suggestion added", async () => {
+test("a refusal states its reason, and a title the user wrote is refused without an added suggestion", async () => {
   const t = setup();
   try {
     t.ask();

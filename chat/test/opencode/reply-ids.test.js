@@ -36,7 +36,7 @@ test('live: text, reasoning and the calls after them name the reply they are par
   const shown = evs.filter((e) => ['text', 'reasoning', 'toolCall'].includes(e.type)).map((e) => [e.type, e.id || e.delta, e.replyId || '', e.at]);
   assert.deepEqual(shown, [
     ['reasoning', 'Listing the folder.', 'msg_A1b2C3', 2000],
-    /* How long it thought, given when the words that end the thought come. */
+    /* The thought's length, measured to the first words of the reply. */
     ['reasoning', '', 'msg_A1b2C3', 3000],
     ['text', 'Checking the folder now.', 'msg_A1b2C3', 3000],
     ['toolCall', 'c1', 'msg_A1b2C3', 3300],
