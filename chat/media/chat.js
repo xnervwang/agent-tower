@@ -7892,8 +7892,7 @@
       }
       case 'permission': {
         entry.el = el('div', 'permission');
-        /* The card gets the focus from claude-card-states.js only; a click leaves the focus where it was
-           (keepFocusOnPress). */
+        /* The card takes the focus as claude-card-states.js gives it, not from a click (keepFocusOnPress). */
         entry.el.tabIndex = -1;
         keepFocusOnPress(entry);
         const { meta, time } = metaRow();
@@ -14126,6 +14125,7 @@
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
       const reach = !!ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at));
+      /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
       if (reach && (can || cxPickFirst(ask, at))) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
