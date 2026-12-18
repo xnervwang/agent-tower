@@ -322,6 +322,10 @@ function writeSettings(user, extra) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentTower.webviewRequestLimit': 'leave',
     'workbench.secondarySideBar.defaultVisibility': 'hidden',
+    /* No npm run by VS Code's own TypeScript support: once a step opens a .js or .ts file, its type acquisition runs npm
+       to fetch typings from the npm registry, a connection the network guard of test/vscode/lib/codex-net-guard.js
+       sees on Windows, where the whole window has the guard's proxy. */
+    'typescript.disableAutomaticTypeAcquisition': true,
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
