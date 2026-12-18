@@ -25,7 +25,9 @@
  *        brought back to its end
  *   OG7  a model and an effort picked on one conversation's model button are that conversation's: agentTower.chat.model
  *        stays as it was, and a conversation started after it has the model and the effort a new one had before
- *   OG8  a model's geographies unfolded in the model menu are folded again once the menu is closed and opened
+ *   OG8  a model's geographies unfolded in the model menu: the page keeps them unfolded in its memory, so that they are
+ *        so again once the menu is closed and opened, and records them nowhere, so that they are folded once the page
+ *        reloads (Developer: Reload Webviews)
  *   OG9  the sound button of one OpenCode page turns agentTower.chat.chime, and with it the sound button of another
  *        OpenCode page and of a Claude Code page
  *   OG10 the page reloaded (Developer: Reload Webviews): the words left in its box are there from the first frame it is
@@ -349,7 +351,8 @@ async function run(t) {
     await a.play([{ type: 'text', delta: FILLER }], 'The gap notes are listed.', 'List the gap notes.');
     check(!!(await a.ended('The gap notes are listed.')), 'a first turn fills the log past its view', await a.state().catch(() => null));
     const A = a.id;
-    titles.A = await a.f.evaluate(() => document.title).catch(() => '');
+    /* How the conversation's row in the sidebar's lists begins: its title is the message's words and the line after. */
+    titles.A = 'List the gap notes.';
 
     // OG1. The row under the box, frame by frame, as the chat narrows and widens across the width it goes onto two lines.
     await part('OG1', async () => {
@@ -436,7 +439,7 @@ async function run(t) {
       if (waiting) {
         await away();
         await shot('gaps-02-waiting', { features: ['message waiting at the log end'], part: EDITOR,
-          expect: 'An OpenCode conversation at its end while a reply streams in: the reply\'s "Word 1 of a slow reply. Word 2 …", then under it, at the end of the log, the message "A message sent while a turn runs." in a box of its own marked as waiting, above the message box, nothing cut off or overlapping between them.' });
+          expect: 'An OpenCode conversation at its end while a reply streams in: the reply\'s "Word 1 of a slow reply. Word 2 …", then under it, at the end of the log, the message "A message sent while a turn runs." with its "Play: […]" line in a box of its own marked Queued, above the message box, nothing cut off or overlapping between them.' });
       }
       const ended = await a.ended('The waiting message is answered.');
       await sleep(800);
@@ -569,7 +572,7 @@ async function run(t) {
       await b.ended('The second conversation is here.');
       const mB = await modelOf(b.f);
       const eB = await effortOf(b.f);
-      titles.B = await b.f.evaluate(() => document.title).catch(() => '');
+      titles.B = 'Say that the second conversation is here.';
       await show(A);
       a.f = await pageOf(A);
       const mA = await modelOf(a.f);
@@ -601,9 +604,33 @@ async function run(t) {
       const again = await until(async () => { const r = await rows(); return r.open ? r : null; }, 5000);
       await sleep(300);
       const reopened = await rows();
-      check(first.variants === 0 && !!unfolded && !!closed && !!again && reopened.variants === 0,
-        "a model's geographies unfolded in the model menu are folded again once the menu is closed and opened again", { first, unfolded, closed, reopened });
+      check(first.variants === 0 && !!unfolded && !!closed && !!again && reopened.variants >= 2,
+        "a model's geographies unfolded in the model menu are unfolded again once the menu is closed and opened on the same page, which keeps them in its memory", { first, unfolded, closed, reopened });
       await closeMenu(f);
+      /* The page reloaded: it records them nowhere. */
+      const id = b && b.f ? b.id : A;
+      for (const g of page.frames()) await g.evaluate(() => { window.__gapsBefore = true; }).catch(() => {});
+      await call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;');
+      const g = await until(async () => {
+        for (const x of page.frames()) {
+          try { if (await x.evaluate((k) => !window.__gapsBefore && !!document.getElementById('input') && document.body.dataset.conversation === k && document.body.dataset.status === 'idle', id)) return x; } catch (_) { /* not ready */ }
+        }
+        return null;
+      }, 30000);
+      if (b && b.f && g) b.f = g;
+      if (!b && g) a.f = g;
+      const fresh = g ? await (async () => {
+        await openMenu(g);
+        const r = await until(() => g.evaluate(() => {
+          const m = document.getElementById('modelMenu');
+          const vis = (x) => !x.closest('[hidden]') && x.getClientRects().length > 0;
+          const multi = [...m.querySelectorAll('.model-row.multi')].filter(vis);
+          return !m.hidden && multi.length ? { open: true, multi: multi.map((x) => x.dataset.family), variants: [...m.querySelectorAll('.model-variant')].filter(vis).length } : null;
+        }).catch(() => null), 10000);
+        await closeMenu(g);
+        return r;
+      })() : null;
+      check(!!fresh && fresh.variants === 0, 'and once the page reloads they are folded again, the page having recorded them nowhere', { reloaded: !!g, fresh });
     });
 
     // OG9. The sound button on one page turns the chimes for every page.
@@ -675,7 +702,9 @@ async function run(t) {
       const heights = [...new Set(seen.map((x) => x.input))];
       console.log(`  note  opencode-gaps: before the reload the box held ${JSON.stringify(before.value)} with ${before.chips} things to go with it; the new page read on ${rec.samples.length} frames, seen on ${seen.length}, its box ${JSON.stringify(values)} ${JSON.stringify(heights)}px high`);
       check(!!rec.f && seen.length > 0, 'the page reloads, and its new page is read from its first frame', { found: !!rec.f, frames: rec.samples.length, opened: rec.opened });
-      check(seen.length > 0 && values.length === 1 && values[0] === DRAFT && heights.length === 1, 'the words left in the box are there from the first frame the page is seen, the box as tall on every frame', { values, heights, first: seen[0] });
+      const filled = seen.find((x) => x.value === DRAFT);
+      check(seen.length > 0 && values.length === 1 && values[0] === DRAFT && heights.length === 1, 'the words left in the box are there from the first frame the page is seen, the box as tall on every frame',
+        { values, heights, first: seen[0], filled: filled && { t: filled.t, input: filled.input, rows: filled.rows, status: filled.status }, emptyFrames: seen.filter((x) => x.value !== DRAFT).length });
       if (rec.f) a.f = rec.f;
       const pillBack = await until(async () => { const p = await pill(); return /ctx-file/.test(p) && p.includes(BESIDE) && !/\bdropped\b/.test(p) ? p : null; }, 10000);
       const last = lastOf(seen);
@@ -732,7 +761,7 @@ async function run(t) {
         flash.judgeSteady(check, 'sidebar, switched to another conversation', tl2);
         await away();
         await shot('gaps-03-sidebar-switched', { features: ['sidebar switched to another conversation'], part: sidePart,
-          expect: `The side bar shows the chat page of the conversation "${titles.B}": its message "Say that the second conversation is here." and the reply "The second conversation is here.", and the message box at the bottom; no history list over it and no empty page with a wordmark.` });
+          expect: `The side bar shows the chat page of the conversation whose title begins "${titles.B}": its message "Say that the second conversation is here." and the reply "The second conversation is here.", and the message box at the bottom; no history list over it and no empty page with a wordmark.` });
       } finally {
         await call('await vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation"); return true;').catch(() => {});
       }
