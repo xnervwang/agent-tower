@@ -2461,14 +2461,14 @@
        layout is worked out from scratch whenever the row's width or its parts change, and codex-chrome.css draws it. In
        the narrow box the row follows the layout every page shares (composer-fit.js) and these buttons hide their labels
        by width (codex-chrome.css), so nothing is marked there. While Retry loading models is shown in full, the row
-       wraps as Codex's footer does and only the labels are worked out. The agent map's pill when it is there only for
-       the commands the running turn runs (#background data-turn-only, chat.js) is left out while the row is laid out,
-       and shows where it then fits whole without the row taking another line, else stays out of it (#tools
-       data-map-off, which composer-fit.js keeps in the narrow box): it comes and goes with each of those commands, and
-       the buttons are not to move up a line as each starts and back as it ends. So too a pill the host's map has of its
-       own whose words those commands make longer (its summary's .cx-pill-own, chat.js): the row is laid out with its
-       words without them (#tools data-turn-off), and it has its longer words where they then fit whole without the row
-       taking another line. This needs a page that is laid out (getComputedStyle). */
+       wraps as Codex's footer does and only the labels are worked out. A pill the agent map shows only for the running
+       turn's commands (#background data-turn-only, chat.js) comes and goes with each of them, and the buttons are not
+       to move up a line as each starts and back as it ends. So the row is laid out without it, and it is put back only
+       where it then fits whole without the row taking another line (#tools data-map-off marks it out; composer-fit.js
+       keeps that mark in the narrow box). A pill the host's map has of its own, whose words those commands lengthen
+       (its summary's .cx-pill-own, chat.js), is handled the same way: the row is laid out with its shorter words
+       (#tools data-turn-off), and it gets its longer words back under the same condition. This needs a page that is
+       laid out (getComputedStyle). */
     const row = $('tools');
     if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
       const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';

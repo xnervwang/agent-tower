@@ -1668,9 +1668,9 @@ body.cx-chrome #tools #historyBtn {
    (composer-fit.js sets #tools data-map-up). It then comes after IDE context, and after the context ring if that has
    moved up too, and the composer keeps two lines, as Codex's footer keeps its pill on a line with its other parts.
    Where there is no room, the pill takes a line of its own under the buttons, at the right end, so the buttons keep the
-   width they would have without it; but a pill there only for the commands the running turn runs, which comes and goes
-   with each of them, is left out of a row that has no room for it (data-map-off, below), so that the buttons do not
-   move up a line and back each time. */
+   width they would have without it; but a pill there only for the running turn's commands, which comes and goes with
+   each of them, is left out of a row that has no room for it (data-map-off, below), so that the buttons do not move up
+   a line and back each time. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo)) {
     position: relative;
@@ -1698,15 +1698,15 @@ body.cx-chrome #tools #historyBtn {
     order: 5;
   }
 }
-/* The agent map's pill there only for the commands the running turn runs, left out of a row with no room for it
-   (#tools data-map-off: composer-fit.js in the narrow box, codex-chrome.js fitWords in a wider one). The turn's
-   commands still show in the log. */
+/* The agent map's pill there only for the running turn's commands, left out of a row with no room for it (#tools
+   data-map-off: composer-fit.js in the narrow box, codex-chrome.js fitWords in a wider one). The turn's commands still
+   show in the log. */
 body.cx-chrome #tools[data-map-off] > #background {
   display: none;
 }
-/* A pill the host's map has of its own, whose words the running turn's commands make longer, has both (chat.js): its
-   whole words, or its words without those commands where the whole ones would move the row (#tools data-turn-off:
-   composer-fit.js in the narrow box, codex-chrome.js fitWords in a wider one). */
+/* A pill the host's map has of its own, whose words the running turn's commands lengthen, carries two versions
+   (chat.js): its whole words, and its words without those commands, which show where the whole ones would move the row
+   (#tools data-turn-off, set by the same two files as data-map-off). */
 body.cx-chrome #background > summary > .cx-pill-own,
 body.cx-chrome #tools[data-turn-off] > #background > summary > .cx-pill-all {
   display: none;
