@@ -15,7 +15,11 @@
  *     which a page drawn as a new conversation's shows until its messages come (chat/src/ui/chat-panel.js html, held
  *     until the first reset is drawn, media/chat.js letWelcomeShow);
  *   - from its first paint its message box is at the foot of the page, where a conversation's is, not under the head as
- *     on a page whose style sheet has not applied yet.
+ *     on a page whose style sheet has not applied yet;
+ *   - from the first frame it is seen (it is hidden until its last style sheet applies, chat-panel.js html), its
+ *     header, log and foot keep their place and size, the buttons under the message box that show keep theirs and
+ *     show together (none comes in later, nor moves), its model's button names the model from the start and never
+ *     reads Loading models…, and its empty box's words do not change.
  * The frames and what was read go into <out>/open-flash/window/<agent>/ (timeline.json; each frame's name is its time in
  * ms from the command). With AGENT_TOWER_CHAT_FLASH_HOST=1 the step turns agentTower.chat.runInBackground on, so that
  * the conversations run in the conversation host, and writes into <out>/open-flash/host/; the setting goes back as it
@@ -51,8 +55,16 @@ function readNow() {
   const blank = (e) => ![...e.childNodes].some((c) => c.nodeType === 1 || (c.nodeType === 3 && c.data.length > 0));
   const rows = log ? [...log.children].filter((n) => n.id !== 'status' && !(n.id === 'queued' && blank(n)) && !n.hidden).length : -1;
   const welcome = document.getElementById('welcome');
+  const body = document.body;
+  const tools = [...document.querySelectorAll('#tools > *, #tools > .send-group > *')].filter((e) => !e.classList.contains('send-group') && !e.classList.contains('spacer') && shown(e))
+    .map((e) => [e.id || e.className.split(' ')[0] || e.tagName, Math.round(e.getBoundingClientRect().x)]);
+  const model = document.getElementById('model');
+  const input = document.getElementById('input');
   return { t: performance.now(), ready: document.readyState, welcome: shown(welcome), rows, composer: rect(document.getElementById('composer')),
-    log: rect(log), sheets: document.styleSheets.length, status: document.body ? (document.body.dataset.status || '') : '', view: [innerWidth, innerHeight] };
+    log: rect(log), sheets: document.styleSheets.length, status: body ? (body.dataset.status || '') : '', view: [innerWidth, innerHeight],
+    seen: !!body && getComputedStyle(body).visibility !== 'hidden', head: rect(document.getElementById('pageHead')), foot: rect(document.getElementById('bottom')),
+    middle: rect(document.getElementById('middle')), tools, model: model && shown(model) ? model.textContent : null, words: input ? input.placeholder : null,
+    opening: body ? (body.dataset.opening || '') : '' };
 }
 
 /* In the page: reads it now and on every animation frame from now on, into window.__openFlash. */
@@ -151,9 +163,32 @@ function judge(check, kind, tl) {
   check(s.length > 0 && !s.some((x) => x.welcome), `${kind}: on no frame from its first does the page show a new conversation's empty page`,
     { empty: s.filter((x) => x.welcome).slice(0, 3), frames: s.length });
   const painted = (tl.paint.find(([n]) => n === 'first-paint') || [])[1];
-  const low = s.filter((x) => painted !== undefined && x.t >= painted && x.composer && x.view[1] - (x.composer[1] + x.composer[3]) > FOOT_ROOM);
+  const low = s.filter((x) => painted !== undefined && x.t >= painted && x.seen !== false && x.composer && x.view[1] - (x.composer[1] + x.composer[3]) > FOOT_ROOM);
   check(painted !== undefined && !low.length, `${kind}: from its first paint its message box is at the foot of the page, as a conversation's is`,
     { painted, low: low.slice(0, 3) });
+}
+
+/* The checks that nothing moves on a page once it is seen: its frame (header, log, foot), the row of buttons under its
+   message box, its model's name and its box's words, each from the first frame it is seen to the last read. */
+function judgeSteady(check, kind, tl) {
+  const seen = tl.samples.filter((x) => x.seen);
+  const last = seen[seen.length - 1];
+  check(seen.length > 0 && !!last, `${kind}: the page is seen once it has opened`, { frames: tl.samples.length });
+  if (!last) return;
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const where = (r) => (r ? [r[0], r[1], r[3]] : null);
+  const moved = seen.filter((x) => !same(where(x.head), where(last.head)) || !same(where(x.foot), where(last.foot)) || !same(x.middle && x.middle[0], last.middle && last.middle[0]));
+  check(!moved.length, `${kind}: from the first frame it is seen, its header, log and foot keep their place and size`,
+    { moved: moved.slice(0, 2).map((x) => ({ t: x.t, head: x.head, foot: x.foot, middle: x.middle })), last: { head: last.head, foot: last.foot, middle: last.middle } });
+  const withTools = seen.filter((x) => x.tools.length);
+  const toolsMoved = withTools.filter((x) => !same(x.tools, last.tools));
+  check(withTools.length > 0 && !toolsMoved.length, `${kind}: the buttons under its message box show together and keep their place`,
+    { first: withTools[0] && { t: withTools[0].t, tools: withTools[0].tools }, moved: toolsMoved.slice(0, 2).map((x) => ({ t: x.t, tools: x.tools })), last: last.tools });
+  const named = seen.filter((x) => x.model !== null);
+  check(named.length > 0 && named.every((x) => x.model === last.model && !/Loading models/.test(x.model)),
+    `${kind}: its model's button names the model from the first frame it shows, never Loading models…`, { names: [...new Set(named.map((x) => x.model))] });
+  const idle = seen.filter((x) => (x.status || 'idle') === 'idle');
+  check(idle.every((x) => x.words === last.words), `${kind}: its empty message box's words do not change as it opens`, { words: [...new Set(idle.map((x) => x.words))] });
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root, out } */
@@ -209,6 +244,7 @@ async function run(t) {
       const tl = keep(path.join(out, kind), await watch(t, id, () => openIt(id)));
       console.log(`  note  open-flash ${summary(kind, tl)}`);
       judge(check, kind, tl);
+      judgeSteady(check, kind, tl);
       await t.page.mouse.move(2, 450);
       await pictures[kind]({ features: ['open without empty page'], part: EDITOR,
         expect: `A ${agent} conversation just opened again in its tab: its header with its title, ${log} in its log, and its message box at the bottom, empty. Not: the ${agent} wordmark with a hint or a list of recent conversations in the middle of the page.` });
@@ -225,4 +261,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readNow, summary, judge };
+module.exports = { run, readNow, summary, judge, judgeSteady };
