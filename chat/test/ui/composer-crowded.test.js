@@ -53,6 +53,6 @@ test('composer-fit.js marks a wide box whose row does not fit even squeezed, rea
   assert.match(SCRIPT, /const edge = tools\.getBoundingClientRect\(\)\.right - px\(s\.borderRightWidth\) - px\(s\.paddingRight\);/);
   assert.doesNotMatch(SCRIPT, /scrollWidth > tools\.clientWidth \+ 1/, 'no whole pixel of slack');
   /* The mark is on #composer, outside the row it watches, so setting it fits nothing again. */
-  assert.match(SCRIPT, /new MutationObserver\(later\)\.observe\(tools, \{ subtree: true,/);
+  assert.match(SCRIPT, /new MutationObserver\(now\)\.observe\(tools, \{ subtree: true,/);
   assert.match(SCRIPT, /if \(composer\.clientWidth !== width\) \{ width = composer\.clientWidth; later\(\); \}/, 'and only a change of the box\'s width, not of its height, fits it again');
 });
