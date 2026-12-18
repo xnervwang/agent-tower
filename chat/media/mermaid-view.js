@@ -23,7 +23,8 @@
  * chat.js calls decorate(box, { icon, post, grew }) for each code block of language mermaid it draws (renderMarkdown):
  * `box` is the block's div.code holding its pre and copy button, `icon(name)` makes a codicon, `post(msg)` sends to the
  * extension and `grew()` is called each time the block may have changed its height (its picture shown and loaded, its
- * source or its note shown), for the page to keep a log that was at its end there. A block still being written has no language yet, so it stays code until it is closed or the turn ends.
+ * source or its note shown), so that a log scrolled to its end stays at its end. A block still being written has no
+ * language yet, so it stays code until it is closed or the turn ends.
  */
 (function (root, factory) {
   const api = factory(root);

@@ -16,8 +16,8 @@ const path = require('path');
 const { fileURLToPath } = require('url');
 
 /* Each image is read whole into the extension host and sent to the page as a data: URL a third larger, which the page
-   keeps while it shows it: MAX_BYTES keeps that bounded on every page. A Codex
-   conversation's page reads a picture you sent up to CODEX_MAX_BYTES. */
+   keeps while it shows it: MAX_BYTES keeps that bounded on every page. A Codex conversation's page reads a picture you
+   sent up to CODEX_MAX_BYTES. */
 const MAX_BYTES = 8 * 1024 * 1024;
 const CODEX_MAX_BYTES = 32 * 1024 * 1024;
 const BY_EXTENSION = Object.freeze({ '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' });
