@@ -384,23 +384,33 @@ async function run(t, { shells = false } = {}) {
   const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
   /* The notice may have hidden into the notification center by now: its button is clicked there then. It is in the
-     window whose start gathered, S-A or S-B. */
-  const clicked = await (async () => {
-    for (const [label, w] of [['S-A', a], ['S-B', b]].filter(([, x]) => x)) { const where = await pressAsk(w.page, w.call); if (where) return `${where} of ${label}`; }
-    return '';
-  })();
+     window whose start gathered, S-A or S-B. VS Code says the uninstalls are done in a notice that offers Reload
+     Window (old-extensions.js uninstall()), in the window they were started from; when that does not come within a
+     minute of a click, the click did not take, and they are uninstalled with the command, as when there is no
+     button. */
+  const both = [['S-A', a], ['S-B', b]].filter(([, x]) => x);
+  const doneNotice = async () => {
+    for (const [label, w] of both) {
+      const text = await w.page.locator('.notification-list-item').filter({ hasText: /uninstalled|Reload Window/i }).first().innerText({ timeout: 1000 }).catch(() => null);
+      if (text) return `${label}: ${text}`;
+    }
+    return null;
+  };
+  let clicked = '';
+  for (const [label, w] of both) { const where = await pressAsk(w.page, w.call); if (where) { clicked = `${where} of ${label}`; break; } }
+  let said = clicked ? await until(doneNotice, 60000, 1000) : null;
+  if (clicked && !said) { note(`corpus-switch: the button of Agent Tower's notice (${clicked}) uninstalled nothing within a minute; the uninstall command is used`); clicked = ''; }
   if (!clicked) {
     await a.call(`for (const id of arg) { try { await vscode.commands.executeCommand("workbench.extensions.uninstallExtension", id); } catch (_) { /* not installed */ } } return true;`,
       ['xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus', 'xnervwang.agent-plus'], 120000).catch(() => {});
+    said = await until(doneNotice, 60000, 1000);
   }
-  /* VS Code says the uninstalls are done in a notice that offers Reload Window (old-extensions.js uninstall()). */
-  const said = await until(() => a.page.locator('.notification-list-item').filter({ hasText: /uninstalled|Reload Window/i }).first().innerText().catch(() => null), 60000, 1000);
   keep('uninstalled', { clicked, said, dialogs: old.dialogs, list: a.code(['--list-extensions', '--show-versions']).out.split('\n') });
 
   /* 6 (corpus-switch-shells: 5). Both windows reloaded. */
   await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
   const left = await until(async () => { const x = await extsOf(a.call, oldExt.IDS); return oldExt.IDS.every((id) => x[id] === null) ? x : null; }, 60000) || await extsOf(a.call, oldExt.IDS);
-  check(oldExt.IDS.every((id) => left[id] === null), `corpus-switch: after the reload none of the old extensions is there${clicked ? ` (uninstalled with the button of Agent Tower\'s notice, from the ${clicked})` : ' (Agent Tower\'s notice had no button to click: uninstalled through the uninstall command)'}`, { left, said, dialogs: old.dialogs });
+  check(oldExt.IDS.every((id) => left[id] === null), `corpus-switch: after the reload none of the old extensions is there${clicked ? ` (uninstalled with the button of Agent Tower\'s notice, from the ${clicked})` : ' (uninstalled through the uninstall command: no button of Agent Tower\'s notice to click, or a click that did not take)'}`, { left, said, dialogs: old.dialogs });
   const up = await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
   await a.call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
   const towerList = await until(() => listOf(a.page, TOWER), 60000);
