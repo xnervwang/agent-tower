@@ -13,11 +13,16 @@
  * check, the page's own rules drawing them); and the tab's badges: none while the conversation is stopped and read, the
  * panel's orange dot once it is marked unread. Sizes within half a pixel; the drawings are compared with the panel's
  * icon table word for word.
+ * A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
+ * step may leave at Auto (lib/claude-popup-fit.js picks it). The step clears the remembered mode before it opens its
+ * conversation, as a window where none was picked has it, and puts it back afterwards, through the window tests'
+ * handle api.test.claudeLastMode.
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const { CHAT } = require('./window');
 const { GLYPHS } = require('../helper/stand-in-turns/claude-official-glyphs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -110,6 +115,18 @@ const fileOf = (image) => ((/\/([^/"')]+\.svg)/.exec(String(image || '')) || [])
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  const { call } = t;
+  const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
+  const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
+  if (lastWas) await ext('return api.test.claudeLastMode(arg);', '');
+  try {
+    await look(t);
+  } finally {
+    if (lastWas) await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
+  }
+}
+
+async function look(t) {
   const { page, call, check, shot, until, folder } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
