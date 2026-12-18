@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The warning about the extensions Agent Tower replaces, installed beside it (src/old-extensions.js): which ones it
- * finds, by their ids alone, that a window says it once for each set it finds, the uninstalls in order and what is said
- * after them, Don't Show Again for the versions it was picked for, a last release that keeps only its settings, and the
+ * The warning about the extensions Agent Tower replaces, installed beside it (src/old-extensions.js): which ones are
+ * found, by their ids alone; a window giving it once for each set it finds; the uninstalls in order and what is said
+ * after them; Don't Show Again for the versions it was picked for; a last release that keeps only its settings; and the
  * host starting it after the notice wait and again when the installed extensions change.
  */
 const path = require('path');
@@ -18,7 +18,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const [CLAUDE, CODEXID, OPENCODE] = M.IDS;
   const CORE = M.IDS[M.IDS.length - 1];
   const TOWER = 'xnervwang.agent-tower';
-  /* A full release contributes more than its settings; a last one (`last`) keeps its settings alone. */
+  /* A full release contributes commands as well as settings; a last release (`last`) has only settings. */
   const ext = (id, name, deps, { version = '1.0.0', last = false } = {}) => ({ id, packageJSON: { displayName: name, version,
     contributes: last ? { configuration: { properties: {} } } : { commands: [{ command: `${id}.open`, title: 'Open' }] },
     ...(deps ? { extensionDependencies: deps } : {}) } });
@@ -33,10 +33,10 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(M.found([ext(CORE, 'Old Core'), ext('ms-python.python', 'Python'), ext(CLAUDE, 'Old Claude', [CORE]), ext(CODEXID, 'Old Codex', ['openai.chatgpt', TOWER]),
     ext(OPENCODE, '  ')]).map((x) => [x.id, x.name]),
   [[CLAUDE, 'Old Claude'], [CODEXID, 'Old Codex'], [OPENCODE, OPENCODE], [CORE, 'Old Core']],
-  'it finds the extensions it replaces in the order they are uninstalled in, the core last, each by its display name or else its id; by their ids alone, so one that depends on Agent Tower is found too');
+  'it finds the extensions it replaces in uninstall order, the core last, naming each by display name or else id; it matches them by id alone, so one that depends on Agent Tower is found too');
   eq(M.found([ext(CLAUDE, 'Old Claude', [TOWER], { version: '9.0.0', last: true }), ext(CORE, 'Old Core')]).map((x) => [x.version, x.works, M.keyOf(x)]),
     [['9.0.0', false, `${CLAUDE}@9.0.0`], ['1.0.0', true, `${CORE}@1.0.0`]],
-    'each is found with its version, whether it contributes more than its settings, and the key a choice about it is kept under');
+    'each is found with its version, whether it contributes more than its settings, and its key for Don\'t Show Again (id@version)');
   eq(M.found([{ id: CORE.toUpperCase(), packageJSON: { displayName: 'Old Core' } }, { id: 7 }, null]).map((x) => x.name), ['Old Core'],
     'ids are compared without case, and entries that are not extensions are passed over');
   eq([M.IDS.length, new Set(M.IDS).size, M.IDS.every((id) => /^xnervwang\./.test(id) && id !== TOWER)], [6, 6, true],
@@ -121,12 +121,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     control.state.extensions = [self(), ext(CLAUDE, 'Old Claude', [TOWER], { last: true }), ext(CORE, 'Old Core', [TOWER], { last: true })];
     await M.create({ vscode, memento: fake.memento() }).check();
     eq(warned(control).map((x) => [x.message, x.buttons]), [['Old Claude and Old Core are installed beside Agent Tower, which replaces them.', ['Uninstall Them', 'Don\'t Show Again']]],
-      'releases that keep only their settings are warned about, without the second list, which they do not draw');
+      'releases that keep only their settings are warned about, but not about a second conversation list, which they do not add');
     const mixed = fake.create();
     mixed.control.state.extensions = [self(), ext(CLAUDE, 'Old Claude', [TOWER], { last: true }), ext(CORE, 'Old Core')];
     await M.create({ vscode: mixed.vscode, memento: fake.memento() }).check();
     eq(warned(mixed.control).map((x) => x.message.split(' a second')[0]), ['Old Claude and Old Core are installed beside Agent Tower, which replaces them. While Old Core is,'],
-      'with a full release among them, the second list is said of that one');
+      'with a full release among them, the second sentence is about that one alone');
   }
 
   /* ── Don't Show Again ── */
@@ -136,17 +136,17 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     first.control.state.extensions = [self(), ext(CORE, 'Old Core'), ext(CLAUDE, 'Old Claude', [CORE])];
     first.control.answer(WARN, 'Don\'t Show Again');
     eq([await M.create({ vscode: first.vscode, memento }).check(), memento.get(M.KEPT_KEY)], ['kept', [`${CLAUDE}@1.0.0`, `${CORE}@1.0.0`]],
-      'Don\'t Show Again keeps their ids in globalState, each with the version it was picked for');
+      'Don\'t Show Again keeps their ids with their versions in globalState');
     const updated = fake.create();
     updated.control.state.extensions = [self(), ext(CORE, 'Old Core'), ext(CLAUDE, 'Old Claude', [TOWER], { version: '2.0.0', last: true })];
     eq([await M.create({ vscode: updated.vscode, memento }).check(), warned(updated.control).length], ['dismissed', 1],
-      'one of them updated to a later release is warned about once more');
+      'the warning shows again for one of them updated to a later release');
     const earlier = fake.memento();
     await earlier.update(M.KEPT_KEY, [CLAUDE, CORE]);
     const before = fake.create();
     before.control.state.extensions = [self(), ext(CORE, 'Old Core'), ext(CLAUDE, 'Old Claude', [CORE])];
     eq([await M.create({ vscode: before.vscode, memento: earlier }).check(), warned(before.control).length], ['dismissed', 1],
-      'a choice an earlier build kept, by id alone, does not cover a version, so it is asked once more');
+      'a choice an earlier build kept by id alone, with no version, does not count, so the warning shows again');
     const next = fake.create();
     next.control.state.extensions = [self(), ext(CORE, 'Old Core'), ext(CLAUDE, 'Old Claude', [CORE])];
     const w = M.create({ vscode: next.vscode, memento });

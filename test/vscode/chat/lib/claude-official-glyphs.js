@@ -26,6 +26,7 @@ const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
 const { CHAT } = require('./window');
+const { front } = require('./window-front');
 const { GLYPHS } = require('../helper/stand-in-turns/claude-official-glyphs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -118,7 +119,7 @@ const near = (a, b) => Math.abs(a - b) <= NEAR;
 const iconName = (state, theme) => `claude-tab-${state}-${theme}-${crypto.createHash('sha256').update(tabDrawings(path.join(ROOT, 'chat'), 'claude')[state][theme]).digest('hex').slice(0, 10)}.svg`;
 const fileOf = (image) => ((/\/([^/"')]+\.svg)/.exec(String(image || '')) || [])[1] || '');
 
-/* t: { page, call, check, shot, until, folder, root } */
+/* t: { page, call, check, shot, until, folder, root, proc }, `proc` the window's VS Code process */
 async function run(t) {
   const { call } = t;
   const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
@@ -132,7 +133,7 @@ async function run(t) {
 }
 
 async function look(t) {
-  const { page, call, check, shot, until, folder } = t;
+  const { page, call, check, shot, until, folder, proc } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
   fs.mkdirSync(path.join(folder, FOLDER), { recursive: true });
@@ -235,13 +236,14 @@ async function look(t) {
       /* The tab: no badge while the conversation is stopped and read; the panel's orange dot once it is marked unread. */
       if (tag === 'dark') {
         /* A reply counts as read only while the window has the system's focus (src/session-list.js markSeen). An
-           earlier step, or the desktop the run is on, may have moved the focus elsewhere, so the window is brought to
-           the front and the tab is checked once the window has the focus. */
-        await page.bringToFront().catch(() => {});
+           earlier step, or the desktop the run is on, may have moved the focus elsewhere, so the window is put in
+           front of the system's windows (lib/window-front.js, which on Windows takes the focus back from another
+           program's window) and the tab is checked once the window has the focus. */
+        const fronted = await front(page, proc, () => call('return vscode.window.state.focused;'));
         const focused = await until(async () => ((await call('return vscode.window.state.focused;').catch(() => null)) === true) || null, 10000, 200);
         const plain = iconName('stopped', tag);
         const before = focused && await until(async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 15000, 200);
-        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no badge (${plain})`, { icon: await tabIcon(), focused: !!focused });
+        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no badge (${plain})`, { icon: await tabIcon(), focused: !!focused, fronted });
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', c.id);
       }
       const done = iconName('done', tag);

@@ -21,7 +21,7 @@ const PKG = require(path.join(ROOT, '..', 'package.json'));
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
 
-test('the setting: narrow, medium or wide, wide by default, one value for the machine, as Claude Code\'s', () => {
+test('the setting is the same as Claude Code\'s', () => {
   const p = PKG.contributes.configuration.properties['agentTower.chat.transcriptWidth'];
   assert.deepEqual([p.type, p.enum, p.default, p.scope], ['string', ['narrow', 'medium', 'wide'], 'wide', 'application']);
   assert.deepEqual(p.enumDescriptions, ['Up to 768 pixels.', 'Up to 960 pixels.', 'Up to 1280 pixels.']);
@@ -29,7 +29,7 @@ test('the setting: narrow, medium or wide, wide by default, one value for the ma
   assert.match(INDEX, /\[\.\.\.PAGE_PARTS, 'spinnerVerbs', 'transcriptWidth'\]\.some\(/, 'a change goes to every page at once');
 });
 
-test('the panel sends the page its width, 1280 for anything else, and nothing without one', () => {
+test('the panel sends the page its width', () => {
   const run = (view) => {
     const panel = createFakePanel();
     const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: createFakeConversation({ turns: [] }), listModels: async () => [], respond() {}, view });
@@ -42,6 +42,6 @@ test('the panel sends the page its width, 1280 for anything else, and nothing wi
   assert.deepEqual(run({ focus: () => false }), []);
 });
 
-test('the page lays its column out in the width it is sent, and in no other', () => {
+test('the page lays its column out in a width it is sent only when that is 768, 960 or 1280', () => {
   assert.match(PAGE, /\} else if \(m\.type === 'width'\) \{[\s\S]{0,300}if \(\[768, 960, 1280\]\.includes\(m\.px\)\) document\.body\.style\.setProperty\('--dock', `\$\{m\.px\}px`\);/);
 });

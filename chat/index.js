@@ -78,6 +78,7 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels, KEPT_KEY: OPENCODE_KEPT } = require('./src/host/models');
+const { START_KEY: TOKEN_MODE_START } = require('../src/token-choice');
 const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-wanted');
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
@@ -97,6 +98,8 @@ const officialTabs = require('./src/host/official-tabs');
    Agent Tower's conversation list are in; and how many half seconds opening one waits for the list to know it. */
 const OFFICIAL_TABS_MS = 4000;
 const OFFICIAL_TABS_KNOWN_TRIES = 40;
+/* How long the move waits on Windows for the table that gives the parents of Claude Code's panel processes. */
+const OFFICIAL_TABS_PARENTS_MS = 12000;
 const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
@@ -1328,6 +1331,9 @@ function start(context, log, gate, channel, core) {
       panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
       panel.onDidDispose(require('./src/host/codex-trust-ask').page(codexPlan, { post: (m) => chat.post(m), webview: panel.webview }));
     }
+    /* Every chat page asks over its message box which features may add to the agent's context, once the first message
+       a chat page of the window sends puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
+    panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
@@ -2148,6 +2154,15 @@ function start(context, log, gate, channel, core) {
    * where they check it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
+  /* The same for the ask for a token mode that a page's first message puts up (src/host/token-ask.js): it would sit
+     over the message box in every picture after the first message of a window, so the window tests turn it on only
+     where they check it (api.test.tokenAsk). */
+  let tokenAskOn = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
+  /* A message with words in it, from the sidebar's home page, puts the ask up as a chat page's does. */
+  const raiseTokenAsk = (text) => {
+    if (typeof text !== 'string' || !text.trim() || !tokenAskOn || !core || !core.tokenAsk) return;
+    try { core.tokenAsk.raise(); } catch (_) { /* the core says what failed */ }
+  };
   const READY_WAIT_MS = 5000;
   const renaming = new Set();
   const tabsShowPanelTitles = () => {
@@ -2438,19 +2453,42 @@ function start(context, log, gate, channel, core) {
     const claudeSessions = require('../src/engines/claude/sessions');
     const oldExtensions = require('../src/old-extensions');
     const claudeProcs = require('../src/engines/claude/processes');
-    const panelProcesses = () => {
-      const out = [];
-      for (const [sessionId, list] of claudeSessions.openProcesses()) {
-        for (const p of list) {
-          if (p.entrypoint === 'claude-vscode' && !p.machine && claudeProcs.descendsFrom(p.pid, [process.pid])) out.push({ sessionId, pid: p.pid, busy: p.status === 'busy' });
-        }
+    /* Windows gives a process's parent only from a PowerShell run (sessions.js windowsAncestry), so there the panel's
+       processes are read once a table that has them is in (ready()). */
+    const winAncestry = process.platform === 'win32' ? claudeSessions.windowsAncestry() : null;
+    const fromHere = (pid) => claudeProcs.descendsFrom(pid, [process.pid], winAncestry ? { parent: (q) => winAncestry.parentOf(q) || 0 } : {});
+    const panelOnes = () => [...claudeSessions.openProcesses()].flatMap(([sessionId, list]) => list.filter((p) => p.entrypoint === 'claude-vscode' && !p.machine)
+      .map((p) => ({ sessionId, pid: p.pid, busy: p.status === 'busy' })));
+    const panelProcesses = () => panelOnes().filter((p) => fromHere(p.pid));
+    /* Until every panel process has a known parent, a run that failed leaving them none, or OFFICIAL_TABS_PARENTS_MS
+       is over; a table that came without one that started meanwhile is waited past for the next. */
+    const ready = async () => {
+      if (!winAncestry) return;
+      const from = Date.now();
+      const unknown = () => panelOnes().filter((p) => winAncestry.parentOf(p.pid) === undefined).length;
+      let left = unknown();
+      if (!left) return;
+      let tables = 0;
+      while (left && Date.now() - from < OFFICIAL_TABS_PARENTS_MS) {
+        await new Promise((resolve) => {
+          let sub = null;
+          const timer = setTimeout(() => { if (sub) sub.dispose(); resolve(); }, Math.max(0, OFFICIAL_TABS_PARENTS_MS - (Date.now() - from)));
+          sub = winAncestry.onTable(() => { tables++; clearTimeout(timer); sub.dispose(); resolve(); });
+        });
+        left = unknown();
       }
-      return out;
+      const all = panelOnes();
+      log(`official tabs: waited ${Date.now() - from} ms and ${tables} reading(s) of the processes for the parents of Claude Code's panel processes; `
+        + `${all.filter((p) => (winAncestry.parentOf(p.pid) || 0) > 0).length} of ${all.length} known, ${all.filter((p) => fromHere(p.pid)).length} of this window`);
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
+    /* A Claude Code conversation no message was sent in has no transcript, and none Agent Tower's list knows. A Codex
+       tab that names its conversation has one: Codex's page starts the thread with the first message. */
+    const hasRecord = (engine, id) => engine !== 'claude' || !!backend.engineOf(id) || !!claudeSessions.transcriptOf(id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
-      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState };
+      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState,
+      hasRecord, openNew: async (engine, viewColumn) => !!(await newConversationId({ engine, waits: true, viewColumn })), ready };
     const oldInstalled = () => oldExtensions.found(vscode.extensions.all).length > 0;
     /* Whether Agent Tower's first gather on this machine ran while they were installed (src/switchover/state.js). */
     const oldBefore = () => { try { return require('../src/switchover/state').read().gathers.some((g) => g && g.final === false); } catch (_) { return false; } };
@@ -2464,6 +2502,7 @@ function start(context, log, gate, channel, core) {
     /* A conversation an official tab of this window holds, as one VS Code restored from before Agent Tower: that tab
        comes to the front, and a notification offers to move the conversation here. Resolves whether there was one. */
     officialHere = async (id) => {
+      await ready();
       const t = officialTabs.tabOf(vscode, id, moving);
       if (!t) return false;
       const front = await officialTabs.bringForward(vscode, t).catch((e) => { log(`bringing the tab of ${id} forward failed: ${(e && e.message) || e}`); return false; });
@@ -2770,7 +2809,9 @@ function start(context, log, gate, channel, core) {
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
-    memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }), home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
+    memo: context.workspaceState,
+    /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
+    start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
     standby: sidebarStandby,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
@@ -4036,6 +4077,15 @@ function start(context, log, gate, channel, core) {
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
+      /* The ask for a token mode on the chat pages: { on } turns its raising by a page's message on or off, { start }
+         writes the first-install record of the core's token mode (src/token-choice.js START_KEY), such as 'new' to have
+         it owed again; resolves to { on, start, ask }, ask being what the pages are told. */
+      tokenAsk: async (o = {}) => {
+        if (o && typeof o.on === 'boolean') tokenAskOn = o.on;
+        if (o && typeof o.start === 'string') await context.globalState.update(TOKEN_MODE_START, o.start || undefined);
+        const ask = core && core.tokenAsk ? core.tokenAsk : null;
+        return { on: tokenAskOn, start: context.globalState.get(TOKEN_MODE_START) || '', ask: ask ? ask.now() : null };
+      },
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */

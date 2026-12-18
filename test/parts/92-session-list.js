@@ -1075,8 +1075,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     ['claude-code', 'codex', 'opencode-plus', 'zeta', 'codex'],
     'with no agent picked, a new conversation starts in Claude Code, else Codex, else OpenCode, else the first other agent registered; an agent that cannot start conversations is passed over');
 
-    /* The agents in the New bar's menu, the title bar's filter and Account & usage: Claude Code, Codex, OpenCode, then
-       the others as they registered, whatever order the agents registered in (the chat pages register OpenCode first). */
+    /* The agents in the New bar's menu, the title bar's filter and Account & usage come as Claude Code, Codex, OpenCode,
+       then the others in the order they registered, even though the chat pages register OpenCode first. */
     {
       const t2 = setup();
       for (const id of ['other', 'opencode', 'zeta', 'codex', 'claude-code']) {
@@ -1090,7 +1090,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const m2 = l2.model();
       eq([m2.sources.map((x) => x.id), m2.accounts.map((a) => a.id)],
         [['claude-code', 'codex', 'opencode', 'other', 'zeta'], ['claude-code', 'codex', 'opencode', 'other', 'zeta']],
-        "the list names the agents Claude Code, Codex, OpenCode, then the others in the order they registered, in its New bar's menu, its filter and Account & usage");
+        "the three agents come first in all three places, in that order, then the others");
       eq(L.byAgent([{ id: 'opencode-plus' }, { id: 'x' }, { id: 'codex' }]).map((x) => x.id), ['codex', 'opencode-plus', 'x'], "OpenCode's earlier id goes in OpenCode's place");
       l2.dispose();
     }
@@ -1113,7 +1113,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'New Conversation in This Group with no agent named starts one in the agent picked');
     const twice = await Promise.all([list.create('codex', 'tab'), list.create('codex', 'tab')]);
     eq([twice, codex.calls.filter((c) => c[0] === 'create').length], [['done', 'done'], 2],
-      'the same New asked for again while it still runs, as by a double click, starts no other conversation and answers as the first');
+      'a second New for the same agent while the first still runs, as from a double click, starts no other conversation and gets the first one\'s answer');
     await list.create('codex', 'tab');
     eq(codex.calls.filter((c) => c[0] === 'create').length, 3, 'once it has ended, New starts another');
     await list.refresh();

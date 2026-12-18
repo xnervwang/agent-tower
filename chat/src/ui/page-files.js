@@ -81,7 +81,7 @@ const STYLES = Object.freeze([
   /* What a failed command printed line by line on a Claude Code or OpenCode page, its errors in claude-error-ink.css's
      ink, after chat.css, whose rules for the box's text and height it replaces. */
   ['media', 'claude-failed-out.css'],
-  /* Show less under a command's whole output on a Claude Code page, after chat.css, claude-out-fold.css and
+  /* Show less under a command's whole output on any agent's page, after chat.css, claude-out-fold.css and
      claude-out-tail.css, whose rules for the box's button it sets again for that button. */
   ['media', 'claude-out-less.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
@@ -209,6 +209,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-rows.css'],
   /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
   ['media', 'claude-trust-line.css'],
+  /* The ask for a token mode over the message box of every chat page, after chat.css, whose button rules it replaces. */
+  ['media', 'token-ask.css'],
   /* The context ring, the editor's pill and the squeezed row under the message box of a Claude Code or OpenCode page,
      after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-composer-footer.css'],
@@ -308,6 +310,9 @@ const STYLES = Object.freeze([
   /* The list of the files a Grep or a Glob found under its row, after chat.css, claude-row-look.css and
      claude-call-box.css, whose rules for the call's box it replaces there. */
   ['media', 'claude-search-count.css'],
+  /* A WebSearch's row: its box without OUT, the sites and limits under its head, the rows of its list of pages, after
+     claude-search-count.css, whose list it adds rows to. */
+  ['media', 'claude-web-search.css'],
   /* A failed command's exit code, edge and output, the underline of the words that open something and a row's file link
      on a Claude Code or OpenCode page, after chat.css, claude-row-look.css and claude-edit-failure.css, whose rules for
      them it replaces and whose error inks it takes. */
@@ -397,6 +402,12 @@ const STYLES = Object.freeze([
   /* A background command's row, a subagent's call row and a background task's end on a Claude Code page, after
      chat.css, claude-row-look.css and claude-look.css, whose rules for them it replaces and whose inks it uses. */
   ['media', 'claude-running-rows.css'],
+  /* A subagent's steps under its call's row on a Claude Code page, after claude-running-rows.css, whose row it adds
+     to, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-agent-steps.css'],
+  /* The box of a call that moved the session into a worktree or out of it on a Claude Code page, after chat.css, whose
+     rules for a call's box it replaces there. */
+  ['media', 'claude-tool-names.css'],
   /* The colours of selected words and of links on a Claude Code or OpenCode page, after claude-look.css, whose inks
      they use. */
   ['media', 'claude-page-inks.css'],
@@ -495,6 +506,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-signin.js'],
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
+  ['media', 'token-ask.js'],
   ['media', 'claude-find.js'],
   ['media', 'effort-slider.js'],
   ['media', 'model-menu-focus.js'],
@@ -564,6 +576,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-bg-started.js'],
   /* What a Claude Code Grep or Glob found, at its row's right, which chat.js reads as window.ClaudeSearchCount. */
   ['media', 'claude-search-count.js'],
+  /* A Claude Code WebSearch's row besides its count, which chat.js reads as window.ClaudeWebSearch. */
+  ['media', 'claude-web-search.js'],
   /* A Claude Code NotebookEdit's row's name and link, which chat.js reads as window.ClaudeNotebookRow. */
   ['media', 'claude-notebook-row.js'],
   ['media', 'claude-diff-name.js'],
@@ -595,7 +609,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-tail.js'],
   /* What a failed command printed, line by line, which chat.js draws its box with. */
   ['media', 'claude-failed-out.js'],
-  /* Show less under a command's whole output on a Claude Code page, which chat.js folds the box again with. */
+  /* Show less under a command's whole output on any agent's page, which chat.js folds the box again with. */
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
@@ -641,6 +655,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-map-look.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
+  /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
+     Code panel gives the rows of calls it draws no row of its own for, which chat.js reads as window.ClaudeToolNames. */
+  ['media', 'claude-agent-steps.js'],
+  ['media', 'claude-tool-names.js'],
   /* The output of a command the program ran itself (such as /model), drawn as a note with its time and Copy, which
      chat.js reads as window.ClaudeCommandNote; after page-extras.js, whose stamp and split it uses. */
   ['media', 'claude-command-note.js'],

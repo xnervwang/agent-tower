@@ -1,0 +1,92 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The ask for a token mode over the message box of every chat page (token-ask.js), drawn as the banner of Codex's
+   Windows sandbox setup (codex-composer.css .cx-winsandbox): the token mode's dashboard icon, the question over its
+   words with Learn More at their end as a link, and Not now and Choose a Mode... at the right. In a card narrower than
+   434 pixels, as in the sidebar, the two buttons go under the words, sharing the card's width. While the list of modes
+   is open, the buttons wait. */
+.tk-ask-wrap {
+  container: tk-ask / inline-size;
+  margin-bottom: 8px;
+}
+.tk-ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.tk-ask-visual {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--vscode-textLink-foreground);
+}
+.tk-ask-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.tk-ask-title {
+  font-weight: 600;
+}
+.tk-ask-desc {
+  color: var(--muted);
+}
+.tk-ask-more {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tk-ask-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tk-ask-acts button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tk-ask-acts button.primary {
+  border: none;
+}
+.tk-ask button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@container tk-ask (max-width: 433.98px) {
+  .tk-ask {
+    flex-wrap: wrap;
+  }
+  .tk-ask-words {
+    flex-basis: calc(100% - 32px);
+  }
+  .tk-ask-acts {
+    width: 100%;
+  }
+  .tk-ask-acts button {
+    flex: 1 1 0;
+    height: 32px;
+  }
+}

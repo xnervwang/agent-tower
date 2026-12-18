@@ -57,7 +57,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   plan('c', 3);
   eq(await look([conv('a', 'Alpha'), conv('b', 'Beta'), conv('c', 'Gamma', false)], '3 conversations need you'),
     [true, '$(comment-discussion) 3 conversations need you', '3 conversations need you:\nWaiting for your answer to a question in their plan:\nAlpha · 2 questions\nBeta · 1 question\nGamma · 3 questions', 'agentTower.statusBar.attentionForeground'],
-    'it counts conversations, not questions: 3 for six questions, Gamma included though it has stopped; while any needs the user the entry\'s words are in Agent Tower\'s attention colour, with no background');
+    'it counts conversations, not questions: 3 for six questions, Gamma included though it has stopped; while any conversation needs the user, the entry\'s text uses Agent Tower\'s attention colour, with no background');
   eq(badge(), { value: 3, tooltip: '3 conversations need you' },
     'the Conversations view\'s badge shows the same 3, with the same tooltip');
 

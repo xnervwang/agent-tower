@@ -216,7 +216,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([at('Keep the old API.'), at('This part.'), at('One more thing.')], [
       { type: 'userMessage', text: 'Keep the old API.', at: T0 + 20000, messageId: 'ps-1' },
       { type: 'userMessage', text: 'This part.', at: T0 + 30000, messageId: 'ps-2',
-        attachments: [{ kind: 'selection', name: 'parse.js', path: '/w/src/parse.js', startLine: 3, endLine: 4, opened: true }, { kind: 'image', name: 'image 1', mediaType: 'image/png', data: 'iVBORw0KGgo=' }] },
+        attachments: [{ kind: 'selection', name: 'parse.js', path: '/w/src/parse.js', startLine: 3, endLine: 4, opened: true, text: selection.replace(/^<ide_selection>|<\/ide_selection>$/g, '').trim() },
+          { kind: 'image', name: 'image 1', mediaType: 'image/png', data: 'iVBORw0KGgo=' }] },
       { type: 'userMessage', text: 'One more thing.', at: T0 + 40000, messageId: 'ps-3' },
     ], 'each is the message\'s own id (source_uuid) at the time the program took it up, with the lines selected in the editor and its image as its attachments');
     eq(replay.filter((e) => e.type === 'turnStart' && e.turnId === 'turn-ps-3').map((e) => [e.at, !!e.unsolicited]), [[T0 + 40000, false]],

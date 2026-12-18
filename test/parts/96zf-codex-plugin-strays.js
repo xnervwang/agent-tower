@@ -6,13 +6,14 @@
 /*
  * Another copy of the work plan plugin that an uninstalled extension left registered in Codex
  * (src/engines/codex/plugin-strays.js): while the extension whose global storage holds its marketplace is installed the
- * copy is kept, unless that extension is one Agent Tower replaces, whose copies are strays installed or not; once it is
- * not, the copy's [plugins."<id>"] entry and its marketplace's
- * entry go, through Codex's config/batchWrite, with the trust given to its hooks and its files in Codex's cache left
- * where they are, and this extension's copy is then installed. Its plans move into this copy's data folder, its own
- * folder becomes a link to that one, and the link goes a week later. A copy config.toml sets not to be loaded whose
- * extension is gone has its plans taken over by the next install, and a folder config.toml names no copy of is left
- * alone. A copy from a marketplace in no extension's folder goes only once that folder is gone. Against the stand-in app-server with the answers for plugins (test/fake-codex/plugin.js).
+ * copy is kept, unless that extension is one Agent Tower replaces: its copies count as strays even while it is
+ * installed. Once the extension is gone, the copy's [plugins."<id>"] entry and its marketplace's entry go, through
+ * Codex's config/batchWrite, with the trust given to its hooks and its files in Codex's cache left where they are, and
+ * this extension's copy is then installed. Its plans move into this copy's data folder, its own folder becomes a link
+ * to that one, and the link goes a week later. A copy config.toml sets not to be loaded whose extension is gone has its
+ * plans taken over by the next install, and a folder config.toml names no copy of is left alone. A copy from a
+ * marketplace in no extension's folder goes only once that folder is gone. Against the stand-in app-server with the
+ * answers for plugins (test/fake-codex/plugin.js).
  */
 const fs = require('fs');
 const path = require('path');

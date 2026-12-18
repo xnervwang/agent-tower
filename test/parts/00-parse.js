@@ -34,7 +34,6 @@ module.exports = async ({ ok, bad, eq, root }) => {
   }
   if (broken.length) bad('parse: ' + broken.join('; ')); else ok(`${files.length} files parse`);
   const header = '// BSD 3-Clause License\n// Copyright (c) 2026, Xnerv Wang\n// All rights reserved.\n';
-  /* A script run on its own may open with a #! line; the header comes straight after it. */
   const body = (text) => (text.startsWith('#!') ? text.slice(text.indexOf('\n') + 1) : text);
   eq(files.filter((f) => !body(fs.readFileSync(path.join(root, f), 'utf8')).startsWith(header)), [], 'every source file carries the license header, after a #! line if it has one');
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
