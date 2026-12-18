@@ -4155,9 +4155,10 @@ async function main() {
       await require('./lib/host-autostop').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeA, folder: p.folder, env: qEnv, log: standInLog,
         termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
-    /* A message the window sends a Codex conversation while the trust dialog of the work plan hooks is open: its page says what
-       it waits for over the message box, on the stand-in app-server (lib/cx-trustwait.js). */
-    if (!real && step('cx-trustwait')) await require('./lib/cx-trustwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
+    /* The work plan hooks waiting for trust in Codex: nothing asks as the window loads the plugin or a Codex page opens; a
+       message the window sends has the page ask over its message box and goes unanswered, and Trust them there trusts
+       them, on the stand-in app-server (lib/cx-trustask.js). */
+    if (!real && step('cx-trustask')) await require('./lib/cx-trustask').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
     if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('host-autostop-reload')) {
@@ -4671,9 +4672,9 @@ async function main() {
        new look has them: the row under the pointer lit, the keys moving on from it, Enter and Space picking it, in a
        dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
     if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The Codex page's own message while it waits for the trust dialog of the work plan hooks: the page says what it
-       waits for over the message box until the dialog is answered, and the message then goes or comes back to the box,
-       on the stand-in app-server (lib/cx-hookwait.js). */
+    /* The Codex page's own message while the work plan hooks wait for trust: it goes at once, the page asks over its
+       message box, Show the hooks lists them and Not now puts the ask away, on the stand-in app-server
+       (lib/cx-hookwait.js). */
     if (!real && step('cx-hookwait')) await require('./lib/cx-hookwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The model button's name once a reply came from another model than the one picked: that model, until another is
        picked, on the stand-in claude program (lib/claude-served-label.js). */

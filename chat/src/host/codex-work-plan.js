@@ -9,11 +9,13 @@
  * (localOpener, below), so it works the same whether the conversations run in this window or in the host.
  *
  * A pass runs once in each window, at activation, and again from the Install command: Python is looked for, the plugin
- * is installed when Codex's copy is not this one, the token mode followed, its hooks offered for the user's trust (once
- * `wanted()` says a Codex conversation was started or opened in the window, else when it first does), and config.json
- * and the reader's time zone written for the hooks. The trust is asked in a dialog after an install the window made by
- * itself, and in a notification when Codex already held this copy; with nothing left to trust after such an install,
- * the status bar says so for a moment. While the work plan does not run (Interface features, or Custom with
+ * is installed when Codex's copy is not this one, the token mode followed, its hooks listed, and config.json and the
+ * reader's time zone written for the hooks. A pass asks nothing: Codex runs no hook it does not trust and goes on with
+ * the turn without it, and its own panel only shows Review hooks by the message box. The trust is asked once a turn is
+ * about to run the hooks, over the message boxes of the window's Codex pages (trustAsk(), below), and the message does
+ * not wait for the answer: a trust given then reaches the conversations from their next turn (onTrusted). With nothing
+ * left to trust after an install the window made by itself, the status bar says so for a moment. While the work plan
+ * does not run (Interface features, or Custom with
  * agentTower.chat.workPlan off), the pass at activation neither installs the plugin nor asks about its hooks; a change of
  * the token mode that has it run makes the pass again. A change of the settings config.json follows writes it again. In
  * Restricted Mode nothing runs until the workspace is trusted, and the commands say so. Once disposed, nothing more is
@@ -23,8 +25,8 @@
  * Codex's copy of the plugin, the staged marketplace and the plugin's own files in its data folder, by time and size,
  * the plugin this extension carries, the codex program, the Python found and the settings the pass writes. A pass that
  * finds all of it as it was takes those findings up and starts no app-server; one that met a failure, or found any of
- * it different after its look at Codex than before, keeps nothing, and the next pass looks again. The commands, the
- * trust dialog and a change of the settings always go to Codex, and once they have, what was kept is dropped.
+ * it different after its look at Codex than before, keeps nothing, and the next pass looks again. The commands, a
+ * trust and a change of the settings always go to Codex, and once they have, what was kept is dropped.
  *
  * Codex's config.toml can have Codex load the same plugin from another marketplace (agent-work-plan@<marketplace>,
  * plugin.js otherCopies). A copy no installed extension keeps, and one of an extension Agent Tower replaces, installed
@@ -38,12 +40,13 @@
  *   planNotice()  the row above a Codex conversation's plan (docs/protocol.md planNotice), the first of: another copy of
  *                 the plugin is loaded, the plugin is not installed, no Python, its hooks are not trusted; null when
  *                 none applies
- *   asking()      the question of the trust dialog the messages the window sends wait on, while it waits for its
- *                 answer, else '': the page of a conversation with such a message says what it waits for
+ *   trustAsk()    what the window's Codex pages ask over their message boxes, { title, detail, busy }, or null:
+ *                 raised by beforeTurn() while hooks wait for trust, once in the window for each list of them (and
+ *                 Codex home), and answered with answerTrustAsk() (codex-trust-ask.js); it follows the list the
+ *                 passes find, and goes once none waits. onDidChangeTrustAsk hears each change
+ *   checking()    whether a message waits for a pass that had not listed the hooks when it came (beforeTurn), as
+ *                 after an update the window's first pass installs the new plugin: its page says so
  *                 (codex-turn-gate.js createTrustWait)
- *   checking()    whether a message, or the start of a conversation, waits for a pass that had not listed the hooks
- *                 when it came (beforeConversation), as after an update the window's first pass installs the new
- *                 plugin: their pages say so too
  *   onDidChangeHooks
  *                 fires when the hooks waiting for trust, by key, hash and status, are not those the window last
  *                 listed: after an install or a load of the plugin, a trust, a stop; not for what a pass takes up from
@@ -87,10 +90,14 @@ const EVERY_MS = 10 * 60 * 1000;
    extensions change, and how often the file is looked at. */
 const SOON_MS = 3000;
 const WATCH_MS = 5000;
-/* How long a Codex conversation about to start waits for a pass under way before it starts (beforeConversation). */
+/* How long a message to a Codex conversation waits for a pass under way before its turn starts (beforeTurn). */
 const PASS_WAIT_MS = 15 * 1000;
 /* How many times the trust dialog asks again when the hooks waiting for trust change while it is open. */
 const TRUST_ROUNDS = 3;
+/* The question of the trust dialog and of the pages' ask. */
+const QUESTION = 'Trust the work plan hooks in Codex?';
+/* The answers the pages' ask takes (answerTrustAsk). */
+const PICKS = Object.freeze(['trust', 'show', 'later']);
 const HOOKS_SCHEME = 'agenttower-codex-hooks';
 const HOOKS_TITLE = 'Work plan hooks';
 const GO = 'Trust them';
@@ -245,16 +252,15 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *                        download, the environment, and <home>/.agent-tower
  *   cacheStarts          for tests: in place of codex-starts.js codexStarts, for the look at Codex's cache
  *   everyMs              for tests: in place of EVERY_MS
- *   wanted()             optional: whether the window has started or opened a Codex conversation; until it says so,
- *                        no hook is offered for trust
- *   onTrusted()          optional: once the trust dialog or command finds the hooks trusted, by its yes or already;
+ *   onTrusted()          optional: once a trust dialog, the pages' ask or a command finds the hooks trusted, by its
+ *                        yes or already;
  *                        the trust was written by another app-server than those of the open conversations
  *                        (codex-config-reload.js)
  *   source               for tests: the plugin tree whose version and digest the kept findings go by, in place of the
  *                        one this extension carries
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts } = {}) {
+  download = runtime.download, env = process.env, home, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log, extension: () => codexSettings.extensionPathOf(vscode) });
@@ -267,16 +273,14 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let timer = null;
   let running = null;
   let queue = Promise.resolve();
-  /* The trust dialogs, one after another; the notifications, which may never be answered, are not queued. */
-  let offering = Promise.resolve();
-  let notices = Promise.resolve();
-  /* The question one of those dialogs asks while it waits for its answer, which the messages the window sends wait on
-     (beforeConversation); '' between its questions and once it is answered. */
-  let asking = '';
-  const askingChanged = new vscode.EventEmitter();
-  subs.push(askingChanged);
-  const setAsking = (q) => { if (q === asking) return; asking = q; if (!disposed) askingChanged.fire(q); };
-  /* How many calls of beforeConversation wait for a pass under way that had not listed the hooks (checking()). */
+  /* The hooks the pages' ask is about while it is up (trustAsk()), and the lists, by Codex home, it was put away for
+     with Not now in this window. `askBusy` while its Trust them is written. */
+  let askList = null;
+  let askBusy = false;
+  const declined = new Set();
+  const askChanged = new vscode.EventEmitter();
+  subs.push(askChanged);
+  /* How many calls of beforeTurn wait for a pass under way that had not listed the hooks (checking()). */
   let checks = 0;
   const checkingChanged = new vscode.EventEmitter();
   subs.push(checkingChanged);
@@ -285,12 +289,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     checks = Math.max(0, checks + d);
     if (was !== checks > 0 && !disposed) checkingChanged.fire(checks > 0);
   };
-  let offered = '';
   /* Whether the plugin was just installed or loaded again by the window itself (a pass, or a change of the token mode),
-     not by the Install command: the trust that follows is then a dialog. */
+     not by the Install command: with no hook left to trust then, the status bar says so (listFresh). */
   let fresh = false;
-  /* Whether such an install came before `wanted()` said yes: the trust asked once it does is a dialog. */
-  let freshUnasked = false;
   /* Whether the pass at activation left the plugin out because the work plan does not run, and Codex holds no copy. */
   let heldOff = false;
   let keptOnce = false;
@@ -340,7 +341,6 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const flashTrusted = () => {
     if (!disposed && typeof vscode.window.setStatusBarMessage === 'function') vscode.window.setStatusBarMessage(TRUSTED_NOTE, TRUSTED_NOTE_MS);
   };
-  const takeFresh = () => { const f = fresh; fresh = false; return f; };
 
   function planNotice() {
     if (!trusted()) return null;
@@ -367,6 +367,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (f !== shownFrom) { shownFrom = f; say(f === '[]' ? 'the plans are read from this copy\'s folder' : `the plans are read from ${JSON.parse(f).join(', ')}`); fromChanged.fire(); }
     const h = hooksKey();
     if (h !== shownHooks) { shownHooks = h; hooksListed.fire(); }
+    followAsk();
   }
 
   const notInstalled = (step, said) => ({ title: 'The plugin that writes work plans is not installed', description: 'click to try again',
@@ -452,7 +453,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
      bar says so. */
   async function listFresh(e) {
     await listHooks(e);
-    if (fresh && !review.length) { fresh = false; flashTrusted(); }
+    const was = fresh;
+    fresh = false;
+    if (was && !review.length) flashTrusted();
   }
   /* The hooks listed for the trust dialog, with the Codex home they are in, which the trust is checked against. */
   async function listIn(e) {
@@ -593,41 +596,60 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     if (running) return running;
     running = queued(pass)
       .catch((err) => { say(msgOf(err)); return null; })
-      .finally(() => { running = null; passEnd = configStat(); note(); offer({ modal: takeFresh() }); if (started) watchConfig(); });
+      .finally(() => { running = null; passEnd = configStat(); fresh = false; note(); if (started) watchConfig(); });
     return running;
   }
 
-  /*
-   * The hooks waiting for trust, offered once in a window for each list of them, and only once `wanted()` says the
-   * window has started or opened a Codex conversation: in a notification, or, after the window itself installed or
-   * loaded the plugin (`modal`, or such an install before `wanted()` said yes), in a dialog, which is asked even for a
-   * list offered before. The dialogs come one after another; a notification is not waited for, since it may be left
-   * unanswered.
-   */
-  function offer({ modal = false } = {}) {
-    if (disposed || !writable()) return;
-    if (!review.length) { freshUnasked = false; return; }
-    if (!wanted()) { if (modal) freshUnasked = true; return; }
-    const dialog = modal || freshUnasked;
-    freshUnasked = false;
-    const sig = review.map((h) => `${h.key}\u0000${h.currentHash}`).sort().join('\n');
-    if (sig === offered && !dialog) return;
-    offered = sig;
-    const list = review;
-    const asked = () => trustFlow({ list, modal: dialog, waited: dialog }).catch((err) => say(`asking to trust the hooks failed: ${msgOf(err)}`));
-    if (dialog) { offering = offering.then(asked); return; }
-    const p = asked();
-    notices = notices.then(() => p);
+  /* The hooks waiting for trust, `list`, as the pages' ask tells them apart: by the Codex home they are in, and each
+     one's key and hash. */
+  const askSig = (list) => `${codexHome}\u0001${list.map((h) => `${h.key}\u0000${h.currentHash}`).sort().join('\n')}`;
+  /* How many hooks `list` holds and why they wait, as the trust dialog and the pages' ask say it. */
+  function needWords(list) {
+    const n = list.length, mod = list.filter((h) => h.trustStatus === 'modified').length;
+    const since = !mod ? '' : n === 1 ? ': it has changed since you last trusted it'
+      : mod === n ? `: all ${n} have changed since you last trusted them`
+        : `: ${mod} ${mod === 1 ? 'has' : 'have'} changed since you last trusted ${mod === 1 ? 'it' : 'them'}, and ${n - mod} `
+          + `${n - mod === 1 ? 'is' : 'are'} not trusted yet`;
+    return `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}.`;
+  }
+  let shownAsk = 'null';
+  function trustAsk() {
+    if (!askList) return null;
+    const them = askList.length === 1 ? 'it' : 'them';
+    return { title: QUESTION, detail: `${needWords(askList)} Codex skips ${them} until you trust ${them}. Trusted hooks run outside Codex's sandbox, `
+      + 'from your next message.', busy: askBusy };
+  }
+  const paintAsk = () => {
+    const a = JSON.stringify(trustAsk());
+    if (a === shownAsk || disposed) return;
+    shownAsk = a;
+    askChanged.fire(trustAsk());
+  };
+  /* The pages' ask after anything that changes the hooks waiting for trust: it goes once none waits, or in Restricted
+     Mode, and asks about the list a pass found since, unless that list was put away with Not now. Not while its Trust
+     them is written, which says what came of it itself. */
+  function followAsk() {
+    if (askList && !askBusy) {
+      if (!review.length || !writable()) askList = null;
+      else if (askSig(review) !== askSig(askList)) askList = declined.has(askSig(review)) ? null : review.slice();
+    }
+    paintAsk();
+  }
+  /* The pages' ask, put up for the hooks waiting for trust unless it is up already or the list was put away. */
+  function raiseAsk() {
+    if (disposed || !writable() || !review.length || askList || declined.has(askSig(review))) return;
+    askList = review.slice();
+    say(`asking on the Codex pages to trust ${askList.length} hook(s)`);
+    paintAsk();
   }
 
   /*
-   * As the window starts or opens a Codex conversation, which does not wait for it, and before each message the window
-   * sends one (codex-turn-gate.js): the hooks waiting for trust are offered, and a dialog is answered first. A trust
-   * given once the conversation is open reaches it from its next turn (onTrusted); a notification, which may be left
-   * unanswered, is not waited for. Until a pass has listed the hooks, one under way is waited for up to PASS_WAIT_MS
-   * first (checking()).
+   * Before each message the window sends a Codex conversation (codex-turn-gate.js), which starts a turn, the first
+   * moment Codex would run the hooks: the pages ask to trust the ones waiting for it, and the message goes on without
+   * waiting for the answer, Codex running the turn without them. Until a pass has listed the hooks, one under way is
+   * waited for up to PASS_WAIT_MS first (checking()), so that the turn runs the plugin that pass installs.
    */
-  async function beforeConversation() {
+  async function beforeTurn() {
     if (disposed || !trusted()) return;
     if (running && !listed) {
       let timer = null;
@@ -636,8 +658,60 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         await Promise.race([running.catch(() => null), new Promise((r) => { timer = setTimeout(r, PASS_WAIT_MS); })]);
       } finally { clearTimeout(timer); countCheck(-1); }
     }
-    offer();
-    await offering;
+    raiseAsk();
+  }
+
+  /*
+   * The answer to the pages' ask, `pick` one of PICKS: Show the hooks lists them in "Work plan hooks" and leaves the
+   * ask up; Not now puts it away for that list in this window, the row above the plan and Review hooks still offering
+   * the trust; Trust them has the engine write what Codex's own Trust writes, for exactly the hooks the ask named.
+   * When those, or Codex's home, changed meanwhile, nothing is written and the ask names the new list instead, for the
+   * user to answer again. Resolves to whether the hooks ended up trusted, for Trust them.
+   */
+  async function answerTrustAsk(pick) {
+    if (disposed || !askList || askBusy || !PICKS.includes(pick)) return false;
+    const list = askList;
+    if (pick === 'show') { await showHooks(list).catch((err) => say(`showing the hooks failed: ${msgOf(err)}`)); return false; }
+    if (pick === 'later') { declined.add(askSig(list)); askList = null; say('the trust asked on the Codex pages was put away'); paintAsk(); return false; }
+    if (!writable()) return false;
+    const home = codexHome;
+    const shown = list.map((h) => ({ key: h.key, currentHash: h.currentHash }));
+    askBusy = true;
+    paintAsk();
+    let r = null;
+    let failed = null;
+    try {
+      r = await run(changing(async (e) => {
+        const st = await e.pluginStatus({ python });
+        if (home && st && st.home && st.home !== home) { codexHome = st.home; await listHooks(e); return { moved: st.home }; }
+        return e.trustPluginHooks({ cwds: cwds(), shown });
+      }));
+    } catch (err) { failed = err; }
+    askBusy = false;
+    if (failed) {
+      ask('error', `Could not trust the work plan hooks: ${msgOf(failed)}`);
+      note();
+      return false;
+    }
+    if (r && r.moved) say('the Codex home changed while the pages asked to trust the hooks; asking about its hooks');
+    else if (r && r.changed) {
+      say('the hooks waiting for trust changed while the pages asked; asking about the new list');
+      review = Array.isArray(r.review) ? r.review : [];
+      problems.trust = review.length ? NOT_TRUSTED : null;
+    }
+    if ((r && (r.moved || r.changed)) && review.length) {
+      askList = review.slice();
+      note();
+      return false;
+    }
+    if (!(r && (r.moved || r.changed))) say(`trusted ${(r && r.trusted) || 0} hooks`);
+    review = [];
+    problems.trust = null;
+    askList = null;
+    note();
+    flashTrusted();
+    trustedNow();
+    return true;
   }
 
   let hooksText = '';
@@ -660,18 +734,13 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   /*
    * Codex runs the plugin's hooks only once they are trusted, and asks again whenever the plugin's files change. The
-   * user decides: this names how many wait and, only on their yes, has the engine write what Codex's own Trust writes,
-   * for exactly the hooks that were named. When those, or Codex's home, changed while the dialog was open, nothing is
-   * written and the new list is asked about, always in a dialog, which shows how many wait and why. `command` for the
-   * Trust command, which lists them first; `installed` for the Install command; `modal` for a first ask in a dialog
-   * rather than a notification, as the commands and the window's own installs have it; `waited` for a dialog the
-   * messages the window sends wait on, whose question asking() names while it waits for its answer.
+   * user decides: this names how many wait in a dialog and, only on their yes, has the engine write what Codex's own
+   * Trust writes, for exactly the hooks that were named. When those, or Codex's home, changed while the dialog was
+   * open, nothing is written and the new list is asked about in the dialog again. For the commands only, which the user
+   * runs: `command` for the Trust command, which lists them first; `installed` for the Install command.
    */
-  async function trustFlow({ command = false, installed = false, modal = false, list = null, waited = false } = {}) {
-    const question = (text, ...rest) => {
-      if (waited) setAsking(text);
-      return ask('warning', text, ...rest).finally(() => { if (waited) setAsking(''); });
-    };
+  async function trustFlow({ command = false, installed = false, list = null } = {}) {
+    const question = (text, ...rest) => ask('warning', text, ...rest);
     let hooks = list;
     for (let round = 0; round < TRUST_ROUNDS; round++) {
       if (!hooks) {
@@ -683,18 +752,13 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       if (!hooks.length) {
         if (command) tell('Every work plan hook in Codex is trusted already.');
         else if (installed) tell(INSTALLED_NOTE);
-        else if (modal) flashTrusted();
         trustedNow();
         return true;
       }
-      const n = hooks.length, mod = hooks.filter((h) => h.trustStatus === 'modified').length;
-      const since = !mod ? '' : n === 1 ? ': it has changed since you last trusted it'
-        : mod === n ? `: all ${n} have changed since you last trusted them`
-          : `: ${mod} ${mod === 1 ? 'has' : 'have'} changed since you last trusted ${mod === 1 ? 'it' : 'them'}, and ${n - mod} `
-            + `${n - mod === 1 ? 'is' : 'are'} not trusted yet`;
-      const detail = `${n === 1 ? 'One work plan hook needs' : `${n} work plan hooks need`} your trust${since}. Codex runs trusted hooks outside `
-        + `its sandbox. Choose "${SHOW}" to review ${n === 1 ? 'the hook\'s command' : 'the hooks\' commands'}.`;
-      let pick = await question('Trust the work plan hooks in Codex?', { modal: modal || round > 0, detail }, GO, SHOW, SETTINGS);
+      const n = hooks.length;
+      const detail = `${needWords(hooks)} Codex runs trusted hooks outside its sandbox. Choose "${SHOW}" to review `
+        + `${n === 1 ? 'the hook\'s command' : 'the hooks\' commands'}.`;
+      let pick = await question(QUESTION, { modal: true, detail }, GO, SHOW, SETTINGS);
       if (pick === SHOW) {
         await showHooks(hooks).catch((err) => say(`showing the hooks failed: ${msgOf(err)}`));
         pick = await question(`Trust the ${n === 1 ? 'hook' : `${n} hooks`} listed in "${HOOKS_TITLE}"?`, GO, SETTINGS);
@@ -744,7 +808,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       ask('error', `The work plan plugin is not ready in Codex. ${problem.detail || ''}`.trim());
       return false;
     }
-    if (review.length) return trustFlow({ installed: true, modal: true, list: review });
+    if (review.length) return trustFlow({ installed: true, list: review });
     tell(INSTALLED_NOTE);
     return true;
   }
@@ -778,7 +842,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   async function trustCommand() {
     if (restricted()) return false;
-    return trustFlow({ command: true, modal: true });
+    return trustFlow({ command: true });
   }
 
   function tick() {
@@ -834,8 +898,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     vscode.commands.registerCommand(COMMANDS.download, () => downloadCommand()),
     /*
      * A change of the token mode: the plugin follows it, fitted to the Python found now when it comes back from
-     * Interface features, and once loaded again its hooks are listed and, when any waits, asked about in a dialog. A
-     * mode that has the work plan run where the pass at activation left the plugin out makes that pass.
+     * Interface features, and once loaded again its hooks are listed, to be asked about before the next turn. A mode
+     * that has the work plan run where the pass at activation left the plugin out makes that pass.
      */
     vscode.workspace.onDidChangeConfiguration((e) => {
       const mode = e.affectsConfiguration(tokenMode.SETTING);
@@ -851,7 +915,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
         await writeSettingsIn(en);
         return again;
       })).then((again) => { if (again) sync(); }, (err) => say(msgOf(err)))
-        .finally(() => { note(); offer({ modal: takeFresh() }); });
+        .finally(() => { fresh = false; note(); });
     }),
     tokenMode.warnOutsideCustom(vscode, OWN_SWITCHES, { log }),
   );
@@ -860,15 +924,14 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   return {
     start,
     sync,
-    /* Offers the hooks waiting for trust, as a pass does, now that `wanted()` may say yes. */
-    offerTrust: () => offer(),
-    beforeConversation,
-    /* The question of the trust dialog that beforeConversation waits on, while it waits for its answer; '' otherwise.
-       onDidChangeAsking hears each change, with the question or ''. */
-    asking: () => asking,
-    onDidChangeAsking: askingChanged.event,
-    /* Whether beforeConversation waits for a pass that had not listed the hooks when it was called, until that pass
-       ends or for PASS_WAIT_MS; onDidChangeChecking hears each change, with true or false. */
+    beforeTurn,
+    /* What the Codex pages ask about the hooks waiting for trust, or null (the header above); onDidChangeTrustAsk hears
+       each change, with it. */
+    trustAsk,
+    onDidChangeTrustAsk: askChanged.event,
+    answerTrustAsk,
+    /* Whether beforeTurn waits for a pass that had not listed the hooks when it was called, until that pass ends or for
+       PASS_WAIT_MS; onDidChangeChecking hears each change, with true or false. */
     checking: () => checks > 0,
     onDidChangeChecking: checkingChanged.event,
     /* Fires when the hooks waiting for trust are not those last listed (the header above). */
@@ -902,10 +965,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     /* For tests: resolves once nothing queued here is left to run. */
     async whenIdle() {
       for (let i = 0; i < 20; i++) {
-        const q = queue, o = offering, r = running, n = notices;
-        await Promise.all([q, o, r, n]);
+        const q = queue, r = running;
+        await Promise.all([q, r]);
         await new Promise((res) => setImmediate(res));
-        if (q === queue && o === offering && n === notices && running === null) return;
+        if (q === queue && running === null) return;
       }
     },
     dispose() {
@@ -918,4 +981,4 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   };
 }
 
-module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS };
+module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS, QUESTION, PICKS };

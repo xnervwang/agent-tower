@@ -14,8 +14,8 @@
  * plugin's hook waiting for trust and one of the user's own trusted already.
  *
  * The page has the Review hooks button saying one needs approval; Allow all trusts it through the app-server that holds
- * the conversation, and the button goes. A trust written by another app-server, as the work plan's trust dialog writes
- * it, tells the page nothing until the window has the engine's app-servers read config.toml again (the trust reload of
+ * the conversation, and the button goes. A trust written by another app-server, as the work plan writes it, tells the
+ * page nothing until the window has the engine's app-servers read config.toml again (the trust reload of
  * chat/index.js, with backend.statusEngine('codex')): with the host that is the app-server in the host that holds the
  * conversation, which then runs the hooks from its next turn, and the page reads its hooks again and drops the button.
  */
@@ -169,7 +169,7 @@ for (const host of [true, false]) {
       assert.equal(w.button() && w.button().title, 'Review hooks · 1 needs approval', 'before the trust the page has the button with one hook waiting');
       const reads = w.posted.length;
 
-      /* The work plan's trust dialog: an app-server of the window's own lists the hooks waiting and writes the trust. */
+      /* The work plan's trust: an app-server of the window's own lists the hooks waiting and writes the trust. */
       const trusted = await plugin.withAppServer({ program: process.execPath, args: [FAKE, 'app-server'], env: { ...process.env, ...w.env }, home: w.base },
         async (s) => {
           const st = await plugin.hookStatus({ server: s, cwds: ['/w'] });

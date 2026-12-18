@@ -157,7 +157,7 @@ const NEEDS = {
   'claude-quiet-closed': [],
   'claude-stopped-timers': [],
   'host-autostop': [],
-  'cx-trustwait': [],
+  'cx-trustask': [],
   'cx-tl-gallery-live': [],
   'host-autostop-reload': [],
   'claude-card-diff': [],
