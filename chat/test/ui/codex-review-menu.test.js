@@ -65,7 +65,7 @@ test('a request for a code review is marked Review mode', () => {
   const s = vm.reduceAll([{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'userMessage', text: 'Review the current code changes', review: true, at: 1 }]);
   assert.equal(s.items.find((i) => i.kind === 'user').review, true);
   assert.match(PAGE, /entry\.reviewMark = el\('div', 'review-mark', 'Review mode'\); entry\.box\.after\(entry\.reviewMark\);/);
-  assert.match(PAGE, /paintWakeup\(entry, item\);\n\s*paintReview\(entry, item\);/);
+  assert.match(PAGE, /paintWakeup\(entry, item\);\n\s*paintLineMsg\(entry, item\);\n\s*paintReview\(entry, item\);/);
 });
 
 test('Review mode is small words in the description colour, with no box and no hover, as Codex\'s page writes it', () => {

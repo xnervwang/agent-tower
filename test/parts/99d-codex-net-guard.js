@@ -71,6 +71,13 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     ['t', 'http://127.0.0.1:7/v1', undefined, true, false, 'trusted'], 'writeLocalConfig keeps the provider and tables there, adding plugins = false under [features]');
   G.writeLocalConfig(kept);
   eq(fs.readFileSync(path.join(kept, 'config.toml'), 'utf8'), once, 'writing it again changes nothing');
+  /* A conversation recorded with the built-in openai provider goes on with it, whatever config.toml selects. */
+  eq([wrote.openai_base_url, k.openai_base_url], [G.NOWHERE, G.NOWHERE],
+    'writeLocalConfig points the built-in openai provider at this machine too, for conversations recorded with it');
+  const ownBase = home('guard-own-base', `openai_base_url = "http://127.0.0.1:7/v1"\n${local('http://127.0.0.1:7/v1')}\n`);
+  G.writeLocalConfig(ownBase);
+  eq(G.parseToml(fs.readFileSync(path.join(ownBase, 'config.toml'), 'utf8')).openai_base_url, 'http://127.0.0.1:7/v1',
+    'writeLocalConfig keeps an openai_base_url already there');
 
   /* The proxy */
   const guard = await G.start({ dir: tmp('guard-proxy') });

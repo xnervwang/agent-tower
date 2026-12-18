@@ -4,7 +4,9 @@
 
 /* The effort slider of a Claude Code or OpenCode page (media/effort-slider.js), in the model list and in the command
    menu's Effort row, as the Claude Code panel's new look draws it: a track 76px wide and 18px high with round ends on
-   the strong hairline, a fill from its left end up to and round the knob, a 4px mark for each level, and a 14px knob in
+   the strong hairline, a fill from its left end up to and round the knob in the page's fill (chat.css --at-page-fill:
+   the deeper orange of Agent Tower's icon on a Claude Code page, OpenCode's blue on an OpenCode page), as a switch that
+   is on beside it (claude-look.css), a 4px mark for each level, and a 14px knob in
    the button's text colour inside a ring of the page's colour. The knob and the marks are at the level's share
    (--effort-at, --notch-at) of the room the knob travels, 2px in from each end; the knob and the fill slide there. The
    marks under the fill are in the button's text colour, the others in the menu's quiet ink. A Codex page keeps Codex's
@@ -16,7 +18,7 @@ body:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
   --thumb-size: 14px;
   --thumb-inset: 2px;
   --travel: (100% - var(--thumb-size) - 2 * var(--thumb-inset));
-  --effort-fill: color-mix(in oklab, var(--vscode-inputOption-activeBorder, var(--at-accent)) 10%, oklab(from var(--at-accent) min(l, .66) a b / 1));
+  --effort-fill: var(--at-page-fill);
   --effort-edge: transparent;
   position: relative;
   display: block;
@@ -98,10 +100,6 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="sl
 body.vscode-high-contrast:not([data-agent="Codex"]) #modelMenu:has(.model-effort-steps[role="slider"]:focus-visible) .menu-item.active {
   outline: 1px solid var(--vscode-contrastBorder);
   outline-offset: -1px;
-}
-/* In a light theme the fill is the accent alone. */
-body.vscode-light:not([data-agent="Codex"]) .model-effort-steps[role="slider"] {
-  --effort-fill: oklab(from var(--at-accent) min(l, .66) a b / 1);
 }
 
 /* With the system's forced colours, which would draw the fill and the knob in the page's own colour, the panel's system

@@ -11,7 +11,8 @@
  * contrast theme the card says "MCP server "ledger" asks for your input", the server's words under it in the card's
  * read ink rather than a request note's grey, and Send and Decline side by side on one line at the card's left, 8px
  * apart, each at least 91px wide and 28px high with its words in the middle at the regular weight; Send in the main
- * button's colours, Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge; the
+ * button's colours (chat.css --at-main-button-fill and --at-main-button-text: the page's deeper orange with white words
+ * outside a high contrast theme, the theme's button colours in one), Decline in the quiet button's words on a control's fill inside the quiet button's 1px edge; the
  * field's name in the primary ink at a weight of 500, a pixel under the chat's text. Once a currency is picked and Send
  * is pressed, the card goes away and the turn ends with the currency the server was given. Colours are compared with
  * what the page's own names for them resolve to on the card, lengths within half a pixel. The theme is put back as it
@@ -46,7 +47,7 @@ function readForm(sel) {
     title: (card.querySelector('.perm-title') || {}).textContent || '',
     words: words ? { text: words.textContent, color: getComputedStyle(words).color, ...box(words) } : null,
     read: probe('color', 'var(--cc-ink-read)'), quiet: probe('color', 'var(--cc-quiet)'),
-    main: { color: probe('color', 'var(--vscode-button-foreground)'), bg: probe('background-color', 'var(--vscode-button-background)') },
+    main: { color: probe('color', 'var(--at-main-button-text)'), bg: probe('background-color', 'var(--at-main-button-fill)') },
     second: { color: probe('color', 'var(--at-quiet-button-text)'), bg: probe('background-color', 'var(--at-fill-control)'), edge: probe('color', 'var(--at-quiet-button-border)'),
       raised: probe('background-color', 'var(--at-raised)') },
     buttons,

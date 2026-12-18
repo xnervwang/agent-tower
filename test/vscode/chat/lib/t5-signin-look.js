@@ -75,7 +75,7 @@ function measure() {
   const fg = parse(colourOf(fgText));
   const bg = parse(colourOf(bgText));
   const accent = colourOf('var(--at-accent)');
-  const edge = parse(colourOf('var(--cc-edge, #d97757)'));
+  const edge = parse(colourOf('var(--cc-edge, #ff8a5b)'));
   /* The editor's background, and the raised surface the panel works out from it. */
   const editor = parse(colourOf('var(--vscode-editor-background)'));
   const raised = parse(colourOf('oklab(from var(--vscode-editor-background) max(l + .05, .195) a b / 1)'));

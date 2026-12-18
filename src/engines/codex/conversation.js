@@ -19,7 +19,9 @@
  * changed (editQueued) or steered into the running turn instead (steerQueued). Codex keeps the queue with the
  * conversation, so one opened again lists what was left in it. A turn the user stops leaves the rest of the queue
  * paused, as Codex's panel says ("Queue paused because you interrupted"), until resumeQueue() starts it again, a queued
- * message is steered, or a message starts a turn, after which Codex goes on with the queue. Where Codex has no queue, or
+ * message is steered, or a message starts a turn, after which Codex goes on with the queue. A conversation opened again
+ * whose queue Codex still holds with no turn running, as after a window reload cut its turn, starts it (restartQueue),
+ * unless the user's stop paused it (opts.pausedQueues, paused-queues.js), which it stays. Where Codex has no queue, or
  * refuses to steer, the message waits here and starts the next turn. send() resolves with the turnEnd of the turn that
  * took the message, null for a message taken back, and never rejects.
  *
@@ -796,7 +798,7 @@ function createConversation(opts) {
       const from = opts.windowFrom(ev.contextWindow);
       if (from) ev = { ...ev, contextWindowFrom: from };
     }
-    if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; Promise.resolve().then(() => emitQueue()); }
+    if (ev.type === 'turnStart' && queuePaused) { queuePaused = false; if (opts.pausedQueues) opts.pausedQueues.drop(id); Promise.resolve().then(() => emitQueue()); }
     if (ev.type === 'turnEnd') {
       ev = wordLimit(ev);
       turnFigures.keep(id, ev);
@@ -806,7 +808,7 @@ function createConversation(opts) {
       resumable = !!completed && completed.id === String(ev.turnId || '') && completed.resumable;
       completed = null;
       if (resumable && ev.error) ev = { ...ev, error: { ...ev.error, resumable: true } };
-      if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; Promise.resolve().then(() => emitQueue()); }
+      if (ev.reason === 'aborted' && (listed.length || mine.size)) { queuePaused = true; if (opts.pausedQueues) opts.pausedQueues.add(id); Promise.resolve().then(() => emitQueue()); }
       turnId = '';
       turnStatus = 'idle';
       /* A sub-agent's request is of the sub-agent's own thread and turn, which go on: it waits on, as on Codex's page,
@@ -1446,11 +1448,31 @@ function createConversation(opts) {
     return true;
   }
 
+  /* As the conversation is opened again: where Codex still lists messages in its queue and no turn runs, the queue was
+     cut with its turn, by the user's stop or by a window reload that stopped the app-server, after either of which Codex
+     leaves it waiting. One the user stopped (opts.pausedQueues) is shown paused, as it was left; any other is started, as
+     Codex's own page sends its queued follow-ups after a reload. Nothing is started where nothing is known of the stops
+     (no engine folder). Once. */
+  let queueRestarted = false;
+  async function restartQueue() {
+    if (queueRestarted || disposed || !codexQueue || !opts.pausedQueues || !opts.pausedQueues.known) return;
+    queueRestarted = true;
+    if (!listed.length) { opts.pausedQueues.drop(id); return; }
+    if (turnId || starting) return;
+    if (opts.pausedQueues.has(id)) {
+      if (!queuePaused) { queuePaused = true; emitQueue(); }
+      return;
+    }
+    log(`codex conversation ${id}: starting the ${listed.length} message(s) its queue held as it opened again`);
+    await resumeQueue();
+  }
+
   /* Empties Codex's queue, each message's send() resolving with null: Promise of how many were taken out. */
   async function clearQueue() {
     let n = 0;
     for (const q of listed.slice()) if (await unqueue(q.id)) n++;
     queuePaused = false;
+    if (opts.pausedQueues) opts.pausedQueues.drop(id);
     emitQueue();
     return n;
   }
@@ -2441,7 +2463,7 @@ function createConversation(opts) {
       if (opts.existing && !historyRead) {
         historyRead = true;
         Promise.resolve().then(checkBackground).catch(() => {});
-        Promise.resolve().then(refreshQueue).catch(() => {});
+        Promise.resolve().then(refreshQueue).then(restartQueue).catch((e) => log(`codex queue of ${id} as it opened again: ${e.message}`));
       }
       if (replay) return replay.slice();
       if (!persisted) return [];

@@ -47,6 +47,7 @@ const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
+const { createPausedQueues } = require('./paused-queues');
 const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
@@ -369,6 +370,8 @@ function createEngine(ctx = {}) {
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: dataDir, log });
+  /* The conversations whose queue the user's stop left waiting, which opening one again keeps paused (paused-queues.js). */
+  const pausedQueues = createPausedQueues({ dir: dataDir, log });
   /* The models each channel's Codex lists (modelList), by channel name, { list, at }: channels can run Codexes with
      models of their own (another account, provider or profile). `serverChannel` is the channel of each app-server. */
   const modelsBy = new Map();
@@ -870,6 +873,7 @@ function createEngine(ctx = {}) {
       windowSent: windowSentOf(extra.config),
       keepMode,
       keptMode: readMode,
+      pausedQueues,
       memories: extra.memories || null,
       keepMemories,
       forkMade: () => madeForks.has(String(thread.id)),
