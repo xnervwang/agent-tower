@@ -9535,32 +9535,6 @@ body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user:not(.supervisor
   border-radius: 6px;
   cursor: pointer;
 }
-/* A web search's pages in its row's body (chat.js paintHits): a link and its site a line each. */
-.tool-hits {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 0;
-}
-.tool-hits[hidden] {
-  display: none;
-}
-.tool-hit {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-}
-.tool-hit .hit-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tool-hit .hit-host {
-  flex: none;
-  color: var(--muted);
-  font-size: var(--small);
-}
 /* Open artifact ↗ at the end of an Artifact call's row, a link in the row's small type. */
 .tool-head .tool-artifact {
   flex: none;
@@ -9657,16 +9631,26 @@ body #log > #status {
   min-height: 24px;
   margin: 4px 0 0;
 }
-/* Under a reply the line stands 4px higher and gives back 4px under it, so that it takes 16px of the log's height, the
-   room the reply keeps under it once the turn ends (data-log-end): as the line goes at the turn's end, the turn's rows
-   stay where they were, as the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place, and its
-   words stay clear of the bar's fading strip. On a Codex page it gives back 4px under it, so that it takes the room of
-   the turn's figures that come in its place (.figures-row). The line saying a retry or a compaction keeps its room. */
+/* Under a reply the line's words stand 10px higher against the rows over it, in each of its looks. As a plain line it
+   is a row 20px high, 4px into the room over it, and so takes 16px of the log's height, the room the reply keeps under
+   it once the turn ends (data-log-end): as the line goes at the turn's end, the turn's rows stay where they were, as
+   the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place. With a retry's note under it, it
+   stands 6px into that room; while it compacts, 1px under the reply (claude-log-gaps.css puts it 11px under any other
+   row): a note or a compaction coming and going moves the line's words and the rows over it together. The line ends
+   where the log's rows end, its words over the bar's fading strip. On a Codex page it is a row 20px high, the room of
+   the turn's figures that come in its place (.figures-row). */
 body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
-  margin: -4px 0 -4px;
+  min-height: 20px;
+  margin-top: -4px;
+}
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting]) {
+  margin-top: -6px;
+}
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-compacting] {
+  margin-top: 1px;
 }
 body[data-agent="Codex"] #log > #status {
-  margin-bottom: -4px;
+  min-height: 20px;
 }
 /* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
    Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey

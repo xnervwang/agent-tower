@@ -4,29 +4,19 @@
 
 'use strict';
 /*
- * Two more of Claude Code's panel: a WebSearch call's row named "Web search" with its pages listed, and the Status
- * dialog with no second MCP section where the program's own status has one.
+ * Two more of Claude Code's panel: a WebSearch call's row named "Web search" (its pages: claude-web-search.test.js),
+ * and the Status dialog with no second MCP section where the program's own status has one.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const P = require('../../media/chat.js');
 const X = require('../../media/claude-extras.js');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 
-test("a web search's pages come from its Links line", () => {
-  const result = 'Web search results for query: "vscode walkthrough"\n\nLinks: [{"title":"Walkthroughs","url":"https://code.visualstudio.com/api/ux-guidelines/walkthroughs"},{"title":"","url":"https://www.example.com/a"},{"title":"bad","url":"ftp://x"}]\n\nSummary text.';
-  assert.deepEqual(P.searchHits(result), [
-    { title: 'Walkthroughs', url: 'https://code.visualstudio.com/api/ux-guidelines/walkthroughs', host: 'code.visualstudio.com' },
-    { title: '', url: 'https://www.example.com/a', host: 'example.com' },
-  ]);
-  assert.deepEqual(P.searchHits('no links here'), []);
-  assert.deepEqual(P.searchHits('Links: [not json'), []);
-  assert.equal(P.HITS_SHOWN, 4);
+test("a web search's row is named Web search", () => {
   assert.match(PAGE, /if \(item\.name === 'WebSearch'\) return \{ name: 'Web search', summary: String\(item\.summary \|\| ''\) \};/);
-  assert.match(PAGE, /if \(item\.name === 'WebSearch' && AGENT === 'Claude Code'\) paintHits\(entry, item\);/);
 });
 
 test("the Status dialog adds the MCP servers only where the program's status has none", () => {

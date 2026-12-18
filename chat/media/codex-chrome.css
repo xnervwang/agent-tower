@@ -1784,17 +1784,12 @@ body[data-agent="Codex"] #rail {
 /* Over an open request, as the rail beside Codex's page stays over its message box with the approval in the box's
    place: the rail's top as chat.css #rail places it, and no lower than ends 4px over the topmost open request
    (--rail-ask-top, rail-over.js). Without one the last term is the log's part of the page's foot, which the other
-   terms keep it over already. */
+   terms keep it over already. Where it has no room there the rail is hidden, as on every agent's page
+   (claude-row-look.css #rail.rail-by), and the request keeps its width. */
 body[data-agent="Codex"] #rail {
   top: max(calc(var(--rail-h) / 2 + 4px), min(calc((100% - var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)))) / 2),
     calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2),
     calc(var(--rail-ask-top, 100%) - 4px - var(--rail-h) / 2)));
-}
-/* With no room for the rail over it, an open request in the log ends at the log's column, as your messages and the
-   replies do, clear of the rail beside it. */
-body[data-agent="Codex"] #log > .permission.rail-by:not(.settled),
-body[data-agent="Codex"] #log > .question.rail-by:not(.settled) {
-  --ask-w: min(var(--dock), 100%);
 }
 /* A question of Codex's own waiting right above the message box (chat.js ccAskCard, dockAsk) is exactly as wide as
    the box, as Codex's question in its box's place is: the width above reaches into the log's right padding, which the
@@ -1813,14 +1808,6 @@ body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
   border: none;
   background: none;
   color: var(--at-ink-strong, var(--vscode-foreground));
-}
-/* With no room for the rail over the bottom bar while a request waits in the message box's place (rail-over.js), the
-   bar, which stands over the rail, leaves the rail's column as an open request in the log does: what it holds ends at
-   the log's column and its ground stops there, so the rail's buttons are whole beside the request and the request's
-   beside the rail. */
-body[data-agent="Codex"] #bottom.rail-by {
-  padding-right: max(var(--page-side), calc(var(--cx-rail-room) + var(--sb, 0px)));
-  background-size: calc(100% - var(--cx-rail-room) - var(--sb, 0px)) 100%;
 }
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);

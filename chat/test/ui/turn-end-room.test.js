@@ -7,8 +7,11 @@
  * The working line's room at the log's end against the room the log keeps there once the turn is over
  * (media/chat.css): as the line goes at the turn's end with the log scrolled to its end, the log's height stays the
  * same, so that the turn's rows stay where they were, as the Claude Code panel puts its row of Copy and Bookmark in its
- * spinner row's place. On a Claude Code or OpenCode page the line under a reply takes the 16px the reply keeps under
- * it at rest (data-log-end); on a Codex page the line takes the room of the turn's figures that come in its place.
+ * spinner row's place. On a Claude Code or OpenCode page the plain line under a reply takes the 16px the reply keeps
+ * under it at rest (data-log-end), and its other looks (a retry's note under it, compacting) keep their words where the
+ * plain line has them against the rows over it, 10px higher than under any other row, so that a note or a compaction
+ * coming and going moves the line's words and those rows together. The line ends where the log's rows end, never
+ * reaching into the bar under them. On a Codex page the line takes the room of the turn's figures that come in its place.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,62 +20,103 @@ const path = require('path');
 const css = require('./css-rules');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
-const CHAT = css.rulesOf(fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8'));
-const ROOM = css.rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-reply-room.css'), 'utf8'));
+const sheet = (f) => css.rulesOf(fs.readFileSync(path.join(MEDIA, f), 'utf8'));
+const CHAT = sheet('chat.css');
+const ROOM = sheet('claude-reply-room.css');
+const GAPS = sheet('claude-log-gaps.css');
+const NOTE = sheet('retry-note.css');
+const HINT = sheet('claude-stop-hint.css');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
 const NOT_CODEX = 'body:not([data-agent="Codex"])';
 const LINE = 'body #log > #status';
-const UNDER_REPLY = `${NOT_CODEX} #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting])`;
+const UNDER = `${NOT_CODEX} #log > .msg.reply:not(.remark) + #status`;
+const PLAIN = `${UNDER}:not([data-retry-note]):not([data-compacting])`;
+const RETRY = `${UNDER}[data-retry-note]:not([data-compacting])`;
+const COMPACT = `${UNDER}[data-compacting]`;
 const CODEX_LINE = 'body[data-agent="Codex"] #log > #status';
+const px = (v) => parseFloat(v);
 
 /* A margin shorthand's four sides in pixels, [top, right, bottom, left]. */
 function sides(v) {
   const p = String(v).split(/\s+/).map((x) => parseFloat(x));
   return [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]];
 }
+/* The line as `extra` (a rule's declarations) sets it over chat.css's own: its top margin, its least height and its
+   bottom margin, in pixels. */
+function lineWith(extra) {
+  const base = css.of(CHAT, LINE);
+  const [top, , bottom] = sides(base.margin);
+  return { top: 'margin-top' in extra ? px(extra['margin-top']) : top, height: px(extra['min-height'] || base['min-height']),
+    bottom: 'margin-bottom' in extra ? px(extra['margin-bottom']) : bottom };
+}
 
 test('the working line is a row 24px high, 4px under the row before it', () => {
   assert.deepEqual(css.of(CHAT, LINE), { 'min-height': '24px', margin: '4px 0 0' });
 });
 
-test("under a reply the line takes the 16px the reply keeps under it once the turn is over, so the turn's rows stay put as it goes", () => {
-  const under = css.of(CHAT, UNDER_REPLY);
-  assert.deepEqual(under, { margin: '-4px 0 -4px' });
-  assert.ok(css.compare(css.specificity(UNDER_REPLY), css.specificity(LINE)) > 0, "over the line's own room");
-  const [top, , bottom] = sides(under.margin);
-  const running = top + parseFloat(css.of(CHAT, LINE)['min-height']) + bottom;
-  const rest = parseFloat(css.of(CHAT, `${NOT_CODEX} #log > [data-log-end]:not(#status)`)['margin-bottom']);
-  assert.equal(running, 16);
-  assert.equal(running, rest, "the line's room while the turn runs is the reply's end room at rest");
+test("under a reply the plain line takes the 16px the reply keeps under it once the turn is over, so the turn's rows stay put as it goes", () => {
+  assert.deepEqual(css.of(CHAT, PLAIN), { 'min-height': '20px', 'margin-top': '-4px' });
+  assert.ok(css.compare(css.specificity(PLAIN), css.specificity(LINE)) > 0, "over the line's own room");
+  const l = lineWith(css.of(CHAT, PLAIN));
+  const rest = px(css.of(CHAT, `${NOT_CODEX} #log > [data-log-end]:not(#status)`)['margin-bottom']);
+  assert.equal(l.top + l.height + l.bottom, 16);
+  assert.equal(l.top + l.height + l.bottom, rest, "the line's room while the turn runs is the reply's end room at rest");
   /* While the turn runs, the reply ends with the row Copy and Bookmark keep (claude-reply-room.css), with nothing
      under it, the same as at rest. */
   const reply = 'body:not([data-agent="Codex"]) .msg.reply.tl:is([data-acts-room], .last-reply)';
   assert.equal(css.of(ROOM, reply)['padding-bottom'], '0');
   assert.equal(css.of(ROOM, reply)['--acts-below'], '0px');
   assert.equal(css.of(ROOM, `${reply} > .meta`).margin, 'var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px))');
-  /* The line's box goes 4px into the bar's fading strip; its words, a 13px line in the middle of its 24px, end over it. */
-  assert.ok(-bottom <= (24 - 13 * 1.2) / 2, 'the words clear of the strip');
+  /* A row 20px high holds the line's words, a line of the log's 1.5 at the chat's 13px, and the Esc to stop hint. */
+  assert.equal(css.of(CHAT, '#log')['line-height'], '1.5');
+  assert.ok(13 * 1.5 <= l.height);
+  assert.equal(css.of(HINT, 'body[data-agent="Claude Code"] #status.working .stop-hint').height, 'calc(var(--vscode-chat-font-size, 13px) * 1.5)');
   /* A reply marked as the log's end at rest, a remark excepted, and the rows marked again as the line shows or hides. */
   assert.ok(PAGE.includes("const rests = !!c && ((c.contains('msg') && c.contains('reply') && !c.contains('remark'))"));
   assert.ok(PAGE.includes('if (was !== statusEl.hidden && !resetting) markLines();'));
 });
 
-test("the line that says a retry or a compaction keeps its own room", () => {
-  for (const sel of [`${NOT_CODEX} #log > .msg.user + #status[data-retry-note]`, `${NOT_CODEX} #log > #status[data-compacting]`]) {
-    const rules = css.rulesOf(fs.readFileSync(path.join(MEDIA, 'claude-log-gaps.css'), 'utf8'));
-    assert.ok(Object.keys(css.of(rules, sel)).length, sel);
+test("under a reply each of the line's looks has its words 10px higher against the rows over it, and the line ends where the log's rows end", () => {
+  /* The middle of the line's first line from the reply's end: a plain row's middle, or, with a retry's note under it,
+     the note's padding over the words' line and half of it (retry-note.css: the row keeps 0.175 of the chat's size
+     over its words, on lines 1.5 of it), the same 12px into the row as a plain 24px row's. */
+  const NOTE_LINE = 'body:not([data-agent="Codex"]) #log > #status[data-retry-note]';
+  assert.equal(css.of(NOTE, NOTE_LINE)['padding-block'], '0.175em');
+  const noteMiddle = 0.175 * 13 + (13 * 1.5) / 2;
+  assert.ok(Math.abs(noteMiddle - 12) < 0.1);
+  const plainBase = lineWith({}), plain = lineWith(css.of(CHAT, PLAIN));
+  const middle = (l) => l.top + l.height / 2;
+  assert.equal(middle(plainBase) - middle(plain), 10, 'the plain line');
+  const retryBase = lineWith({}), retry = lineWith(css.of(CHAT, RETRY));
+  assert.equal(retryBase.top - retry.top, 10, 'with a retry\'s note under it');
+  assert.ok(Math.abs((retry.top + noteMiddle) - middle(plain)) < 0.1, "the words where the plain line has them, as the note comes and goes");
+  const compactBase = px(css.of(GAPS, `${NOT_CODEX} #log > #status[data-compacting]`)['margin-top']);
+  assert.equal(compactBase, 11, 'claude-log-gaps.css puts a compacting line 11px under any other row');
+  assert.equal(compactBase - px(css.of(CHAT, COMPACT)['margin-top']), 10, 'while it compacts');
+  for (const sel of [RETRY, COMPACT]) {
+    assert.ok(css.compare(css.specificity(sel), css.specificity(`${NOT_CODEX} #log > #status[data-compacting]`)) > 0, `${sel} over claude-log-gaps.css`);
+    assert.ok(css.compare(css.specificity(sel), css.specificity(NOTE_LINE)) > 0, `${sel} over retry-note.css`);
   }
-  assert.match(UNDER_REPLY, /:not\(\[data-retry-note\]\):not\(\[data-compacting\]\)$/);
+  /* None of them reaches into the bar under the log: no rule gives the line a bottom margin below 0. */
+  for (const r of [...CHAT, ...GAPS, ...NOTE]) {
+    if (!/#status(?![\w-])[^ >+~]*$/.test(r.selector)) continue;
+    const b = 'margin-bottom' in r.decl ? px(r.decl['margin-bottom']) : 'margin' in r.decl ? sides(r.decl.margin)[2] : 0;
+    assert.ok(b >= 0, `${r.selector} reaches ${b}px into the bar`);
+  }
+});
+
+test("the line that says a retry or a compaction under your message keeps its own room", () => {
+  assert.equal(css.of(GAPS, `${NOT_CODEX} #log > .msg.user + #status[data-retry-note]`)['margin-top'], '12.75px');
+  assert.ok(![PLAIN, RETRY, COMPACT].some((s) => s.includes('.msg.user')));
 });
 
 test("on a Codex page the line takes the room of the turn's figures that come in its place", () => {
-  assert.deepEqual(css.of(CHAT, CODEX_LINE), { 'margin-bottom': '-4px' });
+  assert.deepEqual(css.of(CHAT, CODEX_LINE), { 'min-height': '20px' });
   assert.ok(css.compare(css.specificity(CODEX_LINE), css.specificity(LINE)) > 0);
-  const [top] = sides(css.of(CHAT, LINE).margin);
-  const line = top + 24 - 4;
+  const l = lineWith(css.of(CHAT, CODEX_LINE));
   /* The figures' row: 4px up into the row before it, 8px under it, and its line 20px high at the chat's 13px. */
   const [ft, , fb] = sides(css.of(CHAT, '.figures-row').margin);
   assert.deepEqual([ft, fb], [-4, 8]);
-  assert.equal(line, ft + 20 + fb);
+  assert.equal(l.top + l.height + l.bottom, ft + 20 + fb);
   assert.ok(PAGE.includes("entry.row = el('div', 'figures-row');"));
 });

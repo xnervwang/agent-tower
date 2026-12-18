@@ -80,6 +80,8 @@
  * folded row says Thinking…, Started a command and why Run in background did not move a call (lib/t7-bg-focus.js).
  * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
+ * Focus view on a Claude Code page keeps the calls the model wrote in one record with its words, cards and all, and
+ * folds those of records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
  * A new conversation's page keeps what it kept for it across the first reload, its tab opened again under its title (lib/views-first-reload.js).
@@ -601,18 +603,9 @@ async function main() {
     await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
     agentHostCleared++;
   };
-  /* A first install asks for a token mode a few seconds after the start (src/token-choice.js in Agent Tower), since the
-     chat pages put the work plan plugin in their agents. No step answers it, and it would sit over the chat pages in the
-     pictures, so it is closed with its own button, which leaves the mode at its default. */
-  const ASK_TOKEN = 'Some features add text to the agent\'s context and use tokens.';
-  const clearTokenAsk = async () => {
-    const item = page.locator('.notification-list-item').filter({ hasText: ASK_TOKEN }).first();
-    if (!await item.isVisible().catch(() => false)) return;
-    await item.locator('.codicon-notifications-clear').first().dispatchEvent('click').catch(() => {});
-  };
   const agentHostWatch = (async () => {
     while (agentHostWatching) {
-      try { await clearAgentHostNotice(); await clearTokenAsk(); } catch (_) { /* the window is reloading */ }
+      try { await clearAgentHostNotice(); } catch (_) { /* the window is reloading */ }
       /* Unreferenced, so that a run that fails before closeWindow() stops this loop still exits. */
       await new Promise((resolve) => setTimeout(resolve, 500).unref());
     }
@@ -4048,6 +4041,7 @@ async function main() {
     if (!real && step('claude-old-bg-open')) await require('./lib/claude-old-bg-open').run({ page, call, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, home: p.home, out: OUT, corpus });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('claude-focus-kept')) await require('./lib/claude-focus-kept').run({ page, call, check, shot, until, sleep, folder: p.folder, home: p.home });
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('page-memory-scope')) await require('./lib/page-memory-scope').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('views-first-reload')) await require('./lib/views-first-reload').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
@@ -4218,6 +4212,9 @@ async function main() {
        message the window sends has the page ask over its message box and goes unanswered, and Trust them there trusts
        them, on the stand-in app-server (lib/cx-trustask.js). */
     if (!real && step('cx-trustask')) await require('./lib/cx-trustask').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
+    /* The ask for a token mode: nothing asks as the chat pages of each agent open; the first message of one has every page
+       ask over its message box and goes on, and Choose a Mode... or Not now there answers it for good (lib/token-ask.js). */
+    if (!real && step('token-ask')) await require('./lib/token-ask').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
     if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('host-autostop-reload')) {
@@ -5337,6 +5334,9 @@ async function main() {
     /* An open command request on a Codex page 262 and 400 pixels wide, its fold button on the title's first line
        (lib/cx-cardfold.js). */
     if (!real && step('cx-cardfold')) await require('./lib/cx-cardfold').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A command's long output folded back by Show less once shown, on a Claude Code, an OpenCode and a Codex page, and
+       Copy output clear of the Codex box's scroll bar (lib/out-fold-back.js). */
+    if (!real && step('out-fold-back')) await require('./lib/out-fold-back').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A code review on a Codex page, in a tab and in the side bar: its prompt drawn as a message of yours, and the review's
        work folded into Worked under it, on the stand-in app-server (lib/cx-cxreview.js). */
     if (!real && step('cx-cxreview')) await require('./lib/cx-cxreview').run({ page, call, ext, check, shot, until, sleep, frameWith });
@@ -5749,6 +5749,11 @@ async function main() {
        the Claude Code panel's new look draws it, in Dark 2026 and Light 2026, on the stand-in claude program
        (lib/claude-search-list.js). */
     if (!real && step('claude-search-list')) await require('./lib/claude-search-list').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A Claude Code WebSearch call's row as the Claude Code panel's new look draws it: the count of the pages it found
+       folding their list, the sites they are on and the site it kept off under the head, what a search that lists no
+       page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
+       stand-in claude program (lib/claude-web-search.js). */
+    if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
          Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in
@@ -5915,7 +5920,8 @@ async function main() {
     if (!real && step('claude-card-box-typing')) await require('./lib/claude-card-box-typing').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The rail of a Codex page beside an open request right above the message box: a command's approval, a change to a
        file's, an MCP server's form and Codex's suggestion of settings, in a tab and in the secondary side bar, no button
-       of the card under the rail (lib/cx-railcard.js). */
+       of the card under the rail, and in a window too short for it over the request the rail hidden, the card as wide as
+       the message box, until the window is tall again or the request is answered (lib/cx-railcard.js). */
     if (!real && step('cx-railcard')) await require('./lib/cx-railcard').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* The rail of a Claude Code and an OpenCode page beside the log's scrollbar and beside an open request right above
        the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
