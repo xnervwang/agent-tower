@@ -36,8 +36,8 @@
  * page's frames read once its frame was shown.
  */
 
-/* A move of less than this many pixels is not a move: the page is laid out in fractions of a pixel, and the log's
-   last row settles by a fraction of one as its words come in. */
+/* A move of this many pixels or less is not a move: the page is laid out in fractions of a pixel, the log's last row
+   settles by a fraction of one as its words come in, and a part rounds to the pixel above or below as its row grows. */
 const EPS = 1;
 /* A part that comes back to where it was within this many milliseconds jumped. */
 const BACK_MS = 800;
@@ -366,7 +366,7 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
     for (let i = 1; i < pts.length; i++) {
       const [f0, base] = pts[i - 1];
       const [f1, v1] = pts[i];
-      if (base === null || v1 === null || Math.abs(v1 - base) < eps || !inMarks(f1)) continue;
+      if (base === null || v1 === null || Math.abs(v1 - base) <= eps || !inMarks(f1)) continue;
       const t1 = msOf(got, f1);
       let far = v1, back = null;
       for (let j = i + 1; j < pts.length; j++) {
@@ -385,7 +385,7 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
     for (let i = 1; i + 1 < pts.length; i++) {
       const base = pts[i - 1][1];
       const [f1, v1] = pts[i];
-      if (base === null || v1 === null || Math.abs(v1 - base) < eps || !inMarks(f1)) continue;
+      if (base === null || v1 === null || Math.abs(v1 - base) <= eps || !inMarks(f1)) continue;
       const t1 = msOf(got, f1);
       const dir = Math.sign(v1 - base);
       for (let j = i + 1; j < pts.length; j++) {
@@ -393,7 +393,7 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
         const prev = pts[j - 1][1];
         if (vj === null || prev === null || msOf(got, fj) - t1 > backMs) break;
         if (Math.abs(vj - base) < eps) break;
-        if (Math.sign(vj - prev) === -dir && Math.abs(vj - prev) >= eps) {
+        if (Math.sign(vj - prev) === -dir && Math.abs(vj - prev) > eps) {
           out.push({ kind: 'flicker', key, from: base, to: v1, then: vj, frames: fj - f1, ms: msOf(got, fj) - t1, at: t1, mark: markOf(got, f1), heard: heardIn(got, f1 - CAUSE_FRAMES, fj) });
           break;
         }
@@ -403,7 +403,7 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
     for (let i = 1; i < pts.length; i++) {
       const [f1, v1] = pts[i];
       const base = pts[i - 1][1];
-      if (base === null || v1 === null || Math.abs(v1 - base) < eps || !inMarks(f1)) continue;
+      if (base === null || v1 === null || Math.abs(v1 - base) <= eps || !inMarks(f1)) continue;
       if (heardIn(got, f1 - CAUSE_FRAMES, f1).length) continue;
       out.push({ kind: 'unasked', key, from: base, to: v1, frames: 0, ms: 0, at: msOf(got, f1), mark: markOf(got, f1), heard: [] });
     }
@@ -441,7 +441,7 @@ function paths(got, names, { only = null, eps = EPS } = {}) {
     let turns = 0, dir = 0, ref = vals[0];
     for (const v of vals.slice(1)) {
       const d = v - ref;
-      if (Math.abs(d) < eps) continue;
+      if (Math.abs(d) <= eps) continue;
       const s = Math.sign(d);
       if (dir && s !== dir) turns++;
       dir = s;
