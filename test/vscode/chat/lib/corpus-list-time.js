@@ -14,7 +14,9 @@
  * Passes when, in every window:
  *   - no warning line says "<agent> did not list its conversations in time" at any of those reads; and
  *   - where the corpus's manifest gives `listed` for the window's folder, the list comes to that many rows of each
- *     agent before the wait ends (rows under Recently closed are not counted).
+ *     agent before the wait ends, or for Claude Code to as many as Agent Tower lists of one folder at most (LIST_MAX of
+ *     src/engines/claude/index.js, read from the window's Agent Tower) when the folder holds more; rows under Recently
+ *     closed are not counted.
  * The counts of every read are written to <out>/corpus-list-time.json, with the time each warning was first seen.
  *
  * A corpus smaller than the one that shows the warning passes the first part on code that has the problem too: the
@@ -54,7 +56,9 @@ async function run(t) {
   const t0 = Date.now();
   await Promise.all(wins.map(([, w]) => w.reload().catch(() => null)));
   const seen = Object.fromEntries(wins.map(([k]) => [k, { first: null, warnings: [], last: null, reads: [] }]));
-  const want = Object.fromEntries(wins.map(([k, w]) => [k, listedIn(corpus, w.folder || t.folder)]));
+  const cap = await side.a.call('const e = vscode.extensions.getExtension("xnervwang.agent-tower"); return require(require("path").join(e.extensionPath, "src", "engines", "claude", "index.js")).LIST_MAX;').catch(() => 0);
+  const capped = (v) => (v && cap > 0 && v.claude > cap ? { ...v, claude: cap } : v);
+  const want = Object.fromEntries(wins.map(([k, w]) => [k, capped(listedIn(corpus, w.folder || t.folder))]));
   while (Date.now() - t0 < LIST_WAIT_MS) {
     for (const [k, w] of wins) {
       const s = seen[k];
@@ -63,11 +67,10 @@ async function run(t) {
       s.reads.push({ at: Date.now() - t0, ...got });
       for (const x of got.warnings) if (IN_TIME.test(x) && !s.warnings.includes(x)) { s.warnings.push(x); if (s.first === null) s.first = Date.now() - t0; }
     }
-    const done = wins.every(([k]) => { const w = want[k], c = seen[k].last && seen[k].last.counts; return w && c && ['claude', 'codex', 'opencode'].every((a) => !w[a] || c[a] >= w[a]); });
-    if (done && Date.now() - t0 > 30000) break;
+    /* The whole wait is watched: the warning comes back each time a list is read again late, not only at the first. */
     await sleep(2000);
   }
-  fs.writeFileSync(path.join(t.out, 'corpus-list-time.json'), JSON.stringify({ waitMs: LIST_WAIT_MS, want, seen }, null, 2));
+  fs.writeFileSync(path.join(t.out, 'corpus-list-time.json'), JSON.stringify({ waitMs: LIST_WAIT_MS, cap, want, seen }, null, 2));
   for (const [k] of wins) {
     const s = seen[k];
     check(!s.warnings.length, `corpus-list-time: window ${k}'s session list says no agent "did not list its conversations in time" within ${Math.round(LIST_WAIT_MS / 1000)} s of a reload of all three windows`,

@@ -14,7 +14,8 @@
  *
  * In B a Claude Code conversation on the stand-in claude program (lib/t7-bg-kit.js) gets a message and stays open there.
  * In A another one gets a message whose turn goes on (helper/stand-in-turns/corpus-wait.js) and its tab is closed, so
- * it works in the conversation host with no tab anywhere. Each window has its own handles: { page, call, ext }.
+ * it works in the conversation host with no tab anywhere. The stand-in writes their transcripts where Claude Code does
+ * (STAND_IN), as the program does from the first message. Each window has its own handles: { page, call, ext }.
  *
  * Checks: each window is up with Agent Tower's test handle, on the folder asked for; A's session list lists the
  * conversation open in B as open in another window, and the one with no tab as working.
@@ -31,6 +32,8 @@ const kit = require('./t7-bg-kit');
 const sessionList = require('./session-list');
 const { CHAT } = require('./window');
 const { WAIT } = require('../helper/stand-in-turns/corpus-wait');
+
+const STAND_IN = { CLAUDE_STAND_IN_TRANSCRIPT: '1' };
 
 /* The rows of window `page`'s session list, read as lib/session-list.js reads them. */
 async function listRows(t, page, call) {
@@ -72,7 +75,7 @@ async function run(t) {
       `corpus-windows: window ${k.toUpperCase()} is up with Agent Tower's test handle, on ${k === 'c' ? 'another folder' : 'the corpus folder'}${k === 'b' ? ' through a workspace file of its own' : ''}`, { up, at, want });
   }
   /* A conversation open in window B. */
-  const inB = await kit.conversation({ page: side.b.page, call: side.b.call, check, until, sleep, folder: folderA, root }, 'corpus-open-b');
+  const inB = await kit.conversation({ page: side.b.page, call: side.b.call, check, until, sleep, folder: folderA, root }, 'corpus-open-b', STAND_IN);
   if (inB) {
     side.convs.push(inB);
     side.open = inB.id;
@@ -80,7 +83,7 @@ async function run(t) {
     await until(() => inB.f.evaluate(() => /READY/.test(document.getElementById('log').textContent)).catch(() => false), 30000);
   }
   /* A conversation working in the conversation host with no tab: its turn waits at the gate, and its tab in A closes. */
-  const bg = await kit.conversation({ page: a.page, call: a.call, check, until, sleep, folder: folderA, root }, 'corpus-background');
+  const bg = await kit.conversation({ page: a.page, call: a.call, check, until, sleep, folder: folderA, root }, 'corpus-background', STAND_IN);
   if (bg) {
     side.convs.push(bg);
     side.background = bg.id;
@@ -88,14 +91,20 @@ async function run(t) {
     await until(() => bg.f.evaluate((w) => document.getElementById('log').textContent.includes(w), WAIT.opening).catch(() => false), 30000);
     await a.call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', bg.id).catch(() => false);
   }
-  const rows = await until(async () => {
-    const r = await listRows(t, a.page, a.call);
-    return r && (!side.open || r.some((x) => x.id === side.open)) && (!side.background || r.some((x) => x.id === side.background)) ? r : null;
-  }, 45000);
-  const openRow = (rows || []).find((x) => x.id === side.open && x.section !== 'closed');
-  const bgRow = (rows || []).find((x) => x.id === side.background && x.section !== 'closed');
-  check(!!openRow && openRow.dim, 'corpus-windows: window A\'s session list has the conversation open in window B, dimmed as open in another window', openRow || { rows: (rows || []).length });
-  check(!!bgRow && /green|working|run/.test(String(bgRow.dot)), 'corpus-windows: and the one working in the conversation host with no tab, with the working dot', bgRow || { rows: (rows || []).length });
+  /* Each looked for on its own, for as long as a list takes to catch up: a list reads its sources again at least every
+     RELIST_MS (60 s, src/session-list.js), and the stand-in writes no process record of its own, whose change would have
+     it read them at once as Claude Code's does. */
+  let rows = [];
+  const rowOf = (id, test) => until(async () => {
+    rows = (await listRows(t, a.page, a.call)) || rows;
+    const r = rows.find((x) => x.id === id && x.section !== 'closed');
+    return r && test(r) ? r : null;
+  }, 90000, 1000);
+  const openRow = side.open ? await rowOf(side.open, (r) => r.dim) : null;
+  const bgRow = side.background ? await rowOf(side.background, (r) => /^green/.test(String(r.dot))) : null;
+  const seen = (id) => rows.find((x) => x.id === id) || { rows: rows.length, id };
+  check(!!openRow, 'corpus-windows: window A\'s session list has the conversation open in window B, dimmed as open in another window', openRow || seen(side.open));
+  check(!!bgRow, 'corpus-windows: and the one working in the conversation host with no tab, with the working dot', bgRow || seen(side.background));
   await t.shot('corpus-windows-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-windows'],
     expect: 'Window A of a user\'s VS Code on the corpus home, its Agent Tower conversation list in the side bar: many conversations, one dimmed as open in another window, one with a working dot. Not: an empty list, an error.' });
   return side;

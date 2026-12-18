@@ -22,7 +22,8 @@
  *                first start gathers the old extensions' data (~/.agent-tower/switchover.json).
  *   5  remove    the old extensions are uninstalled with the button of Agent Tower's notice, or, when that does not
  *                come, with workbench.extensions.uninstallExtension in old-extensions.js's order. A dialog over the
- *                window (one the official panels open) is closed first, and what it said is kept.
+ *                window is answered first and what it said is kept: Agent Tower's question about the conversations
+ *                open in the official panels with Move to Agent Tower, any other one with Escape.
  *   6  reload    both windows are reloaded.
  *
  * After each part the state is read and written to <out>/corpus-switch.json under that part's name: the extensions
@@ -71,14 +72,19 @@ const tabsOf = (call) => call(`return vscode.window.tabGroups.all.flatMap((g) =>
     return { label: t.label, kind, view: i.viewType || '', uri: i.uri ? i.uri.toString() : '' };
   });`).catch((e) => [{ error: String(e.message) }]);
 
-/* What a dialog over window \`page\` says, closed with Escape: null when there is none. */
-async function dialogAway(page) {
+/* What a dialog over window \`page\` says, null when there is none. It is answered with its button `pick` matches when it
+   has one, else closed with Escape. */
+async function dialogAway(page, pick = null) {
   const box = page.locator('.monaco-dialog-box').first();
   if (!await box.isVisible().catch(() => false)) return null;
   const text = (await box.innerText().catch(() => '')).replace(/\s+/g, ' ').trim();
+  const button = pick ? box.locator('.monaco-button', { hasText: pick }).first() : null;
+  if (button && await button.isVisible().catch(() => false)) { await button.click().catch(() => {}); return `${text} [answered: ${pick}]`; }
   await page.keyboard.press('Escape').catch(() => {});
-  return text;
+  return `${text} [closed]`;
 }
+/* Agent Tower's question, once it is installed, about the conversations open in the official panels. */
+const MOVE = /^Move to Agent Tower$/;
 
 /* What VS Code has of each extension of `ids` in window `call`: { id: { version, active } | null }. */
 const extsOf = (call, ids) => call(`const out = {};
@@ -218,8 +224,9 @@ async function run(t) {
   await t.shot('corpus-switch-02-tower', { on: a.page, features: ['corpus-switch'],
     expect: 'Window S-A just after Agent Tower was installed beside the old extensions: a notice that their data came over, with Uninstall Them and Keep Them for Now. Not: an error notice.' });
 
-  /* 5. The old extensions go: with the notice's button when it is there. */
-  const dialog = await dialogAway(a.page);
+  /* 5. The old extensions go: with the notice's button when it is there. Agent Tower's question about the conversations
+     open in the official panels is answered as it asks, Move to Agent Tower. */
+  const dialog = await until(() => dialogAway(a.page, MOVE), 10000, 1000);
   if (dialog) old.dialogs.push(dialog);
   const clicked = await (async () => {
     const item = a.page.locator('.notification-list-item').filter({ hasText: /Uninstall Them|Uninstall It/ }).first();
@@ -244,6 +251,11 @@ async function run(t) {
   const towerList = await until(() => listOf(a.page, TOWER), 60000);
   keep('after', { up, exts: await extsOf(a.call, [TOWER, ...ids]), tabs: await tabsOf(a.call), towerList, switchover: (() => { try { return JSON.parse(fs.readFileSync(recordFile, 'utf8')); } catch (_) { return null; } })() });
   check(!!up && !!towerList, 'corpus-switch: after the reload Agent Tower runs alone in S-A and its conversation list is drawn', { up, towerList: !!towerList });
+  if (towerList) {
+    const by = {};
+    for (const [k, list] of Object.entries(towerList.sections)) if (k !== 'closed') for (const [src] of list) by[src] = (by[src] || 0) + 1;
+    t.note(`corpus-switch: Agent Tower's list in S-A after the switch has ${JSON.stringify(by)} rows by source; the corpus has ${JSON.stringify(corpusHome.listedIn(c, folder))} in that folder`);
+  }
   await t.shot('corpus-switch-03-after', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-switch'],
     expect: 'Window S-A after the old extensions were uninstalled and the window reloaded: Agent Tower\'s conversation list in the side bar. Not: Agent Plus\'s list, an error.' });
 
