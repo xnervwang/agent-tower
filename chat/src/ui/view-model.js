@@ -172,6 +172,7 @@
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
+const claudeToolNames = require('../../media/claude-tool-names');
 
 const MAX_SHOWN = 20000;
 /* The first line of a running call's output once its start was cut (case 'toolOutput'), as Codex's page writes it. */
@@ -792,9 +793,12 @@ function oneLine(s, max = 200) {
 
 /* The words after a tool's name on its card: the command, path or pattern it was called with, or the questions of
    OpenCode's question tool. A shell command that says what it does (Claude Code's Bash, OpenCode's bash) is named by
-   that description, as the Claude Code panel names it; the command shows when the row opens. */
-function summarizeInput(name, input) {
+   that description, as the Claude Code panel names it; the command shows when the row opens. A file Claude Code sends
+   you (SendUserFile, `engine` 'claude') is named by the names of the files it sends, as the panel lists them after the
+   row's name. */
+function summarizeInput(name, input, engine) {
   if (!input || typeof input !== 'object') return '';
+  if (engine === 'claude' && name === 'SendUserFile') return oneLine(claudeToolNames.sentWords(input), 1000);
   const described = shellDescription(name, input);
   if (described) return oneLine(described);
   /* The Claude Code panel names a call that starts a subagent by its task's description, whatever the order of its
@@ -1540,7 +1544,7 @@ function subagentOf(ev) {
 /* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
    steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of one that
    came read back are not run on by words that come live. */
-function childStep(c, e, replayed = false) {
+function childStep(c, e, replayed = false, engine = '') {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
   const mark = replayed ? { replayed: true } : {};
@@ -1551,7 +1555,7 @@ function childStep(c, e, replayed = false) {
   } else if (e.type === 'toolCall') {
     /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
-    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
+    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input, engine), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
@@ -1638,7 +1642,7 @@ function onSubagent(s, ev, at) {
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine);
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
@@ -2687,7 +2691,7 @@ function reduce(s, ev, now) {
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
-        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
+        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input, s.engine), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
@@ -3497,6 +3501,7 @@ module.exports = {
   showsDuration,
   figureModel,
   summarizeInput,
+  HIDDEN_TOOLS,
   errorText,
   exitOf,
   formFields,
