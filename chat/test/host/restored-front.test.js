@@ -5,11 +5,11 @@
 'use strict';
 /*
  * src/host/restored-front.js: a chat tab VS Code restored as the window opened, which it asks this extension host to
- * resolve, is put under a resource that carries its conversation's title before its page is made: a tab of the same
+ * resolve, is reopened under a resource that has its conversation's title before its page is made: a tab of the same
  * conversation opens in the same group and place, pinned or a preview and sticky as it was, in front of its group, the
  * focus where it was, and the old one closes. Each tab is looked at the first time it is resolved; one whose resource
- * carries the title already, whose title is not known or that has no tab is left to get its page, and so is one the
- * new tab did not open for.
+ * carries the title already, whose title is not known or that has no tab is left to get its page, and so is one the new
+ * tab did not open for.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -102,7 +102,7 @@ test('a tab gets its page where it is when its resource already has the title, i
   assert.equal(w.calls.length, 0);
 });
 
-test('when no tab opens under its title, the restored one gets its page where it is', async () => {
+test('when no tab opens under its title, the restored tab gets its own page', async () => {
   const w = world({ open: false });
   let kept = 0;
   assert.equal(w.front.take(uriOf('a', 'New conversation'), () => { kept++; }), true);
@@ -127,7 +127,7 @@ test('when VS Code moves the focus to the group the new tab opens in, the focus 
   await settle();
   later.g1.isActive = false;
   later.g2.isActive = true;
-  assert.ok(await (async () => { for (let i = 0; i < 40 && !later.focused.length; i++) await new Promise((r) => setTimeout(r, 25)); return later.focused.length; })(), 'the focus going there later is put back too');
+  assert.ok(await (async () => { for (let i = 0; i < 40 && !later.focused.length; i++) await new Promise((r) => setTimeout(r, 25)); return later.focused.length; })(), 'when the focus moves there later, it is put back too');
   assert.deepEqual([later.focused, later.g1.isActive], [[1], true]);
   assert.match(later.said().pop(), /^the focus went to group 2 as the page of b was made there, and was put back in group 1$/);
 });

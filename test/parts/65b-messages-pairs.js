@@ -205,8 +205,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         + 'while Codex and OpenCode, whose two came later, wait on');
     const later = [await go(A, C, 100e3 + W), await go(C, B, 180e3 + W)];
     eq([later, pairs(), t.typed.length], [[['refused', 2, 120e3 + W], ['submitted', 1, null]], [1, 1, 1], 8],
-      'Claude Code and OpenCode wait for their first message to be ten minutes old; once the two of Codex and OpenCode are, those start again, '
-        + 'each pair now holding only its message of the last ten minutes, and only the messages counted were typed');
+      'Claude Code and OpenCode wait for their first message to be ten minutes old; once the two messages of Codex and OpenCode are ten minutes old, that pair can send again, '
+        + 'each pair now holds only its message from the last ten minutes, and only the counted messages were typed');
     b.close();
   }
 

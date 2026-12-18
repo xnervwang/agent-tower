@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The ℹ and ♪ buttons under the message box and the information box, on every page: the
- * buttons' words and a muted ♪'s look, the box 400 pixels wide and 6 pixels above ℹ, a line for each row, with Copy all
- * under them on an OpenCode page only, copying each row as a "<label>: <value>" line, and a value or Copy all that
- * shows Copied for a moment after a click copies it.
+ * The ℹ and ♪ buttons under the message box and the information box, on every page: the buttons' words and how a muted
+ * ♪ looks; the box, 400 pixels wide and 6 pixels above ℹ, with a line for each row and Copy all under them on an
+ * OpenCode page only, copying each row as a "<label>: <value>" line, and a value or Copy all that shows Copied for a
+ * moment after a click copies it.
  *
- * The page's code for the box (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
- * elements.
+ * The page's code for the box (media/chat.js, from "the info box" to the document's click handler) runs here on
+ * stand-in elements.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -163,7 +163,7 @@ test("the information box is 400px wide with 11px text, its labels are 72px wide
 
 test('on an OpenCode page Copy all under the rows copies each row as a "<label>: <value>" line, and shows Copied for 900 ms', () => {
   assert.equal(C.infoCopyAll([{ label: 'Session', value: 's-1' }, { label: 'Process', value: '812' }, { label: 'Token mode', value: '' }]),
-    'Session: s-1\nProcess: 812\nToken mode: ', 'as OpenCode Agent Plus copies them, an empty value left empty');
+    'Session: s-1\nProcess: 812\nToken mode: ', 'as OpenCode Agent Plus copies them, with an empty value left empty');
   assert.equal(C.infoCopyAll([]), '');
   const p = boxPart('OpenCode');
   p.showInfo({ type: 'info', rows: [{ label: 'Session', value: 's-1' }, { label: 'Process', value: '812' }] });

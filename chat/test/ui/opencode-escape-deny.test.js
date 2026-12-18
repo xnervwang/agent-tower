@@ -87,7 +87,7 @@ async function answerFromPage(t, version, script, fromPage) {
   const s = await oc.createSession('/work/project', version.major >= 2 ? { model: 'amazon-bedrock/us.xai.grok-4.7' } : {});
   const conv = withModelChoice(s, { needsChoice: false, choose: async () => null, tell: () => {} });
   const panel = createFakePanel();
-  /* index.js: a deny goes to the conversation with what the page gave with it. */
+  /* index.js: a deny goes to the conversation with whatever the page sent along with it. */
   const chat = new P.ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [],
     respond: (requestId, decision, opts) => (decision === 'deny' ? conv.respond(requestId, decision, opts) : conv.respond(requestId, decision)) });
   t.after(() => chat.dispose());

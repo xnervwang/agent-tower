@@ -103,7 +103,7 @@ test('another error is a row with a red dot, its time, the error and the ways on
   const fill = body('fillTurnError');
   assert.match(fill, /entry\.el\.classList\.add\('turn-error', 'tl', 'state-error'\);\n\s*stampIn\(entry\.fail\.time, item\);/, 'a red dot, the time and the delay');
   assert.match(fill, /const said = P\.errorHead\(item\.text\);\n\s*linksIn\(entry\.fail\.lead, said\.head\);\n\s*linksIn\(entry\.fail\.rest, said\.rest\);/,
-    'its words with each web address in them a link');
+    'its words, with each web address in them made a link');
   const links = body('linksIn');
   assert.match(links, /if \(node\.textContent === text\) return;/, 'set only when they differ');
   assert.match(links, /const a = el\('a', 'error-link', r\.text\);\n\s*a\.href = r\.href;/, 'a link the log opens as its other links (openLink)');

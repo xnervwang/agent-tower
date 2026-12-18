@@ -153,11 +153,11 @@ test('agentTower.chat.turnFigures hides the line over a reply on every page, Cod
   assert.ok(!CSS.includes('cx-own-dur'), 'no exception for a Codex turn');
   assert.ok(CSS.includes('body[data-off~="replyDuration"] .figures .dur,'), 'which replyDuration still hides');
   assert.match(PAGE, /entry\.el\.title = parts\.join\('\\n'\);/);
-  /* A reply's row of text has the words of its figures in its hover. */
+  /* A reply's text row shows its figures as words in its hover. */
   assert.match(PAGE, /const tip = item && item\.kind === 'text' \? \[\.\.\.entry\.callFigures\.children\]\.map\(\(c\) => c\.textContent\)\.join\(''\) : '';/);
 });
 
-test('in a narrow log the time line under a reply keeps its time, the duration and the context share, each whole, on every page: the cost and the model are left out with the "·" before each, and the figures of a reply\'s row with neither of those kept are left out', () => {
+test('on every page, in a narrow log, the time line under a reply keeps its time, duration and context share whole and leaves out the cost and the model with the "·" before each; a reply\'s row with neither the duration nor the context share leaves its figures out', () => {
   const at = CSS.indexOf('@container (max-width: 600px) {\n  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig.cost, .fig.modelName),');
   assert.ok(at > 0, 'a rule for a narrow log');
   const block = CSS.slice(at, CSS.indexOf('\n}\n', at));

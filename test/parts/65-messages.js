@@ -103,7 +103,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([back.counted, back.retryAt], [false, T + W], 'messages in both directions count toward the same pair');
     eq((await messages.countMessage(home, 'codex:a', 'codex:c', T + 60000)).counted, true, 'another pair is counted on its own');
     const later = await messages.countMessage(home, 'codex:a', 'claude-code:b', T + W);
-    eq([later.counted, later.n], [true, 30], 'once the first message is ten minutes old the next one goes, and the ten minutes hold thirty again');
+    eq([later.counted, later.n], [true, 30], 'once the first message is ten minutes old the next one is sent, and the last ten minutes again hold thirty');
     const again = await messages.countMessage(home, 'claude-code:b', 'codex:a', T + W + 500);
     eq([again.counted, again.retryAt], [false, T + 1000 + W], 'the one after it waits for the second message to be ten minutes old');
     eq(messages.limitNotices(home), [{ id: 'claude-code:b codex:a', a: 'codex:a', b: 'claude-code:b', at: T + 30000, n: 30, until: T + W, from: 'codex:a',
@@ -179,7 +179,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     canDeliver: (id) => id === 'ses_B1', deliverAnswer: async (id, text) => { typed.push([id, text]); return answer; } };
   const sourceOld = { protocol: 1, id: 'old', label: 'Old Plus', listConversations: async () => [conv('o1', 'Old one')],
     canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }) };
-  /* The clock the window counts the pairs' messages by. */
+  /* The clock the window uses to count the pairs' messages. */
   let clockAt = 1.9e12;
   const b = boot(root, tmp, { viewOptions: Object.assign({ messageNow: () => clockAt }, viewOptions), config: { 'agentTower.messages.maxPerTenMinutes': 2 } });
   b.api.registerSource(sourceA());
@@ -199,9 +199,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([r2 && r2.outcome, r3 && r3.outcome, r3 && r3.reason, r3 && [r3.count, r3.max, r3.retryAt], typed.length],
     ['submitted', 'refused', 'this conversation and "Receiver \'B\'" have sent each other 2 messages in the last 10 minutes, the most the '
       + 'agentTower.messages.maxPerTenMinutes setting allows (now 2). They can message each other again in about 10 minutes', [2, 2, clockAt + messages.WINDOW_MS], 2],
-    'with the setting at 2, the third message in ten minutes is refused with the count, the setting and when the two can message each other again, and not typed');
+    'with the setting at 2, the third message in ten minutes is refused, giving the count, the setting and when the two can message each other again, and is not typed');
   eq(messages.limitNotices(b.home).map((x) => [x.from, x.titles]), [['codex:ses-a', { 'codex:ses-a': 'Sender', 'opencode-plus:ses_B1': "Receiver 'B'" }]],
-    'the refusal leaves the record its supervisors are told from, with the titles the window has');
+    'the refusal leaves the record its supervisors are notified from, with the titles the window has');
   clockAt += messages.WINDOW_MS;
   const r4 = await send('ses-a', 'opencode-plus:ses_B1', 'Ten minutes later.');
   eq([r4 && r4.outcome, r4 && r4.count], ['submitted', 1], 'ten minutes later the two can message each other again, without the user writing in either');

@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The Supervisor panel (src/supervisors/view.js) with a conversation in front that has no title yet. The Claude Code
- * and OpenCode sources list it under their placeholder title. The panel's heading names it as a new
- * conversation, "Managed by this new conversation: 0"; on its row and in the Supervisor box it is "New conversation", as
- * the session list names it, never its bare id, and so is one that has had no message yet (the session table's
- * `empty`). A conversation with a title of its own keeps it.
+ * and OpenCode sources list it under their placeholder title. The panel's heading names it as a new conversation,
+ * "Managed by this new conversation: 0"; on its row and in the Supervisor box it is "New conversation", as in the
+ * session list, never its bare id; so is a conversation that has had no message yet (the session table's `empty`). A
+ * conversation with a title of its own keeps it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -38,7 +38,7 @@ module.exports = async ({ eq, root }) => {
   const h = view.body(m);
   eq(/Managed by <\/span><b><span class="t">this new conversation<\/span>/.test(h), true, 'its heading reads "Managed by this new conversation"');
   eq(/Managed by <\/span><b><span class="t">New conversation</.test(h), false, 'and not "Managed by New conversation"');
-  eq(m.groups.flatMap((g) => g.rows.map((r) => r.title)), ['Budget review', view.PLACEHOLDER], 'an untitled one\'s row is named New conversation, as the session list names it');
+  eq(m.groups.flatMap((g) => g.rows.map((r) => r.title)), ['Budget review', view.PLACEHOLDER], 'an untitled one\'s row is named New conversation, as in the session list');
   eq(m.choose.list.map((c) => [c.key, c.name]), [[cid(1), view.PLACEHOLDER], [cid(2), 'Budget review'], [oc.key, view.PLACEHOLDER]],
     'in the Supervisor box an untitled one is also New conversation, and a titled one shows its title');
   eq([h.includes(`>${cid(1)} (Claude Code)<`), h.includes(`>${oc.key} (OpenCode)<`), h.includes('>New conversation (Claude Code)<'), h.includes('>New conversation (OpenCode)<')],

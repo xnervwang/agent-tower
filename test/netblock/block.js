@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Keeps the tests on this machine from reaching the host names of test/netblock/hosts.txt, and takes that away again.
+ * Keeps the tests on this machine from reaching the host names in test/netblock/hosts.txt; --remove lifts the block.
  *
  *   node test/netblock/block.js [--remove] [--list <file>] [--hosts-file <file>] [--no-firewall] [--allow-bedrock]
  *
@@ -104,8 +104,8 @@ function parseArgs(argv) {
   return o;
 }
 
-/* Writes `file` whole: through a new file renamed over it where that works, else over it in place, as a container's
-   bind-mounted hosts file and Windows' need; a file another program holds open for a moment is tried again. */
+/* Writes `file` in one piece: to a new file renamed over it where that works, otherwise in place, which a container's
+   bind-mounted hosts file and Windows need; when another program holds the file open for a moment, it tries again. */
 function writeHosts(file, text) {
   if (process.platform !== 'win32') {
     const tmp = `${file}.netblock-${process.pid}`;
@@ -234,7 +234,7 @@ async function main(argv) {
     const may = cp.spawnSync('sudo', ['-n', 'true'], { encoding: 'utf8' });
     if (may.status !== 0) {
       const why = may.error ? may.error.message : String(may.stderr || '').trim().split('\n')[0] || `exit ${may.status}`;
-      return { code: 1, line: `netblock: ${file} is root's, and sudo -n cannot run this here (${why})`, o };
+      return { code: 1, line: `netblock: ${file} is owned by root, and sudo -n cannot run here (${why})`, o };
     }
     const r = cp.spawnSync('sudo', ['-n', process.execPath, ...args], { stdio: 'inherit' });
     return { code: r.status === null || r.error ? 1 : r.status, line: r.status === null || r.error ? `netblock: the block run through sudo did not finish (${r.error ? r.error.message : r.signal})` : '', o };

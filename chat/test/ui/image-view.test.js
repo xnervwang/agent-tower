@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Tests for the larger view of a reply's image. On a Codex page it also does what Codex's own page does, beyond what the
- * other pages do: any image opens, including one drawn at full size; Download image saves it where the user picks; - and +
- * step the zoom (media/chat.js zoomStep); its alt text shows under it; Previous and Next image (and the arrow keys) go
- * through the images of its reply. On a Claude Code or OpenCode page an image drawn smaller than it is opens in a box
- * on black, as the Claude Code panel's preview (image-view-box.test.js). Esc or a click outside closes it.
+ * Tests for the larger view of a reply's image. On a Codex page it also does what Codex's own page does, beyond what
+ * the other pages do: any image opens, including one drawn at full size; Download image saves it where the user
+ * picks; - and + step the zoom (media/chat.js zoomStep); its alt text shows under it; Previous and Next image (and the
+ * arrow keys) go through the images of its reply. On a Claude Code or OpenCode page an image drawn smaller than it is
+ * opens in a box on black, as the Claude Code panel's preview (image-view-box.test.js). Esc or a click outside
+ * closes it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

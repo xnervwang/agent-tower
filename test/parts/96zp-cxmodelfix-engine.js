@@ -21,11 +21,11 @@
  *                                    read only, and is kept back where the requirements leave Read only out
  *   a model picked                   saved in config.toml with its effort (in the profile config.toml selects), as
  *                                    Codex's composer saves it, so the next new conversation starts on it; on a new
- *                                    conversation's page an effort picked too, on an open conversation not
+ *                                    conversation's page the picked effort is saved too, on an open one it is not
  *   the metadata warning             Codex's warning that a model has no metadata in its catalog, a warning toast in
  *                                    Codex's words each time Codex sends it
  *   a sign-in                        wanted only on the openai provider with no account, as Codex answers
- *                                    account/read, so that a provider of its own gets the conversation's page in a tab
+ *                                    account/read, so that a custom provider gets the conversation's page in a tab
  */
 const fs = require('fs');
 const path = require('path');
@@ -83,8 +83,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     engines.push(engine);
     return { engine, sent: (m) => readJsonLines(log).filter((r) => r.method === m).map((r) => r.params || {}), release: () => fs.writeFileSync(holdFile, '') };
   };
-  /* The conversation started by a page's first message, as chat/index.js startFromStandby requests it: in its folder, with
-     its model, and the effort its options give (none for a model the list does not have). */
+  /* The conversation started by a page's first message, as chat/index.js startFromStandby requests it: in its folder,
+     with its model, and the effort its options give (none for a model the list does not have). */
   const startFrom = (e, page) => {
     const effort = ((page.options() || []).find((o) => o && o.id === 'effort') || {}).value;
     return e.createSession('/w', { model: page.getModel(), ...(effort ? { effort } : {}), replaces: page.id });
@@ -105,7 +105,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       page.dispose();
       const again = await h.engine.createSession('/w', { standby: true });
       await again.setOption('effort', 'high');
-      eq(await again.givenEffort(), 'high', 'an effort picked on the page is the one it names');
+      eq(await again.givenEffort(), 'high', 'the page reports the effort picked on it');
       const next = await startFrom(h.engine, again);
       eq((await turnOf(h, next, 'again')).effort, 'high', 'and the one the first turn carries');
       next.dispose();
@@ -141,7 +141,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq([page.getModel(), ((page.options() || []).find((o) => o.id === 'effort') || {}).value], ['codex/gpt-astra', 'low'],
         'with a ChatGPT sign-in on the openai provider, the page names the list\'s default at its default effort in place of config.toml\'s model');
       const conv = await h.engine.createSession('/w', {});
-      eq((h.sent('thread/start').pop() || {}).model, 'gpt-astra', 'and a conversation started with no model asked for starts on the default');
+      eq((h.sent('thread/start').pop() || {}).model, 'gpt-astra', 'and a conversation started without asking for a model uses the default');
       conv.dispose();
       page.dispose();
       const other = make('chatgpt-local', { config: { model: 'gpt-test', model_provider: 'local' }, account: 'chatgpt' });
@@ -154,7 +154,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const needed = async (name, state) => (await make(`signin-${name}`, state).engine.signInState({})).needed;
       eq([await needed('local', { config: { model: 'gpt-test', model_provider: 'local' } }), await needed('bedrock', { config: { model: BEDROCK, model_provider: 'bedrock' } }),
         await needed('openai', { config: { model: 'gpt-5.5' } }), await needed('apikey', { config: { model: 'gpt-5.5' }, account: 'apikey' })], [false, false, true, false],
-        'a provider of its own takes no OpenAI sign-in; the openai provider wants one while Codex has no account');
+        'a custom provider needs no OpenAI sign-in; the openai provider wants one while Codex has no account');
     });
 
     for (const method of ['configRequirements/read', 'permissionProfile/list']) {
@@ -264,7 +264,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     });
 
     await section('the Windows sandbox not set up', async () => {
-      /* A conversation of its own that runs in a workspace sandbox, opened again. */
+      /* A separate conversation that runs in a workspace sandbox, opened again. */
       const WORKSPACE = { approvalPolicy: 'on-request', approvalsReviewer: 'user',
         sandbox: { type: 'workspaceWrite', writableRoots: ['/w'], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false } };
       const opened = async (name, requirements) => {

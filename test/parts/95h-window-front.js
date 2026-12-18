@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * test/vscode/chat/lib/window-front.js, which puts a window test's VS Code window in front of the system's windows:
- * off Windows it raises the page with Page.bringToFront and does nothing else; on Windows the script it hands to
- * PowerShell names the VS Code process by its number alone, joins the input of the window in front for the moment it
- * calls SetForegroundWindow, and lets go of it after.
+ * test/vscode/chat/lib/window-front.js, which brings a window test's VS Code window to the front of the screen: off
+ * Windows it raises the page with Page.bringToFront and does nothing else; on Windows the script it hands to PowerShell
+ * names the VS Code process by its number alone, attaches to the input of the window in front while it calls
+ * SetForegroundWindow, and detaches afterwards.
  */
 const path = require('path');
 
@@ -23,5 +23,5 @@ module.exports = async ({ eq, root }) => {
   const s = SCRIPT(4242);
   const join = s.indexOf('AttachThreadInput(mine, theirs, true)');
   eq([/Get-Process -Id 4242\)/.test(s), join > 0, s.indexOf('SetForegroundWindow(h)', join) > join, s.indexOf('AttachThreadInput(mine, theirs, false)', join) > join],
-    [true, true, true, true], 'the script joins the input of the window in front, calls SetForegroundWindow, and lets go after');
+    [true, true, true, true], 'the script attaches to the input of the window in front, calls SetForegroundWindow, and detaches afterwards');
 };

@@ -53,6 +53,6 @@ test('the page gets the conversations a reply may link to once, before the view,
     const types = panel.posted.map((m) => m.type);
     const lists = types.reduce((n, t) => n + (t === 'conversations' ? 1 : 0), 0);
     assert.ok(types.indexOf('conversations') >= 0 && types.indexOf('conversations') < types.indexOf('reset'), `the list comes before the view: ${types.join(', ')}`);
-    assert.equal(lists, 1, 'and is not sent again after it while nothing in it changed');
+    assert.equal(lists, 1, 'the list is not sent again while nothing in it changes');
   } finally { chat.dispose(); }
 });

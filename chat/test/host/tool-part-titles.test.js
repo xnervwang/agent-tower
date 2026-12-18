@@ -35,7 +35,7 @@ test('a Claude Code page uses the panel\'s name for the tool; a Codex or OpenCod
   for (const [tool, name] of Object.entries(panel)) assert.equal(claudeToolName(tool), name, tool);
   assert.deepEqual([partTitle('WebFetch', 'output', 'claude'), partTitle('Bash', 'input', 'claude'), partTitle('Agent', 'prompt', 'claude')],
     ['Web fetch output', 'Bash input', 'Agent prompt']);
-  assert.equal(partTitle('a/b', 'output', 'claude'), 'a_b output', 'a slash in the name an underscore');
+  assert.equal(partTitle('a/b', 'output', 'claude'), 'a_b output', 'a slash in the name becomes an underscore');
   assert.deepEqual([partTitle('bash', 'output', 'opencode'), partTitle('exec_command', 'input', 'codex'), partTitle('WebFetch', 'output', 'codex')],
     ['bash output', 'exec_command input', 'WebFetch output'], 'a Codex or OpenCode page keeps the name the call carries');
   assert.equal(partTitle('', 'output', 'claude'), 'Tool output', 'a call without a name');
@@ -55,7 +55,7 @@ function pageOf(vscode, engine, events) {
   return { chat, panel, idOf };
 }
 
-test('every page opens a call\'s part in a tab labelled with its title alone, numbered while a tab of that label stays open', async () => {
+test('every page opens a call\'s part in a tab labelled with its title alone, with a number added while a tab with the same label is still open', async () => {
   const vscode = createFakeVscode();
   const opened = [];
   vscode.workspace.openTextDocument = async (uri) => ({ uri, languageId: 'plaintext' });
@@ -64,7 +64,7 @@ test('every page opens a call\'s part in a tab labelled with its title alone, nu
     const p = vscode.rec.providers.get(SCHEME);
     opened.push([doc.uri.path.split('/').pop(), p ? p.provideTextDocumentContent(doc.uri) : null]);
   };
-  /* The tabs open in the window: a tab of a label that stays open (not a preview) takes the next number. */
+  /* The tabs open in the window: a new tab whose label matches one still open (not a preview) gets the next number. */
   const tabs = [];
   vscode.window.tabGroups = { get all() { return [{ isActive: true, tabs }]; }, get activeTabGroup() { return { isActive: true, tabs, activeTab: tabs[0] || null }; } };
   const next = async (n) => { for (const end = Date.now() + 10000; opened.length < n && Date.now() < end;) await new Promise((r) => setTimeout(r, 10)); return opened[n - 1]; };
@@ -112,7 +112,7 @@ test('every page opens a call\'s part in a tab labelled with its title alone, nu
     ]);
     pages.push(codex.chat);
     codex.panel.fromPage({ type: 'openToolPart', itemId: codex.idOf('exec_command'), part: 'output' });
-    assert.equal((await next(10))[0], 'exec_command output ', 'a Codex page: the name the call carries, the title alone');
+    assert.equal((await next(10))[0], 'exec_command output ', 'a Codex page uses the call\'s own name, and the label is the title alone');
     tabs.push({ label: 'exec_command output ', isPreview: false, input: {} });
     codex.panel.fromPage({ type: 'openToolPart', itemId: codex.idOf('exec_command'), part: 'output' });
     assert.equal((await next(11))[0], 'exec_command output (2) ');

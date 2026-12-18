@@ -102,7 +102,7 @@ test('with no room for the rail over it the request and the rail get the rail-by
     ro.request(entry);
     assert.equal(s.card.classList.contains('rail-by'), false);
     assert.equal(s.rail.classList.contains('rail-by'), false, 'the rail comes back');
-    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '', 'answered, the rail is placed as without a request');
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '', 'once the request is answered, the rail is placed as with no request');
   } finally {
     done();
   }
@@ -177,14 +177,14 @@ for (const scale of [0.6944, 1.25]) {
       s.shown(s.perch);
       assert.equal(s.rail.classList.contains('rail-by'), false, 'hidden again: the rail is back');
       s.shown({ classList: classes(['cc-perch-box']) });
-      assert.equal(s.rail.classList.contains('rail-by'), false, "another part's attribute measures nothing new");
+      assert.equal(s.rail.classList.contains('rail-by'), false, "a change to another part's attribute makes no new measurement");
     } finally {
       done();
     }
   });
 }
 
-test('a Claude Code or OpenCode page makes its own, a Codex page leaves it to its timeline, and the page loads the script first', () => {
+test('a Claude Code or OpenCode page creates its own RailOver, a Codex page leaves that to its timeline, and the page loads media/rail-over.js before both', () => {
   assert.match(CHAT_JS, /\n {2}const RO = !CT && window\.RailOver \? window\.RailOver\.create\(\) : null;\n/);
   assert.match(CHAT_JS, /\n {4}if \(CT\) CT\.paintItem\(entry, item\);\n {4}else if \(RO && \(item\.kind === 'permission' \|\| item\.kind === 'question' \|\| item\.kind === 'dialog'\)\) RO\.request\(entry\);\n/);
   const at = (f) => SCRIPTS.findIndex((e) => e[0] === 'media' && e[1] === f);
@@ -192,8 +192,8 @@ test('a Claude Code or OpenCode page makes its own, a Codex page leaves it to it
   assert.ok(at('rail-over.js') < at('codex-timeline.js') && at('rail-over.js') < at('chat.js'), 'before codex-timeline.js and chat.js');
 });
 
-/* The elements of `list` a selector list `sel` of `#<parent id> > .<class>` parts, each maybe with :not(.settled),
-   picks, in the order of the list. */
+/* The elements of `list` that the selector list `sel` picks, in the order of the list; each selector in it is
+   `#<parent id> > .<class>`, maybe with :not(.settled). */
 function picked(sel, list) {
   const parts = sel.split(',').map((x) => x.trim()).map((x) => /^#([\w-]+) > \.([\w-]+)(:not\(\.settled\))?$/.exec(x));
   assert.ok(parts.every(Boolean), `every part of ${sel} is #<id> > .<class>`);
@@ -219,7 +219,7 @@ test("a Codex page's Approve for me suggestion, shown in place of the message bo
     const entry = { el: card };
     barTop = 200;
     ro.request(entry);
-    assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, past 200 + the 24px strip less 4px');
+    assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, beyond 200 plus the 24px strip minus 4px');
     assert.equal(ids.rail.classList.contains('rail-by'), true, 'and the rail, which every agent\'s page hides while it has no room (claude-row-look.css)');
     assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '200px', "the rail is told where the card starts, as for a request in the box's place");
     assert.equal(card.classList.contains('rail-by'), false, 'the card itself is in the bar, not the log');

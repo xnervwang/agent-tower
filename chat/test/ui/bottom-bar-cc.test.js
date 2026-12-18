@@ -107,8 +107,8 @@ test('the pill says Agents with the number of subagents, Main, or the chosen sub
   assert.equal(C.subagentViewLabel('main', views), 'Main');
   assert.equal(C.subagentViewLabel('b', views), 'Second');
   assert.equal(C.subagentViewLabel('gone', views), 'Agents · 2', 'one the list does not have');
-  /* Shown with every row, the pill names what it filters on its own, on every agent's page: never "All" alone, which
-     reads as nothing in particular. */
+  /* With every row shown, the pill on every agent's page still names what it shows: never "All" alone, which reads
+     as nothing in particular. */
   assert.doesNotMatch(C.subagentViewLabel('all', views), /^All\b/);
 });
 

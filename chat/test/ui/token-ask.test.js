@@ -113,7 +113,7 @@ test('while the window tests leave it off, a message puts nothing up, and withou
   stop();
   assert.deepEqual(none, [], 'without the core\'s ask nothing is posted');
   assert.deepEqual([tokenAsk.shape(null), tokenAsk.shape({ detail: 'x' }), tokenAsk.shape({ title: 'T', detail: 7, busy: 'yes' })],
-    [null, null, { title: 'T', detail: '', busy: false }], 'the page is told only an ask with a title, its words as strings');
+    [null, null, { title: 'T', detail: '', busy: false }], 'the page is sent only an ask that has a title, with its words as strings');
 });
 
 /* ---- the page ---- */
@@ -211,7 +211,7 @@ test('its look is the Windows sandbox banner\'s, and every chat page loads and w
   const styles = pageFiles.STYLES.map((f) => f[1]);
   const scripts = pageFiles.SCRIPTS.map((f) => f[1]);
   assert.ok(styles.includes('token-ask.css') && styles.indexOf('token-ask.css') > styles.indexOf('chat.css'), 'its style sheet comes after chat.css, whose button rules it replaces');
-  assert.ok(scripts.includes('token-ask.js') && scripts.indexOf('token-ask.js') < scripts.indexOf('chat.js'), 'its script comes before chat.js, which reads it');
+  assert.ok(scripts.includes('token-ask.js') && scripts.indexOf('token-ask.js') < scripts.indexOf('chat.js'), 'its script loads before chat.js, which uses it');
 
   const chatJs = fs.readFileSync(path.join(CHAT, 'media', 'chat.js'), 'utf8');
   assert.match(chatJs, /const TA = window\.TokenAsk \? window\.TokenAsk\.create\(\{ api, el, icon, dock, form \}\) : null;/, 'chat.js makes it on every page, whatever the agent');

@@ -5,7 +5,7 @@
 # The host names the tests must not reach: public model endpoints and the model vendors' other hosts, so that a test
 # whose made-up configuration names a real provider fails on this machine instead of sending a request out.
 # test/netblock/block.js reads this file each time it runs: on the GitHub runners before each step that runs tests
-# (.github/workflows), and wherever else a test machine is set up the same way. Each line is "<group> <host name>";
+# (.github/workflows), and on any other test machine set up the same way. Each line is "<group> <host name>";
 # names only, since a hosts file takes no wildcards.
 #
 #   openai, anthropic  always blocked: in the hosts file, and by an outbound firewall rule where the system has one

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The larger view of an image on a Claude Code or OpenCode page, as the Claude Code panel's preview draws one: a box
+ * The larger view of an image on a Claude Code or OpenCode page, drawn as the Claude Code panel's preview is: a box
  * over the page headed by the image's name (media/chat.js pictureName, viewerName), with Open in editor where the image
  * is a data: URL the panel opens (opensAsPicture) and Close preview (Esc); a click outside the box closes it, one in it
  * does not, Tab goes between its buttons and the focus starts on Close. A picture sent with a message has a card that
@@ -37,13 +37,13 @@ test("the box header shows the file's name, or Image and a number for a pasted o
   assert.equal(P.pictureName(undefined), 'Image');
 });
 
-test('Open in editor is offered for a PNG, JPEG, GIF or WebP given as base64, as the panel opens one', () => {
+test('Open in editor is offered for a PNG, JPEG, GIF or WebP given as base64, as in the panel', () => {
   assert.equal(P.opensAsPicture(PNG), true);
   assert.equal(P.opensAsPicture('data:image/jpeg;base64,/9j/4AAQ'), true);
   assert.equal(P.opensAsPicture('data:image/svg+xml;base64,PHN2Zz4='), false, 'not an SVG');
   assert.equal(P.opensAsPicture('data:image/png,abc'), false, 'not without base64');
   assert.equal(P.opensAsPicture('https://example.com/a.png'), false);
-  assert.equal(P.opensAsPicture(`data:image/png;base64,${'A'.repeat(P.PICTURE_MAX)}`), false, 'not past its size');
+  assert.equal(P.opensAsPicture(`data:image/png;base64,${'A'.repeat(P.PICTURE_MAX)}`), false, 'not when the data is longer than PICTURE_MAX');
   assert.equal(P.opensAsPicture(undefined), false);
 });
 
@@ -62,7 +62,7 @@ test("on a Claude Code or OpenCode page the view is the panel's box, headed by t
   assert.match(PAGE, /const buttons = imageView\.card \? \[imageView\.open, imageView\.close\]\.filter\(\(b\) => !b\.hidden\) : \[\];/, 'Tab goes between the buttons shown');
   const name = PAGE.slice(PAGE.indexOf('function viewerName(img) {'), PAGE.indexOf('function openImage(img) {'));
   assert.match(name, /P\.pictureName\(chip \? img\.alt : card \? '' : img\.getAttribute\('alt'\), own \? set\.indexOf\(own\) : 0, own \? set\.length : 1\)/,
-    "a picture in the message box by its file's name, a sent one numbered among its message's pictures, any other by its alt text");
+    "a picture in the message box is named by its file's name, a sent one by its number among its message's pictures, any other by its alt text");
   const opens = PAGE.slice(PAGE.indexOf('function openShownPicture() {'), PAGE.indexOf('function showImageAt(i) {'));
   assert.match(opens, /api\.postMessage\(\{ type: 'openPicture', dataUrl: src, name: imageView\.name \|\| 'Image', width: Math\.round\(img\.naturalWidth \* half\), height: Math\.round\(img\.naturalHeight \* half\) \}\);\n\s*closeImage\(\);/,
     'Open in editor sends the picture, its name and its size, and the box closes');

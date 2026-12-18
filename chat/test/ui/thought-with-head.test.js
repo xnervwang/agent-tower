@@ -22,7 +22,7 @@ const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'
 function slice(from, to) {
   const a = PAGE.indexOf(from);
   const b = PAGE.indexOf(to, a + 1);
-  assert.ok(a > 0 && b > a, `the page's code from ${from.trim()} is where the test looks for it`);
+  assert.ok(a > 0 && b > a, `the test finds the page's code from ${from.trim()}`);
   return PAGE.slice(a, b);
 }
 
@@ -76,7 +76,7 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
     assert.ok(p.thinking.has(row), 'and kept among the rows still thinking');
     if (agent === 'Codex') assert.equal(row.el.open, true, "a Codex page's row is open while the model thinks");
     p.post([{ id: 'x1', kind: 'text', turn: 't1', at: T + 4200, text: 'Done.' }], null, T + 4200);
-    assert.equal(p.label('r1'), 'Thought for 4s', 'the next row of its turn ends it, the time it thought counted from its start');
+    assert.equal(p.label('r1'), 'Thought for 4s', 'the next row of its turn ends it, and the thinking time is counted from its start');
   });
 }
 

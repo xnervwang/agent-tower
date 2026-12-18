@@ -176,7 +176,7 @@ test("the first page to open does not build the session list's rows in its own t
   c.fireHistory();
   assert.deepEqual([reads, c.listening()], [0, 1], 'the page follows the list without reading its rows in the same run of code');
   await settle(20);
-  assert.equal(reads, 1, "the rows are read once in a task of their own, with the list's changes meanwhile, before the list's usual wait");
+  assert.equal(reads, 1, "the rows are read once, in a separate task that also takes the list's changes made meanwhile, before the list's usual wait");
   assert.ok(l.current().list.some((e) => e.sessionId === CODEX_CLOSED), 'and the page links what the list has');
   l.dispose();
 });

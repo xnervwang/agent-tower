@@ -104,7 +104,8 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
   if (links) { fs.chmodSync(target, 0o600); fs.symlinkSync(target, path.join(config, 'settings.json')); }
   const settingsFile = path.join(config, 'settings.json');
   const cwd = tmp('saved-cwd');
-  /* The window's storage folder and the engine's folder for the machine apart, as a window gives them (chat/index.js). */
+  /* The window's storage folder and the engine's machine-wide folder, kept separate as a window gives them
+     (chat/index.js). */
   const storageDir = tmp('saved-storage');
   const dataDir = path.join(tmp('saved-data'), 'engines', 'claude');
   const chan = { name: 'Fake', program: process.execPath, args: [fake], env: { FAKE_CHANNEL: 'Fake' } };

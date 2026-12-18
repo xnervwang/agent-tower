@@ -26,7 +26,7 @@ const CLAUDE_ALWAYS = "Yes, and don't ask again";
 const OPENCODE_WORDS = ['Allow once', 'Allow in this project', 'Deny'];
 
 /* The card's three answers on `agent`'s page, read from the page's own expressions: [[words, decision] x 3], the
-   second answer's words as it is drawn again for each paint of the request, and its words on the first paint. */
+   second answer's words each time the request is painted again, and its words on the first paint. */
 function cardAnswers(agent) {
   const words = /const ccWords = ([^;\n]+);/.exec(PAGE);
   assert.ok(words, 'the page picks the words for its answers by agent');
@@ -57,7 +57,8 @@ test('the box under Deny is the fourth answer on an OpenCode card: "Tell OpenCod
   assert.ok(told);
   assert.equal(new Function('AGENT', `return ${told[1]};`)('OpenCode'), 'OpenCode');
   assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
-  /* The box gets the number after the three answers on every page except Codex's old look (NEW_LOOK), an OpenCode page included. */
+  /* The box gets the number after the three answers on every page except Codex's old look (NEW_LOOK), an OpenCode
+     page included. */
   assert.match(PAGE, /if \(NEW_LOOK \|\| AGENT === 'Codex'\) \{\n\s*entry\.denyRow = el\('label', 'perm-deny-row'\);\n\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
   assert.match(PAGE, /const NEW_LOOK = !CH;/);
   assert.match(PAGE, /const CH = AGENT === 'Codex' && /);
@@ -166,7 +167,7 @@ test("an OpenCode request's diff has the card's three answers in its title bar: 
   }
 });
 
-test("the panel lists an OpenCode request's open diff where Allow in This Project shows, and not as a Claude Code request's", async () => {
+test("the panel lists an OpenCode request's open diff with the diffs that show Allow in This Project, not with those of a Claude Code request", async () => {
   const P = require('../../src/ui/chat-panel');
   const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
   const { createFakeConversation, demoTurns } = require('./fake-conversation');

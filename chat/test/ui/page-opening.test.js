@@ -81,8 +81,8 @@ test("the message box has the idle placeholder from the start", () => {
   const words = (html) => (/<textarea id="input"[^>]* placeholder="([^"]*)"/.exec(html) || [])[1];
   assert.equal(words(htmlOf('claude')), 'Ask Claude');
   assert.equal(words(htmlOf('opencode')), 'Ask OpenCode');
-  /* A Codex page uses the placeholders of Codex's composer: one for a new conversation, one for Codex's home page in the
-     sidebar, and a follow-up one on a page that opens on messages. */
+  /* A Codex page uses the placeholders of Codex's composer: one for a new conversation, one for Codex's home page in
+     the sidebar, and a follow-up one on a page that opens on messages. */
   assert.equal(words(htmlOf('codex')), 'Ask Codex anything. @ to use plugins or mention files');
   const sidePanel = () => Object.assign(createFakePanel(), { inSidebar: true });
   const sideHtml = (extra = {}) => {
@@ -178,7 +178,7 @@ test('a Codex page that opens on messages holds the whole page back, Codex\'s ma
   p.opened('rows');
   assert.equal(p.body.dataset.opening, 'tools rows', 'not before the rows are drawn');
   p.rowsDrawn();
-  assert.equal(p.body.dataset.opening, 'tools rows', 'nor while the row of buttons is held');
+  assert.equal(p.body.dataset.opening, 'tools rows', 'and not while the row of buttons is still held');
   p.opened('tools');
   assert.equal('opening' in p.body.dataset, false, 'then with the row of buttons');
   const q = openingBlock('tools rows');

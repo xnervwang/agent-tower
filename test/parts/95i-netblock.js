@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The block of the public model endpoints the tests run behind (test/netblock/block.js and its list hosts.txt), run on
- * a hosts file of its own; that each GitHub workflow blocks them before any of its steps runs tests, and in the release
- * workflow takes the block out before it packs and uploads; and that both window tests give VS Code the proxy
+ * The block that keeps the tests from public model endpoints (test/netblock/block.js and its list hosts.txt), run on a
+ * hosts file of its own; that each GitHub workflow sets the block before any of its steps runs tests, and in the
+ * release workflow takes the block out before it packs and uploads; and that both window tests give VS Code the proxy
  * AGENT_TOWER_UI_PROXY_SERVER names (test/vscode/lib/proxy-flags.js).
  */
 const cp = require('child_process');
@@ -74,7 +74,7 @@ module.exports = ({ eq, tmp, root }) => {
 
   /* The workflows: in each job that runs tests, the block comes after Node is set up and before the first such step,
      with no condition and no continue-on-error, so a block not in place fails the job before any test runs; a test
-     step that runs after a failed one (always(), !cancelled()) asks for the block's step to have succeeded. */
+     step that runs after a failed one (always(), !cancelled()) also requires the block's step to have succeeded. */
   const workflow = (name) => fs.readFileSync(path.join(root, '.github', 'workflows', name), 'utf8');
   const job = (yml, name) => (yml.split(/\n  (?=[\w-]+:\n)/).find((j) => j.startsWith(`${name}:\n`)) || '');
   const steps = (j) => j.split(/\n {6}- /).slice(1);

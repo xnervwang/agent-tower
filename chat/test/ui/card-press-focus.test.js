@@ -78,7 +78,7 @@ test('a press on the card leaves the focus where it was anywhere but on its cont
   const p = cardPage();
   assert.equal(P.pressKeepsFocus(p.words, p.card), true, 'the words of its title');
   assert.equal(P.pressKeepsFocus(p.title, p.card), true, 'its title');
-  assert.equal(P.pressKeepsFocus(p.card, p.card), true, 'the card itself, its room round its parts');
+  assert.equal(P.pressKeepsFocus(p.card, p.card), true, 'the card itself, including the space around its parts');
   assert.equal(P.pressKeepsFocus(p.allow, p.card), false, 'an answer takes the press');
   assert.equal(P.pressKeepsFocus(p.inner, p.card), false, 'so does a press inside an answer');
   assert.equal(P.pressKeepsFocus(p.key, p.card), false, 'the label row of the box for other words passes the focus to the box');
@@ -144,7 +144,7 @@ test('the page gives the focus back after a press on the card\'s words, and keep
   const wc = wire(c);
   wc.doc.activeElement = c.allow;
   wc.press(c.words);
-  assert.equal(c.allow.focused, 1, 'the answer has the focus back');
+  assert.equal(c.allow.focused, 1, 'the focus returns to the answer');
   assert.equal(c.input.focused, 0);
   /* With the focus nowhere, it stays where the press put it. */
   const d = cardPage();

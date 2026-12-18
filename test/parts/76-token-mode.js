@@ -244,7 +244,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listed.control.state.onQuickPick = (qp) => qp.hide();
     await until(logged(listed, ANSWERED));
     eq([listed.control.state.quickPicks.length, listed.control.state.configWrites], [1, []], 'closing the list it opens changes nothing either');
-    eq(listed.control.state.quickPicks[0].placeholder, 'What Claude Code Plus may add to the agent\'s context', 'the list names the extension that adds to the context');
+    eq(listed.control.state.quickPicks[0].placeholder, 'What Claude Code Plus may add to the agent\'s context', 'the list\'s placeholder names the extension that adds to the context');
     listed.close();
   }
   {
@@ -254,7 +254,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([said[0], said[1], said.every((p) => p.length <= choice.PLACEHOLDER_MAX), said[3], said[4]],
       ['What Agent Tower may add to the agent\'s context', 'What Codex and Agent Tower may add to the agent\'s context', true,
         'What each extension may add to the agent\'s context', 'What each extension may add to the agent\'s context'],
-      'the list\'s box names the extensions while that is at most 60 characters, and says each extension otherwise');
+      'the list\'s box names the extensions when that fits in 60 characters, and says each extension otherwise');
   }
   {
     const home = tmp('shared-two');
@@ -284,8 +284,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
 
   /* ── The first install with the chat pages: the ask over their message box ── */
-  /* Nothing is asked as the window starts, as an extension is installed, or as it starts again: the first message a chat
-     page sends puts the ask up (api.tokenAsk.raise(), from chat/src/host/token-ask.js). */
+  /* Nothing is asked when the window starts, when an extension is installed, or when the window starts again: the first
+     message a chat page sends puts the ask up (api.tokenAsk.raise(), from chat/src/host/token-ask.js). */
   const CARD = choice.cardWords(['Agent Tower']);
   const notices = (w) => w.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length;
   const settled = (w) => () => w.memento.get(choice.START_KEY) === 'asked';
@@ -319,7 +319,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.state.onQuickPick = (qp) => { during = a.api.tokenAsk.now(); qp.hide(); };
     eq(await a.api.tokenAsk.answer('choose'), '', 'Choose a Mode... with the list closed answers nothing');
     eq([during && during.busy, a.api.tokenAsk.now(), a.control.state.configWrites, a.memento.get(choice.START_KEY)], [true, { ...CARD, busy: false }, [], 'new'],
-      'while the list is open the card waits; closed, the card is back as it was and nothing is written');
+      'while the list is open the card shows as busy; once the list is closed, the card is back as it was and nothing is written');
     a.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
     eq(await a.api.tokenAsk.answer('choose'), 'essential', 'Choose a Mode... with a mode picked');
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY), a.api.tokenAsk.now(), changes[changes.length - 1]],
@@ -352,7 +352,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   {
     const set = host({ config: { 'agentTower.tokenMode': 'interface' } });
-    eq([set.api.tokenAsk.raise(), set.api.tokenAsk.now()], [false, null], 'a first install whose user settings hold a mode already asks nothing on the pages');
+    eq([set.api.tokenAsk.raise(), set.api.tokenAsk.now()], [false, null], 'a first install whose user settings already hold a mode asks nothing on the pages');
     await until(settled(set));
     eq(set.memento.get(choice.START_KEY), 'asked', 'and records the mode as chosen');
     set.close();

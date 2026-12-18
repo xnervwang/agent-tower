@@ -227,7 +227,7 @@ test('a sent Pasted text keeps the words the engine gives with it, and its card 
     { type: 'userMessage', text: 'look', at: 1, attachments: [{ kind: 'document', name: 'Pasted text', text: 'a long paste' }, { kind: 'document', name: 'notes.txt' }, { kind: 'file', name: 'x', path: '/w/x', text: 'not kept' }] }]);
   assert.deepEqual(s.items.find((it) => it.kind === 'user').attachments,
     [{ kind: 'document', name: 'Pasted text', text: 'a long paste' }, { kind: 'document', name: 'notes.txt' }, { kind: 'file', name: 'x', path: '/w/x' }],
-    'a document keeps its text, and only when the engine gave it; a file none');
+    'a document keeps its text only when the engine gave one; a file keeps none');
   assert.match(PAGE, /if \(a\.kind === 'document' && typeof a\.text === 'string' && a\.text\) \{\n\s*sentPastes\.set\(card, a\.text\);/, 'the sent card holds its words');
   assert.match(PAGE, /if \(sentPastes\.has\(att\)\) \{ api\.postMessage\(\{ type: 'openPasted', text: sentPastes\.get\(att\) \}\); return; \}/, 'a click on it opens them, as the box\'s card does');
   assert.match(PAGE, /card\.addEventListener\('keydown', \(e\) => \{ if \(e\.key === 'Enter' \|\| e\.key === ' '\) \{ e\.preventDefault\(\); api\.postMessage\(\{ type: 'openPasted', text: a\.text \}\); \} \}\);/, 'and Enter or Space on it');

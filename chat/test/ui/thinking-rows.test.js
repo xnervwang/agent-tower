@@ -111,7 +111,7 @@ test("the pinned copy's time is its own inline box, so a line can break between 
   const body = CSS.slice(at, CSS.indexOf('}', at));
   assert.match(body, /\n {2}content: attr\(data-time\);\n {2}display: inline-block;\n/, 'an inline-block, like the time of your message in the log');
   assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) #pinned:not\(\.peer\) \.pinned-text\[data-time=""\]::before \{\n {2}display: inline;\n\}/,
-    'with no time, none, which would leave the first line empty over a word too long for it');
+    'with an empty time it is inline, not a box, which would leave the first line empty above a word too long for it');
   const MEDIA = path.join(__dirname, '..', '..', 'media');
   for (const f of fs.readdirSync(MEDIA).filter((n) => n.endsWith('.css'))) {
     const text = fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

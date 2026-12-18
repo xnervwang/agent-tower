@@ -64,7 +64,7 @@ test('a Claude Code and an OpenCode page colour a code block in the kinds of a c
   assert.equal(codex.asked(), 0, "Codex: the theme's colours are not asked for");
 });
 
-/* What a span of kind `kind` holding `text` is in a block's HTML. */
+/* The HTML a block uses for a span of kind `kind` holding `text`. */
 const span = (kind, text) => `<span class="cc-code-${kind}">${text}</span>`;
 
 test("on a Claude Code and an OpenCode page a shell block is coloured as the Claude Code panel colours one", { skip: NO_HL }, () => {
@@ -86,7 +86,7 @@ test("on a Claude Code and an OpenCode page a shell block is coloured as the Cla
     ['#!/bin/bash\nif [ -f a.txt ]; then rm -rf build; fi',
       `${span('comment', '#!/bin/bash')}\n${span('control', 'if')} [ ${span('constant', '-f')} a.txt ]; ${span('control', 'then')} ${span('function', 'rm')} ${span('constant', '-rf')} build; ${span('control', 'fi')}`,
       'the line a script opens with is a comment, and the shell\'s keywords are its control words'],
-    ['npm test -- -3', `${span('function', 'npm')} test -- ${span('constant', '-3')}`, 'a lone -- is plain, an option of a digit a constant, a word highlight.js takes for a shell command (test) plain'],
+    ['npm test -- -3', `${span('function', 'npm')} test -- ${span('constant', '-3')}`, 'a lone -- is plain, an option that is a digit is a constant, and a word highlight.js takes for a shell command (test) is plain'],
   ];
   for (const [code, html, what] of cases) assert.equal(CD.blockHtml(hl, code, 'bash'), html, what);
 });

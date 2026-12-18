@@ -51,7 +51,8 @@ function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = fa
   function layout(steps) {
     const has = (s) => steps.includes(s);
     const up = (s) => steps.length > 0 && has(s);
-    /* The page's own buttons that went up, leftmost first: all of them when / (menu) went up, else as many as the icon steps. */
+    /* The page's own buttons that went up, leftmost first: all of them when / (menu) went up, else as many as the icon
+       steps. */
     const lifted = steps.filter((s) => F.ICONS.includes(s)).length;
     const ownUp = (i) => up('menu') || i < lifted;
     const part = (name, w, more = {}) => ({ name, w, ...more });
@@ -157,7 +158,7 @@ test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask 
   assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info'], ['pill']]);
   const w = row.widths(steps);
   assert.equal(w.model, 197, 'the model\'s name whole');
-  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, the model's line having no room for its 52px (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, since the model's line has no room for its 52px (${w.pill} of ${row.pillNeed(steps)})`);
   assert.equal(row.look(steps).modeCut, 0, 'Ask before edits whole');
 });
 
@@ -179,17 +180,17 @@ test('240 pixels wide with nothing selected, the same three lines without the pi
   assert.equal(row.look(steps).modeCut, 0);
 });
 
-test('on a Claude Code or OpenCode page the mode keeps its words whole: the page\'s own buttons go up one at a time, the leftmost first, before the / button, which goes up only once they all have; a page that does not keep them whole leaves a mode cut by no more than it shows', () => {
+test('on a Claude Code or OpenCode page the mode keeps its words whole: the page\'s own buttons go up one at a time, the leftmost first, before the / button, which goes up only once they all have; a page that does not keep the words whole leaves a mode alone while no more of it is cut than shown', () => {
   const m = { off: false, modeCut: 4, modeShown: 80, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false, whole: true, icons: 3 };
   assert.equal(F.next(m, []), 'icon1', 'a mode cut by a little takes the first of them up');
   assert.equal(F.next({ ...m, icons: 2 }, ['icon1']), 'icon2', 'then the next');
   assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'icon2', 'icon3']), 'menu', 'with none of them left on the buttons\' line, the / button');
   assert.equal(F.next({ ...m, off: true, modeCut: 0, icons: 1 }, []), 'icon1', 'the send button off its line takes them up too');
-  assert.equal(F.next({ ...m, modeCut: 0 }, []), null, 'a mode with its words whole moves nothing');
+  assert.equal(F.next({ ...m, modeCut: 0 }, []), null, 'a mode whose words show in full moves nothing');
   assert.equal(F.next({ ...m, whole: false }, []), null, 'on a page that does not keep the words whole, a mode that shows most of its words is left alone');
   assert.equal(F.next({ ...m, whole: false, modeCut: 90, modeShown: 20 }, []), 'menu', 'and takes the / button for one cut by more than it shows, its own buttons with it');
-  /* + and / stay first on the buttons' line at every width of the row above, the buttons gone up being the leftmost
-     of the page's own. */
+  /* + and / stay first on the buttons' line at every width of the row above, and the buttons that went up are the
+     leftmost of the page's own. */
   for (const width of [SIDE, NARROWER, 260, 300]) {
     for (const pill of [0, 135]) {
       const row = rowOf({ width, pill });
@@ -261,8 +262,8 @@ test('at 262 pixels an OpenCode page in Ask before edits moves up the ring and t
   const shortMode = sideCellOf({ model: 197.4, mode: 57.7 });
   assert.deepEqual(F.lower(shortMode), ['readings', 'icon1']);
   assert.deepEqual(shortMode(['readings', 'icon1']).lines, [['model'], ['ring', 'info']]);
-  /* Where the page does not keep the mode whole, the panel's own steps: the ring, then / with the buttons beside it for
-     a mode that loses more than it shows, and Auto left cut short by no more than it shows. */
+  /* Where the page does not keep the mode whole, the panel's own steps: the ring, then / with the buttons beside it
+     when more of the mode is cut than shown; Auto, cut by no more than it shows, is left as it is. */
   assert.deepEqual(F.lower(sideCellOf({ model: 197.4, mode: 121.3, whole: false })), ['readings', 'menu']);
   const a = sideCellOf({ model: 109.7, mode: 57.7, whole: false });
   assert.deepEqual(F.lower(a), ['readings']);
@@ -363,8 +364,8 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 3;/);
   assert.match(block, /#tools\[data-lowered\] \.ctx-pill \{\n\s*order: 4;\n\s*box-sizing: border-box;\n\s*\}/, 'the pill keeps its 52px, padding and all, to its own width, cut short before the name');
   assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill');
-  /* On a Claude Code or OpenCode page: the page's own buttons gone up one at a time go where / and its neighbours go, in
-     the page's order, and the subagent filter's pill is on the model's line whatever the steps, last there. */
+  /* On a Claude Code or OpenCode page: the page's own buttons that went up one at a time go where / and its neighbours
+     go, in the page's order, and the subagent filter's pill is on the model's line whatever the steps, last there. */
   assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] > \[data-up\] \{\n\s*order: 3;\n\s*\}/);
   assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] #subBtn \{\n\s*order: 5;\n\s*\}/);
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');

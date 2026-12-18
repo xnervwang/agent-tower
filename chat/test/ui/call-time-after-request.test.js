@@ -7,7 +7,7 @@
  * The time line over a call that waited on a permission request: the time the call was made and the time its result
  * came back, joined by an arrow, so the span covers the wait. On a Claude Code or OpenCode page nothing follows that
  * span, as a figure after it would read as its length; on a Codex page how long after the turn's message the call was
- * made follows it. The next reply shows its own time since the message. The line is written by one piece of the page
+ * made follows it. The next reply shows its own time since the message. The line is written by one function of the page
  * (chat.js stampIn) from the call's `at` and `doneAt` (view-model toolCall, toolResult), which a request in between
  * does not move.
  */

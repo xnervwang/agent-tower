@@ -176,7 +176,7 @@ test('a selection goes as text when OpenCode takes no embedded context; a file l
   const w = fileUrl('/w');
   const inline = fileBlocks([{ path: a, text: 'x = 1', startLine: 3, endLine: 5 }], false);
   assert.deepEqual(inline.prompt, [{ type: 'text', text: `[${a}:3]\nx = 1` }]);
-  assert.deepEqual(inline.shown, [{ kind: 'selection', name: 'a.js:3-5', path: a, text: `[${a}:3]\nx = 1` }], 'its card carries the text as it went');
+  assert.deepEqual(inline.shown, [{ kind: 'selection', name: 'a.js:3-5', path: a, text: `[${a}:3]\nx = 1` }], 'its card carries the text as it was sent');
   const embedded = fileBlocks([{ path: a, text: 'x = 1', startLine: 3, endLine: 5 }], true);
   assert.equal(embedded.prompt[0].resource.uri, `${w}/a.js#L3-L5`);
   assert.deepEqual(fileBlocks([{ path: abs('/w/shot.PNG') }, { path: 'relative.txt' }, null], true).prompt, [{ type: 'resource_link', uri: `${w}/shot.PNG`, name: 'shot.PNG', mimeType: 'image/png' }]);

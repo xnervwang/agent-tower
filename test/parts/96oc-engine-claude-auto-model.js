@@ -73,10 +73,10 @@ module.exports = async ({ eq, tmp }) => {
     const pick = (models, o) => { const a = D.autoModeOf({ models }, o); return [a.available, a.unavailable]; };
     eq(pick(DEFAULT_OLDER, { model: 'older' }), ['model', NA], 'a model whose row leaves supportsAutoMode out does not run auto mode, with the panel\'s reason where another model runs it');
     eq([pick(DEFAULT_OLDER, { model: 'claude-made-up-old-1' }), pick(DEFAULT_OLDER, { model: 'older[1m]' })], [['model', NA], ['model', NA]],
-      'the row is found by the model it resolves to, and with its 1M context mark left off');
+      'the row is found by the model it resolves to, also with its 1M context mark left off');
     eq([pick(DEFAULT_OLDER, { model: 'default' }), pick(DEFAULT_OLDER, { model: '' }), pick(OLDER_DEFAULT, {})], [['available', undefined], ['available', undefined], ['model', NA]],
       'with no model named the Default row is the one read');
-    eq(pick(NONE_SAY, { model: 'default' }), ['model', undefined], 'where no model says it runs auto mode, it is out with no reason given');
+    eq(pick(NONE_SAY, { model: 'default' }), ['model', undefined], 'where no model is marked as running auto mode, auto mode is left out with no reason given');
     eq(pick(DEFAULT_OLDER, { model: 'older', provisional: true }), ['model', undefined],
       'while the model comes from the settings and the program has not yet said which model it runs, no reason is given, as in the panel');
     eq(pick(DEFAULT_OLDER, { model: 'claude-unlisted-9' }), ['unknown', undefined], 'a model with no row of its own leaves auto mode unknown');
@@ -109,9 +109,9 @@ module.exports = async ({ eq, tmp }) => {
       const c = await engine.createSession(tmp('auto-model-first-work'), {});
       await withTimeout(c.start(), 10000, 'the start');
       const m = modeOf(c);
-      eq([m.value, fake.asked], ['default', []], 'a first conversation on a model that does not run auto mode stays in manual mode: auto mode is not asked for');
+      eq([m.value, fake.asked], ['default', []], 'a first conversation on a model that does not run auto mode stays in manual mode, and auto mode is not requested');
       eq([m.values.includes('auto'), m.unavailable], [false, [{ value: 'auto', name: 'Auto mode', reason: NA }]],
-        'its mode option leaves auto mode out of the modes to pick and names it with the reason Claude Code\'s menu gives');
+        'its mode option leaves auto mode out of the choices and lists it with the reason Claude Code\'s menu gives');
       const next = await engine.createSession(tmp('auto-model-first-work2'), {});
       await withTimeout(next.start(), 10000, 'the next start');
       eq([startedIn(fake.starts[fake.starts.length - 1]), modeOf(next).value, fake.asked], ['', 'default', []],
@@ -136,7 +136,7 @@ module.exports = async ({ eq, tmp }) => {
     } finally { await engine.dispose(); }
   }
 
-  /* The model Claude Code's settings name, with none chosen: the settings' older model is the one read. */
+  /* With no model chosen, the model named in Claude Code's settings is used: here the older one. */
   {
     const config = tmp('auto-model-settings-config');
     fs.writeFileSync(path.join(config, 'settings.json'), JSON.stringify({ model: 'older' }));
@@ -161,7 +161,7 @@ module.exports = async ({ eq, tmp }) => {
       await withTimeout(c.start(), 10000, 'the start');
       const m = modeOf(c);
       eq([m.value, fake.asked, m.values, m.unavailable], ['default', [], ['default', 'acceptEdits', 'plan'], []],
-        'where no model says it runs auto mode, the mode menu has no auto mode at all, as Claude Code\'s has none then');
+        'where no model is marked as running auto mode, the mode menu has no auto mode at all, as in Claude Code\'s menu');
     } finally { await engine.dispose(); }
   }
 };

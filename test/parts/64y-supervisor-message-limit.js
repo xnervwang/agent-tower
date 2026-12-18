@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The notice that two conversations reached their limit of messages in ten minutes (src/supervisors/notices.js
- * `limit`, from the refusal records of src/messages.js): the lead of either is told once for each record, a lead of
- * both once, an observer and a pair no supervisor leads not at all, and the pair's next record, ten minutes later, is
- * told again.
+ * The notice that two conversations reached their limit of messages in ten minutes (src/supervisors/notices.js `limit`,
+ * from the refusal records of src/messages.js): the lead of either conversation is notified once for each record, and a
+ * lead of both once; an observer is not notified, nor is anyone for a pair no supervisor leads; the pair's next record,
+ * ten minutes later, is notified again.
  */
 const path = require('path');
 
@@ -48,7 +48,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const before = sent.length;
 
     eq(await burst(CM, X, 3, { [CM]: 'Main', [X]: 'Codex one' }), [true, true, false], 'Main and Codex one send each other two messages and the third is refused');
-    eq(await burst('codex:z1', 'codex:z2', 3, {}), [true, true, false], 'and so does a pair no supervisor looks after');
+    eq(await burst('codex:z1', 'codex:z2', 3, {}), [true, true, false], 'a pair that no supervisor leads is refused the same way');
     await step(3000);
     const at = clockOf(clock - 3000), until = clockOf(clock - 3000 + W);
     eq([limitLines(SUP), limitLines(SUP2), limitLines(OBS)], [
