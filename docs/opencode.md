@@ -6,7 +6,7 @@ You can chat with models from any provider you connect to OpenCode. Agent Tower 
 
 ## Start an OpenCode conversation
 
-Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab. You can also use the **New** bar in the [**Conversations** sidebar](conversations.md#start-a-conversation). If `agentTower.chat.model` is empty, the chat page asks you to choose a model when you send your first message.
+Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab. You can also use the **New** bar in the [**Conversations** sidebar](conversations.md#start-a-conversation). If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations start with that model and don't ask again, and the choice doesn't change which agent **New Conversation** starts. To use another model, run **Choose Model for New Conversations**. It sets `agentTower.chat.model`, which also [picks the agent](chat.md#start-a-conversation) of **New Conversation**.
 
 ## Install OpenCode
 

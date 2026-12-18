@@ -75,7 +75,7 @@ const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings } = require
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
-const { createModels, visibleModels } = require('./src/host/models');
+const { createModels, visibleModels, KEPT_KEY: OPENCODE_KEPT } = require('./src/host/models');
 const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-wanted');
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
@@ -515,7 +515,7 @@ function start(context, log, gate, channel, core) {
   const reopensAfterDownload = (f) => (f.code === 'notFound' || f.code === 'tooOld') && (!f.engine || f.engine === 'opencode');
   /* Whether the path setting names the OpenCode to use, which a download does not take the place of. */
   const openCodeConfigured = () => !!String(vscode.workspace.getConfiguration(brand.prefix).get('opencode.path') || '').trim();
-  const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel() });
+  const models = createModels({ vscode, listModels: () => backend.listModels(), defaultModel: () => backend.defaultModel(), memo: context.globalState });
   const locks = createLocks({ dir: path.join(paths.root(), 'locks'), window: windowToken(context.workspaceState, WINDOW_KEY), log });
   subs.push(locks);
   /* `made` keeps a session this window has just created until its chat tab opens it. `folders` keeps the folder of each
@@ -639,15 +639,19 @@ function start(context, log, gate, channel, core) {
          ran with, and the page lists the models once they come. */
       const listing = models.list().catch(() => null);
       if ((inner.engine || 'opencode') !== 'codex') await listing;
+      /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
+         wants. A conversation that has had no turn yet, whatever else its history holds (its options, its model), when
+         the model setting names none of OpenCode's (it is empty, or names another agent's model, which the conversation
+         was not started with, newConversationId), takes the OpenCode model picked last (models.js keptListed), or else
+         asks before its first message. */
+      const fresh = (inner.engine || 'opencode') === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events);
+      const keptModel = fresh ? models.keptListed() : null;
       const conv = withModelChoice(inner, {
-        /* Claude Code and Codex start with the model their settings give; OpenCode's default may not be one the user
-           wants. A conversation that has had no turn yet asks, whatever else its history holds (its options, its model),
-           when the model setting names none of OpenCode's: it is empty, or names another agent's model, which the
-           conversation was not started with (newConversationId). */
-        needsChoice: (inner.engine || 'opencode') === 'opencode' && !(named() && engineOfModel(named()) === 'opencode') && !hadTurn(events),
-        choose: () => models.pick(undefined, { agent: 'opencode' }),
+        needsChoice: fresh && !keptModel,
+        choose: () => models.pick(undefined, { agent: 'opencode', firstMessage: true }),
         tell,
       });
+      if (keptModel) await Promise.resolve().then(() => conv.setModel(keptModel)).catch((e) => log(`starting ${id} on the OpenCode model picked last failed: ${(e && e.message) || e}`));
       if ((inner.engine || 'opencode') === 'codex') gateTurns(conv, () => codexReady.turn(), codexTrustWait);
       /* Thinking and the permission mode chosen in a Claude Code conversation are what the next new one starts with, as
          in Claude Code (src/host/claude-settings.js noteChoice); a change with `keep: false`, which the user did not
@@ -3922,6 +3926,9 @@ function start(context, log, gate, channel, core) {
          mode instead ('' to forget it), so that a test step can start from the state a window has when nothing was
          chosen before it. */
       claudeLastMode: (mode) => (mode === undefined ? String(context.globalState.get(CLAUDE_MEMO.lastMode) || '') : Promise.resolve(context.globalState.update(CLAUDE_MEMO.lastMode, mode || undefined)).then(() => true)),
+      /* The same for the OpenCode model new OpenCode conversations take while the model setting names none of OpenCode's
+         (src/host/models.js KEPT_KEY). */
+      openCodeKept: (model) => (model === undefined ? String(context.globalState.get(OPENCODE_KEPT) || '') : Promise.resolve(context.globalState.update(OPENCODE_KEPT, model || undefined)).then(() => true)),
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
