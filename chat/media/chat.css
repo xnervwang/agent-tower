@@ -10421,12 +10421,17 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     order: 2;
   }
   body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),
-  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound, #subBtn) {
+  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
     order: 3;
   }
   body[data-agent] #tools[data-lowered] .ctx-pill {
     order: 4;
     box-sizing: border-box;
+  }
+  /* The subagent filter's pill goes up last, after the selection's pill: its words change with what it shows, and
+     there they move nothing else. */
+  body[data-agent] #tools[data-lowered~="menu"] #subBtn {
+    order: 4;
   }
   body[data-agent] #tools[data-lowered~="countdown"] .cl-cache[data-cache-window="warm"] {
     display: none;

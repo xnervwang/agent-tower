@@ -1651,7 +1651,7 @@
     const at = () => (typeof deps.now === 'function' ? deps.now() : Date.now());
 
     /* The session's changes, first of the header's buttons, as the Claude Code panel's new look puts its own after the
-       title; on a page with no header, after the spacer at the start of the message box's right-hand buttons. */
+       title; on a page with no header, among the message box's right-hand buttons, after the subagent filter's pill. */
     const headActs = deps.headActs || (typeof document !== 'undefined' && typeof document.querySelector === 'function'
       ? document.querySelector('#pageHead .page-acts') : null);
     const reviewBtn = el('button', 'cl-review');
@@ -1675,7 +1675,10 @@
     clock.addEventListener('mouseleave', () => { clockTip.hidden = true; });
     const below = headActs ? [clock] : [reviewBtn, clock];
     if (headActs) headActs.insertBefore(reviewBtn, headActs.childNodes[0] || null);
-    if (deps.spacer && deps.spacer.parentNode) deps.spacer.after(...below);
+    /* After the subagent filter's pill, which leads the right-hand buttons so that its changing words move none of them
+       (chat-panel.js), else after the spacer. */
+    const lead = deps.spacer && deps.spacer.nextElementSibling && deps.spacer.nextElementSibling.id === 'subBtn' ? deps.spacer.nextElementSibling : deps.spacer;
+    if (lead && lead.parentNode) lead.after(...below);
     else if (deps.tools) deps.tools.append(...below);
 
     function paintChanges(t) {

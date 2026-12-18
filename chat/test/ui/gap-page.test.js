@@ -673,7 +673,7 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(CSS, /#tools \.send-group \{[^}]*margin-left: auto;/, 'at the right end of the row, also when it wraps');
   assert.match(CSS, /#tools \.send-group \{[^}]*justify-content: flex-end;/, 'with a short mode name the send button keeps to the end of its group');
   assert.match(PANEL, /<button id="sound"[^>]*><\/button>';/, 'the chime button ends the information and chime buttons');
-  assert.match(PANEL, /<span class="spacer"><\/span>\$\{infoSound\}\n\s*<button id="subBtn"/, 'the Subagents filter comes after the chime button');
+  assert.match(PANEL, /<span class="spacer"><\/span><button id="subBtn"[^\n]*<\/button>\n\s*\$\{infoSound\}/, 'the Subagents filter comes first after the spacer, before the information and chime buttons');
 });
 
 test('a failed call, the / and @ lists, an open request, a reply\'s rows and, in a light theme, the effort and thinking look as in Claude Code', () => {
