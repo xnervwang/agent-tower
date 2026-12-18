@@ -22,8 +22,9 @@
  *   { type: 'tool', tool, input, output, endAt }   a call: tool 'bash' | 'read' | 'edit' | 'grep'; `output` its result
  *   { type: 'interject', text }                    a message the user typed while the turn ran, taken up mid-turn
  *   { type: 'hook', text }                         what a Stop hook said after the reply, which sent the model on
- *   { type: 'agent', childKey, description, prompt, report, endAt }   a subagent the model started
- *   { type: 'background', childKey, jobId, command, prompt }          a background session the model started
+ *   { type: 'agent', childKey, description, prompt, report, endAt }   a subagent the model started, with the child's
+ *                                                                     description and prompt
+ *   { type: 'background', childKey, command, prompt }                 a background session the model started
  * A child conversation (kind 'subagent' or 'background') has `parent`, the parent's key, and `spawn`, the step's
  * place, so that the child's times fall within its parent's call.
  */
@@ -96,9 +97,9 @@ function turnCount(r, shape) {
 }
 
 /* The headers of `count` conversations of `agent` (see the top of this file). `opts`: { seed, now, mix, folders,
-   others, inFolders, days }. */
+   others, inFolders, days, size }, `size` a factor on the length of every tool call's output (1 by default). */
 function planAgent(agent, count, opts) {
-  const { seed, now, folders, others, inFolders = 0.75, days = 30 } = opts;
+  const { seed, now, folders, others, inFolders = 0.75, days = 30, size = 1 } = opts;
   const mix = opts.mix || SHAPES[agent];
   const counts = apportion(count, mix);
   /* The shapes in a drawn order, so that each kind of conversation is spread through time. */
@@ -118,15 +119,17 @@ function planAgent(agent, count, opts) {
     const times = timesOf(r, start, turns, shape === 'long-compacted');
     const first = rng(seed, agent, n, 'first');
     const prompt = promptOf(first, true);
-    const hasAi = agent === 'claude' && shape !== 'print-run' && shape !== 'commands-only' && r.chance(0.7);
-    const renamed = !['print-run', 'empty', 'commands-only'].includes(shape) && r.chance(0.12);
+    const hasAi = agent === 'claude' && !['print-run', 'commands-only', 'empty'].includes(shape) && r.chance(0.7);
+    /* A conversation never sent a message has no title, but for Codex, which writes one down only once it is named. */
+    const renamed = shape === 'empty' ? agent === 'codex' : !['print-run', 'commands-only'].includes(shape) && r.chance(0.12);
     const named = renamed ? first.title() : hasAi ? first.title() : '';
     const conv = {
       agent, key, n, shape, kind: shape === 'print-run' || shape === 'exec' ? 'background' : 'user', parent: null, children: [],
       folder: folderOf(r, folders, others, inFolders),
       createdAt: times.length ? times[0].at : start, updatedAt: times.length ? times[times.length - 1].endAt : start,
-      prompt, title: named || (shape === 'commands-only' ? '' : prompt.split('\n')[0]), titleFrom: renamed ? 'custom' : hasAi ? 'ai' : shape === 'commands-only' || shape === 'empty' ? '' : 'prompt',
-      archivedAt: 0, times,
+      prompt, title: named || (shape === 'commands-only' || shape === 'empty' ? '' : prompt.split('\n')[0]),
+      titleFrom: renamed ? 'custom' : hasAi ? 'ai' : shape === 'commands-only' || shape === 'empty' ? '' : 'prompt',
+      archivedAt: 0, times, size,
     };
     if (shape === 'archived') conv.archivedAt = conv.updatedAt + Math.round(r.exp(DAY, 5 * DAY));
     out.push(conv);
@@ -141,10 +144,13 @@ function planAgent(agent, count, opts) {
       const child = {
         agent, key: `${key}-${kind === 'subagent' ? 'sub' : 'bg'}`, n, shape: kind === 'subagent' ? 'subagent-child' : 'bg-session', kind, parent: key, spawn: at,
         children: [], folder: conv.folder, createdAt: ctimes[0].at, updatedAt: ctimes[ctimes.length - 1].endAt,
-        prompt: promptOf(cr, true), title: '', titleFrom: 'prompt', archivedAt: 0, times: ctimes, nickname: cr.pick(['Bolt', 'Ivy', 'Moss', 'Rook', 'Juniper', 'Wren']),
+        prompt: promptOf(cr, true), title: '', titleFrom: 'prompt', archivedAt: 0, times: ctimes, size, nickname: cr.pick(['Bolt', 'Ivy', 'Moss', 'Rook', 'Juniper', 'Wren']),
       };
-      child.title = kind === 'subagent' && agent !== 'claude' ? child.nickname : child.prompt.split('\n')[0];
-      conv.children.push({ key: child.key, kind, turn: at });
+      child.description = cr.title().split(' ').slice(0, 4).join(' ');
+      /* What the agent's list calls a subagent: Codex its nickname, OpenCode the task's description; a Claude Code
+         subagent is no row of the list, and a background session is named by its prompt. */
+      child.title = kind === 'subagent' && agent === 'codex' ? child.nickname : kind === 'subagent' && agent === 'opencode' ? child.description : child.prompt.split('\n')[0];
+      conv.children.push({ key: child.key, kind, turn: at, description: child.description, prompt: child.prompt });
       out.push(child);
     }
   }
@@ -176,6 +182,7 @@ function turnsOf(conv, seed) {
   const first = rng(seed, conv.agent, conv.n, conv.parent ? 'child' : 'first');
   const out = [];
   const big = conv.shape === 'long-compacted';
+  const scale = (n) => Math.max(1, Math.round(n * (conv.size || 1)));
   let sinceCompact = 0;
   conv.times.forEach((span, i) => {
     const t = { at: span.at, endAt: span.endAt, user: i === 0 ? (conv.parent ? conv.prompt : promptOf(first, true)) : promptOf(r), origin: 'typed', compaction: null, steps: [] };
@@ -197,23 +204,23 @@ function turnsOf(conv, seed) {
     const at = () => span.at + Math.round((n * ++k) / 12);
     if (conv.shape === 'text-tool-short') {
       steps.push({ type: 'text', text: [r.paragraph(3, 6), r.paragraph(3, 6), r.paragraph(2, 5), `\`\`\`\n${r.code()}\`\`\``, r.paragraph(2, 4)].join('\n\n'), at: at() });
-      steps.push({ type: 'tool', ...toolOf(r, seed, r.int(300, 4000)), at: at(), endAt: at() });
+      steps.push({ type: 'tool', ...toolOf(r, seed, scale(r.int(300, 4000))), at: at(), endAt: at() });
       steps.push({ type: 'text', text: r.words(2, 6).replace(/^./, (c) => c.toUpperCase()) + '.', at: at() });
     } else {
       if (r.chance(0.4)) steps.push({ type: 'thinking', text: r.paragraph(1, 3), at: at() });
       const calls = conv.shape === 'print-run' || conv.shape === 'exec' ? r.int(0, 2) : r.int(big ? 1 : 0, big ? 5 : 3);
       for (let c = 0; c < calls; c++) {
         if (r.chance(0.5)) steps.push({ type: 'text', text: r.sentence(), at: at() });
-        steps.push({ type: 'tool', ...toolOf(r, seed, big ? r.int(1000, 20000) : r.int(120, 9000)), at: at(), endAt: at() });
+        steps.push({ type: 'tool', ...toolOf(r, seed, scale(big ? r.int(1000, 20000) : r.int(120, 9000))), at: at(), endAt: at() });
         if (conv.shape === 'mid-turn' && i === conv.times.length - 1 && c === 0) steps.push({ type: 'interject', text: r.sentence(4, 10), at: at() });
       }
       if (conv.shape === 'mid-turn' && i === conv.times.length - 1 && calls === 0) {
-        steps.push({ type: 'tool', ...toolOf(r, seed, 800), at: at(), endAt: at() });
+        steps.push({ type: 'tool', ...toolOf(r, seed, scale(800)), at: at(), endAt: at() });
         steps.push({ type: 'interject', text: r.sentence(4, 10), at: at() });
       }
       for (const ch of conv.children.filter((c) => c.turn === i)) {
-        if (ch.kind === 'subagent') steps.push({ type: 'agent', childKey: ch.key, description: r.words(2, 5), prompt: r.sentence(6, 14), report: r.paragraph(1, 3), at: at(), endAt: span.endAt - 500 });
-        else steps.push({ type: 'background', childKey: ch.key, jobId: r.hex(8), command: `claude --bg "${r.words(3, 6)}"`, prompt: r.sentence(5, 10), at: at() });
+        if (ch.kind === 'subagent') steps.push({ type: 'agent', childKey: ch.key, description: ch.description, prompt: ch.prompt, report: r.paragraph(1, 3), at: at(), endAt: span.endAt - 500 });
+        else steps.push({ type: 'background', childKey: ch.key, command: `claude --bg ${JSON.stringify(ch.prompt)}`, prompt: ch.prompt, at: at() });
       }
       steps.push({ type: 'text', text: conv.shape === 'print-run' ? r.words(1, 4) : r.paragraph(1, big ? 4 : 3), at: at() });
       if (conv.shape === 'stop-hook' && i === conv.times.length - 1) {

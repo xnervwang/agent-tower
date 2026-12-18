@@ -86,7 +86,7 @@ function writeClaude({ config, convs, seed }) {
       const dir = path.join(config, 'projects', projectName(conv.folder), id.sessionId, 'subagents');
       const subFile = path.join(dir, `agent-${cid.agentId}.jsonl`);
       write(subFile, sub.join('\n') + '\n', child.updatedAt);
-      write(path.join(dir, `agent-${cid.agentId}.meta.json`), JSON.stringify({ toolUseId: toolUseIdOf(conv.key, ch.key, seed), agentType: 'general-purpose', description: child.prompt.split(' ').slice(0, 4).join(' ') }) + '\n', child.updatedAt);
+      write(path.join(dir, `agent-${cid.agentId}.meta.json`), JSON.stringify({ toolUseId: toolUseIdOf(conv.key, ch.key, seed), agentType: 'general-purpose', description: child.description }) + '\n', child.updatedAt);
       out.transcripts.set(ch.key, { id: cid.agentId, file: subFile, parentId: id.sessionId });
     }
     /* A background session's record. */

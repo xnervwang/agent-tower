@@ -63,7 +63,7 @@ function writeCodex({ home, convs, seed }) {
     out.files++;
     out.bytes += Buffer.byteLength(text);
     out.threads.set(conv.key, { id, file });
-    if (conv.titleFrom === 'custom' || conv.shape === 'empty') index.push({ id, thread_name: conv.title || conv.prompt.split(' ').slice(0, 6).join(' '), updated_at: iso(conv.updatedAt), at: conv.updatedAt });
+    if (conv.titleFrom === 'custom') index.push({ id, thread_name: conv.title, updated_at: iso(conv.updatedAt), at: conv.updatedAt });
   }
   if (index.length) {
     index.sort((a, b) => a.at - b.at);

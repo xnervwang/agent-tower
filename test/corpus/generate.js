@@ -28,13 +28,16 @@
  *   --others <n>         other folders conversations start in, not opened by the window (default 30, <out>/work/other-NN)
  *   --in-folders <p>     the share of conversations in the window's folders (default 0.75)
  *   --days <n>           how far back the conversations go (default 30)
+ *   --size <factor>      a factor on the length of every tool call's output, and so on the size of each transcript
+ *                        (default 1: Claude Code transcripts of about 70 KB for a plain one to a few MB for a long one)
  *   --now <time>         the time the corpus is made as of, as an ISO time or epoch ms (default: now, to the minute);
  *                        manifest.json keeps it, and passing it again gives the same corpus
  *   --no-lists           write no list state (lists.js)
  *
  * The folder then holds .claude/ (Claude Code), .codex/ (CODEX_HOME), .local/share/opencode/opencode.db (OpenCode's
- * XDG_DATA_HOME is <out>/.local/share), .agent-work-plan/ (Agent Tower's and Agent Plus's shared folder), .config/Code
- * (a VS Code user data folder with what the extensions keep there as files), work/ (the folders), and:
+ * XDG_DATA_HOME is <out>/.local/share), .agent-work-plan/ (Agent Tower's and Agent Plus's shared folder), .agent-tower/
+ * and .agent-tower-chat/ (Agent Tower's own, empty), .config/Code (a VS Code user data folder with what the extensions
+ * keep there as files), work/ (the folders), and:
  *
  *   manifest.json         { format, seed, now, args, seconds, home, folders, env, userDataDir, agents: { claude, codex,
  *                         opencode: { conversations, children, files, bytes, seconds, shapes: { <shape>: { count, keys,
@@ -73,7 +76,7 @@ const AGENTS = ['claude', 'codex', 'opencode'];
 
 function parseArgs(argv) {
   const o = { seed: 1, claude: DEFAULTS.claude, codex: DEFAULTS.codex, opencode: DEFAULTS.opencode, mix: {}, folders: [], others: 30, inFolders: 0.75, days: 30,
-    now: null, lists: true, force: false, out: '' };
+    now: null, lists: true, force: false, out: '', size: 1 };
   const need = (i) => { if (i >= argv.length) throw new Error(`${argv[i - 1]} needs a value`); return argv[i]; };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -93,6 +96,7 @@ function parseArgs(argv) {
       case '--others': o.others = Math.floor(num(need(++i), a)); break;
       case '--in-folders': o.inFolders = Math.min(1, num(need(++i), a)); break;
       case '--days': o.days = Math.max(1, num(need(++i), a)); break;
+      case '--size': o.size = num(need(++i), a); if (!(o.size > 0)) throw new Error('--size takes a factor above 0'); break;
       case '--now': { const v = need(++i); const t = /^\d+$/.test(v) ? Number(v) : Date.parse(v); if (!Number.isFinite(t)) throw new Error(`--now: ${v} is not a time`); o.now = t; break; }
       case '--no-lists': o.lists = false; break;
       case '--force': o.force = true; break;
@@ -122,8 +126,9 @@ function prepare(out, force) {
 function main(argv) {
   const o = parseArgs(argv);
   if (o.help || !o.out) {
-    const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(6, 70).join('\n');
-    console.log(head.replace(/^ \* ?/gm, '').replace(/^\/\*|\*\/$/gm, ''));
+    const text = fs.readFileSync(__filename, 'utf8');
+    const head = text.slice(text.indexOf('/*') + 2, text.indexOf('*/'));
+    console.log(head.replace(/^ \* ?/gm, '').replace(/DEFAULTS\.(\w+)/g, (_, k) => String(DEFAULTS[k])).trim());
     if (!o.out && !o.help) process.exitCode = 2;
     return;
   }
@@ -143,11 +148,17 @@ function main(argv) {
     fs.mkdirSync(path.join(f, 'src'), { recursive: true });
     if (!fs.existsSync(path.join(f, 'README.md'))) lists.put(path.join(f, 'README.md'), `# ${path.basename(f)}\n\nA folder of the test corpus.\n`, now);
   }
+  /* Agent Tower's own folders, which it fills as it runs: the chat pages' (AGENT_TOWER_CHAT_HOME) and the conversation
+     host's. */
+  for (const d of ['.agent-tower-chat', '.agent-tower']) fs.mkdirSync(path.join(o.out, d), { recursive: true });
   const plan = {};
   for (const a of AGENTS) {
     const mix = o.mix[a] ? { ...SHAPES[a], ...o.mix[a] } : SHAPES[a];
-    plan[a] = planAgent(a, o[a], { seed: o.seed, now, mix, folders, others, inFolders: o.inFolders, days: o.days });
+    plan[a] = planAgent(a, o[a], { seed: o.seed, now, mix, folders, others, inFolders: o.inFolders, days: o.days, size: o.size });
   }
+  /* Every folder a conversation starts in is there, as it is on the machine that ran it: OpenCode does not open a
+     conversation whose folder is gone, and Claude Code finds a transcript's folder from its project folder's name. */
+  for (const f of new Set(AGENTS.flatMap((a) => plan[a].map((c) => c.folder)))) fs.mkdirSync(f, { recursive: true });
   const rel = (f) => (f ? path.relative(o.out, f) : '');
   const rows = [];
   const agents = {};
@@ -177,7 +188,7 @@ function main(argv) {
     t = process.hrtime.bigint();
     const { writeOpenCode } = require('./opencode');
     const dataDir = path.join(o.out, '.local', 'share');
-    const oc = writeOpenCode(dataDir, plan.opencode, { now });
+    const oc = writeOpenCode(dataDir, plan.opencode, { now, seed: o.seed });
     for (const c of plan.opencode) add('opencode', c, oc.ids.get(c.key) || '', oc.db, c.parent ? oc.ids.get(c.parent) : '');
     agents.opencode = { seconds: seconds(t), files: 1, bytes: fs.statSync(oc.db).size, sessions: oc.sessions, messages: oc.messages, parts: oc.parts };
   } else agents.opencode = { seconds: 0, files: 0, bytes: 0 };
@@ -217,9 +228,9 @@ function main(argv) {
 
   const manifest = {
     format: FORMAT, generator: 'test/corpus/generate.js', seed: o.seed, now, nowIso: new Date(now).toISOString(),
-    args: { claude: o.claude, codex: o.codex, opencode: o.opencode, mix: o.mix, folders: o.folders, others: o.others, inFolders: o.inFolders, days: o.days, lists: o.lists },
+    args: { claude: o.claude, codex: o.codex, opencode: o.opencode, mix: o.mix, folders: o.folders, others: o.others, inFolders: o.inFolders, days: o.days, size: o.size, lists: o.lists },
     seconds: seconds(started), home: o.out, folders, others,
-    env: { HOME: '.', CODEX_HOME: '.codex', XDG_DATA_HOME: '.local/share', AGENT_WORK_PLAN_HOME: '.agent-work-plan' },
+    env: { HOME: '.', CODEX_HOME: '.codex', XDG_DATA_HOME: '.local/share', AGENT_WORK_PLAN_HOME: '.agent-work-plan', AGENT_TOWER_CHAT_HOME: '.agent-tower-chat' },
     userDataDir: '.config/Code',
     agents, lists: listInfo,
   };

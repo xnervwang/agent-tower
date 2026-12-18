@@ -16,7 +16,9 @@
  *                 of each shape, archived ones in archived_sessions, names in session_index.jsonl); with
  *                 AGENT_TOWER_CORPUS_CODEX naming a codex program, Codex's own app-server lists them through the
  *                 engine (codex/index.js listSessions), titles and kinds compared
- *   OpenCode      each session's row in opencode.db (title, folder, parent, archive)
+ *   OpenCode      each session's row in opencode.db (title, folder, parent, archive); with AGENT_TOWER_CORPUS_OPENCODE
+ *                 naming an opencode 2 program, OpenCode lists the folder's conversations to Agent Tower's OpenCode
+ *                 module (chat/src/opencode listSessions) with their titles, and one with a subagent opens
  *   List state    the session list's record of each folder (session-store.js) has the groups, pins, colours, archive
  *                 and unread marks manifest.json names; Claude Code Plus's files are read back by the Claude Code
  *                 engine's import (earlier-lists.js)
@@ -176,18 +178,44 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
   if (hasOpenCode) {
     const mine = of('opencode');
     const db = path.join(out, '.local', 'share', 'opencode', 'opencode.db');
-    const q = cp.spawnSync(process.execPath, ['--experimental-sqlite', '--no-warnings', '-e',
-      `const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(process.argv[1], { readOnly: true });
-       console.log(JSON.stringify(d.prepare('select id, title, directory, parent_id, time_archived from session_v2').all()));`, db], { encoding: 'utf8' });
+    /* node:sqlite, behind --experimental-sqlite on the Node versions that have it under that flag. */
+    const read = `const { DatabaseSync } = require('node:sqlite'); const d = new DatabaseSync(process.argv[1], { readOnly: true });
+      console.log(JSON.stringify(d.prepare('select id, title, directory, parent_id, time_archived from session_v2').all()));`;
+    let q = cp.spawnSync(process.execPath, ['-e', read, db], { encoding: 'utf8' });
+    if (q.status !== 0) q = cp.spawnSync(process.execPath, ['--experimental-sqlite', '--no-warnings', '-e', read, db], { encoding: 'utf8' });
     if (q.status !== 0) note(`opencode.db could not be read here: ${q.stderr.split('\n')[0]}`);
     else {
-      const byId = new Map(JSON.parse(q.stdout).map((s) => [s.id, s]));
+      const byId = new Map(JSON.parse(q.stdout).map((x) => [x.id, x]));
       const wrong = mine.filter((r) => {
-        const s = byId.get(r.id);
-        return !s || s.directory !== r.folder || (r.parent ? s.parent_id !== mine.find((p) => p.key === r.parent).id : !!s.parent_id) || !!s.time_archived !== r.archived
-          || (r.shape !== 'empty' && s.title !== r.title);
+        const x = byId.get(r.id);
+        return !x || x.directory !== r.folder || (r.parent ? x.parent_id !== mine.find((p) => p.key === r.parent).id : !!x.parent_id) || !!x.time_archived !== r.archived
+          || (x.title || '') !== r.title;
       }).map((r) => r.key);
       eq([byId.size, wrong], [mine.length, []], `opencode.db has a session for each of the ${mine.length} OpenCode conversations, with its title, folder, parent and archive`);
+    }
+    const opencode = process.env.AGENT_TOWER_CORPUS_OPENCODE || '';
+    if (!opencode) note('OpenCode itself was not run on the corpus: set AGENT_TOWER_CORPUS_OPENCODE to an opencode 2 program to have Agent Tower list it through OpenCode');
+    else {
+      const iso = tmp('corpus-opencode');
+      const env = { PATH: '/usr/bin:/bin', HOME: path.join(iso, 'home'), XDG_DATA_HOME: path.join(out, '.local', 'share'), XDG_CONFIG_HOME: path.join(iso, 'config'),
+        XDG_STATE_HOME: path.join(iso, 'state'), XDG_CACHE_HOME: path.join(iso, 'cache'), OPENCODE_DISABLE_AUTOUPDATE: '1', OPENCODE_DISABLE_MODELS_FETCH: 'true' };
+      const { createOpenCode } = require(path.join(root, 'chat', 'src', 'opencode'));
+      const oc = createOpenCode({ binaryPath: opencode, env, baseEnv: () => env, root: path.join(iso, 'tower'), log: () => {}, exportWaitMs: 30000 });
+      try {
+        const rows = await oc.listSessions({ cwd: alpha, limit: 500 });
+        const roots = rows.filter((x) => !oc.isChild(x.id));
+        /* OpenCode's session/list takes a folder exactly; the ones below it come to the list another way. */
+        const want = mine.filter((r) => r.kind === 'user' && r.folder === alpha);
+        const byId = new Map(mine.map((r) => [r.id, r]));
+        eq([want.filter((r) => !roots.some((x) => x.id === r.id)).map((r) => r.key), roots.filter((x) => !byId.has(x.id) || (x.title || '') !== (byId.get(x.id).title || x.title)).map((x) => x.id)],
+          [[], []], `OpenCode lists the folder's ${want.length} OpenCode conversations to Agent Tower, each with its title`);
+        const sub = mine.find((r) => r.shape === 'subagent' && inside(r.folder, alpha));
+        if (sub) {
+          const h = await oc.openSession(sub.id, { cwd: sub.folder });
+          eq(h.events.some((e) => e.type === 'userMessage') && h.events.some((e) => e.type === 'toolCall'), true, 'a conversation with a subagent opens in Agent Tower through OpenCode, with its messages and calls');
+          h.dispose();
+        }
+      } finally { try { await oc.dispose(); } catch (_) { /* gone */ } }
     }
   }
 
