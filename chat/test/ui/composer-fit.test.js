@@ -396,3 +396,18 @@ test('the pill keeps its last word apart, and the page loads the script after ch
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;/, 'each fit starts from stage 0 with no mark');
   assert.match(SCRIPT, /if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);/, 'a wide box has none');
 });
+
+test("the mode's words count as cut short once they overflow the select by any part of a pixel, as the page then draws its ellipsis, and the next step is taken for them", () => {
+  /* As read in a window on an OpenCode page 300px wide: Ask before edits is 79.211px of words, its select drawn 79.219px
+     wide while they fit and 79, 78.75 and 78.5px wide as the row lost a quarter pixel at a time, its clientWidth 79 each
+     time. Against that whole-pixel width with a pixel to spare, the row took no step at those widths, and the mode showed
+     "Ask before e…". */
+  assert.equal(F.cutOf(79.211, 79.219), 0, 'words that fit are not cut');
+  assert.equal(F.cutOf(79.211, 79.211), 0);
+  for (const w of [79, 78.75, 78.5]) assert.ok(F.cutOf(79.211, w) > 0, `words 0.2 to 0.7px wider than a ${w}px select are cut`);
+  const m = { off: false, modeCut: F.cutOf(79.211, 79), modeShown: 79, font: 13, warm: false, readings: 0, room: 60, roomNoWord: 60, wordCut: false, whole: true, icons: 3 };
+  assert.equal(F.next(m, ['readings', 'icon1']), 'icon2', 'the next of the page\'s own buttons goes up for them');
+  /* The page measures the select's drawn width (composer-fit.js look()), not its clientWidth. */
+  assert.match(SCRIPT, /modeShown = select\.getBoundingClientRect\(\)\.width - px\(c\.paddingLeft\) - px\(c\.paddingRight\) - px\(c\.borderLeftWidth\) - px\(c\.borderRightWidth\);\n\s*modeCut = F\.cutOf\(need, modeShown\);/);
+  assert.doesNotMatch(SCRIPT, /select\.clientWidth/);
+});

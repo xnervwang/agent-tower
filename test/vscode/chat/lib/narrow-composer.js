@@ -115,9 +115,13 @@ function roughNow() {
       const ctx = document.createElement('canvas').getContext('2d');
       const c = getComputedStyle(sel);
       ctx.font = `${c.fontStyle} ${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-      most = Math.max(most, ctx.measureText(sel.options[sel.selectedIndex].text).width - sel.clientWidth - 1);
+      /* Against the select's drawn width, as composer-fit.js counts it (cutOf): its words show an ellipsis as soon as
+         they overflow it by a part of a pixel, which its whole-pixel clientWidth can hide. */
+      const inner = sel.getBoundingClientRect().width - n(c.paddingLeft) - n(c.paddingRight) - n(c.borderLeftWidth) - n(c.borderRightWidth);
+      const d = ctx.measureText(sel.options[sel.selectedIndex].text).width - inner;
+      if (d > 1 / 128) most = Math.max(most, d);
     }
-    return most > 0.5 ? r2(most) : 0;
+    return most > 0 ? Math.max(0.01, r2(most)) : 0;
   };
   const cut = [];
   for (const r of rows) for (const e of r.parts) {

@@ -126,6 +126,16 @@
     return pick && !has(pick) ? pick : null;
   }
 
+  /* How many pixels of words `need` pixels wide a box `width` pixels wide inside cuts short, as the page draws them: any
+     overflow past half of the 64ths of a pixel the page is laid out in, since a select draws its ellipsis as soon as
+     its words do not fit. The box's width is its drawn width, not a whole number of pixels: Ask before edits 0.2px
+     short of its room shows "Ask before e…". */
+  const CUT_SLACK = 1 / 128;
+  function cutOf(need, width) {
+    const d = need - width;
+    return d > CUT_SLACK ? d : 0;
+  }
+
   /* The steps to take. `look(steps)` lays the row out with `steps` taken and reads it (next()). */
   function lower(look) {
     const taken = [];
@@ -191,7 +201,7 @@
     return need > 0 && need <= free;
   }
 
-  return { STEPS, ICONS, SQUEEZES, LINES_SLACK, next, lower, wide, tighter, stays, mapFits };
+  return { STEPS, ICONS, SQUEEZES, LINES_SLACK, next, lower, wide, tighter, stays, mapFits, cutOf };
 }));
 
 (function () {
@@ -310,9 +320,10 @@
       const hold = document.body.dataset.agent === 'Claude Code' && document.body.dataset.clMode === 'plan' && window.ClaudeModeHold
         ? wordsWidth(select, window.ClaudeModeHold.HOLD) : 0;
       const need = Math.max(wordsWidth(select, select.options[select.selectedIndex].text), hold);
-      modeShown = select.clientWidth;
-      modeCut = Math.max(0, need - modeShown - 1);
-      font = px(getComputedStyle(select).fontSize);
+      const c = getComputedStyle(select);
+      modeShown = select.getBoundingClientRect().width - px(c.paddingLeft) - px(c.paddingRight) - px(c.borderLeftWidth) - px(c.borderRightWidth);
+      modeCut = F.cutOf(need, modeShown);
+      font = px(c.fontSize);
     }
     const clock = tools.querySelector('.cl-cache');
     const warm = shown(clock) && clock.dataset.cacheWindow === 'warm';
