@@ -33,11 +33,13 @@
  * The host keeps conversations open by default. It closes one only when its engine sends `pending` events
  * (reportsPending in contract.js), the conversation's latest `pending` list is empty, and it has had no window attached
  * for idleConversationMs (30 minutes by default). Closing it disposes its object, and the engine stops the program that
- * runs only that conversation. The host uses the `pending` list alone to check for work: Claude Code starts MCP
- * servers on stdio at startup, and counting them would keep the conversation open forever because their input closes
- * only when Claude Code ends. With no runner and no window for idleHostMs the host exits; stop() stops each turn that
- * runs and the commands each conversation left running in the background, waits a few seconds for them to end, and
- * then closes everything at once.
+ * runs only that conversation. A conversation that has had no message, and was never handed one, is closed at once when
+ * the last window attached to it leaves (leftUnspoken()): there is nothing in it to go on from, and a window that opens
+ * it again has its engine open it as after the idle close. The host uses the `pending` list alone to check for work:
+ * Claude Code starts MCP servers on stdio at startup, and counting them would keep the conversation open forever
+ * because their input closes only when Claude Code ends. With no runner and no window for idleHostMs the host exits;
+ * stop() stops each turn that runs and the commands each conversation left running in the background, waits a few
+ * seconds for them to end, and then closes everything at once.
  *
  * Requests (params → result), after the handshake:
  *   configure { engines, env }            the engine contexts (context.js) and the window's environment; the first
@@ -175,7 +177,7 @@ const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
 /* How long after a message was handed to a conversation the listings wait for the conversation to give it back; each
-   listing waits so for at most listings.js HOLD_MAX_MS after it was asked. */
+   listing waits this way for at most listings.js HOLD_MAX_MS from when it was asked. */
 const LISTING_HOLD_MS = 10000;
 /* How long a host handing over waits, once its engines let go of their conversations, for the answers to windows' sends
    that they ended to be written, before it closes its connections. */
@@ -191,6 +193,8 @@ const RUNNERS_STOP_MS = 3000;
 const OWN_SESSIONS = new Set(['session', 'worker']);
 /* Why the host closes a conversation a window asked it to let go of (letGo). */
 const LET_GO = 'a window that runs its conversations itself opens it';
+/* Why the host closes a conversation the last window that showed it left before its first message (leftUnspoken). */
+const LEFT_UNSPOKEN = 'it had no message and no window shows it any more';
 /* How long a conversation a window waits to have let go of (letGo) is kept once background work of it ended: its
    program may begin a turn of its own for that end, as Claude Code tells the model that a background command or a
    subagent ended, or that a timer fired, in a turn it begins a few milliseconds later (src/engines/claude/mapper.js
@@ -235,7 +239,7 @@ function pendingItems(ev) {
  *   d                      dirs.js dirs()
  *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
  *   onConfigure(params, previous)  hears every configure (context.js update, the window's environment); `previous` is
- *                          the environment the same window's configure before left, null for its first
+ *                          the environment from the same window's previous configure, null for its first
  *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
  *                          that window and then for each conversation it creates or opens
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
@@ -468,8 +472,9 @@ function createHost(deps) {
     const e = backend && typeof backend.engine === 'function' ? backend.engine(eid) : null;
     return !!e && typeof e.suspend === 'function';
   };
-  /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back while
-     a turn runs, which an engine whose suspend() leaves them (suspendDropsHeld, OpenCode's) would lose. */
+  /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back
+     while a turn runs. An engine whose suspend() leaves those behind (suspendDropsHeld, as OpenCode's does) would lose
+     them. */
   const keepsAll = (rec) => {
     if (!keepsPrograms(rec.engine)) return false;
     const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
@@ -481,7 +486,8 @@ function createHost(deps) {
      that to the next host, a turn with its prompts open too (Claude Code's and OpenCode's take the running program on
      there): what goes on is its suspend()'s to say, as when the restart command restarts the host. */
   function holdsHandover(rec) {
-    /* An engine that leaves the program but not the messages held back behind its turn (keepsAll()) waits for those. */
+    /* An engine that would hand over its program but lose the messages held back behind its turn (keepsAll()) holds
+       the hand-over until they have gone. */
     if (keepsPrograms(rec.engine) && !keepsAll(rec)) return true;
     if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
     return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
@@ -491,9 +497,9 @@ function createHost(deps) {
      host lists it nowhere it lists its conversations (conversations, the state file's `standby`, module-api.js
      sessions()). The one that message starts is listed. */
   const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
-  /* Whether `rec` has had no message yet (SPOKE). While no window shows it, it is no conversation the user has, and the
-     host lists it nowhere it lists its conversations (the state file's `empty` with `attached` 0, module-api.js
-     sessions()); while a window shows it, it is listed as a new conversation (`empty`). */
+  /* Whether `rec` has had no message yet (SPOKE). While no window shows it, it is not one of the user's conversations,
+     and the host leaves it out of every list of its conversations (the state file's `empty` with `attached` 0,
+     module-api.js sessions()); while a window shows it, it is listed as a new conversation (`empty`). */
   const unspoken = (rec) => !!rec && rec.spoke !== true;
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
@@ -524,7 +530,7 @@ function createHost(deps) {
     state.set(rec.key, row);
     review(rec);
     handoff.review();
-    /* With no runner and no window, the end of a conversation's work is what lets the host's wait to exit begin. */
+    /* With no runner and no window, the host starts its wait to exit once a conversation's work ends. */
     if (!hostTimer && server && !(runners && runners.count()) && !authed().length) reviewHost();
   }
 
@@ -565,8 +571,27 @@ function createHost(deps) {
       closeRecord(rec, { why: LET_GO });
     });
   }
+  /* Whether `rec` is to be closed at once: a window attached to it since it opened here (`shown`), the last one has
+     left, and it has had no message (unspoken()) nor been handed one, with no turn running and no work going on. One
+     no window has attached to (a supervisor's --open before its first message, one taken on from an earlier host) is
+     left to the idle close, and so is every one while the host stops or hands over, which keeps what it hands on. */
+  const leftUnspoken = (rec) => !closing && rec.shown === true && !rec.clients.size && !rec.receipts.size && !rec.handed.length && unspoken(rec)
+    && turnOver(rec.conv) && !busy(rec);
+  function reviewLeft(rec) {
+    if (rec.leftSoon || !leftUnspoken(rec)) return;
+    rec.leftSoon = true;
+    /* Not from within the call that got here (noteState() runs inside many), and after a window's attach that came in
+       the same turn of the event loop. */
+    setImmediate(() => {
+      rec.leftSoon = false;
+      if (records.get(rec.key) !== rec || !leftUnspoken(rec)) return;
+      log(`closing ${rec.key}: ${LEFT_UNSPOKEN}`);
+      closeRecord(rec, { why: LEFT_UNSPOKEN });
+    });
+  }
   function review(rec) {
     reviewLetGo(rec);
+    reviewLeft(rec);
     const may = records.get(rec.key) === rec && mayClose(rec);
     if (may && !rec.idleTimer) {
       rec.idleTimer = setTimeout(() => {
@@ -717,6 +742,8 @@ function createHost(deps) {
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
       /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
       userAt: 0, otherAt: 0,
+      /* Whether a window has attached to it since it opened here (leftUnspoken). */
+      shown: false,
       /* Whether it has had a message (SPOKE): from its history, the events an earlier host took, or what its engine says
          of its last message and reply. */
       spoke: unread || spokeIn(base) || (!!saved && spokeIn(saved.events.map((x) => x.ev))) || Number(conv.lastUserAt) > 0 || Number(conv.lastReplyAt) > 0 };
@@ -1051,6 +1078,7 @@ function createHost(deps) {
         work: [...rec.work.values()] };
       rec.clients.add(c);
       c.records.add(rec);
+      rec.shown = true;
       noteState(rec);
       return out;
     },
@@ -1432,8 +1460,8 @@ function createHost(deps) {
     return false;
   }
 
-  /* Whether the host has nothing to keep it: no runner, no window, and no conversation with something going (busy()),
-     as one whose program starts again after it exited. */
+  /* Whether nothing keeps the host running: no runner, no window, and no conversation with something going (busy()),
+     such as one whose program starts again after it exited. */
   const hostIdle = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
   function reviewHost() {
     if (reviewUninstalled()) return;

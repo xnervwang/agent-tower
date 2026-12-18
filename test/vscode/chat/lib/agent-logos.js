@@ -185,12 +185,16 @@ function readOwnInk() {
     strong: paint(probe('var(--at-ink-strong)')), fg: paint(probe('var(--vscode-foreground)')) };
 }
 
-/* An empty page's context ring, its share's dash and whether it is drawn, and the Focus view button's opacity while it
-   shows. */
+/* An empty page's context ring, its share's dash and whether it is drawn, and while the Focus view button shows, the
+   opacity of the button itself, of the glyph shown in it, and the opacity the button is drawn at (its own times its
+   ancestors', which its focus ring is drawn at too) beside the same of the About button next to it. */
 function readFoot() {
-  const fill = document.querySelector('#ring .fill'), focus = document.getElementById('focusBtn');
+  const fill = document.querySelector('#ring .fill'), focus = document.getElementById('focusBtn'), info = document.getElementById('infoBtn');
+  const drawnAt = (n) => { let o = 1; for (let x = n; x && x.nodeType === 1; x = x.parentElement) o *= Number(getComputedStyle(x).opacity); return Math.round(o * 1000) / 1000; };
+  const glyph = focus ? [...focus.children].find((g) => g.getClientRects().length > 0) : null;
   return { dash: fill ? fill.getAttribute('stroke-dasharray') : null, drawn: !!fill && getComputedStyle(fill).visibility === 'visible',
-    focus: focus && !focus.hidden && focus.getClientRects().length ? { opacity: getComputedStyle(focus).opacity, pressed: focus.getAttribute('aria-pressed') } : null };
+    focus: focus && !focus.hidden && focus.getClientRects().length ? { opacity: getComputedStyle(focus).opacity, glyph: glyph ? getComputedStyle(glyph).opacity : null,
+      drawnAt: drawnAt(focus), infoAt: info && info.getClientRects().length ? drawnAt(info) : null, pressed: focus.getAttribute('aria-pressed') } : null };
 }
 
 /* 8-bit sRGB to Oklab and back (Bjorn Ottosson's matrices). */
@@ -799,12 +803,15 @@ async function run(t) {
         if (th === LOOK_THEMES[0]) {
           /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
              OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
-             off, at 0.6 of its opacity on the first two. */
+             off, its glyph at 0.6 of its opacity on the first two, the button itself, and so its focus ring, drawn as
+             whole as the About button beside it. */
           const foot = await f.evaluate(readFoot).catch(() => null);
           if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s ring draws no share', foot);
           else {
             check(!!foot && foot.drawn && foot.dash === '6 100', `empty look: a new ${NAMES[agent]} conversation's ring draws its least share, 6 of its hundredths, before anything is used, as the Claude Code panel's`, foot);
-            check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.opacity === '0.6')), `empty look: a new ${NAMES[agent]} conversation's Focus view button, off, at 0.6 of its opacity`, foot);
+            check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.glyph === '0.6' && foot.focus.opacity === '1'
+              && (foot.focus.infoAt == null || foot.focus.drawnAt === foot.focus.infoAt))),
+              `empty look: a new ${NAMES[agent]} conversation's Focus view button, off, its glyph at 0.6 of its opacity, the button itself whole, so that its focus ring is as strong as the About button's beside it`, foot);
           }
         }
         if (!PICTURED.includes(`${agent} ${th.name}`)) continue;

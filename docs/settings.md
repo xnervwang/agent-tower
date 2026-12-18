@@ -223,12 +223,9 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Fix with Agent Tower** | no | The editor's quick fixes on an error or a warning; a failed test's message | [Chat pages](chat.md#commands) |
 | **Agent Tower: Add Cell to Chat** | yes, in a notebook, in a trusted workspace | A notebook cell's title bar | [Chat pages](chat.md#commands) |
 | **Resolve Merge Conflicts** | yes, in a trusted workspace | The title bar of a file with merge conflicts; the Merge Changes group of the Source Control view | [Chat pages](chat.md#commands) |
-| **Yes** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode permission request opens | [Chat pages](chat.md#commands) |
-| **Yes, and Don't Ask Again** | no | The title bar of the diff an OpenCode permission request opens | [Chat pages](chat.md#commands) |
-| **No** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode permission request opens | [Chat pages](chat.md#commands) |
-| **Allow Once** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Allow in This Project** | no | The title bar of the diff a Codex permission request opens | [Chat pages](chat.md#commands) |
-| **Deny** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow Once** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Allow in This Project** | no | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
+| **Deny** | yes, in such a diff, in a trusted workspace | The title bar of the diff an OpenCode or Codex permission request opens | [Chat pages](chat.md#commands) |
 | **Accept Proposed Changes** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Reject Proposed Changes** | yes, in such a diff, in a trusted workspace | The title bar of the diff a Claude Code permission request opens | [Claude Code](claude.md#requests-to-change-a-file) |
 | **Review Session Changes** | yes, in a trusted workspace |  | [Claude Code](claude.md#changed-files) |

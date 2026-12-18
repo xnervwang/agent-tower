@@ -4,15 +4,16 @@
 
 'use strict';
 /*
- * The mode and channel pickers of the row under the message box keep the room of their widest choice. Each picker's
- * select is as wide as the choice it shows (chat.css #tools select: field-sizing), and the pickers are at the row's
- * right end, so a choice of another width would move every button left of them. The picker keeps, to its own left, the
- * width its widest choice takes over the one it shows (--pick-room, which chat.css makes its left margin): the pill
- * itself hugs the buttons after it and its left edge moves, as a picker next to the row's spacer would, and nothing
- * else does. Codex's page draws its own mode button and is left alone.
+ * The mode and channel pickers of the row under the message box keep enough space for their widest choice. Each
+ * picker's select is as wide as the choice it shows (chat.css #tools select: field-sizing), and the pickers are at the
+ * row's right end, so a choice of another width would move every button left of them. The picker keeps, to its own
+ * left, the room that room() gives (--pick-room, which chat.css makes its left margin): the pill itself hugs the
+ * buttons after it and its left edge moves, as a picker next to the row's spacer would, and nothing else does. Codex's
+ * page draws its own mode button and is left alone.
  *
- *   room(widths, now)     the room to keep: the widest of `widths` (each choice's text width) over `now`, the width
- *                         the select is drawn at (which claude-mode-pill.css can make wider than its words), 0 with none
+ *   room(widths, now)     the extra width to keep: how far the widest of `widths` (each choice's text width) exceeds
+ *                         `now`, the width the select is drawn at (which claude-mode-pill.css can make wider than its
+ *                         words); 0 with none
  *   watch(doc, measure)   keeps --pick-room on each picker of doc's row up to date as its select's choices or the one
  *                         shown change; `measure(text, select)` gives a text's width in the select's font
  */
@@ -29,7 +30,7 @@
     return Math.max(0, Math.round((Math.max(...ws) - now) * 64) / 64);
   }
 
-  /* A text's width in `select`'s font, measured on a canvas. */
+  /* The default `measure`, on a canvas. */
   function canvasMeasure() {
     let cx = null;
     return (text, select) => {
@@ -44,7 +45,7 @@
   function watch(doc = document, measure = canvasMeasure()) {
     if (!doc || !doc.body || doc.body.dataset.agent === 'Codex') return null;
     const sels = [...doc.querySelectorAll(SELECTS)];
-    /* The room of `sel`: the choices it can show, each no wider than the select may grow. */
+    /* Sets the room of `sel` from the choices it can show, each counted no wider than the select's max-width. */
     const fit = (sel) => {
       const pick = sel.parentElement;
       if (!pick) return;
@@ -58,7 +59,8 @@
     for (const sel of sels) {
       fit(sel);
       sel.addEventListener('change', () => fit(sel));
-      /* Its width changes as the choice it shows does, whoever set it; its choices as the host sends them. */
+      /* Its width changes with the choice it shows, whoever sets it, and its choices change when the host sends new
+         ones. */
       if (typeof ResizeObserver === 'function') new ResizeObserver(() => fit(sel)).observe(sel);
       if (typeof MutationObserver === 'function') new MutationObserver(() => fit(sel)).observe(sel, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
     }

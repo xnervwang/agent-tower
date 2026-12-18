@@ -2071,7 +2071,8 @@ body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
 
 /* ---------- requests: the open one sits right above the message box ---------- */
 
-/* A request's card takes the focus on a click, for Enter to answer it (chat.js P.enterAnswers), and draws no ring for it. */
+/* A request's card takes the focus from the keyboard (claude-card-states.js), not from a click (chat.js keepFocusOnPress),
+   and draws no ring for it. */
 .permission:focus {
   outline: none;
 }
@@ -9529,6 +9530,17 @@ body #pinned {
 body #log > #status {
   min-height: 24px;
   margin: 4px 0 0;
+}
+/* Under a reply the line stands 4px higher and gives back 4px under it, so that it takes 16px of the log's height, the
+   room the reply keeps under it once the turn ends (data-log-end): as the line goes at the turn's end, the turn's rows
+   stay where they were, as the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place, and its
+   words stay clear of the bar's fading strip. On a Codex page it gives back 4px under it, so that it takes the room of
+   the turn's figures that come in its place (.figures-row). The line saying a retry or a compaction keeps its room. */
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
+  margin: -4px 0 -4px;
+}
+body[data-agent="Codex"] #log > #status {
+  margin-bottom: -4px;
 }
 /* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
    Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey

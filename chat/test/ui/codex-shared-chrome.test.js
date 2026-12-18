@@ -225,6 +225,25 @@ test("in the sidebar a Codex page still draws Codex's own header", () => withPag
   assert.deepEqual(bar.querySelector('.cx-head-acts').children.map((c) => c.className), ['cx-head-btn cx-actions', 'cx-head-btn cx-recent', 'cx-head-btn cx-settings', 'cx-head-btn cx-new']);
 }));
 
+/* The sidebar's header cuts a long title with an ellipsis, as the header in a tab does and Codex's own: the title
+   button lays out a row, and words put straight in it would be cut mid-letter with none. */
+test("in the sidebar Codex's header puts the title in a box of its own that ends it with an ellipsis where it is cut", () => withPage({ head: false }, (p) => {
+  p.state.head = { status: 'idle', title: 'Ask me which config to change.' };
+  p.chrome.paint();
+  const title = p.doc.body.querySelector('.cx-head-title');
+  assert.ok(title);
+  assert.deepEqual(title.children.map((c) => (c.nodeType === 1 ? c.className : '#text')), ['cx-head-words'], 'the words in their box, nothing straight in the button');
+  assert.equal(title.textContent, 'Ask me which config to change.');
+  p.state.head = { status: 'idle', title: 'Current card grid code store pause handle.' };
+  p.chrome.paint();
+  assert.deepEqual(title.children.map((c) => (c.nodeType === 1 ? c.className : '#text')), ['cx-head-words'], 'a new title goes in the same box');
+  assert.equal(title.textContent, 'Current card grid code store pause handle.');
+  assert.match(rule('.cx-head-title'), /display: flex;/, 'the button is a row');
+  assert.match(rule('.cx-head-title'), /white-space: nowrap;/);
+  const words = rule('.cx-head-words');
+  for (const d of ['min-width: 0;', 'overflow: hidden;', 'text-overflow: ellipsis;']) assert.ok(words.includes(d), d);
+}));
+
 /* ---- the toolbar ---- */
 
 test("a Codex page's toolbar has the other pages' buttons in their order: +, /, the ring and the model, then ℹ and ♪, the mode and send", () => {

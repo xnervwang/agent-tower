@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * Stopping the old process of a conversation that two or more processes run:
- * the chat pages offer a way to stop one of the processes their engine started
- * (chat/index.js, when the Claude Code engine has stopProcess()), and the Supervisor panel and the supervisors in a
- * window use it (src/supervisors/view.js, window.js). The conversation host stops one with its engines' own
- * stopProcess() (src/agent-host/host-supervisors.js). Nothing outside this extension reaches this module.
+ * Stopping the old process of a conversation that two or more processes run: the chat pages offer a way to stop one of
+ * the processes their engine started (chat/index.js, when the Claude Code engine has stopProcess()), and the Supervisor
+ * panel and the supervisors in a window use it (src/supervisors/view.js, window.js). The conversation host stops one
+ * with its engines' own stopProcess() (src/agent-host/host-supervisors.js). Nothing outside this extension reaches this
+ * module.
  *
  *   offer(fn, { can, sourceId })
  *                          fn(sessionId, proc) -> Promise<boolean>, proc a row's process ({ pid, startedAt, ... }); `can()`
@@ -29,9 +29,8 @@
  *   post(address, text, opts?)  -> Promise<boolean>: `text` written to inbox socket `address` as one line
  *   oldOne(procs, windows, key)  the process the button stops: when the processes run copies of the transcript in
  *                          different folders (a row's `copy`), the one on the old copy, and none while no copy is old;
- *                          else the first whose extension host has no window (no live entry
- *                          beside the supervisors' table names it), else the one that started first; null for fewer
- *                          than two
+ *                          else the first whose extension host has no window (no live entry beside the supervisors'
+ *                          table names it), else the one that started first; null for fewer than two
  *   windowless(p, windows, key)  whether process `p` of conversation `key` runs in an extension host whose window is
  *                          gone
  *   autoStop(opts)         the stop by itself of an idle process whose window is gone, for whichever carries the
@@ -90,10 +89,10 @@ function describe(p, windows = [], key = '') {
 
 /*
  * Writes `text` to the inbox socket `address` (a path, or 'uds:' and a path, as a session record's messagingSocketPath
- * gives it) as one line: Claude Code documents the socket for
- * scripts posting into a session, not the line it reads; this is the shape Claude Code takes, and an idle session starts
- * a turn with it. Not on native Windows, where a connection first has to give a token only the session itself holds.
- * Promise of whether the socket took the line; never rejects.
+ * gives it) as one line: Claude Code documents the socket for scripts posting into a session, not the line it reads;
+ * this is the shape Claude Code takes, and an idle session starts a turn with it. Not on native Windows, where a
+ * connection first has to give a token only the session itself holds. Promise of whether the socket took the line;
+ * never rejects.
  */
 const POST_MS = 3000;
 function post(address, text, { from = 'agent-tower', timeoutMs = POST_MS, platform = process.platform, connect = (p) => net.connect(p) } = {}) {
@@ -114,12 +113,11 @@ function post(address, text, { from = 'agent-tower', timeoutMs = POST_MS, platfo
    nothing is not taken for a refusal and the message is not written a second time. */
 const took = (r) => !(r === false || (!!r && typeof r === 'object' && typeof r.outcome === 'string' && r.outcome !== 'submitted'));
 
-/* The lead learns which process was stopped and why; the conversation learns which of
-   its background work stopped with the old process, so that it starts again what it still needs. That goes through
-   the service's send(), which reaches a conversation whose program Agent Tower runs; where another program runs it,
-   as claude in a terminal, which Agent Tower does not send to, it goes to the inbox socket of the process that still
-   runs it (ctx.inbox). When it reaches neither, the lead is told
-   that it did not. */
+/* The lead learns which process was stopped and why; the conversation learns which of its background work stopped with
+   the old process, so that it starts again what it still needs. That goes through the service's send(), which reaches a
+   conversation whose program Agent Tower runs; where another program runs it, as claude in a terminal, which Agent
+   Tower does not send to, it goes to the inbox socket of the process that still runs it (ctx.inbox). When it reaches
+   neither, the lead is told that it did not. */
 async function tellAbout(how, ctx = {}) {
   const p = ctx.proc || {}, name = ctx.title ? `"${ctx.title}"` : 'a conversation';
   const lead = typeof ctx.leadOf === 'function' ? ctx.leadOf(ctx.key) : '';
@@ -199,11 +197,11 @@ const procId = (p) => `${p.pid}:${p.startedAt || 0}`;
 const claimName = (p) => `${Number(p.pid) || 0}-${Number(p.startedAt) || 0}-${String(ownDomain() || 'local').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120)}.json`;
 
 /*
- * The stop by itself of an old process: a conversation that two or more processes run, one
- * of them idle in an extension host whose window is gone (its row's `idle`, which its engine gives once the process has
- * done nothing for two minutes) while another has a window, has that one stopped, and its lead is told (tellAbout
- * 'auto'). Whichever carries the supervisors' requests out runs it after each pass: a window (window.js) or the
- * conversation host (src/agent-host/host-supervisors.js), each with its own way to stop a process.
+ * The stop by itself of an old process: a conversation that two or more processes run, one of them idle in an extension
+ * host whose window is gone (its row's `idle`, which its engine gives once the process has done nothing for two
+ * minutes) while another has a window, has that one stopped, and its lead is told (tellAbout 'auto'). Whichever carries
+ * the supervisors' requests out runs it after each pass: a window (window.js) or the conversation host
+ * (src/agent-host/host-supervisors.js), each with its own way to stop a process.
  *
  * A process is tried once. Whoever stops it claims it first: a file of its own under <dir>/process-stops/, named by its
  * pid, its start and this machine, which only one process can create. So a window and the host, or two windows, that
