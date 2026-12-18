@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Why a reply's local file is not shown as an image, worded for the page it is on (src/host/reply-images.js): on a
- * Claude Code conversation's page three of the reasons read as Claude Code Plus words them under the Claude Code
- * panel's replies, and on the OpenCode and Codex pages as OpenCode Agent Plus words them; the other reasons read the
+ * Claude Code conversation's page three of the reasons are worded one way, and on the OpenCode and Codex pages
+ * another; the other reasons read the
  * same on every page.
  */
 const test = require('node:test');
@@ -26,7 +26,7 @@ function files(t) {
   return { dir, noise, big, text: path.join(dir, 'notes.txt'), gone: path.join(dir, 'gone.png') };
 }
 
-test("on a Claude Code page three of the reasons use Claude Code Plus's words", async (t) => {
+test("on a Claude Code page three of the reasons use the Claude Code page's words", async (t) => {
   const f = files(t);
   const opts = { engine: 'claude' };
   assert.deepEqual(await loadImage(f.text, opts), { ok: false, reason: 'This is not a PNG, JPEG, GIF, WebP or SVG image file.' });
@@ -37,7 +37,7 @@ test("on a Claude Code page three of the reasons use Claude Code Plus's words", 
   assert.deepEqual(await loadImage('picture.png', opts), { ok: false, reason: 'Only an absolute path or a file:// address is shown as an image.' });
 });
 
-test("on an OpenCode or Codex page, or one with no engine, the reasons use OpenCode Agent Plus's words", async (t) => {
+test("on an OpenCode or Codex page, or one with no engine, the three reasons use the shared wording", async (t) => {
   const f = files(t);
   for (const engine of ['opencode', 'codex', '', undefined]) {
     const opts = engine === undefined ? undefined : { engine };

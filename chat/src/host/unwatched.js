@@ -8,8 +8,7 @@
  * (WAITING_OUTSIDE: a build, someone, other) and nothing of its own is watching for that. OpenCode starts a turn by itself when a background
  * command or a subagent of the conversation ends, so the conversation's lead supervisor is told: if the lead has the
  * conversation start one background command that exits when the wait is over, the command's end wakes the
- * conversation, with no timer of its own and no polling by the lead. This follows Claude Code Plus's notice of the same
- * kind.
+ * conversation, with no timer of its own and no polling by the lead.
  *
  * Every CHECK_MS, each window checks the conversations it shows. A conversation qualifies when:
  *   - <plans>/<id>.steward.json names its lead (steward.js readLead);
@@ -89,7 +88,7 @@ function noticeLine(c, { seesDetached = true, platform = process.platform } = {}
       + `with nothing of its own running to wake it. You were told ${hoursAgo(c.now - c.told)} ago.`
       + (c.last ? ' This is the last notice about this row.' : '');
   }
-  /* A Claude Code conversation's own engine lists all it waits for (its pending event), in Claude Code Plus's words. */
+  /* A Claude Code conversation's own engine lists all it waits for (its pending event). */
   if (c.engine === 'claude') {
     return `- ${name} has been idle for ${minutes(c.now - c.since)} minutes, since ${clockOf(c.since)}, and row ${c.row.num} of its plan, `
       + `"${clip(c.row.title)}", waits on ${waits}${c.row.note ? `: "${c.row.note}"` : ''}. It runs no background command, claude --bg or `

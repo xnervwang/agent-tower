@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * src/host/retitle.js for Codex, as Codex Plus takes a Codex conversation's rename request: the folder is read every
+ * How src/host/retitle.js takes a Codex conversation's rename request: the folder is read every
  * half second whether or not a conversation is open here; a conversation no window shows is renamed after
  * OTHERS_WAIT_MS once its rollout has the set_title call or a shell command that runs retitle.py with the title; any
- * file older than ten minutes goes; and the reasons are Codex Plus's, with no suggestion the plugin adds itself.
+ * file older than ten minutes goes; and a refusal gives its reason with no suggestion the plugin adds itself.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ test('the Codex folder is read every half second, with no conversation open here
   try {
     assert.equal(CODEX_POLL_MS, 500);
     t.r.opened();
-    assert.equal(t.r.watching(), true, 'it reads the folder with nothing open here, as Codex Plus does');
+    assert.equal(t.r.watching(), true, 'it reads the folder with nothing open here');
   } finally { t.done(); }
 });
 
@@ -117,7 +117,7 @@ test("asked is refused when a supervisor's message is the latest in the rollout 
   assert.deepEqual((await run([[TYPED, 31 * MIN], [PEER, 10 * MIN]])).slice(0, 2), ['refused', []], 'the user typed 31 minutes before the call');
 });
 
-test("the reasons are Codex Plus's, and a title the user gave is refused with no suggestion added", async () => {
+test("a refusal gives its reason, and a title the user gave is refused with no suggestion added", async () => {
   const t = setup();
   try {
     t.ask();

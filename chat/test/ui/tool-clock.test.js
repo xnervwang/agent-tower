@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Tests for the end of the working line while calls run out of view (media/chat.js toolClock), as Claude Code Plus and
- * Codex Plus write it: the call's name, how long it has run and since when, or how many run.
+ * Tests for the end of the working line while calls run out of view (media/chat.js toolClock): the call's name, how
+ * long it has run and since when, or how many run.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

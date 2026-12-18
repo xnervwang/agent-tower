@@ -4,7 +4,7 @@
 
 # VS Code draws Agent Tower's views, notifications and status bar entries differently on Linux, macOS and Windows,
 # and check.yml runs on Linux only, with no window. This installs the newest VS Code on each of the three and runs
-# test/vscode/run.js there, with a stand-in agent in place of Codex Plus or Claude Code Plus. The chat job runs the
+# test/vscode/run.js there, with a stand-in agent in place of a real one. The chat job runs the
 # chat pages' window test, test/vscode/chat/run.js, on the same .vsix: on the VS Code version set in that script, with
 # chat/test/vscode/fake-backend.js in place of OpenCode, once as usual and once in Restricted Mode.
 #

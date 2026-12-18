@@ -28,7 +28,7 @@ function codexHead(extra = {}) {
   return vm.head(s);
 }
 
-test("the hover of a conversation that says where it compacts has Codex Plus's rows: the window, what is in it, the compaction point and the conversation's tokens", () => {
+test("the hover of a conversation that says where it compacts has these rows: the window, what is in it, the compaction point and the conversation's tokens", () => {
   assert.deepEqual(R.meterLines(codexHead(), 'high'), [
     'gpt-5.5 high · 22.0k / 828.4k tokens (3%)',
     '',

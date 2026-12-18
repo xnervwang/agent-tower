@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The file a message takes along when the editor in front is not a text editor of a file on disk: a notebook, a custom
- * editor such as the image preview, or an untitled document. Claude Code's panel (2.1.346, with the Claude Code Plus
- * patch that keeps only a URI on a file system or untitled) attaches each of them as the open file; another
+ * editor such as the image preview, or an untitled document. Claude Code's panel (2.1.346, patched to keep only a
+ * URI on a file system or untitled) attaches each of them as the open file; another
  * extension's tab, a Markdown preview or a conversation tab of Agent Tower's own is not a file and goes with nothing.
  */
 const test = require('node:test');

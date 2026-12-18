@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * Builds the list for the Conversations view (src/conversations-view.js) from every registered source. From
- * src/conversations.js of vscode-claude-code-plus bb28f51: assemble() and what it needs, without Claude Code's own
- * listing, which stays in that extension's source.
+ * Builds the list for the Conversations view (src/conversations-view.js) from every registered source. It holds
+ * assemble() and what it needs, without Claude Code's own listing, which stays in that agent's source.
  *
  * A conversation's state (turn running, permission prompt, unread reply, idle) is its source's. Its plan adds the
  * `doing` rows and the questions on rows waiting on the user; a question asked after the user's last message marks the

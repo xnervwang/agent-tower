@@ -9,7 +9,7 @@
  *
  *   - the delete confirmation and the delete (src/engines/claude/deletion.js, index.js describeDeletion and
  *     deleteSession): its scratch session folders go with it and are counted, and the `claude --bg` sessions it started
- *     stay and are named, as Claude Code Plus's confirmation names them;
+ *     stay and are named;
  *   - the plans Claude Code Plus's uninstall copied out, taken into the work plan plugin's plans folder
  *     (chat/src/claude-workplan takeCopies(), from register()).
  */
@@ -27,7 +27,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
   {
     const D = require(path.join(root, 'src', 'engines', 'claude', 'deletion.js'));
     eq([0, 1023, 1024, 1536, 10240, 10 * 1048576 + 300000, 1.5 * 1048576, 3 * 1073741824].map(D.size), ['0 B', '1023 B', '1 KB', '1.5 KB', '10 KB', '10 MB', '1.5 MB', '3 GB'],
-      'a size is written as Claude Code Plus\'s confirmation writes it');
+      'a size is written in B, KB, MB or GB, with one decimal at most');
     eq(D.notDeleted([{ id: '1a2b3c4d', name: 'echo reply', bytes: 179200 }]),
       'Not deleted: the background session it started, "echo reply" (175 KB), which Claude Code removes after its own retention period',
       'one background session it started is named with its size');
@@ -78,7 +78,7 @@ module.exports = async ({ eq, note, tmp, root }) => {
       const two = sizeOf(path.join(config, 'jobs', '2b3c4d5e')) + 100;
       eq(what.replace(/\(\d+(?:\.\d)? (?:B|KB)\)/g, '(n)'),
         `1 transcript, its scratch folder (${linked ? 4 : 3} files) (n). Not deleted: the 2 background sessions it started, "bg-one echo reply" (n), 2b3c4d5e (n), which Claude Code removes after its own retention period`,
-        'the confirmation counts its scratch folders and names the background sessions it started, which are not deleted, as Claude Code Plus\'s does');
+        'the confirmation counts its scratch folders and names the background sessions it started, which are not deleted');
       eq(sizes, [D.size(transcript + scratch), D.size(one), D.size(two)],
         'the sizes are of what goes, with the scratch folders, and of each background session\'s job record and its own conversation\'s files');
       eq((await engine.describeDeletion([other]))[0].what, 'its scratch folder (1 file) (1 B)', 'a conversation with no transcript left still says what of it is on disk');

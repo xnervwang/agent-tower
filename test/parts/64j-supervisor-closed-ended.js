@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Two notices a lead supervisor gets, as Claude Code Plus gives them (src/supervisors/notices.js): the top-level rows a
+ * Two notices a lead supervisor gets (src/supervisors/notices.js): the top-level rows a
  * conversation closed in turns that neither a supervisor nor the user started, once it has stopped, each row once, and
  * none for a row closed in a turn the user started; and a claude --bg session or claude -p worker it started that ended
  * without finishing, as its row's `work` says, each once.

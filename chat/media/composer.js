@@ -879,8 +879,7 @@
     return { open: false, last: now };
   }
 
-  /* The ℹ and ♪ buttons under the message box in Claude Code Plus's words, on every page; the chime button names the
-     agent as Claude Code Plus names Claude Code, "Claude". */
+  /* The ℹ and ♪ buttons under the message box, on every page; the chime button names Claude Code "Claude". */
   const INFO_TITLE = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, '
     + 'their size, and the token mode';
   function chimeTitle(on, agent) {
@@ -890,7 +889,7 @@
   }
   /* How long a value of the information box says "copied" in its place once a click has copied it. */
   const INFO_COPIED_MS = 900;
-  /* Where the information box goes, as Claude Code Plus places its own: its bottom 6px above the ℹ button, its left edge
+  /* Where the information box goes: its bottom 6px above the ℹ button, its left edge
      at the button's but at least 8px inside the page on either side. `button` and `dock` are client rects, `width` the
      box's and `view` the page's width; the place is the dock's { bottom, left } in pixels. */
   function infoPlace(button, dock, width, view) {
@@ -904,7 +903,7 @@
      Agent Tower sends no notice for its reply, and so does one that answered with quiet replies only (`quietEnd`); a
      request in either still chimes, since it waits for the user. */
   /* A Codex conversation's (`agent` 'Codex') chimes for the requests that are new since `was` (`waits`, view-model
-     head().waits): the question's when all of them are questions, the permission's otherwise, as Codex Plus does, and
+     head().waits): the question's when all of them are questions, the permission's otherwise, and
      ends a turn that only a notice began (`byNotice`) with the chime too. */
   function chimeKind(was, now, agent = '') {
     if (!was || !now) return null;
@@ -957,7 +956,7 @@
     }).join('\n');
   }
 
-  /* A Codex goal's status in Codex Plus's words: on the background pill, and on the second line of its card. */
+  /* A Codex goal's status in words: on the background pill, and on the second line of its card. */
   const GOAL_SHORT = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
     budgetLimited: 'goal: budget spent', complete: 'goal done' });
   const GOAL_STATE = Object.freeze({ active: 'in progress', paused: 'paused', blocked: 'blocked', usageLimited: 'stopped at the usage limit',
@@ -969,10 +968,10 @@
   const listOf = (map, k) => (Array.isArray(map[k]) ? map[k].filter((x) => x && typeof x === 'object') : []);
 
   /*
-   * The words on the background pill for an agent map. In the order Codex Plus writes its own, the running work before
+   * The words on the background pill for an agent map. In this order, the running work before
    * the timers and the goal: "2 subagents · 1 detached · 1 command · 1 opencode run · 1 codex exec · 1 timer · goal".
    * `agent` is the page's agent. A Codex conversation's subagents are all those Codex keeps, finished ones too, counted
-   * as Codex Plus does: "2 agents". A Claude Code conversation's work is counted as Claude Code Plus counts it, the
+   * so: "2 agents". A Claude Code conversation's work is counted with the
    * subagents that run first: "1 agent · 2 detached · 1 timer · 3 tasks · 1 worker · 1 bg (1 waiting)". Its ended
    * claude --bg sessions are named only when nothing else is: "2 bg done". With nothing running and only subagents that
    * ended, finished or stopped, the pill says "Agents", as Claude Code's own does. `inTurn` is how many commands the
@@ -994,8 +993,7 @@
       if (parts.length) return parts.join(' · ');
       return sessions.length ? part(sessions.length, 'bg done', 'bg done') : subs.length ? 'Agents' : '';
     }
-    /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs, as Codex Plus
-       counts them. */
+    /* A Codex conversation's claude -p workers and claude --bg sessions come after its codex exec runs. */
     return [agent === 'Codex' ? part(n('subagents'), 'agent', 'agents') : part(n('subagents'), 'subagent', 'subagents'), part(n('detached'), 'detached', 'detached'),
       agent === 'Codex' ? part(commands, 'terminal', 'terminals') : part(commands, 'command', 'commands'), part(n('runs'), 'opencode run', 'opencode runs'), part(n('codexExec'), 'codex exec', 'codex exec'),
       part(n('claudeWorkers'), 'claude -p', 'claude -p'), part(n('claudeBg'), 'claude --bg', 'claude --bg'),
@@ -1043,7 +1041,7 @@
   }
 
   /* `failures` (mapFailures, a Claude Code conversation's) makes the dot red, as on the Claude Code panel. */
-  /* A Codex conversation's (`agent` 'Codex') is red while one of its sub-agents' cards waits, as Codex Plus has it, not
+  /* A Codex conversation's (`agent` 'Codex') is red while one of its sub-agents' cards waits, not
      while the conversation itself does. */
   function mapDot(map, inTurn = 0, failures = 0, agent = '') {
     if (!map || map.shown !== true) return '';
@@ -1086,7 +1084,7 @@
   }
 
   /*
-   * A reading of a scheduled prompt's cron expression, as Claude Code Plus writes it: "every 5 min", "hourly at :07",
+   * A reading of a scheduled prompt's cron expression: "every 5 min", "hourly at :07",
    * "daily at 9:30". An expression it cannot read is shown as written: a wrong reading would be worse than none. A list
    * of minutes is a gap only when every gap matches, the wrap into the next hour included.
    */
@@ -1117,7 +1115,7 @@
     return [cronText(t.cron) || 'one-shot', !fired ? 'never fired' : fired === 'now' ? 'fired just now' : `last fired ${fired} ago`];
   }
 
-  /* A claude --bg session's state in Claude Code Plus's words, and its dot: green while it runs, orange while it waits
+  /* A claude --bg session's state in words, and its dot: green while it runs, orange while it waits
      for an answer, grey once done, red once stopped, failed or dead. */
   const SESSION_WORDS = Object.freeze({ working: 'running', blocked: 'waiting for you', done: 'done', stopped: 'stopped', failed: 'failed', died: 'died' });
   function sessionDot(x) {
@@ -1128,7 +1126,7 @@
 
   /* The parts of the second line of a claude --bg session's card: its state, for how long it has run or how long ago it
      ended (with `ago(ms)`), its tokens while it runs and its cost once ended and known (nothing while the engine still
-     waits for it, as Claude Code Plus writes none), and its id. */
+     waits for it), and its id. */
   function sessionMeta(x, ago = (ms) => String(ms)) {
     const t = x && typeof x === 'object' ? x : {};
     const state = !t.ended && t.needs ? SESSION_WORDS.blocked : SESSION_WORDS[t.state] || String(t.state || '');
@@ -1139,7 +1137,7 @@
     return [state, when, tokens, cost, String(t.id || '')].filter(Boolean);
   }
 
-  /* A span of time as Claude Code Plus writes how long work ran: 26s, 2m05s, 1h02m; '' for none. */
+  /* How long work ran, as a span of time: 26s, 2m05s, 1h02m; '' for none. */
   function spanText(ms) {
     if (!(typeof ms === 'number' && isFinite(ms) && ms >= 0)) return '';
     const s = Math.floor(ms / 1000);
@@ -1168,7 +1166,7 @@
     return [waiting ? 'Needs input' : String(step || '') || 'Working', t.startMs > 0 && now >= t.startMs ? spanText(now - t.startMs) : '', tokenText(t)].filter(Boolean);
   }
   /* What a Claude Code conversation's map pill says on hover, as the Claude Code panel says it, or '' when only work
-     Claude Code Plus adds to the map runs (its detached commands, workers and sessions, its scheduled prompts): an
+     the page's map adds runs (the detached commands, workers and sessions, the scheduled prompts): an
      agent waits for a permission while a subagent works and the conversation waits for the user; agents work while a
      subagent does; otherwise while background tasks run, how many. */
   function claudePillTip(map, failures = 0) {
@@ -1182,7 +1180,7 @@
     return tasks ? `${tasks === 1 ? 'A background task is' : 'Background tasks are'} running · ${click}` : '';
   }
 
-  /* How long a detached command or a claude -p session has run, as Claude Code Plus words it on its card. */
+  /* How long a detached command or a claude -p session has run, as its card words it. */
   function runSpan(ms) {
     if (!(ms > 0)) return '';
     const m = Math.round(ms / 60000);
@@ -1201,7 +1199,7 @@
     return on.length ? `Working in the background: ${on.length > 120 ? `${on.slice(0, 119).join('')}…` : on.join('')}` : 'Working in the background';
   }
 
-  /* A Codex subagent's second line, as Codex Plus writes it: "active now", or "active 5m ago" with `ago(ms)`. */
+  /* A Codex subagent's second line: "active now", or "active 5m ago" with `ago(ms)`. */
   function activeText(ms, ago = (x) => String(x)) {
     if (!(ms > 0)) return '';
     const a = ago(ms);
@@ -1212,13 +1210,13 @@
   const commandTitle = (cmd) => String(cmd || '').replace(/^[/~]\S*\/([^/\s]+)(?=\s|$)/, '$1');
 
   const COMPACTION_WORDS = { running: 'Compacting…', completed: 'Compacted', failed: 'Compacting failed', cancelled: 'Compacting cancelled' };
-  /* A row of the outline holds this many characters and then "…", as Codex Plus's list of your messages does. */
+  /* A row of the outline holds this many characters and then "…". */
   const OUTLINE_CHARS = 44;
   const cutRow = (s) => (s.length > OUTLINE_CHARS ? `${s.slice(0, OUTLINE_CHARS)}…` : s);
-  /* The words of the rail's buttons on Codex's page, as Codex Plus has them, by the buttons' ids (chat.js). */
+  /* The words of the rail's buttons on Codex's page, by the buttons' ids (chat.js). */
   const CODEX_RAIL_WORDS = Object.freeze({ railTop: 'Top of the conversation', railPrev: 'Previous message',
     navBtn: 'Your messages in this conversation - click one to jump to it', railNext: 'Next message', railBottom: 'Bottom of the conversation' });
-  /* How much of a message the hover of its row in the rail's list shows on Codex's page, as Codex Plus. */
+  /* How much of a message the hover of its row in the rail's list shows on Codex's page. */
   const RAIL_TIP_CHARS = 220;
   /* That hover's lines, [class, text] each: the message's time, then its first RAIL_TIP_CHARS characters, cut there
      with no ellipsis after them. */
@@ -1391,7 +1389,7 @@
     const agents = (Array.isArray(d.agents) ? d.agents : []).filter((a) => a && typeof a.name === 'string' && a.name && num(a.tokens))
       .sort((a, b) => b.tokens - a.tokens).slice(0, MEMORY_ROWS).map((a) => ({ name: a.name, tokens: k(a.tokens) }));
     /* Parts of the context counted in a category already (the work plan's injections, in Messages): a section each, out
-       of the bar and the rows above, as Claude Code Plus's context box has the work plan. */
+       of the bar and the rows above. */
     const parts = (Array.isArray(d.parts) ? d.parts : []).filter((p) => p && typeof p.label === 'string' && p.label && num(p.tokens))
       .map((p) => ({ label: p.label, since: typeof p.since === 'string' ? p.since : '', line: num(p.count) ? `Injected ${p.count} time${p.count === 1 ? '' : 's'}` : '',
         tokens: k(p.tokens), pct: window ? share(p.tokens, window) : '' }));

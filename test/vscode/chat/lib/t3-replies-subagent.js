@@ -6,7 +6,7 @@
 /*
  * The subagent filter of a Claude Code conversation's page when a subagent's own transcript cannot be read, on the
  * stand-in claude program (lib/t3-replies-common.js), whose turn writes the session's transcript but not the
- * subagent's, as Claude Code Plus's filter tells it. While the conversation runs, picking the subagent in the filter
+ * subagent's. While the conversation runs, picking the subagent in the filter
  * shows its reply and no note. After a window reload the page is read back from the transcript: the subagent is still
  * in the filter, and picking it leaves only its Agent call, with "No messages loaded for this agent. Sub-agents keep
  * their own transcript files, which the panel does not replay when a session is restored." at the top of the page;

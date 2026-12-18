@@ -87,7 +87,7 @@ module.exports = async ({ ok, bad, eq, note, tmp, root }) => {
     const off = fresh('codex', 'off', { nodes: [] }, { brief: false });
     eq(run('codex', 'plan-row.py', [off.file, 'summary', 'Still written.']).status, 0,
       'with the brief switched off for the hooks, the commands still write');
-    for (const [agent, prefix] of [['claude', 'claudeCodePlus'], ['codex', 'codexPlus']]) {
+    for (const [agent, prefix] of [['claude', 'agentTower.chat'], ['codex', 'agentTower.chat']]) {
       const planOff = fresh(agent, 'plan-off', { nodes: [{ title: 'A', state: 'todo' }] }, { enabled: false });
       const r = run(agent, 'plan-row.py', [planOff.file, 'set', '1', 'doing']);
       eq([r.status, /agentTower\.tokenMode/.test(r.stderr), r.stderr.includes(`${prefix}.workPlan when that mode is Custom`),

@@ -474,7 +474,7 @@ function publishDiffs() {
   if (changeBars) changeBars.refresh();
 }
 /* How long an answer to contextUsage stands while the context in use keeps its size: the breakdown also moves when
-   instruction files, skills or memory files change between turns, as Claude Code Plus counts it. */
+   instruction files, skills or memory files change between turns. */
 const CONTEXT_FRESH_MS = 20000;
 /* The id of the view's latest compaction that completed, '' for none. */
 function lastCompaction(state) {
@@ -784,8 +784,8 @@ async function findFile(ref, roots) {
   return '';
 }
 
-/* The colour agentTower.chat.userMessageColor gives your own messages, as Claude Code Plus takes its setting of that
-   name: a plain CSS colour (#90EE90, lightgreen, rgb(144,238,144)) or a theme colour (var(--vscode-charts-green)); ''
+/* The colour agentTower.chat.userMessageColor gives your own messages: a plain CSS colour (#90EE90, lightgreen,
+   rgb(144,238,144)) or a theme colour (var(--vscode-charts-green)); ''
    for anything else, so nothing else reaches the page's styles. media/chat.js checks it the same way. */
 function ownColor(value) {
   const v = String(value == null ? '' : value).trim();
@@ -3140,7 +3140,7 @@ ${files.scripts}
         const own = typeof this.conversation.id === 'string' ? this.conversation.id : '';
         const unknown = msg.from === 'planBar' ? PLAN_BAR_SUPERVISOR_UNKNOWN : SUPERVISOR_UNKNOWN;
         Promise.resolve().then(() => this.supervisor.open(sessionId, title, own, sourceId)).then((r) => {
-          /* In Codex Plus's words, as information: the page cannot reach it, and nothing went wrong here. */
+          /* As information: the page cannot reach it, and nothing went wrong here. */
           if (r === 'nowhere') Promise.resolve(noticeTime.info(this.vscode, unknown)).catch(() => {});
         }, (err) => this.showError(err));
         break;
