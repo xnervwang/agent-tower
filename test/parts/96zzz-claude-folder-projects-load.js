@@ -5,8 +5,9 @@
 'use strict';
 /*
  * Listing the conversations of a folder with thousands of Claude Code projects below it, as a home's .claude folder
- * has from every conversation started in a folder under it (src/engines/claude/sessions.js folderProjects): each
- * project is found once, under both forms of the folder's path, in well under a second.
+ * has from every conversation started in a folder under it (src/engines/claude/sessions.js folderProjects): the list's
+ * reads only the folder's own and its worktrees', the import's those below it too, each project once, under both forms
+ * of the folder's path, in well under a second.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,12 +22,15 @@ module.exports = async ({ eq, tmp, root }) => {
   fs.mkdirSync(path.join(projects, sessions.projectName(folder)));
   for (let i = 0; i < N; i++) fs.mkdirSync(path.join(projects, sessions.projectName(path.join(folder, 'scratch', `job-${i}`))));
   fs.mkdirSync(path.join(projects, sessions.projectName(`${folder}-other`)));
+  fs.mkdirSync(path.join(projects, sessions.projectName(path.join(folder, '.claude', 'worktrees', 'wt'))));
   fs.mkdirSync(path.join(projects, sessions.projectName('/elsewhere/x')));
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   const start = Date.now();
   const found = sessions.folderProjects(folder, { env, realpath: () => `/alias${folder}` });
+  const below = sessions.folderProjects(folder, { env, realpath: () => `/alias${folder}`, below: true });
   const took = Date.now() - start;
-  eq(found.length, N + 2, 'the folder\'s own project, the 4000 below it and the one beside it whose name begins the same way');
-  eq(new Set(found.map((f) => f.dir)).size, found.length, 'each once');
+  eq(found.length, 2, 'a list reads the folder\'s own project and that of the worktree Claude Code made in it, not the 4000 below it nor the one beside it whose name begins the same way');
+  eq(below.length, N + 3, 'the import reads the 4000 below it too, and the worktree\'s, and the one beside it whose name begins the same way');
+  eq([new Set(found.map((f) => f.dir)).size === found.length, new Set(below.map((f) => f.dir)).size === below.length], [true, true], 'each once');
   eq(took < 1000, true, `in well under a second (${took} ms)`);
 };

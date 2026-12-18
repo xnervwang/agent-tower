@@ -77,9 +77,17 @@ test('a copy whose marketplace is in the global storage of an uninstalled extens
     [cw.REF]: null,
   });
   const installed = (id) => id === 'pub.kept';
-  assert.deepEqual(cw.others({ config, installed }), ['agent-work-plan@kept-market', 'agent-work-plan@plain-market', 'agent-work-plan@unrecorded-market']);
+  assert.deepEqual(cw.copiesLoaded(config).filter((ref) => cw.kept(config, ref, installed)), ['agent-work-plan@kept-market', 'agent-work-plan@plain-market', 'agent-work-plan@unrecorded-market']);
   assert.deepEqual(cw.strays({ config, installed }), ['agent-work-plan@folder-gone-market', 'agent-work-plan@gone-market', 'agent-work-plan@plain-gone-market']);
   assert.deepEqual(cw.copiesLoaded(config).length, 6, 'this copy is not among them');
+});
+
+test('a copy one of the extensions Agent Tower replaces keeps is a stray even while that extension is installed', () => {
+  const config = tmp(), root = tmp();
+  const storage = (id) => path.join(root, 'User', 'globalStorage', id, 'work-plan-plugin');
+  for (const id of ['xnervwang.claude-code-plus', 'pub.kept']) fs.mkdirSync(storage(id), { recursive: true });
+  records(config, { 'agent-work-plan@claude-code-plus': storage('xnervwang.claude-code-plus'), 'agent-work-plan@kept-market': storage('pub.kept') });
+  assert.deepEqual(cw.strays({ config, installed: () => true }), ['agent-work-plan@claude-code-plus']);
 });
 
 test('the marketplace Claude Code keeps only in settings.json counts as well', () => {
@@ -88,7 +96,7 @@ test('the marketplace Claude Code keeps only in settings.json counts as well', (
   records(config, { 'agent-work-plan@extra-market': null }, { extra: { 'extra-market': dir } });
   assert.deepEqual(cw.marketFolders(config, 'extra-market'), [dir]);
   assert.deepEqual(cw.strays({ config, installed: () => false }), ['agent-work-plan@extra-market']);
-  assert.deepEqual(cw.others({ config, installed: (id) => id === 'pub.listed' }), ['agent-work-plan@extra-market']);
+  assert.deepEqual(cw.strays({ config, installed: (id) => id === 'pub.listed' }), []);
 });
 
 test('installedHere looks for an unmarked copy of the extension in every editor\'s extensions folder', () => {
@@ -123,36 +131,28 @@ test('dropStrays disables each stray and leaves the kept copies and the plans al
   assert.deepEqual(claude.calls().filter((c) => c.includes('gone-market')), ['plugin disable agent-work-plan@gone-market'], 'disabled once');
 });
 
-test('follow keeps this copy off while another kept copy is loaded, and loads it again once that one is gone', async () => {
+test('follow loads again a copy an earlier build disabled beside another, and takes its mark away', async () => {
   const config = tmp(), bin = tmp();
   write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [cw.REF]: [] } }));
+  write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { [cw.REF]: false } }));
+  write(path.join(cw.planDir(config), cw.YIELDED_MARKER), 'an earlier build\n');
   const claude = fakeClaude(bin, config);
-  const other = ['agent-work-plan@kept-market'];
   const mark = (m) => fs.existsSync(path.join(cw.planDir(config), m));
-  const steps = [];
-  steps.push(await cw.follow({ unload: false, others: other, claude: claude.file, config }));
-  steps.push(await cw.follow({ unload: false, others: other, claude: claude.file, config }));
-  assert.deepEqual([mark(cw.YIELDED_MARKER), cw.enabledIn(config, cw.REF)], [true, false]);
-  steps.push(await cw.follow({ unload: false, others: [], claude: claude.file, config }));
+  assert.equal(await cw.follow({ unload: false, claude: claude.file, config }), 'loaded');
   assert.deepEqual([mark(cw.YIELDED_MARKER), cw.enabledIn(config, cw.REF)], [false, true]);
-  assert.deepEqual(steps, ['yielded', 'yielded', 'loaded']);
-  assert.deepEqual(claude.calls(), [`plugin disable ${cw.REF}`, `plugin enable ${cw.REF}`]);
+  assert.deepEqual(claude.calls(), [`plugin enable ${cw.REF}`]);
 });
 
-test('follow: the token mode and another copy each keep it off, and it is loaded only when neither does; a copy the user disabled stays off', async () => {
+test('follow: the token mode alone keeps it off, and a copy the user disabled stays off', async () => {
   const config = tmp(), bin = tmp();
   write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [cw.REF]: [] } }));
   const claude = fakeClaude(bin, config);
-  const other = ['agent-work-plan@kept-market'];
-  const go = (unload, o) => cw.follow({ unload, others: o, claude: claude.file, config });
+  const go = (unload) => cw.follow({ unload, claude: claude.file, config });
   const steps = [];
-  steps.push(await go(true, []));
-  steps.push(await go(false, other), await go(true, other), await go(true, []));
-  steps.push(await go(false, []));
-  assert.deepEqual(steps, ['unloaded', 'yielded', 'unloaded', 'unloaded', 'loaded']);
-  assert.equal(claude.calls().filter((c) => c.includes('enable') && !c.includes('disable')).length, 1, 'enabled only when nothing kept it off');
+  steps.push(await go(true), await go(true), await go(false), await go(false));
+  assert.deepEqual(steps, ['unloaded', 'unloaded', 'loaded', 'left']);
   write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { [cw.REF]: false } }));
-  assert.deepEqual([await go(false, other), await go(false, [])], ['left', 'left'], 'disabled by the user, no mark');
+  assert.equal(await go(false), 'left', 'disabled by the user, no mark');
   assert.equal(cw.enabledIn(config, cw.REF), false);
 });
 
@@ -160,9 +160,9 @@ test('stopLoading drops the mark that another copy kept it off, so that the copy
   const config = tmp(), bin = tmp();
   write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [cw.REF]: [] } }));
   const claude = fakeClaude(bin, config);
-  await cw.follow({ unload: false, others: ['agent-work-plan@kept-market'], claude: claude.file, config });
+  write(path.join(cw.planDir(config), cw.YIELDED_MARKER), 'an earlier build\n');
   assert.equal((await cw.stopLoading({ claude: claude.file, config })).ok, true);
   assert.equal(fs.existsSync(path.join(cw.planDir(config), cw.YIELDED_MARKER)), false);
-  assert.equal(await cw.follow({ unload: false, others: [], claude: claude.file, config }), 'left');
+  assert.equal(await cw.follow({ unload: false, claude: claude.file, config }), 'left');
   assert.equal(cw.enabledIn(config, cw.REF), false);
 });

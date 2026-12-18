@@ -249,6 +249,8 @@ const NEEDS = {
   'claude-focus-ring': [],
   'claude-menu-switch-ring': [],
   'cx-channel-options': [],
+  'stop-claude-relaunch': [],
+  'stop-codex-relaunch': [],
   'claude-column': [],
   'claude-row-dot': [],
   'claude-row-waits': [],
@@ -530,6 +532,7 @@ const NEEDS = {
   'corpus-empty-rows': ['corpus-windows'],
   'corpus-switch': [],
   'corpus-closed-carry': ['corpus-switch'],
+  'shells-upgrade': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

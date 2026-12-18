@@ -579,10 +579,15 @@ function createOpenCode(opts = {}) {
     p.stuck.ids.add(id);
     restartIfIdle();
   }
-  const othersBusy = (p) => [...handles.values()].some((x) => !p.stuck.ids.has(x.id) && (x.running || x.own));
-  const anyBusy = () => [...handles.values()].some((x) => x.running || x.own);
-  /* Called whenever a conversation's status settles: restarts for new settings (restart()) once no conversation has a
-     turn running, and for a turn OpenCode did not stop once no other conversation has one. */
+  /* Whether conversation handle `x` has something that a stop of OpenCode would cut off: a turn (the user's, or one
+     OpenCode began itself, with the prompts it asks), or commands in the background and subagents that still run in
+     OpenCode's process (its pending list), which go with it. */
+  const busyHandle = (x) => !!(x.running || x.own || (typeof x.worksNow === 'function' && x.worksNow()));
+  const othersBusy = (p) => [...handles.values()].some((x) => !p.stuck.ids.has(x.id) && busyHandle(x));
+  const anyBusy = () => [...handles.values()].some(busyHandle);
+  /* Called whenever a conversation's status settles or its work in the background ends: restarts for new settings
+     (restart()) once no conversation has a turn running or work in the background, and for a turn OpenCode did not
+     stop once no other conversation has. */
   function restartIfIdle() {
     const p = proc;
     if (!p || p.restarting) return;
@@ -868,6 +873,8 @@ function createOpenCode(opts = {}) {
       running: null,
       /* A turn OpenCode began on its own: { turnId, timer, afterText, tools, retrying }. */
       own: null,
+      /* Whether commands in the background or subagents of it still run (pendingNow()). */
+      worksNow: () => pendingNow().length > 0,
       /* The shown config options as OpenCode last reported them, and values chosen here not yet sent. */
       config: [],
       pendingOptions: new Map(),
@@ -980,6 +987,8 @@ function createOpenCode(opts = {}) {
       pendingKey = key;
       const ev = { type: 'pending', items };
       for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
+      /* A restart that waited for this work may go now. */
+      if (!items.length) restartIfIdle();
     }
     function setStatus(status, tool, kind) {
       const waitingTool = status === 'waiting' ? (tool || h.waitingTool) : '';
@@ -1891,6 +1900,10 @@ function createOpenCode(opts = {}) {
       processGone() {
         cancelAsks();
         if (h.own) ownEnd({ message: 'OpenCode stopped', code: -32000 });
+        /* Its subagents ran in the process that went, and went with it. */
+        const went = [...children].filter(([, c]) => c.status === 'running');
+        for (const [cid, c] of went) { c.status = 'stopped'; emit([subagentEvent(cid, c)]); }
+        if (went.length) notePending();
         h.loadedGen = 0;
         h.modelGen = 0;
         /* The byte and the request ids taken on from an earlier host are those of the program that went: the next one
@@ -2165,7 +2178,7 @@ function createOpenCode(opts = {}) {
         if (!e || e.code !== TIMED_OUT) throw e;
         /* Seen once on 2.4.1, with initialize answered and nothing after, and gone once OpenCode started again: the
            process is stopped unless a turn runs on it, so the next try starts a new one. */
-        const busy = [...handles.values()].some((x) => x.running);
+        const busy = anyBusy();
         log(`session/new got no answer in ${newSessionTimeoutMs / 1000}s${busy ? '' : '; stopping OpenCode'}`);
         if (proc === p && !busy) stopProcess();
         const err = new server.OpenCodeError('unavailable', `OpenCode did not start the conversation within ${Math.round(newSessionTimeoutMs / 1000)} seconds. Try again.`);
@@ -2437,7 +2450,7 @@ function createOpenCode(opts = {}) {
       if (!restartPending) {
         let resolve;
         restartPending = { done: new Promise((r) => { resolve = r; }), resolve };
-        log('OpenCode settings changed while a turn runs: OpenCode starts again with them once no conversation has a turn running');
+        log('OpenCode settings changed while a turn runs: OpenCode starts again with them once no conversation has a turn running or work in the background');
       }
       await restartPending.done;
     },
@@ -2456,7 +2469,7 @@ function createOpenCode(opts = {}) {
       const names = server.envDiffer(p.envPrint, server.envPrint({ ...env, ...settings.env }));
       if (envGiven || names.length) envGiven = { ...env };
       if (!names.length) return [];
-      log(`a window connected with other values of ${names.join(', ')} than OpenCode started with: it starts again with them${anyBusy() ? ' once no conversation runs a turn' : ''}`);
+      log(`a window connected with other values of ${names.join(', ')} than OpenCode started with: it starts again with them${anyBusy() ? ' once no conversation runs a turn or has work in the background' : ''}`);
       api.restart({}).catch((e) => log(`restarting OpenCode for that environment failed: ${(e && e.message) || e}`));
       return names;
     },

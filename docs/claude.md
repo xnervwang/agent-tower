@@ -127,7 +127,7 @@ Hover over one of your messages and click **Fork or rewind**. The menu lists the
 | **Fork session from here** | Starts a copy of the conversation as it was before this message | Offered |
 | **Rewind code to here** | Puts back the files that Claude Code's checkpoints say changed after this message | Offered |
 | **Fork session and rewind code** | Starts that copy and puts back those files | Offered |
-| **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn to end |
+| **Rewind session to here** | Takes the conversation back to before this message without asking; the message goes back into the message box and the files stay as they are | Waits for the turn, and for the work it left running in the background, to end |
 
 **Rewind code to here** is offered only if Claude Code has a checkpoint for the message and at least one file differs from it.
 
@@ -274,6 +274,8 @@ With `agentTower.chat.rememberModelPerConversation` on (the default), each conve
 
 `agentTower.chat.rememberEffortPerConversation`, also on by default, does the same for the effort level. When this setting is off, any effort level you choose except **Max** becomes Claude Code's saved default.
 
+Set both in your user settings. Each is one value for every VS Code window on this machine and for the conversations that run in the background.
+
 If `claude` gets `CLAUDE_CODE_EFFORT_LEVEL` from the environment, the channel's environment or `env` in a Claude Code settings file, it uses that effort for every turn. The model list shows only that level, with a label such as `Low (CLAUDE_CODE_EFFORT_LEVEL)`. The page doesn't send or save your effort selection. Hover over the model pill or the effort to see which variable sets the level. Remove the variable to choose an effort level on the page.
 
 To choose the model for new conversations, enter `claude/<model>` as the value of `agentTower.chat.model`. You can also set it with **Choose Model for New Conversations**, which lists models from all agents.
@@ -377,7 +379,9 @@ In `agentTower.chat.claude.channels`, you list one channel for each way you want
 
 New conversations use the first channel in your list. The default has one entry with `name` set to `Claude Code` and no other fields.
 
-If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
+If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. While the conversation still has commands or subagents running in the background, messages it has not started on, or a question waiting for your answer, the switch is refused until those end or you stop them. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
+
+When you change how a channel starts Claude Code (its `program`, `args` or `env`, `claudeCode.environmentVariables`, or the process wrapper), a conversation's running `claude` carries on until it has nothing left to do: its turn, a turn it starts by itself when background work ends, the commands and subagents it runs in the background, messages you sent during the turn, and questions waiting for you all finish first. Then it stops, and your next message starts it as the settings now say. A path that reaches the same program another way, such as `/home/you` and the folder it links to, is not a change. The same wait applies when you trust a conversation's folder and Claude Code restarts to read the folder's settings.
 
 Even after a window reload, reordering your list or adding or removing other channels does not move a conversation off its channel once the conversation has sent its first message or you have picked a channel for it. If you remove the conversation's channel, the conversation continues on the first channel that uses the removed channel's Claude Code configuration folder (`CLAUDE_CONFIG_DIR`) or moves to the first channel in your list if none uses that folder. When the program starts again on your next message, the chat page shows `Couldn’t load this session’s saved history, so it can’t be continued.` if none of the channels in your list has the conversation's history in its configuration folder.
 

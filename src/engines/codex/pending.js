@@ -7,8 +7,8 @@
  * What a Codex conversation still waits for once its turn is over, sent as `pending` events (src/engines/contract.js,
  * "In the conversation host"): its wake-up (wakeup.js) while a window shows it, the only time one is sent, so that a
  * conversation no window shows is not kept open for its wake-up alone; an active goal, which Codex goes on working
- * toward by itself while the conversation is loaded (goals.js); and the commands still running in Codex's background
- * terminals. The
+ * toward by itself while the conversation is loaded (goals.js); the commands still running in Codex's background
+ * terminals; and its sub-agents that still run, whose turns end with its app-server (subagentsOf()). The
  * list is sent after each turn and again whenever it changes; the host closes an idle conversation only once it is
  * empty. A change of the goal (paused, cleared, achieved, stopped by Codex) or of the conversation's wake-up (set,
  * cleared, sent, or a window coming to show it or no longer showing it) reads the list again at once, so that an idle
@@ -42,6 +42,25 @@ async function commandsOf(conv, log) {
   }
 }
 
+/* The sub-agents of `conv` that still run, as its events say (conversation.js _subagentsRunning), each checked against
+   what Codex lists of them: one Codex lists as no longer active is dropped (_subagentEnded); one it does not list, or a
+   list that cannot be read, is kept. Their turns run in the conversation's app-server, which the host must not stop. */
+async function subagentsOf(conv, api) {
+  const running = typeof conv._subagentsRunning === 'function' ? conv._subagentsRunning() : [];
+  if (!running.length) return [];
+  const s = conv._server;
+  if (!s || s.exited) return [];
+  let listed = null;
+  try { listed = typeof api.subAgentThreadsOf === 'function' ? await api.subAgentThreadsOf(s, conv.id) : null; } catch (_) { listed = null; }
+  const out = [];
+  for (const r of running) {
+    const t = Array.isArray(listed) ? listed.find((x) => x.id === r.id) : null;
+    if (t && !t.running) { if (typeof conv._subagentEnded === 'function') conv._subagentEnded(r.id); continue; }
+    out.push({ kind: 'subagent', label: firstLine(r.title || (t && t.title)) || 'a subagent' });
+  }
+  return out;
+}
+
 function create(api) {
   const engineOf = () => Object.assign({}, ...api.features.map((f) => f.engine || {}));
   async function itemsOf(conv) {
@@ -58,6 +77,7 @@ function create(api) {
       if (g && g.status === 'active') items.push({ kind: 'goal', label: firstLine(g.objective) || 'a goal' });
     } catch (e) { api.log(`pending goal of ${conv.id}: ${e.message}`); }
     items.push(...await commandsOf(conv, api.log));
+    items.push(...await subagentsOf(conv, api));
     for (const f of api.features) {
       if (typeof f.pending !== 'function') continue;
       try { for (const it of f.pending(conv.id) || []) if (it && it.kind && it.label) items.push(it); } catch (e) { api.log(`pending: ${e.message}`); }

@@ -25,10 +25,10 @@ When the copy finishes, a notice like this one appears: `Agent Tower has copied 
 
 ## Choose whether to keep the old extensions
 
-The same notice names any old extensions still installed and enabled where Agent Tower runs. While they are installed, a second conversation list appears beside Agent Tower's in the activity bar. That list opens conversations in the Claude Code and Codex panels.
+The same notice names any old extensions still installed and enabled where Agent Tower runs, whatever release of them is installed. While a full release of Agent Plus is installed, a second conversation list appears beside Agent Tower's in the activity bar. That list opens conversations in the Claude Code and Codex panels. The last releases of the old extensions only undo what earlier releases changed outside their own folders, and the notice says nothing about a second list for them.
 
 - **Uninstall Them** (**Uninstall It** for one extension) removes the extensions. Agent Tower uninstalls Agent Plus last because the others depend on it. A notice confirms the uninstall; select **Reload Window** in it to stop the extensions.
-- Select **Keep Them for Now** (**Keep It for Now** for one extension) to leave the extensions and `remote.SSH.defaultExtensions` as they are. Agent Tower stops warning you about those extensions in this VS Code profile.
+- Select **Keep Them for Now** (**Keep It for Now** for one extension) to leave the extensions and `remote.SSH.defaultExtensions` as they are. Agent Tower stops warning you about those releases of the extensions in this VS Code profile. If one of them is later updated to another release, Agent Tower warns you about it once more.
 
 In a local window, if Settings Sync is on and syncs extensions, the notice warns that uninstalling the extensions here also uninstalls them on your other machines signed in to the same account. You won't see this warning if `settingsSync.ignoredExtensions` lists all of them or if you're in a remote window, where Settings Sync doesn't sync extensions installed on the remote machine.
 
@@ -40,9 +40,22 @@ Agent Tower remembers your choice for this machine, so other windows do not ask 
 
 ## After the old extensions are gone
 
-Agent Tower does not copy again while the old extensions are installed. For this check, it treats Claude Code Plus, Codex Plus or OpenCode Agent Plus as gone if the installed release lists Agent Tower as a dependency.
+Agent Tower does not copy again while the old extensions are installed, whichever release of them is installed. Their last releases depend on Agent Tower and count as installed too, so Agent Tower asks you once to uninstall them.
 
 When Agent Tower next starts, it makes a final copy of the data they wrote after the first copy. It also updates paths in files under `~/.agent-work-plan` that still point into the old extensions' folders. If OpenCode Agent Plus downloaded OpenCode for you, Agent Tower also copies the program (see [A copy downloaded with OpenCode Agent Plus](#a-copy-downloaded-with-opencode-agent-plus)).
+
+## Hide the Claude Code and Codex buttons
+
+You can hide the Claude Code icon in the activity bar and the Claude Code and Codex buttons at the top right of an editor. You do this yourself because VS Code doesn't let Agent Tower hide another extension's icon or buttons.
+
+- Right-click the Claude Code icon in the activity bar and choose **Hide 'Claude Code'**.
+- Right-click each button at the top right of an editor and choose the **Hide** item that names it, such as **Hide 'Claude Code: Open'** or **Hide 'Open Codex Sidebar'**.
+
+VS Code remembers what you hide in this profile across window reloads. The extensions stay installed, and Agent Tower still runs [their `claude` and `codex` programs](#coming-from-the-claude-code-and-codex-extensions).
+
+To show the icon again, right-click the activity bar and select **Claude Code**. For an editor button, right-click another button at the top right and select the hidden button's name. **View: Reset All Menus** in the Command Palette restores all hidden items across all menus.
+
+After the final copy, Agent Tower shows a notice once per VS Code profile. You see it only if Agent Tower brought over data from the old extensions on this machine and the Claude Code extension or the Codex extension is installed where Agent Tower runs. The notice names only installed extensions and explains how to hide their controls. **Learn More** opens this section.
 
 ## Old conversation links
 
@@ -58,13 +71,21 @@ Agent Tower shows a warning that names the old extensions installed and enabled 
 
 **Uninstall Them** works as it does [after a copy](#choose-whether-to-keep-the-old-extensions). If an uninstall fails, a warning shows the error VS Code reported. **Show in Extensions** opens that extension in the **Extensions** view.
 
-Select **Don't Show Again** to stop the warning for those extensions in this profile. Installing another of the old extensions later brings the warning back. Each window shows it once; if you close it without choosing, the next window shows it again.
+Select **Don't Show Again** to stop the warning for those releases of the extensions in this profile. Installing another of the old extensions, or another release of one, brings the warning back. Each window shows it once; if you close it without choosing, the next window shows it again.
 
 ## Your settings
 
 If you used Claude Code Plus, Agent Tower copies the user settings you changed to its own equivalents the next time it starts. For example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Agent Tower copies each setting once, and only if you have not set its new setting yourself. A setting you later put back to its default stays there, and Claude Code Plus keeps its own values.
 
 Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`. Each `agentPlus.*` setting goes to the setting of the same name under `agentTower`: `agentPlus.tokenMode` becomes `agentTower.tokenMode`.
+
+If you're switching from Agent Plus to Agent Tower, all 22 Agent Plus commands have the same names in Agent Tower except for the prefix: `agentPlus.` becomes `agentTower.`. The same change applies to the context keys your Agent Plus keyboard shortcuts use in `when` clauses.
+
+When Agent Tower copies data from the extensions it replaces, it also checks each `keybindings.json` in the VS Code user folders on that machine, for the default profile and each additional profile. In any shortcut that names an Agent Plus command or context key, Agent Tower replaces `agentPlus.` with `agentTower.` wherever it appears in the command, the `when` clause, or the command's arguments. It leaves comments, other shortcuts, and files with no matching shortcuts unchanged. The backup in `~/.agent-tower-migration/<time>/` contains the original version of each changed file. The notice about what Agent Tower copied includes the number of shortcuts it changed.
+
+If Agent Tower finished copying your data before it included this step (for example, with Agent Tower 1.1.0), it updates your shortcuts once at its next start, saves the original files in a separate backup under `~/.agent-tower-migration/`, and shows a notice with the number of shortcuts it changed.
+
+In a Remote - SSH window, Agent Tower runs on the remote machine and cannot read or change the keyboard shortcuts file on your computer. It shows a notice about this once per remote machine. To update those shortcuts on your computer, run **Preferences: Open Keyboard Shortcuts (JSON)** and replace `agentPlus.` with `agentTower.` in the affected shortcuts.
 
 Five OpenCode settings apply to the machine: `opencode.path`, `opencode.askPermissions`, `opencode.environment`, `bedrock.profile` and `bedrock.region`. In a Remote - SSH window, Agent Tower copies the OpenCode Agent Plus values to the matching `agentTower.chat` settings once per machine. Both sets of settings are in the remote machine's Remote settings. It copies these values from your local user settings only in a local window.
 
@@ -242,7 +263,7 @@ When a window starts, VS Code may reopen conversations in Claude Code's panel or
 
 While the extensions Agent Tower replaces (Claude Code Plus, Codex Plus, OpenCode Agent Plus and Agent Plus) are installed, opening conversations from their list opens tabs in Claude Code's panel or Codex's page. Those tabs can be open after Agent Tower has already asked.
 
-If Agent Tower started at least once in the workspace while one of those extensions was installed, it asks one more time at the first window start after you uninstall or disable those extensions. After that second question, Agent Tower does not ask again on startup.
+If Agent Tower started at least once in the workspace while one of those extensions was installed, it asks one more time at the first window start after you uninstall or disable those extensions. This includes a workspace where Agent Tower 1.1.0 asked while they were installed, if they were on the machine when Agent Tower first started there. After that second question, Agent Tower does not ask again on startup.
 
 Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. **Cancel** leaves them where they are.
 
