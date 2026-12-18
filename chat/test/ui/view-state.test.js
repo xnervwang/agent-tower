@@ -62,7 +62,7 @@ test("a Codex page keeps no list of the user's messages open, as Codex's own pag
 
 test('the page reads and saves those parts for the conversation its body names', () => {
   assert.match(PAGE, /const kept = \(\(\) => \{\n\s*if \(!window\.ViewState\) return api\.getState\(\) \|\| \{\};\n\s*const id = document\.body\.dataset\.conversation \|\| '';\n\s*const own = window\.ViewState\.own\(api\.getState\(\), id, AGENT\);/,
-    'its own parts, or with none saved those the page before it kept (src/ui/views-carry.js)');
+    'the parts saved for its conversation, or, if none are saved, those the previous page kept (src/ui/views-carry.js)');
   const keep = PAGE.slice(PAGE.indexOf('function keep(patch) {'), PAGE.indexOf('function keep(patch) {') + 300);
   assert.match(keep, /window\.ViewState\.put\(st, document\.body\.dataset\.conversation \|\| '', patch, AGENT\)/);
   assert.doesNotMatch(PAGE, /api\.setState\(\{ \.\.\.\(api\.getState\(\) \|\| \{\}\), planAnswered/, 'the plans answered are saved through keep() too');
@@ -77,12 +77,12 @@ test('the page reads and saves those parts for the conversation its body names',
   } finally { chat.dispose(); }
 });
 
-test('a Codex page keeps the place its log was read at with its conversation, the other agents\' pages none', () => {
+test('a Codex page saves its reading position per conversation; the other agents\' pages save none', () => {
   const place = { id: 'i12', offset: 40, words: 'Earlier answer' };
   let s = V.put({}, 'a', { reading: place }, 'Codex');
   s = V.put(s, 'b', { reading: { id: 'i3', offset: 0, words: 'Other' } }, 'Codex');
   assert.deepEqual(V.own(s, 'a', 'Codex'), { reading: place }, 'shown again in the sidebar, the conversation has its own place');
-  assert.deepEqual(V.own(s, 'b', 'Codex').reading.id, 'i3', 'and the other one its own');
+  assert.deepEqual(V.own(s, 'b', 'Codex').reading.id, 'i3', 'the other conversation keeps its own place');
   s = V.put(s, 'a', { reading: null }, 'Codex');
   assert.deepEqual(V.own(s, 'a', 'Codex'), { reading: null }, 'at the log\'s end it keeps no row');
   for (const agent of ['Claude Code', 'OpenCode']) {

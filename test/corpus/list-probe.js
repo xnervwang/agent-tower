@@ -12,27 +12,26 @@
  *                                  [--cold] [--window-first]
  *
  * First the Claude Code engine lists the corpus's first folder in a Node process of its own, the way the window's
- * engine does, twice: the first with nothing read before, the second with what the first kept. Then one VS Code window
- * (test/vscode/chat/lib/window.js) opens that folder with the corpus as its home, Agent Tower installed from --vsix (or
- * packed with build/pack.sh), and shows the session list; for --watch seconds (default 150) it notes every 500 ms the
- * rows of each agent and the list's warning lines. --background turns agentTower.chat.runInBackground on, so that the
- * engines run in the conversation host as they do by default; without it they run in the window, as in the window
- * tests. --load <n> keeps n busy programs running while the window is up, as on a machine with other work. With CI=true
- * and no --vscode, VS Code VSCODE_VERSION is downloaded with @vscode/test-electron, found through NODE_PATH like
- * playwright-core. --engine-only stops after the engine's listing.
+ * engine does, twice in a row. Then one VS Code window (test/vscode/chat/lib/window.js) opens that folder with the
+ * corpus as its home, Agent Tower installed from --vsix (or packed with build/pack.sh), and shows the session list; for
+ * --watch seconds (default 150) it notes every 500 ms the rows of each agent and the list's warning lines. --background
+ * turns agentTower.chat.runInBackground on, so that the engines run in the conversation host as they do by default;
+ * without it they run in the window, as in the window tests. --load <n> keeps n busy programs running while the window
+ * is up. With CI=true and no --vscode, the VS Code release VSCODE_VERSION names is downloaded with
+ * @vscode/test-electron, found through NODE_PATH like playwright-core. --engine-only stops after the engine's listing.
  *
- * A corpus just made is in the system's file cache, and read from there a listing takes a fraction of the time it takes
- * where the transcripts have to come from the disk, as on a machine whose transcripts outgrow its memory. --cold
- * (Linux, python3) writes the corpus's files out and drops them from the cache before each listing (evict.js, which
- * needs no root). --window-first lists in the window before the
- * engine's own listing, which would otherwise have read the files into the cache for it.
+ * A corpus just made is in the system's file cache, and listing it from there takes a fraction of the time a listing
+ * from the disk takes, as on a machine whose transcripts outgrow its memory. --cold (Linux, python3) writes the
+ * corpus's files out and drops them from the cache before each listing (evict.js, which needs no root). --window-first
+ * lists in the window before the engine's own listing, which would otherwise have read the files into the cache for it.
  *
  * <out>/probe.json: { corpus, engine: { firstMs, secondMs, rows }, window: { warnings: [{ text, firstAt, lastAt }],
- * firstRowAt, settledAt, rows: { <source>: n }, samples: [[t, rows, warnings]] }, codexNet: { path, refused } }, times in
- * ms from when the view was asked for; <out>/list.png, the list at the end; <out>/vscode-logs, the window's logs. The
- * codex on PATH, which Agent Tower lists the corpus's Codex conversations with, runs through the guard
- * (test/vscode/lib/codex-net-guard.js) on a model provider on this machine, which the corpus's .codex/config.toml gets;
- * codexNet.refused is what the guard refused, and the probe fails when it refused anything.
+ * firstRowAt, settledAt, rows: { <source>: n }, samples: [[t, rows, warnings]] }, codexNet: { path, refused } }, times
+ * in ms from when the view was asked for; <out>/list.png, the list at the end; and the window's logs in
+ * <out>/vscode-logs. The codex on PATH, which Agent Tower uses to list the corpus's Codex conversations, runs through
+ * the guard (test/vscode/lib/codex-net-guard.js) with a model provider on this machine that the corpus's
+ * .codex/config.toml points at; codexNet.refused lists the requests the guard refused; the probe fails if there are
+ * any.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -56,11 +55,11 @@ const LOAD = Math.max(0, Number(flag('--load', '0')) || 0);
 const COLD = has('--cold');
 const WINDOW_FIRST = has('--window-first');
 
-/* Drops the corpus's files from the system's file cache (evict.js). */
+/* Drops the corpus's files from the system's file cache. */
 const evictCorpus = (dir) => require('./evict').evict(dir);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* The Claude Code engine's listing of `folder` in a process of its own: { firstMs, secondMs, rows }. */
+/* Lists `folder` with the Claude Code engine in a process of its own; returns { firstMs, secondMs, rows }. */
 function engineListing(folder) {
   const code = `
     const path = require('path');
@@ -118,8 +117,8 @@ async function main() {
   const netGuard = await codexNetGuard.start({ dir: path.join(root, 'codex-net-guard') });
   result.codexNet = { path: codexNetGuard.guardPath(env, netGuard), refused: [] };
   if (result.codexNet.path) codexNetGuard.writeLocalConfig(env.CODEX_HOME);
-  /* On Windows the codex on PATH is not stood in for: its configuration is checked now and the window gets the guard's
-     proxy (test/vscode/lib/codex-net-guard.js, "On Windows"). */
+  /* On Windows no stand-in replaces the codex on PATH: its configuration is checked here and the window gets the
+     guard's proxy (test/vscode/lib/codex-net-guard.js, "On Windows"). */
   const bare = process.platform === 'win32' && !!result.codexNet.path;
   if (bare) codexNetGuard.refuseIfFar({ codexHome: env.CODEX_HOME, cwd: folder, env }, netGuard);
   const code = cliOf(exe);

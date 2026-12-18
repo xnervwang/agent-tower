@@ -98,7 +98,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /<span class="doing">Port the lexer<\/span><span class="questions">1 question for you<\/span>/.test(h2),
     /<span class="role observer" data-why="Led by &quot;Other supervisor&quot;; this supervisor only observes it and does not act on it">Observer<\/span>/.test(h2),
     /<span class="take" data-why="Makes this supervisor its lead once you confirm; &quot;Other supervisor&quot; then observes it"><button data-lead="codex:A2">Lead it from here<\/button><\/span>/.test(h2),
-    /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'a ticked row shows its doing row, its questions, Lead or Observer and Lead it from here with their hovers, and the count of the observed');
+    /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'a ticked row shows its doing row, its questions, Lead or Observer and Lead it from here, each with its hover');
   eq(/<span class="eyes"[^>]*>.*<span class="pophead">Also managed by 1 other supervisor<\/span><span class="poplead"><a href="#" data-open="codex:O2">Other supervisor<\/a><span class="tag">lead<\/span><\/span>/.test(h2), true,
     'the eye lists the other supervisors, the lead first and marked, each a link');
   const pending = view.model(svc({ 'codex:S1': sup(['codex:A2']), 'codex:O2': sup(['codex:A2']) }, { 'codex:A2': { lead: 'codex:O2', term: 1, pending: { to: 'codex:S1', at: NOW } } }), front, { windows });
@@ -207,7 +207,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([said.length, said[0], said[1][0], said[1][1].replace(stamp, ''), stamp.test(said[1][1])],
     [2, ['warn', 'Have "Lead desk" lead "Alpha open"? It is led by "Other supervisor" now; that one becomes an observer.'],
       'info', '"Other supervisor" hands "Alpha open" over first; the lead changes once its note is sent, or in 10 minutes.', true],
-  'Lead it from here asks before the lead changes, and says when the lead hands it over first, with the time before it as other notices have');
+  'Lead it from here asks for confirmation, then says when the current lead will hand the conversation over, with a [hh:mm] time in front as other notices have');
   said.length = 0;
   acting.panel.tick = async () => ({ outcome: 'full', reason: 'this list is full' });
   await panel.act({ type: 'tick', key: 'codex:A1', on: true });

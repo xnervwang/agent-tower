@@ -215,7 +215,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const a = host({ config: { 'agentTower.tokenMode': 'custom' }, answers: [[choice.ASK_HEAD, 'Learn More']] });
     await until(logged(a, 'is set already, so nothing is asked'));
     eq([a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, a.memento.get(choice.START_KEY)], [0, 'asked'],
-      'a first install whose user settings hold a mode already does not ask for one');
+      'a first install does not ask for a mode when the user settings already hold one');
     a.close();
   }
   {
@@ -455,7 +455,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.changeConfig(['agentTower.chat.tellClaudeYourTimeZone']);
     eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Tower for Codex, Agent Tower for OpenCode), conversation brief, wake-ups, '
       + 'notices when a detached command stops, image note, supervisor note, skill search (auto)',
-    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named by agent, Claude Code, Codex, OpenCode in that order');
+    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named per agent in the order Claude Code, Codex, OpenCode');
     a.control.state.config['agentTower.tokenMode'] = 'all';
     a.control.changeConfig(['agentTower.tokenMode']);
     const lines2 = await a.control.state.handlers['agentTower.showStatus']();

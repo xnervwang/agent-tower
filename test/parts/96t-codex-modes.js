@@ -215,8 +215,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await engine.dispose(); }
   });
 
-  /* Two windows that each run their own engine (agentTower.chat.runInBackground off) on one storage folder: the mode and
-     the memory switches picked in one are what the other's next new conversation starts with, without a reload. */
+  /* Two windows that each run their own engine (agentTower.chat.runInBackground off) on one storage folder: the next
+     new conversation in either starts with the mode and memory switches last picked in the other, without a reload. */
   await section('the mode and memory switches picked in another window', async () => {
     const storageDir = tmp('codex-modes-two-windows');
     const keys = (params) => [params.permissions, params.approvalPolicy, params.approvalsReviewer];
@@ -233,13 +233,12 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const next = await two.createSession('/w', { model: 'codex/gpt-test' });
       const start = sent('thread/start').pop() || {};
       eq([keys(start), (start.config || {})['memories.use_memories'], (start.config || {})['memories.generate_memories']],
-        [[':danger-full-access', 'never', 'user'], false, true], 'the second window\'s next new conversation starts with the mode and the memory switch the first window picked');
+        [[':danger-full-access', 'never', 'user'], false, true], 'a conversation the second window starts next uses the first window\'s choices');
       next.dispose();
     } finally { await one.dispose(); await two.dispose(); }
   });
 
-  /* The engine's own folder for the whole machine (ctx.dataDir): what a profile's storage folder held is brought in once,
-     and what is picked from then on is kept there, the storage folder left as it was. */
+  /* The engine's machine-wide folder (ctx.dataDir): choices are saved there, and the storage folder is not changed. */
   await section('the engine\'s own folder', async () => {
     const storageDir = tmp('codex-modes-profile-storage');
     const dataDir = path.join(tmp('codex-modes-data'), 'engines', 'codex');
@@ -247,13 +246,13 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     const keys = (params) => [params.permissions, params.approvalPolicy, params.approvalsReviewer];
     const engine = engineWith({ storageDir, dataDir });
     try {
-      eq(JSON.parse(fs.readFileSync(path.join(dataDir, 'codex-mode.json'), 'utf8')), { mode: 'auto-review' }, 'the mode a profile\'s storage folder held is brought into the engine\'s own folder as the engine starts');
+      eq(JSON.parse(fs.readFileSync(path.join(dataDir, 'codex-mode.json'), 'utf8')), { mode: 'auto-review' }, 'the engine copies the mode from a profile\'s storage folder into its own folder when it starts');
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       eq(keys(sent('thread/start').pop() || {}), [':workspace', 'on-request', 'auto_review'], 'a new conversation starts in it');
       await conv.setOption('mode', 'full-access');
       conv.dispose();
       eq([JSON.parse(fs.readFileSync(path.join(dataDir, 'codex-mode.json'), 'utf8')), JSON.parse(fs.readFileSync(path.join(storageDir, 'codex-mode.json'), 'utf8'))],
-        [{ mode: 'full-access' }, { mode: 'auto-review' }], 'a pick goes to the engine\'s own folder, the storage folder left as it was');
+        [{ mode: 'full-access' }, { mode: 'auto-review' }], 'a later choice is saved in the engine\'s own folder only');
     } finally { await engine.dispose(); }
   });
 
