@@ -5,7 +5,7 @@
 /* The row of buttons under the message box of a Claude Code or OpenCode page, drawn as the Claude Code panel's new look
    draws its footer: the context ring, the pill for the editor's selection or file, and the row squeezed onto its line
    in a box wider than the narrow box's (composer-fit.js). After chat.css, whose rules for them these replace; a Codex
-   page keeps chat.css's, as Codex Plus draws its meter. */
+   page keeps chat.css's. */
 
 /* The context ring: a circle 6/16 of a mark's size across (6px at the words' common size) in strokes of 1.75px, its
    track the text colour at 16%, the share in use from the top round in the panel's working mark, at least 6 hundredths
@@ -221,8 +221,7 @@ body:not([data-agent="Codex"]) #tools[data-fit="1"][data-squeeze~="countdown"] .
   }
 }
 
-/* The Focus view button at 0.6 of its opacity while Focus view is off, and whole while it is on, as Claude Code Plus
-   draws its own beside the panel's buttons. */
+/* The Focus view button at 0.6 of its opacity while Focus view is off, and whole while it is on. */
 body:not([data-agent="Codex"]) #focusBtn:not([aria-pressed="true"]) {
   opacity: 0.6;
 }
@@ -266,8 +265,8 @@ body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
 }
 /* OpenCode names a model by its provider's long name ("Claude Haiku 4.5 (Global)"), which the box's width does not
    always hold beside the count: on an OpenCode page the name wraps under itself rather than being cut short, the count
-   at the right of its first line. A Claude Code page's short names are cut only where they do not fit, as Claude Code
-   Plus cuts them (chat.css .ctx-model). */
+   at the right of its first line. A Claude Code page's short names are cut only where they do not fit
+   (chat.css .ctx-model). */
 body[data-agent="OpenCode"] #ctxBox .ctx-head {
   align-items: flex-start;
 }
@@ -287,7 +286,7 @@ body:not([data-agent="Codex"]) #ctxBox > .ctx-remaining {
 body.vscode-dark:not([data-agent="Codex"]) #ctxBox > .ctx-remaining.ctx-click {
   color: oklab(from var(--cc-quiet, var(--muted)) calc(l + 0.03) a b);
 }
-/* With the breakdown in it, the box as Claude Code Plus draws its own over the panel's ring: the hover widget's
+/* With the breakdown in it, the box over the ring: the hover widget's
    colours, corners and shadow in every theme, the words 2px under the chat's size, as wide as the view less 16px, up to
    352px. The two lines of what is left and what a click does run on as one paragraph; they, Free space and the shares
    are in the words' colour at 80% over the background. A category's name is never cut short. */

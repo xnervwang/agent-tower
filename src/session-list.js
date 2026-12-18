@@ -9,9 +9,10 @@
  * (src/session-windows.js); keeps what the user does to them in the project's store (src/session-store.js); and hands
  * the page (src/page/session-list-page.js) a plain model built with the rules in src/session-rules.js.
  *
- * It also records what was closed in this window lately, marks a conversation's newest reply seen while it is in
- * front, imports what each source's own list had the first time the list runs for a project, and archives and deletes
- * on its own once an hour in one window of the project at a time.
+ * It also records what was closed lately, in the history every window on the machine shares (src/closed-history.js),
+ * marks a conversation's newest reply seen while it is in front, imports what each source's own list had the first
+ * time the list runs for a project, and archives and deletes on its own once an hour in one window of the project at a
+ * time.
  *
  * In each group and in Ungrouped, open rows that stay in their 15-minute slot keep their order from one model to the
  * next (sections and placesOf in src/session-rules.js). That order is kept in memory only: a new list, as after a
@@ -30,7 +31,9 @@ const fs = require('fs');
 const path = require('path');
 const sources = require('./sources');
 const rules = require('./session-rules');
-const { createStore, projectOf, keyOf, COLORS } = require('./session-store');
+const { createStore, projectOf, keyOf, storeKey, COLORS } = require('./session-store');
+const { createClosedHistory } = require('./closed-history');
+const earlierClosed = require('./earlier-closed');
 const sourceIds = require('./source-ids');
 /* The marks the store keeps for Agent Tower's one import from a source (importOnce), apart from the one Agent Plus's
    list kept for its own: importMark for the archive, groups, pins and colours, and viewMark for the unread marks and
@@ -67,7 +70,13 @@ const SEEN_AFTER_MS = 1500;
 const PARTIAL_MS = 1000;
 const SWEEP_EVERY_MS = 3600e3;
 const SWEEP_LOCK_STALE_MS = 15 * 60e3;
+/* Where a window kept the conversations it closed before the machine's history (src/closed-history.js) held them: a
+   window moves them there once and empties it. */
 const CLOSED_KEY = 'agentTower.sessions.closed';
+/* Set once the closings the replaced extensions kept in this workspace (src/earlier-closed.js) are in the history. */
+const CARRIED_KEY = 'agentTower.sessions.closedCarried';
+/* How many of the conversations a window lists count as closed lately: Recently closed shows the newest of them, and
+   their rows have the grey stripe. */
 const CLOSED_KEEP = 50;
 /* { where }: the half of the New bar picked last, 'tab' or 'sidebar'. */
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
@@ -86,7 +95,7 @@ const CHAT_SOURCES = ['claude-code', 'codex'];
    figures (chat/src/host/claude-account.js). */
 const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
 const KINDS = ['user', 'background', 'subagent', 'empty'];
-/* The theme colour of each title colour, as Claude Code Plus and Codex Plus draw them: VS Code has no chart colour for
+/* The theme colour of each title colour: VS Code has no chart colour for
    pink or cyan. */
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
@@ -223,7 +232,8 @@ function resultsOf(answer, ids, why) {
 
 /*
  * `host` is { vscode, registry, say, trusted(), settings(), memento, globalMemento,
- * asksOf(sourceId, session, { near }), waits(), open(target), shared(name) }. `asksOf` says how many questions the
+ * asksOf(sourceId, session, { near }), waits(), open(target), shared(name), storageDir }. `storageDir` is the window's
+ * workspace storage folder of this extension, '' without one. `asksOf` says how many questions the
  * conversation's plan puts to the user after their last message; `waits` is called once a build and gives a function of
  * (sourceId, sessionId) that answers { waitingFor } while another window reports that conversation waiting for the user,
  * else null; `open` brings another window's conversation forward (src/window-open.js).
@@ -240,6 +250,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   let store = createStore({ dir: shared('session-list'), key: project.key, label: project.label, now, log: say, writable: () => !host.trusted || host.trusted(),
     localId });
   if (since > 0) store.noteSince(since);
+  const history = createClosedHistory({ dir: shared('session-list'), now, log: say, writable: () => !host.trusted || host.trusted() });
   const lists = new Map();
   const listeners = new Set();
   const dueListeners = new Set();
@@ -274,8 +285,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* ── what this window shows ── */
   /*
    * The conversation in front is the active tab's, unless the source of that tab says it is not (isFocused) and a
-   * source says another conversation that is not in a tab is, that source first: as Codex Plus does for its sidebar
-   * shown after the tab, and the chat pages for their sidebar, which shows a conversation of any of their agents. Another
+   * source says another conversation that is not in a tab is, that source first: as the chat pages do for their
+   * sidebar, which shows a conversation of any of their agents. Another
    * tab cannot be in front while this one is the active tab, whatever a source still says. With no conversation tab
    * active, the one a source says is focused.
    */
@@ -321,16 +332,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
 
   /* Closed here: shown at the last look and not now, at the place it was shown ('' when that was not known, and it then
-     reopens where its source opens first); or as a source that reports its closings (onDidCloseSession) says. */
+     reopens where its source opens first); or as a source that reports its closings (onDidCloseSession) says. It goes
+     into the machine's history, so the other windows that list it have it in Recently closed too. */
+  const historyKey = (k) => { const [s, id] = JSON.parse(k); return storeKey(s, id); };
   function remember(all, whereOf) {
     /* A temporary conversation is not listed under Recently closed, nor reopened from there. */
     const gone = all.filter((k) => !(rows.get(k) || {}).temp);
     if (!gone.length) return;
-    const list = closedList();
     const at = now();
-    const add = gone.map((k) => { const r = rows.get(k); const [s, id] = JSON.parse(k); return { k, s, id, title: r ? r.title : '', where: whereOf(k) || '', at }; });
-    const keep = add.concat(list.filter((c) => !gone.includes(c.k))).slice(0, CLOSED_KEEP);
-    if (host.memento) Promise.resolve(host.memento.update(CLOSED_KEY, keep)).catch(() => {});
+    history.add(gone.map((k) => ({ k: historyKey(k), at, where: whereOf(k) || '', p: project.key })));
+    /* Written now, for the other windows to read at once. */
+    history.flush();
     if (host.closed) { try { host.closed(gone); } catch (_) { /* a failing host callback is ignored */ } }
   }
   const tellsClosings = (sourceId) => { const e = entryOf(sourceId); return !!e && sources.supports(e.source, 'sessionClose'); };
@@ -341,8 +353,43 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* An entry kept before OpenCode's conversations moved to the new source id carries the earlier one; it is read with the
      one this window's source registered. */
   const rekey = (k) => { try { const [s, id] = JSON.parse(k); return keyOf(localId(s), id); } catch (_) { return k; } };
-  const closedList = () => ((host.memento && host.memento.get(CLOSED_KEY)) || []).filter((c) => c && typeof c.k === 'string')
-    .map((c) => Object.assign({}, c, { k: rekey(c.k) }));
+  /* The machine's history, newest first, with each conversation keyed as this window's list keys it. */
+  const closedList = () => history.list().map((c) => Object.assign({}, c, { k: rekey(c.k) }));
+  /* Puts in the machine's history, once the window may write to the shared folder, what this window kept of its closings
+     before the history held them, and empties that. */
+  let keptMoved = false;
+  function moveKept() {
+    if (keptMoved || !host.memento || (host.trusted && !host.trusted())) return;
+    const kept = host.memento.get(CLOSED_KEY);
+    if (kept === undefined) { keptMoved = true; return; }
+    history.add((Array.isArray(kept) ? kept : []).filter((c) => c && typeof c.k === 'string').map((c) => {
+      try { return { k: historyKey(c.k), at: c.at, where: c.where, p: project.key }; } catch (_) { return null; }
+    }).filter(Boolean));
+    if (!history.flush()) return;
+    keptMoved = true;
+    Promise.resolve(host.memento.update(CLOSED_KEY, undefined)).catch(() => {});
+  }
+  /*
+   * Once for this workspace, the closings that the extensions Agent Tower replaces kept here (src/earlier-closed.js), put
+   * in the machine's history as closed in this window at the times they were: a conversation the history has a later
+   * closing for keeps that one. A database that is there and cannot be read is tried again at the next start.
+   */
+  let carrying = false;
+  function carryEarlier() {
+    if (carrying || !host.memento || host.memento.get(CARRIED_KEY) || (host.trusted && !host.trusted())) return;
+    carrying = true;
+    Promise.resolve(earlierClosed.read(host.storageDir || '')).then((got) => {
+      if (closed) return;
+      if (!got) { say(`session list: the closings the earlier extensions kept in this workspace could not be read`); return; }
+      if (got.entries.length) {
+        history.add(got.entries.map((c) => Object.assign({}, c, { p: project.key })));
+        say(`session list: carried ${got.entries.length} closing${got.entries.length === 1 ? '' : 's'} the earlier extensions kept in this workspace into Recently closed`);
+      }
+      if (!history.flush()) return;
+      Promise.resolve(host.memento.update(CARRIED_KEY, now())).catch(() => {});
+      if (got.entries.length) schedule(0);
+    }).catch((e) => say(`session list: carrying the earlier extensions' closings: ${(e && e.message) || e}`));
+  }
 
   /* ── reading the sources ── */
   async function listOne(e) {
@@ -446,7 +493,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* ── rows ── */
   function build() {
     const next = new Map();
-    const closedAt = new Map(closedList().map((c) => [c.k, c.at]));
+    const closedAt = new Map();
+    for (const c of closedList()) if (!closedAt.has(c.k)) closedAt.set(c.k, c.at);
     const s = settings();
     let waitOf = null;
     try { waitOf = host.waits ? host.waits() : null; } catch (_) { waitOf = null; }
@@ -475,15 +523,17 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         /* One whose agent still runs a turn in it or waits in it is not closed, whenever its tab closed: it is not in
            Recently closed, and its row has the stripe of one running with no tab open (stripeOf). One the agent keeps
            idle is closed from when its tab closed, as the Claude Code panel's conversation is once its process leaves
-           with the tab. One open here is drawn as open here; the other places it is open in are kept for its hover only
-           (`alsoIn`, rowView). */
+           with the tab. Nor is one that this window or another VS Code window on the machine shows. One open here is
+           drawn as open here; the other places it is open in are kept for its hover only (`alsoIn`, rowView). */
         next.set(k, Object.assign({}, own, { key: k, sourceId: e.id, asks: questions > 0, questions, here: look.here.has(k), elsewhere: look.here.has(k) ? [] : elsewhere,
           alsoIn: look.here.has(k) ? elsewhere : [], procs,
           group: rec.group, archived: rec.archived, archivedAt: rec.archivedAt, archiveSetAt: rec.archiveSetAt, pinned: rec.pinned, color: rec.color,
-          seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || (own.live && rules.busy(own)) ? 0 : closedAt.get(k) || 0,
+          seenAt: Math.max(rec.seenAt, store.since()), unreadMark: rec.unreadMark, closedAt: look.here.has(k) || others.length || (own.live && rules.busy(own)) ? 0 : closedAt.get(k) || 0,
           temp: rec.temp, hidden: !!rec.temp || (s.hideBackground && x.kind !== 'user') }));
       }
     }
+    /* Of the rows closed lately, the CLOSED_KEEP newest count as closed. */
+    [...next.values()].filter((r) => r.closedAt > 0).sort((a, b) => b.closedAt - a.closedAt).slice(CLOSED_KEEP).forEach((r) => { r.closedAt = 0; });
     rows = next;
     needList = Object.freeze([...rows.values()].filter((r) => !r.hidden && rules.passes(r, 'needs')).map((r) => Object.freeze({
       key: r.key, sourceId: r.sourceId, sessionId: r.sessionId, title: withoutMarks(r.title) || r.sessionId, cwd: r.cwd || '',
@@ -548,7 +598,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
    * front right after. One the user marked unread
    * while it was in front is held unread until another comes to the front or openRow lets it go. A source's own `unseen`
    * is the source's to clear, as it does when the user looks at the conversation in its agent. While the window does
-   * not have the focus, nothing is in front to be seen, as Codex Plus counts it: a reply that lands while the user is in
+   * not have the focus, nothing is in front to be seen: a reply that lands while the user is in
    * another program or window is seen once they come back and it has stayed in front again.
    *
    * A conversation a source says is on the screen beside the one in front (look.screen), as a sidebar's beside the tab
@@ -619,7 +669,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     try {
       const dir = shared('session-list');
       if (!host.trusted || host.trusted()) fs.mkdirSync(dir, { recursive: true });
-      const w = fs.watch(dir, (_ev, name) => { if (!name || String(name) === `${project.key}.json`) schedule(30); });
+      /* This project's record, and the machine's history of closings (src/closed-history.js). */
+      const w = fs.watch(dir, (_ev, name) => { if (!name || String(name) === `${project.key}.json` || String(name) === 'closed.json') schedule(30); });
       w.on('error', () => { try { w.close(); } catch (_) { /* gone */ } if (storeWatch === w) storeWatch = null; });
       storeWatch = w;
     } catch (e) { if (!host.trusted || host.trusted()) say(`session list: watching the record of ${project.label} failed: ${(e && e.message) || e}`); }
@@ -1239,7 +1290,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
-   * "Couldn't delete <title>: <reason>"; several, as Codex Plus tells a batch, in one error that counts them, with each
+   * "Couldn't delete <title>: <reason>"; several in one error that counts them, with each
    * and its reason in the Agent Tower output channel, so that the notification stays short.
    */
   function notDeleted(failed) {
@@ -1447,6 +1498,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       badges: r.badges, branch: r.branch, worktree: r.worktree, processes: r.processes, depth: depth || 0, hover: hover.join('\n'),
       archived: r.archived, grouped: !!r.group && per.groups.has(r.group),
       here: r.here, elsewhere: r.elsewhere.length > 0, away: awayOf(r.elsewhere), runs: rules.runs(r), needs: rules.passes(r, 'needs'),
+      /* The panel that has it, as its source names it, for the hover of the icon at the row's end. */
+      ...(awayOf(r.elsewhere) === 'panel' ? { awayWhere: panelHere(r.elsewhere).label } : {}),
       ctx: { row: true, here: r.here, opened: r.here || r.elsewhere.some((x) => x.kind === 'vscode'), canOpen: caps.open.length > 0,
         archived: r.archived, pinned: r.pinned, unread, renamable: caps.rename, tempable: r.here && !r.archived && src.temp,
         grouped: !!r.group, canTab: caps.open.includes('tab'), canSidebar: caps.open.includes('sidebar'), chatOpen: CHAT_SOURCES.includes(r.sourceId),
@@ -1464,11 +1517,13 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     return each.length ? each : r.processes ? [`Open in ${r.processes} processes at once`] : [];
   };
 
-  /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'background' for the
+  /* The icon at the row's end for where else it is open: 'window' for another VS Code window, 'panel' for the official
+     Claude Code or Codex panel in this window, whose tab a click brings to the front (opening()), 'background' for the
      agent's own background process alone, 'terminal' for anything else (a terminal, a command-line run, a desktop app),
      '' for nowhere. */
+  const panelHere = (places) => places.find((x) => x.thisWindow === true && !!x.official) || null;
   const awayOf = (places) => (!places.length ? '' : places.some((x) => x.kind === 'vscode') ? 'window'
-    : places.every((x) => x.background === true) ? 'background' : 'terminal');
+    : panelHere(places) ? 'panel' : places.every((x) => x.background === true) ? 'background' : 'terminal');
   function stampOf(ms) {
     if (!ms) return '?';
     const d = new Date(ms), p = (n) => String(n).padStart(2, '0');
@@ -1648,6 +1703,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
           .map((e) => readOnce(e).then(() => { if (partial) showSoFar(); })));
       } finally { clearTimeout(slow); }
       for (const id of [...lists.keys()]) if (!entries().some((e) => e.id === id)) lists.delete(id);
+      moveKept();
+      carryEarlier();
+      if (history.pending()) history.flush();
       look = lookNow();
       if (look.front) { const [fs0, fid] = JSON.parse(look.front); lastFront.set(fs0, fid); }
       noteClosed(was, look);
@@ -1746,7 +1804,14 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
         if (ids.length && typeof fn === 'function') { try { fn.call(e.source, ids.slice(0, 200)); } catch (_) { /* the rows keep no dot */ } }
       }
     },
-    reopenLast() { const c = closedList().find((x) => !look.here.has(x.k) && rows.has(x.k)); if (c) return openRow(c.k, c.where); return null; },
+    /* The conversation closed last in a window of this project, or else in any other window, of those Recently closed
+       can list. */
+    reopenLast() {
+      const can = closedList().filter((x) => !look.here.has(x.k) && (rows.get(x.k) || {}).closedAt > 0);
+      const c = can.find((x) => x.p === project.key) || can[0];
+      if (c) return openRow(c.k, c.where);
+      return null;
+    },
     /* Rows and their keys, for the find command and the tests. */
     rows: () => [...rows.values()],
     /* What Needs you counts, as of the last build: [{ key, sourceId, sessionId, title, cwd, waitingFor, dialog,
@@ -1811,10 +1876,11 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
       try { fs.unlinkSync(shownFile()); } catch (_) { /* never written */ }
       for (const d of subs) { try { d.dispose(); } catch (_) { /* gone */ } }
       store.dispose();
+      history.dispose();
     },
   };
   return sessionList;
 }
 
-module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, LAST_NEW_KEY,
+module.exports = { createSessionList, sessionOf, capsOf, resultsOf, PAGE, MAX_SESSIONS, PAGE_MS, ACTION_MS, RELIST_MS, SWEEP_EVERY_MS, CLOSED_KEY, CARRIED_KEY, CLOSED_KEEP, LAST_NEW_KEY,
   NEW_ORDER, byAgent, TEMP_SETTLE_MS, TEMP_NEW_MS, TEMP_GONE_MS, importMark, viewMark, IMPORT_AT };

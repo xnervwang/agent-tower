@@ -6,7 +6,7 @@
 /*
  * A supervisor that only observes a conversation is not given its questions, which go to its lead; when it is told of
  * the conversation for another reason, as when a turn ends that its own plan waits on, the notice says which of them
- * its lead was given, as Claude Code Plus tells it who handles them (src/supervisors/notices.js).
+ * its lead was given (src/supervisors/notices.js).
  */
 const fs = require('fs');
 const path = require('path');

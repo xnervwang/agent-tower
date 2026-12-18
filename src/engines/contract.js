@@ -18,7 +18,11 @@
  *   channels()                 the engine's channels from the current settings (src/engines/channels.js), the default
  *                              first; read it each time a process starts
  *   onDidChangeChannels(fn)    { dispose }; fn() after the user changes them
- *   storageDir                 the extension's storage folder for the engine's files
+ *   storageDir                 the extension's storage folder for the engine, in the VS Code profile of the window
+ *   dataDir                    the engine's own folder for the whole machine, ~/.agent-tower/engines/<engine>
+ *                              (src/engines/data-dir.js), the same in a window and in the conversation host: what the
+ *                              engine keeps for every window goes there, after mergeOnce() brought in what the profiles'
+ *                              storage folders held (profileStorageDirs(storageDir))
  *   env                        the environment the extension runs in; a program gets it with the channel's on top
  *   onDidChangeSettings(fn)    optional (Codex's and Claude Code's): { dispose }; fn() after the user changes one of the
  *                              engine's own settings (codexSettings(), claudeSettings()), so that an engine in the
@@ -67,8 +71,8 @@
  *                              way), and
  *                              `elsewhere` while other programs have it open: [{ kind, label, detail, running }] as a
  *                              session's `elsewhere` in docs/protocol.md, `kind` 'vscode' for a program in another VS
- *                              Code window (Claude Code's only for one another window of this extension drives, Codex's
- *                              also for Codex's panel there), 'terminal', 'desktop', 'exec' (a background run) or
+ *                              Code window (one another window of this extension drives, and the agent's own panel
+ *                              there), 'terminal', 'desktop', 'exec' (a background run) or
  *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
  *                              `detail` lines for the hover and `running` true while a turn runs there. An entry for
  *                              the agent's own official panel may also carry `official`, the agent whose panel it is
@@ -512,8 +516,8 @@
  *                                opened the conversation it starts for (of the window that configured the host last,
  *                                for anything else), without VS Code's own variables, SSH_AUTH_SOCK pointing at a link
  *                                the host keeps up to date
- *     dataDir                    a folder of the engine's own under ~/.agent-tower/engines/; storageDir is the first
- *                                window's storage folder
+ *     dataDir                    as in a window, ~/.agent-tower/engines/<engine>; storageDir is the storage folder
+ *                                of the window that configured the host first
  *     log(line)                  the host's log; nothing a conversation says goes into it
  *   There is no vscode module, no window, and no other extension.
  *

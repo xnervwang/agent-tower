@@ -66,7 +66,7 @@ test('a Codex page does not draw a reply image over 8 MB and says so as the Open
       'the size is judged before the contents');
     assert.deepEqual(said.codex.small, { ok: true }, 'an image of 8 MB is drawn');
     for (const id of ['big', 'noise', 'small']) assert.deepEqual(said.codex[id], said.opencode[id], `${id} on the opencode page`);
-    /* The Claude Code page holds the same limit, in Claude Code Plus's words. */
+    /* The Claude Code page holds the same limit, in its own words. */
     assert.deepEqual(said.claude.big, { ok: false, reason: 'The file is 8.8 MB; images up to 8 MB are shown.' });
     assert.deepEqual(said.claude.noise, { ok: false, reason: 'The file is 8.6 MB; images up to 8 MB are shown.' });
     assert.deepEqual(said.claude.small, { ok: true });

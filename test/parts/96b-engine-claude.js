@@ -205,6 +205,38 @@ function fakeProgram() {
       }
       return undefined;
     }
+    /* A command run in the background that ends BG_OWN_MS after the turn; the program then begins a turn of its own for
+       its notice, as Claude Code does, saying it is requesting OWN_MS before the turn's first content. */
+    if (text === 'bgown') {
+      const toolId = id('toolu'), taskId = id('task');
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: 'make all', description: 'Build everything', run_in_background: true } }] }, parent_tool_use_id: null, ...base() });
+      call(msgId, 'tool_use');
+      backgrounded.set(taskId, { task_id: taskId, task_type: 'local_bash', description: 'Build everything', start_time: Date.now() });
+      listChanged();
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: `Command running in background with ID: ${taskId}.`, is_error: false }] }, parent_tool_use_id: null, ...base() });
+      const next = id('msg');
+      streamText(next, 0, 'started in the background');
+      call(next, 'end_turn');
+      result();
+      setTimeout(() => {
+        out({ type: 'system', subtype: 'task_notification', task_id: taskId, tool_use_id: toolId, status: 'completed', summary: 'Background command "Build everything" completed (exit code 0)', output_file: '', ...base() });
+        backgrounded.delete(taskId);
+        listChanged();
+        running = true;
+        out({ type: 'system', subtype: 'status', status: 'requesting', ...base() });
+        setTimeout(() => {
+          const own = id('msg');
+          out({ type: 'stream_event', event: { type: 'message_start', message: { model, id: own, role: 'assistant', content: [] } }, parent_tool_use_id: null, api_message_id: own, ...base() });
+          streamText(own, 0, 'the build finished');
+          call(own, 'end_turn');
+          result();
+          if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, ownTurn: true, at: Date.now() }) + '\n');
+          running = false;
+          if (ended) process.exit(0);
+        }, Number(process.env.FAKE_OWN_MS) || 1500);
+      }, Number(process.env.FAKE_BG_OWN_MS) || 300);
+      return undefined;
+    }
     if (text === 'ask') {
       const toolId = id('toolu');
       const questions = [{ question: 'Which colour?', header: 'Colour', options: [{ label: 'Red', description: 'warm' }, { label: 'Blue', description: 'cold' }], multiSelect: false }];
@@ -946,10 +978,10 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     const places = (id) => (open.get(id) || []).map((p) => S.placeOf(p, { tty: (pid) => (pid === 101 ? 'pts/3' : ''), drivenElsewhere: (pid) => pid === 107, home }));
     eq([places(A), places(B), places(C)], [
       [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 101', `in ~${path.sep}proj`], running: true },
-        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false, official: 'claude' }],
+        { kind: 'vscode', label: `another VS Code window in ${path.join(path.sep, 'srv', 'x')}`, detail: ['pid 102'], running: false, pid: 102, official: 'claude' }],
       [{ kind: 'exec', label: 'a claude --bg session', detail: ['pid 103'], running: false }, { kind: 'desktop', label: 'Claude Desktop', detail: ['pid 104'], running: false }],
       [{ kind: 'vscode', label: 'another VS Code window', detail: ['pid 107'], running: false }]],
-      'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
+      'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel of another window by its folder, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
     eq([[...S.openProcesses({ env, alive, start, ids: new Set([B]) }).keys()], ['sdk-cli', 'sdk-ts', 'mystery'].map((e) => S.placeOf({ pid: 9, entrypoint: e }).label),
       S.placeOf({ pid: 9, entrypoint: 'cli' }, { tty: () => '' }).label],
       [[B], ['a claude -p run', 'an Agent SDK program', 'another Claude Code process'], 'a terminal'],
@@ -1103,7 +1135,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([c.engine, end.type, end.reason, text, turn[0].type, evs.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['claude', 'turnEnd', 'endTurn', 'echo: hello', 'turnStart', ['hello']],
         'a message starts a turn, its echo is the user\'s message, the reply streams, and send() resolves with the turn\'s end');
       eq([turn[0].modelId, turn[0].effort, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values.map((v) => v.name)], ['claude/claude-fake-1', undefined, 'medium', ['Low', 'Medium', 'High']],
-        'the first turn of a new conversation names the model the program runs with and no effort, since none was chosen (Claude Code Plus also writes no effort when the reply\'s record has none), and the effort option highlights the program\'s level among the model\'s levels, using the Claude Code panel\'s names for them');
+        'the first turn of a new conversation names the model the program runs with and no effort, since none was chosen, and the effort option highlights the program\'s level among the model\'s levels, using the Claude Code panel\'s names for them');
       const s = starts()[0] || { args: [], env: {} };
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');
@@ -1900,8 +1932,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
-    /* The list of a folder: the transcripts in it and below it, under its own name and its real path's, up to LIST_MAX
-       of them however many other folders hold, and its background sessions counted apart */
+    /* The list of a folder: the transcripts in it, under its own name and its real path's, all of them
+       however many other folders hold, and its background sessions counted apart */
     const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
     const { LIST_MAX } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
     const home = tmp('claude-folders-config');
@@ -1937,14 +1969,14 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const rows = await e12.listSessions({ folders: [linked] });
       const row = (sid) => rows.find((r) => r.id === sid);
       eq([!!row(appOne), row(appOne) && row(appOne).cwd, !!row(subOne), row(subOne) && row(subOne).cwd, !!row(oldOne), rows.length],
-        [true, linked, true, path.join(linked, 'sub'), false, 2 + LIST_MAX],
-        'a folder\'s list has its conversations and those of the folders below it, found under its real path and named in its own form, and not a folder beside it whose name begins the same');
-      eq(rows.filter((r) => r.kind !== 'background').length, 2, 'its background sessions are rows of their own, marked background');
+        [true, linked, false, null, false, 1 + LIST_MAX],
+        'a folder\'s list has its conversations, found under its real path and named in its own form, and not those of a folder below it or of a folder beside it whose name begins the same');
+      eq(rows.filter((r) => r.kind !== 'background').length, 1, 'its background sessions are rows of their own, marked background');
       const both = await e12.listSessions({ folders: [linked, elsewhere] });
       const legacy = (await e12.listSessions()).map((r) => r.id);
       eq([both.some((r) => r.id === appOne), both.filter((r) => others.includes(r.id)).length, legacy.includes(appOne), legacy.length],
-        [true, LIST_MAX, false, LIST_MAX],
-        'each folder has LIST_MAX rows of its own, background sessions counted apart, where the most recent anywhere would leave its older conversations out');
+        [true, LIST_MAX + 5, false, LIST_MAX],
+        'each folder has every row of its own, background sessions counted apart, where the most recent anywhere, LIST_MAX of them, would leave its older conversations out');
     } finally {
       await e12.dispose();
     }

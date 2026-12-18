@@ -26,10 +26,10 @@
  * its turnEnd, as a turn run here has them, for two kinds of turn only (settle()). A turn kept here (`figures`,
  * reply-figures.js), found by the uuid of any of its replies, has the figures it showed when it ended. The newest turn
  * that called the model has what is worked out now for what was not kept: the context of its last call, the context
- * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel and
- * Claude Code Plus show a reply from before anything was kept: in the transcript a terminal's turns look like this
+ * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel
+ * shows a reply from before anything was kept: in the transcript a terminal's turns look like this
  * engine's. A turn whose last model call a copy took from the conversation it copies (fork.js forkedFrom) is not the
- * newest: the copy made no such call, and Claude Code Plus shows such a reply in the copy with no figures. A copy's
+ * newest: the copy made no such call, so such a reply shows in the copy with no figures. A copy's
  * record that carries the time of the copy (fork.js) is replayed at the time it had in the original where one was kept
  * for it (`figures`' `at`), so that the reply it ends shows its own time and how long it took.
  *
@@ -165,6 +165,9 @@ const TASK_STARTED = /^(?:Command running in background with ID: |Monitor starte
 /* How the notice of a subagent's task names its end, and the <result> it has when the report came as a message. */
 const TASK_ENDS = Object.freeze({ completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' });
 const AGENT_ENDED = /^Agent "([\s\S]*)" (?:finished|failed|was stopped)/;
+/* The summary of the notice of a background task the previous session left running, which the program writes once the
+   conversation is taken up again. */
+const LEFT_RUNNING = /\bdidn['\u2019]t finish before the previous session ended$/;
 const REPORT_ELSEWHERE = /^This agent's report was delivered to you as a message/;
 /* What a record holds when the replay reads it; other records are skipped unparsed. */
 const WANTED = ['"type":"user"', '"type":"assistant"', '"type":"system"', '"type":"custom-title"', '"type":"ai-title"', '"type":"cost-state"', '"type":"queued_command"'];
@@ -290,8 +293,8 @@ function baseModel(m) {
   return String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/^.*?(?=claude-)/, '').replace(/-v\d+(?::\d+)?$/, '').replace(/@.*$/, '');
 }
 
-/* Model `m` with the [1m] mark of `pick`, the model the conversation runs on, when `m` is that model, as Claude Code Plus
-   names a reply's model: the program writes no mark in the names it records or reports (on Bedrock the long context
+/* Model `m` with the [1m] mark of `pick`, the model the conversation runs on, when `m` is that model, which is how
+   a reply's model is named: the program writes no mark in the names it records or reports (on Bedrock the long context
    is a request header), so whether a reply came from the 1M model is a fact about the pick. Another model stays as it
    is. */
 function withMillionMark(m, pick) {
@@ -794,7 +797,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   };
   const tagOf = (text, name) => { const m = new RegExp(`<${name}>([\\s\\S]*?)</${name}>`).exec(text); return m ? m[1].trim() : ''; };
   /* The `subagent` event that ends a subagent from the notice of its task, the record `r`; null for another task's. */
-  const backgroundEnd = (r) => {
+  const backgroundEnd = (r, prior = 0) => {
     const text = userText(contentOf(r));
     const toolId = tagOf(text, 'tool-use-id');
     const known = inBackground.get(toolId);
@@ -805,7 +808,10 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
     const status = TASK_ENDS[tagOf(text, 'status')] || 'done';
     const result = tagOf(text, 'result');
     const report = reports.get(tagOf(text, 'task-id')) || (result && !REPORT_ELSEWHERE.test(result) ? result : '');
-    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId, ...when(timeOf(r) || lastAt) };
+    /* One the program tells of, once the conversation is taken up again, as not finished before the previous session
+       ended, ended with that session: at `prior`, the time of the record before the notice. */
+    const left = prior > 0 && LEFT_RUNNING.test(summary);
+    const ev = { type: 'subagent', childId: toolId, title: known ? known.title : named[1], status, toolId, ...when(left ? prior : timeOf(r) || lastAt) };
     if (report) ev.summary = report;
     if (status === 'failed' && (report || summary)) ev.error = report || summary;
     endsOf.set(toolId, ev);
@@ -981,7 +987,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
          the background subagent it ends, unless the notice's own record, which gives that end, is in the transcript. */
       if (qo === 'task-notification') {
         out.push(...noticedEnds(q));
-        const done = recordIds.has(q.uuid) ? null : backgroundEnd(q);
+        const done = recordIds.has(q.uuid) ? null : backgroundEnd(q, lastAt);
         if (done) out.push(done);
       }
       if ((!own && !SPOKEN.has(qo)) || heard.has(q.uuid) || (q.uuid !== r.uuid && recordIds.has(q.uuid))) continue;
@@ -1045,7 +1051,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (open && answered && !working) end('endTurn', before);
             const ev = localCommandOf(said, { command: ran.command, args: ran.args, id: r.uuid, at });
             if (ev) out.push(ev);
-          } else localLine(localCommandOf(said, { id: r.uuid, at }), offset);
+          } else localLine(localCommandOf(said, { id: r.uuid, at, typed: true }), offset);
         }
         continue;
       }
@@ -1068,7 +1074,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       if (typeof r.uuid === 'string' && r.uuid && heard.has(r.uuid)) continue;
       if (typeof r.uuid === 'string' && r.uuid) heard.add(r.uuid);
       if (o === 'subagent-report') handed(r);
-      if (o === 'task-notification') { const done = backgroundEnd(r); if (done) out.push(done); out.push(...noticedEnds(r)); }
+      if (o === 'task-notification') { const done = backgroundEnd(r, before); if (done) out.push(done); out.push(...noticedEnds(r)); }
       const ev = syntheticMessage(r, o, at, { title: titleOf, callOf: callOfTask, dir, peerOf });
       /* It goes into a turn still at work; else it waits for the model's answer to begin one. */
       if (open && !(answered && !working)) { out.push(ev); continue; }
@@ -1292,8 +1298,8 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    /* `replayed`: the rows of a reopened turn show no figures of it, as Claude Code Plus writes only the delay and the
-       model over them there; its reply keeps them. */
+    /* `replayed`: the rows of a reopened turn show no figures of it, only the delay and the
+       model over them; its reply keeps them. */
     const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}), replayed: true };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
@@ -1425,7 +1431,7 @@ async function lastRecordOf(file) {
 }
 
 /*
- * The effort a reply's record `r` says its request was sent with, as Claude Code Plus reads it: its perTurnEffort, the
+ * The effort a reply's record `r` says its request was sent with: its perTurnEffort, the
  * level of that one request, when the record has one, else its effort; '' when it names none.
  */
 function effortOfRecord(r) {

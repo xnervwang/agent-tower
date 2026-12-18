@@ -8,7 +8,7 @@
  * (media/claude-row-look.css), as the Claude Code panel's new look lays its column out: centred, its right margin the
  * same as its left with the scrollbar inside it, 1280px at most, so that the rows end where the message box does. While
  * the rail on the page's right edge is on, the right margin is at least the rail's room (--rail-room: 35px beside the
- * scrollbar, as Claude Code Plus keeps beside the panel's); turned off, the right margin is the panel's. The declarations are evaluated for pages of many widths and compared with where the panel puts the box of an
+ * scrollbar); turned off, the right margin is the panel's. The declarations are evaluated for pages of many widths and compared with where the panel puts the box of an
  * edit's change at those widths; an open request stays as wide as the message box and the pinned message as wide as the
  * column.
  */

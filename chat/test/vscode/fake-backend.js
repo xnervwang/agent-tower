@@ -12,7 +12,8 @@
  * fake-conversation.js (the engine's events, waits, and permission requests that wait for their answer), plays those,
  * for a window test that makes a turn of its own; the lines before it are the message's words, which name the
  * conversation. Sessions and the events each one emitted are kept in
- * <AGENT_TOWER_CHAT_HOME>/fake-backend.json, so a reloaded window finds them again.
+ * fake-backend.json in the chat pages' folder (chat/src/paths.js: AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat), so a
+ * reloaded window finds them again.
  *
  * With AGENT_TOWER_CHAT_FAKE_DEMO=1 each session also offers what a real OpenCode 2 does: a mode and an effort to
  * pick, three slash commands, images, PDF and text files, workspace files and selections in a message, and rewinding to
@@ -55,6 +56,9 @@ const retryOf = (attempt, waitMs, error) => {
 };
 /* The real backend's way of naming the documents a message carries, which received() shows them under. */
 const documentBlocks = (...a) => require(path.join(__dirname, '..', '..', 'src', 'opencode', 'index.js')).documentBlocks(...a);
+/* The chat pages' folder, as the extension finds it: AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat. A window test on a
+   conversation corpus leaves the variable unset, as a user does. */
+const chatHome = () => require(path.join(__dirname, '..', '..', 'src', 'paths.js')).root();
 
 const MODELS = [
   { id: 'fake/fake-small', invokeId: 'fake-small', providerId: 'fake', name: 'Fake Small', vendor: 'Test', contextWindow: 32000, maxOutputTokens: 4096, known: false },
@@ -363,8 +367,7 @@ const readText = (file) => { try { return fs.readFileSync(file, 'utf8'); } catch
  * scripts write a request and wait for its answer.
  */
 function pluginScript(script, asked, args = [], not = 'Not sent') {
-  const home = process.env.AGENT_TOWER_CHAT_HOME || '';
-  const hooks = path.join(home, 'opencode-plugin', 'agent-work-plan', 'hooks');
+  const hooks = path.join(chatHome(), 'opencode-plugin', 'agent-work-plan', 'hooks');
   let words = ['python3'];
   try {
     const w = JSON.parse(fs.readFileSync(path.join(hooks, 'launcher.json'), 'utf8')).row;
@@ -388,12 +391,12 @@ function pluginScript(script, asked, args = [], not = 'Not sent') {
 const messageTool = (asked) => pluginScript('message-tool.py', asked);
 /* The plugin's supervise_* tools ({ kind, session, ...the tool's parameters }), with the plans folder as the plugin
    passes it. */
-const superviseTool = (asked) => pluginScript('supervise-tool.py', asked, [path.join(process.env.AGENT_TOWER_CHAT_HOME || '', 'plans')], 'Not done');
+const superviseTool = (asked) => pluginScript('supervise-tool.py', asked, [path.join(chatHome(), 'plans')], 'Not done');
 /* The plugin's set_title tool ({ title, asked }) for `session`, played as the plugin's retitle() plays it
    (chat/opencode-plugin/agent-work-plan/index.js): the request in <plans>/retitle/, then the window's answer beside it,
    in the tool's words. */
 function retitleTool(session, input) {
-  const dir = path.join(process.env.AGENT_TOWER_CHAT_HOME || '', 'plans', 'retitle');
+  const dir = path.join(chatHome(), 'plans', 'retitle');
   const key = `${Date.now().toString(16)}${crypto.randomBytes(5).toString('hex')}`;
   const request = path.join(dir, `${key}.json`), answer = path.join(dir, `${key}.result.json`);
   try {
@@ -690,7 +693,7 @@ function eventsBefore(s, messageId) {
 /* opts.spawn is there in the conversation host (src/engines/opencode/index.js gives it the host's runners). */
 function createOpenCode(opts = {}) {
   const inHost = typeof (opts && opts.spawn) === 'function';
-  const file = path.join(process.env.AGENT_TOWER_CHAT_HOME || '/tmp', 'fake-backend.json');
+  const file = path.join(chatHome(), 'fake-backend.json');
   const read = () => { try { return JSON.parse(retried(() => fs.readFileSync(file, 'utf8'))); } catch (_) { return { sessions: {} }; } };
   const write = (db) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(`${file}.tmp`, JSON.stringify(db)); retried(() => fs.renameSync(`${file}.tmp`, file)); };
   const listeners = new Set();
@@ -1123,10 +1126,10 @@ function createOpenCode(opts = {}) {
     info: () => ({ path: '/fake/opencode', version: { major: 2, minor: 0, patch: 0, text: '2.0.0-fake' }, pid: process.pid, agent: { name: 'fake' } }),
     dataPaths: async () => ({ db: file }),
     mcpList: async () => 'No MCP servers configured (the fake backend has none)',
-    /* The credentials a window test wrote to <AGENT_TOWER_CHAT_HOME>/fake-credentials.json, in the shape of the real
+    /* The credentials a window test wrote to fake-credentials.json in the chat pages' folder, in the shape of the real
        backend's credentials(); none until it writes one. */
     credentials: async () => {
-      try { return JSON.parse(fs.readFileSync(path.join(process.env.AGENT_TOWER_CHAT_HOME || '/tmp', 'fake-credentials.json'), 'utf8')); } catch (_) { return []; }
+      try { return JSON.parse(fs.readFileSync(path.join(chatHome(), 'fake-credentials.json'), 'utf8')); } catch (_) { return []; }
     },
     async deleteSession(id) { const c = live.get(id); if (c) c.dispose(); const db = read(); delete db.sessions[id]; write(db); changed(id); },
     /* The session list's records, as OpenCode 2's /api session.list rows (src/opencode/session-index.js). A

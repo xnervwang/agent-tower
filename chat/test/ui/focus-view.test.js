@@ -7,7 +7,7 @@
  * Tests for Focus view's rows and words (media/focus-view.js) and their wiring in the page: a turn's folded row worded
  * as the Claude Code panel words it while a call runs and once none does, for each kind of call and for all three
  * agents' tool names; the Collapse row and Run in background under the row; the working line's right end and the Focus
- * button's name in Claude Code Plus's words; and a call's row staying hidden while it runs.
+ * button's name; and a call's row staying hidden while it runs.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -110,7 +110,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([call('Edit', { state: 'error', outcome: 'declined', file: { path: 'a' } })]), 'Tried to edit a file · declined');
   assert.equal(words([call('Edit', { state: 'error', file: { path: 'a' }, result: 'no' })], { declined: () => true }), 'Tried to edit a file · declined', 'as the page reads a decline');
   assert.equal(words([call('ExitPlanMode', { state: 'error', outcome: 'declined' })]), 'Proposed a plan · declined', 'a plan you turned down was proposed');
-  assert.equal(words([call('Bash', { state: 'aborted' })]), '1 tool call · 1 stopped', 'a command you stopped is no phrase');
+  assert.equal(words([call('Bash', { state: 'aborted' })]), 'Tried to run a command · stopped', 'a command you stopped is a try');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).state, 'error');
   assert.equal(FV.lineWords([call('Edit', { state: 'error', outcome: 'declined' })]).state, 'done', 'a decline is not a failure');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).collapse, 'Collapse ran a command · failed');
@@ -118,7 +118,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([]), '0 tool calls');
 });
 
-test("the working line's right end names the call that runs and since when, else the last one, as Claude Code Plus writes it", () => {
+test("the working line's right end names the call that runs and since when, else the last one", () => {
   const dur = (ms) => `${Math.round(ms / 1000)}s`;
   const clock = (ms) => `t${ms}`;
   assert.deepEqual(FV.clockWords([call('Bash', { state: 'running', at: 4000 })], 1000, 14000, dur, clock), { long: 'Bash running for 10s (since t4000)', short: 'Bash 10s' });
@@ -130,9 +130,9 @@ test("the working line's right end names the call that runs and since when, else
   assert.deepEqual(FV.clockWords([call('shell', { state: 'running', at: 4000 })], 1000, 4000, () => '', clock, () => 'exec'), { long: 'exec running for 0s (since t4000)', short: 'exec 0s' }, "with the page's name for it");
 });
 
-test("the Focus button's name and hover are Claude Code Plus's words", () => {
-  assert.equal(FV.buttonLabel(false, false), 'Showing thinking and tool calls - click for Focus view: only your messages and the replies');
-  assert.equal(FV.buttonLabel(true, false), 'Focus view is on: only your messages and the replies - click to show thinking and tool calls');
+test("the Focus button's name and hover", () => {
+  assert.equal(FV.buttonLabel(false, false), 'Showing thinking and tool calls - click for Focus view: your messages and every reply, tool calls folded');
+  assert.equal(FV.buttonLabel(true, false), 'Focus view is on: your messages and every reply, tool calls folded - click to show thinking and tool calls');
   assert.equal(FV.buttonLabel(true, true), 'Focus view is on, with tool calls you opened - click to fold them again');
   assert.match(PAGE, /const label = FV \? FV\.buttonLabel\(view\.focus, opened\) : 'Focus view';\n\s*if \(focusBtn\.title !== label\) \{ focusBtn\.title = label; focusBtn\.setAttribute\('aria-label', label\); \}/, 'its hover and its name');
 });
@@ -257,20 +257,21 @@ test("the working line's right end takes the long words where they fit, else the
 
 test("a call's row stays hidden in Focus view when it is drawn again while it runs", () => {
   assert.match(PAGE, /markSubOut\(entry\);\n\s*markFocusOut\(entry\);/, 'every drawing of a row, which sets its class names again');
-  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| e\.item\.kind === 'reasoning' \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(e\.item\.turn\);/, 'a new call is hidden from its first drawing');
+  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| e\.item\.kind === 'reasoning' \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from its first drawing');
+  assert.match(PAGE, /function focusRunKey\(e\) \{\n\s*const key = focusRunOf\.get\(e\.item\.id\);\n\s*if \(key !== undefined\) return key;\n\s*const prev = ordered\[ordered\.length - 1\] === e \? ordered\[ordered\.length - 2\] : null;\n\s*return prev && prev\.item && prev\.item\.turn === e\.item\.turn \? focusRunOf\.get\(prev\.item\.id\) : undefined;/, 'in the run of the row drawn just before it');
   const P = require('../../media/chat.js');
   const items = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'k', kind: 'reasoning', turn: 't' }, { id: 'c', kind: 'tool', turn: 't', state: 'running' }, { id: 'x', kind: 'text', turn: 't' }];
   const hidden = P.focusHidden(items);
   assert.ok(hidden.has('k') && hidden.has('c'), 'as Focus view hides every call and thought');
   assert.match(PAGE, /focusOut = out;\n\s*placeFocusLines\(out\);/, 'from the set the rail last worked out');
-  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(item\.turn\);/, "and its turn's row is worded again");
+  assert.match(PAGE, /if \(view\.focus && item\.kind === 'tool' && item\.turn != null\) focusLineOf\.paint\(focusRunKey\(entry\)\);/, "and its run's row is worded again");
 });
 
 test('the page loads the words before chat.js and draws them in its log, working line and button', () => {
   assert.ok(pageAt('focus-view.js') > 0 && pageAt('focus-view.js') < pageAt('chat.js'));
   assert.match(PAGE, /const focusLineOf = FV \? FV\.rows\(\{/);
   assert.match(PAGE, /post: \(m\) => api\.postMessage\(m\),/, 'Run in background sends what the call row sends');
-  assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusLineOf\.place\(lines\);/);
+  assert.match(PAGE, /function placeFocusLines\(out\) \{\n\s*const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);\n\s*if \(!out\) focusOpen\.clear\(\);\n\s*focusRuns\(lines\);\n\s*focusLineOf\.place\(lines\);/);
   assert.match(PAGE, /paintWorking\(lead, \[P\.workedWords\(worked\.ms\), thinking\]\.filter\(Boolean\)\.join\(' · '\), tail\);\n\s*paintFocusClock\(right\);/);
   assert.match(PAGE, /FV\.fitClock\(c\.end, c\.long, c\.short, words\.right \+ 12, statusEl\.getBoundingClientRect\(\)\.right - 8\);/);
   assert.doesNotMatch(PAGE, /focusDoing|focusLineWords/, 'the call is no longer written after the working line\'s words');
@@ -291,6 +292,6 @@ test('the styles: Run in background framed at the right with no dot, the right e
   assert.match(end, /font-size: 11px;/);
   assert.match(end, /color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
   assert.match(rule('.focus-state.failed'), /color: var\(--vscode-errorForeground\);/);
-  assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before'), /background: var\(--cc-orange\);/,
+  assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before'), /background: var\(--cc-mark\);/,
     "on a Claude Code page a running line's dot is a running call's");
 });

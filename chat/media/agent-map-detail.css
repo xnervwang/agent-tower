@@ -137,7 +137,7 @@
    of 8px for the scroll bar (drawn by these rules, which a scroll bar colour set on the page would turn off), and 16px
    into its foot. It is on the raised surface of a dialog inside its edge, the text colour at 16% (the contrast border
    in a high contrast theme), with the shadow of a dialog under it; its title in the strong ink; × and the back button
-   in the dialog's quiet ink, in the text colour under the pointer. A Codex page keeps the map Codex Plus draws
+   in the dialog's quiet ink, in the text colour under the pointer. A Codex page keeps its own map
    (chat.css). */
 body:not([data-agent="Codex"]) #background > .bg-list {
   --map-top: 8px;
@@ -451,10 +451,10 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog {
   --map-working-mark: rgb(from color-mix(in srgb, var(--cc-edge), var(--cc-lift)) r g b / 1);
 }
 body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog {
-  --map-working-mark: #d97757;
+  --map-working-mark: #ff8a5b;
 }
 body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog {
-  --map-working-mark: #c6613f;
+  --map-working-mark: #c35422;
 }
 body[data-agent="OpenCode"]:not(.vscode-high-contrast) .map-dialog {
   --map-working-mark: rgb(from color-mix(in srgb, var(--cc-edge), var(--cc-lift)) r g b / 1);
@@ -463,7 +463,7 @@ body.vscode-high-contrast[data-agent="OpenCode"] .map-dialog {
   --map-working-mark: #5aa9ff;
 }
 body.vscode-high-contrast-light[data-agent="OpenCode"] .map-dialog {
-  --map-working-mark: #3f94ed;
+  --map-working-mark: #2a78cc;
 }
 body:not([data-agent="Codex"]) :is(.map-tree, .map-tasks) .map-line > .map-dot.dot-working,
 body:not([data-agent="Codex"]) .map-top > .map-dot.dot-working,

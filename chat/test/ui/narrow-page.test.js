@@ -18,10 +18,12 @@ const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, s
 
 test('a long word, a turn\'s figures and the placeholder do not make the narrow page scroll sideways', () => {
   assert.match(rule('.md'), /overflow-wrap: break-word;/);
-  assert.match(CSS, /@container \(max-width: 480px\) \{\n\s*\.tl > \.meta\.with-figures \.figures,\n\s*\.figures-row \.figures \{\n\s*white-space: normal;\n\s*overflow-wrap: anywhere;/,
-    'under the last reply, and on their own row after a turn that ended with a call or a stop');
-  assert.match(CSS, /:where\(\.tl > \.meta\.with-figures, \.figures-row\) \.figures :is\(\.fig, \.dur\) \{\n\s*display: inline-block;\n\s*max-width: 100%;/,
-    'each part of them stays whole, as Claude Code Plus keeps "opus-5-5", the line wrapping between the parts');
+  assert.match(CSS, /@container \(max-width: 480px\) \{\n\s*\.figures-row \.figures \{\n\s*white-space: normal;\n\s*overflow-wrap: anywhere;/,
+    'on their own row after a turn that ended with a call or a stop');
+  assert.match(CSS, /:where\(\.figures-row\) \.figures :is\(\.fig, \.dur\) \{\n\s*display: inline-block;\n\s*max-width: 100%;/,
+    'each part of them stays whole, "opus-5-5" too, the line wrapping between the parts');
+  assert.match(CSS, /\nbody \.msg\.reply\.tl:not\(\.remark\) > \.meta \{[^}]*overflow: hidden;[^}]*white-space: nowrap;\n\s*text-overflow: ellipsis;/,
+    'under the last reply they end in an ellipsis on their one line rather than run past the log\'s edge');
   assert.match(CSS, /\n#input \{\n\s*overflow-x: hidden;\n\}/);
 });
 
@@ -62,7 +64,9 @@ test('the rail stays where it is when a bar over the message box is far from it,
 test('the jump button is named Jump to bottom on every agent\'s page, and is the same button on Codex\'s', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.ok(!css.includes('body[data-agent="Codex"] #toBottom') && !css.includes('.tb-dots'), 'no button of Codex\'s own');
+  /* A Codex page's button is the same, its new-message dot in the page's green. */
+  assert.deepEqual([...css.matchAll(/body\[data-agent="Codex"\] #toBottom[^{]*\{/g)].map((m) => m[0]), ['body[data-agent="Codex"] #toBottom.has-new::after {'], 'no button of Codex\'s own');
+  assert.ok(!css.includes('.tb-dots'));
   assert.match(page, /if \(toBottom\) \{ toBottom\.title = 'Jump to bottom'; toBottom\.setAttribute\('aria-label', 'Jump to bottom'\); \}/, 'as the Claude Code panel\'s new look names it');
   assert.ok(!page.includes("'Scroll to bottom'"));
   assert.ok(!page.includes('CX_TO_BOTTOM'));

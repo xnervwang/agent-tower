@@ -313,6 +313,9 @@ const STYLES = Object.freeze([
      after its tool's words, after tool-file-row.css, claude-row-look.css, claude-call-box.css and
      claude-call-marks.css, whose rules for these rows' words it replaces. */
   ['media', 'claude-call-heads.css'],
+  /* A call auto mode refused, its dot, Blocked and "Auto mode:" (chat.js fill), after chat.css and
+     claude-call-heads.css, whose rules for a failed call's dot and output it replaces for these. */
+  ['media', 'claude-call-says.css'],
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
   ['media', 'claude-out-hints.css'],
@@ -465,6 +468,9 @@ const SCRIPTS = Object.freeze([
   /* Splits out what an MCP call works on and sizes the room a row's first line keeps (claude-call-heads.css), before
      chat.js, which wires it to its rows as window.ClaudeCallHeads. */
   ['media', 'claude-call-heads.js'],
+  /* What a wake-up's, a scheduled job's and a todo list's row says, and an MCP result in JSON as fields, before chat.js,
+     which reads it as window.ClaudeCallSays. */
+  ['media', 'claude-call-says.js'],
   /* A git command's warnings about line endings folded into one line and git status's advice left out of a folded
      output (claude-out-hints.css), before chat.js, which reads it as window.ClaudeOutHints. */
   ['media', 'claude-out-hints.js'],

@@ -4,7 +4,7 @@ In VS Code, you can use Agent Tower's chat page for Claude Code, Codex and OpenC
 
 ![A Codex conversation in an editor tab: the last reply shows a bar chart of October spending by category, with the plan bar, Work locally and the message box with the model and approval mode below.](../images/shots/codex-conversation.png)
 
-Open an existing Codex conversation from the [Conversations sidebar](conversations.md). To start a new one, run **New Codex Conversation in a Tab** from the Command Palette, or use one of the [other ways to start](#start-a-codex-conversation). If you've used the Codex extension or Codex Plus, see [what changes](#coming-from-the-codex-extension-and-codex-plus).
+Open an existing Codex conversation from the [Conversations sidebar](conversations.md). To start a new one, run **New Codex Conversation in a Tab** from the Command Palette, or use one of the [other ways to start](#start-a-codex-conversation). If you've used the Codex extension, see [what changes](#coming-from-the-codex-extension).
 
 ## The Codex program
 
@@ -36,7 +36,9 @@ You can add a channel to run another `codex` program or to run the same program 
 
 `agentTower.chat.codex.channels` lists your channels. By default, it has one channel named `Codex`. This is a machine setting. In a Remote-SSH window, set it in the remote machine's settings. For each channel, set `name` and, if you want to start a specific executable, specify it in `program`. If you leave `program` empty, Agent Tower finds one as described in [The Codex program](#the-codex-program). Use `args` for arguments that go before Agent Tower's own arguments and `env` for environment variables to pass to the program.
 
-New conversations use the first channel in the list. If you have more than one channel, the message box shows which channel the conversation uses. You can switch channels under the message box between turns.
+New conversations use the first channel in the list. If you have more than one channel, the message box shows which channel the conversation uses. You can switch channels under the message box between turns, once the commands it left running in background terminals, its subagents and any approval waiting for you have ended.
+
+When you change how a channel starts Codex (its `program`, `args` or `env`), each conversation on it moves to a Codex started with the new settings only when it has nothing left running there: a turn, a command in a background terminal, a subagent, or an approval waiting for you. Until then it stays where it is, so that work is not cut off.
 
 To sign a channel in to its own account, run **Sign In to Claude Code or Codex** and pick that channel ([Sign in](#sign-in)). Once you have several channels, you can check the `Channel` row in the Codex block of Account & usage in the Conversations sidebar ([Usage & billing](#usage--billing)) or pick which channel's settings you see in the [Codex Settings](#codex-settings) tab, and **Log Out of Codex** first asks which channel you want to log out of; its confirmation ends with `on the channel <name>` ([Check the account and log out](#check-the-account-and-log-out)).
 
@@ -430,9 +432,9 @@ Agent Tower's [work plan](work-plan.md) needs a plugin in Codex. Agent Tower ins
 
 If the plugin is missing or its hooks are not trusted, use the warning row above the plan in the Work plan view to install the plugin or run **Trust the Work Plan Hooks in Codex**. It shows you the hooks first. Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it.
 
-When Codex loads the same plugin from another extension, Agent Tower skips its own copy. The Work plan view shows `Another work plan plugin is loaded in Codex`.
+Codex can load the work plan plugin from another extension's marketplace. Agent Tower installs and loads its own copy, `agent-work-plan@agent-tower`, even when Codex loads another copy. While both copies are loaded, each Codex conversation runs the hooks from both copies, and you see the row `Another work plan plugin is loaded in Codex` in the Work plan view. To stop loading Agent Tower's copy, run **Agent Tower: Stop Loading the Work Plan Plugin in Codex**. To load it again, run **Agent Tower: Install the Work Plan Plugin into Codex**. Agent Tower removes the entry that Codex Plus registered in Codex's `config.toml` even if Codex Plus is still installed. It also removes the entry for a copy left by an extension that is no longer installed.
 
-Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/`. On its first start, Agent Tower copies any work plans that Codex Plus kept to that folder. See [Coming from the Codex extension and Codex Plus](#coming-from-the-codex-extension-and-codex-plus).
+Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-plan-agent-tower/`. On its first start, Agent Tower copies into that folder the work plans that the extensions it replaces kept. See [Coming from another extension](migrate.md#what-agent-tower-copies).
 
 The work plan needs Python. On Windows, **Download Python for Work Plans** gets it from python.org.
 
@@ -457,13 +459,11 @@ If the hooks are new or have changed since you last trusted them, VS Code asks `
 - **Download Python for Work Plans**: [The work plan in Codex](#the-work-plan-in-codex).
 - Agent Tower does not look for commands that left Codex: [Limits](#limits).
 
-## Coming from the Codex extension and Codex Plus
+## Coming from the Codex extension
 
 Agent Tower uses the same `CODEX_HOME` as Codex's own page and the terminal. In all three, you have the same Codex conversations, `config.toml`, `AGENTS.md`, skills and plugins.
 
-On its first start, Agent Tower copies your [settings from Codex Plus](#settings-from-codex-plus). Some features and settings do not come over. Agent Tower also copies Codex's archive, sections and pins once per project, the first time the Conversations sidebar lists that project. See [What the conversation list brings over](#what-the-conversation-list-brings-over).
-
-Before copying, Agent Tower backs up every file it is about to change to `~/.agent-tower-migration/<time>/`. It then copies Codex's work plans from each `CODEX_HOME` into Agent Tower's plugin data folder in that same `CODEX_HOME`. This includes the `agent-work-plan-plans-<time>` folder that Codex Plus leaves when you uninstall it.
+Agent Tower copies Codex's archive, sections and pins once per project, the first time the Conversations sidebar lists that project. See [What the conversation list brings over](#what-the-conversation-list-brings-over).
 
 If VS Code reopens conversations in Codex's own page, you choose whether to move them to the chat page. See [Conversations open in Codex's page](#conversations-open-in-codexs-page). The prompt, `Open these conversations in Agent Tower?`, is described in [Coming from the Claude Code and Codex extensions](migrate.md#coming-from-the-claude-code-and-codex-extensions).
 
@@ -479,12 +479,6 @@ Agent Tower has no sketch, no dictation and no choice of interface language. Cod
 
 **Local** is the only option under **Work locally**. Conversations do not run in the cloud.
 
-### What is different from Codex Plus
-
-You'll find the Codex Plus session list in the Conversations sidebar, where you see conversations from all agents in one list. To start a Codex conversation in the sidebar, use **New Chat in ChatGPT Sidebar**. This is the Codex extension's name for the command that Codex Plus calls **New Codex Conversation in the Sidebar**.
-
-Agent Tower draws the chat page itself and leaves the Codex extension's files unchanged, so it has no Codex Plus patch commands. It also has no **Check for Codex Updates** command and does not measure how long a Codex page takes to open.
-
 ### Conversations open in Codex's page
 
 Agent Tower offers to move the conversations VS Code reopened in Codex's page to Agent Tower's chat page. For one Codex conversation, the prompt reads: `"<title>" is open in Codex's page, where Agent Tower cannot continue it. Move it to Agent Tower's chat page?` If a turn is running, the prompt adds: `Moving it stops the turn it is running.`
@@ -493,40 +487,11 @@ Choose **Move to Agent Tower** to close those tabs and open the same conversatio
 
 See [Coming from the Claude Code and Codex extensions](migrate.md#coming-from-the-claude-code-and-codex-extensions) for when Agent Tower asks and how to move open conversations from the Command Palette.
 
-### Settings from Codex Plus
-
-Agent Tower copies the Codex Plus settings you changed into your Agent Tower settings. It reads and writes only your VS Code user settings. For each setting, it uses `codexPlus.*` if set, or the older `codexExtras.*` otherwise. It copies each setting once and does not sync later changes.
-
-| Codex Plus | Agent Tower |
-| --- | --- |
-| `codexPlus.contextWindow` | `agentTower.chat.codex.contextWindow` |
-| `codexPlus.skillsListBudget` | `agentTower.chat.codex.skillsListBudget` |
-| `codexPlus.disabledSkills` | `agentTower.chat.codex.disabledSkills` |
-| `codexPlus.wakeUps` | `agentTower.chat.codex.wakeUps` |
-| `codexPlus.detachedEndNotices` | `agentTower.chat.codex.detachedEndNotices` |
-| `codexPlus.tellCodexYourTimeZone` | `agentTower.chat.tellCodexYourTimeZone` |
-| `codexPlus.deleteArchivedAfterDays` | `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays`, as described below |
-| `codexPlus.workPlan`, `conversationBrief`, `workPlanOfferMinTurns`, `workPlanOfferMinToolCalls`, `workPlanQuietWhenReplyMatches`, `reopenDroppedTabs`, `replyImages`, `timestamps`, `replyDuration`, `turnFigures`, `conversationNavigation`, `userMessageColor`, `userMessageEdge`, `foldedMessageLines`, `supervisorBadgeLanguage`, `lowContextOutline`, `conversationLinks`, `planBar`, `chime`, `chimeButton`, `infoButton` | The setting of the same name under `agentTower.chat`, such as `agentTower.chat.timestamps` |
-
-Values are copied only into Agent Tower settings you have not set, and only when they fit the setting's type and range. If you later reset the Agent Tower setting to its default, Agent Tower does not copy the Codex Plus value again. Your Codex Plus settings stay as they are. When more than one Plus extension sets the same page setting, Agent Tower uses the first value it finds in this order: Claude Code Plus, Codex Plus, OpenCode Agent Plus.
-
-A `codexPlus.deleteArchivedAfterDays` value of `0` turns off `agentTower.sessions.deleteArchived`. A value above `90` sets `agentTower.sessions.deleteAfterDays` to the number of days, capped at `3650`. Agent Tower skips values from `1` to `90` because its two settings govern archived conversations for every agent. See [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own).
-
-After copying `skillsListBudget` and `disabledSkills`, Agent Tower writes their values to the same entries in `config.toml` that Codex Plus used. Agent Tower now manages those entries: if you reset either setting to its default in Agent Tower, it removes that setting's entry from `config.toml`. See [Skills, plugins and AGENTS.md](#skills-plugins-and-agentsmd).
-
-Agent Tower copies [`contextWindow`](#context-window) without writing it to `config.toml`. If Codex Plus wrote `model_context_window` there, the entry stays and the context ring shows it as a source of the window's size.
-
-Agent Tower skips `codexPlus.enabled`, `loadRestoredTabs` and `manageCodexUpdates` because they have no corresponding Agent Tower setting. It also skips `contextMeter`, which showed Codex's own meter when you turned the setting off. Agent Tower does not copy the older settings `sessionList`, `sessionsInWorkspaceOnly`, `hideBackgroundSessions`, `recentClosedSessions`, `openButtonTarget`, `newConversationGroup`, `waitingInStatusBar`, `sendAnswers`, `patchCodex`, `installWorkPlanPlugin` and `codexHome`.
-
 ### What the conversation list brings over
 
-Your archived, grouped and pinned conversations come over, but the import keeps any changes you've made to those settings or to title colours in Agent Tower's list or the Agent Plus list it shares. Whether your title colours come over depends on which Codex Plus release set them and whether you use a remote window.
+Your archived, grouped and pinned conversations come over, but the import keeps any changes you've made to those settings or to title colours in Agent Tower's list.
 
 The first time the Conversations sidebar lists a project, it imports that project's list from Codex. It keeps your archived conversations and the time each was archived. Codex's sections become groups in the same order. Conversations in Codex's `Pinned` section or with its pin mark stay pinned.
-
-Earlier Codex Plus releases had their own session list and stored your title colours in VS Code's global state under `codexPlus.titleColors`. The Conversations sidebar imports those colours from every VS Code profile. A remote window does not find them because VS Code keeps global state on the computer the window runs on, not on the remote machine where Agent Tower runs.
-
-Later Codex Plus releases passed your title colours to the session list they share with Agent Tower. Those colours come over with the list.
 
 ## Settings
 
@@ -572,7 +537,6 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 - On macOS and Windows, Agent Tower does not look for commands that left Codex (`nohup`, `setsid`, `codex exec`); you cannot see or stop them on the chat page, and no notification appears in the conversation when they end. **Agent Tower: Show Status** reports `Commands that left Codex: not looked for on this system (it has no /proc)`; see [Only on Linux](known-limits.md#only-on-linux).
 - [Wake-ups](#wake-ups) go only to conversations you have open in a VS Code window.
 - You cannot continue a conversation with `codex` in a terminal while Agent Tower has it open.
-- Agent Tower does not import title colours from earlier Codex Plus releases in a remote window. See [What the conversation list brings over](#what-the-conversation-list-brings-over).
 
 ## See also
 

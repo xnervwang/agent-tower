@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for what the chat page adds as Claude Code Plus does in the Claude Code panel: a line for each turn's hidden
+ * Tests for what the chat page adds beyond what the Claude Code panel has: a line for each turn's hidden
  * calls in Focus view, the , and . keys that step between your messages, a larger view of an image in a reply, and
  * the colour of your own messages. The logic that runs without the page (media/chat.js's ChatPage), the page's
  * wiring and styles, and what the panel sends the page.
@@ -50,16 +50,16 @@ const TURN = [
   { id: 'i12', kind: 'text', turn: 't2', text: 'More words.' },
 ];
 
-test("Focus view's line of a turn goes in front of its first hidden row and counts the turn's own calls and those that failed", () => {
+test("Focus view's line of each run of hidden rows goes in front of the run's first row and counts its own calls and those that failed", () => {
   const lines = P.focusLines(TURN, P.focusHidden(TURN));
-  assert.deepEqual([...lines.keys()], ['t1'], 'a turn with nothing but words hidden gets no line');
-  const t1 = lines.get('t1');
-  assert.equal(t1.before, 'i2', 'in front of the first row Focus view hides, under your message');
-  assert.equal(t1.last, 'i6', 'and its Collapse row after the last');
-  assert.deepEqual([t1.calls, t1.running, t1.failed], [2, 0, 1], "a subagent's own call is not counted, as the panel counts it under the call that started it");
-  assert.deepEqual(t1.ids, ['i3', 'i5'], "the turn's own calls, in order");
-  assert.equal(t1.latest.id, 'i5', 'the call started last');
-  const calls = TURN.filter((it) => t1.ids.includes(it.id));
+  assert.deepEqual([...lines.keys()], ['i2', 'i5'], 'a text between two runs of calls splits them; a run of nothing but a thought gets no line');
+  const [a, b] = [lines.get('i2'), lines.get('i5')];
+  assert.deepEqual([a.before, a.last, a.turn, a.rows], ['i2', 'i3', 't1', ['i2', 'i3']], 'in front of the first row Focus view hides, under your message, its Collapse row after the last');
+  assert.deepEqual([b.before, b.last, b.rows], ['i5', 'i6', ['i5', 'i6']], 'the run after the text, under the text');
+  assert.deepEqual([a.calls, a.running, a.failed, b.calls, b.failed], [1, 0, 1, 1, 0], "a subagent's own call is not counted, as the panel counts it under the call that started it");
+  assert.deepEqual([a.ids, b.ids], [['i3'], ['i5']], "each run's own calls, in order");
+  assert.equal(b.latest.id, 'i5', 'the call started last');
+  const calls = TURN.filter((it) => ['i3', 'i5'].includes(it.id));
   assert.equal(FV.lineWords(calls).text, 'Read a file, tried to run a command · 1 failed', 'a command that failed with no exit code is a try');
   assert.equal(FV.lineWords(calls, { exitCode: () => true }).text, 'Read a file, ran a command · 1 failed', 'with an exit code the command ran');
   assert.equal(P.focusLines([], new Set()).size, 0);
@@ -72,13 +72,13 @@ test('while a call runs the line says what it does, as the panel words its folde
     { id: 'i2', kind: 'tool', turn: 't1', name: 'Bash', summary: 'make', state: 'running', at: 10000, doneAt: null },
     { id: 'i3', kind: 'tool', turn: 't1', name: 'Read', summary: 'a.js', state: 'done', at: 11000, doneAt: 11500, file: { path: 'a.js' } },
   ];
-  const line = P.focusLines(items, P.focusHidden(items)).get('t1');
+  const line = P.focusLines(items, P.focusHidden(items)).get('i2');
   assert.equal(line.latest.id, 'i2', 'the running call, though another started after it and has ended');
   const calls = items.filter((it) => line.ids.includes(it.id));
   assert.equal(FV.lineWords(calls).text, 'Running a command… 2 tool calls');
   assert.equal(FV.lineWords([{ ...items[1], permissionItem: 'i9' }]).text, 'Waiting for permission…', 'a call that waits on a request');
   assert.equal(FV.lineWords([{ ...items[1], state: 'done', doneAt: 13000 }, items[2]]).text, 'Read a file, ran a command');
-  assert.equal(FV.lineWords([{ ...items[1], state: 'aborted', doneAt: 15000 }]).text, '1 tool call · 1 stopped', 'a command you stopped is no phrase');
+  assert.equal(FV.lineWords([{ ...items[1], state: 'aborted', doneAt: 15000 }]).text, 'Tried to run a command · stopped', 'a command you stopped is a try');
   assert.equal(FV.lineWords([{ id: 'x', kind: 'tool', state: 'done' }]).text, 'Used a tool', 'a call without a name is a tool used');
 });
 
@@ -86,9 +86,9 @@ test('the page places the line in Focus view and opens the turn on a click', () 
   /* Not while one subagent is shown, whose rows show alone (claude-subagent-only-rows.test.js). */
   assert.match(PAGE, /const focusing = view\.focus && \(subView === 'all' \|\| subView === 'main'\);/);
   assert.match(PAGE, /const out = focusing \? P\.focusHidden\(entries\.map\(\(e\) => e\.item\)\) : null;\n\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
-  assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(e\.item\.turn\)/, "an opened turn's rows show");
+  assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(focusRunOf\.get\(e\.item\.id\)\)/, "an opened run's rows show");
   assert.match(FOCUS, /if \(r\.bg\.nextElementSibling !== anchor\.el\) anchor\.el\.before\(r\.bg\);\n\s*if \(r\.bg\.previousElementSibling !== r\.el\) r\.bg\.before\(r\.el\);/);
-  assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'the turns opened are forgotten when Focus view goes off');
+  assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'the runs opened are forgotten when Focus view goes off');
   assert.doesNotMatch(PAGE, /tickFocusLines/, 'the line has no time to count up');
   assert.match(PAGE, /if \(view\.focus && prev && prev\.state !== item\.state\) scheduleSide\(\);/, 'a call that ends changes its line');
   assert.match(PAGE, /focusLineOf\.clear\(\);\n\s*scheduleSide\(\);/, 'a reset drops the lines with the rows');
@@ -155,7 +155,7 @@ test('the view opens over the page from a click on a reply\'s image, and Esc or 
     'before the link a linked image would follow; one drawn smaller than it is, and on a Codex page any image');
   assert.match(PAGE, /imageView\.shown\.src = img\.currentSrc \|\| img\.src;/, 'the same data: URL the reply shows');
   assert.match(PAGE, /box\.setAttribute\('role', 'dialog'\);\n\s*box\.setAttribute\('aria-modal', 'true'\);/);
-  assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own, as Claude Code Plus has none');
+  assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own');
   assert.match(PAGE, /box\.title = 'Click or press Esc to close';/);
   assert.match(PAGE, /imageView\.box\.focus\(\{ preventScroll: true \}\);/);
   assert.match(PAGE, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/);
@@ -190,7 +190,7 @@ test('the view is as large as the panel allows, on the editor background dimmed,
 
 /* ---------- the colour of your own messages ---------- */
 
-test('agentTower.chat.userMessageColor is a string, empty by default, as Claude Code Plus\'s userMessageColor', () => {
+test('agentTower.chat.userMessageColor is a string, empty by default', () => {
   const p = PKG.contributes.configuration.properties['agentTower.chat.userMessageColor'];
   assert.equal(p.type, 'string');
   assert.equal(p.default, '', 'empty keeps the look the page has');
@@ -235,7 +235,7 @@ test('the panel sends the colour with the view, checked, and the extension sends
   assert.match(INDEX, /const color = e\.affectsConfiguration\(`\$\{brand\.prefix\}\.userMessageColor`\);\n\s*if \(color \|\| e\.affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[^\n]*for \(const c of chats\) c\.postView\(\);/,
     'every page gets it again as it changes');
   assert.match(INDEX, /if \(typed && !require\('\.\/src\/ui\/chat-panel'\)\.ownColor\(typed\)\) \{\n\s*noticeTime\.warning\(vscode, `Agent Tower: "\$\{typed\}" is not a CSS colour \(use for example #90EE90, lightgreen, rgb\(144,238,144\) or var\(--vscode-charts-green\)\); the colour of your own messages is left as the page draws it\.`\);/,
-    'named by the extension, and saying what happens to the colour, as Codex Plus says it');
+    'named by the extension, and saying what happens to the colour');
 });
 
 test("the page colours your messages' words and their pinned copy with it, and keeps the theme's colour without it", () => {

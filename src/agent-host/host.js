@@ -44,9 +44,9 @@
  *                                         one loads the engines, and one whose environment differs from OpenCode's in
  *                                         what OpenCode reads from it starts OpenCode again (envForOpenCode)
  *   listSessions { opts }                 SessionInfo[] with each row's engine; opts.folders, the window's folders. The
- *                                         listings run one at a time, shared by a connection's asks with the same
- *                                         options, and wait while a message handed to a conversation lately has not
- *                                         reached its program (listings.js)
+ *                                         listings of each set of engines (opts.engines) run one at a time, shared by a
+ *                                         connection's asks with the same options, and wait a little while a message
+ *                                         handed to a conversation lately has not reached its program (listings.js)
  *   createSession { cwd, opts }, open { id, cwd, folders? }
  *                                         a record: { key, id, engine, epoch, seq, snap }
  *   attach { key, since, epoch }          { epoch, seq, snap, full, events, pending, work }: with full, every event so
@@ -174,7 +174,8 @@ const MAX_ENDED_WORK = 20;
 const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
-/* How long after a message was handed to a conversation the listings wait for the conversation to give it back (listings.js). */
+/* How long after a message was handed to a conversation the listings wait for the conversation to give it back; each
+   listing waits so for at most listings.js HOLD_MAX_MS after it was asked. */
 const LISTING_HOLD_MS = 10000;
 /* How long a host handing over waits, once its engines let go of their conversations, for the answers to windows' sends
    that they ended to be written, before it closes its connections. */
@@ -233,7 +234,8 @@ function pendingItems(ev) {
  * deps:
  *   d                      dirs.js dirs()
  *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
- *   onConfigure(params)    hears every configure (context.js update, the window's environment)
+ *   onConfigure(params, previous)  hears every configure (context.js update, the window's environment); `previous` is
+ *                          the environment the same window's configure before left, null for its first
  *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
  *                          that window and then for each conversation it creates or opens
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
@@ -323,6 +325,11 @@ function createHost(deps) {
   const handedAt = new Map();
   const listings = createListings({ now, holding: () => { const t = now(); for (const h of handedAt.values()) if (t - h.at < LISTING_HOLD_MS) return true; return false; } });
   const HANDED_OVER = new Set(['userMessage', 'userMessageTaken', 'userMessageWithdrawn', 'queue', 'turnEnd']);
+  /* The events that say a conversation has had a message: one written to it, a turn of its program, a reply or a call
+     in one, the work a turn left. A conversation with none of them in its history or since (unspoken) is one New
+     Conversation, a chat page's empty view or a supervisor's --open started that has had no first message yet. */
+  const SPOKE = new Set(['userMessage', 'turnStart', 'text', 'reasoning', 'toolCall', 'toolResult', 'turnEnd', 'compaction', 'subagent', 'background']);
+  const spokeIn = (events) => Array.isArray(events) && events.some((ev) => !!ev && SPOKE.has(ev.type));
   /* The messages handed to `rec` have reached its program, or will not: the listings go on. */
   const handedOver = (rec) => {
     let any = false;
@@ -332,6 +339,9 @@ function createHost(deps) {
   let listingKeys = 0;
   /* A listing shared by the asks of one connection with the same options (listings.js). */
   const listingKey = (c, opts) => { if (c && !c.listingKey) c.listingKey = String(++listingKeys); return `${c ? c.listingKey : 'host'}\0${JSON.stringify(opts || {})}`; };
+  /* The lane of a listing: the engines it names (list-wanted.js), so that Claude Code's and Codex's listings do not
+     wait for each other; '' for one that names none. */
+  const laneOf = (opts) => (opts && Array.isArray(opts.engines) ? [...new Set(opts.engines.map(String))].sort().join(',') : '');
   const handoff = createHandoff({
     log,
     now,
@@ -458,12 +468,21 @@ function createHost(deps) {
     const e = backend && typeof backend.engine === 'function' ? backend.engine(eid) : null;
     return !!e && typeof e.suspend === 'function';
   };
+  /* Whether the next host gets all `rec` has when this one hands over: its program, and the messages it holds back while
+     a turn runs, which an engine whose suspend() leaves them (suspendDropsHeld, OpenCode's) would lose. */
+  const keepsAll = (rec) => {
+    if (!keepsPrograms(rec.engine)) return false;
+    const e = backend && typeof backend.engine === 'function' ? backend.engine(rec.engine) : null;
+    return !(e && e.suspendDropsHeld === true && heldIds(rec) > 0);
+  };
   /* Whether handing over to a newer build now would cut off what `rec` does, so that the hand-over waits for it: its
      engine cannot leave its program to the next host, and a turn runs, waits in it for its user's answer, or work it
      left runs in the background, which the restart command asks about first. An engine that suspends leaves all of
      that to the next host, a turn with its prompts open too (Claude Code's and OpenCode's take the running program on
      there): what goes on is its suspend()'s to say, as when the restart command restarts the host. */
   function holdsHandover(rec) {
+    /* An engine that leaves the program but not the messages held back behind its turn (keepsAll()) waits for those. */
+    if (keepsPrograms(rec.engine) && !keepsAll(rec)) return true;
     if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
     return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
   }
@@ -472,6 +491,10 @@ function createHost(deps) {
      host lists it nowhere it lists its conversations (conversations, the state file's `standby`, module-api.js
      sessions()). The one that message starts is listed. */
   const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
+  /* Whether `rec` has had no message yet (SPOKE). While no window shows it, it is no conversation the user has, and the
+     host lists it nowhere it lists its conversations (the state file's `empty` with `attached` 0, module-api.js
+     sessions()); while a window shows it, it is listed as a new conversation (`empty`). */
+  const unspoken = (rec) => !!rec && rec.spoke !== true;
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
     /* A conversation that does something only while a window shows it (Codex's wake-ups) is told whether one does. */
@@ -497,9 +520,12 @@ function createHost(deps) {
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
     if (standsBy(rec)) row.standby = true;
+    else if (unspoken(rec)) row.empty = true;
     state.set(rec.key, row);
     review(rec);
     handoff.review();
+    /* With no runner and no window, the end of a conversation's work is what lets the host's wait to exit begin. */
+    if (!hostTimer && server && !(runners && runners.count()) && !authed().length) reviewHost();
   }
 
   /* Whether the conditions to close `rec` hold now, apart from the time since a window last attached. */
@@ -627,6 +653,7 @@ function createHost(deps) {
     const seq = rec.ring.push(ev, json ? json.length : undefined);
     rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
+    if (!rec.spoke && SPOKE.has(ev.type)) rec.spoke = true;
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
     noteMessage(rec, ev, rec.owner.event(ev), now());
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
@@ -668,6 +695,8 @@ function createHost(deps) {
     let writer;
     /* The events that come while history() reads, which the record takes in after its history (history-from.js). */
     let took = () => [];
+    /* A history that could not be read says nothing of the messages it has: the conversation counts as one that had some. */
+    let unread = false;
     if (saved) {
       base = saved.base;
       ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
@@ -675,7 +704,7 @@ function createHost(deps) {
       epoch = saved.meta.epoch;
       writer = saved.writer();
     } else {
-      try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { log(`history of ${key}: ${(e && e.message) || e}`); }
+      try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { unread = true; log(`history of ${key}: ${(e && e.message) || e}`); }
       epoch = `${instanceId}.${++gen}`;
       ring = createRing({ maxBytes: ringBytes, base });
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
@@ -687,7 +716,10 @@ function createHost(deps) {
          that said something, for noteState. */
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
       /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
-      userAt: 0, otherAt: 0 };
+      userAt: 0, otherAt: 0,
+      /* Whether it has had a message (SPOKE): from its history, the events an earlier host took, or what its engine says
+         of its last message and reply. */
+      spoke: unread || spokeIn(base) || (!!saved && spokeIn(saved.events.map((x) => x.ev))) || Number(conv.lastUserAt) > 0 || Number(conv.lastReplyAt) > 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
     for (const ev of base) noteMessage(rec, ev, rec.owner.event(ev), 0);
     if (saved) for (const x of saved.events) noteMessage(rec, x.ev, rec.owner.event(x.ev), 0);
@@ -848,7 +880,8 @@ function createHost(deps) {
   }
 
   function configure(params, c) {
-    if (deps.onConfigure) deps.onConfigure(params || {});
+    /* The window's environment of its configure before, by which the window's own settings follow it (context.js). */
+    if (deps.onConfigure) deps.onConfigure(params || {}, (c && c.env) || null);
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
     if (backend) { envForOpenCode(c && c.env); return; }
     backend = deps.makeBackend((params && params.engines) || {});
@@ -1002,7 +1035,7 @@ function createHost(deps) {
     listSessions(p, c) {
       const opts = (p && p.opts) || {};
       const env = (c && c.env) || null;
-      return listings.run(listingKey(c, opts), () => withEnv(env, () => backendOrThrow().listSessions(opts)));
+      return listings.run(listingKey(c, opts), () => withEnv(env, () => backendOrThrow().listSessions(opts)), laneOf(opts));
     },
     async createSession(p, c) { const rec = await createRecord(String((p && p.cwd) || ''), p && p.opts); if (c && c.env) rec.env = c.env; return recordOut(rec); },
     /* A conversation opened again from another window goes on with that window's environment. */
@@ -1232,7 +1265,7 @@ function createHost(deps) {
     conversations() {
       return [...records.values()].filter((rec) => !standsBy(rec)).map((rec) => {
         const o = { key: rec.key, id: rec.id, engine: rec.engine, title: String(rec.conv.title || ''), state: stateOf(rec), attached: rec.clients.size,
-          keeps: keepsPrograms(rec.engine) };
+          keeps: keepsAll(rec) };
         if (o.state === 'waiting') o.waitingFor = waitingOf(rec.conv);
         return o;
       });
@@ -1399,22 +1432,25 @@ function createHost(deps) {
     return false;
   }
 
+  /* Whether the host has nothing to keep it: no runner, no window, and no conversation with something going (busy()),
+     as one whose program starts again after it exited. */
+  const hostIdle = () => !(runners && runners.count()) && !authed().length && ![...records.values()].some((r) => busy(r));
   function reviewHost() {
     if (reviewUninstalled()) return;
-    const idle = !(runners && runners.count()) && !authed().length && !closing;
+    const idle = hostIdle() && !closing;
     if (idle && !hostTimer && server) {
       hostTimer = setTimeout(() => {
         hostTimer = null;
-        if (!(runners && runners.count()) && !authed().length) { log(`exiting: no runner and no window for ${Math.round(idleHostMs / 60000)} min`); close({}); } else reviewHost();
+        if (hostIdle()) { log(`exiting: no runner and no window for ${Math.round(idleHostMs / 60000)} min, and no conversation busy`); close({}); } else reviewHost();
       }, idleHostMs);
     } else if (!idle && hostTimer) { clearTimeout(hostTimer); hostTimer = null; }
   }
 
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, userAtOf, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, unspoken, userAtOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
-        listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts)),
+        listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts), laneOf(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });
     }
     return moduleParts;

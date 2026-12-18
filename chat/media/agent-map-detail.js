@@ -7,8 +7,8 @@
  * The parts of the agent map (chat.js) that a Claude Code or OpenCode conversation draws as the Claude Code panel draws
  * its own:
  *
- *   pillWords()    the background pill's words of a Claude Code conversation, Claude Code's own count first and Claude
- *                  Code Plus's kinds after it
+ *   pillWords()    the background pill's words of a Claude Code conversation, Claude Code's own count first and the
+ *                  agent map's own kinds after it
  *   subNumbers()   what the right side of a subagent's card and a background task's card says: how long it has run,
  *   taskNumbers()  and a subagent's tokens
  *   commandOf()    the command line a background task's details show after "$ "
@@ -67,10 +67,10 @@
   }
 
   /*
-   * The words on the background pill of a Claude Code conversation, from its agent map `map`, as Claude Code Plus writes
-   * them over Claude Code's own label. Claude Code's label comes first: the subagents that work ("2 agents"); while none
+   * The words on the background pill of a Claude Code conversation, from its agent map `map`, written
+   * over Claude Code's own label. Claude Code's label comes first: the subagents that work ("2 agents"); while none
    * works, the background tasks that run ("1 task"); while neither, every subagent the map holds, finished ones too.
-   * Claude Code Plus's kinds follow in its order, "1 detached · 1 timer · 2 tasks · 1 worker · 1 bg (1 waiting)", the
+   * The map's own kinds follow in this order, "1 detached · 1 timer · 2 tasks · 1 worker · 1 bg (1 waiting)", the
    * tasks only when the label did not count them, and the ended claude --bg sessions ("1 bg done") only when no subagent
    * works and nothing else but subagents is named. A subagent that handed back its report while a command of its own
    * still runs (`parked`) does not work, as Claude Code counts it. Subagents that failed since the user's last message

@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The views and what keeps them current: the work plan of the conversation in front, the Conversations tree with its
- * status bar entry, and the Answer view with the delivery of answers. From the host part of extension.js in
- * vscode-claude-code-plus bb28f51, with no source built in: every conversation comes from a registered source.
+ * status bar entry, and the Answer view with the delivery of answers. No source
+ * is built in: every conversation comes from a registered source.
  *
  * Built by src/host.js once something uses this extension. In Restricted Mode they read and draw only: no answer is
  * sent or taken, no icon is written, VS Code's files are left alone.
@@ -28,6 +28,7 @@ const answers = require('./answers');
 const messages = require('./messages');
 const { sharedHome, privateDir } = require('./files');
 const attention = require('./attention');
+const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
 const setModelCore = require('./set-model');
@@ -303,7 +304,7 @@ function create(host, opts = {}) {
   /* This runs on every refresh of the notifications, once a second. VS Code passes each assignment to a status bar
      item's text, tooltip and command, its show(), and a tree view's title on to the renderer even when nothing changed,
      so each goes out only when it differs from the last one given. A badge VS Code compares itself. */
-  const given = { title: undefined, command: undefined, text: undefined, tooltip: undefined, label: undefined, shown: null };
+  const given = { title: undefined, command: undefined, text: undefined, tooltip: undefined, label: undefined, color: undefined, shown: null };
   const give = (key, value, set) => { if (given[key] === value) return; given[key] = value; set(value); };
   const paintConversations = () => {
     const t = conversationsText.textFor(conversationsTree.lang);
@@ -341,8 +342,12 @@ function create(host, opts = {}) {
       : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
     give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
-    /* The entry keeps the status bar's own colours; its text says when conversations need the user. A warning
-       background shouts, and the amber of the plan bar's "to decide" is hard to read on a light or a blue status bar. */
+    /* While a conversation needs the user the entry's icon and words are in Agent Tower's own colour, on the status
+       bar's own background; otherwise the entry keeps the bar's own colours. The colour (package.json contributes.colors)
+       is the theme's chart blue in a dark or a light theme and the bar's text colour in a high contrast one; a theme
+       whose status bar is blue, on which the chart blue does not read, can be given another in
+       workbench.colorCustomizations. */
+    give('color', count ? 'attention' : '', (v) => { statusEntry.color = v ? new vscode.ThemeColor('agentTower.statusBar.attentionForeground') : undefined; });
     give('shown', true, () => statusEntry.show());
   };
 
@@ -588,9 +593,9 @@ function create(host, opts = {}) {
     return alive ? 'another VS Code window shows it' : 'the conversation host does not hold it';
   };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
-     window or the window that shows it. When no window has it, it opens here if its source can (openHere), as a link
-     to a conversation does in Claude Code Plus; otherwise, or when that fails, it says so. With `onlyOpen`, as a
-     supervisor's label or badge opens its supervisor in Claude Code Plus, one that no window shows and the conversation
+     window or the window that shows it. When no window has it, it opens here if its source can (openHere);
+     otherwise, or when that fails, it says so. With `onlyOpen`, as a
+     supervisor's label or badge opens its supervisor, one that no window shows and the conversation
      host does not hold is not opened here: that it is open nowhere is said. */
   const openAnywhere = async (target, { onlyOpen = false } = {}) => {
     const source = registry.get(target.sourceId);
@@ -653,7 +658,8 @@ function create(host, opts = {}) {
   /* After each build, what the list counts and hides goes into this window's attention file (setNeeds), and the rows
      of conversations no window shows go into its report. */
   keep(listed.onDidChange(() => {
-    needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet() });
+    needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet(), domain: ownDomain(),
+      facts: listed.rows().filter((r) => r.here && !r.temp).map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, procs: r.procs, createdAt: r.createdAt, archived: r.archived })) });
     needs.publish(withUnshown(attentionLists));
     paintConversations();
   }));
@@ -1704,6 +1710,7 @@ function create(host, opts = {}) {
         workOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.work) ? r.work : undefined; },
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
+        titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
         endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }

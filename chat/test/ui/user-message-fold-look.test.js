@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Tests for your messages' first line and fold, as the Claude Code panel draws them with Claude Code Plus. On every
+ * Tests for your messages' first line and fold. On every
  * agent's page the time is a box in its own type on the words' baseline, which makes the first line a little taller
  * than the others (chat.css puts a zero-width box in that type before the time and the words). A message folds only
  * when it is more than half a line taller than agentTower.chat.foldedMessageLines lines (chat.js folds, eight by
  * default), so one of exactly that many lines is still shown whole. A folded message fades out over its last 1.2em,
- * and Show more sits at the bottom right under its words: at least 24px high, overlapping them by 1px, and 3px out past
- * the right and bottom edges, as the panel's new look draws its fold. A message's runs of blank lines go in spans of
+ * as the panel's new look draws its fold; Show more lies over the right end of that line, taking no row of its own
+ * (claude-own-message.css, own-message-fold-room.test.js). A message's runs of blank lines go in spans of
  * their own (chat.js blankRuns, blankLinesApart); a folded message hides them but still counts them in its lines, and
  * a folded message whose words all show without them does not fade out (chat.js applyFold, chat.css).
  */
@@ -88,16 +88,10 @@ test('the first line has a box of no width in the time\'s type before the time a
   assert.match(CSS, /\.time, \.figures \{\n\s*font-family: var\(--mono\);\n\s*font-size: var\(--at-stamp-size\);/);
 });
 
-test('a folded message fades out over its last 1.2em and Show more is under its words, as the panel draws its fold', () => {
+test('a folded message fades out over its last 1.2em, as the panel draws its fold, with no rule here giving Show more a row of its own', () => {
   const fade = block('body .msg.user .fold-clip.folded');
   assert.match(fade, /-webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - 1\.2em\), transparent\);/);
   assert.match(fade, /\n\s*mask-image: linear-gradient\(to bottom, #000 calc\(100% - 1\.2em\), transparent\);/);
-  const more = block('body .msg.user .fold-more');
-  for (const decl of ['position: static;', 'box-sizing: border-box;', 'min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));',
-    'margin: -1px -3px -3px auto;', 'padding: 0 4px 0 7px;']) {
-    assert.ok(more.includes(decl), decl);
-  }
-  /* After the fold's own rules, which they override. */
-  assert.ok(CSS.indexOf(more) > CSS.indexOf('.msg.user .fold-more {\n  position: absolute;'));
+  assert.equal(block('body .msg.user .fold-more'), '', 'claude-own-message.css lays Show more on the last line on every page');
   assert.ok(CSS.indexOf(fade) > CSS.indexOf('.msg.user .fold-clip.folded {'));
 });

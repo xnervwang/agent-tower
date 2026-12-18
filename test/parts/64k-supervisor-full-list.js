@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A supervisor's list at its limit of 100, as Claude Code Plus keeps it (src/supervisors/service.js roomOf, relay.js,
+ * A supervisor's list at its limit of 100 (src/supervisors/service.js roomOf, relay.js,
  * the panel's Select all): a conversation keeps its place while it is open, at work, asks the user a question in its
  * plan, runs background work it started, or joined in the last hour, and another agent's (Codex, OpenCode) closed one
  * always keeps it; the others give theirs up, the longest idle first.
@@ -71,7 +71,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const now = table.read(dir)[SUP].manages;
     eq([r1.outcome, extra.every((k) => now.includes(k)), now.length], ['ticked', true, 100], 'Select all past the limit ticks them one by one in the places given up');
 
-    /* Another agent's closed conversation keeps its place, as in Claude Code Plus, however long it has been idle. */
+    /* Another agent's closed conversation keeps its place, however long it has been idle. */
     const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
     const cx = keys.keyOf('codex', id(300)), oc = keys.keyOf(keys.OTHER_SOURCES[1], id(301));
     for (const k of [cx, oc]) rows.push({ key: k, title: k, activity: 'stopped', running: false, open: false, lastActiveAt: clock - 9e9 });

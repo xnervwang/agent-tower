@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors, drawn as Claude Code Plus
- * draws its own. It is about the conversation in front (the one the Work plan view shows), of any agent, or the
+ * The Supervisor panel, in VS Code's bottom panel, while Agent Tower keeps the supervisors.
+ * It is about the conversation in front (the one the Work plan view shows), of any agent, or the
  * supervisor chosen in the Supervisor box at its top, which offers the others that can be one once there are any: a heading
  * "Managed by <title>: N" with the two switches and Select all and Clear, then the other conversations that are open
  * (a window shows them or their agent goes on in the conversation host), those a VS Code window shows grouped by that
@@ -58,19 +58,22 @@ const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
    conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
-   box and its session id on its row, as Claude Code Plus's panel does. */
+   box and its session id on its row. The row of one that has had no message yet (the session table's `empty`,
+   src/supervisors/window.js) is named New conversation instead: its id is all it would show. Codex's untitled one is
+   '(untitled)' (engine-source.js UNTITLED), which counts as no title the same way. */
 const PLACEHOLDER = 'New conversation';
-const titled = (t) => { const s = plain(t); return s === PLACEHOLDER ? '' : s; };
+const PLACEHOLDERS = new Set([PLACEHOLDER, '(untitled)']);
+const titled = (t) => { const s = plain(t); return PLACEHOLDERS.has(s) ? '' : s; };
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
 const DOT_TEXT = { working: 'working', background: 'turn ended; background work still running', waiting: 'waiting for you' };
-/* What a managed conversation is doing, as Claude Code Plus's Supervisor panel words it. */
+/* What a managed conversation is doing. */
 const STATE = { working: 'working', background: 'running background work', waiting: 'waiting for you' };
 const stateOf = (c) => STATE[c.activity] || (c.unseen ? 'finished, not read yet' : 'idle');
 const ENVELOPE_TEXT = 'Reply not read yet';
 /* A process's start, as the session list's hover writes it. */
 const stampOf = (ms) => { const d = new Date(ms), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
-/* The hover words of the panel's controls, as Claude Code Plus's panel has them. */
+/* The hover words of the panel's controls. */
 const quoted = (name, id) => (name && name !== id ? `"${name}"` : id);
 const LEAD_WHY = 'This supervisor leads it: only the lead acts on a conversation, and the other supervisors that manage it observe it';
 function observerWhy(r) {
@@ -104,7 +107,7 @@ const windowLabel = (w) => String((w && w.name) || '').replace(/\s*\[[^\]]*\]\s*
 const agentOf = (k, c) => (c && c.label) || (keys.isClaude(k) ? 'Claude Code' : keys.labelOf(k));
 
 /*
- * What Supervisor at the top of the panel offers, as Claude Code Plus's panel does: the open conversations that can
+ * What Supervisor at the top of the panel offers: the open conversations that can
  * supervise (opts.isOpen, `supervises`) and every supervisor in the table, less a conversation another supervisor
  * manages, since it cannot be one. Supervisors first, then by when each was last active, at most MAX_SUBJECTS.
  * [{ key, name, agent, at }].
@@ -130,7 +133,7 @@ function subjectsOf(svc, list, t, isOpen) {
  * offered there (subjectsOf), otherwise about the conversation in front. `choose` is what that box offers and which of
  * it is chosen ('' for "The conversation in front"); null, and no box, while nothing but the conversation in front
  * could be chosen and nothing is.
- * As in Claude Code Plus's panel: only the conversations open are listed (opts.isOpen, a window shows it or its agent
+ * Only the conversations open are listed (opts.isOpen, a window shows it or its agent
  * goes on in the conversation host), and the ticked ones that are not are counted (`closed`). The rows go in groups: the
  * Claude Code conversations a VS Code window shows by that window (opts.windows, the window entries beside the table),
  * the one that shows the conversation in front first, then the others by agent; in each group the ticked ones first,
@@ -149,7 +152,8 @@ function model(svc, front, opts = {}) {
   const canStop = (sourceId) => { try { return typeof opts.canStop === 'function' ? opts.canStop(sourceId) === true : opts.canStop === true; } catch (_) { return false; } };
   const list = svc.sessions();
   const st = svc.state(), t = st.table;
-  const isOpen = typeof opts.isOpen === 'function' ? opts.isOpen : (c) => c.open === true;
+  /* Listed: as the session table's `onPanel` says (window.js), else, for a table without it, `open`. */
+  const isOpen = typeof opts.isOpen === 'function' ? opts.isOpen : (c) => (typeof c.onPanel === 'boolean' ? c.onPanel : c.open === true);
   const subjects = subjectsOf(svc, list, t, isOpen);
   const asked = typeof opts.subject === 'string' ? keys.managedId(opts.subject) : '';
   const chosen = asked && subjects.some((c) => c.key === asked) ? asked : '';
@@ -179,7 +183,15 @@ function model(svc, front, opts = {}) {
   const activeAt = (c) => Number(c.lastActiveAt) || 0;
   const planOf = typeof opts.planOf === 'function' ? opts.planOf : () => null;
   const rows = [];
-  const drawn = list.filter((x) => x.key !== key && open.has(x.key)).slice(0, MAX_ROWS);
+  /* Past MAX_ROWS, the ticked ones and then the last active are drawn, as each group orders them; a ticked one left out
+     counts with those not open. */
+  const candidates = list.filter((x) => x.key !== key && open.has(x.key));
+  const drawn = candidates.length <= MAX_ROWS ? candidates : candidates.slice().sort((a, b) => (!!mine && table.manages(t, key, b.key)) - (!!mine && table.manages(t, key, a.key))
+    || activeAt(b) - activeAt(a) || (a.key < b.key ? -1 : 1)).slice(0, MAX_ROWS);
+  if (mine && drawn.length < candidates.length) {
+    const kept = new Set(drawn.map((x) => x.key));
+    out.closed += mine.manages.filter((k) => open.has(k) && k !== key && !kept.has(k)).length;
+  }
   /* The keys of those the session list shows unread (opts.unreadOf), so that the envelope here is the one on its rows:
      a conversation the user marked unread, or one whose reply nobody has seen, wherever it was shown. */
   let listed = null;
@@ -195,22 +207,26 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    rows.push({ key: c.key, title: titled(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    /* Its title, else one the supervisors' table keeps for it (as the Supervisor box and the eyes name it), else, for one
+       with no message yet, New conversation, and only then its session id. */
+    rows.push({ key: c.key, title: titled(c.title) || titled(svc.titleOf(c.key)) || (c.empty === true ? PLACEHOLDER : c.sessionId), label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
       doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
       processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n'),
-      old, stoppable: !!old && canStop(c.sourceId) });
+      old, stoppable: !!old && canStop(c.sourceId), ...(c.empty === true ? { empty: true, cwd: String(c.cwd || '') } : {}) });
   }
   /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. A Claude
-     Code conversation goes in the group of the window that shows it, another agent's in the group of its agent, as in
-     Claude Code Plus's panel. */
+     Code conversation goes in the group of the window that shows it, another agent's in the group of its agent. */
   const wins = (Array.isArray(opts.windows) ? opts.windows : []).filter((w) => w && Array.isArray(w.sessions));
   const frontWin = wins.find((w) => w.sessions.includes(key));
   const groups = new Map();
+  /* A new conversation no window's entry names yet, as one whose window has not written its entry since: the window
+     whose first folder is its folder. */
+  const firstIn = (cwd) => (cwd ? wins.find((x) => Array.isArray(x.folders) && x.folders[0] && path.resolve(String(x.folders[0])) === path.resolve(cwd)) : null);
   for (const r of rows) {
-    const w = keys.isClaude(r.key) ? wins.find((x) => x.sessions.includes(r.key)) : null;
+    const w = keys.isClaude(r.key) ? wins.find((x) => x.sessions.includes(r.key)) || (r.empty ? firstIn(r.cwd) : null) : null;
     const gk = w ? `w:${w.pid}` : `s:${r.label}`;
     if (!groups.has(gk)) groups.set(gk, { key: gk, name: w ? windowLabel(w) : r.label, rank: w ? (w === frontWin ? 0 : 1) : 2, rows: [] });
     groups.get(gk).rows.push(r);
@@ -220,7 +236,7 @@ function model(svc, front, opts = {}) {
     out.groups.push(g);
   }
   out.groups.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-  for (const g of out.groups) delete g.rank;
+  for (const g of out.groups) { delete g.rank; for (const r of g.rows) delete r.cwd; }
   return out;
 }
 
@@ -356,8 +372,8 @@ background:var(--vscode-editorHoverWidget-background,var(--vscode-editorWidget-b
 @container (max-width:420px){.row:has(.take){flex-wrap:wrap;row-gap:2px}.row:has(.take)::before{content:'';order:1;flex-basis:100%;height:0}
 .row:has(.take) .name{flex:4 1 0}.row:has(.take) .doing{flex:1 1 0}.row:has(.take) .take{order:2;margin-left:calc(18px + 6px)}.row:has(.take) .when,.row:has(.take) .eyes{order:3}}`;
 
-/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page, as Claude Code
-   Plus's Supervisor panel draws the explanations it puts on data-why. */
+/* The page kit the chat page runs (chat/media/kit.js), whose labels() draws a hover label in the page for the
+   explanations the panel puts on data-why. */
 let kit = null;
 const kitScript = () => {
   if (kit === null) {
@@ -373,8 +389,8 @@ function shell(content, nonce, cspSource) {
 <script nonce="${nonce}">${kitScript()}</script>
 <script nonce="${nonce}">
 const vscode = acquireVsCodeApi();
-/* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on, as Claude
-   Code Plus's Supervisor panel shows it; a list drawn anew takes it away. */
+/* The explanation on data-why shows in a box of VS Code's hover colours over the control the pointer is on;
+   a list drawn anew takes it away. */
 const tips = typeof agentTowerKit === 'object' && agentTowerKit ? agentTowerKit.labels({ mark: ['data-sup-why', '1'],
   css: 'z-index:10;padding:6px 8px;border-radius:4px;font-size:.92em;'
     + 'background:var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background, #252526));'
@@ -513,7 +529,7 @@ function create({ vscode, host, front, service, say = () => {}, isOpen }) {
       return;
     }
     if (msg.type === 'reload') { await Promise.resolve(vscode.commands.executeCommand('workbench.action.reloadWindow')).catch(() => {}); return; }
-    /* Stop the old process of a conversation two or more processes run, as Claude Code Plus's panel does. */
+    /* Stop the old process of a conversation two or more processes run. */
     if (msg.type === 'stopOld' && typeof msg.key === 'string') {
       const row = rows.find((r) => r.key === msg.key), p = keys.parse(msg.key);
       if (!row || !row.old || !row.stoppable || !p) return;

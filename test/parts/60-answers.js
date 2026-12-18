@@ -5,8 +5,7 @@
 'use strict';
 /*
  * Answers across windows: one window takes each answer, the source gets its delivery id, the four outcomes come back to
- * the sender, a timeout is uncertain rather than a failure, and only a submitted answer clears its draft. Adapted from
- * "answer delivery by source" in vscode-claude-code-plus' test/check.js.
+ * the sender, a timeout is uncertain rather than a failure, and only a submitted answer clears its draft.
  */
 const fs = require('fs');
 const path = require('path');

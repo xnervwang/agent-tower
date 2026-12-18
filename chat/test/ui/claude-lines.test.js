@@ -197,7 +197,7 @@ test("a Claude Code conversation's modes are named as Claude Code names them, ea
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
 
-test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort as the engine gives it", () => {
+test("a Claude Code reply's figures: cost to three places below a dollar, the model without claude- or its geography, the effort as the engine gives it", () => {
   const vm = require('../../src/ui/view-model');
   const run = (engine, modelId) => {
     const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },
@@ -254,7 +254,7 @@ test("the working line counts the turn's time as the new look does: its waits fo
   assert.ok(PAGE.includes("if (w.dots.parentNode !== statusEl) statusEl.replaceChildren(w.dots, w.word, w.time, w.tail);"), 'the dots are made once and swell on');
   assert.match(CSS, /\nbody #status\.working::before \{\n\s*content: none;/, 'no spinner but the dots, on every agent\'s page');
   assert.match(CSS, /#status \.st-dots i \{[^}]*animation: st-dot 1\.44s ease-in-out infinite;/);
-  assert.match(CSS, /\nbody #status\.working \{[^}]*--st-dots: #d97757;/, "in Claude's orange");
+  assert.match(CSS, /\nbody #status\.working \{[^}]*--st-dots: #ff8a5b;/, "in the icon's orange");
 });
 
 test("once a Claude Code conversation's program runs, the model it applies names the pill before the first message; a described model has its line", async () => {
@@ -278,7 +278,7 @@ test("once a Claude Code conversation's program runs, the model it applies names
   assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
 });
 
-test("the effort on a Claude Code reply's figures is the program's level as Claude Code Plus writes it, xhigh as it is", () => {
+test("the effort on a Claude Code reply's figures is the program's level, xhigh as it is", () => {
   const vm = require('../../src/ui/view-model');
   const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'xhigh' },
     { type: 'text', delta: 'hi', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 }], vm.initialState(), 3000);

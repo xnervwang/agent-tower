@@ -7,12 +7,11 @@
  * The colours and marks of a Claude Code or OpenCode conversation's Agent map as the Claude Code panel's new look draws
  * them (media/chat.js meDot, media/agent-map-detail.css): this conversation's dot, on its row and before the title of
  * its details, on a Claude Code page is the running mark while its turn runs and the quiet ink at .75 otherwise, and on
- * an OpenCode page its tab's dot, as OpenCode Agent Plus drew it; a row's dot, the dot before a title of details and before a count in them, while what it stands for
+ * an OpenCode page its tab's dot; a row's dot, the dot before a title of details and before a count in them, while what it stands for
  * runs, is the running mark, three dots 12px across in the working mark; a row's figures end the mark's size and 10px
  * from its edge, its chevron in that room 7px from the edge. The dialog is on the raised surface inside its edge with
  * its shadow, its title and this conversation's row in the strong ink, the other rows in the read ink, × and the back
- * button and the chevrons in the dialog's quiet ink. A Codex page names its row without a title "This conversation",
- * as Codex Plus does.
+ * button and the chevrons in the dialog's quiet ink. A Codex page names its row without a title "This conversation".
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -69,12 +68,12 @@ test('a row\'s dot, a title\'s in details and a count\'s, while it runs, is the 
   assert.equal(at(`${NOT_CODEX} .map-dialog`)['--map-working-mark'], 'var(--vscode-progressBar-background)', "an OpenCode page's: a running call's dot");
   assert.equal(at('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .map-dialog')['--map-working-mark'],
     'rgb(from color-mix(in srgb, var(--cc-edge), var(--cc-lift)) r g b / 1)', "a Claude Code page's: its edge mixed with the faint light");
-  assert.equal(at('body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#d97757', 'Claude\'s orange in high contrast');
-  assert.equal(at('body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#c6613f', 'its clay in high contrast light');
+  assert.equal(at('body.vscode-high-contrast[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#ff8a5b', 'the icon\'s orange in high contrast');
+  assert.equal(at('body.vscode-high-contrast-light[data-agent="Claude Code"] .map-dialog')['--map-working-mark'], '#c35422', 'its deeper orange in high contrast light');
   assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-edge'], of(CHAT, 'body.vscode-light[data-agent="Claude Code"]')['--cc-edge']],
-    ['var(--cc-orange)', 'var(--cc-clay)'], 'the edge: orange, clay in a light theme');
-  assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-orange'], of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay']],
-    ['#d97757', '#c6613f']);
+    ['var(--cc-mark)', 'var(--cc-clay)'], "the edge: the icon's orange, its deeper orange in a light theme");
+  assert.deepEqual([of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-mark'], of(CHAT, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)')['--cc-clay']],
+    ['#ff8a5b', '#c35422']);
 });
 
 test("a row's figures end the mark's size and 10px from its edge, its chevron 7px from the edge in the dialog's quiet ink", () => {
@@ -107,7 +106,7 @@ test('the dialog on the raised surface inside its edge with its shadow; its titl
   assert.equal(at(`${NOT_CODEX} .map-top > :is(.map-close, .map-back):hover`).color, 'var(--cc-primary)', 'and in the text colour under the pointer');
 });
 
-test('a Codex page names this conversation\'s row without a title as Codex Plus does; the other two pages as the Claude Code panel does', () => {
+test('a Codex page names this conversation\'s row without a title its own way; the other two pages as the Claude Code panel does', () => {
   const re = /\n {2}const ME_NAME = [^\n]+\n/;
   assert.equal(constant(re, 'ME_NAME', { AGENT: 'Codex' }), 'This conversation');
   for (const agent of ['Claude Code', 'OpenCode']) assert.equal(constant(re, 'ME_NAME', { AGENT: agent }), 'This session', agent);

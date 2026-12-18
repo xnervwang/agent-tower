@@ -7,7 +7,7 @@
  * A supervisor's message, delivered through the source's deliverAnswer() as Agent Tower delivers one. It goes into the
  * conversation without the message box, whose draft stays as it was; during a turn it waits in the queue under the words
  * that name the supervisor and comes once the turn is over. It is the user's message: the page draws it in the user's
- * own box, with Claude Code Plus's purple bar down its left edge in place of the blue one, which stays with
+ * own box, with a purple bar down its left edge in place of the blue one, which stays with
  * agentTower.chat.userMessageEdge off, small grey words under it, "Relayed by <supervisor>", whose name opens the
  * supervisor's conversation, and the sentences the supervisor added of its own on a purple patch. Those words follow VS
  * Code's display language unless the setting names one. The light theme is checked too, then a high contrast theme, where
@@ -28,7 +28,7 @@ const DRAFT2 = 'a second draft that stays put';
 const EN_BODY = ['The build on main is green again.', "Run the unit tests next and post the count. (the supervisor's arrangement)", 'Reply with only the word two.'];
 const QUEUED_BODY = ['Check the logs once this turn is over.', 'Reply with only the word four.'];
 const ZH_BODY = ['主干上的构建又通过了。', '先把单元测试跑一遍，再把通过的条数告诉我。（主管的安排）', '有审批我来点。'];
-/* The bar of a supervisor's message, Claude Code Plus's purple: the light one in a light theme, the other in any other. */
+/* The bar of a supervisor's message, purple: the light one in a light theme, the other in any other. */
 const PURPLE = 'rgb(192, 132, 252)';
 const PURPLE_LIGHT = 'rgb(124, 58, 237)';
 /* Scrolls the log, and only the log, so that the latest supervisor's message sits in the middle of the part above the
@@ -104,11 +104,12 @@ async function run(t) {
     /* What a 3px bar computes to on this page: zoomed out, as on a macOS runner, a border is drawn in whole device
        pixels, 3px at level -2 coming to 2.88px. */
     const bar3 = (() => { const d = document.createElement('div'); d.style.cssText = 'border-left: 3px solid; position: absolute;'; log.append(d); const w = getComputedStyle(d).borderLeftWidth; d.remove(); return w; })();
-    /* The theme's blue, focus colour, page background and input background, as the page resolves them. */
+    /* The page's colours as the page resolves them: the icon's colour that tints your message (`blue`, an OpenCode
+       page's) and the page's mark of its bar (`focus`), the page background and the input background. */
     const probe = document.createElement('div');
-    probe.style.cssText = 'color: var(--vscode-charts-blue); background: var(--page-bg); position: absolute; width: 0; height: 0;';
+    probe.style.cssText = 'color: var(--at-page-logo); background: var(--page-bg); position: absolute; width: 0; height: 0;';
     const probe2 = document.createElement('div');
-    probe2.style.cssText = 'color: var(--vscode-focusBorder, var(--vscode-textLink-foreground)); background: var(--vscode-input-background); position: absolute; width: 0; height: 0;';
+    probe2.style.cssText = 'color: var(--at-page-mark); background: var(--vscode-input-background); position: absolute; width: 0; height: 0;';
     /* The fill the Claude Code panel's new look gives a message: its text colour a tenth of the way into the page, 7%
        in a light theme. */
     const probe3 = document.createElement('div');
@@ -165,8 +166,8 @@ async function run(t) {
   check(!!s1 && !after1.line && s1.session === lead.id && s1.body === EN_BODY.join('\n')
     && s1.own.length === 1 && s1.own[0] === EN_BODY[1] && s1.ownTint !== s1.tint,
   "the page leaves out the supervisor's first line, keeps its words, and gives the sentence the supervisor added a patch of its own", s1);
-  /* It is the user's message: drawn in the user's own box, with its time in front as Claude Code Plus writes it, and
-     Claude Code Plus's purple bar where the user's own have the blue one. */
+  /* It is the user's message: drawn in the user's own box, with its time in front and a purple bar where the user's
+     own have the blue one. */
   check(!!s1 && !!mine && s1.timeShown && mine.timeShown && s1.tint === mine.tint && s1.words === mine.words
     && s1.bar === PURPLE && s1.barWidth === after1.bar3 && mine.barWidth === after1.bar3,
   "it is drawn in the user's own box: the same fill and words' colour, its time, and a purple bar as wide as the user's blue one", { s1, mine });
@@ -182,14 +183,14 @@ async function run(t) {
   await until(async () => { const l = await look(chat); return l.own[0] && l.own[0].barWidth === l.bar3 ? l : null; }, 5000);
   check(!!s1 && s1.byShown && s1.byUnder && s1.byFg === after1.grey,
     "small grey words under it name the supervisor", s1);
-  /* The colours Claude Code Plus gives the user's own messages: the bar in the focus colour, the fill 18% of the theme's
-     blue over the panel's fill for a message in a dark theme. */
+  /* The colours of the user's own messages on this OpenCode page: the bar in the page's mark, OpenCode's blue, the
+     fill 18% of the icon's blue over the panel's fill for a message in a dark theme. */
   /* rgb(r, g, b) from 0 to 255, or color(srgb r g b) from 0 to 1 as a color-mix() resolves to. */
   const rgb = (c) => { const n = (String(c).match(/[\d.]+/g) || []).slice(0, 3).map(Number); return /^color\(srgb/.test(String(c)) ? n.map((x) => x * 255) : n; };
   const mixed = (a, b, share) => rgb(a).map((x, i) => x * share + rgb(b)[i] * (1 - share));
   const near = (c, want) => rgb(c).length === 3 && want.length === 3 && rgb(c).every((x, i) => Math.abs(x - want[i]) <= 2);
   check(!!mine && mine.bar === after1.focus && near(mine.tint, mixed(after1.blue, after1.panelFill, 0.18)),
-    "the user's own message has the theme's focus colour for its bar and a fill of 18% of the theme's blue over the panel's fill for a message",
+    "the user's own message has the page's blue for its bar and a fill of 18% of the icon's blue over the panel's fill for a message",
     { mine, focus: after1.focus, blue: after1.blue, fill: after1.panelFill, want: mixed(after1.blue, after1.panelFill, 0.18), sup: s1 && s1.tint });
   /* A supervisor's message folds as the user's do: at two lines, the three lines of this one fold behind Show more. */
   const foldTo = (n) => helpers.setting('agentTower.chat.foldedMessageLines', n);
@@ -347,7 +348,7 @@ async function run(t) {
   await theme(LIGHT);
   const light = await until(async () => { const l = await look(chat); return l.light && l.sups.length === 3 ? l : null; }, 15000);
   check(!!light && light.own.length > 0 && light.own.every((o) => o.bar === light.focus && near(o.tint, mixed(light.blue, light.panelFill, 0.12))),
-    "in the light theme the user's own messages have the focus colour for their bar and a fill of 12% of the theme's blue over the panel's fill for a message",
+    "in the light theme the user's own messages have the page's deeper blue for their bar and a fill of 12% of the icon's blue over the panel's fill for a message",
     light && { own: light.own.map((o) => [o.bar, o.tint]), focus: light.focus, want: mixed(light.blue, light.panelFill, 0.12) });
   check(!!light && light.sups.every((s) => s.bar === PURPLE_LIGHT && s.barWidth === light.bar3 && s.tint === light.own[0].tint) && light.sups[2].ownTint !== light.sups[2].tint,
     'in the light theme it keeps the user\'s own fill with the light purple bar, and the supervisor\'s sentence a purple patch', light && light.sups.map((s) => [s.bar, s.tint, s.ownTint]));
@@ -357,11 +358,11 @@ async function run(t) {
   await theme(CONTRAST);
   const hc = await until(async () => { const l = await look(chat); return l.contrast && !l.light && l.sups.length === 3 ? l : null; }, 15000);
   check(!!hc && hc.own.every((o) => o.tint === hc.pageBg && o.bar === hc.focus),
-    "in a high contrast theme the user's own messages have the theme's focus colour for their bar and no fill", hc && { own: hc.own.map((o) => [o.bar, o.tint]), page: hc.pageBg, focus: hc.focus });
+    "in a high contrast theme the user's own messages have the page's blue for their bar and no fill", hc && { own: hc.own.map((o) => [o.bar, o.tint]), page: hc.pageBg, focus: hc.focus });
   check(!!hc && hc.sups.every((s) => s.bar === PURPLE && s.barWidth === hc.bar3 && s.tint === hc.pageBg),
-    "in a high contrast theme it is drawn in the user's own frame with no fill, its bar the purple of a dark theme as Claude Code Plus draws it there",
+    "in a high contrast theme it is drawn in the user's own frame with no fill, its bar the purple of a dark theme",
     hc && { focus: hc.focus, sups: hc.sups.map((s) => [s.bar, s.barWidth, s.tint]) });
-  /* Claude Code Plus highlights them there with a purple fill and pale purple words, as in a dark theme. */
+  /* There the supervisor's sentences have a purple fill and pale purple words, as in a dark theme. */
   check(!!hc && hc.sups.some((s) => s.own.length) && hc.sups.every((s) => !s.own.length || (s.ownTint === 'rgba(192, 132, 252, 0.24)' && s.ownFg === 'rgb(233, 213, 255)' && s.ownPad === '4px 4px')),
     "in a high contrast theme the supervisor's sentence has a purple fill and pale purple words, padded as in the other themes", hc && hc.sups.map((s) => [s.own.length, s.ownTint, s.ownFg, s.ownPad]));
   await picture('sm4b-supervisor-high-contrast', { features: ['supervisor message', 'high contrast theme'],

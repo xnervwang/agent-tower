@@ -32,7 +32,11 @@
  * `ask(request)`, which sends a control request to the engine and resolves with the
  * `response` of its control_response (a can_use_tool request, as the program asks the engine to approve a call, with
  * what it suggests keeping as withSuggestions() gives it), and
- * `end(text, extra)`, which ends the turn with its result; a turn that returns without ending is ended with no words.
+ * `end(text, extra)`, which ends the turn with its result; a turn that returns without ending is ended with no words;
+ * and `takeWaiting()`, which takes up the messages that came while the turn ran into it, as the program does after a
+ * call's result: each replayed under its own uuid with the time it is recorded at, reported started (with a lifecycle
+ * profile), kept in the transcript as a queued_command attachment, and reported completed once the turn ends; it gives
+ * their texts.
  * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
  * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
@@ -214,7 +218,20 @@ function main() {
     const which = named(textOf(m));
     if (!which) { turn(); return; }
     let ended = false;
-    const ctx = { answer, result, out, id, base, usage, ask, keep, cwd: process.cwd(), model: MODEL, end: (text, extra) => { ended = true; end(text, extra); } };
+    const taken = [];
+    const takeWaiting = () => {
+      const got = waiting.splice(0);
+      for (const x of got) {
+        const at = new Date().toISOString();
+        out({ type: 'user', message: { role: 'user', content: x.message.content }, parent_tool_use_id: null, ...base(), ...(x.uuid ? { uuid: x.uuid } : {}), timestamp: at, isReplay: true });
+        said(x, 'started');
+        keep({ type: 'attachment', attachment: { type: 'queued_command', prompt: x.message.content, commandMode: 'prompt', ...(x.uuid ? { source_uuid: x.uuid } : {}), timestamp: at }, timestamp: at });
+        taken.push(x);
+      }
+      return got.map(textOf);
+    };
+    const ctx = { answer, result, out, id, base, usage, ask, keep, takeWaiting, cwd: process.cwd(), model: MODEL,
+      end: (text, extra) => { ended = true; for (const x of taken.splice(0)) said(x, 'completed'); end(text, extra); } };
     try { await which.module.play(ctx, which.words); } catch (e) { record({ failed: String((e && e.stack) || e) }); }
     if (!ended) end('');
   };

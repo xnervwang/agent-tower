@@ -39,6 +39,8 @@ function panelFor(conv, extra = {}) {
   return { vscode, panel, chat };
 }
 const posted = (panel, type) => panel.posted.filter((m) => m.type === type);
+/* The agent maps the page was given: alone, or with the update the map changed with (chat-panel.js flush). */
+const maps = (panel) => panel.posted.flatMap((m) => (m.type === 'agentMap' ? [m] : m.type === 'update' && m.agentMap ? [m.agentMap] : []));
 const tracker = (ctx, current = null) => ({ describe: () => (ctx.selection ? { label: ctx.selection.label } : null), current: () => current, context: () => ctx,
   onDidChange: () => ({ dispose() {} }) });
 
@@ -116,7 +118,7 @@ test('the background pill counts what the agent map lists, its cards shorten a p
   assert.equal(C.mapSummary(map({ background: [{}], detached: [{}] })), '1 detached · 1 command');
   assert.equal(C.mapSummary(map({ runs: [{}] })), '1 opencode run');
   assert.equal(C.mapSummary(map({ subagents: [{}], detached: [{}], runs: [{}, {}] })), '1 subagent · 1 detached · 2 opencode runs',
-    'in the order Codex Plus counts: subagents, detached commands, the rest');
+    'in this order: subagents, detached commands, the rest');
   assert.equal(C.mapSummary(map({ subagents: [{}, {}], background: [{}, {}], detached: [{}, {}] })), '2 subagents · 2 detached · 2 commands');
   assert.equal(C.commandTitle('/usr/bin/sleep 287'), 'sleep 287');
   assert.equal(C.commandTitle('~/.opencode/bin/opencode run go'), 'opencode run go');
@@ -411,18 +413,19 @@ test('the agent map takes the background commands and subagents from the session
   assert.deepEqual(m.me, { title: 'Fix the build', dot: 'background' });
   assert.deepEqual(m.background.map((e) => [e.key, e.stop]), [['command:4321:call_1', 'signal']]);
   assert.deepEqual(m.subagents.map((e) => [e.key, e.stop]), [['subagent:0:ses_child', '']]);
-  const sent = posted(panel, 'agentMap').length;
+  const sent = maps(panel).length;
   conv.fire({ type: 'text', text: 'more' });
   await settle();
-  assert.equal(posted(panel, 'agentMap').length, sent, 'unchanged, it is not sent again');
+  assert.equal(maps(panel).length, sent, 'unchanged, it is not sent again');
   snap = { ...snap, background: [] };
   conv.fire({ type: 'text', text: 'more' });
   await settle();
-  assert.equal(posted(panel, 'agentMap').pop().shown, false, 'once nothing runs');
+  assert.equal(maps(panel).pop().shown, false, 'once nothing runs');
+  assert.equal(posted(panel, 'update').pop().agentMap.shown, false, 'in the update that the change came with');
   snap = null;
   panel.fromPage({ type: 'ready' });
   await settle();
-  assert.equal(posted(panel, 'agentMap').pop().shown, false, 'nor for a conversation the window no longer has');
+  assert.equal(maps(panel).pop().shown, false, 'nor for a conversation the window no longer has');
   chat.dispose();
 });
 

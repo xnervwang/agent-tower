@@ -49,6 +49,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     return out;
   }
   const userTexts = (api, id) => (api.events(`opencode:${id}`, 0) || { events: [] }).events.filter((e) => e.type === 'userMessage').map((e) => e.text);
+  /* Conversations made for a check are given a first message: one that has had none, with no window, is no conversation
+     of the user's and is not in the host's session table (module-api.js sessions()). */
+  const spoken = async (h, ...ids) => { for (const id of ids) await h.api.send(`opencode:${id}`, 'hello'); };
   const relayCall = (to, text, action = 'send') => `call ${JSON.stringify({ name: 'supervise_relay', input: { to, text, action, asked: false } })}`;
   const writeRelay = (dir, { asker, to, text, action = 'send', term }) => {
     const id = crypto.randomUUID();
@@ -69,6 +72,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const shared = tmp('shared-sup');
     const h = await hostWith(base, shared);
     const S = (await h.api.create(base, {})).id, C = (await h.api.create(base, {})).id;
+    await spoken(h, S, C);
     const kS = `${sid}:${S}`, kC = `${sid}:${C}`;
     const link = remote.connectWindow({ dirs: h.d, version: 't', reconnectMs: 100 });
     eq(await link.module('modules.state', null), { running: false, engines: ['opencode'] }, 'the host carries nothing out until a window asks');
@@ -145,6 +149,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const shared = tmp('shared-sup-arch');
     const h = await hostWith(base, shared);
     const S = (await h.api.create(base, {})).id, C = (await h.api.create(base, {})).id;
+    await spoken(h, S, C);
     const kS = `${sid}:${S}`, kC = `${sid}:${C}`;
     const link = remote.connectWindow({ dirs: h.d, version: 't', reconnectMs: 100 });
     await link.module('modules.run', { on: true });
@@ -297,14 +302,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([sup.hostKeeps(), h.mods.running()], [true, true], 'with runInBackground on again the window asks the host to take over again');
     const otherAsked = [];
     const other = b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', extensionId: 'xnervwang.codex-plus', features: ['messages', 'shows'],
-      listConversations: async () => [conv('cx-other', 'Codex Plus conversation')], shows: () => true, canDeliver: () => true,
+      listConversations: async () => [conv('cx-other', 'Codex conversation')], shows: () => true, canDeliver: () => true,
       messaging: { generic: true, channels: [] }, deliverAnswer: async () => ({ outcome: 'submitted' }),
       madeRequest: (...a) => { otherAsked.push(a); return true; } });
     await until(() => sup.service().sessions().length === 3);
     await sup.step();
     await until(() => !sup.hostKeeps() && !h.mods.running());
     eq([sup.hostKeeps(), h.mods.running(), owner.holder(owner.fileOf(shared))], [false, false, null],
-      "with a conversation under another extension's source, such as Codex Plus's, the window asks the host to hand back");
+      "with a conversation under another extension's source, the window asks the host to hand back");
     const deliveredBefore = delivered.length;
     const m2 = messages.writeRequest(shared, { kind: 'send', from: { sourceId: 'codex', sessionId: 'cx-other' }, to: kC, text: 'From the other extension.', via: 'tool' });
     await until(() => fs.existsSync(path.join(shared, 'messages', `${m2}.result.json`)));

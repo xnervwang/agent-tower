@@ -91,6 +91,11 @@ function create(deps) {
   const archivedOf = (sourceId, sessionId) => {
     try { return typeof deps.archivedOf === 'function' && deps.archivedOf(sourceId, sessionId) === true; } catch (_) { return false; }
   };
+  /* The title this window's session list has for it, for one the core's list and the windows' reports name with none,
+     as the conversation host's state file names one whose program has not said its title yet. */
+  const listTitleOf = (sourceId, sessionId) => {
+    try { const v = typeof deps.titleOf === 'function' ? deps.titleOf(sourceId, sessionId) : ''; return typeof v === 'string' ? v : ''; } catch (_) { return ''; }
+  };
   const createdOf = (sourceId, sessionId) => {
     try { const v = typeof deps.createdOf === 'function' ? Number(deps.createdOf(sourceId, sessionId)) : 0; return v > 0 ? v : 0; } catch (_) { return 0; }
   };
@@ -109,7 +114,15 @@ function create(deps) {
     let all = [];
     try { all = (api() && api().allConversations()) || []; } catch (_) { all = []; }
     let merged = new Map();
-    try { merged = attention.readAll(path.join(shared, attention.ATTENTION_DIR), now()).merged; } catch (_) { merged = new Map(); }
+    /* What the windows of this machine say of the conversations they show (attention.js facts), for one this window's
+       session list has no row of: its processes, start and archive. Another machine's process ids name nothing here. */
+    const facts = new Map();
+    try {
+      const read = attention.readAll(path.join(shared, attention.ATTENTION_DIR), now());
+      merged = read.merged;
+      const domain = ownDomain();
+      for (const n of read.needed.values()) if (n.facts && n.domain === domain) for (const [k, f] of n.facts) if (!facts.has(k)) facts.set(k, f);
+    } catch (_) { merged = new Map(); }
     const add = (sourceId, sessionId, c, it) => {
       const key = keys.keyOf(sourceId, sessionId);
       if (!key) return;
@@ -121,10 +134,11 @@ function create(deps) {
       /* Its agent goes on in the conversation host with no page of it: open as one a window shows (src/host.js
          openAnywhere). */
       const alive = (() => { try { return typeof host.hostAlive === 'function' && host.hostAlive(sourceId, sessionId) === true; } catch (_) { return false; } })();
+      const activity = it ? it.activity : had.activity || 'stopped';
       out.set(key, Object.assign(had, {
         key, sourceId, sessionId, label: (c && c.label) || (it && it.source) || had.label || keys.labelOf(key),
-        title: (c && c.title) || (it && it.title) || had.title || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
-        activity: it ? it.activity : had.activity || 'stopped', running: true, waitingFor: it ? it.waitingFor : had.waitingFor || null,
+        title: (c && c.title) || (it && it.title) || had.title || listTitleOf(sourceId, sessionId) || '', cwd: (c && c.cwd) || (it && it.cwd) || had.cwd || '',
+        activity, running: true, waitingFor: it ? it.waitingFor : had.waitingFor || null,
         /* The core's list carries no unseen; the windows' reports (the attention files) do. */
         unseen: (it && it.unseen === true) || (c && c.unseen === true) || had.unseen === true,
         lastUserAt: Math.max(Number(had.lastUserAt) || 0, Number(it && it.lastUserAt) || 0),
@@ -136,14 +150,21 @@ function create(deps) {
            replies only, which lastReplyAt leaves out. */
         endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0, Number(it && it.quietAt) || 0),
         /* When it started, which "New conversations" goes by (service.js syncSwitches). */
-        createdAt: had.createdAt || createdOf(sourceId, sessionId),
+        createdAt: had.createdAt || createdOf(sourceId, sessionId) || (facts.get(attention.keyOf(sourceId, sessionId)) || {}).createdAt || 0,
         plan, open: here || shownElsewhere || alive || !!(it && it.here) || had.open === true, here: here || had.here === true,
+        /* What the Supervisor panel lists (view.js): one a window shows, or one the conversation host runs a turn in,
+           waits in or runs background work for with no window showing it. One the host only keeps, idle, after its tab
+           closed is closed there, as the session list counts it, though it stays `open` for the leads and the list's
+           room (service.js), since a message still reaches it. */
+        onPanel: here || shownElsewhere || !!(it && it.here) || had.onPanel === true || (alive && ['working', 'waiting', 'background'].includes(activity)),
         supervises: (c && c.supervises === true) || had.supervises === true,
-        procs: had.procs || procsOf(sourceId, sessionId),
+        procs: (had.procs && had.procs.length ? had.procs : null) || (() => { const p = procsOf(sourceId, sessionId); return p.length ? p : (facts.get(attention.keyOf(sourceId, sessionId)) || {}).procs || []; })(),
         /* The background work its engine follows, as the session list has it (src/session-list.js). */
         work: had.work || workOf(sourceId, sessionId),
         /* Archived in the session list: a supervisor that is gives up its leads at once (service.js). */
-        archived: had.archived === true || archivedOf(sourceId, sessionId),
+        archived: had.archived === true || archivedOf(sourceId, sessionId) || (facts.get(attention.keyOf(sourceId, sessionId)) || {}).archived === true,
+        /* It has had no message yet, as the conversation host says (src/agent-host/state.js `empty`): a new conversation. */
+        empty: (c && c.empty === true) || had.empty === true,
       }));
       /* The background work it started that ended without finishing (the notices' `ended`), as this window's chat pages,
          the other windows (their attention files) and the conversation host (its state file, below) heard of it. */
@@ -166,10 +187,17 @@ function create(deps) {
         c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0);
         const ended = mergeEnded(c.endedWork, h.endedWork);
         if (ended.length) c.endedWork = ended;
+        if (h.empty === true) c.empty = true;
+        /* A window shows it, as the host counts the windows attached to it, before that window's own report says so. */
+        if (Number(h.attached) > 0) c.onPanel = true;
         continue;
       }
-      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '' },
+      /* One that has had no message yet, which no window shows, is no conversation of the user's: a New Conversation
+         tab closed before its first message, kept by the host for a while as any conversation no window shows. */
+      if (h.empty === true && !(Number(h.attached) > 0)) continue;
+      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '', empty: h.empty === true },
         { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
+      if (Number(h.attached) > 0) out.get(key).onPanel = true;
     }
     return [...out.values()];
   };
@@ -284,7 +312,7 @@ function create(deps) {
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
-    /* As Claude Code Plus does, an idle process whose window is gone is stopped by itself (process-stop.js autoStop),
+    /* An idle process whose window is gone is stopped by itself (process-stop.js autoStop),
        here while this window carries the requests out, by the way a chat page offers; while the host does, the host
        stops it. */
     const oldStop = processStop.autoStop({ dir, log: say, can: (c) => processStop.available(c.sourceId), stop: (c, p) => processStop.stop(c.sessionId, p, c.sourceId) });

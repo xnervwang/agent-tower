@@ -25,8 +25,8 @@
 const fs = require('fs');
 const path = require('path');
 
-/* The extension registers its conversations as 'opencode' once Agent Tower and the installed Claude Code Plus and Codex
-   Plus declare that they read that id, and as 'opencode-plus' before that (chat/src/host/source-id.js). */
+/* The extension registers its conversations as 'opencode'; those recorded earlier carry 'opencode-plus', OpenCode's
+   earlier id (chat/src/host/source-id.js). */
 const SOURCES = ['opencode', 'opencode-plus'];
 const ours = (r) => SOURCES.includes(r.source);
 const OTHER = 'proj-b [SSH: host-b]';
@@ -53,7 +53,8 @@ function create({ page, call, until, sleep }) {
     const sec = r.closest('.sl-section');
     return { source: key[0] || '', id: key[1] || '', title: r.querySelector('.sl-title').textContent, section: sec ? sec.dataset.key : '',
       dot: r.dataset.dot, stripe: r.dataset.stripe, dim: r.classList.contains('sl-elsewhere'), shown: !!r.offsetParent && !r.closest('.sl-hidden'),
-      marks: r.querySelector('.sl-marks').textContent, time: (r.querySelector('.sl-time') || {}).textContent || '' };
+      marks: r.querySelector('.sl-marks').textContent, time: (r.querySelector('.sl-time') || {}).textContent || '',
+      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden') };
   }));
   h.wait = (fn, ms = 15000) => until(async () => { const r = await h.rows().catch(() => null); return r && fn(r) ? r : null; }, ms);
   h.find = (rs, id, section) => (rs || []).find((r) => r.id === id && (!section || r.section === section));
@@ -181,6 +182,21 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     }
     check(made.length === 5, 'five more conversations are made and closed', made);
     if (made.length < 5) return;
+    /* A new conversation with no message yet, open here, is listed as New conversation; once its tab closes before its
+       first message, it leaves the list. */
+    {
+      const before = await h.frontId();
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+      const fresh = await until(async () => { const f = await h.frontId(); return f && f !== before ? f : null; }, 30000);
+      await h.show();
+      const listedNew = !!fresh && !!h.sl && await h.wait((r) => { const x = h.find(r, fresh, 'ungrouped'); return !!x && x.title === 'New conversation' && x.stripe === 'here'; }, 15000);
+      check(!!listedNew, 'a new conversation with no message yet, open in this window, is listed in Ungrouped as New conversation with the solid stripe',
+        fresh && h.sl ? (await h.rows()).filter((r) => r.id === fresh) : { fresh });
+      if (fresh) {
+        await h.closeLoaded(fresh);
+        check(!!await h.wait((r) => !h.find(r, fresh), 15000), 'and once its tab closes before its first message, it is not listed any more');
+      }
+    }
     const [green, ring, permission, red, redRing] = made;
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
     await until(async () => ((await h.frontId()) === sessionId) || null, 15000);
@@ -285,7 +301,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.show();
     await h.act(ring, 'archive');
     check(!!await h.wait((r) => h.find(r, ring, 'archived') && !h.find(r, ring, 'ungrouped')), 'Archive moves it to Archived');
-    await h.expand('Archived');
+    await h.expand('Archived sessions');
     await h.row(ring, 'archived').click({ button: 'right' });
     const archivedItems = await h.menu();
     check(!!archivedItems && archivedItems.includes('Delete...'), 'an archived OpenCode conversation\'s menu offers Delete', archivedItems);
@@ -311,12 +327,12 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.wait((r) => h.find(r, red, 'archived'));
     await h.away();
     await shot('06e-sessions-archived', { features: ['archived'],
-      expect: `The ARCHIVED section expanded under Ungrouped, listing the conversation open here (with its solid stripe) and "${T.red}", each with the OpenCode mark.`,
+      expect: `The ARCHIVED SESSIONS section expanded under Ungrouped, listing the conversation open here (with its solid stripe) and "${T.red}", each with the OpenCode mark.`,
       part: SIDEBAR });
     await h.act(sessionId, 'unarchive', 'archived');
     await h.act(red, 'unarchive', 'archived');
     check(!!await h.wait((r) => h.find(r, sessionId, 'ungrouped') && h.find(r, red, 'ungrouped')), 'Unarchive puts them back in Ungrouped');
-    await h.collapse('Archived').catch(() => {});
+    await h.collapse('Archived sessions').catch(() => {});
 
     // A group.
     await call('await vscode.commands.executeCommand("agentTower.newSessionGroup"); return true;');
@@ -336,7 +352,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       check(!!await h.wait((r) => h.find(r, permission, group)), 'an OpenCode conversation can be added to a group');
       await h.away();
       await shot('06f-sessions-group', { features: ['groups'],
-        expect: `Sections in this order: OPENCODE WORK (a folder icon, count 1) holding "${T.permission}", then UNGROUPED with the other OpenCode conversations, among them the two just unarchived, and no ARCHIVED section, which has nothing left in it; each section header is a band with a line above and below.`,
+        expect: `Sections in this order: OPENCODE WORK (a folder icon, count 1) holding "${T.permission}", then UNGROUPED with the other OpenCode conversations, among them the two just unarchived, and no ARCHIVED SESSIONS section, which has nothing left in it; each section header is a band with a line above and below.`,
         part: SIDEBAR });
       await h.head('OpenCode work').click({ button: 'right' });
       await h.item('Delete Group').click();
