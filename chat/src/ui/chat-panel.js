@@ -3569,6 +3569,13 @@ ${files.scripts}
       case 'openDiagram':
         try { require('../host/diagram-tab').open(this.vscode, msg, this.panel && this.panel.viewColumn); } catch (err) { this.logLine(`the diagram's tab did not open: ${err && err.message}`); }
         break;
+      /* The image viewer's Open in editor: the picture in a tab of its own beside the conversation, as the Claude Code
+         panel opens its preview's picture (src/host/diagram-tab.js openPicture). */
+      case 'openPicture': {
+        const column = this.panel && this.panel.viewColumn ? this.panel.viewColumn + 1 : undefined;
+        try { require('../host/diagram-tab').openPicture(this.vscode, msg, column); } catch (err) { this.logLine(`the picture's tab did not open: ${err && err.message}`); }
+        break;
+      }
       /* The colours the theme gives code, for the lines of Claude Code's request card for a file
          (media/claude-card-diff.js followThemeColors). */
       case 'codeColors':

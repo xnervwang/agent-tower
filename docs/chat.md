@@ -134,7 +134,7 @@ On the last queued message, select **Send now** to stop the agent's current work
 
 In Claude Code and OpenCode, select **+** under the message box, then **Attach file** to open a file dialog. To reference a project file, select **Mention file**, which starts an `@` in the box.
 
-With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
+With any agent, you can also drop files on the page or paste them into the message box. PNG, JPG, GIF and WebP files go with your message as images. Click an image's thumbnail in the message box to open it over the page, as you would an image in the conversation. An image you sent opens the same way from its card on your message, by a click or Enter. All three also accept text files, and Claude Code and OpenCode accept PDFs too. You can attach up to 8 PDF and text files per message, up to 32 MB each and 64 MB total.
 
 The page recognizes text files the same way Claude Code's panel does: by a text file type, an extension used for code, configuration, logs or diffs, a name such as `README` or `LICENSE`, or content that starts as text. Each attached PDF or text file appears as a chip with its name in the message box. Once you send the message, each file appears on it as a card. The card is still there when you reopen the conversation.
 
@@ -237,7 +237,7 @@ Right-click a web link in a reply and select **Open in Integrated Browser** to o
 
 Right-click elsewhere on the page and select **Add to Group...** (on a Claude Code or OpenCode page, **Add Session Tab to Group**) to put the conversation in a group in the **Conversations** sidebar. Choose an existing group or select **New group…** and name it. On such a page in an editor tab, the menu also has **Mark Session as Unread** and **Rename Session Tab**.
 
-Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. Press Esc or click anywhere except a button to close it. In Codex, this view also shows **Download image**, zoom buttons and the alt text, plus **Previous image** and **Next image** when the reply has several images.
+Click an image displayed smaller than its real size to open it over the page, as large as the panel allows. In Claude Code and OpenCode, the image opens in a box headed by its name, or `Image` for a pasted or sent picture: **Open in editor** shows it in an editor tab beside the conversation, and **Close preview** closes the box, as do Esc and a click outside it. In Codex, press Esc or click anywhere except a button to close it; this view also shows **Download image**, zoom buttons and the alt text, plus **Previous image** and **Next image** when the reply has several images.
 
 ### Permission requests
 

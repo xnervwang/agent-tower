@@ -4196,8 +4196,8 @@ button.iv-ctl:disabled {
 #imageView:focus {
   outline: none;
 }
-/* A Claude Code or OpenCode page's view: the image alone, 16px clear of the panel's edges, on
-   black at 78%. */
+/* A Claude Code or OpenCode page's view: the image in its box (below), 16px clear of the panel's edges, on black at
+   78%. */
 body:not([data-agent="Codex"]) #imageView {
   padding: 16px;
   background: color-mix(in srgb, black 78%, transparent);
@@ -4207,6 +4207,76 @@ body:not([data-agent="Codex"]) .image-view-img {
   border-radius: 4px;
   background: none;
   box-shadow: none;
+}
+/* Its box (chat.js buildImageView), as the Claude Code panel's preview draws one: in the middle of the page, at least 220
+   by 150 pixels, framed on the raised fill with the float's shadow and round corners. Its head, a line under it, has
+   the image's name at a pixel over the chat's size in weight 600, cut short with an ellipsis, then Open in editor and
+   Close preview, 28px buttons in the quiet ink with no fill until pointed at; under the head the image, on a
+   checkerboard where it is transparent, as large as the page leaves room for. A click in the box does not close it. */
+body:not([data-agent="Codex"]) #imageView.iv-boxed {
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+.iv-card {
+  --iv-head: max(36px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 16px));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: min(220px, 100%);
+  min-height: min(150px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--at-float-border, var(--vscode-widget-border, var(--rule)));
+  border-radius: 10px;
+  background: var(--at-raised, var(--vscode-editorWidget-background));
+  box-shadow: var(--at-float-shadow, 0 4px 16px var(--vscode-widget-shadow, transparent));
+}
+.iv-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--iv-head);
+  padding: 0 4px 0 16px;
+  border-bottom: 1px solid var(--at-hairline, var(--rule));
+}
+.iv-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.iv-head button.iv-ctl {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.iv-head button.iv-ctl:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--at-fill-hover, var(--vscode-toolbar-hoverBackground));
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+body.vscode-high-contrast .iv-head button.iv-ctl:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+.iv-card > .iv-stage {
+  align-items: center;
+  justify-content: center;
+}
+body:not([data-agent="Codex"]) .iv-card .image-view-img {
+  max-width: calc(100vw - 34px);
+  max-height: calc(100vh - 34px - var(--iv-head, 36px));
+  border-radius: 0;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--vscode-foreground) 14%, transparent) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
 }
 /* An image that loads or cannot be shown: what is happening, then its path in the editor's font, dimmed. */
 .image-missing {

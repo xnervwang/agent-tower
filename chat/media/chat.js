@@ -2194,6 +2194,19 @@
     });
   }
 
+  /* The name the larger view of an image heads it with on a Claude Code or OpenCode page, as the Claude Code panel names
+     its preview: `name`, the file's, unless it is a pasted picture's (image.png, image or image <n>) or none, which is
+     Image, or Image <at + 1> where the image is one of `count` that went together. */
+  function pictureName(name, at = 0, count = 1) {
+    const n = String(name || '').trim();
+    if (n && !/^image(?:\.png| \d+)?$/i.test(n)) return n;
+    return count > 1 ? `Image ${Math.max(0, Math.floor(Number(at) || 0)) + 1}` : 'Image';
+  }
+  /* Whether that view's Open in editor opens image `src` in an editor of its own, as the panel opens one: a PNG, JPEG,
+     GIF or WebP given as base64 in a data: URL, of PICTURE_MAX characters at most. */
+  const PICTURE_MAX = 41943040;
+  const opensAsPicture = (src) => typeof src === 'string' && src.length <= PICTURE_MAX && /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/i.test(src);
+
   /* The zooms of an image's larger view, 1 being the image's own size, as Codex's own page steps them with its - and +
      buttons: ZOOMS, and the scale `fit` that fits the image to the panel when it opens, never above its own size. */
   const ZOOMS = Object.freeze([0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5]);
@@ -2788,7 +2801,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -10148,6 +10161,19 @@
       drawAttImage(img);
     } else card.append(icon(c.icon));
     card.append(el('span', 'att-name', c.name), ...(c.label ? [el('span', 'att-type', c.label)] : []));
+    /* A picture's card is a button that opens the picture in the page's viewer, by a click (the log's) or Enter or
+       Space, as the Claude Code panel's chip of a sent picture opens its preview. */
+    if (c.dataUrl || c.thumb) {
+      card.setAttribute('role', 'button');
+      card.tabIndex = 0;
+      card.setAttribute('aria-label', c.name);
+      card.addEventListener('keydown', (e) => {
+        const pic = (e.key === 'Enter' || e.key === ' ') && e.target === card ? card.querySelector('img.att-img') : null;
+        if (!pic || !pic.getAttribute('src')) return;
+        e.preventDefault();
+        openImage(pic);
+      });
+    }
     return card;
   }
   function drawAttImage(img) {
@@ -10171,7 +10197,11 @@
   /* A click on an image of a reply shows it over the page, as large as the panel allows; it
      keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
      closes it, and the focus goes back to where it was. On a Claude Code or OpenCode page the
-     view is the image alone, on black. On a Codex page, as on Codex's own, it also has, each a
+     view is the Claude Code panel's preview: a box over the page, headed by the image's name (P.pictureName,
+     viewerName) with Open in editor, which opens the image in an editor tab of its own beside the conversation where
+     it is a data: URL the panel opens (P.opensAsPicture), and Close preview (Esc), the image under them; a click
+     outside the box closes it, one in it does not, Tab goes between its buttons, and the focus starts on Close. On a
+     Codex page, as on Codex's own, it also has, each a
      button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
      them (the view opens fitted to the panel), the image's alt text under it, and Previous and Next image when its reply
      has more than one (also the arrow keys). While it is open the page's own keys do nothing, and its Esc does not stop
@@ -10216,11 +10246,28 @@
     zoom.append(out, pct, inn);
     zoom.addEventListener('click', (e) => e.stopPropagation());
     foot.append(caption, zoom);
-    box.append(stage, ...(AGENT === 'Codex' ? [tools, prev, next, foot] : []));
+    let card = null;
+    let title = null;
+    let open = null;
+    let close = null;
+    if (AGENT === 'Codex') box.append(stage, tools, prev, next, foot);
+    else {
+      card = el('div', 'iv-card');
+      const head = el('div', 'iv-head');
+      title = el('span', 'iv-title');
+      open = ivButton('iv-open', 'screen-full', 'Open in editor', () => openShownPicture());
+      close = ivButton('iv-close', 'close', 'Close preview (Esc)', () => closeImage());
+      head.append(title, open, close);
+      card.append(head, stage);
+      card.addEventListener('click', (e) => e.stopPropagation());
+      box.append(card);
+      box.removeAttribute('title');
+      box.classList.add('iv-boxed');
+    }
     box.addEventListener('click', (e) => { e.stopPropagation(); closeImage(); });
     shown.addEventListener('load', () => paintZoom());
     document.body.append(box);
-    imageView = { box, stage, shown, alt, count, pct, prev, next, download, out, inn, list: [], at: 0, scale: 0, fit: 0 };
+    imageView = { box, stage, shown, alt, count, pct, prev, next, download, out, inn, card, title, open, close, name: '', list: [], at: 0, scale: 0, fit: 0 };
     if (CM) CM.dressViewer(imageView, closeImage);
   }
   /* Whether a click on a reply's image opens it larger: one drawn smaller than it is, as the Claude Code panel opens it,
@@ -10243,15 +10290,38 @@
   function whenLaidOut(img) {
     if (zoomSizes) zoomSizes.observe(img);
   }
+  /* The name the box of the larger view heads image `img` with: an image in the message box by its file's name, one
+     sent with a message as Image, numbered among the images of that message as the Claude Code panel numbers them, any
+     other by its alt text (P.pictureName). */
+  function viewerName(img) {
+    const chip = img.closest('#attachments .att-chip.att-image');
+    const card = chip ? null : img.closest('.att-card.att-image');
+    const set = chip ? [...document.querySelectorAll('#attachments .att-chip.att-image')]
+      : card && card.parentElement ? [...card.parentElement.querySelectorAll(':scope > .att-card.att-image')] : [];
+    const own = chip || card;
+    return P.pictureName(chip ? img.alt : card ? '' : img.getAttribute('alt'), own ? set.indexOf(own) : 0, own ? set.length : 1);
+  }
   function openImage(img) {
     if (!imageView) buildImageView();
     imageBack = document.activeElement;
     const md = img.closest('.md');
     const list = md && AGENT === 'Codex' ? [...md.querySelectorAll('img')].filter((x) => x.getAttribute('src') && !x.hidden) : [];
     imageView.list = list.length ? list : [img];
+    imageView.name = imageView.card ? viewerName(img) : '';
     imageView.box.hidden = false;
     showImageAt(Math.max(0, imageView.list.indexOf(img)));
-    imageView.box.focus({ preventScroll: true });
+    (imageView.close || imageView.box).focus({ preventScroll: true });
+  }
+  /* Open in editor: the image shown, at the size it has on a screen of the window's density (the panel halves one 2000
+     pixels wide or more on a screen of twice the density), in an editor tab beside the conversation named as the box
+     is (src/host/diagram-tab.js openPicture); the box closes. */
+  function openShownPicture() {
+    const img = imageView && imageView.shown;
+    const src = img ? img.getAttribute('src') || '' : '';
+    if (!P.opensAsPicture(src)) return;
+    const half = (window.devicePixelRatio || 1) >= 2 && img.naturalWidth >= 2000 ? 0.5 : 1;
+    api.postMessage({ type: 'openPicture', dataUrl: src, name: imageView.name || 'Image', width: Math.round(img.naturalWidth * half), height: Math.round(img.naturalHeight * half) });
+    closeImage();
   }
   function showImageAt(i) {
     const list = imageView.list;
@@ -10262,7 +10332,12 @@
     imageView.fit = 0;
     imageView.shown.src = img.currentSrc || img.src;
     imageView.shown.alt = img.alt || '';
-    imageView.box.setAttribute('aria-label', img.alt || 'Image');
+    imageView.box.setAttribute('aria-label', imageView.card ? imageView.name : img.alt || 'Image');
+    if (imageView.card) {
+      put(imageView.title, imageView.name);
+      imageView.title.title = imageView.name;
+      imageView.open.hidden = !P.opensAsPicture(imageView.shown.getAttribute('src') || '');
+    }
     put(imageView.alt, img.alt || '');
     put(imageView.count, list.length > 1 ? `${i + 1} of ${list.length}` : '');
     imageView.box.classList.toggle('paged', list.length > 1);
@@ -10316,7 +10391,14 @@
   window.addEventListener('keydown', (e) => {
     if (!imageView || imageView.box.hidden) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
-    else if (e.key === 'Tab') { e.preventDefault(); imageView.box.focus({ preventScroll: true }); }
+    else if (e.key === 'Tab') {
+      e.preventDefault();
+      /* The box's buttons in turn where it has them, the last after the first going back; else the view keeps it. */
+      const buttons = imageView.card ? [imageView.open, imageView.close].filter((b) => !b.hidden) : [];
+      const at = buttons.indexOf(document.activeElement);
+      const to = buttons.length ? buttons[(at + (e.shiftKey ? buttons.length - 1 : 1) + (at < 0 && e.shiftKey ? 1 : 0)) % buttons.length] : imageView.box;
+      to.focus({ preventScroll: true });
+    }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); showImageAt(imageView.at + (e.key === 'ArrowLeft' ? -1 : 1)); }
     else if (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0') { e.preventDefault(); if (CM && CM.viewerZoomKey()) zoomImage(e.key === '0' ? 0 : e.key === '-' ? -1 : 1); }
     else if (/^[,.123]$/.test(e.key)) e.preventDefault();
