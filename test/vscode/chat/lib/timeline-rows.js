@@ -172,17 +172,19 @@ async function run(t) {
       const md = (e) => e && e.querySelector(':scope > .md');
       const lastPart = (e) => { const x = md(e); return x ? x.lastElementChild || x : null; };
       const firstPart = (e) => { const x = md(e); return x ? x.firstElementChild || x : null; };
+      /* Where a reply's row ends: under its time line, which is under its words. */
+      const end = (e) => { const x = e.querySelector(':scope > .meta'); const w = lastPart(e); return shown(x) && at(x).top >= at(w).bottom - 1 ? at(x).bottom : at(w).bottom; };
       if (!t1 || !t2 || !words || !call || !reply || !words.matches('.msg.reply.tl') || !call.matches('.tool.tl.open') || !reply.matches('.msg.reply.tl')
         || near(call, 'nextElementSibling') !== t2) return { rows: [...document.querySelectorAll('#log > *')].map((e) => e.className) };
       const n = nameMid(call);
-      return { wordsToThink: dot(t1) - at(lastPart(words)).bottom, thinkToCall: dot(call) - dot(t1), callStamp: stamp(call), callToName: n === null ? null : dot(call) - n,
+      return { wordsToThink: dot(t1) - end(words), thinkToCall: dot(call) - dot(t1), callStamp: stamp(call), callToName: n === null ? null : dot(call) - n,
         callToThink: dot(t2) - at(call.querySelector('.tool-body')).bottom, thinkToWords: at(firstPart(reply)).top - dot(t2) };
     });
     const near = (v, want) => typeof v === 'number' && Math.abs(v - want) <= 1.5;
     /* The call's dot is on its name, under the time line written over it: the panel's 30px is to where the name's line
        starts the row, so the time line's height comes on top of it. */
     check(went && near(m.wordsToThink, 30.3) && near(m.thinkToCall - m.callStamp, 30) && SP.near(m.callToName, 0, PX) && near(m.callToThink, 24.1) && near(m.thinkToWords, 30.3),
-      'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s words and 24px below an open call\'s box, the reply\'s words are 30px below its dot, and so is the call after it but for the time line written over the call\'s name, the call\'s dot level with that name', m);
+      'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s time line under its words and 24px below an open call\'s box, the reply\'s words are 30px below its dot, and so is the call after it but for the time line written over the call\'s name, the call\'s dot level with that name', m);
     const lines = await stepLines(f);
     check(went && lines.length === 3 && linesClear(lines),
       'the thinking row under the open call meets the call\'s row without overlapping it, so the line through them is not drawn twice there, and it stops 7px short of each dot', lines);

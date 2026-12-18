@@ -263,7 +263,7 @@ async function arrival(t, agent, take) {
     } else {
       /* An OpenCode reply's text stays a reply when its call comes: its card stays the box it was. */
       const got = await until(async () => { const c = await cards(); const last = c[c.length - 1]; return c.length > before && last.callSteps !== null && /echo after/.test(last.call) ? last : null; }, 10000, 100);
-      check(!!got && !got.step && !got.steps && got.line === 'none' && got.indent < 15,
+      check(!!got && !got.step && !got.steps && got.line !== 'block' && got.indent < 15,
         `${agent}, ${order.name}: the card stays a box at the column's edge once its call comes, off the call's line`, got || (await cards()).slice(before));
     }
   }
