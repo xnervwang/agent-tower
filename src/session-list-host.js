@@ -106,6 +106,7 @@ function startSessionList(host, opts = {}) {
   };
   const list = createSessionList({
     vscode, registry, say, trusted: host.trusted, settings, memento: context.workspaceState, globalMemento: context.globalState,
+    storageDir: context.storageUri && context.storageUri.scheme === 'file' ? context.storageUri.fsPath : '',
     asksOf, waits: host.waits, open: host.openElsewhere, shared: host.shared, closed: () => setClosed(true),
     stewards: host.stewards, language: () => vscode.env.language,
   }, opts.list || {});

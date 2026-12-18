@@ -265,6 +265,40 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
       eq([listed.has(SUB), (listed.get(SUB) || {}).cwd], [true, fs.realpathSync.native(sub)],
         'a conversation started in a sub-folder of the window\'s folder is listed though more than the newest the engine reads are newer, its folder found in Codex\'s state database');
     });
+    await step('conversations in many sub-folders', async () => {
+      /* Sixty sub-folders, one older conversation in each: Codex takes about as long for each folder a request names.
+         The threads and the state database are put back as they were after it, for the checks below. */
+      const d = load();
+      const kept = JSON.stringify(d);
+      const dbFile = path.join(home, 'state_5.sqlite');
+      const dbKept = fs.existsSync(dbFile) ? fs.readFileSync(dbFile) : null;
+      const rowsDb = [];
+      const subs = [];
+      for (let k = 0; k < 60; k++) {
+        const sub = path.join(proj, 'many', `s${k}`);
+        fs.mkdirSync(sub, { recursive: true });
+        const n = id(2000 + k);
+        d.threads.push(t(n, fs.realpathSync.native(sub), { updatedAt: 1797000002, recencyAt: 1797000002 }));
+        d.turns[n] = [turn(1797000000, 1797000002)];
+        rowsDb.push({ id: n, cwd: fs.realpathSync.native(sub) });
+        subs.push(n);
+      }
+      save(d);
+      if (!writeThreads(path.join(home, 'state_5.sqlite'), rowsDb)) {
+        note('listing the conversations of many sub-folders reads Codex\'s state database, which needs python3 or sqlite3 to write here, and neither is here');
+        save(JSON.parse(kept));
+        return;
+      }
+      const before = requests().length;
+      const listed = byId(await engine.listSessions({ folders: [proj] }));
+      const byFolder = requests().slice(before).filter((q) => q.method === 'thread/list' && q.params && q.params.cwd);
+      const sizes = byFolder.map((q) => [].concat(q.params.cwd).length);
+      eq([subs.every((n) => listed.has(n)), sizes.length > 3, Math.max(...sizes) <= 25],
+        [true, true, true],
+        `the conversations of sixty sub-folders are all listed, the folders asked for 25 to a request at most (${sizes.join(', ')})`);
+      save(JSON.parse(kept));
+      if (dbKept) fs.writeFileSync(dbFile, dbKept);
+    });
   } finally {
     await engine.dispose();
   }

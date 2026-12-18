@@ -120,7 +120,7 @@ function sections(rows, { groups = [], recent = 10, before = null } = {}) {
     if (inside.length || g.made) out.push({ key, groupId: g.id, label: g.name, rows: inside, made: !!g.made });
   }
   out.push({ key: 'ungrouped', label: 'Ungrouped', rows: ordered(live.filter((r) => !r.group || !known.has(r.group)), kept('ungrouped')) });
-  out.push({ key: 'archived', label: 'Archived', rows: rows.filter((r) => r.archived).sort(byArchive) });
+  out.push({ key: 'archived', label: 'Archived sessions', rows: rows.filter((r) => r.archived).sort(byArchive) });
   return out;
 }
 
