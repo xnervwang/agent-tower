@@ -5378,6 +5378,10 @@ async function main() {
        left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
        (lib/claude-ended-subagents.js). */
     if (!real && step('claude-ended-subagents')) await require('./lib/claude-ended-subagents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A subagent whose Agent call the user declined counts as declined, not failed: "1 agent failed" for the one that
+       failed, Declined alone on the declined call's row, while the conversation runs and once its tab is opened again
+       from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
+    if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

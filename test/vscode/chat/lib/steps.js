@@ -445,6 +445,7 @@ const NEEDS = {
   'claude-ask-over-keys': [],
   'claude-user-marks': [],
   'claude-ended-subagents': [],
+  'claude-agent-declined': [],
   'claude-monitor-started': [],
   'cx-goalpill': [],
   'cx-bgstop': [],

@@ -12188,7 +12188,11 @@
     const child = item && item.child;
     const id = String((child && child.childId) || (item && item.toolId) || '');
     const sub = child && agentMap && id ? listOf(agentMap.subagents).find((x) => x && String(x.id) === id) : null;
+    /* The row's own word for how the call ended, as the row's state says it (P.outcomeOf), after which the row has none
+       of the subagent's. */
+    const blocked = CL ? CL.blockOf(item) : null;
     CLR.paintAgent(entry, item, {
+      said: blocked ? '' : (P.outcomeOf(AGENT, item) || {}).label || '',
       waits: !!child && childWaits(child.childId),
       parked: !!sub && sub.parked === true,
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
