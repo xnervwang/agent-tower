@@ -1488,6 +1488,11 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
   flex: 0 1 auto;
   min-width: 0;
 }
+/* On a conversation's page the pill gives up room before the row's other parts while it loads, so that the bar, wider
+   than most models' names, takes no line of the row's (codex-chrome.js fitWords keeps no room beside it then). */
+body.cx-chrome #tools .model-pill:has(> #model[data-cx-model-state="loading"]) {
+  flex-shrink: 9999;
+}
 /* Retry's arrows on the home page, where they alone show once the row has no room for its words, in the colour of
    Codex's lesser icons. */
 #homeModel .cx-model-retry-ico {

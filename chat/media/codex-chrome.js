@@ -2567,13 +2567,17 @@
         if (longer) turnOff(true);
         const has = (w) => shownEl(wordsOf[w]());
         const failed = !!model && model.dataset.cxModelState === 'failed';
+        /* While the models load, the pill's loading bar gives up its room before anything else (codex-chrome.css), and
+           the row keeps no room between its two parts for it: the bar is wider than most models' names, and the row
+           would take a second line for the moment the models load and give it up once the name came. */
+        const keep = !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
         let fits = () => rowFits(false);
         if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
         else {
-          const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true, line ? 0 : ROW_KEEP); }, has);
+          const got = rowLayout((line, off) => { markLine(line); mark(off); return rowFits(true, line ? 0 : keep); }, has);
           markLine(got.line);
           mark(got.off);
-          fits = () => rowFits(true, got.line ? 0 : ROW_KEEP);
+          fits = () => rowFits(true, got.line ? 0 : keep);
         }
         if (!passing && !longer) return;
         const put = passing ? mapOff : turnOff;

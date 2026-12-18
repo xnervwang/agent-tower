@@ -92,7 +92,7 @@ test('codex-chrome.js: in a wider box the row is laid out without a passing pill
   assert.ok(fit.indexOf('if (passing) mapOff(true);') < fit.indexOf('rowLayout('), 'before rowLayout');
   assert.match(fit, /const put = passing \? mapOff : turnOff;\n\s*const high = row\.getBoundingClientRect\(\)\.height;\n\s*put\(false\);\n\s*if \(row\.getBoundingClientRect\(\)\.height > high \+ 0\.5 \|\| !fits\(\)\) put\(true\);/,
     'then in, unless the row grows a line for it or a part no longer fits');
-  assert.match(fit, /fits = \(\) => rowFits\(true, got\.line \? 0 : ROW_KEEP\);/, 'fits() judges the row by the same rule rowLayout used for the layout it picked');
+  assert.match(fit, /fits = \(\) => rowFits\(true, got\.line \? 0 : keep\);/, 'fits() judges the row by the same rule rowLayout used for the layout it picked');
   const watched = /attributeFilter: \[([^\]]*)\]/.exec(OWN.slice(OWN.indexOf('new MutationObserver(later).observe(row')));
   assert.ok(watched && !/map-off|mapOff|turn-only|turn-off|turnOff/.test(watched[1]), 'no mark fits the row again');
 });

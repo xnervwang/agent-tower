@@ -28,3 +28,11 @@ test('the page is written with words in the model pill, which a Codex page turns
   const CHAT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(CHAT, /const name = loading \? 'Loading models…' :/, 'chat.js gives the pill those words while the models load');
 });
+
+test('while the models load, the pill gives up room first and the wider row keeps none beside it, so the bar takes no line of its own', () => {
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
+  assert.match(CSS, /body\.cx-chrome #tools \.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex-shrink: 9999;\n\}/);
+  assert.match(OWN, /const keep = !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/);
+  assert.match(OWN, /return rowFits\(true, line \? 0 : keep\);/);
+  assert.match(OWN, /fits = \(\) => rowFits\(true, got\.line \? 0 : keep\);/);
+});

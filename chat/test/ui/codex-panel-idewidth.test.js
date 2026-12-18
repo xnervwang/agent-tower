@@ -123,7 +123,7 @@ test('codex-chrome.css: the approval mode and Plan show their icons alone where 
 });
 
 test('codex-chrome.js: the row is fitted again from none whenever its width or its parts change, outside the narrow box only', () => {
-  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/, 'marked on #tools from rowLayout, which gives the words up as wordsOff does');
+  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : keep\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/, 'marked on #tools from rowLayout, which gives the words up as wordsOff does');
   assert.match(OWN, /row\.dataset\.cxIcons = v;/);
   assert.match(OWN, /if \(cutBy\(e\) > 0\) return false;/, 'a part with its words cut short does not fit');
   assert.match(OWN, /return end <= edge \+ GRAIN \/ \(window\.devicePixelRatio \|\| 1\);/, 'nor one running past the row');
