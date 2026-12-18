@@ -309,20 +309,22 @@ async function pageBox(t) {
   });
   return top ? { x: e.x, y: top, width: e.width, height: e.y + e.height - top } : e;
 }
-/* The page from `pad` pixels over the highest of `sels` in frame `f` down to its foot, across its width. */
+/* The page from `pad` pixels over the highest of `sels` in frame `f` down to its foot, across its width; the top edge
+   higher still where it would cut a line of text in half (t.edgeClear). */
 async function from(t, f, sels, pad = 24) {
   const p = await pageBox(t);
   let y = p.y + p.height;
   for (const s of sels) { const b = await t.box(f, s); if (b && b.height) y = Math.min(y, b.y); }
-  y = Math.max(p.y, y - pad);
+  y = Math.max(p.y, await t.edgeClear(f, Math.max(p.y, y - pad), 'up'));
   return { x: p.x, y, width: p.width, height: p.y + p.height - y };
 }
-/* The page from its top down to `pad` pixels under the lowest of `sels`. */
+/* The page from its top down to `pad` pixels under the lowest of `sels`; the bottom edge lower still where it would cut a
+   line of text in half. */
 async function upTo(t, f, sels, pad = 24) {
   const p = await pageBox(t);
   let y = p.y;
   for (const s of sels) { const b = await t.box(f, s); if (b && b.height) y = Math.max(y, b.y + b.height); }
-  y = Math.min(p.y + p.height, y + pad);
+  y = Math.min(p.y + p.height, await t.edgeClear(f, Math.min(p.y + p.height, y + pad), 'down'));
   return { x: p.x, y: p.y, width: p.width, height: y - p.y };
 }
 
@@ -341,6 +343,20 @@ async function auxTo(t, to) {
   await t.page.mouse.move(sash.x - (to - aux.width), sash.y, { steps: 10 });
   await t.page.mouse.up();
   await t.sleep(500);
+}
+
+/* Empties the message box of page `f` with the keys, as the user would, and waits until the page has kept the empty draft
+   (300 ms after the last key, chat.js saveDraftSoon): the window keeps a conversation's draft for its next page, so text
+   left in the box would come back in the next pictures' message box. */
+async function emptyBox(t, f, what) {
+  if (!f) return;
+  await f.click('#input').catch(() => {});
+  await f.press('#input', 'Control+A').catch(() => {});
+  await f.press('#input', 'Backspace').catch(() => {});
+  if (await f.evaluate(() => !!(document.getElementById('input') || {}).value).catch(() => false)) await f.fill('#input', '').catch(() => {});
+  await t.sleep(900);
+  const left = await f.evaluate(() => (document.getElementById('input') || {}).value || '').catch(() => '');
+  if (left) t.log(`${what}: the message box still holds ${JSON.stringify(left)}`);
 }
 
 /* The last element `sel` finds in frame `f` marked as `name`, for a box around it: data-shot="<name>". */
@@ -400,7 +416,7 @@ const shots = [
       const p = await pageBox(t);
       const b = await t.box(f, '[data-shot="card"]');
       if (!b) return null;
-      const y = Math.max(p.y, b.y - 150);
+      const y = Math.min(b.y, Math.max(p.y, await t.edgeClear(f, Math.max(p.y, b.y - 150), 'down')));
       return { x: p.x, y, width: p.width, height: Math.min(p.y + p.height, b.y + b.height + 10) - y };
     },
   },
@@ -524,7 +540,8 @@ const shots = [
       await post(f, { type: 'readOnly', text: 'This is open in another app\nClose it there to continue here.', retry: true });
       await t.sleep(800);
     },
-    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return upTo(t, f, ['#heldBar'], 140); },
+    /* The banner takes the message box's place, at the foot of the page: the picture is the end of the log over it. */
+    area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#heldBar'], 200); },
     restore: (t) => closeTabs(t),
   },
   {
@@ -674,10 +691,7 @@ const shots = [
       await t.sleep(2000);
     },
     area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#menu'], 40); },
-    async restore(t) {
-      const f = await t.chat(t.demo.codex[0]);
-      if (f) await f.fill('#input', '').catch(() => {});
-    },
+    restore: async (t) => emptyBox(t, await t.chat(t.demo.codex[0]), 'codex-review'),
   },
   {
     name: 'codex-skills',
@@ -689,10 +703,7 @@ const shots = [
       await t.sleep(1500);
     },
     area: async (t) => { const f = await t.chat(t.demo.codex[0]); return from(t, f, ['#menu'], 40); },
-    async restore(t) {
-      const f = await t.chat(t.demo.codex[0]);
-      if (f) await f.fill('#input', '').catch(() => {});
-    },
+    restore: async (t) => emptyBox(t, await t.chat(t.demo.codex[0]), 'codex-skills'),
   },
   {
     /* Two channels: the conversation's under its message box. */

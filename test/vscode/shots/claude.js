@@ -112,7 +112,12 @@ const shots = [
       });
       const el = await f.frameElement();
       const fb = el && await el.boundingBox();
-      return box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      const b = box && fb ? t.around({ x: fb.x + box.x, y: fb.y + box.y, width: box.width, height: box.height }, 14) : null;
+      if (!b) return null;
+      /* Edges that would cut the line over the table or under it in half go in, clear of it. */
+      const top = Math.min(fb.y + box.y, await t.edgeClear(f, b.y, 'down'));
+      const bottom = Math.max(fb.y + box.y + box.height, await t.edgeClear(f, b.y + b.height, 'up'));
+      return { ...b, y: top, height: bottom - top };
     },
     async restore(t) {
       const f = await t.open('claude');

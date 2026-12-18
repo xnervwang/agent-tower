@@ -19,7 +19,8 @@
  * The pack is a folder holding a demo project and demo conversations: its pack.json names the Claude Code and Codex
  * ones and, under "opencode", the folder holding OpenCode's database of its own. Each run copies them into a new HOME
  * and workspace under ROOT and rewrites the records to match, so a picture shows only paths under ROOT. Each
- * conversation gets a new id, derived from its own, and its times are moved so that it ended a little while ago. No
+ * conversation gets a new id, derived from its own, and its times are moved so that it ended a little while ago, on
+ * the clock of a window whose time zone puts the run at noon (noonZone()). No
  * claude, codex or opencode program and no model is used: Claude Code's conversations run on the window test's
  * stand-in claude (chat/helper/claude-stand-in.js), whose turns no picture sends; Codex's on the stand-in app-server
  * (test/fake-codex-app-server.js) with shots/demo-codex.js, which reads the copied rollouts; OpenCode's on the chat
@@ -70,6 +71,10 @@
  *                   its end. Resolves with the pixels it moved the log by, down (> 0) or up (< 0).
  *   t.statusBar(shown)   hides the status bar (false), which makes the editor area as much taller, or shows it again
  *                   (true)
+ *   t.edgeClear(frame, y, dir = 'up')   resolves with window y `y`, an edge of a box to take, moved off every line of
+ *                   text the page in `frame` shows across it: 'up' or 'down', to the first place no line crosses, 4 px clear
+ *                   of it, so that no line is cut in half by the picture's edge. A line covered at that place by something
+ *                   that takes the pointer, as a menu over the page, is not counted.
  *
  * To take them on a machine that has a copy of the work tree but not the pack, copy the pack into .shots-pack/ at the
  * work tree's root, which .gitignore leaves out of git, and give --pack .shots-pack.
@@ -191,6 +196,15 @@ function cleanEnv(root, more) {
       XDG_STATE_HOME: path.join(home, '.local', 'state'), XDG_RUNTIME_DIR: path.join(root, 'run') });
   }
   return { ...env, ...more };
+}
+
+/* The time zone of the demo window: a whole-hour zone in which the run starts between noon and one, so that the demo
+   conversations, which end from 20 minutes to 2 hours before the run (AGO), fall on the day of the run whatever time of
+   day it is taken. A conversation of an earlier day has the date on its times and a day line in its log, which make its
+   rows wider and taller and move what each picture frames. Etc/GMT-N is N hours east of UTC. */
+function noonZone(at = new Date()) {
+  const east = 12 - at.getUTCHours();
+  return east === 0 ? 'UTC' : `Etc/GMT${east > 0 ? '-' : '+'}${Math.abs(east)}`;
 }
 
 /* The name Claude Code gives a project's folder under ~/.claude/projects. */
@@ -360,7 +374,8 @@ async function main() {
   for (const d of [p.exts, p.user, p.folder, p.control, p.home, path.join(ROOT, 'run'), opt.out]) fs.mkdirSync(d, { recursive: true });
   const chatHome = path.join(p.home, '.agent-tower-chat');
   const env = cleanEnv(ROOT, { AGENT_TOWER_CHAT_HOME: chatHome, AGENT_TOWER_CHAT_TEST_BACKEND: path.join(SHOTS_DIR, 'demo-opencode.js'), AGENT_TOWER_CHAT_FAKE_DEMO: '1',
-    ...(opt.fonts ? { FONTCONFIG_FILE: opt.fonts } : {}) });
+    TZ: noonZone(), ...(opt.fonts ? { FONTCONFIG_FILE: opt.fonts } : {}) });
+  log(`the demo window's time zone: ${env.TZ}`);
   for (const k of ['XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME']) if (env[k]) fs.mkdirSync(env[k], { recursive: true });
 
   const exe = await te.downloadAndUnzipVSCode({ version: opt.version, cachePath: path.join(opt.cache, 'vscode') });
@@ -493,6 +508,35 @@ async function main() {
       await page.mouse.move(sash.x, sash.y - (to - pb.height), { steps: 10 });
       await page.mouse.up();
       await sleep(600);
+    };
+    t.edgeClear = async (f, y, dir = 'up') => {
+      const o = f && await box(f, 'body');
+      if (!o) return y;
+      const at = await f.evaluate(([y, dir]) => {
+        const lines = [];
+        const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+          const el = n.parentElement;
+          if (!n.nodeValue.trim() || !el || !el.getClientRects().length) continue;
+          const r = document.createRange();
+          r.selectNodeContents(n);
+          for (const b of r.getClientRects()) {
+            if (b.height < 4 || b.width < 2 || b.bottom < y - 400 || b.top > y + 400 || b.bottom <= 0 || b.top >= innerHeight) continue;
+            /* Only a line that shows: the page at the middle of its first letter is the line itself. */
+            const hit = document.elementFromPoint(b.left + Math.min(3, b.width / 2), b.top + b.height / 2);
+            if (hit && (hit === el || el.contains(hit) || hit.contains(el))) lines.push([b.top, b.bottom]);
+          }
+        }
+        let edge = y;
+        for (let i = 0; i < 20; i++) {
+          const across = lines.filter(([top, bottom]) => top < edge - 0.5 && bottom > edge + 0.5);
+          if (!across.length) break;
+          edge = dir === 'up' ? Math.min(...across.map(([top]) => top)) - 4 : Math.max(...across.map(([, bottom]) => bottom)) + 4;
+        }
+        return edge;
+      }, [y - o.y, dir]).catch(() => y - o.y);
+      if (Math.abs(at - (y - o.y)) > 0.5) log(`edgeClear: moved an edge ${dir} by ${Math.round(Math.abs(at - (y - o.y)))} px off a line of text`);
+      return o.y + at;
     };
     t.open = async (kind, n = 0) => {
       const id = (demo[kind] || [])[n];

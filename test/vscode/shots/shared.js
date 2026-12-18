@@ -13,6 +13,7 @@
  * first starts and asks whether to uninstall the extension (migrate-notice), and the copied plans are those the
  * OpenCode pages show.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -147,6 +148,67 @@ async function walkBack(t) {
   await t.sleep(800);
 }
 
+/*
+ * The batch of conversations the README's first picture shows a supervisor looking after, besides the pack's own:
+ * made-up ones that another VS Code window on the machine shows, written as that window's attention file
+ * (src/attention.js), as a window tells the others what its conversations are doing; the Supervisor panel lists every
+ * conversation such a file names as shown. Each is [agent, title, activity, unseen, minutes since it was last active].
+ * No source lists them, so the Conversations side bar does not have them, and the picture leaves the side bar out.
+ */
+const BATCH = [
+  ['claude', 'Add a --columns option to export', 'working', false, 0],
+  ['claude', 'Fix rounding in the monthly totals', 'working', false, 1],
+  ['claude', 'Speed up report on large files', 'waiting', false, 3],
+  ['claude', 'Write tests for budgets.py', 'stopped', true, 6],
+  ['codex', 'Move the store to SQLite', 'working', false, 0],
+  ['codex', 'Add a --since filter to report', 'working', false, 2],
+  ['codex', 'Package the CLI for pipx', 'background', false, 4],
+  ['codex', "Review the importer's error messages", 'stopped', false, 18],
+  ['opencode', 'Document the rules.json format', 'working', false, 1],
+  ['opencode', 'Check the sample data for duplicates', 'waiting', false, 5],
+  ['opencode', 'Clean up the CLI help text', 'stopped', true, 9],
+];
+/* The attention file of that window: named as src/attention.js names a window's (WINDOW). */
+const BATCH_FILE = 'shots-0b5e7a11.json';
+const BATCH_LABEL = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode' };
+/* The state an older window would write beside each activity (src/sources.js STATES). */
+const BATCH_STATE = { working: 'working', background: 'working', waiting: 'prompt', stopped: 'idle' };
+/* A made-up conversation's id, from its title: a UUID for Claude Code and Codex, ses_... for OpenCode. */
+function batchId(kind, title) {
+  const h = crypto.createHash('sha1').update(`agent-tower-shots:${kind}:${title}`).digest('hex');
+  return kind === 'opencode' ? `ses_${h.slice(0, 26)}` : `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+const attentionDir = (t) => path.join(t.demo.home, '.agent-work-plan', 'attention');
+/* The source id the window's OpenCode pages registered, as its own attention file has it for the pack's conversations. */
+function openCodeSource(t) {
+  try {
+    for (const n of fs.readdirSync(attentionDir(t))) {
+      if (n === BATCH_FILE) continue;
+      const d = JSON.parse(fs.readFileSync(path.join(attentionDir(t), n), 'utf8'));
+      const it = (d.items || []).find((x) => x && t.demo.opencode.includes(x.sessionId));
+      if (it) return it.sourceId;
+    }
+  } catch (_) { /* none written yet */ }
+  return 'opencode';
+}
+/* Writes the batch's attention file as a live window does, `at` now (a file a minute old is a window gone), each
+   conversation noted as told to the user, so that no window announces its wait; with `on` false, removes it. */
+function writeBatch(t, on) {
+  const file = path.join(attentionDir(t), BATCH_FILE);
+  if (!on) { fs.rmSync(file, { force: true }); return; }
+  const now = Date.now();
+  const source = { claude: 'claude-code', codex: 'codex', opencode: t.batchOpenCode || 'opencode' };
+  const items = BATCH.map(([kind, title, activity, unseen, ago]) => {
+    const at = now - ago * 60000 - (ago ? 20000 : 0);
+    return { sourceId: source[kind], source: BATCH_LABEL[kind], sessionId: batchId(kind, title), state: unseen ? 'unread' : BATCH_STATE[activity], activity, unseen,
+      steward: false, lastActiveAt: at, lastUserAt: at - 90000, title, cwd: t.demo.folder, waitingFor: null, here: true };
+  });
+  fs.mkdirSync(attentionDir(t), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ format: 1, at: now, items, front: [], settled: items.map((i) => [i.sourceId, i.sessionId, now]),
+    project: path.basename(t.demo.folder), needs: [], quiet: [] }));
+}
+const BOXES = 'input[type="checkbox"][data-key]';
+
 const shots = [
   {
     /* The notice Agent Tower gives once it has copied the old extensions' data, at the window's first start. */
@@ -162,22 +224,6 @@ const shots = [
       const toast = await winBox(t, '.notifications-toasts .notification-toast');
       return toast ? t.around(toast, 12) : null;
     },
-  },
-  {
-    /* The list with the three kinds of conversation, a Claude Code conversation's tab with its plan bar beside it, and
-       the Conversations panel answering that conversation's newest question. */
-    name: 'overview',
-    async arrange(t) {
-      await t.open('claude');
-      await t.exec('agentTower.answerQuestionOf', t.ask);
-      await t.sleep(2500);
-      await t.list();
-      await t.sleep(1000);
-      await t.quiet();
-      await t.away();
-    },
-    area: (t) => t.body(),
-    restore: (t) => t.exec('workbench.action.closePanel').catch(() => {}),
   },
   {
     name: 'conversations',
@@ -533,6 +579,53 @@ const shots = [
     },
     area: (t) => t.panel(),
     restore: (t) => t.exec('workbench.action.closePanel').catch(() => {}),
+  },
+  {
+    /* The README's first picture: a supervisor looking after a batch of conversations. The OpenCode conversation of the
+       picture before, in front, manages the two that one ticked and the made-up batch (BATCH) as well, some of them
+       working and some waiting for you; the Supervisor panel under its page lists them all, as tall as its list. The side
+       bar is closed. */
+    name: 'overview',
+    async arrange(t) {
+      await t.exec('workbench.action.closeSidebar').catch(() => {});
+      await t.open('claude');
+      await openCode(t, 1);
+      await openCode(t, 0);
+      t.batchOpenCode = openCodeSource(t);
+      writeBatch(t, true);
+      t.batchBeat = setInterval(() => { try { writeBatch(t, true); } catch (_) { /* the next beat */ } }, 15000);
+      await t.exec('agentTower.supervisor.focus');
+      await t.sleep(2500);
+      const f = await t.frame(`document.querySelectorAll('${BOXES}').length >= ${BATCH.length + 2}`, 30000);
+      if (!f) { t.log('overview: the Supervisor panel does not list the batch'); return; }
+      const boxes = f.locator(`${BOXES}:not([disabled]):not(:checked)`);
+      for (let i = await boxes.count(); i > 0; i--) { await boxes.first().click(); await t.sleep(500); }
+      await t.sleep(1500);
+      const ticked = await f.locator(`${BOXES}:checked`).count();
+      if (ticked < BATCH.length + 2) t.log(`overview: ${ticked} conversations ticked, not ${BATCH.length + 2}`);
+      /* The panel as tall as its list, the page over it keeping 300 px. */
+      const fb = await t.box(f, 'body'), pb = await t.panel(), b = await t.body();
+      const end = await f.evaluate(() => Math.max(0, ...[...document.querySelectorAll('.head, .group')].map((e) => e.getBoundingClientRect().bottom)));
+      if (fb && pb && b && end) await t.panelTo(Math.min(b.height - 300, Math.ceil(fb.y - pb.y + end + 14)));
+      await t.sleep(1500);
+      await t.quiet();
+      await t.away();
+      await t.sleep(500);
+    },
+    area: async (t) => { await t.quiet(); return t.body(); },
+    async restore(t) {
+      clearInterval(t.batchBeat);
+      const f = await t.frame(`!!document.querySelector('${BOXES}')`, 5000);
+      for (const [kind, title] of f ? BATCH : []) {
+        const box = f.locator(`${BOXES}[data-key$="${batchId(kind, title)}"]:checked`);
+        if (await box.count()) { await box.first().click(); await t.sleep(400); }
+      }
+      writeBatch(t, false);
+      await t.exec('workbench.action.closePanel').catch(() => {});
+      await t.list();
+      await t.sideTo(460);
+      await t.sleep(800);
+    },
   },
   {
     name: 'walkthrough',
