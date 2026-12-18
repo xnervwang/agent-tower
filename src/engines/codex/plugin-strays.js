@@ -58,7 +58,9 @@
  *                    names neither the marketplace nor a plugin of it (with `config` null, while the text of
  *                    <home>/config.toml does not hold the marketplace's name at all, so that a window can look without
  *                    starting Codex), the first time that is seen is written beside
- *                    the plans (cacheLeftFile); at a later call, once every codex program of the user then running
+ *                    the plans (cacheLeftFile), as the time config.toml was last written then (the time of the call
+ *                    when that is later or cannot be read): a codex program started after it read a config.toml
+ *                    that names nothing of it. At a later call, once every codex program of the user then running
  *                    started after that time (`starts()`, codex-starts.js), none of them loaded that copy, and the
  *                    folder goes. When the starts cannot be told, it stays. While config.toml names it again, the
  *                    record goes. A cache folder that is a link is left alone. Resolves to the marketplaces whose
@@ -235,7 +237,9 @@ async function dropOldCaches(home, config, { now = Date.now(), starts = codexSta
     let at = 0;
     try { at = Number(JSON.parse(fs.readFileSync(record, 'utf8')).at) || 0; } catch (_) { at = 0; }
     if (!at) {
-      try { fs.mkdirSync(mine, { recursive: true }); fs.writeFileSync(record, `${JSON.stringify({ at: now })}\n`); } catch (_) { /* written next time */ }
+      let written = now;
+      try { written = Math.min(now, fs.statSync(path.join(home, 'config.toml')).mtimeMs); } catch (_) { written = now; }
+      try { fs.mkdirSync(mine, { recursive: true }); fs.writeFileSync(record, `${JSON.stringify({ at: written })}\n`); } catch (_) { /* written next time */ }
       continue;
     }
     const list = await starts();

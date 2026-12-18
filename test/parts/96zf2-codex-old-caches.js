@@ -74,6 +74,20 @@ module.exports = async ({ eq, tmp, root }) => {
   await strays.dropOldCaches(nhome, null, { now: 10, starts: starts([]) });
   eq(fs.existsSync(path.join(names.planDir(nhome), strays.cacheLeftFile('codex-plus'))), true, 'a CODEX_HOME with no config.toml names nothing');
 
+  /* The time written is when config.toml was last written: a codex program started after that, before the first look,
+     read a config.toml that names nothing of it and does not hold the cache back. */
+  const mhome = tmp('codex-old-caches-mtime');
+  const mcache = path.join(mhome, 'plugins', 'cache', 'codex-plus');
+  write(path.join(mcache, 'x'), 'x');
+  write(path.join(mhome, 'config.toml'), '[plugins."agent-work-plan@agent-tower"]\n');
+  fs.utimesSync(path.join(mhome, 'config.toml'), new Date(5000), new Date(5000));
+  await strays.dropOldCaches(mhome, null, { now: 9000, starts: starts([]) });
+  eq(JSON.parse(fs.readFileSync(path.join(names.planDir(mhome), strays.cacheLeftFile('codex-plus')), 'utf8')).at, 5000,
+    'the first look writes down when config.toml was last written');
+  eq([await strays.dropOldCaches(mhome, null, { now: 9500, starts: starts([4000]) }), fs.existsSync(mcache)], [[], true], 'a program started before that holds it');
+  eq([await strays.dropOldCaches(mhome, null, { now: 9500, starts: starts([6000]) }), fs.existsSync(mcache)], [['codex-plus'], false],
+    'one started after config.toml was written and before the first look does not');
+
   /* The starts. */
   const proc = tmp('codex-old-caches-proc');
   write(path.join(proc, 'stat'), 'cpu 1 2 3\nbtime 1700000000\n');
