@@ -244,7 +244,7 @@ async function run(t) {
   fs.mkdirSync(out, { recursive: true });
   const keep = (name, data) => { try { fs.writeFileSync(path.join(out, `${name}.json`), JSON.stringify(data, null, 1)); } catch (_) { /* the checks say what they saw */ } };
   const away = () => page.mouse.move(2, 450).catch(() => {});
-  /* Runs `body` as one part of the step: if it throws, that part fails its own check and the next part still runs. */
+  /* Runs `body`, one part of the step; a part that throws fails its own check and the next part still runs. */
   const part = async (what, body) => {
     try { await body(); } catch (e) { check(false, `${what} runs to its end`, (e && e.stack) || String(e)); }
   };

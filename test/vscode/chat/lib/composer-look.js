@@ -294,7 +294,7 @@ async function run(t) {
     await k.setting('agentTower.chat.codex.channels',
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
     const trust = await k.trust(folder);
-    check(!!trust && trust.trusted, "composer look: Claude Code's record marks the workspace folder as trusted", trust);
+    check(!!trust && trust.trusted, 'composer look: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     await clear();
 
     for (const agent of ['claude', 'codex', 'opencode']) {

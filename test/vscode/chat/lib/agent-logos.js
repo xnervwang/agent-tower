@@ -395,7 +395,7 @@ async function run(t) {
     const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted };`, folder);
-    check(!!trust && trust.trusted, "logos: Claude Code's record marks the workspace folder as trusted", trust);
+    check(!!trust && trust.trusted, 'logos: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     const officials = await call('return ["anthropic.claude-code", "openai.chatgpt"].filter((id) => !!vscode.extensions.getExtension(id));');
     check(Array.isArray(officials) && !officials.length, 'logos: neither Claude Code\'s nor Codex\'s official extension is installed in this window', officials);
     await clear();

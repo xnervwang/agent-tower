@@ -169,7 +169,7 @@ async function run(t) {
     await setting('agentTower.chat.claude.channels', [{ name: CHANNEL, program, args: [], env: { ...NO_SIGN_IN, CLAUDE_STAND_IN_LOG: path.join(root, 'claude-signin-look.jsonl') } }]);
     const trusted = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
       return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, folder);
-    if (!check(!!trusted, "Claude Code's record marks the workspace folder as trusted", trusted)) return;
+    if (!check(!!trusted, 'the workspace folder is trusted for Claude Code, as Claude Code records it', trusted)) return;
     const known = ((await tabs()) || []).map((x) => x.id);
     await exec('agentTower.chat.newClaudeConversation');
     id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
