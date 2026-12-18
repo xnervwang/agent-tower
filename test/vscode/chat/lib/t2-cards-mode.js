@@ -19,13 +19,14 @@
  * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so this step puts the pages' storage of
  * it and the extension's file back as it found them, for the later steps that look at the line.
  *
- * Then the step clears the mode used last (the window tests' handle api.test.claudeLastMode, put back at the end) and
- * runs a program whose Default model's row leaves supportsAutoMode out while another model runs auto mode
- * (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new conversation starts in
- * Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto greyed with "Not available
- * for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab in the message box goes
- * round the three, passing over Auto; and the next conversation, once the program has listed its models, starts in
- * Manual too. On the stand-in's own list, where no model says it runs auto mode, the menu has no Auto at all.
+ * Then the step clears the mode used last (the window tests' handle api.test.claudeLastMode; the mode is put back at
+ * the end) and runs a program whose Default model's row in its model list leaves supportsAutoMode out while another
+ * model runs auto mode (stand-in-profiles/t2-cards-auto-model.js), as Claude Code's panel takes such a model: a new
+ * conversation starts in Manual with no auto mode line; the Mode menu lists Manual, Accept edits and Plan, and Auto
+ * greyed with "Not available for the selected model" in place of its line, and a click on it picks nothing; Shift+Tab
+ * in the message box goes round the three, passing over Auto; and the next conversation, once the program has listed
+ * its models, starts in Manual too. On the stand-in's built-in model list (no profile), where no model says it runs
+ * auto mode, the menu has no Auto at all.
  */
 const C = require('./t2-cards');
 const LC = require('./claude-mode-line-closed');
@@ -143,15 +144,15 @@ async function run(t) {
 const MODEL_OFF = 'Not available for the selected model';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program none of whose models says
-   it runs auto mode (the header). */
+/* TM6 to TM9: auto mode on a model whose row leaves supportsAutoMode out, and on a program none of whose models says it
+   runs auto mode (see the file's header comment). */
 async function modelOff(t) {
   const { call, check, shot, until, sleep } = t;
   const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
   const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
   if (!check(lastWas !== null, 'the window tests\' handle for the mode used last is there', lastWas)) return;
   const noLast = () => ext('return api.test.claudeLastMode(arg);', '').catch(() => false);
-  /* The page once the program has said its mode (the page's value is '' till then). */
+  /* The page once the program has said its mode (the page's mode value is '' till then). */
   const said = (f) => until(async () => { const m = await f.evaluate(readMode); return m.mode ? m : null; }, 30000, 300);
   const openMenu = async (f) => {
     await C.tap(f, '.mode-pick:has(#mode)');

@@ -45,7 +45,7 @@ const SCRIPT = (pid) => [
 ].join('\n');
 
 /* On Windows, after raising the window of `page` (VS Code process `proc`), waits up to `ms` for VS Code to say it has
-   the focus. `focused` reads vscode.window.state.focused in that window. */
+   the focus. `focused()` reads that state in that window. */
 async function front(page, proc, focused, ms = 10000) {
   await page.bringToFront().catch(() => {});
   if (process.platform !== 'win32' || !proc || !proc.pid) return 'raised';

@@ -22,11 +22,11 @@
  * each, the contents start 16px inside the border at either side, as in the panel's dialogs. The first three keep room
  * for their scroll bar whether or not they scroll; Plugins starts 7px under its title and keeps its tabs at the top.
  * The working folder's row ends 8px below its content, a rule's Remove is 24px high, Memory's chevrons sit 6px from a
- * row's edge and its switch is 32px by 18px, and Add hook is 24.2px high. Last, in a second conversation whose program
- * does not answer mcp_status (profile t1-menu-picks), /mcp says Couldn't load servers: with the program's words and Try
- * again, with Add server in the title bar and Learn more about MCP at the end, as the panel's
+ * row's right edge and Memory's switch is 32px by 18px, and Add hook is 24.2px high. Last, in a second conversation
+ * whose program does not support mcp_status (profile t1-menu-picks), /mcp says Couldn't load servers: with the
+ * program's error and Try again, with Add server in the title bar and Learn more about MCP at the end, as the panel's
  * dialog has them; Add server opens the form with the focus in its Name box, and its back button goes back to the
- * failure. The channel setting and the tab are put back as they were.
+ * failure. The channel setting is put back and the conversation tabs the step opened are closed.
  */
 const path = require('path');
 const { kit, startsIn, EDITOR } = require('./t1-menu');
@@ -121,8 +121,8 @@ function readForm() {
 }
 
 /* Runs in the page; reads the MCP servers dialog shown when the servers could not be listed: the failure's message and
-   Try again, Add server in its title bar, and the link that ends its contents. Returns { open: false } while none is
-   open. */
+   Try again, Add server in its title bar, and the link that ends its contents. Returns { open: false } while no MCP
+   servers dialog shows. */
 function readUnread() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);
@@ -327,7 +327,7 @@ async function run(t) {
       check(!!await until(async () => !(await f.evaluate(readCustomize)).open || null, 5000, 100), `${cmd}: the close button closes it`, null);
     }
 
-    // TC6. A second conversation, on a program that does not answer mcp_status.
+    // TC6. A second conversation, on a program that does not support mcp_status.
     await k.close(id);
     id = '';
     const unread = path.join(root, 't1-menu-mcp-unread.jsonl');

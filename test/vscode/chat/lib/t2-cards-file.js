@@ -23,10 +23,11 @@
  *
  * Then an Edit asks "Make this edit to <file>?", with its folder and the lines it adds and removes on the line under
  * it, its change only the removed and the added lines, with no line numbers; Yes runs it. The folder line of every card
- * is at 12/13 of the chat's text (12px). A second Edit, of a file in a folder of 411 letters, shows the folder cut in its
+ * is at 12/13 of the chat's text size (12px at 13px). A second Edit, of a file in a folder path of 411 characters,
+ * shows the folder cut in its
  * middle to "…" at its slashes, wraps it after its slashes only, over two lines or more, and keeps "+1 −1" at the
  * right end of the folder's first line; the folder's box is four lines and three quarters high at most, fading out at
- * its top. Cut, the box takes the focus: focused, it shows the whole folder in the height it had and Down scrolls it,
+ * its top. Cut, the box can be focused; then it shows the whole folder in the height it had and Down scrolls it,
  * the whole folder being taller than that height in the narrower font of Windows too;
  * without it, the folder is cut again; a click on it does not focus it. A third Edit, of a file in a folder whose name
  * holds characters that turn the direction of the text and one that draws nothing, shows them as <U+202E>, <U+2066>,
@@ -201,8 +202,8 @@ async function run(t) {
       "its title bar has Accept Proposed Changes and Reject Proposed Changes, and not the other agents' Allow Once and Deny", buttons || await C.titleButtons(page));
     /* As Claude Code's panel opens it, the diff leaves the focus in the message box the message was sent from, its
        group the active one all the same: a letter typed then goes into the box. */
-    /* Its group is made the active one as it opens, and again a moment later if VS Code makes the conversation the
-       active editor while the diff opens (chat-panel.js keepDiffAhead()). */
+    /* The diff's group is made the active one as it opens, and again a moment later if VS Code makes the conversation
+       the active editor while the diff opens (chat-panel.js keepDiffAhead()). */
     const ahead = opened ? await until(async () => { const d = await C.diffTabs(call); return d && d.length === 1 && d[0].active ? d : null; }, 5000, 200) : null;
     const kept = await f.evaluate(readFocus);
     check(!!ahead && kept.box && kept.page, 'the diff opening by itself makes its group the active one and leaves the focus in the message box', { diff: ahead || await C.diffTabs(call), focus: kept });

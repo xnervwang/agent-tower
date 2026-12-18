@@ -1114,7 +1114,7 @@ function questionReplyOf(ev) {
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
    itself, when known; `grant`, from Claude Code, for one whose card offers a second answer under Submit answer, as a
-   request offers it ({ allowSession?, places? }). An ordinary question carries none. */
+   permission request's card offers one ({ allowSession?, places? }). An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -1344,8 +1344,9 @@ function turnFrom(s, turn, end) {
 }
 
 /* The id of the last shown row of turn `turn` when that row is a reply whose whole text is `words`, the error the turn
-   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them
-   as a failure (src/engines/claude/mapper.js failedCall()), and that the turn's failed row says again; '' for none. */
+   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them as
+   a failure (src/engines/claude/mapper.js failedCall()), and that the failed row added at the turn's end says again; ''
+   for none. */
 function echoedReply(s, turn, words) {
   const said = String(words || '').trim();
   if (!said) return '';
@@ -1538,8 +1539,8 @@ function subagentOf(ev) {
 /* ---------- subagents ---------- */
 
 /* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
-   subagent under its call's row only as they come (media/claude-agent-steps.js), and live text is not appended to the
-   text of a replayed step. */
+   subagent under the row of the call that started it only as they come (media/claude-agent-steps.js), and live text is
+   not appended to the text of a replayed step. */
 function childStep(c, e, replayed = false) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
@@ -1907,7 +1908,7 @@ function changeOf(name, input, engine = '') {
   return null;
 }
 
-/* The file name that sets how a cell's lines are coloured, by the cell's kind. */
+/* The stand-in file name whose extension sets how a cell's lines are coloured, by the cell's kind. */
 const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
 /*
  * The cell a Claude Code NotebookEdit writes, as the panel's new look draws it under the call's row: the cell's new
@@ -2726,8 +2727,8 @@ function reduce(s, ev, now) {
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
-      /* A result that is not an error but that the engine marks failed (Claude Code's `failed`: the program's words say
-         the call failed) ends the call as an error does. */
+      /* A result that is not an error but that the engine marks failed (Claude Code's `failed`: the program's result
+         text says the call failed) ends the call as an error does. */
       const patch = {
         state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,

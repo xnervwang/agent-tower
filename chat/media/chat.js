@@ -3568,7 +3568,7 @@
   /* A subagent's steps under its call's row while the turn that waits for it runs, as the Claude Code panel's new look
      draws a subagent's own messages (claude-agent-steps.js). */
   const CAS = AGENT === 'Claude Code' && window.ClaudeAgentSteps ? window.ClaudeAgentSteps : null;
-  /* The names the Claude Code panel's new look gives calls that have no row of their own ("Send message", "Create
+  /* The names the Claude Code panel's new look gives calls it draws in a plain tool row ("Send message", "Create
      task"), and the row of a call that moves the session into a worktree or out of it (claude-tool-names.js). */
   const TN = AGENT === 'Claude Code' && window.ClaudeToolNames ? window.ClaudeToolNames : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:

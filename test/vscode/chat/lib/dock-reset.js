@@ -205,7 +205,7 @@ async function run(t) {
         let last = 0;
         return await until(async () => { const v = await f.evaluate(() => document.documentElement.clientWidth).catch(() => 0); const same = v > 0 && v === last; last = v; return same ? v : null; }, 15000, 300) || last;
       };
-      /* The page about WIDE pixels wide: a share of the editor area. */
+      /* Narrows the page to about WIDE pixels by giving the conversation a share of the editor area. */
       const narrow = async () => {
         await layout(0);
         let vw = await settled();
