@@ -101,11 +101,16 @@ function readRailCard() {
   const controls = [...card.querySelectorAll('button, a[href], [role="button"], summary, input, select, textarea, .cc-file-effect')].filter(shownEl)
     .filter((e) => !(e.tagName === 'INPUT' && (e.type === 'radio' || e.type === 'checkbox') && getComputedStyle(e).opacity === '0'));
   const cb = box(card);
+  /* The card's own view, inside its edges: a window zoomed out draws a 1px edge a screen pixel wide (1.44px at level -2),
+     so a button the card has scrolled down to its foot can have its middle on the card's bottom edge. */
+  const ccs = getComputedStyle(card);
+  const cv = { left: cb.left + (parseFloat(ccs.borderLeftWidth) || 0), right: cb.right - (parseFloat(ccs.borderRightWidth) || 0),
+    top: cb.top + (parseFloat(ccs.borderTopWidth) || 0), bottom: cb.bottom - (parseFloat(ccs.borderBottomWidth) || 0) };
   const parts = controls.map((e) => {
     const b = box(e);
     const at = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2);
-    /* Whether its middle is in the card's box: one scrolled out of the card's own view is the card's to show. */
-    const inCard = (b.left + b.right) / 2 >= cb.left && (b.left + b.right) / 2 <= cb.right && (b.top + b.bottom) / 2 >= cb.top && (b.top + b.bottom) / 2 <= cb.bottom;
+    /* Whether its middle is in the card's view: one scrolled out of it is the card's to show. */
+    const inCard = (b.left + b.right) / 2 >= cv.left && (b.left + b.right) / 2 <= cv.right && (b.top + b.bottom) / 2 >= cv.top && (b.top + b.bottom) / 2 <= cv.bottom;
     /* And in the log's view, for a card in the log: one the log has scrolled out of view, as a card taller than the log
        in a short window has its title row, is the log's to show. */
     const lv = card.parentElement && card.parentElement.id === 'log' ? box(card.parentElement) : { left: 0, right: innerWidth, top: 0, bottom: innerHeight };
@@ -140,7 +145,8 @@ function readRailCard() {
     probe.style.width = first && first !== 'auto' ? first : '100%';
     document.body.append(probe);
     const bb = box(bottom);
-    ground = { left: bb.left, right: Math.round((bb.left + probe.getBoundingClientRect().width) * 10) / 10, size, fade: parseFloat(cs.paddingTop) || 0 };
+    ground = { left: bb.left, right: Math.round((bb.left + probe.getBoundingClientRect().width) * 10) / 10, size, fade: parseFloat(cs.paddingTop) || 0,
+      by: bottom.classList.contains('cx-rail-by') };
     probe.remove();
   }
   return {
@@ -192,12 +198,29 @@ async function run(t) {
   const cases = casesOf(file);
   const readings = [];
   const PX = await SP.screenPx(page);
-  const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
+  /* The window's page pixels per pixel of its viewport, across and down. A window zoomed out (window.zoomLevel below 0)
+     has a screen pixel, 1/devicePixelRatio, for each, but one drawn at another scale (a screen's scale factor,
+     --force-device-scale-factor) has a page pixel; so the first size the step gives the window is read back from it. */
+  let per = null;
+  const viewport = (w, h) => {
+    const k = per || [PX > 1 ? PX : 1, PX > 1 ? PX : 1];
+    return { width: Math.round(w / k[0]), height: Math.round(h / k[1]) };
+  };
+  const pageSize = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  const sizeTo = async (w, h) => {
+    for (let i = 0; i < 2; i++) {
+      const vp = viewport(w, h);
+      await page.setViewportSize(vp);
+      const fits = (r) => SP.near(r[0], w, PX, 1) && SP.near(r[1], h, PX, 1);
+      const r = await until(async () => { const x = await pageSize(); return fits(x) ? x : null; }, per ? 5000 : 1500, 100) || await pageSize();
+      if (fits(r) || per) break;
+      per = [r[0] / vp.width, r[1] / vp.height];
+    }
+  };
   /* The window's size before it was made SHORT high, while it is. */
   let sized = null;
   const heightTo = async (h) => {
-    await page.setViewportSize({ width: dots(sized[0]), height: dots(h) });
-    await until(async () => SP.near(await page.evaluate(() => window.innerHeight), h, PX, 1) || null, 5000, 100);
+    await sizeTo(sized[0], h);
     await sleep(500);
   };
   /* Each request posted to `frame` and read once its card and the rail show, in the window as it is and SHORT high;
@@ -213,13 +236,19 @@ async function run(t) {
       }
     }
   };
+  /* The rail's place, an open request's column and the bottom bar's ground follow the request in the page's next frames
+     (codex-timeline.js keepRailOver, from requestAnimationFrame and a ResizeObserver), which a slow window draws late:
+     a reading is checked once it shows them done, or after 3 seconds as it is then. */
+  const railDone = (r) => !!r && r.railOn && !r.under.length && !r.overlap && !r.railCovered.length
+    && !(r.ground && r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5 && r.ground.right > r.rail.left + 0.5);
   const measureOne = async (frame, where, width, asked, c) => {
     await post(frame, viewOf(c, Date.now()));
     await cx.pointerAway(frame);
     const got = await until(async () => { const r = await frame.evaluate(readRailCard); return r && r.railOn && Math.abs(r.page.width - width) <= 4 ? r : null; }, 10000, 200)
       || await frame.evaluate(readRailCard);
     await sleep(300);
-    const r = (await frame.evaluate(readRailCard)) || got;
+    const r = (await until(async () => { const x = await frame.evaluate(readRailCard); return railDone(x) ? x : null; }, 3000, 100))
+      || (await frame.evaluate(readRailCard)) || got;
     readings.push({ where, width, card: c.name, r });
     const at = `${where} ${r ? Math.round(r.page.width) : '?'}x${r ? Math.round(r.page.height) : '?'}, ${c.name}`;
     console.log(`    measured ${at}: ${JSON.stringify(r)}`);
@@ -273,6 +302,9 @@ async function run(t) {
             if (Math.abs(got - width) <= 2) break;
             share = Math.min(0.95, Math.max(0.08, share + (width - got) / area));
           }
+          /* VS Code keeps an editor group a few hundred pixels wide at least, so in an editor area less than that wider
+             than the wide tab the group beside it leaves the page short of it: there the chat's group takes the area. */
+          if (width === TAB_WIDTHS[0] && got < width - 4) { await single(); await sleep(500); got = await chat.evaluate(() => innerWidth); }
         }
         if (!check(Math.abs(got - width) <= 4 || (width === TAB_WIDTHS[0] && got >= width - 4), `the Codex page in a tab is brought to about ${width} pixels wide`, got)) continue;
         await measure(chat, 'tab', got, width);
@@ -346,7 +378,7 @@ async function run(t) {
       railCovered: x.r && x.r.railCovered.map((b) => ({ id: b.id, at: b.at, top: b.top, bottom: b.bottom })),
       under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {
-    if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
+    if (sized) await sizeTo(sized[0], sized[1]).catch(() => {});
     await single();
     await cx.dropStandIn(call);
   }
