@@ -52,6 +52,8 @@
  *                 picked between two turns, and the line the switch leaves (the profile
  *                 stand-in-profiles/cc-probe-models.js, which moves to the model picked)
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
+ *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
+ *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
  *   at            "@" typed three ways (its own key, typed with the words, inserted), then READ      C3.06
  *   window        Focus view in one conversation and a draft in another, then both opened in a      C5.01 C5.03 C8.02
  *                 second window of the same VS Code
@@ -430,6 +432,12 @@ const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector
  * cc-compare's PLACES), each side its own P (sideOf()), and joins the pictures the two took under the same label;
  * `before(t, prep)` and `after(t, prep)` run once around both, and `profile` names the stand-in's profile for it.
  */
+/* The words typed after the slash in probe slashfind: a command's name and the start of it, a word of its description,
+   another name it goes by, and words nothing answers. */
+const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th', 'think', 'st', 'status', 'ex', 'export', 'mo',
+  're', 'rem', 'co', 'clear', 'he', 'help', 'pl', 'plug', 'sk', 'ta', 'mcp', 'hook', 'mem', 'perm', 'out', 'term', 'set',
+  'focus', 'acc', 'sign', 'new', 'btw', 'fork', 'look', 'work', 'flag', 'zzq']);
+
 const PROBES = {
   longmsg: { place: 'mid', items: ['C1.01'], run: async (P) => {
     if (!(await P.open('empty'))) return;
@@ -813,6 +821,33 @@ const PROBES = {
     await P.key('Escape');
     await sleep(500);
     await P.snap('at-escaped');
+    await P.clear();
+  } },
+  slashfind: { place: 'mid', items: ['C3.05'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    for (const words of SLASH_WORDS) {
+      await P.clear();
+      await P.type(`/${words}`, 20);
+      await sleep(700);
+      await P.snap(`q-${words}`);
+    }
+    await P.key('Escape');
+    await P.clear();
+  } },
+  slashpick: { place: 'mid', items: ['C3.05'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    for (const name of ['feedback', 'bug']) {
+      await P.clear();
+      await P.type(`/${name}`, 30);
+      await sleep(900);
+      await P.snap(`${name}-typed`);
+      await P.key('Enter');
+      await sleep(1500);
+      P.note('box holds', { name, box: await boxText(P) });
+      await P.snap(`${name}-entered`, { window: true });
+      await P.key('Escape');
+      await sleep(600);
+    }
     await P.clear();
   } },
   at: { place: 'mid', items: ['C3.06'], run: async (P) => {
