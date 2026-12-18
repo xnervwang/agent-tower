@@ -167,9 +167,11 @@ async function run(t) {
       note(`cx-winsandbox-official: Codex ${await v.call('const x = vscode.extensions.getExtension("openai.chatgpt"); return x ? x.packageJSON.version : "";').catch(() => '')}`);
       await v.call('await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.parse(arg), "chatgpt.conversationEditor"); return true;', 'openai-codex://route/extension/panel/new').catch(() => false);
       const chat = await until(async () => (await frames()).find((x) => COMPOSER.test(x.r.text) && x.r.text.includes(BANNER)) || null, 60000);
-      const shown = chat ? chat.r : ((await frames()).find((x) => COMPOSER.test(x.r.text)) || {}).r || null;
-      result.official = { banner: !!chat && shown.text.includes(BANNER), detail: !!chat && shown.text.includes(BANNER_DETAIL),
-        mode: shown ? shown.buttons.find((b) => MODE_NAMES.test(b)) || '' : '' };
+      /* The approval mode's button is drawn once the composer has read the conversation's permissions. */
+      const named = chat ? await until(async () => { const x = (await frames()).find((y) => y.r.text.includes(BANNER)); return x && x.r.buttons.some((b) => MODE_NAMES.test(b)) ? x : null; }, 20000) : null;
+      const shown = (named || chat || {}).r || ((await frames()).find((x) => COMPOSER.test(x.r.text)) || {}).r || null;
+      const modeOf = (r) => (r ? r.buttons.find((b) => MODE_NAMES.test(b)) || '' : '');
+      result.official = { banner: !!chat && shown.text.includes(BANNER), detail: !!chat && shown.text.includes(BANNER_DETAIL), mode: modeOf(shown) };
       if (!check(!!chat, 'cx-winsandbox-official: Codex\'s own page opens a new chat with its Windows setup banner', { ...result.official, frames: (await frames()).map((x) => x.r.text.slice(0, 400)) })) break official;
       await chat.f.locator('[contenteditable="true"], textarea').first().click({ timeout: 10000 }).catch(() => {});
       await v.page.keyboard.type(MESSAGE).catch(() => {});
@@ -180,7 +182,9 @@ async function run(t) {
       await v.page.screenshot({ path: path.join(dir, '01-official.png') }).catch(() => {});
       await shot('cx-winsandbox-official-01-official', { on: v.page, features: ['cx-winsandbox-official'],
         expect: 'Codex\'s own page in a VS Code with only the Codex extension, on Windows with Codex\'s sandbox not set up: a chat with the message sent and its reply, the banner "Finish Windows setup to continue" over the message box, and the approval mode named in the row under the box.' });
-      Object.assign(result.official, { asked: !!asked, sent: sent('official'), dialog: !!after && after.r.outside.includes(KEPT_BACK), profiles: turnProfiles(offHome) });
+      Object.assign(result.official, { asked: !!asked, sent: sent('official'), dialog: !!after && after.r.outside.includes(KEPT_BACK), profiles: turnProfiles(offHome),
+        modeAfter: modeOf(after && after.r) });
+      if (!result.official.mode) result.official.mode = result.official.modeAfter;
       fs.writeFileSync(path.join(dir, '01-official.json'), JSON.stringify(after ? after.r : null, null, 2));
       check(result.official.sent === 1 && !result.official.dialog, 'cx-winsandbox-official: on Codex\'s own page the message goes, once, with no dialog', result.official);
     } catch (e) {
