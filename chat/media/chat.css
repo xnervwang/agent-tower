@@ -7021,6 +7021,15 @@ button.map-card {
 .map-env {
   flex-shrink: 0;
   line-height: 1;
+  display: inline-flex;
+}
+.map-env svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
 }
 /* A subagent's details, which take the list's place in the dialog (a Claude Code or OpenCode conversation's). */
 .map-sub {

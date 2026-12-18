@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
-  eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown"> 👑<\/span><\/b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
+  eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown" role="img" aria-label="supervisor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12\.5h10"\/><path d="[^"]+"\/><\/svg><\/span><\/b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
     /1 ticked conversation is not open, so it is not listed below\. <button data-act="untickClosed">Untick it<\/button>/.test(h0)], [true, true],
   'the heading names the supervisor with its crown and counts the list, how many are not open with why that still counts; a line unticks them');
   eq([/title="Ticks every conversation listed and every one opened later\. Supervisors are never ticked\."><input type="checkbox" data-switch="all">/.test(h0),
@@ -84,8 +84,12 @@ module.exports = async ({ eq, tmp, root }) => {
     /<label class="ghead" data-why="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(hs1)], [true, true],
   'a group\'s box with its count, part ticked, and greyed out when every conversation in it is a supervisor');
   eq([/<span class="box" data-why="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
-    /data-open="codex:O2"[^>]*>[^<]*<\/a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
+    /data-open="codex:O2"[^>]*>Other supervisor<span class="crown" role="img" aria-label="supervisor"><svg [^>]*>(?:<path [^>]*\/>){2}<\/svg><\/span><\/a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
   'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
+  /* The crown and the envelope are drawn, not the emoji: a machine without a colour emoji font draws those as boxes. */
+  const MARK_EMOJI = /[\u{1F451}\u{1F4E9}\u{1F6CE}\u2709\u23F3]/u;
+  eq([h0, h1, view.body(view.model(svc(tbl1), front, { windows, unreadOf: (rows) => new Set(rows.map((c) => c.key)) }))].map((h) => MARK_EMOJI.test(h)), [false, false, false],
+    'the panel draws no crown, envelope or hourglass emoji, in the heading, a supervisor\'s row or an unread row');
 
   /* ── A ticked row ── */
   list.find((c) => c.key === 'codex:A1').plan = planFile('A1', [{ title: 'Port the lexer', state: 'doing' }, { title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name?' }]);
