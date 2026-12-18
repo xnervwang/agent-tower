@@ -85,7 +85,7 @@ async function run(t) {
     const title = await until(async () => { const s = await ext('return api.test.snapshot(arg);', earlier).catch(() => null); return s && s.activity === 'stopped' && s.lastReplyAt && s.named ? s.title : null; }, 60000) || '';
     if (!check(!!title, 'recent in its tab: it is answered and has a title', await ext('return api.test.snapshot(arg);', earlier).catch(() => null))) return;
     await closeRaw(earlier);
-    if (!check(!!await until(async () => !(await ext('return api.test.snapshot(arg);', earlier).catch(() => null)), 15000), 'recent in its tab: its tab closed, the window lets go of it', earlier)) return;
+    if (!check(!!await until(async () => !(await ext('return api.test.snapshot(arg);', earlier).catch(() => null)), 15000), 'recent in its tab: once its tab is closed, the window releases it', earlier)) return;
 
     for (const agent of AGENTS) {
       const what = `recent in its tab, ${NAMES[agent]}`;

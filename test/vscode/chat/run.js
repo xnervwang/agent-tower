@@ -4228,7 +4228,7 @@ async function main() {
         termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
     /* The work plan hooks waiting for trust in Codex: nothing asks as the window loads the plugin or a Codex page opens; a
-       message the window sends has the page ask over its message box and goes unanswered, and Trust them on that card
+       message the window sends makes the page ask over its message box and gets no answer, and Trust them on that card
        trusts the hooks, on the stand-in app-server (lib/cx-trustask.js). */
     if (!real && step('cx-trustask')) await require('./lib/cx-trustask').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The question about a token mode: no page asks when the chat pages of each agent open; the first message on one of

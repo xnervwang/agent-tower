@@ -64,7 +64,7 @@ function inPage(arg) {
     const from = reverse ? log.scrollTop + max : log.scrollTop;
     return { top: Math.round(log.scrollTop), height: log.scrollHeight, view: log.clientHeight, max: Math.round(max), from: Math.round(from), left: Math.round(max - from), reverse };
   };
-  /* The text of the log that shows the words, { el, node, at, stuck }: one not stuck in place, else a stuck one. */
+  /* The text of the log that shows the words, { el, node, at, stuck }: preferably one that is not stuck in place. */
   const hitOf = (want) => {
     let stuck = null;
     const w = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
@@ -191,7 +191,7 @@ async function toRest(frame, at) {
   return now;
 }
 
-/* What the last toText() placing did, for a picture taken where it should not be. */
+/* What the last toText() call did when it placed the text, to explain a picture taken in the wrong place. */
 let placed = [];
 const lastPlaced = () => placed;
 

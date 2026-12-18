@@ -12,7 +12,7 @@
  *                                      the message until a second after the turn's end
  *   at rest                           every block's time line starts at its words' left edge, so all of them line up;
  *                                      it ends at least 6px before the block's Copy and Bookmark, which sit at the
- *                                      row's right end on the line's row; they show at rest only under the last reply
+ *                                      right end of the line's row; they show at rest only under the last reply
  *   each block                        with the pointer on its words its Copy and Bookmark show; what lies under the
  *                                      pointer at each button's centre is the button; clicking the centre of Bookmark
  *                                      bookmarks the block and the Bookmarks panel lists one more entry; its entry and
@@ -205,7 +205,7 @@ async function run(t) {
         await c.f.locator(`${at} > .md`).scrollIntoViewIfNeeded().catch(() => {});
         await c.f.locator(`${at} > .md`).hover();
         const on = await until(async () => { const x = await read().catch(() => null); const r = x && x.rows.find((y) => y.id === b.id); return r && r.shown.every((o) => o === '1') ? r : null; }, 5000, 100);
-        check(!!on && on.copyHit.self && on.markHit.self, `${p.agent}: with the pointer on block ${i + 1}'s words its Copy and Bookmark show, and the pointer meets each at its centre`, on || (await read()).rows.find((y) => y.id === b.id));
+        check(!!on && on.copyHit.self && on.markHit.self, `${p.agent}: with the pointer on block ${i + 1}'s words its Copy and Bookmark show, and the pointer reaches each at its centre`, on || (await read()).rows.find((y) => y.id === b.id));
         let clicked = true;
         await c.f.locator(`${at} > .reply-acts > .reply-mark`).click({ timeout: 5000 }).catch(() => { clicked = false; });
         const marked = await until(async () => { const x = await read().catch(() => null); const r = x && x.rows.find((y) => y.id === b.id); return r && r.pressed === 'true' && x.panel === count + 1 ? x : null; }, 5000, 100);
@@ -240,7 +240,7 @@ async function run(t) {
         const fine = (r) => r.lines === 1 && !r.cut && r.left != null && Math.abs(r.left - r.wordsLeft) <= NEAR && r.buttons.length === 2
           && Math.abs(r.buttons[1].right - r.end) <= NEAR && Math.abs(r.buttons[0].right - r.buttons[1].left) <= NEAR && r.buttons.every((b) => b.self) && (beside(r) || under(r));
         const places = rows.map((r) => (r.buttons.length === 2 && beside(r) ? 'beside' : r.buttons.length === 2 && under(r) ? 'under' : 'neither'));
-        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, starting at its words' edge, with its Copy and Bookmark at the row's right end (${[...new Set(places)].join(', ')}) take the pointer at their centres`, n);
+        check(rows.length === 4 && rows.every(fine), `${p.agent}: with the log ${n && n.width}px wide each block's time line is one line, not cut short, starting at its words' edge, with its Copy and Bookmark at the row's right end (${[...new Set(places)].join(', ')}), where the pointer reaches their centres`, n);
         /* The fake backend's OpenCode turns have no context share, so in a log this narrow their figures show
            nothing. */
         const withFigures = rows.filter((r) => r.figures && r.figures.right - r.figures.left > 0);

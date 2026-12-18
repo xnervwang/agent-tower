@@ -238,7 +238,7 @@ async function run(t) {
         /* Reads the page as it is before any request. */
         const tag0 = `dr-${++seq}`;
         const plain = await post(viewOf(engine, 'a', 'command', 'none', tag0, Date.now()), tag0, clear);
-        check(clear(plain) && plain.scrolls, `${name}: with no request the page shows none, its message box and its rail, and the log scrolls`, leftOf(plain));
+        check(clear(plain) && plain.scrolls, `${name}: with no request the page shows no request card but shows its message box and its rail, and the log scrolls`, leftOf(plain));
         for (const kind of kinds) {
           const cases = name === 'Claude Code' && OPENS.includes(kind) ? [...CASES, 'opened'] : CASES;
           for (const c of cases) {

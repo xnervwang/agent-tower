@@ -7,7 +7,7 @@
  * A Claude Code question (AskUserQuestion) the user cancels or declines on its card (src/engines/claude/conversation.js
  * respondQuestion): the program gets the same answer Claude Code's own panel gives, a denial with the panel's words, an
  * interrupt and the user's rejection, and nothing else is sent; how the turn then ends is up to the program, so a
- * program that goes on after the denial ends the turn as it ends any other, with no Interrupted row, and one that stops
+ * program that goes on after the denial ends the turn normally, with no Interrupted row, and one that stops
  * there ends it once as stopped. Opened again from the transcript, the page shows the turn's end as it did while the
  * conversation ran. One question and two; cancelled and declined. The program is a stand-in in this process, with
  * made-up ids.
@@ -18,7 +18,7 @@ const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 
 const SID = 'c0ffee00-0000-4000-8000-00000000c6a2';
-/* The words Claude Code's panel gives a denied call the user did not explain. */
+/* The words Claude Code's panel sends for a denied call when the user gives no reason. */
 const PANEL_DENIED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
 const STOPPED_MARK = '[Request interrupted by user for tool use]';
 

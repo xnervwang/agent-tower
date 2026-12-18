@@ -156,7 +156,7 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(shown.map((e) => [e.text, e.attachments || []]), [
       ['What is this?', [{ kind: 'image', name: 'image 1', mediaType: 'image/png', data: PNG }]],
       ['Why is @expenses/report.py slow?', []], ['What does @b.js#L3-4 do?', []], ['Look.', [{ kind: 'file', name: 'a.js', path: '/w/a.js' }]],
-    ], 'a replayed image carries its media type and data as it did live, and a message shows without the line or the lines of a file its words mention, and a file they do not as a card');
+    ], 'a replayed image carries its media type and data as it did live; a message shows no added line for a file its words mention, or for lines of one, and shows a file they do not mention as a card');
     eq((await H.userMessagesOf(file)).map((m) => m.text), ['What is this?', 'Why is @expenses/report.py slow?', 'What does @b.js#L3-4 do?', 'Look.'],
       'the list of messages to go back to shows them so too');
   }

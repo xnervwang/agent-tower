@@ -12,10 +12,10 @@
  * a turn without its tab coming back, and a supervisor's model change applies to it at once. With Alive lead in front
  * the Supervisor panel lists it while a turn runs in it, and ticking it there makes Alive lead its lead; once the host
  * just keeps it idle, the panel leaves it out and counts it as ticked but not open, and supervise_relay still passes it
- * a message, a window then showing it. With New conversations turned on there for Alive lead, a conversation opened
+ * a message, which a window then shows. With New conversations turned on there for Alive lead, a conversation opened
  * after that is ticked for Alive lead, since it started after the setting was turned on. Once Stop Background
- * Conversations has stopped the host, openConversation goes the way it went before: it asks the other windows first,
- * then opens the conversation here. The setting goes back off.
+ * Conversations has stopped the host, openConversation works as it did before the host ran: it asks the other windows
+ * first, then opens the conversation here. The setting goes back off.
  */
 const fs = require('fs');
 const path = require('path');

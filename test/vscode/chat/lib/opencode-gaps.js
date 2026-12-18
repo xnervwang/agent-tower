@@ -326,9 +326,10 @@ async function run(t) {
     for (const f of before) await f.evaluate(() => { window.__gapsBefore = true; }).catch(() => {});
     const t0 = Date.now();
     let found = null;
-    /* A frame that came or loaded a document since is tried at once and then on every turn; each of the window's other
-       frames, which may hold a page rebuilt in place, on every tenth turn: a turn over every frame of the window takes
-       long enough on a slower machine for the new page to have drawn its messages before it is reached. */
+    /* A frame that is new, or has loaded a document since, is tried at once and then on every turn; each of the
+       window's other frames, which may hold a page rebuilt in place, on every tenth turn: a turn over every frame of
+       the window takes long enough on a slower machine for the new page to have drawn its messages before it is
+       reached. */
     const fresh = new Set();
     const tryFrame = async (f) => {
       if (found) return;

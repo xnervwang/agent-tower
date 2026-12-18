@@ -239,7 +239,7 @@ const workbenchFocus = (page) => page.evaluate(() => {
   return { where, tag: a.tagName.toLowerCase(), cls: String(a.className || '').slice(0, 90), label: a.getAttribute('aria-label') || '' };
 }).catch((e) => ({ where: `not read: ${e.message}` }));
 
-/* The probe's handle on one side: its page frame and region once opened, and what it does there. */
+/* The probe's handle on one side: its page frame and region once it is opened, and the actions it takes there. */
 function sideOf(t, prep, side, placeKey, dir, log) {
   const place = I.PLACES[placeKey];
   const P = { t, prep, side, place, placeKey, dir, frame: null, region: null, shots: [], log };

@@ -116,8 +116,8 @@ const READ_ROWS = () => {
    conversation's. */
 const OWN = '.msg.user:not(.cx-hook):not(.line-msg):not(.supervisor):not(.peer)';
 
-/* In the page: where each message of the user with no time starts its first line, against its box and its next line;
-   and its fenced code. */
+/* In the page: for each of the user's messages with no time, where its first line starts compared with its box and its
+   next line; and its fenced code. */
 const READ_MESSAGES = (OWN) => {
   const log = document.getElementById('log');
   const out = [];

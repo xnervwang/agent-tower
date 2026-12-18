@@ -29,7 +29,7 @@ module.exports = async ({ eq, bad, root }) => {
     const text = mapper.patchTextOf(changes);
     eq(text.split('\n'), ['*** Begin Patch', '*** Update File: /w/a.txt', '*** Move to: /w/b.txt', '@@ -1 +1 @@', '-alpha', '+beta', '*** End Patch'],
       'a moved file\'s patch has its hunks and the move, and not Codex\'s "Moved to" note as a line of it');
-    eq(counted(changes), [1, 1], 'and the page counts the line it added and the line it removed');
+    eq(counted(changes), [1, 1], 'and the page counts one line added and one removed');
   });
 
   await section('a deleted file', async () => {
