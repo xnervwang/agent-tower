@@ -2513,6 +2513,9 @@
         };
         for (const x of [e, ...e.querySelectorAll('*')]) {
           if (!(x instanceof HTMLElement)) continue;
+          /* The model pill's loading bar holds no words: the band its ::before slides across it makes it scroll wider
+             than it is, which is no word cut short, and a row with it would never be on one line. */
+          if (x.classList.contains('cx-model-shimmer')) continue;
           const c = getComputedStyle(x);
           if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'inline' || c.display === 'none') continue;
           const d = x.scrollWidth - x.clientWidth;

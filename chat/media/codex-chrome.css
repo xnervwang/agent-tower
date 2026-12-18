@@ -1489,9 +1489,21 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
   min-width: 0;
 }
 /* On a conversation's page the pill gives up room before the row's other parts while it loads, so that the bar, wider
-   than most models' names, takes no line of the row's (codex-chrome.js fitWords keeps no room beside it then). */
+   than most models' names, takes no line of the row's (codex-chrome.js fitWords keeps no room beside it then). In a
+   box wider than 400px Plan's and IDE context's words, which take the row's room from their icons up (above), have
+   it before the bar does, and the bar before the spacer: a bar at its whole width would leave them short of their
+   words, and the row would go on to a second line until the models came. */
 body.cx-chrome #tools .model-pill:has(> #model[data-cx-model-state="loading"]) {
   flex-shrink: 9999;
+}
+@container composer not (max-width: 400px) {
+  body.cx-chrome #tools:has(#model[data-cx-model-state="loading"]) :is(#planToggle, #ideCtx) {
+    flex-grow: 10000;
+  }
+  body.cx-chrome #tools .model-pill:has(> #model[data-cx-model-state="loading"]) {
+    flex: 100 9999 40px;
+    max-width: max-content;
+  }
 }
 /* Retry's arrows on the home page, where they alone show once the row has no room for its words, in the colour of
    Codex's lesser icons. */

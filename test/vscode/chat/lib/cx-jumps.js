@@ -27,6 +27,8 @@
  *   planbar    Agent Tower's plan bar comes over the box, changes its counts and goes, the log at its end
  *   queue      a message sent while a turn runs, and the turn ended
  *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn
+ *   loadingbar the page as wide as its row just fits on one line with the model's name, and the model pill turned to
+ *              its loading bar, as while the models load: the row stays on one line, the bar giving up its room
  *   open       conversations opened, read from the page's first frame: a short one, a long one, a compacted one and
  *              one whose turn is still running; and a tab of another file shown over the long one and then the long
  *              one again
@@ -49,7 +51,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const AUX = '#workbench\\.parts\\.auxiliarybar';
 const CHANNEL = 'Jump watch stand-in';
 const QUIET = 'agentTower.notifications.waiting';
-const CASES = ['turn', 'cards', 'agent', 'leftover', 'goal', 'model', 'attach', 'typing', 'width', 'side', 'theme', 'planbar', 'queue', 'stop', 'open'];
+const CASES = ['turn', 'cards', 'agent', 'leftover', 'goal', 'model', 'attach', 'typing', 'width', 'side', 'theme', 'planbar', 'queue', 'stop', 'loadingbar', 'open'];
 /* The parts that hold their place in every case but where the case moves them itself. */
 const STILL = ['box.', 'text.', 'row.', 'row>', 'foot.', 'over>', 'log.left', 'log.right', 'log.inner', 'log.rowLeft', 'log.rowWidth', 'head>'];
 /* And the part that a reader sees move in the log: the last row against the bar under it. (How far the log is from
@@ -728,6 +730,67 @@ async function run(t) {
         const got = await watchOff();
         check(ok.every(([, x]) => x), `${label}: Esc twice stops the turn`, ok);
         judge(label, got, { unasked: false });
+      }
+    }
+
+    if (doing('loadingbar')) {
+      /* The narrowest page wider than the narrow box whose row is on one line with the model's name, a few pixels more. */
+      const w = await widthTo(0);
+      const edge = w ? await chat.evaluate(async ([lo, hi]) => {
+        const html = document.documentElement, tools = document.getElementById('tools');
+        const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+        const one = async (x) => { html.style.width = `${x}px`; html.style.overflowX = 'hidden'; await frames(4); return getComputedStyle(tools, '::before').content === 'none' && tools.dataset.cxLine === undefined; };
+        if (!(await one(hi)) || (await one(lo))) return null;
+        let a = lo, b = hi;
+        while (b - a > 1) { const m = Math.floor((a + b) / 2); if (await one(m)) b = m; else a = m; }
+        await one(b + 6);
+        return b;
+      }, [420, Math.floor(w) - 1]).catch(() => null) : null;
+      if (check(!!edge, 'loadingbar: the row under the box is on one line just under the editor area\'s width and not at 420px', { w })) {
+        await watchOn('name');
+        await chat.evaluate(JW.mark, 'loading bar');
+        /* As codex-chrome.js modelPillState draws the pill while the models load; the pill's own words are put back
+           after. */
+        const read = await chat.evaluate(async () => {
+          const m = document.getElementById('model');
+          const kept = [...m.childNodes];
+          const bar = document.createElement('span');
+          bar.className = 'cx-model-shimmer';
+          m.dataset.cxModelState = 'loading';
+          m.replaceChildren(bar);
+          const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+          await frames(6);
+          const tools = document.getElementById('tools');
+          const pill = m.closest('.model-pill');
+          const cs = (e) => { const c = getComputedStyle(e); return { w: Math.round(e.getBoundingClientRect().width * 100) / 100, display: c.display, flex: `${c.flexGrow} ${c.flexShrink} ${c.flexBasis}`, minWidth: c.minWidth, maxWidth: c.maxWidth, overflow: c.overflowX }; };
+          const out = { line: tools.dataset.cxLine !== undefined, icons: tools.dataset.cxIcons || '', pill: cs(pill), model: cs(m), bar: cs(bar),
+            spacer: cs(tools.querySelector(':scope > .spacer')), row: Math.round(tools.clientWidth) };
+          /* The row laid out on one line as it is, for the notes: what of each part scrolls wider than it shows, and
+             where the last part ends against the row's inner edge. */
+          if (out.line) {
+            delete tools.dataset.cxLine;
+            const r = tools.getBoundingClientRect(), rs = getComputedStyle(tools);
+            out.oneLine = { edge: Math.round((r.right - (parseFloat(rs.paddingRight) || 0)) * 100) / 100,
+              parts: [...tools.children].filter((e) => e.getClientRects().length).map((e) => {
+                const b = e.getBoundingClientRect();
+                const over = [e, ...e.querySelectorAll('*')].filter((x) => x instanceof HTMLElement && x.scrollWidth - x.clientWidth > 1 && getComputedStyle(x).display !== 'inline')
+                  .map((x) => `${x.id || x.className}:${x.scrollWidth - x.clientWidth}`);
+                return `${e.id || e.className}@${Math.round(b.left)}-${Math.round(b.right)}/${Math.round(b.top)}${over.length ? ` over ${over.join(',')}` : ''}`;
+              }) };
+            tools.dataset.cxLine = '';
+          }
+          delete m.dataset.cxModelState;
+          m.replaceChildren(...kept);
+          await frames(6);
+          out.after = tools.dataset.cxLine !== undefined;
+          return out;
+        }).catch((e) => ({ error: String(e && e.message) }));
+        await framesMore(20);
+        const got = await watchOff();
+        if (got) fs.writeFileSync(path.join(keep, 'loading_bar.json'), JSON.stringify(got));
+        console.log(`  note  loadingbar at ${edge + 6}px (one line from ${edge}px): ${JSON.stringify(read)}`);
+        check(!!read && read.line === false && read.after === false, `loadingbar: at ${edge + 6}px, a page whose row is on one line with the model's name keeps it on one line while the model pill is its loading bar`, read);
+        await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; return true; }).catch(() => {});
       }
     }
 

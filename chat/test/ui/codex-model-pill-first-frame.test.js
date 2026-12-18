@@ -36,3 +36,20 @@ test('while the models load, the pill gives up room first and the wider row keep
   assert.match(OWN, /return rowFits\(true, line \? 0 : keep\);/);
   assert.match(OWN, /fits = \(\) => rowFits\(true, got\.line \? 0 : keep\);/);
 });
+
+test('in a box wider than 400px, Plan and IDE context have the row\'s room for their words before the loading bar does', () => {
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
+  const at = CSS.indexOf('@container composer not (max-width: 400px) {\n  body.cx-chrome #tools:has(#model[data-cx-model-state="loading"])');
+  assert.ok(at > 0, 'only in the wider box, which codex-chrome.js lays out');
+  const block = CSS.slice(at, CSS.indexOf('\n}\n', at));
+  assert.match(block, /:is\(#planToggle, #ideCtx\) \{\n\s+flex-grow: 10000;\n\s+\}/, 'their words first');
+  assert.match(block, /\.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex: 100 9999 40px;\n\s+max-width: max-content;\n\s+\}/, 'then the bar, up to its own width, before the spacer');
+  assert.match(CSS, /body\.cx-chrome #tools #planToggle, body\.cx-chrome #tools #ideCtx \{\n\s+box-sizing: border-box;\n\s+flex: 100 1 28px;/, 'the weight theirs is a hundred times');
+});
+
+test('the wider row does not take the loading bar for words cut short, which its sliding band makes it look like', () => {
+  const at = OWN.indexOf('const cutBy = (e) => {');
+  assert.ok(at > 0);
+  const body = OWN.slice(at, OWN.indexOf('return most;', at));
+  assert.match(body, /if \(x\.classList\.contains\('cx-model-shimmer'\)\) continue;/);
+});
