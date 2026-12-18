@@ -160,7 +160,7 @@ If the conversation uses another worktree of the folder's repository, **In workt
 
 Select **Bookmarks** to open or close its panel beside the conversation. If the tab is 500 pixels wide or less, the panel opens below the conversation. To close it, you can also select its **x** or press Esc.
 
-Select the bookmark button under a reply to add it to **Bookmarks**. Each entry shows the reply's first line and how long ago it was written, such as `2m ago`. Select an entry to read the reply below the list, then select **Show in session** to scroll to it or **Remove bookmark**.
+Select the bookmark button under a reply to add it to **Bookmarks**. Each entry shows the reply's first line and how long ago it was written, such as `2m ago`. Select an entry to read the reply below the list, then select **Show in session** to scroll to it or **Remove bookmark**. A conversation keeps its bookmarks when you close its tab and open it again later, in any window.
 
 Drag the panel's left edge to resize it. The width you choose stays in place after a reload, and you can double-click the edge to restore the default.
 
@@ -168,7 +168,7 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 
 The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
-`/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. `/new` starts a conversation.
+`/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them. The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it. `/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
 
 To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab.
 
@@ -284,7 +284,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `agentTower.chat.engine` | `auto` | The agent of new conversations: `auto`, `claude`, `codex` or `opencode`. See [Start a conversation](#start-a-conversation) |
-| `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, `codex/<model>` for Codex, any other for OpenCode. Empty, OpenCode asks for a model at the first message and Claude Code and Codex use their default |
+| `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, `codex/<model>` for Codex, any other for OpenCode. Empty, Claude Code and Codex use their default, and an OpenCode conversation asks for a model at its first message. Later OpenCode conversations use that model. The choice is saved here only when `agentTower.chat.engine` is `opencode` |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
 | `agentTower.chat.attachSelection` | `true` | Sends your editor selection with each message. Off, add it with the pill under the message box or Alt+K. In a Codex conversation the selection is part of the IDE context |

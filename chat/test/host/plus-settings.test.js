@@ -8,15 +8,18 @@
  * three prefixes, only into settings the user has not set, and each once. Then the same for the Codex extension it
  * replaces, and the skills budget and the skills turned off that extension wrote into config.toml, which the Codex
  * engine's skill settings (src/engines/codex/skill-settings.js) take as their own once carried over. Then OpenCode Agent
- * Plus's, in a local window and in a remote one, where its machine settings are the remote machine's. Then Agent Plus's,
- * the notice of the settings the extensions set to different values, and the values a workspace's settings held.
+ * Plus's, in a local window and in a remote one, where its machine settings are the remote machine's, and its model, which
+ * goes to the OpenCode model new OpenCode conversations start with (src/host/models.js KEPT_KEY), not to the model setting.
+ * Then Agent Plus's, the notice of the settings the extensions set to different values, and the values a workspace's
+ * settings held.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENTPLUS_TAKEN, OPENCODE_ID, KEPT, KEPT_HERE } = require('../../src/host/plus-settings');
+const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENTPLUS_TAKEN, OPENCODE_ID, OPENCODE_MODEL, KEPT, KEPT_HERE } = require('../../src/host/plus-settings');
+const { KEPT_KEY: OPENCODE_MODEL_KEY } = require('../../src/host/models');
 const { codexSettings } = require('../../src/host/codex-settings');
 const skillSettings = require('../../../src/engines/codex/skill-settings');
 
@@ -286,10 +289,12 @@ function remoteFake({ local = {}, remote = {}, opencodeHere = false, noSplit = f
 
 const triples = (done) => done.map(([from, to, v]) => [from, to, v]);
 
-test('OpenCode Agent Plus\'s settings each go to Agent Tower\'s of the same name, but the one Agent Tower has no setting for', () => {
+test('OpenCode Agent Plus\'s settings each go to Agent Tower\'s of the same name, but the one Agent Tower has no setting for and the model', () => {
   const names = Object.keys(OPENCODE_DECLARED);
   assert.equal(names.length, 23);
-  assert.deepEqual(names.filter((n) => !(n in OPENCODE_TAKEN)), ['loadRestoredTabs'], 'Agent Tower has no setting that loads restored tabs');
+  assert.deepEqual(names.filter((n) => !(n in OPENCODE_TAKEN)), ['model', 'loadRestoredTabs'],
+    'Agent Tower has no setting that loads restored tabs, and the model goes to the global state');
+  assert.deepEqual([OPENCODE_MODEL, OPENCODE_MODEL_KEY], ['model', 'agentTower.chat.openCodeModel']);
   assert.deepEqual(Object.keys(OPENCODE_TAKEN).filter((n) => !names.includes(n)), []);
   for (const [name, to] of Object.entries(OPENCODE_TAKEN)) {
     assert.equal(to, `agentTower.chat.${name}`);
@@ -311,7 +316,6 @@ test('in a local window OpenCode Agent Plus\'s settings are carried over from th
     'opencodeAgentPlus.pinPrompt': false, 'opencodeAgentPlus.tellOpenCodeYourTimeZone': false, 'opencodeAgentPlus.loadRestoredTabs': true });
   const done = await takePlusSettings(f);
   assert.deepEqual(triples(done), [
-    ['opencodeAgentPlus.model', 'agentTower.chat.model', 'amazon-bedrock/us.xai.grok-4.7'],
     ['opencodeAgentPlus.openCodeModels', 'agentTower.chat.openCodeModels', 'hide'],
     ['opencodeAgentPlus.useCtrlEnterToSend', 'agentTower.chat.useCtrlEnterToSend', true],
     ['opencodeAgentPlus.showFixActions', 'agentTower.chat.showFixActions', false],
@@ -324,7 +328,10 @@ test('in a local window OpenCode Agent Plus\'s settings are carried over from th
     ['opencodeAgentPlus.focusView', 'agentTower.chat.focusView', true],
     ['opencodeAgentPlus.pinPrompt', 'agentTower.chat.pinPrompt', false],
     ['opencodeAgentPlus.tellOpenCodeYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone', false],
-  ], 'one the user set here is left, and loadRestoredTabs is not carried');
+    ['opencodeAgentPlus.model', OPENCODE_MODEL_KEY, 'amazon-bedrock/us.xai.grok-4.7'],
+  ], 'one the user set here is left, loadRestoredTabs is not carried, and the model goes to the global state');
+  assert.equal('agentTower.chat.model' in f.user, false, 'the model setting is not written');
+  assert.equal(f.memo.get(OPENCODE_MODEL_KEY), 'amazon-bedrock/us.xai.grok-4.7');
   assert.equal(f.user['agentTower.chat.autosave'], false);
   assert.equal(f.user['opencodeAgentPlus.bedrock.profile'], 'work', 'OpenCode Agent Plus\'s own value stays');
   assert.ok(f.writes.every(([, , t]) => t === 1), 'written to the user\'s settings');
@@ -340,9 +347,43 @@ test('OpenCode Agent Plus\'s model is carried over only as an OpenCode model: a 
     const f = fake({ 'opencodeAgentPlus.model': model });
     const lines = [];
     assert.deepEqual(await takePlusSettings({ ...f, log: (l) => lines.push(l) }), []);
-    assert.equal('agentTower.chat.model' in f.user, false);
+    assert.deepEqual(['agentTower.chat.model' in f.user, f.memo.has(OPENCODE_MODEL_KEY)], [false, false]);
     assert.ok(lines.some((l) => l.startsWith(`not carried over: opencodeAgentPlus.model is ${JSON.stringify(model)}`)), model);
+    assert.ok(f.memo.get(KEPT).includes(OPENCODE_MODEL_KEY), 'and it is not looked at again');
   }
+});
+
+test('OpenCode Agent Plus\'s model goes to the OpenCode model new OpenCode conversations start with, not to the model setting, which picks the agent of New Conversation', async () => {
+  const model = 'amazon-bedrock/us.xai.grok-4.7';
+  const f = fake({ 'opencodeAgentPlus.model': model, 'agentTower.chat.model': 'claude/sonnet' });
+  assert.deepEqual(triples(await takePlusSettings(f)), [['opencodeAgentPlus.model', OPENCODE_MODEL_KEY, model]],
+    'with another agent\'s model in the setting, which new OpenCode conversations do not take');
+  assert.deepEqual([f.writes, f.user['agentTower.chat.model'], f.memo.get(OPENCODE_MODEL_KEY)], [[], 'claude/sonnet', model]);
+  f.memo.delete(OPENCODE_MODEL_KEY);
+  assert.deepEqual(await takePlusSettings(f), [], 'carried once: forgotten afterwards, it is not carried again');
+  assert.equal(f.memo.has(OPENCODE_MODEL_KEY), false);
+
+  /* Agent Tower already has an OpenCode model for new OpenCode conversations: one picked, or one in the model setting. */
+  const picked = fake({ 'opencodeAgentPlus.model': model });
+  picked.memo.set(OPENCODE_MODEL_KEY, 'amazon-bedrock/moonshotai.kimi-k2.5');
+  const named = fake({ 'opencodeAgentPlus.model': model, 'agentTower.chat.model': 'amazon-bedrock/moonshotai.kimi-k2.5' });
+  for (const g of [picked, named]) {
+    assert.deepEqual(await takePlusSettings(g), []);
+    assert.deepEqual([g.writes, g.memo.get(KEPT).includes(OPENCODE_MODEL_KEY)], [[], true], 'it counts as taken');
+  }
+  assert.equal(picked.memo.get(OPENCODE_MODEL_KEY), 'amazon-bedrock/moonshotai.kimi-k2.5', 'the one picked stays');
+  assert.equal(named.memo.has(OPENCODE_MODEL_KEY), false, 'the setting\'s comes first, and nothing is kept beside it');
+
+  /* A global state that cannot be written: tried again next time. */
+  const failing = fake({ 'opencodeAgentPlus.model': model });
+  const update = failing.state.update;
+  failing.state.update = async (k, v) => { if (k === OPENCODE_MODEL_KEY) throw new Error('no state'); return update(k, v); };
+  const lines = [];
+  assert.deepEqual(await takePlusSettings({ ...failing, log: (l) => lines.push(l) }), []);
+  assert.ok(lines.some((l) => l.startsWith('carrying opencodeAgentPlus.model over failed')));
+  assert.equal((failing.memo.get(KEPT) || []).includes(OPENCODE_MODEL_KEY), false);
+  failing.state.update = update;
+  assert.deepEqual(triples(await takePlusSettings(failing)), [['opencodeAgentPlus.model', OPENCODE_MODEL_KEY, model]]);
 });
 
 test('a page setting several replaced extensions had comes from Claude Code Plus, then Codex Plus, then OpenCode Agent Plus, the same whichever of them was carried first', async () => {

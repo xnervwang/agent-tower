@@ -408,6 +408,22 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   display: none !important;
 }
 
+/* What a page holds back while it opens (src/ui/chat-panel.js html data-opening, media/chat.js `opening`): the message
+   box's row of buttons until the models are given, and the log until the worktree bar and the read-only banner have
+   their place over it. They keep their room meanwhile, so that nothing moves when they show. */
+body[data-opening~="tools"] #tools {
+  visibility: hidden;
+}
+body:is([data-opening~="worktree"], [data-opening~="held"]) #middle {
+  visibility: hidden;
+}
+body[data-opening~="view"] #log {
+  visibility: hidden;
+}
+body[data-opening~="recent"] #welcome :is(.welcome-words > p, #recent) {
+  visibility: hidden;
+}
+
 /* ---------- the conversation ---------- */
 
 #middle {

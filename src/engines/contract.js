@@ -91,6 +91,10 @@
  *                              in this engine, its waitingTool (src/engines/codex/waiting-tool.js), as when its tab is
  *                              closed while it goes on in the conversation host; for one not open, as the work plan
  *                              plugin's mark says it waits for a permission.
+ *                              A row may have `prompt`, the conversation's first message from the user, when its title
+ *                              is another (a name the user gave it, or a title its agent made): the chat pages' history
+ *                              list matches a search against it too. Claude Code's rows give it (sessions.js summarize),
+ *                              and so do Codex rows titled by a name (mapper.js sessionInfoOf).
  *                              A Codex row's `title` is the name Codex gave it, else its first message as Codex's page
  *                              titles one it has no name for: the words after that message's last "## My request:" when
  *                              it went with files or the IDE's context (mapper.js requestOf). The conversation's title
@@ -811,8 +815,11 @@
  *                    thought in that thinking block (a positive whole number of milliseconds), when the program says,
  *                    live and replayed. A Claude Code reasoning with an empty `delta` is a thinking block of a signature
  *                    and no words (as Amazon Bedrock gives them), or, live, just after the words of a block that
- *                    streamed, how long that block thought (`durationMs`), its words not given again. A live one carries
- *                    the time it came as `at` (see `at`).
+ *                    streamed, how long that block thought (`durationMs`), its words not given again. OpenCode, which
+ *                    does not say how long the model thought, gives a live thought's `durationMs` the same way, on a
+ *                    reasoning event without words before the event that ends it, and a replayed one's on the event
+ *                    itself, from the times of its reasoning part in OpenCode's export. A live one carries the time it
+ *                    came as `at` (see `at`).
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
  *                    replayed; the events of one reply have the same one. Left out where the engine cannot tell, as for
@@ -918,6 +925,8 @@
  *                    `reason`, why it retries when the program's words name it ('noAnswer' for no answer from the
  *                    server, 'overloaded', 'serverError' for a status of 500 or above); and `hears` once the program
  *                    has said it sends a model request, so that it will also say when the retried one goes out.
+ *                    OpenCode's carries `reason` 'overloaded' for a rate limit, 'serverError' for a server's failure,
+ *                    or else `cause`, the error's words, for a page to say why it retries.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
@@ -1075,7 +1084,7 @@
  *     autoReviewStats?: object, memoryCitations?: object[], skills?: Array<{ name: string, path: string }>, kept?: true, unsure?: true } |
  *   { type: 'title', title: string } |
  *   { type: 'retry', attempt: number, waitMs?: number, error?: ProviderError, at: number, maxAttempts?: number | null, serverBusy?: boolean, message?: string,
- *     details?: string, errorInfo?: any, reason?: 'noAnswer' | 'overloaded' | 'serverError', hears?: true } |
+ *     details?: string, errorInfo?: any, reason?: 'noAnswer' | 'overloaded' | 'serverError', hears?: true, cause?: string } |
  *   { type: 'options', options: ConfigOption[] } |
  *   { type: 'commands', commands: Array<{ name: string, description: string, aliases?: string[] }> } |
  *   { type: 'compaction', status: 'running' | 'completed' | 'failed' | 'cancelled', id?: string, summary?: string, error?: string,

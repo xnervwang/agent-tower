@@ -20,9 +20,10 @@
  * and the font of the reply when it is drawn, and is drawn again when the theme changes. Pictures are kept by their
  * code and colours, so a reply drawn again as it streams shows them at once.
  *
- * chat.js calls decorate(box, { icon, post }) for each code block of language mermaid it draws (renderMarkdown): `box`
- * is the block's div.code holding its pre and copy button, `icon(name)` makes a codicon and `post(msg)` sends to the
- * extension. A block still being written has no language yet, so it stays code until it is closed or the turn ends.
+ * chat.js calls decorate(box, { icon, post, grew }) for each code block of language mermaid it draws (renderMarkdown):
+ * `box` is the block's div.code holding its pre and copy button, `icon(name)` makes a codicon, `post(msg)` sends to the
+ * extension and `grew()` is called each time the block may have changed its height (its picture shown and loaded, its
+ * source or its note shown), for the page to keep a log that was at its end there. A block still being written has no language yet, so it stays code until it is closed or the turn ends.
  */
 (function (root, factory) {
   const api = factory(root);
@@ -446,11 +447,13 @@
       img.width = width;
       img.height = Math.max(1, Math.round(pic.height * (width / pic.width)));
       img.addEventListener('error', () => { if (box._diagram === d) { d.sig = ''; show(box, 'failed'); } }, { once: true });
+      if (d.grew) img.addEventListener('load', () => { if (box._diagram === d) d.grew(); }, { once: true });
       img.src = pic.url;
       d.area.replaceChildren(img);
     } else d.area.replaceChildren();
     d.note.textContent = failed ? WORDS.undrawable : kind === 'picture' && turned ? WORDS.turned : '';
     d.note.hidden = !d.note.textContent;
+    if (d.grew) d.grew();
   }
 
   /* Every diagram on the page drawn again; one whose colours, width and picture are as they were is left as it is. */
@@ -489,7 +492,7 @@
 
   /* Draws the Mermaid block `box` (chat.js's div.code) as its diagram; false when the page has no mermaid to draw with
      or the block is not one chat.js drew. */
-  function decorate(box, { icon, post } = {}) {
+  function decorate(box, { icon, post, grew } = {}) {
     if (!doc || !LIBRARY || !box || box._diagram) return false;
     const pre = [...box.children].find((c) => c.tagName === 'PRE');
     if (!pre) return false;
@@ -507,7 +510,7 @@
     note.hidden = true;
     pre.before(area);
     box.append(tools, note);
-    const d = { code, pre, tools, toggle, open, area, note, sig: '', shown: null, turned: undefined };
+    const d = { code, pre, tools, toggle, open, area, note, sig: '', shown: null, turned: undefined, grew: typeof grew === 'function' ? grew : null };
     box._diagram = d;
     toggle.addEventListener('click', () => {
       if (sourceShown.has(code)) sourceShown.delete(code); else sourceShown.add(code);
