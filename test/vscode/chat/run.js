@@ -249,6 +249,7 @@ const { KNOWN } = require('./lib/known');
 const codexNetGuard = require('../lib/codex-net-guard');
 const compare = require('./lib/cx-compare');
 const jumpsCompare = require('./lib/cx-jumps-compare');
+const rowFold = require('./lib/cx-row-fold');
 const ccCompare = require('./lib/cc-compare');
 
 /*
@@ -493,9 +494,9 @@ async function main() {
     : { env: envIn, settings });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
-  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js), and cx-jumps-compare reads it
-     (lib/cx-jumps-compare.js). */
-  const comparing = compare.wanted(picked) || jumpsCompare.wanted(picked);
+  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js), cx-jumps-compare reads it
+     (lib/cx-jumps-compare.js) and cx-row-fold presses its rows (lib/cx-row-fold.js). */
+  const comparing = compare.wanted(picked) || jumpsCompare.wanted(picked) || rowFold.wanted(picked);
   if (comparing) neighbours.push(compare.official());
   /* The cc-compare steps picture each state in Claude Code's own panel too (lib/cc-compare.js). */
   if (ccCompare.wanted(picked)) neighbours.push(ccCompare.official());
@@ -6037,6 +6038,9 @@ async function main() {
        conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). After cx-compare: its live cases
        send turns into the long conversation, which cx-compare pictures as it was written. */
     if (!real && step('cx-jumps-compare')) await jumpsCompare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    /* What opens and folds each kind of row of a Codex conversation, and where the row then is, on Codex's own page and on
+       Agent Tower's, in each conversation detail mode (lib/cx-row-fold.js). */
+    if (!real && step('cx-row-fold')) await rowFold.run({ page, call, check, shot, until, sleep, frameWith, out: OUT, prepared: compared, user: p.user });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
     const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared };

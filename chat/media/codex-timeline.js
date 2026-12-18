@@ -1129,8 +1129,8 @@
       const shell = isShell(item.name);
       const shut = () => { entry.open = false; entry.el.classList.remove('open'); entry.head.setAttribute('aria-expanded', 'false'); };
       /* In the everyday detail mode neither a command's card nor a file change's diff opens, as Codex's page draws
-         those rows there: the row is a line with nothing under it (cx-noopen), its clicks kept from chat.js, which
-         would open it; a row it closed opens again once the default mode is back. */
+         those rows there: the row is a line with nothing under it (cx-noopen), its head no button (plainHead), its
+         clicks kept from chat.js, which would open it; a row it closed opens again once the default mode is back. */
       const noOpen = prose() && (shell || item.name === 'apply_patch');
       entry.el.classList.toggle('cx-noopen', noOpen);
       if (noOpen && entry.open) { entry.cxProseShut = true; shut(); }
@@ -1203,6 +1203,29 @@
       }
       /* A command automatic review declined then takes its own words in their place. */
       paintAutoDeclined(entry, auto, shut);
+      plainHead(entry, noOpen);
+    }
+    /* The head of a row that does not open (`plain`) is no button there, as Codex's page draws such a row in the
+       everyday detail mode: the Tab key passes it by, a screen reader reads its words and no state of a fold, and it has
+       no tip saying it opens. chat.js makes every call's head a button and says again whether it is open each time it
+       draws the row, just before this; the head is a button again once the row opens again. */
+    function plainHead(entry, plain) {
+      const h = entry.head;
+      if (plain) {
+        if (!entry.cxPlainHead) entry.cxPlainHead = { title: h.title || '' };
+        else if (h.title) entry.cxPlainHead.title = h.title;
+        h.removeAttribute('role');
+        h.removeAttribute('tabindex');
+        h.removeAttribute('aria-expanded');
+        h.title = '';
+        return;
+      }
+      if (!entry.cxPlainHead) return;
+      h.setAttribute('role', 'button');
+      h.tabIndex = 0;
+      h.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
+      if (!h.title) h.title = entry.cxPlainHead.title;
+      entry.cxPlainHead = null;
     }
     function entriesNow() { return typeof deps.entries === 'function' ? deps.entries() : []; }
     /* A command automatic review declined (`auto`, autoDeclined), as Codex's page draws it: a shield where the row's dot
