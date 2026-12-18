@@ -31,10 +31,11 @@
  *   OG9  the sound button of one OpenCode page turns agentTower.chat.chime, and with it the sound button of another
  *        OpenCode page and of a Claude Code page
  *   OG10 the page reloaded (Developer: Reload Webviews): the words left in its box are there from the first frame it is
- *        seen, the box as tall on every frame; a Pasted text and a picture in the box but not sent are gone, and the file
+ *        seen once it has painted, the box as tall on every such frame; a Pasted text and a picture in the box but not sent are gone, and the file
  *        open beside the conversation, which the pill's × left out of the message, goes with it again
  *   OG11 the sidebar: a conversation opened from its home page, then another picked from its history list, each read
- *        from the first frame of the page the sidebar builds for it with the checks of lib/open-flash.js
+ *        from the first frame of the page the sidebar builds for it with the checks of lib/open-flash.js, and its log,
+ *        once it has rows, keeping their place
  *   OG12 with agentTower.chat.runInBackground on, a conversation whose tab was closed while the conversation host ran its
  *        turn, the turn ending while the window reloads, opened from its id: the checks of lib/open-flash.js from the
  *        first frame of its page
@@ -317,6 +318,19 @@ async function run(t) {
   /* A new page of conversation `x`, as recordNew() tells it. */
   const newPageOf = (x) => !window.__gapsBefore && !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log');
   const opensShown = (l) => l.rows > 0 && l.seen && !l.opening;
+  /* Of a page read with lib/open-flash.js's reader, timeline `tl`: what it shows once it has painted before its log
+     has rows, and the checks that once the log has rows its header, log and foot keep their place and size. */
+  const rowsStay = (kind, tl) => {
+    const painted = (tl.paint.find(([n]) => n === 'first-paint') || [])[1];
+    const seen = tl.samples.filter((x) => x.seen && painted !== undefined && x.t >= painted);
+    const empty = seen.filter((x) => x.rows <= 0);
+    const full = seen.filter((x) => x.rows > 0);
+    const last = lastOf(full);
+    const where = (r) => (r ? [r[0], r[1], r[3]] : null);
+    const moved = full.filter((x) => !same(where(x.head), where(last.head)) || !same(where(x.foot), where(last.foot)) || !same(where(x.middle), where(last.middle)));
+    console.log(`  note  opencode-gaps ${kind}: painted at ${painted} ms; ${empty.length} frames painted before the log has rows${empty.length ? `, from ${Math.round(empty[0].t)} to ${Math.round(empty[empty.length - 1].t)} ms, the header ${JSON.stringify(empty[0].head)}, the log ${JSON.stringify(empty[0].middle)}` : ''}; with rows from ${full.length ? Math.round(full[0].t) : '-'} ms the header ${last ? JSON.stringify(last.head) : '-'}, the log ${last ? JSON.stringify(last.middle) : '-'}`);
+    check(full.length > 0 && !moved.length, `${kind}: once its log has rows, its header, log and foot keep their place and size`, { moved: moved.slice(0, 2), last: last && { head: last.head, middle: last.middle, foot: last.foot } });
+  };
   const modelOf = (f) => f.evaluate(() => document.getElementById('model').dataset.current || '');
   const closeMenu = async (f) => {
     await f.press('#modelMenu .model-filter', 'Escape').catch(() => {});
@@ -696,15 +710,17 @@ async function run(t) {
       const before = await a.f.evaluate(draftNow);
       const rec = await recordNew(newPageOf, A, () => call('await vscode.commands.executeCommand("workbench.action.webview.reloadWebviewAction"); return true;'),
         String(draftNow), {}, (l) => l.seen && l.rows > 0, { after: 2000 });
-      keep('og10-reload', { before, samples: rec.samples });
-      const seen = rec.samples.filter((x) => x.seen);
+      keep('og10-reload', { before, paint: rec.paint, samples: rec.samples });
+      /* What is on the screen: the frames of a page seen once it has painted (performance's first-paint). */
+      const painted = (rec.paint.find(([n]) => n === 'first-paint') || [])[1];
+      const seen = rec.samples.filter((x) => x.seen && painted !== undefined && x.t >= painted);
       const values = [...new Set(seen.map((x) => x.value))];
       const heights = [...new Set(seen.map((x) => x.input))];
       console.log(`  note  opencode-gaps: before the reload the box held ${JSON.stringify(before.value)} with ${before.chips} things to go with it; the new page read on ${rec.samples.length} frames, seen on ${seen.length}, its box ${JSON.stringify(values)} ${JSON.stringify(heights)}px high`);
-      check(!!rec.f && seen.length > 0, 'the page reloads, and its new page is read from its first frame', { found: !!rec.f, frames: rec.samples.length, opened: rec.opened });
+      check(!!rec.f && seen.length > 0, 'the page reloads, and its new page is read from its first frame', { found: !!rec.f, frames: rec.samples.length, painted, opened: rec.opened });
       const filled = seen.find((x) => x.value === DRAFT);
-      check(seen.length > 0 && values.length === 1 && values[0] === DRAFT && heights.length === 1, 'the words left in the box are there from the first frame the page is seen, the box as tall on every frame',
-        { values, heights, first: seen[0], filled: filled && { t: filled.t, input: filled.input, rows: filled.rows, status: filled.status }, emptyFrames: seen.filter((x) => x.value !== DRAFT).length });
+      check(seen.length > 0 && values.length === 1 && values[0] === DRAFT && heights.length === 1, 'the words left in the box are there from the first frame the page is seen once it has painted, the box as tall on every such frame',
+        { painted, values, heights, first: seen[0], seenBefore: rec.samples.filter((x) => x.seen).length - seen.length, filled: filled && { t: filled.t, input: filled.input, rows: filled.rows, status: filled.status }, emptyFrames: seen.filter((x) => x.value !== DRAFT).length });
       if (rec.f) a.f = rec.f;
       const pillBack = await until(async () => { const p = await pill(); return /ctx-file/.test(p) && p.includes(BESIDE) && !/\bdropped\b/.test(p) ? p : null; }, 10000);
       const last = lastOf(seen);
@@ -737,6 +753,7 @@ async function run(t) {
         const tl1 = { found: one.f ? 1 : null, opened: one.opened, paint: one.paint, samples: one.samples };
         keep('og11-from-home', tl1);
         console.log(`  note  opencode-gaps ${flash.summary('sidebar from its home page', { ...tl1, origin: 0, frames: [] })}`);
+        rowsStay('sidebar, opened from its home page', tl1);
         check(((await ext('return api.test.sidebar();')) || {}).current === A, 'a click on its row shows it in the sidebar', await ext('return api.test.sidebar();').catch(() => null));
         flash.judge(check, 'sidebar, opened from its home page', tl1);
         flash.judgeSteady(check, 'sidebar, opened from its home page', tl1);
@@ -756,6 +773,7 @@ async function run(t) {
         const tl2 = { found: two.f ? 1 : null, opened: two.opened, paint: two.paint, samples: two.samples };
         keep('og11-switched', tl2);
         console.log(`  note  opencode-gaps ${flash.summary('sidebar switched to another', { ...tl2, origin: 0, frames: [] })}`);
+        rowsStay('sidebar, switched to another conversation', tl2);
         check(((await ext('return api.test.sidebar();')) || {}).current === b.id, 'a click on its row in the history list shows it in the sidebar in place of the first', await ext('return api.test.sidebar();').catch(() => null));
         flash.judge(check, 'sidebar, switched to another conversation', tl2);
         flash.judgeSteady(check, 'sidebar, switched to another conversation', tl2);
