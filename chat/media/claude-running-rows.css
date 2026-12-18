@@ -193,8 +193,9 @@ body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
 body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child {
   display: none;
 }
-/* The arrow after the title shows only while the row is pointed at or the title has keyboard focus; the page's focus
-   ring then goes round the title and its arrow, 2px inside the title's box, and the head's own arrow is hidden. */
+/* The arrow after the title, 2px clear of its last letter, shows while the row is pointed at, the title has keyboard
+   focus or the row is open, as the panel's; the page's focus ring then goes round the title and its arrow, 2px inside
+   the title's box, and the head's own arrow is hidden. */
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .chev {
   display: none;
 }
@@ -208,8 +209,12 @@ body[data-agent="Claude Code"] .tool.agent-row .agent-caret::before {
   content: '\eab6';
   font: normal normal normal 12px/1 codicon;
 }
+body[data-agent="Claude Code"] .tool.agent-row .tool-summary > .agent-caret {
+  margin-left: 2px;
+}
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head:hover .agent-caret,
-body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary:focus-visible .agent-caret {
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary:focus-visible .agent-caret,
+body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret {
   visibility: visible;
 }
 body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret::before {
