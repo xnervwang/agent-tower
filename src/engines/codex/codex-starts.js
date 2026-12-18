@@ -4,15 +4,14 @@
 
 'use strict';
 /*
- * When each codex program of this user that runs now started, for telling whether all of them started after a moment
- * (plugin-strays.js dropOldCaches): codexStarts() resolves to the starts in milliseconds since the epoch, [] when none
- * runs, or null when that cannot be told: a listing that fails, or a codex process whose start cannot be read.
+ * The start times of this user's running codex programs, for plugin-strays.js dropOldCaches to tell whether all of them
+ * started after a given moment. codexStarts() resolves to the start times in milliseconds since the epoch, [] when none
+ * runs, or null when the listing fails or a codex process's start cannot be read.
  *
  *   Linux     /proc: each process of this user whose command name is codex, its start from field 22 of its stat file
  *             and the boot time in /proc/stat
  *   macOS and the other systems with ps
- *             one `ps -A -o uid=,lstart=,comm=` in the C locale and UTC, the processes of this user whose command is
- *             codex
+ *             one `ps -A -o uid=,lstart=,comm=` in the C locale and UTC, filtered the same way
  *   Windows   one PowerShell query of Win32_Process for codex.exe, its creation time; the processes of other users are
  *             counted too, which keeps the answer on the safe side
  */
@@ -83,7 +82,7 @@ const WINDOWS_SCRIPT = [
   '}',
 ].join('\n');
 
-/* The answer of WINDOWS_SCRIPT: the starts, or null. */
+/* The start times in what WINDOWS_SCRIPT prints, or null. */
 function windowsStarts(text) {
   let d;
   try { d = JSON.parse(String(text).trim().split('\n').pop()); } catch (_) { return null; }

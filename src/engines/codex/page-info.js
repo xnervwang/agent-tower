@@ -56,15 +56,16 @@
  * codex-windows.json is written beside itself and renamed into place (replace-file.js), so a window that reads it while
  * another writes it gets the whole of one or the other.
  *
- * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is judged
- * against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
+ * Where that window comes from, for a usage event's contextWindowFrom ({ kind, value, asked?, most?, file? }), is
+ * judged against the window reported: `kind` is 'setting' when the contextWindow setting gave Codex a
  * model_context_window as it loaded the conversation, else 'config' when config.toml has one for the conversation's
  * folder (its own, a project's .codex/config.toml, or a -c of the channel's; `file` names the file when there is one),
- * else 'default', Codex's own for the model. `value` is the full window Codex works with, of which it reports 95%:
- * the one asked for, or the model's maximum Codex caps it at, with the one asked for as `asked` and `most` true. When the window
- * reported is none the source can give (Codex loaded the conversation before config.toml changed, say), or config.toml
- * has not been read yet for the folder, there is no contextWindowFrom. The folder's config.toml is read before a
- * conversation there is started or opened (windows.prepare), so that the count Codex sends as it loads one has it.
+ * else 'default', Codex's own for the model. `value` is the full window Codex works with, of which it reports 95%: the
+ * one asked for, or the model's maximum Codex caps it at, with the one asked for as `asked` and `most` true. When the
+ * window reported is none the source can give (Codex loaded the conversation before config.toml changed, say), or
+ * config.toml has not been read yet for the folder, there is no contextWindowFrom. The folder's config.toml is read
+ * before a conversation there is started or opened (windows.prepare), so that the count Codex sends as it loads one
+ * has it.
  *
  * Codex's thread/read gives a turn's items but not the model, effort or token count it ran with; its rollout has them:
  * a turn_context row with the turn's id, model and effort, then a token_count row after each model call, which belongs

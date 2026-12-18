@@ -43,9 +43,8 @@ turn All or New conversations on or off (see "Changing your list" below).
    Supervisor panel.
 
 === run-yourself
-Call the tools yourself, from this conversation, to pass messages, rename conversations or change your list. Before it
-acts on a request, Agent Tower checks whether this conversation made that call with those arguments shortly before.
-When it did not, Agent Tower refuses the request.
+Call the tools yourself, from this conversation, to pass messages, rename conversations or change your list. Agent Tower
+carries out a request only if this conversation made the same call, with the same arguments, shortly before.
 
 === own-message
 A message you send with `supervise_relay` is the user's own message in that conversation. Agent Tower hands the
@@ -385,8 +384,8 @@ On Linux, when a detached command stops, Agent Tower queues a notice in this con
 when the conversation is idle. While the command waits, no model runs and you take no turns. Give the loop a time
 limit, such as 30 minutes, and start it again if it ends before the result is in.
 
-Agent Tower sends these notices only on Linux, and only in Agent Tower's All features token mode, or in Custom mode with
-`agentTower.chat.codex.detachedEndNotices` on. Otherwise use a wake-up (below) for such a row.
+These notices come only in Agent Tower's All features token mode, or in Custom mode with
+`agentTower.chat.codex.detachedEndNotices` on. Otherwise, or off Linux, use a wake-up (below) for such a row.
 
 ### Wake-ups
 

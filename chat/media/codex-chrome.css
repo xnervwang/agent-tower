@@ -945,7 +945,7 @@ body.cx-chrome #ring > .cx-ring-share {
   height: 100%;
   background: var(--vscode-charts-blue);
 }
-/* On a Codex page the meter's bar is in the page's green, as the rest of the page is (media/chat.css). */
+/* On a Codex page the meter's bar is in the page's accent colour (--cx-accent, media/chat.css). */
 body[data-agent="Codex"] .cx-meter-fill {
   background: var(--cx-accent);
 }
@@ -1492,12 +1492,12 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
   flex: 0 1 auto;
   min-width: 0;
 }
-/* On a conversation's page the pill gives up room before the row's other parts while it loads, so that the bar, wider
-   than most models' names, takes no line of the row's (codex-chrome.js fitWords lays the row out for the model's name
-   where it knows it, and keeps no room beside the bar where it does not). In a box wider than 400px Plan's and IDE
-   context's words, which take the row's room from their icons up (above), have it before the bar does, and the bar
-   before the spacer: a bar at its whole width would leave them short of their words. None of this holds while
-   codex-chrome.js lays the row out for the name (#tools data-cx-guess), when the pill is as it is with the name. */
+/* While the models load on a conversation's page, the model pill gives up room before the row's other parts, so that
+   its loading bar, wider than most model names, does not push the row onto a second line (codex-chrome.js fitWords lays
+   the row out for the model's name when it knows the name, and leaves no room beside the bar when it does not). In a
+   box wider than 400px the Plan and IDE context labels get room before the bar, and the bar before the spacer: at its
+   full width the bar would cut those labels short. None of this applies while codex-chrome.js lays the row out for the
+   name (#tools data-cx-guess), when the bar is given the name's width. */
 body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-model-state="loading"]) {
   flex-shrink: 9999;
 }
@@ -1691,17 +1691,17 @@ body.cx-chrome #tools #historyBtn {
   display: none;
 }
 /* The agent map's pill ("goal paused", "1 timer") ends the row's left part, right before its spacer (codex-chrome.js
-   puts it there), so that it takes only the spacer's room as it comes and goes. In a wider box it stays in the row while
-   every part fits, and moves with the ring to the line under the row when they do not (data-cx-line, above), just left
-   of the ring there. In the narrow box, where the model's name has its
-   own line above the buttons, the pill moves up to the right end of that line if there is room for it there
-   (composer-fit.js sets #tools data-map-up). It then comes after IDE context, and after the context ring if that has
-   moved up too, and the composer keeps two lines, as Codex's footer keeps its pill on a line with its other parts.
-   Where there is no room, the pill takes a line of its own over the model's line, at the right end, so the buttons keep
-   the width they would have without it, and the buttons' line stays at the box's foot with nothing opening under it as
-   the pill comes and goes (a sub-agent starting, a command left running): the box grows upward by that line, as by a
-   line of text. A pill there only for the running turn's commands, which comes and goes with each of them, is left out
-   of a row that has no room for it (data-map-off, below), so that the box does not grow and shrink each time. */
+   puts it there), so that it takes only the spacer's room. In a wider box it stays in the row while every part fits,
+   and moves with the ring to the line under the row when they do not (data-cx-line, above), just left of the ring
+   there. In the narrow box, where the model's name has its own line above the buttons, the pill moves up to the right
+   end of that line if there is room for it there (composer-fit.js sets #tools data-map-up). It then comes after IDE
+   context, and after the context ring if that has moved up too, and the composer keeps two lines, as Codex's footer
+   keeps its pill on a line with its other parts. Where there is no room, the pill takes a line of its own over the
+   model's line, at the right end, so the buttons keep the width they would have without it, and the buttons' line stays
+   at the box's foot with nothing opening under it as the pill comes and goes (a sub-agent starting, a command left
+   running): the box grows upward by that line, as by a line of text. A pill there only for the running turn's commands,
+   which comes and goes with each of them, is left out of a row that has no room for it (data-map-off, below), so that
+   the box does not grow and shrink each time. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo)) {
     position: relative;
@@ -1756,11 +1756,10 @@ body.cx-chrome #stop.cx-stop-armed::after {
   line-height: 1;
   user-select: none;
 }
-/* The rail beside the log's scrollbar rather than over it, on Codex's page: its right edge
-   at the scrollbar's left (--sb, chat.js), so the scrollbar keeps its column at the page's right edge. While the rail
-   can show, the log's right padding is its 27px and 17px beside it, so the column ends 44px short of the scrollbar;
-   the pinned message and an open request (--ask-w, chat.css)
-   follow that padding. With the rail off the page keeps chat.css's 35px. */
+/* The rail beside the log's scrollbar rather than over it, on Codex's page: its right edge at the scrollbar's left
+   (--sb, chat.js), so the scrollbar keeps its column at the page's right edge. While the rail can show, the log's right
+   padding is its 27px and 17px beside it, so the column ends 44px short of the scrollbar; the pinned message and an
+   open request (--ask-w, chat.css) follow that padding. With the rail off the page keeps chat.css's 35px. */
 body[data-agent="Codex"] {
   --cx-rail-room: 44px;
   --ask-w: min(var(--dock), calc(100% + var(--cx-rail-room) - var(--page-side) + var(--sb, 0px)));
@@ -1793,9 +1792,10 @@ body[data-agent="Codex"] #log > .question.cx-rail-by:not(.settled) {
 body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
   width: 100%;
 }
-/* Answered, a choice's row has two columns (chat.css), and words of your own read in the second, where a picked
-   choice's name does, as plain text: left in the third column the box they were written in made one of its own at the
-   row's end, as wide as the box's starting size, and cut the words. */
+/* Once the question is answered, a choice's row has two columns (chat.css). The user's own answer goes in the second,
+   where a picked choice's name goes, and loses its box so that it reads as plain text. Left in the third column, the
+   box it was typed in made a column of its own at the row's end, as wide as the box's starting size, and cut the words
+   off. */
 body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
   grid-column: 2;
   margin: 0;

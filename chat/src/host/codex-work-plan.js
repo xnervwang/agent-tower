@@ -303,7 +303,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   const hooksListed = new vscode.EventEmitter();
   subs.push(hooksListed);
   const hooksKey = () => review.map((h) => `${h && h.key}\u0000${h && h.currentHash}\u0000${h && h.trustStatus}`).sort().join('\n');
-  /* The other copies of the plugin Codex loaded at the last look, and whether it loaded this one too. */
+  /* What the last look found (besides(), below). */
   let others = [];
   let oursLoaded = true;
   let lastSaid = '';
@@ -407,8 +407,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { const st = fs.statSync(path.join(codexHome, 'config.toml')); return `${st.mtimeMs}:${st.size}`; } catch (_) { return 'none'; }
   };
 
-  /* Codex loads other copies of the plugin, `ids` (none: the row has nothing to say about them), and this one too when
-     `loaded`. */
+  /* Takes in what a look found, `ids` and `loaded` as for othersDetail(), with the row's notice. */
   function besides(ids, loaded) {
     others = Array.isArray(ids) ? ids.slice() : [];
     oursLoaded = loaded !== false;
@@ -555,9 +554,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * earlier pass found is kept and nothing it went by has changed, that is taken up; otherwise Codex is looked at, and
    * what is found kept when no step failed and nothing it goes by changed while it was looked at.
    */
-  /* Codex's cache of the copies the extensions Agent Tower replaces installed, looked at from config.toml's text in
-     CODEX_HOME `at`, so that it goes once nothing runs it even while nothing here starts Codex (plugin-strays.js
-     dropOldCaches): on every pass, and on every tick, since a codex program started before may end only after a pass. */
+  /* The copies of the plugin that the extensions Agent Tower replaces installed are left in Codex's cache;
+     plugin-strays.js dropOldCaches removes it once no codex program can still run them, reading the text of config.toml
+     in CODEX_HOME `at`, so that this works even when nothing here starts Codex. It runs on every pass, and on every
+     tick, since a codex program started earlier may end only after a pass. */
   function lookAtOldCaches(at) {
     if (!at) return;
     require('../../../src/engines/codex/plugin-strays').dropOldCaches(at, null, { starts: cacheStarts }).catch(() => { /* again on the next look */ });

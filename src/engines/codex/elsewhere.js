@@ -39,21 +39,20 @@
  *                      shows while Codex refuses the conversation runs where this machine cannot see, as on another
  *                      machine sharing CODEX_HOME, and its letting go cannot be seen either.
  *   listed rows        each listed conversation another process holds gets `elsewhere`, one place: { kind, label,
- *                      detail, running } (docs/protocol.md Session), one for each process that holds it, PLACES_MAX at most, with
- *                      `processes` and `procs` as Claude Code's engine gives them (processesOf). A holder letting go is
- *                      left out. `running` is
- *                      whether a turn runs there: always for `codex exec`, which holds a conversation only while it runs
- *                      one; for another holder, whether the conversation's newest turn has no end yet, as Codex reads
- *                      it from the rollout the holder writes (it reports the conversation itself as notLoaded). While
- *                      a turn runs there the row's status is 'working', unless it is 'waiting' for an approval asked
- *                      there (waiting-marks.js). While the list has been read in the last 10 minutes, the holders of
- *                      its conversations and whether their turns run are read again every 15 seconds, and
- *                      onDidChangeSessions gets { sessionId } for each that changed; and a lock Codex takes or lets go
- *                      of (it makes the conversation's file in thread-writer-locks/ when it takes the lock and removes
- *                      it when it lets go) is told at once, so that a row whose conversation another process has just
- *                      opened is marked before it is clicked. The rows a listing gives again with no app-server
- *                      read get their places the same way (keptRows), and are watched from then on, so that a row is
- *                      marked while no Codex program runs for this window.
+ *                      detail, running } (docs/protocol.md Session), one for each process that holds it, PLACES_MAX at
+ *                      most, with `processes` and `procs` as Claude Code's engine gives them (processesOf). A holder
+ *                      letting go is left out. `running` is whether a turn runs there: always for `codex exec`, which
+ *                      holds a conversation only while it runs one; for another holder, whether the conversation's
+ *                      newest turn has no end yet, as Codex reads it from the rollout the holder writes (it reports the
+ *                      conversation itself as notLoaded). While a turn runs there the row's status is 'working', unless
+ *                      it is 'waiting' for an approval asked there (waiting-marks.js). While the list has been read in
+ *                      the last 10 minutes, the holders of its conversations and whether their turns run are read again
+ *                      every 15 seconds, and onDidChangeSessions gets { sessionId } for each that changed; and a lock
+ *                      Codex takes or lets go of (it makes the conversation's file in thread-writer-locks/ when it
+ *                      takes the lock and removes it when it lets go) is told at once, so that a row whose conversation
+ *                      another process has just opened is marked before it is clicked. The rows a listing gives again
+ *                      with no app-server read get their places the same way (keptRows), and are watched from then on,
+ *                      so that a row is marked while no Codex program runs for this window.
  *   describeDeletion(ids, { planDir })   engine method, Promise of [{ sessionId, what }]: what deleting each removes,
  *                      for the confirmation: the rollout and how many sub-agent conversations,
  *                      with their size on disk, or that Codex has none (one sent no message, which Codex never writes
@@ -100,12 +99,13 @@ const PLACES_MAX = 8;
 const UNENDED = Object.freeze(['inProgress', 'interrupted']);
 
 /*
- * A listed row's `processes` and `procs` for holders `hs` (holders.js holdersOfThread, each with a place), as Claude
- * Code's engine gives them: how many processes have the conversation open, when that is more than one, and each of them,
- * the oldest first, with its pid, its start, its place and, for another VS Code window's, that window's extension host.
- * No app-server of this window has a conversation open while another process holds it, Codex's writer lock being
- * exclusive, so only the holders count. A holder only a host record names has no Codex process to name, and is counted
- * but not listed. A process of Codex's panel keeps `extensionHost`, for forWindow() to tell its window's own.
+ * The `processes` and `procs` fields of a listed row, as Claude Code's engine gives them: how many processes have the
+ * conversation open, when that is more than one, and each of them, oldest first, with its pid, its start, its place
+ * and, for another VS Code window's process, that window's extension host. `hs` are the holders (holders.js
+ * holdersOfThread, each with a place). Codex's writer lock is exclusive, so no app-server of this window has a
+ * conversation open while another process holds it, and only the holders count. A holder named only by a host record
+ * has no Codex process of its own: it is counted but not listed. A process of Codex's panel keeps `extensionHost`, so
+ * that forWindow() can tell its own window's.
  */
 function processesOf(hs) {
   const procs = hs.filter((h) => !h.record && h.pid > 0).slice(0, PLACES_MAX).map((h) => ({
@@ -271,7 +271,7 @@ function create(api) {
     if (sn.text !== null && !sn.files.has(String(id).toLowerCase())) return [];
     return H.holdersOfThread(id, sn.opts).filter((h) => !h.leaving && h.place);
   };
-  /* A row's fields for holders `hs`, a turn running there as `runs` says (always for `codex exec`). */
+  /* A row's fields for holders `hs`; `runs` says whether a turn runs there (always true for `codex exec`). */
   const fieldsOf = (hs, runs) => ({ elsewhere: hs.slice(0, PLACES_MAX).map((h) => ({ ...h.place, running: h.kind === 'exec' || runs })), ...processesOf(hs) });
   /* Whether the newest turn of `id` has not ended, kept by Codex's updatedAt of the conversation: id → { updatedAt,
      running }. `fresh` reads it again whatever was kept. */
@@ -289,7 +289,7 @@ function create(api) {
     turns.set(id, { updatedAt: k && fresh ? k.updatedAt : updatedAt, running: runs });
     return runs;
   }
-  /* What the list shows of `id` elsewhere now, as one string to compare (signOf): '' when nothing else keeps it open. */
+  /* What the list shows of `id` elsewhere now (signOf): '' when nothing else keeps it open. */
   async function stateNow(id, sn) {
     if (api.open.has(id)) return '';
     const hs = holdersNow(id, sn);
@@ -516,8 +516,8 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
     return (c && c.env && c.env.CODEX_HOME) || env.CODEX_HOME || path.join(ctx.home || os.homedir(), '.codex');
   };
   const lockText = () => { try { return fs.readFileSync(path.join(proc, 'locks'), 'utf8'); } catch (_) { return null; } };
-  /* The holders that keep `id` open now, [] for none; `text` the lock list read for all of them, null where there is
-     none. */
+  /* The holders that keep `id` open now; `text` is the lock list read once for all the rows, null where there is none.
+     */
   const holdersAt = (id, codexHome, asker, text, locks) => H.holdersOfThread(id, { codexHome, proc, hostPid: asker, hosts, home: ctx.home,
     alive: ctx.alive || H.pidAlive, exclude: [], now: Date.now(), ...(text === null ? {} : { text, locks }) }).filter((h) => !h.leaving && h.place);
   /* id -> { codexHome, asker, places, sign } of the rows last given: `places` [{ label, running }], [] for one with no
@@ -525,8 +525,8 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   const listed = new Map();
   let listedAt = 0;
   let stopped = false;
-  /* The fields of `id` now, as keptRows() gives them, or null: a turn runs at a place that is not `codex exec` as it ran
-     at the place of the same label the row had (`was`, its places). */
+  /* The fields of `id` now, as keptRows() gives them, or null: a turn runs at a place that is not `codex exec` as it
+     ran at the place of the same label the row had (`was`, its places). */
   const placesNow = (id, codexHome, asker, was, text, locks) => {
     const hs = holdersAt(id, codexHome, asker, text, locks);
     if (!hs.length) return null;

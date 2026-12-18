@@ -51,20 +51,19 @@
  *                    the plans, and the link goes LINK_MS later unless config.toml registers that copy again
  *                    (dropOldLinks). Returns [{ id, copied: [thread id], linked }].
  *   dropOldCaches(home, config, { now, starts })
- *                    removes Codex's cache of the copies the extensions Agent Tower replaces installed (REPLACED_MARKETS),
- *                    <home>/plugins/cache/<marketplace>, once no codex program can still run their hooks: their last
- *                    releases take the registration out of config.toml and leave the cache, since a conversation that a
- *                    codex program started before that still runs its hooks from there. While config.toml `config`
- *                    names neither the marketplace nor a plugin of it (with `config` null, while the text of
- *                    <home>/config.toml does not hold the marketplace's name at all, so that a window can look without
- *                    starting Codex), the first time that is seen is written beside
- *                    the plans (cacheLeftFile), as the time config.toml was last written then (the time of the call
- *                    when that is later or cannot be read): a codex program started after it read a config.toml
- *                    that names nothing of it. At a later call, once every codex program of the user then running
- *                    started after that time (`starts()`, codex-starts.js), none of them loaded that copy, and the
- *                    folder goes. When the starts cannot be told, it stays. While config.toml names it again, the
- *                    record goes. A cache folder that is a link is left alone. Resolves to the marketplaces whose
- *                    cache went.
+ *                    removes Codex's cache of the plugin copies that the extensions Agent Tower replaces had installed
+ *                    (REPLACED_MARKETS), <home>/plugins/cache/<marketplace>, once no codex program can still run their
+ *                    hooks. Their last releases take the registration out of config.toml but leave the cache, since a
+ *                    conversation that a codex program started earlier still runs its hooks from there. The first call
+ *                    that finds config.toml naming neither the marketplace nor a plugin of it writes a record beside
+ *                    the plans (cacheLeftFile) holding the time config.toml was last written (or the time of the call,
+ *                    when that is earlier or cannot be read): a codex program started after it read a config.toml that
+ *                    names nothing of the copy. With `config` null the test is whether the text of <home>/config.toml
+ *                    mentions the marketplace's name at all, so that a window can look without starting Codex. A later
+ *                    call removes the folder once every codex program of the user that is running started after the
+ *                    recorded time (`starts()`, codex-starts.js), so that none of them loaded that copy; when the start
+ *                    times cannot be read, the folder stays. While config.toml names it again, the record goes. A cache
+ *                    folder that is a link is left alone. Resolves to the marketplaces whose cache went.
  *   installedHere(id, home)     whether an editor on this machine holds a copy of extension `id` it has not marked for
  *                    deletion (chat/src/shared/installed-copies.js)
  */
@@ -75,7 +74,7 @@ const copies = require('../../../chat/src/shared/installed-copies');
 const names = require('./plugin-names');
 const plans = require('./plugin-plans');
 const { codexStarts } = require('./codex-starts');
-/* The extensions Agent Tower replaces, which keep no copy (kept()). */
+/* The extensions Agent Tower replaces; they keep no copy (kept()). */
 const REPLACED = require('../../old-extensions').IDS;
 
 /* How long the link at another copy's data folder stays after its plans moved. */
@@ -120,8 +119,7 @@ function idsNamed(name, home = os.homedir()) {
   return [...ids];
 }
 
-/* Whether an installed extension keeps the copy `id` (see the top). The extensions Agent Tower replaces keep none,
-   installed or not: their last releases only undo what the earlier ones changed. */
+/* Whether an installed extension keeps the copy `id` (see the top). */
 function kept(config, id, installed) {
   const m = config.marketplaces[marketOf(id)];
   const source = m && typeof m === 'object' && typeof m.source === 'string' ? m.source : '';
@@ -205,8 +203,8 @@ function dropOldLinks(home, config, { now = Date.now() } = {}) {
   return gone;
 }
 
-/* The marketplaces the extensions Agent Tower replaces registered their copies of the plugin from: Codex Plus's, and
-   the one of its earlier name (EARLIER). */
+/* The marketplaces from which the extensions Agent Tower replaces registered their copies of the plugin: Codex Plus's,
+   and the one of its earlier name (EARLIER). */
 const REPLACED_MARKETS = Object.freeze(['codex-plus', 'codex-extras']);
 /* Beside the plans, one for each of REPLACED_MARKETS whose cache config.toml no longer names: { at }. */
 const cacheLeftFile = (market) => `cache-left-${market}.json`;

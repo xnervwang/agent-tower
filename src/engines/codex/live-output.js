@@ -29,8 +29,8 @@
  * time. `interval`, `lateInterval`, `slowInterval`, `shown`, `lateMax` and `max` are there for checks.
  *
  * A page draws a command's output as text, so a terminal's colour and cursor codes in it (ESC [ ... letter, ESC ] ...
- * BEL or ESC \, ESC ( B) would be boxes and bracket codes between the words: plainOutput(text) leaves them out, and an event
- * leaves them out too, holding back a code its wait got only the start of until the rest of it comes.
+ * BEL or ESC \, ESC ( B) would be boxes and bracket codes between the words: plainOutput(text) leaves them out, and so
+ * does each event, holding back a code cut off at the end of its wait until the rest comes (CODE_BEGUN).
  */
 const INTERVAL_MS = 50;
 const LATE_INTERVAL_MS = 1000;

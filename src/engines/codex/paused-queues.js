@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * The Codex conversations whose queue of follow-ups waits because the user stopped the turn before it, kept in a file
- * of the engine's own folder. A turn is cut by a window reload too when the window runs its own app-server
+ * The Codex conversations whose queued follow-ups wait because the user stopped the turn before them, kept in a file of
+ * the engine's own folder. A turn is cut by a window reload too when the window runs its own app-server
  * (agentTower.chat.runInBackground off), and Codex then leaves the queue waiting as it does after a stop; this file is
- * what tells the two apart once the conversation opens again (conversation.js restartQueue): one named here stays
- * paused, as the user left it, and the queue of any other is started, as Codex's own page sends its queued follow-ups
+ * what tells the two apart once the conversation opens again (conversation.js restartQueue). A conversation named here
+ * stays paused, as the user left it; the queue of any other is started, as Codex's own page sends its queued follow-ups
  * after a reload.
  *
- * The file holds { <thread id>: <time it was paused> }. One older than MAX_AGE_MS, or past the newest MAX, is left out.
- * The windows of one machine share the folder, so every change reads the file again and replaces it whole. Without a
- * folder nothing is known (`known` false), and nothing is started.
+ * The file holds { <thread id>: <time it was paused> }. An entry older than MAX_AGE_MS, or past the newest MAX, is left
+ * out. The windows of one machine share the folder, so every change reads the file again and replaces it whole. Without
+ * a folder nothing is known (`known` false), and nothing is started.
  */
 const fs = require('fs');
 const path = require('path');
@@ -47,7 +47,7 @@ function createPausedQueues({ dir = '', now = Date.now, log = () => {} } = {}) {
   };
   return {
     known: !!file,
-    /* The queue of `id` waits because the user stopped the turn before it. */
+    /* Called when the user's stop leaves the queue of `id` waiting. */
     add(id) {
       if (!file || !id) return;
       const all = read();
@@ -55,7 +55,7 @@ function createPausedQueues({ dir = '', now = Date.now, log = () => {} } = {}) {
       write(kept(all));
     },
     has(id) { return !!file && !!id && kept(read()).some(([k]) => k === id); },
-    /* The queue of `id` goes on, or is empty. */
+    /* Called once the queue of `id` goes on, or is empty. */
     drop(id) {
       if (!file || !id) return;
       const all = read();
