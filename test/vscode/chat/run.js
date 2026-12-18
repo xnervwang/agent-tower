@@ -5694,6 +5694,12 @@ async function main() {
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
        <out>/compare (lib/cx-compare.js). */
     if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
+       page in a dark and a light theme (lib/turn-end-pill.js). */
+    if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The row under a narrow message box is drawn fitted from the first frame of a new width and of a part that comes
+       into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
+    if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

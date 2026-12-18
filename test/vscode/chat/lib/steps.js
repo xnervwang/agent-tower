@@ -530,6 +530,8 @@ const NEEDS = {
   'model-name-steady': [],
   'cx-composer-steady': [],
   'cx-compare': [],
+  'turn-end-pill': [],
+  'narrow-row-frames': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
