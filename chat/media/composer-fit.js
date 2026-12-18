@@ -470,13 +470,15 @@
     if (box) raiseMap();
   }
   /* Each of the row's parts as it comes: a style can make one wider or narrower while the box keeps its width and the
-     row's DOM stays as it was, as a theme or the editor's font does. A fitting starts from none of the steps and lands
-     on the same ones for the same sizes, so the sizes it leaves start no further fitting. */
+     row's DOM stays as it was, as a theme or the editor's font does. Each is watched by its border box, its padding
+     and border with it: a style that widens a part by its padding alone sends the pill after it to a line of its own,
+     and nothing's own size changes then. A fitting starts from none of the steps and lands on the same ones for the
+     same sizes, so the sizes it leaves start no further fitting. */
   let sizes = null;
   const watched = new WeakSet();
   function watchParts() {
     if (!sizes) return;
-    for (const e of tools.children) if (!watched.has(e)) { watched.add(e); sizes.observe(e); }
+    for (const e of tools.children) if (!watched.has(e)) { watched.add(e); sizes.observe(e, { box: 'border-box' }); }
   }
   /* F.fits counts the fittings, which the window tests read to tell a row at rest from one fitted over and over. */
   const later = () => {
