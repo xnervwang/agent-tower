@@ -198,8 +198,8 @@
  *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. A `questionSettled` may
  *                    carry the `answer` given, keyed by property, which the question's row keeps. A `grant`
- *                    ({ allowSession?, places? }, as a permission request carries them) marks one whose card offers a
- *                    second answer.
+ *                    ({ allowSession?, places? }, as a permission request carries them in src/engines/contract.js)
+ *                    marks a question whose card offers a second answer ("Yes, and don't ask again").
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
  *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.
@@ -273,8 +273,9 @@
  *   options          returns [] when the agent offers no settings.
  *   setOption        changes a setting from the next turn on.
  *   commands         its slash commands as the agent last offered them.
- *   respondQuestion  answers a `question` event; false when that request is no longer open; `always` answers a
- *                    question that carries a `grant` with its second answer.
+ *   respondQuestion  answers a `question` event; false when that request is no longer open; `always` answers a question
+ *                    that carries a `grant` with its second answer, and `destination` names which of the grant's
+ *                    `places` keeps it.
  *   reload           used after a rewind.
  * @typedef {{
  *   id: string, cwd: string, title: string, status: 'working' | 'waiting' | 'idle', waitingTool: string,

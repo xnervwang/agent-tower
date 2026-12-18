@@ -879,10 +879,10 @@
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
  *                    it rather than by what the program told the model.
- *                    Claude Code's `failed: true` is set on a result that is not an error but whose words, as the
- *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no Links
- *                    line); a page draws it as a failed call. A WebSearch's `display.query` is the query the program's
- *                    account says the call ran, where the Claude Code panel reads it
+ *                    Claude Code's `failed: true` is set on a result whose `isError` is false but whose words, as the
+ *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no
+ *                    `Links:` line); a page draws it as a failed call. A WebSearch's `display.query` is the query the
+ *                    program's account says the call ran, where the Claude Code panel reads it
  *                    (src/engines/claude/web-search-hits.js).
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
@@ -957,12 +957,13 @@
  *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
  *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
  *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
- *                    parent when `title` is ''), which leaves its state as it was. A Claude Code subagent whose call the user declined,
- *                    or that did not get to its end, ends 'stopped', not 'failed' (src/engines/claude/call-end.js agentStopped()).
+ *                    parent when `title` is ''), which leaves the subagent's state as it was. A Claude Code subagent
+ *                    whose call the user declined, or that did not get to its end, ends 'stopped', not 'failed'
+ *                    (src/engines/claude/call-end.js agentStopped()).
  *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said so, `replayed` (replayed only) on a step
- *                    read back from its own transcript,
+ *                    task runs in the background once the program has said so, `replayed` (replayed only) on a
+ *                    nested `event` read back from its own transcript,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -994,8 +995,8 @@
  *                    (cancel), none of which stops the turn. Its `serverTitle`, when Codex has listed the server, is the
  *                    title the server gives itself (serverInfo), by which Codex's page names it.
  *                    Its `grant`, from Claude Code, marks a question whose card offers a second answer under Submit
- *                    answer, as on a request: { allowSession?, places? } as a PermissionRequest carries them, which
- *                    respondQuestion's `always` gives.
+ *                    answer, as on a request: { allowSession?, places? } as a PermissionRequest carries them;
+ *                    respondQuestion's `always` gives that answer.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
@@ -1268,8 +1269,8 @@
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open. With `always`, on a
  *                    question that carries a `grant`, it gives the card's second answer: it accepts with the answers
- *                    given so far and keeps what the grant names, in `destination` when that is one of the grant's
- *                    `places`.
+ *                    given so far and keeps what the grant names in `destination`, when that is the `destination` of
+ *                    one of the grant's `places`.
  *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
  *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.

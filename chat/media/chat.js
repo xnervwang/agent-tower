@@ -9376,8 +9376,8 @@
         if (CLR && NEW_LOOK) { CLR.paintBg(entry, item); paintAgentRow(entry, item); }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
-        /* A failed edit's or write's words go above its change, and a failed search's or fetch's show without its input
-           (claude-edit-failure.js), before the line below may fold them. */
+        /* The words of a failed edit or write go above its change, and those of a failed search or fetch show without
+           its input (claude-edit-failure.js), before the line below may fold them. */
         if (EF) EF.paint(entry, item, AGENT);
         /* A failed call whose words are for the model folds them under the Claude Code panel's line (claude-tool-notes.js). */
         if (AGENT === 'Claude Code' && window.ClaudeToolNotes) window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) });

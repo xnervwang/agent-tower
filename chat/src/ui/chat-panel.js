@@ -2879,8 +2879,8 @@ ${files.scripts}
        (src/engines/claude/conversation.js modelSelection, media/composer.js claudeCurrent). */
     let selection = '';
     try { selection = typeof this.conversation.modelSelection === 'function' ? String(this.conversation.modelSelection() || '') : ''; } catch (_) { selection = ''; }
-    /* While a model picked in the page is being set, the conversation's choice is still the one from before the pick: the
-       list checks the pick (setModel). */
+    /* While a model picked in the page is being set, the conversation still reports the earlier model; the list checks
+       the pick meanwhile (setModel). */
     if (this.pickingModel && (this.conversation.engine || '') === 'claude') selection = this.pickingModel;
     this.post({ type: 'models', models: shown.map(modelForPage), current, ...(selection ? { selection } : {}), error: this.modelsError });
     this.pickResolves(selection);

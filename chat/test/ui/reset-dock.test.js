@@ -41,9 +41,9 @@ function element(doc, tag) {
   };
   return e;
 }
-/* A Claude Code page's message box, the bar under the log and its request cards (`cards`, its rows of the view shown),
-   with the cards the states fill again (`filled`) and what a screen reader hears (`said`). reset(ids) is the page sent
-   a whole view naming requests `ids`: the reset clears what it put at the box, then forgets its rows. */
+/* A Claude Code page's message box, the bar under the log and its request cards (`cards`, its rows of the view shown);
+   `filled` collects the cards the states ask to fill again, and `said` what a screen reader is told. reset(ids) is the
+   page sent a whole view naming requests `ids`: the reset clears what it put at the box, then forgets its rows. */
 function page() {
   const doc = { activeElement: null, addEventListener() {} };
   doc.body = element(doc, 'body');
@@ -139,7 +139,7 @@ test('sent the view with its request still waiting, the new card keeps the old c
   assert.equal(p.states.stateOf('dr-a3'), S.FOLDED, 'and its fold button folds the new card');
 });
 
-test('sent another conversation whose own request waits, it comes in as any request does, not in the place the other card was', () => {
+test('sent another conversation whose own request waits, that request comes in as any does, not where the other card was', () => {
   const p = page();
   const a = p.ask('dr-a4');
   p.toggle(a);
@@ -206,7 +206,7 @@ test('as a reset comes, each question card docked over the box leaves it, lettin
   assert.ok(ask.removed && codexForm.removed && !line.removed);
   assert.deepEqual(calls.map((c) => [c[0], c[1] === ask ? 'ask' : 'form', ...c.slice(2)]),
     [['room', 'ask', 'f1', false, false], ['perch', 'ask', false], ['room', 'form', 'f2', false, false], ['perch', 'form', false]],
-    'each lets go of the room held for it once it is no longer docked, and of its figure');
+    'once undocked, each lets go of the room held for it and of its figure');
   assert.deepEqual(forgot, [['dr-m1', 'dr-p1', 'dr-q1']], 'and the states forget the cards, given the ids of every request the view names, waiting or answered');
 });
 
@@ -224,7 +224,7 @@ test('when the reset takes a question card docked over the box, the page\'s body
   Room.paint(card, form, doc);
   assert.equal(body.classList.contains(Room.HOLDS), true, 'held while the card waits over the box');
   R.create({ dock, entries: () => [{ el: card, form }], room: Room, doc }).before([]);
-  assert.equal(body.classList.contains(Room.HOLDS), false, 'and no longer once the reset took the card');
+  assert.equal(body.classList.contains(Room.HOLDS), false, 'and the body is no longer held once the reset took the card');
 });
 
 test('once the view is drawn the rail is measured again; a page with no rail part or no states is left alone', () => {

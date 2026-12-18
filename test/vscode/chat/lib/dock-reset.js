@@ -246,7 +246,7 @@ async function run(t) {
             const mine = (r) => !!r && r.open.length === 1 && r.open[0].text.includes(WORDS.a);
             if (!check(mine(waiting) && !waiting.rail.overCard, `${name}, ${kind} (${c}): the request waits, the page shows its one card and no part of the rail over it`, leftOf(waiting))) continue;
             if (c === 'opened') {
-              /* Folded with its fold button, then opened in the message box's place. */
+              /* The fold button folds the card, then opens it again in the message box's place. */
               const fold = kind === 'question' ? '#dock > .question:not(.settled) .q-card-fold' : '#log > .permission:not(.settled) .perm-fold';
               await f.click(fold, { timeout: 10000 });
               await until(async () => { const r = await f.evaluate(readDock, tag); return r.open.length === 1 && r.open[0].state === 'folded' ? r : null; }, 5000, 150);
@@ -270,7 +270,7 @@ async function run(t) {
               const theirs = (r) => !!r && r.open.length === 1 && r.open[0].text.includes(WORDS[other ? 'b' : 'a']) && r.docked === (kind === 'question' && name === 'Claude Code' ? 1 : 0);
               const r = await post(v, next, theirs);
               check(theirs(r) && r.held === (kind === 'question' && name === 'Claude Code') && r.perch <= 1 && !r.rail.overCard,
-                `${name}, ${kind}: sent ${other ? 'another conversation whose own request waits, the page shows that one card only' : 'the same view again, the page shows the one card that waits'}, and no part of the rail over it`, leftOf(r));
+                `${name}, ${kind}: sent ${other ? 'another conversation whose own request waits, the page shows that one card only' : 'the same view again, the page shows that request\'s card'}, and no part of the rail over it`, leftOf(r));
               if (!other) check(!!r && r.open.length === 1 && r.open[0].state === waiting.open[0].state, `${name}, ${kind}: the request still waiting keeps its card's state`, { before: waiting.open[0].state, after: r && r.open.map((x) => x.state) });
             }
             if (kind === 'question' && c === 'none' && name === 'Claude Code') {
