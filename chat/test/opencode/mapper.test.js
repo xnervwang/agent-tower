@@ -301,3 +301,28 @@ test('a replayed question tool call that failed for another reason, or asked not
   assert.ok(!evs.some((e) => e.type === 'question'));
   assert.equal(evs.filter((e) => e.type === 'toolResult').length, 3);
 });
+
+test("a shell command OpenCode reports completed with a non-zero exit in its metadata is a failed call naming the code", () => {
+  const m = createMapper({ now: clock() });
+  const run = (id, name, kind, exit) => [
+    ...m.update({ sessionUpdate: 'tool_call', toolCallId: id, name, kind, status: 'pending', rawInput: {} }),
+    ...m.update({ sessionUpdate: 'tool_call_update', toolCallId: id, kind, status: 'in_progress', rawInput: { command: 'false' } }),
+    ...m.update({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'out' } }],
+      rawOutput: { metadata: { status: 'completed', truncated: false, ...(exit === undefined ? {} : { exit }) } } }),
+  ].filter((e) => e.type === 'toolResult')[0];
+  m.begin('t1', 'run things', 500, 'amazon-bedrock/us.xai.grok-4.7');
+  const failed = run('c1', 'shell', 'execute', 2);
+  assert.equal(failed.isError, true);
+  assert.equal(failed.display.exitCode, 2);
+  assert.equal(failed.content, 'out');
+  const ok = run('c2', 'bash', 'execute', 0);
+  assert.equal(ok.isError, false);
+  assert.equal(ok.display.exitCode, 0);
+  const none = run('c3', 'shell', 'execute', undefined);
+  assert.equal(none.isError, false);
+  assert.equal('exitCode' in none.display, false);
+  /* A tool that is not a shell keeps its result as it is, whatever its metadata says. */
+  const other = run('c4', 'webfetch', 'fetch', 1);
+  assert.equal(other.isError, false);
+  assert.equal('exitCode' in other.display, false);
+});
