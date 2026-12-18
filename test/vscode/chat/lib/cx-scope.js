@@ -21,6 +21,7 @@
  *                conversation open beside it keeps its own, as each page shows
  *   meter        Codex pages follow agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and
  *                then that one
+ *   settings tab the Codex Settings tab is not brought back by a reload, as Codex's own settings panel is not
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in
@@ -275,7 +276,12 @@ async function run(t) {
       await first.f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.round((l.scrollHeight - l.clientHeight) * 0.4); });
       await sleep(1500);
       const left = await look(first.f);
+      await call('return vscode.commands.executeCommand("agentTower.chat.openCodexSettings");').catch(() => {});
+      const settingsTab = 'return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Codex Settings").length;';
+      const opened = await until(async () => ((await call(settingsTab).catch(() => 0)) > 0) || null, 15000);
       const again = await drawnAgain();
+      const tabsAfter = await call(settingsTab).catch(() => null);
+      check(!!opened && tabsAfter === 0, 'cx-scope: the Codex Settings tab is not brought back by a reload, as Codex\'s own settings panel is not', { opened: !!opened, after: tabsAfter });
       await sleep(1000);
       const now = again ? await look(again.f) : null;
       check(!!left && !!left.reading && !left.end && !!now && !!now.reading && !now.end && now.reading.words === left.reading.words && Math.abs(now.reading.offset - left.reading.offset) <= 40,
