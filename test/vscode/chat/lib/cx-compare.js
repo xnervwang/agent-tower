@@ -502,9 +502,10 @@ async function live(t, frame, side, steps, dir, got) {
           const re = new RegExp(src);
           const scrollers = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 4);
           const area = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0] || document.body;
-          const folds = [...area.querySelectorAll('[aria-expanded="false"], button, [role="button"]')].filter((e) => e.offsetParent !== null
+          /* Each fold is clicked once: a second click would fold it again. */
+          const folds = [...area.querySelectorAll('[aria-expanded="false"], button, [role="button"]')].filter((e) => e.offsetParent !== null && !e.hasAttribute('data-cx-opened')
             && (e.getAttribute('aria-expanded') === 'false' || (re.test(String(e.innerText || '').trim()) && e.getAttribute('aria-expanded') !== 'true')));
-          for (const f of folds) f.click();
+          for (const f of folds) { f.setAttribute('data-cx-opened', ''); f.click(); }
           return folds.length;
         }, words).catch(() => 0);
         await settled(frame, 6000);
