@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The keyboard's focus ring on a Codex page is the theme's, as on the other two pages: a Codex page points the theme's
- * focus colour at its green (media/chat.css), so a ring drawn in --vscode-focusBorder there comes out green. In
- * media/codex-*.css, outlines that use --vscode-focusBorder write the colour as var(--at-theme-accent,
+ * A Codex page uses the theme's colour for the keyboard focus ring, as the Claude Code and OpenCode pages do. On a
+ * Codex page, media/chat.css sets --vscode-focusBorder to the page's green, which a ring drawn with that variable would
+ * inherit. In media/codex-*.css, outlines that use --vscode-focusBorder write the colour as var(--at-theme-accent,
  * var(--vscode-focusBorder)): media/chat.css sets --at-theme-accent on the root to the theme's own accent colour, and
  * --vscode-focusBorder is the fallback when the sheet loads without media/chat.css. The message box's focused edge is
  * not a ring and stays in the page's colour.
@@ -45,7 +45,7 @@ test('every outline in the Codex sheets that uses --vscode-focusBorder wraps it 
       if (!value.includes(RING)) wrong.push(`${sheet}: ${selector} { ${prop}: ${value} }`);
     }
   }
-  assert.ok(rings >= 15, `the Codex sheets have their focus rings (${rings} found)`);
+  assert.ok(rings >= 15, `at least 15 focus rings in the Codex sheets (${rings} found)`);
   assert.deepEqual(wrong, []);
 });
 

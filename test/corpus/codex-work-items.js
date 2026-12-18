@@ -18,7 +18,8 @@
  *
  * turn({ user, steps, end, took }) adds a turn: `user` the text typed, `steps` its entries in order (step kinds below),
  * `end` 'complete' (default), 'aborted' (stopped by the user), or 'none' (no end event while the turn is still
- * running), `took` its seconds. Every word and id is made up and fixed, so the same calls write the same lines.
+ * running), `took` the turn's length in seconds. Every word and id is made up and fixed, so the same calls write the
+ * same lines.
  *
  * Steps (each one entry; times go forward two seconds each):
  *   { reasoning: [summary part, ...], raw: [text, ...] }     a reasoning item, its summary parts and raw text

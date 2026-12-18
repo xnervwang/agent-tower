@@ -13,7 +13,7 @@
  * order, finishing one before it reads the next:
  *   think <id>            a thinking item with a two-part summary, then completed
  *   stream <id> <n>       a reply item streamed in n deltas, 40ms apart, then completed
- *   cmd <id>              a command starts and runs; cmdend <id> ends it
+ *   cmd <id>              a command that starts and keeps running; cmdend <id> ends it
  *   slow <id> <ms>        a command that runs `ms` milliseconds and ends
  *   quick <id> <n> <ms>   n commands, one after the other, each running `ms` milliseconds
  *   exec <id>             a command run through Codex's unified exec, counted among the turn's terminals; execend <id>
@@ -59,7 +59,8 @@ const userMsg = (id, text) => ({ type: 'userMessage', id, content: [{ type: 'tex
 const command = (id, title, status = 'completed') => ({ type: 'commandExecution', id, command: title, cwd: '/w', status, commandActions: [{ type: 'unknown', command: title }],
   aggregatedOutput: status === 'completed' ? 'ok\n' : null, exitCode: status === 'completed' ? 0 : null, durationMs: status === 'completed' ? 800 : null, processId: null, source: 'agent' });
 
-/* The turns of conversation `id`, oldest first, each with its place in the rollout. */
+/* Conversation `id`'s turns, oldest first; `place` is a turn's position in the rollout, which thread/turns/list uses
+   for paging. */
 function turnsOf(id) {
   const n = id === THREADS.SHORT ? 3 : id === THREADS.LONG ? 60 : id === THREADS.COMPACT ? 30 : id === THREADS.RUNNING ? 8 : 0;
   const out = [];

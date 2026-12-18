@@ -36,8 +36,8 @@
  *   writeLocalConfig(codexHome, { baseUrl })
  *                           preserves existing settings in CODEX_HOME's config.toml and adds the settings that keep
  *                           codex on this machine: a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing
- *                           answers) when config.toml names none; and openai_base_url at 127.0.0.1:9 (for
- *                           conversations whose rollout recorded the built-in openai provider, which they go on with),
+ *                           answers) when config.toml names none; and openai_base_url at 127.0.0.1:9 (for conversations
+ *                           whose rollout recorded the built-in openai provider: they keep using it when resumed),
  *                           analytics off, the metrics exporter none and the plugins feature off, each only where the
  *                           file does not set it. Returns the file.
  *   wrap(real, at, guard)   writes a bash script at `at`. The script runs checkConfig with the CODEX_HOME, working
@@ -55,7 +55,7 @@
  *                           there is none. On Windows it only finds the codex.exe or codex.cmd there and returns it,
  *                           leaving PATH as it is.
  *   guardProgram(real, guard, { codexHome, cwd, env })
- *                           the program to start in place of codex program `real` that a test names itself (a channel's
+ *                           what to start instead of a codex program `real` that a test names itself (a channel's
  *                           program, say): a wrapper of wrap() in <guard dir>/programs/; on Windows `real` itself,
  *                           whose configuration is checked now when `codexHome` is given, and whose starter (the
  *                           channel's env, or the window) must then give it env()'s variables.
@@ -310,7 +310,7 @@ function parseToml(text, file = 'config.toml') {
   return root;
 }
 
-/* `b` laid over `a`: tables merge, anything else of `b` stands. */
+/* `b` on top of `a`: tables are merged key by key, and any other value in `b` replaces the one in `a`. */
 function merge(a, b) {
   const out = { ...a };
   for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(out[k]) ? merge(out[k], v) : v;
@@ -410,7 +410,7 @@ function checkConfig({ codexHome, cwd = process.cwd(), args = [], env = process.
     } else from = t ? `model_providers.${id}, which has no base_url` : `"${id}", which no [model_providers.${id}] table in ${where} defines`;
     providers.push({ id, where: key, url, from });
     if (!isLocalUrl(url)) {
-      problems.push(`${key} selects the model provider "${id}", whose address ${url ? `${url} (${from})` : `is not known (${from})`} is not on this machine (${LOCAL_HOSTS.join(', ')}); in ${where}`);
+      problems.push(`${key} selects the model provider "${id}", whose address ${url ? `${url} (${from})` : `is not known (${from})`} is not on this machine (${LOCAL_HOSTS.join(', ')}); files read: ${where}`);
     }
   }
   return { ok: !problems.length, problems, providers };
@@ -536,7 +536,7 @@ function proxyEnv(url) {
     CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED: '1' };
 }
 
-/** Starts the guard of folder `dir`: its proxy in a process of its own, which ends with this one. */
+/** Starts the guard for folder `dir`: its proxy runs in a child process that exits when this process does. */
 async function start({ dir, timeoutMs = 15000 } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const portFile = path.join(dir, PORT_FILE);
@@ -650,8 +650,8 @@ function guardExtensions(dir, guard, platform = process.platform) {
   return { wrapped, skipped };
 }
 
-/** Puts the program of wrap() first on env.PATH in place of the first codex there; returns that codex or ''. On Windows
-    it returns the first codex.exe or codex.cmd there and changes nothing. */
+/** Puts a wrap() wrapper for the first codex on env.PATH ahead of it on the PATH and returns that codex, or ''. On
+    Windows it returns the first codex.exe or codex.cmd on the PATH and changes nothing. */
 function guardPath(env, guard, platform = process.platform) {
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
   if (platform === 'win32') {

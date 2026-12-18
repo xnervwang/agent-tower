@@ -5,9 +5,10 @@
 'use strict';
 /*
  * The window step test/vscode/chat/lib/corpus-cx-list.js sets this proxy as a Codex channel's program. The proxy starts
- * codex from OpenAI's Codex extension installed for the step and passes its own arguments to codex. It forwards every
- * message between Agent Tower and codex unchanged and logs each request and answer as a separate JSON line in the file
- * named by CODEX_PROXY_LOG:
+ * codex from OpenAI's Codex extension installed for the step and passes its own arguments to codex. The codex program
+ * is the newest openai.chatgpt-* folder's bin/<platform>/codex under CODEX_PROXY_EXTS. The proxy forwards every message
+ * between Agent Tower and codex unchanged and logs each request and answer as a separate JSON line in the file named by
+ * CODEX_PROXY_LOG:
  *
  *   { dir: 'in', id, method, threadId }        each request Agent Tower sent (with `params` for thread/list)
  *   { dir: 'out', id, method, threads }        the answer to a thread/list, with the ids of the threads in it
@@ -20,7 +21,7 @@
  * order these requests first name them. It holds summary requests for threads after the first <n> until the file named
  * by CODEX_PROXY_GATE exists. The session list reads the last turn end times for its newest <n> conversations before it
  * answers and for the rest after it answers. Holding the later requests lets the step inspect the list before codex
- * answers them. The codex program is the newest openai.chatgpt-* folder's bin/<platform>/codex under CODEX_PROXY_EXTS.
+ * answers them.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -29,7 +30,6 @@ const path = require('path');
 const exts = process.env.CODEX_PROXY_EXTS || '';
 const logFile = process.env.CODEX_PROXY_LOG || '';
 const holdAfter = Number(process.env.CODEX_PROXY_HOLD_AFTER) >= 0 && process.env.CODEX_PROXY_HOLD_AFTER !== '' ? Number(process.env.CODEX_PROXY_HOLD_AFTER) : Infinity;
-/* Threads named by summary requests so far, in first-request order. */
 const summaries = [];
 const gate = process.env.CODEX_PROXY_GATE || '';
 /* How often to check for the gate file while requests are held. */
