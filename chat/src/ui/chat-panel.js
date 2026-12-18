@@ -47,9 +47,10 @@
  *              ('conversations' { rev, list, self }); a click opens one
  *   beforeSend runs before a message is sent to the conversation, for example to save edited files; if it fails, the
  *              message is still sent
- *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle }): focus(id) is whether conversation
- *              `id` shows Focus view, which the page's Focus button turns for that conversation alone through
- *              setFocus(on, id, panel) ('setFocusView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
+ *   view       the Focus view and pinned-prompt settings ('view' { focus, pin, toggle, sub }): focus(id) is whether
+ *              conversation `id` shows Focus view, which the page's Focus button turns for that conversation alone through
+ *              setFocus(on, id, panel) ('setFocusView'); its optional sub(id) is the line its subagent filter shows,
+ *              which the page's filter sets through setSub(view, id, panel) ('setSubView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
  *              colour of your own messages, which goes to the page as 'userColor' { color } after ownColor() has
  *              checked it, '' for none
  *
@@ -2479,11 +2480,14 @@ ${files.scripts}
   postView() {
     let focus = false;
     let pin = true;
+    let sub = null;
+    const viewOf = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
     try {
-      focus = this.view ? this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true : false;
+      focus = this.view ? this.view.focus(viewOf) === true : false;
       pin = this.view && typeof this.view.pin === 'function' ? this.view.pin() !== false : true;
+      if (this.view && typeof this.view.sub === 'function') sub = String(this.view.sub(viewOf) || 'all');
     } catch (_) { /* the defaults */ }
-    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function') });
+    this.post({ type: 'view', focus, pin, toggle: !!(this.view && typeof this.view.setFocus === 'function'), ...(sub ? { sub } : {}) });
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
@@ -3156,6 +3160,12 @@ ${files.scripts}
         this.openFile(fileRef(msg.path), line, col, editSearch.searchTextOf(msg, this.conversation && this.conversation.engine), end).catch((err) => this.showError(err));
         break;
       }
+      case 'setSubView':
+        if (this.view && typeof this.view.setSub === 'function' && typeof msg.view === 'string') {
+          const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
+          Promise.resolve().then(() => this.view.setSub(msg.view, id, this)).catch((err) => this.showError(err));
+        }
+        break;
       case 'setFocusView':
         if (this.view && typeof this.view.setFocus === 'function') {
           const id = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';

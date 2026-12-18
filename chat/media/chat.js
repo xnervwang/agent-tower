@@ -32,7 +32,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
@@ -3130,9 +3130,10 @@
   let titleBy = new Map();
   /* The supervisors of this conversation, as lower-case `<sourceId>:<sessionId>` keys ('supervisors'). */
   let supKeys = new Set();
-  /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
-     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`.
-     They are this conversation's own, which the sidebar's one saved state keeps apart from the others' (view-state.js). */
+  /* The list of the user's messages, as the user last left it in this page, the conversation's own, which the sidebar's
+     one saved state keeps apart from the others' (view-state.js). The subagent filter is 'all', 'main' or a subagent's
+     childId: the extension keeps it with the conversation and sends it in 'view' (chat/src/host/view-record.js), and
+     until then the page starts from what an older saved state held (C.savedSubagentView). */
   const kept = window.ViewState ? window.ViewState.own(api.getState(), document.body.dataset.conversation || '', AGENT) : (api.getState() || {});
   /* The plans Implement this plan? was answered for. */
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
@@ -10804,7 +10805,7 @@
     /* A subagent missing from the log, after a rewind or a reload, leaves the filter at All. */
     if (drawnOnce && subView !== 'all' && subView !== 'main' && !subViews.some((v) => v.childId === subView)) {
       subView = 'all';
-      keep({ hideSubagents: false, subagentView: 'all' });
+      api.postMessage({ type: 'setSubView', view: 'all' });
     }
     const one = subView !== 'all' && subView !== 'main';
     subBtn.hidden = !subViews.length;
@@ -10874,11 +10875,12 @@
   /* Filtering shortens the log, so the place in the whole log is kept and gone back to when All shows everything
      again, at its new end if the log was at its end. */
   let wholeAt = null;
-  function setSubView(v) {
+  /* `told`: the extension sent it, as another page of the conversation set it, so it is not sent back. */
+  function setSubView(v, told) {
     if (v === subView) return;
     if (subView === 'all') wholeAt = { top: log.scrollTop, end: stick };
     subView = v;
-    keep({ hideSubagents: v === 'main', subagentView: v });
+    if (!told) api.postMessage({ type: 'setSubView', view: v });
     renderSide();
     if (v !== 'all' || !wholeAt) return;
     const at = wholeAt;
@@ -16976,7 +16978,9 @@
     } else if (m.type === 'view') {
       view = { focus: m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
       paintFocus();
-      renderSide();
+      /* The conversation's subagent filter as the extension keeps it. */
+      if (typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
+      else renderSide();
       renderStatus();
     } else if (m.type === 'menuOf') {
       menuSession = typeof m.id === 'string' ? m.id : '';

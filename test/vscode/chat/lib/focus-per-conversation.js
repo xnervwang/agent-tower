@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * Each conversation's own Focus view (chat/src/host/focus-record.js), for test/vscode/chat/run.js on the fake backend,
- * once on OpenCode pages and once on Claude Code pages (the stand-in claude program, writing its transcript so that the
- * conversations come back after a reload). Two conversations, A in the left editor group and B in the right one: the
- * Focus button on A turns A's on and leaves B's off; Ctrl+Alt+F in B turns B's on, and the button on A then turns A's
- * off, B's staying on. After a reload of the window A is off and B on again. A new conversation C starts as
- * agentTower.chat.focusView says and follows it as it changes, while A and B keep their own.
+ * Each conversation's own Focus view and subagent filter (chat/src/host/view-record.js), for test/vscode/chat/run.js on
+ * the fake backend, once on OpenCode pages and once on Claude Code pages (the stand-in claude program, writing its
+ * transcript so that the conversations come back after a reload). Two conversations, A in the left editor group and B
+ * in the right one, each with a turn that asked a subagent: the Focus button on A turns A's on and leaves B's off; Main
+ * picked in B's filter leaves A's at All; Ctrl+Alt+F in B turns B's on, and the button on A then turns A's off, B's
+ * staying on. After a reload of the window A is off and showing All, B on and showing Main. A new conversation C starts
+ * as agentTower.chat.focusView says and follows it as it changes, while A and B keep their own.
  *
  * A page that was not told anything looks the same as one whose message has not come yet. So before a check that a page
  * did not change, the step changes agentTower.chat.userMessageColor and waits until each page shows the new colour: the
@@ -25,6 +26,8 @@ function readFocus() {
   const b = document.getElementById('focusBtn');
   return { on: document.body.classList.contains('focus-view'), pressed: b ? b.getAttribute('aria-pressed') : null,
     color: document.body.style.getPropertyValue('--own-text').trim(), agent: document.body.dataset.agent || '',
+    main: document.body.classList.contains('hide-subagents'), filter: (document.getElementById('subBtn') || {}).hidden === false
+      ? document.getElementById('subBtn').textContent.trim() : '',
     status: document.body.dataset.status || '', replies: document.querySelectorAll('#log .msg.reply').length };
 }
 
@@ -66,8 +69,10 @@ async function pass(t, engine, marks) {
   };
   const closeAll = (ids) => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && arg.includes(x.input.uri.path.split("/")[1]))); return true;', ids).catch(() => false);
   const made = [];
-  /* A new conversation of this engine in a tab of its own, with one short turn in it so that it is kept: { id, f }. */
-  const open = async (name) => {
+  /* A new conversation of this engine in a tab of its own, with one turn in it so that it is kept: { id, f }. With
+     `subagent` the turn asks a subagent, which gives the page its subagent filter: the fake OpenCode backend's "Demo:
+     subagent", and the stand-in claude program's own turn for any other message. */
+  const open = async (name, subagent) => {
     const known = ((await tabs()) || []).map((x) => x.id);
     await call(`return vscode.commands.executeCommand(arg);`, engine === 'claude' ? 'agentTower.chat.newClaudeConversation' : 'agentTower.chat.newConversation');
     const id = await until(async () => { const x = ((await tabs()) || []).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000);
@@ -75,9 +80,11 @@ async function pass(t, engine, marks) {
     const agent = f ? (await f.evaluate(readFocus)).agent : '';
     if (!check(!!f && agent === label, `focus per conversation: a new ${label} conversation ${name} opens in a tab of its own`, { id, agent })) return null;
     made.push(id);
-    /* The fake OpenCode backend answers "Say: <text>" with <text>; the stand-in claude program answers "the single word
-       <word>" with that word alone. */
-    await f.fill('#input', engine === 'claude' ? `Reply with the single word ${name.toLowerCase()}word.` : `Say: ${name.toLowerCase()}word`);
+    /* Without a subagent: the fake OpenCode backend answers "Say: <text>" with <text>, the stand-in claude program
+       answers "the single word <word>" with that word alone. */
+    const words = subagent ? (engine === 'claude' ? `Look around the folder for ${name}.` : 'Demo: subagent')
+      : (engine === 'claude' ? `Reply with the single word ${name.toLowerCase()}word.` : `Say: ${name.toLowerCase()}word`);
+    await f.fill('#input', words);
     await f.press('#input', 'Enter');
     const said = await until(async () => { const r = await f.evaluate(readFocus); return r.replies >= 1 && r.status === 'idle' ? r : null; }, 60000, 200);
     check(!!said, `focus per conversation: ${label} conversation ${name} answers its message`, said || await f.evaluate(readFocus));
@@ -98,9 +105,9 @@ async function pass(t, engine, marks) {
   const states = async (list) => { const r = await caughtUp(list); return r ? r.map((x) => x.on) : null; };
 
   try {
-    const a = await open('A');
+    const a = await open('A', true);
     if (!a) return;
-    const b = await open('B');
+    const b = await open('B', true);
     if (!b) return;
     await call('await vscode.commands.executeCommand("workbench.action.moveEditorToRightGroup"); return true;');
     const sides = await until(async () => { const l = (await tabs()) || []; const x = l.find((y) => y.id === a.id), y = l.find((z) => z.id === b.id); return x && y && x.column !== y.column ? [x.column, y.column] : null; }, 10000);
@@ -115,8 +122,17 @@ async function pass(t, engine, marks) {
     const aOn = await until(async () => { const r = await read(a); return r.on && r.pressed === 'true' ? r : null; }, 10000, 150);
     const p1 = await states([a, b]);
     check(!!aOn && !!p1 && p1.join() === 'true,false', `focus per conversation (${label}): the Focus button in A turns Focus view on in A, and B stays off`, { a: aOn || await read(a), states: p1 });
+    // P1b. Main picked in B's subagent filter: B shows Main, A still All.
+    const filters = await Promise.all([read(a), read(b)]);
+    if (!check(filters.every((r) => /^All\b/.test(r.filter)), `focus per conversation (${label}): A and B both have the subagent filter, at All`, filters)) return;
+    await b.f.click('#subBtn');
+    await b.f.click('#subMenu .sub-view[data-view="main"]');
+    const bMain = await until(async () => { const r = await read(b); return r.main ? r : null; }, 10000, 150);
+    const caught = await caughtUp([a, b]);
+    check(!!bMain && !!caught && !caught[0].main && /^All\b/.test(caught[0].filter) && caught[1].main,
+      `focus per conversation (${label}): Main picked in B's subagent filter shows Main in B, and A stays at All`, { b: bMain || await read(b), now: caught });
     const look = { features: ['focus per conversation'], part: EDITOR,
-      expect: `Two ${label} chat tabs side by side. In the left one Focus view is on: its Focus button under the message box shows as pressed, and its conversation shows your message ${engine === 'claude' ? '"Reply with the single word aword."' : '"Say: aword"'} with the reply "aword" under it. The right one, with ${engine === 'claude' ? '"Reply with the single word bword."' : '"Say: bword"'} and its reply, is not in Focus view: its Focus button is not pressed.` };
+      expect: `Two ${label} chat tabs side by side, each with a turn that asked a subagent. In the left one Focus view is on: its Focus button under the message box shows as pressed, and the turn's calls are folded into one line; its subagent filter button begins with "All". The right one is not in Focus view (its Focus button not pressed), and its subagent filter button says "Main": the subagent's own rows are left out.` };
     if (engine === 'claude') await shot('focus-each-01-claude', look);
     else await shot('focus-each-01-opencode', look);
 
@@ -141,8 +157,10 @@ async function pass(t, engine, marks) {
     a.f = await until(() => pageOf(a.id), 90000);
     b.f = a.f ? await until(() => pageOf(b.id), 60000) : null;
     if (!check(!!a.f && !!b.f, `focus per conversation (${label}): after a reload both tabs have their chat page again`)) return;
-    const p4 = await states([a, b]);
+    const p4r = await caughtUp([a, b]);
+    const p4 = p4r ? p4r.map((x) => x.on) : null;
     check(!!p4 && p4.join() === 'false,true', `focus per conversation (${label}): after a reload A is still off and B still on`, p4);
+    check(!!p4r && !p4r[0].main && p4r[1].main, `focus per conversation (${label}): after a reload B's filter still shows Main and A's All`, p4r);
 
     // P4. The setting on: a new conversation C starts in Focus view, A and B keep theirs; the setting back: C follows it.
     await setting('agentTower.chat.focusView', true);

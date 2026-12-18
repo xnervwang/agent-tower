@@ -4,11 +4,12 @@
 
 'use strict';
 /*
- * Through extension.js: each conversation keeps its own Focus view (src/host/focus-record.js). The Focus button on one
- * conversation's page and Toggle Focus View on the conversation in front turn that conversation alone; a page opened
- * again, and the same conversations after the extension starts again, show what was kept; agentTower.chat.focusView is
- * what a conversation with none kept shows, and changing it leaves the kept ones as they are; a deleted conversation's
- * goes with it.
+ * Through extension.js: each conversation keeps its own Focus view and subagent filter (src/host/view-record.js). The
+ * Focus button on one conversation's page and Toggle Focus View on the conversation in front turn that conversation
+ * alone, and the filter set on one page goes to that conversation's other pages alone; a page opened again, and the
+ * same conversations after the extension starts again, show what was kept; agentTower.chat.focusView is what a
+ * conversation with none kept shows, and changing it leaves the kept ones as they are; a deleted conversation's goes
+ * with it.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -25,7 +26,7 @@ process.env.AGENT_TOWER_CHAT_HOME = HOME;
 process.env.AGENT_TOWER_CHAT_TEST_BACKEND = path.join(ROOT, 'test', 'vscode', 'fake-backend.js');
 process.env.AGENT_TOWER_CHAT_TEST_CONTROL = '1';
 const extension = require('../../index');
-const { KEY } = require('../../src/host/focus-record');
+const { KEY } = require('../../src/host/view-record');
 /* A check that fails before its own deactivate() would leave OpenCode's stand-in and the timers running. */
 test.after(() => extension.deactivate());
 
@@ -54,8 +55,10 @@ const until = async (fn, ms = 10000) => {
 /* The Focus view each 'view' message to a page said, in order. */
 const views = (p) => p.webview.posted.filter((m) => m.type === 'view').map((m) => m.focus);
 const last = (p) => views(p)[views(p).length - 1];
+/* The subagent filter of the last 'view' message to a page. */
+const subOf = (p) => { const v = p.webview.posted.filter((m) => m.type === 'view'); return v.length ? v[v.length - 1].sub : undefined; };
 
-test('the Focus button and Toggle Focus View turn one conversation; the setting is what a new one starts with; reopened and after a restart each keeps its own; deleted, its own goes', async () => {
+test('the Focus button and Toggle Focus View turn one conversation, the filter goes to its own pages; the setting is what a new one starts with; reopened and after a restart each keeps its own; deleted, its own goes', async () => {
   let api = extension.activate(context);
   await api.test.registered;
   const run = (c, arg) => control.state.handlers[`agentTower.chat.${c}`](arg);
@@ -121,6 +124,17 @@ test('the Focus button and Toggle Focus View turn one conversation; the setting 
   assert.strictEqual(await run('toggleFocusView', { where: 'sidebar' }), false);
   assert.deepStrictEqual([last(side), last(a.panel)], [false, false]);
 
+  // The subagent filter set on B's page: kept for B, so B's page opened again shows it; A is not told.
+  assert.deepStrictEqual([subOf(a.panel), subOf(b.panel)], ['all', 'all']);
+  const aViews = views(a.panel).length;
+  b.panel.fromPage({ type: 'setSubView', view: 'main' });
+  await until(() => kept.get(KEY)[b.id] && kept.get(KEY)[b.id].sub === 'main');
+  await settle();
+  assert.strictEqual(views(a.panel).length, aViews, 'A\'s page is not told anything');
+  b.panel.dispose();
+  b.panel = await tabOf(b.uri);
+  assert.deepStrictEqual([subOf(b.panel), last(b.panel)], ['main', true], 'B opened again shows Main, Focus view still on');
+
   // The setting changed: a conversation never turned follows it, A and B keep theirs.
   control.setConfig('agentTower.chat.focusView', true);
   await settle();
@@ -139,12 +153,13 @@ test('the Focus button and Toggle Focus View turn one conversation; the setting 
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   for (const x of [a, b, c]) x.panel = await tabOf(x.uri);
   assert.deepStrictEqual([last(a.panel), last(b.panel), last(c.panel)], [false, true, false], 'A off, B on, C as the setting says');
+  assert.deepStrictEqual([subOf(a.panel), subOf(b.panel)], ['all', 'main'], 'B\'s filter too');
 
   // A deleted: what was kept for it goes; B's stays.
   a.panel.dispose();
   await until(() => !api.test.snapshot(a.id));
   assert.deepStrictEqual((await api.test.source.runSessionAction('delete', [a.id], {})).results, [{ sessionId: a.id, outcome: 'done' }]);
   assert.strictEqual(kept.get(KEY)[a.id], undefined, 'A\'s Focus view is not kept once A is deleted');
-  assert.strictEqual(kept.get(KEY)[b.id].on, true);
+  assert.deepStrictEqual([kept.get(KEY)[b.id].on, kept.get(KEY)[b.id].sub], [true, 'main']);
   for (const x of [b, c]) x.panel.dispose();
 });

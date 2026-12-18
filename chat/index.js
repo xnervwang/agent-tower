@@ -125,7 +125,7 @@ const { createSupervisorMarks } = require('./src/host/supervisor-marks');
 const { createUnwatched } = require('./src/host/unwatched');
 const unreading = require('./src/host/unread-marks');
 const { createUnseenRecord } = require('./src/host/unseen-record');
-const { createFocusRecord } = require('./src/host/focus-record');
+const { createViewRecord } = require('./src/host/view-record');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -862,19 +862,28 @@ function start(context, log, gate, channel, core) {
 
   /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
      .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning.
-     Each conversation keeps its own Focus view once it has been turned on or off in it (src/host/focus-record.js);
-     agentTower.chat.focusView is what one with none kept shows. setFocus(on, id, from) keeps it for conversation `id`
-     and shows it on that conversation's other pages, all but `from`, the page that turned it. */
-  const focusRecord = createFocusRecord({ memo });
+     Each conversation keeps its own Focus view once it has been turned on or off in it, and its own subagent filter
+     (src/host/view-record.js); agentTower.chat.focusView is what one with no Focus view kept shows. setFocus(on, id,
+     from) and setSub(view, id, from) keep them for conversation `id` and show them on that conversation's other pages,
+     all but `from`, the page that changed them. */
+  const viewRecord = createViewRecord({ memo });
+  const showElsewhere = (id, from) => { for (const c of chats) if (c !== from && c.conversation && c.conversation.id === id) c.postView(); };
   const view = {
     focus: (id) => {
-      const kept = focusRecord.get(id);
+      const kept = viewRecord.focus(id);
       return kept !== undefined ? kept : vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true;
     },
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
     setFocus: (on, id, from) => {
-      if (!focusRecord.set(id, on === true)) return false;
-      for (const c of chats) if (c !== from && c.conversation && c.conversation.id === id) c.postView();
+      if (!viewRecord.setFocus(id, on === true)) return false;
+      showElsewhere(id, from);
+      return true;
+    },
+    sub: (id) => viewRecord.sub(id),
+    setSub: (v, id, from) => {
+      if (viewRecord.sub(id) === v) return true;
+      if (!viewRecord.setSub(id, v)) return false;
+      showElsewhere(id, from);
       return true;
     },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
@@ -2844,14 +2853,14 @@ function start(context, log, gate, channel, core) {
     unwatched.forget(id);
     interrupted.forget(id);
     unsent.forget(id);
-    focusRecord.drop(id);
+    viewRecord.drop(id);
     try {
       if (workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
     } catch (e) { log(`could not delete the scratch folder of ${id}: ${e.message}`); }
     nudge();
   });
   /* What this window keeps in memory for a temporary conversation it has deleted, of any engine. */
-  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); focusRecord.drop(id); nudge(); };
+  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); viewRecord.drop(id); nudge(); };
   /* The conversations a reply can link to are read again when an open conversation or OpenCode's list changes. */
   const listChanged = new vscode.EventEmitter();
   let soon = null;
@@ -3843,8 +3852,8 @@ function start(context, log, gate, channel, core) {
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),
         forget: (id) => forgetDeleted(id),
-        /* A conversation deleted from the list, with the sub-agents deleted with it: their Focus view goes too. */
-        dropped: (ids) => focusRecord.drop(ids),
+        /* A conversation deleted from the list, with the sub-agents deleted with it: how they were looked at goes too. */
+        dropped: (ids) => viewRecord.drop(ids),
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
