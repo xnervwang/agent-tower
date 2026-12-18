@@ -114,8 +114,8 @@ test('the page tells dropped, pasted and picked files apart the same way, and se
   assert.match(add, /if \(kind === 'unsupported' && caps\.text\) \{[\s\S]*?file\.slice\(0, C\.SNIFF_BYTES\)\.arrayBuffer\(\)[\s\S]*?if \(start && C\.readsAsText\(start\)\) kind = 'text';/,
     'a file of another type is read, only where the agent takes text');
   assert.match(add, /if \(kind === 'image' && caps\.images\) \{\n\s*if \(!file\.size\) refused\.empty\.push/, 'an empty image is refused as empty');
-  assert.match(add, /else if \(\(kind === 'pdf' && caps\.pdf\) \|\| \(kind === 'text' && caps\.text\)\) addDocument\(file, kind, refused\);\n\s*else refused\.unsupported\.push/,
-    'a kind the agent does not take is one that does not work');
+  assert.match(add, /else if \(\(kind === 'pdf' && caps\.pdf\) \|\| \(kind === 'text' && caps\.text\)\) addDocument\(file, kind, refused\);\n\s*else if \(caps\.anyFile\) addDocument\(file, 'file', refused\);\n\s*else refused\.unsupported\.push/,
+    'a kind the agent does not take is one that does not work, unless it takes any file (codex-dropped-files.test.js)');
   assert.match(add, /showLeftOut\(C\.attachRefusal\(refused, takes\(\)\)\);/, 'one note for all of them');
   assert.match(PAGE, /e\.preventDefault\(\);\n\s*addFiles\(files\);\n\s*input\.focus\(\);/, 'a drop');
   assert.match(PAGE, /addFiles\(withWords \? files\.filter\(\(f\) => C\.attachKind\(f\.type, f\.name\) === 'image'\) : files\);/, 'a paste');
@@ -125,7 +125,7 @@ test('the page tells dropped, pasted and picked files apart the same way, and se
   const doc = /function addDocument\(file, kind, refused\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(doc, /if \(!file\.size\) \{ refused\.empty\.push\(name\); return; \}\n\s*const over = C\.documentFits\(file\.size, heldDocuments\(\)\);/);
   assert.ok(doc.indexOf('documentsReading.push(file.size);') < doc.indexOf('reader.readAsDataURL(file);'), 'a read counts toward the limits from when it is asked for');
-  assert.match(doc, /documents\.push\(\{ id: \+\+attSeq, kind, name, mediaType: kind === 'pdf' \? 'application\/pdf' : 'text\/plain', data, size: file\.size \}\);/,
+  assert.match(doc, /const mediaType = kind === 'pdf' \? 'application\/pdf' : kind === 'file' \? 'application\/octet-stream' : 'text\/plain';\n\s*documents\.push\(\{ id: \+\+attSeq, kind, name, mediaType, data, size: file\.size \}\);/,
     'the file\'s bytes in base64, as the data: URL gives them');
   assert.match(PAGE, /if \(documents\.length\) msg\.documents = documents\.map\(\(d\) => \(\{ kind: d\.kind, name: d\.name, mediaType: d\.mediaType, data: d\.data, \.\.\.\(d\.editor \? \{ context: 'editor' \} : \{\}\), \.\.\.\(d\.pasted \? \{ pasted: true \} : \{\}\) \}\)\);/);
   assert.match(PAGE, /images\.length = 0;\n\s*documents\.length = 0;/, 'gone from the box once sent');

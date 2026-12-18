@@ -3204,7 +3204,7 @@
   let endTop = -1;
 
   /* Page features the extension turned on (caps). */
-  let caps = { images: false, files: false, selection: false, pdf: false, text: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
+  let caps = { images: false, files: false, selection: false, pdf: false, text: false, anyFile: false, rewind: false, info: false, replyImages: false, connect: false, forkFrom: false, detached: false, denyMessage: false, earlier: false, compact: false, rewindModes: [], codeRewind: '' };
   let lastModels = null;
   /* Whether the model button says Loading models… as it is painted again: while the extension has sent no list of
      models, but not on a Claude Code page once its conversation names its model, whose name the button already shows
@@ -3223,7 +3223,8 @@
   let commands = [];
   let selectionLabel = '';
   const images = [];
-  /* The PDF and text files going with the next message: { id, kind: 'pdf' | 'text', name, mediaType, data, size }. */
+  /* The PDF, text and other files going with the next message: { id, kind: 'pdf' | 'text' | 'file', name, mediaType, data,
+     size }. */
   const documents = [];
   /* The pictures of the messages this page sent, kept in memory only (keepSentPictures): those not drawn yet, and
      those taken by the messages they went with, for at most SENT_PICTURES_FOR of them. */
@@ -15268,7 +15269,8 @@
     if (anyCommand) more.push('/ for commands');
     if (caps.files) more.push('@ for workspace files');
     if (caps.images) more.push('paste or drop images');
-    if (caps.pdf || caps.text) more.push(`paste or drop ${caps.pdf && caps.text ? 'PDF and text' : caps.pdf ? 'PDF' : 'text'} files`);
+    if (caps.anyFile) more.push('paste or drop files');
+    else if (caps.pdf || caps.text) more.push(`paste or drop ${caps.pdf && caps.text ? 'PDF and text' : caps.pdf ? 'PDF' : 'text'} files`);
     const mac = /Mac/.test(navigator.platform || '');
     const sendKey = composerSet.ctrlEnter ? `${mac ? 'Cmd' : 'Ctrl'}+Enter to send, Enter for a new line` : 'Enter to send, Shift+Enter for a new line';
     input.title = [sendKey, ...more].join('; ');
@@ -15370,8 +15372,15 @@
       chips.push(chip);
     }
     /* A PDF or a text file is a card of its name, as Claude Code's panel draws one; a text an editor command attached
-       opens in an editor on a click, as there. */
+       opens in an editor on a click, as there. On a Codex page a file dropped or pasted is the square a file picked
+       with "+" is (codex-messages.js fileTile), as Codex's panel draws every file in the row alike; it opens nothing. */
     for (const doc of documents) {
+      if (CM && !doc.editor && !doc.pasted) {
+        const tile = CM.fileTile({ name: doc.name }, `doc:${doc.id}`);
+        tile.classList.add('cx-tile-still');
+        chips.push(tile);
+        continue;
+      }
       const chip = el('span', 'att-chip att-document');
       const x = el('button', 'att-remove', '×');
       x.type = 'button';
@@ -15472,11 +15481,16 @@
   }
 
   /* What the agent takes from the computer, for "+", the notes and the files dropped, pasted or picked. */
-  const takes = () => ({ images: caps.images, files: caps.files, pdf: caps.pdf, text: caps.text });
+  const takes = () => ({ images: caps.images, files: caps.files, pdf: caps.pdf, text: caps.text, anyFile: caps.anyFile });
   /* The sizes of the documents going with the message and of those being read, which the limits count. */
   const documentsReading = [];
   const heldDocuments = () => [...documents.map((d) => d.size), ...documentsReading];
-  /* Reads PDF or text file `file` (`kind`) into a card, or says which of `refused` (attachRefusal's lists) it goes in. */
+  /* Whether a Codex page's box holds the file `name` with base64 `data` already, where a file goes in once as Codex's
+     panel takes a file picked twice once: a copy of it dropped or pasted before, or the file a card names
+     (CM.sameAsCard). */
+  const heldAlready = (name, data) => (documents.some((d) => d.name === name && d.data === data) ? Promise.resolve(true) : CM.sameAsCard(name, data));
+  /* Reads PDF, text or other file `file` (`kind`) into a card, or says which of `refused` (attachRefusal's lists) it
+     goes in. */
   function addDocument(file, kind, refused) {
     const name = String(file.name || 'Document').slice(0, 200);
     if (!file.size) { refused.empty.push(name); return; }
@@ -15487,18 +15501,28 @@
     const done = () => { documentsReading.splice(documentsReading.indexOf(file.size), 1); };
     reader.onerror = () => { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); };
     reader.onload = () => {
-      done();
       const at = String(reader.result || '').indexOf(',');
       const data = at >= 0 ? String(reader.result).slice(at + 1) : '';
-      if (!data) { leftOutLater(`Couldn’t attach ${name}. It could not be read.`); return; }
-      documents.push({ id: ++attSeq, kind, name, mediaType: kind === 'pdf' ? 'application/pdf' : 'text/plain', data, size: file.size });
-      renderAttachments();
+      if (!data) { done(); leftOutLater(`Couldn’t attach ${name}. It could not be read.`); return; }
+      const keep = () => {
+        const mediaType = kind === 'pdf' ? 'application/pdf' : kind === 'file' ? 'application/octet-stream' : 'text/plain';
+        documents.push({ id: ++attSeq, kind, name, mediaType, data, size: file.size });
+        renderAttachments();
+      };
+      if (!CM) { done(); keep(); return; }
+      /* Its size counts among those being read until it is in the box or found to be there already; looked for again
+         once answered, as the same file dropped twice at once is answered twice. */
+      heldAlready(name, data).then((held) => {
+        done();
+        if (!held && !documents.some((d) => d.name === name && d.data === data)) keep();
+      });
     };
     reader.readAsDataURL(file);
   }
   /* Files dropped, pasted or picked on the page, told apart as Claude Code's panel does (C.attachKind): an image goes as
      an image, a PDF or a text file as a card where the agent takes them, a file of another type whose start reads as
-     text as a text file, and any other is named in the banner with those that are empty or too large. */
+     text as a text file, any other as a file where the agent takes any (`anyFile`, a Codex page's, which so takes
+     every file "+" takes), and the rest is named in the banner with those that are empty or too large. */
   async function addFiles(list) {
     const refused = { empty: [], unsupported: [], tooMany: [], tooLarge: [], overTotal: [], more: [] };
     for (const file of Array.from(list || [])) {
@@ -15513,9 +15537,26 @@
         if (!file.size) refused.empty.push(String(file.name || 'image'));
         else addImageFile(file, leftOutEl ? refused.more : undefined);
       } else if ((kind === 'pdf' && caps.pdf) || (kind === 'text' && caps.text)) addDocument(file, kind, refused);
+      else if (caps.anyFile) addDocument(file, 'file', refused);
       else refused.unsupported.push(String(file.name || 'a file'));
     }
     showLeftOut(C.attachRefusal(refused, takes()));
+  }
+
+  /* On a Codex page, a file a card now names that the box holds a copy of, dropped or pasted before, goes in once: the
+     card, which has its path, stays and the copy goes, as Codex's panel keeps a file picked twice once
+     (CM.sameAsCard). `refs` are the files just named ('compose'). */
+  function dropCopiesOf(refs) {
+    const names = new Set((Array.isArray(refs) ? refs : []).filter((r) => r && r.path && !(Number(r.startLine) > 0))
+      .map((r) => String(r.name || String(r.path).split(/[\\/]/).pop())));
+    for (const d of documents.filter((x) => !x.editor && !x.pasted && names.has(x.name))) {
+      CM.sameAsCard(d.name, d.data).then((same) => {
+        const i = documents.indexOf(d);
+        if (!same || i < 0) return;
+        documents.splice(i, 1);
+        renderAttachments();
+      });
+    }
   }
 
   attachEl.addEventListener('click', (e) => {
@@ -15718,7 +15759,7 @@
      or is dropped, and at the pointer's next move after a cancelled drag. */
   const takesDrag = (dt) => {
     const k = P.dragKinds(dt && dt.types);
-    return (k.files && (caps.images || caps.pdf || caps.text)) || (k.resources && caps.files);
+    return (k.files && (caps.images || caps.pdf || caps.text || caps.anyFile)) || (k.resources && caps.files);
   };
   const setCover = (on) => { if (dropCover.hidden === on) dropCover.hidden = !on; };
   const dragMoves = (e) => { if (takesDrag(e.dataTransfer)) setCover(e.shiftKey === true); };
@@ -17854,6 +17895,7 @@
       let text = input.value;
       /* On a Codex page a selection is a card in the message box, not a token in its words (codex-messages.js). */
       const inline = CM && !m.draft ? CM.takeRanges(refs) : refs;
+      if (CM && !m.draft) dropCopiesOf(refs);
       /* A draft already names its references in its text, so they are not inserted again, only kept to go with the
          message. */
       if (inline.length && !m.draft) {
@@ -17942,7 +17984,7 @@
     } else if (m.type === 'caps') {
       const imagesWere = caps.replyImages;
       const osWas = caps.hostOs;
-      caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
+      caps = { images: m.images === true, files: m.files === true, selection: m.selection === true, pdf: m.pdf === true, text: m.text === true, anyFile: m.anyFile === true, rewind: m.rewind === true, info: m.info === true, replyImages: m.replyImages === true,
         connect: m.connect === true, forkFrom: m.forkFrom === true, detached: m.detached === true, earlier: m.earlier === true,
         rewindModes: Array.isArray(m.rewindModes) ? m.rewindModes.filter((x) => typeof x === 'string') : [], codeRewind: m.codeRewind === 'menu' ? 'menu' : '',
         denyMessage: m.denyMessage === true, compact: m.compact === true, implementPlan: m.implementPlan === true, savePlan: m.savePlan === true, branch: m.branch === true, cwd: m.cwd === true, queue: m.queue === true, editMessage: m.editMessage === true, reviewBranches: m.reviewBranches === true, goal: m.goal === true, contextUsage: m.contextUsage === true };
@@ -18005,6 +18047,8 @@
       input.focus();
     } else if (m.type === 'pastedFile') {
       if (CM) CM.pasteAnswered(m);
+    } else if (m.type === 'sameFile') {
+      if (CM) CM.sameAnswered(m);
     } else if (m.type === 'selection') {
       applySelection(m.label, m.context);
     } else if (m.type === 'selectionAdded' && m.item) {

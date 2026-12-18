@@ -55,6 +55,8 @@
   const PASTE_PREVIEW_CHARS = 80;
   /* A paste longer than this can no longer be put back in the message box. */
   const PASTE_RESTORE_MAX = 25000;
+  /* How long the page waits for the extension to say whether a dropped file is one a card names (sameAsCard). */
+  const SAME_WAIT_MS = 5000;
   /* The × of the message box's cards (a paste's, a selection's and a whole file's), Codex's own: its 12px cross. */
   const REMOVE_SVG = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M8.2125 3.215625c0.159375-0.159375 0.4125-0.159375 0.571875 0 0.159375 0.159375 0.159375 0.4125 0 0.571875l-2.221875 2.2125 2.221875 2.2125c0.159375 0.159375 0.159375 0.4125 0 0.571875-0.159375 0.159375-0.4125 0.159375-0.571875 0l-2.2125-2.221875-2.2125 2.221875c-0.159375 0.159375-0.4125 0.159375-0.571875 0-0.159375-0.159375-0.159375-0.4125 0-0.571875l2.221875-2.2125-2.221875-2.2125c-0.159375-0.159375-0.159375-0.4125 0-0.571875 0.159375-0.159375 0.4125-0.159375 0.571875 0l2.2125 2.221875 2.2125-2.221875z" fill="currentColor"/></svg>';
   /* What Codex's panel shows in place of a message that carries out a changed plan (implementsChangedPlan). */
@@ -906,8 +908,33 @@
     const hasCards = () => pastes.length > 0 || ranges.length > 0;
     /* The message went: its pastes, files and selections went with it. */
     const sent = () => { pastes.length = 0; ranges.length = 0; };
+    /*
+     * Whether a file dropped or pasted, `name` with base64 `data`, is the file a whole file's card in the box names: one
+     * of the same name whose bytes are the same, as the extension reads it ('sameFile', chat/src/host/codex-files.js).
+     * The page keeps one of the two, as Codex's panel keeps a file picked twice once. Resolves false when no card has
+     * that name, and when the extension gives no answer within SAME_WAIT_MS, so that a file is kept rather than lost.
+     */
+    const sameAsked = new Map();
+    let sameSeq = 0;
+    function sameAsCard(name, data) {
+      const paths = ranges.filter((r) => !r.startLine && r.name === name).map((r) => r.path);
+      if (!paths.length || !api || typeof data !== 'string' || !data) return Promise.resolve(false);
+      const id = `same-${++sameSeq}`;
+      return new Promise((resolve) => {
+        const answer = (same) => { clearTimeout(timer); sameAsked.delete(id); resolve(same === true); };
+        const timer = setTimeout(() => answer(false), SAME_WAIT_MS);
+        sameAsked.set(id, answer);
+        api.postMessage({ type: 'sameFile', id, paths, data });
+      });
+    }
+    /* The extension's answer to sameAsCard ('sameFile' { id, same }). */
+    function sameAnswered(m) {
+      const answer = sameAsked.get(String((m && m.id) || ''));
+      if (answer) answer(m.same === true);
+    }
     return { userItem, userEntry, fileLinks, latestReplyHeading, takeComments, userAttachments, resourceCard, dressViewer, paintViewer,
-      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile };
+      viewerZoomKey, withoutTokens, onPaste, pasteAnswered, pasteChips, pasteFiles, hasPastes, takeRanges, rangeChips, rangeFiles, hasCards, sent, fileTile,
+      sameAsCard, sameAnswered };
   }
 
   return { ROLE_WORDS, latestReplyHeading, goalObjective, userItem, replyParts, implementsChangedPlan, withoutTokens, locationOf, locationText, looksLikeFile, isFileHref, samePath, fileLinkText, fileIcon, fileLinkTitle,
