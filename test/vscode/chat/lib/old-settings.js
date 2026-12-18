@@ -7,7 +7,8 @@
  * The settings of the extensions Agent Tower replaces, carried over on its first start (chat/src/host/plus-settings.js),
  * for test/vscode/chat/run.js on the fake backend. A window of its own, on a home of its own, starts with OLD in its
  * user settings: OpenCode Agent Plus's useCtrlEnterToSend and foldedMessageLines, Codex Plus's foldedMessageLines, and
- * OpenCode Agent Plus's loadRestoredTabs, which Agent Tower has no setting for. Agent Tower then has
+ * OpenCode Agent Plus's loadRestoredTabs, which Agent Tower has no setting for, and Agent Plus's own
+ * sessions.archiveAfterDays. Agent Tower then has agentTower.sessions.archiveAfterDays from Agent Plus, and
  * agentTower.chat.useCtrlEnterToSend on, so that in a chat page the box's hover names Ctrl+Enter (Cmd+Enter on macOS),
  * Enter starts a new line and that key sends; foldedMessageLines comes from Codex Plus, which is looked at before
  * OpenCode Agent Plus; and the old extensions' own settings stay as they were.
@@ -15,8 +16,8 @@
 const EDITOR = '#workbench\\.parts\\.editor';
 /* Written into the window's user settings before its first start (run.js). */
 const OLD = Object.freeze({ 'opencodeAgentPlus.useCtrlEnterToSend': true, 'opencodeAgentPlus.foldedMessageLines': 9, 'codexPlus.foldedMessageLines': 4,
-  'opencodeAgentPlus.loadRestoredTabs': true });
-const READ = ['agentTower.chat.useCtrlEnterToSend', 'agentTower.chat.foldedMessageLines', ...Object.keys(OLD)];
+  'opencodeAgentPlus.loadRestoredTabs': true, 'agentPlus.sessions.archiveAfterDays': 30 });
+const READ = ['agentTower.chat.useCtrlEnterToSend', 'agentTower.chat.foldedMessageLines', 'agentTower.sessions.archiveAfterDays', ...Object.keys(OLD)];
 
 /* t: { check, shot, until, sleep, frameWith, own, settingsFile } where own() opens the window with OLD in its user
    settings and resolves { page, call, ext, close() }, and settingsFile is that window's user settings.json. */
@@ -30,6 +31,7 @@ async function run(t) {
       || await read();
     check(got['agentTower.chat.useCtrlEnterToSend'] === true, "on its first start Agent Tower takes OpenCode Agent Plus's useCtrlEnterToSend as its own agentTower.chat.useCtrlEnterToSend", got);
     check(got['agentTower.chat.foldedMessageLines'] === 4, 'foldedMessageLines, which Codex Plus and OpenCode Agent Plus both had, comes from Codex Plus, looked at first', got);
+    check(got['agentTower.sessions.archiveAfterDays'] === 30, 'Agent Plus\'s own agentPlus.sessions.archiveAfterDays becomes agentTower.sessions.archiveAfterDays', got);
     check(Object.entries(OLD).every(([k, v]) => got[k] === v), "the old extensions' own settings stay as they were, loadRestoredTabs among them", got);
     /* The user settings.json in an editor tab of its own. */
     await w.call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { preview: false }); return true;', t.settingsFile).catch(() => {});

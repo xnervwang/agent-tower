@@ -3988,7 +3988,8 @@ function start(context, log, gate, channel, core) {
       /* Asks to move Claude Code's and Codex's open conversation tabs here now, asked before or not (src/host/official-tabs.js). */
       moveOfficialTabs: () => offerOfficialTabs(true),
       /* What this workspace's state says of the offer: asked, and the replaced extensions seen at a start since. */
-      officialTabsState: () => ({ asked: context.workspaceState.get(officialTabs.ASKED) === true, oldSeen: context.workspaceState.get(officialTabs.OLD_SEEN) === true }),
+      officialTabsState: () => ({ asked: context.workspaceState.get(officialTabs.ASKED) === true, oldSeen: context.workspaceState.get(officialTabs.OLD_SEEN) === true,
+        marked: context.workspaceState.get(officialTabs.MARK) === officialTabs.BUILD_MARK }),
       retitleTabs: (on) => {
         retitling = on !== false;
         if (retitling) for (const t of vscode.window.tabGroups.all.flatMap((g) => g.tabs)) if (ap.isChatTab(t) && t.isActive) retitleSoon(ap.sessionOfUri(t.input.uri));

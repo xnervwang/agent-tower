@@ -5583,7 +5583,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       pack(CORE, { displayName: 'Earlier Core', contributes: {
         viewsContainers: { activitybar: [{ id: 'earlierCoreSessions', title: 'Earlier Core - Conversations', icon: 'images/sessions.svg' }] },
         views: { earlierCoreSessions: [{ id: 'earlierCore.sessions', name: 'Conversations' }] } } }, { 'images/sessions.svg': OLD_ICON }),
-      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE] }),
+      /* A full release, which contributes more than its settings; the last releases keep only those (src/old-extensions.js). */
+      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE], contributes: { commands: [{ command: 'earlierClaude.open', title: 'Open' }] } }),
     ];
     check(files.every((f) => f.endsWith('.vsix') && fs.existsSync(f)), 'two stand-ins are packed, under the id of the core Agent Tower replaces and of a feature extension that depends on it', files);
     if (!files.every((f) => f.endsWith('.vsix'))) return;
@@ -5695,8 +5696,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const dir = path.join(out, 'switchover');
     const pack = (id, pkg) => packStandIn(dir, id, pkg);
     const files = [
-      pack(CORE, { displayName: 'Earlier Core' }),
-      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE] }),
+      /* Full releases, which contribute more than their settings. */
+      pack(CORE, { displayName: 'Earlier Core', contributes: { commands: [{ command: 'earlierCore.open', title: 'Open' }] } }),
+      pack(FEATURE, { displayName: 'Earlier Claude', extensionDependencies: [CORE], contributes: { commands: [{ command: 'earlierClaude.open', title: 'Open' }] } }),
       pack(SSH, { displayName: 'Remote SSH Settings Stand-in', extensionKind: ['ui'], contributes: { configuration: { properties: {
         'remote.SSH.defaultExtensions': { type: 'array', items: { type: 'string' }, default: [], scope: 'application', description: 'A stand-in of Remote - SSH\'s setting.' } } } } }),
     ];
@@ -5945,6 +5947,54 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         }
         await reloadHere().catch(() => {});
       }
+      await exec('notifications.clearAll').catch(() => {});
+    }
+  });
+
+  /* The old extensions uninstalled before Agent Tower's first gather, with their data left and a key binding of an Agent
+     Plus command in the user's keybindings.json (src/switchover/): after a reload the gather brings the data over and
+     renames the binding to Agent Tower's command, and one notice with no buttons says what came over, that one keyboard
+     shortcut changed and where the backup is; the next reload says nothing. */
+  await step('switchover-gone', async () => {
+    needs('switchover');
+    const H = profile.home;
+    const sid = '00000000-1111-4222-8333-0000000000f1';
+    const record = path.join(H, '.agent-tower', 'switchover.json');
+    const keysFile = path.join(profile.user, 'User', 'keybindings.json');
+    const put = (file, body) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body)); };
+    const reloadHere = async () => {
+      const before = Date.now();
+      await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return w.hostUp(before);
+    };
+    const keysBefore = fs.existsSync(keysFile) ? fs.readFileSync(keysFile, 'utf8') : null;
+    try { fs.unlinkSync(record); } catch (_) { /* not written */ }
+    const ccp = path.join(H, '.claude', 'plugins', 'data', 'agent-work-plan-claude-code-plus');
+    put(path.join(ccp, 'data-folder.json'), {});
+    put(path.join(ccp, `${sid}.json`), { rows: [{ id: 'r1', title: 'A plan left behind' }] });
+    put(keysFile, '// mine\n[\n  { "key": "ctrl+alt+shift+f9", "command": "agentPlus.showConversations" }\n]\n');
+    const MOVED = 'Agent Tower has copied over what the extensions it replaces kept on this machine: the work plans of 1 Claude Code conversation. '
+      + 'It also changed 1 keyboard shortcut in keybindings.json from Agent Plus\'s commands to Agent Tower\'s. A backup of everything as it was is in ';
+    await exec('notifications.clearAll');
+    try {
+      check(!!await reloadHere(), 'the window reloads with their data left and none of them installed');
+      const said = await toastWith('Agent Tower has copied over', 90000);
+      check(!!said && said.text.replace(STAMP, '').startsWith(MOVED) && /\.agent-tower-migration[\\/]\d{4}-/.test(said.text) && sameList(said.buttons, []) && STAMP.test(said.text),
+        'one notice starting with the time says what came over, that one keyboard shortcut changed and where the backup is, with no buttons', said || await toasts());
+      const keys = fs.readFileSync(keysFile, 'utf8');
+      check(/"agentTower\.showConversations"/.test(keys) && !/agentPlus\./.test(keys) && keys.startsWith('// mine'),
+        'the binding names Agent Tower\'s command now, the comment kept', keys);
+      const rec = (() => { try { return JSON.parse(fs.readFileSync(record, 'utf8')); } catch (_) { return null; } })();
+      check(!!rec && !!rec.done && !!rec.told && !!rec.keys && !rec.answer, 'the record is done, notes that it said so and looked at the key bindings, and keeps no answer', rec);
+      await look('switchover-gone-notice', { toasts: true, expect: `An information notification at the bottom right that starts with a time in brackets and says "${MOVED}`
+        + '<a folder under .agent-tower-migration>." with no buttons. No text cut off.' }, toastLoc('Agent Tower has copied over'));
+      await exec('notifications.clearAll');
+      check(!!await reloadHere(), 'the window reloads again');
+      check(await noToast('Agent Tower has copied over', 15000), 'and nothing more is said about it', await toasts());
+    } finally {
+      if (keysBefore === null) { try { fs.unlinkSync(keysFile); } catch (_) { /* gone */ } } else put(keysFile, keysBefore);
       await exec('notifications.clearAll').catch(() => {});
     }
   });
