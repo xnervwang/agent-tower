@@ -3020,9 +3020,16 @@
   /* The words of your messages that were not sent ('unsent'), latest last, which Up brings back first. */
   const unsentTexts = [];
   /* Your own messages in this conversation, oldest first, for Up and Down, then those that were not sent. */
-  function sentTexts() {
+  function ownTexts() {
     return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
       .map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);
+  }
+  /* What Up and Down go through: a Codex conversation with no message of its own yet has the messages sent in any
+     Codex conversation before its own, as Codex's new chat page does (CH.prompts). */
+  function sentTexts() {
+    const none = !userEntries.some((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
+    const before = none && AGENT === 'Codex' && CH && typeof CH.prompts === 'function' ? CH.prompts() : [];
+    return before.length ? [...before, ...ownTexts()].slice(-200) : ownTexts();
   }
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */

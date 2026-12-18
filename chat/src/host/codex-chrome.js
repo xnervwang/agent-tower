@@ -62,6 +62,7 @@ const { GIVEN_EFFORTS, defaultSet } = require('../../media/codex-chrome.js');
 const { createGitInfo } = require('./git-info');
 const { inRepository } = require('../../../src/engines/codex/review-init');
 const { createRecentModels } = require('./codex-recent-models');
+const { createPromptHistory, typed: typedPrompt } = require('./codex-prompt-history');
 
 const MAX_PICKED = 50;
 /* The Settings menu's Log out, the command Codex's own Log out is here (src/host/codex-commands.js), and its Sign in
@@ -294,6 +295,9 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
   const speedsOf = () => { try { const t = tiers(); return t && typeof t === 'object' ? t : null; } catch (_) { return null; } };
+  /* The messages sent in any Codex conversation, which Up brings back in a conversation with none of its own yet. */
+  const prompts = createPromptHistory({ memo });
+  const sendPrompts = () => say({ type: 'cxChromePrompts', texts: prompts.list() });
   const recent = createRecentModels({ memo, conversation, engine: codex, tier: () => { const t = speedsOf(); return t && t.selected ? t.selected : null; }, log });
   async function sendRecent(seq) {
     let rows = [];
@@ -356,6 +360,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
         else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
         if (ev && ev.type === 'turnStart') recent.record();
+        if (typedPrompt(ev)) { prompts.record(ev.text); sendPrompts(); }
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }
@@ -399,6 +404,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
       followAuth();
       sendAuth();
       sendTurnExtras();
+      sendPrompts();
     },
     dispose() {
       disposed = true;
