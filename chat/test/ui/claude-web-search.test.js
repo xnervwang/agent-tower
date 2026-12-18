@@ -183,7 +183,7 @@ test('the list shows a row for each page: its title, a link to it, and the site 
   assert.equal(entry.searchMore.hidden, true, 'with four pages none is folded');
   const odd = SCT.paintList(entry, { words: '1 result', opens: false, hits: [{ title: 'Odd', url: 'javascript:alert(1)' }] }, {});
   assert.equal(odd, undefined);
-  assert.equal(entry.outPre.querySelector('.search-title').tagName, 'SPAN', 'an address that is not the web\'s is no link');
+  assert.equal(entry.outPre.querySelector('.search-title').tagName, 'SPAN', 'an address outside the web, such as javascript:, is not a link');
   const files = { words: '2 files', opens: false, list: { folder: '/w', files: ['a.py', 'b.py'] } };
   SCT.paintList(entry, files, {});
   assert.equal(entry.outPre.querySelectorAll('.search-hit').length, 0, 'a list of files after a list of pages');

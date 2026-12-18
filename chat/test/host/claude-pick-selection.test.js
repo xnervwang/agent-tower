@@ -28,7 +28,7 @@ const MODELS = Object.freeze([
   { id: SONNET, name: 'Sonnet', vendor: 'Anthropic' },
   { id: OPUS, name: 'Opus', vendor: 'Anthropic' },
 ]);
-/* Once the promises a message started have settled. */
+/* Lets the promises a message started settle. */
 const drained = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 const later = () => { let resolve, reject; const p = new Promise((y, n) => { resolve = y; reject = n; }); return { p, resolve, reject }; };
 

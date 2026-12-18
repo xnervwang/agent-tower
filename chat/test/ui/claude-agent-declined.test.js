@@ -79,7 +79,7 @@ test('an interrupted or stopped call\'s row says only Interrupted or Stopped, an
     CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Count them', child: child('stopped') }, { said, show: () => {} });
     assert.deepEqual(words(r), [said]);
     assert.ok(!r.el.classList.contains('agent-declined'));
-    assert.ok(!r.head.childNodes.find((n) => n.className === 'agent-report').hidden, 'its icon still opens its details');
+    assert.ok(!r.head.childNodes.find((n) => n.className === 'agent-report').hidden, 'the transcript icon stays visible');
     assert.ok(r.el.classList.contains('agent-said'), 'its icon after the row\'s word');
   }
 });
