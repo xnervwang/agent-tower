@@ -5277,7 +5277,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const folderAt = () => page.evaluate(() => {
       const ed = document.querySelector('#workbench\\.parts\\.panel .monaco-editor');
       const a = ed && ed.getBoundingClientRect();
-      const l = ed && [...ed.querySelectorAll('.view-line')].find((x) => { const b = x.getBoundingClientRect(); return /Messages folder:/.test(x.textContent) && b.top >= a.top && b.bottom <= a.bottom; });
+      /* The editor draws a line's spaces as no-break spaces. */
+      const l = ed && [...ed.querySelectorAll('.view-line')].find((x) => { const b = x.getBoundingClientRect(); return /Messages folder:/.test(x.textContent.replace(/\u00a0/g, ' ')) && b.top >= a.top && b.bottom <= a.bottom; });
       return l ? (l.getBoundingClientRect().top - a.top) / a.height : null;
     });
     let folder = null;
