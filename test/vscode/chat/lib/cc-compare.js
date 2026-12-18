@@ -46,11 +46,12 @@
  * page was when its picture was taken, read just before and just after, goes into index.json, and a picture taken
  * elsewhere fails the step's check.
  *
- * A new conversation's page lists the latest conversations of the folder: before each page shows it, the made-up ones
- * of cc-compare-data.js RECENT are written as the folder's latest, a minute apart, so that both pages list the same
- * ones; what each page lists goes into index.json, and two lists that differ, or differ from RECENT, fail the step's
- * check. A notice VS Code shows over the window (Claude Code's archiving of old conversations as it starts) is cleared
- * before each picture.
+ * A new conversation's page lists the latest conversations of the folder: before the window starts, the made-up ones of
+ * cc-compare-data.js RECENT are written as the folder's latest, a minute apart (Claude Code's side bar lists what it
+ * read as it started), so that both pages list the same ones; the empty state is opened at the start of a minute of
+ * their age, so that both pages say the same age of each. What each page lists, and the age it gives each, goes into
+ * index.json, and two lists that differ, or differ from RECENT, fail the step's check. A notice VS Code shows over the
+ * window (Claude Code's archiving of old conversations as it starts) is cleared before each picture.
  *
  * Pictures go to <out>/cc-compare/<place>/<state>/: official-<theme>[-<mark>].png and tower-<theme>[-<mark>].png, cut
  * to the editor group (a tab) or the secondary side bar (the side bar) the page is in, each with a .txt of what the
@@ -208,12 +209,14 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
     data.copyAs(home, folder, id, data.officialSideId(id));
     shapes[id] = data.shapeOf(path.join(data.projectDir(home, folder), `${id}.jsonl`));
   }
+  /* The latest conversations of the folder, written last: a new conversation's page lists them. */
+  const recent = data.writeRecent(home, folder, Date.now());
   const settings = {
     'claudeCode.claudeProcessWrapper': wrapper, 'claudeCode.disableLoginPrompt': true, 'claudeCode.hideOnboarding': true,
     'claudeCode.initialPermissionMode': 'default', 'claudeCode.preferredLocation': 'panel',
   };
   console.log(`  note  cc-compare: ${official()} beside Agent Tower, both on the stand-in through ${wrapper}; conversations: ${Object.entries(from).map(([k, v]) => `${k} ${v}`).join('; ')}`);
-  return { dir, gates, logs, wrapper, calls, sources, from, shapes, settings, folder, home };
+  return { dir, gates, logs, wrapper, calls, sources, from, shapes, settings, folder, home, recent };
 }
 
 /* ── in the window ── */
@@ -346,11 +349,7 @@ async function towerSidebarOpen(t, id) {
    turn sent). Resolves to { frame, region, ready, why }. */
 async function open(t, prep, side, place, state) {
   const region = await regionOf(t, place);
-  /* A new conversation's page lists RECENT as the folder's latest; Agent Tower's list is told the folder changed. */
-  if (state === 'empty') {
-    prep.recentMoved = data.writeRecent(prep.home, prep.folder).moved;
-    if (side === 'tower') await ext(t, 'if (ex.chat && ex.chat.test && ex.chat.test.sessionsChanged) ex.chat.test.sessionsChanged(); return true;').catch(() => {});
-  }
+
   const hist = prep.sources[state];
   const id = !hist ? '' : side === 'tower' ? data.towerId(hist) : place.where === 'sidebar' ? data.officialSideId(hist) : hist;
   const shape = hist ? prep.shapes[hist] : null;
@@ -429,18 +428,31 @@ async function open(t, prep, side, place, state) {
   return { frame, region, ready, why: '' };
 }
 
-/* The rows a new conversation's page lists under RECENT, each its words: the lines after the heading that each have
-   a line of how long ago after them. */
+/* The rows a new conversation's page lists under RECENT: { rows, ages }, each row's words and how long ago it says it
+   was, the lines after the heading that each have a line of how long ago after them. */
 const recentList = (frame) => frame.evaluate((heading) => {
   const text = document.body.innerText;
   const i = text.indexOf(heading);
   if (i < 0) return null;
   const lines = text.slice(i + heading.length).split('\n').map((l) => l.trim()).filter(Boolean);
   const age = (l) => /^(now|just now|\d+\s*(s|m|h|d|w|mo|y)|\d+\s+\w+\s+ago)$/i.test(l || '');
-  const out = [];
-  for (let j = 0; j + 1 < lines.length && age(lines[j + 1]) && !age(lines[j]); j += 2) out.push(lines[j]);
-  return out;
+  const rows = [], ages = [];
+  for (let j = 0; j + 1 < lines.length && age(lines[j + 1]) && !age(lines[j]); j += 2) { rows.push(lines[j]); ages.push(lines[j + 1]); }
+  return { rows, ages };
 }, RECENT).catch(() => null);
+
+/* Waits, when RECENT is a minute apart, until the newest of it is less than START_MS into a minute of its age, so that
+   both pages, pictured within the rest of that minute, say the same age of each; resolves to how long it waited. */
+const START_MS = 20000;
+async function minuteStart(prep) {
+  const r = prep.recent;
+  if (!r || r.apart !== data.RECENT_APART) return 0;
+  const into = () => (Date.now() - r.at[0]) % 60000;
+  if (into() < START_MS) return 0;
+  const t0 = Date.now();
+  await until(() => into() < START_MS, 61000, 250);
+  return Date.now() - t0;
+}
 
 /* Types `words` into the message box of the page and sends them with Enter. */
 async function send(t, frame, side, words) {
@@ -515,7 +527,7 @@ async function clearToasts(t) {
 }
 
 /* Where a picture's page should be, as cc-scroll.js where() reads it, kept short for index.json. */
-const placeOf = (w) => (w && w.log ? { top: w.top, max: w.max, from: w.from, left: w.left, ...(w.found !== undefined ? { found: w.found, seen: !!w.seen, stuck: !!w.stuck, inner: w.inner } : {}), ok: !!w.ok }
+const placeOf = (w) => (w && w.log ? { top: w.top, max: w.max, from: w.from, left: w.left, ...(w.found !== undefined ? { found: w.found, seen: !!w.seen, stuck: !!w.stuck, cut: !!w.cut, inner: w.inner } : {}), ok: !!w.ok }
   : { log: false, ok: !!(w && w.ok), ...(w && w.error ? { error: w.error } : {}) });
 
 /* The page's theme as its body's classes say: dark, light, hc or hcl. */
@@ -631,6 +643,7 @@ async function run(t, step) {
       for (const state of p.states) {
         const dir = path.join(out, 'cc-compare', placeKey, state);
         const cell = { step, place: placeKey, state, from: prep.from[state] || 'live', official: {}, tower: {}, joined: {}, widths: {}, ms: {}, missing: [], scroll: { official: {}, tower: {} }, off: [] };
+        if (state === 'empty') cell.recent = { waited: await minuteStart(prep) };
         for (const side of ['official', 'tower']) {
           for (const g of ['running', 'calls', 'retrying', 'steer', 'steer-end']) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
           const t0 = Date.now();
@@ -677,10 +690,11 @@ async function run(t, step) {
         if (state === 'empty') {
           const r = cell.recent || {};
           const want = data.RECENT.map((x) => x.words);
-          const of = r.official || [], tw = r.tower || [];
+          const of = (r.official && r.official.rows) || [], tw = (r.tower && r.tower.rows) || [];
           r.expected = want;
-          r.moved = prep.recentMoved || [];
+          r.written = prep.recent ? { at: prep.recent.at.map((x) => new Date(x).toISOString()), apart: prep.recent.apart, latestOther: new Date(prep.recent.latest || 0).toISOString(), later: prep.recent.later } : null;
           r.same = of.length > 0 && JSON.stringify(of) === JSON.stringify(tw) && JSON.stringify(of) === JSON.stringify(want.slice(0, of.length));
+          r.sameAges = !!(r.official && r.tower) && JSON.stringify(r.official.ages) === JSON.stringify(r.tower.ages);
           cell.recent = r;
         }
         for (const name of Object.keys(cell.official)) {
@@ -692,7 +706,7 @@ async function run(t, step) {
         fs.writeFileSync(indexFile, JSON.stringify(index, null, 2));
         console.log(`  note  ${step} ${placeKey}/${state}: ${Object.keys(cell.joined).length} joined, widths ${cell.widths.official}/${cell.widths.tower}, `
           + `made in ${Math.round(cell.ms.official / 1000)}/${Math.round(cell.ms.tower / 1000)} s${cell.missing.length ? `; missing: ${cell.missing.join(' | ')}` : ''}`
-          + `${cell.off.length ? `; not where it should be: ${cell.off.length}` : ''}${cell.recent ? `; recent ${cell.recent.same ? 'the same' : `differ: ${JSON.stringify({ official: cell.recent.official, tower: cell.recent.tower })}`}` : ''}`);
+          + `${cell.off.length ? `; not where it should be: ${cell.off.length}` : ''}${cell.recent ? `; recent ${cell.recent.same && cell.recent.sameAges ? 'the same' : `differ: ${JSON.stringify({ official: cell.recent.official, tower: cell.recent.tower })}`}` : ''}`);
       }
     }
   } finally {
@@ -712,7 +726,9 @@ async function run(t, step) {
   const off = mine.flatMap((c) => (c.off || []).map((x) => `${c.place}/${c.state}: ${x}`));
   check(off.length === 0, `${step}: each picture has both pages where its state opens (the end of the log, a subagent's row) or where its mark is (the log's start, or the words in view with no box around them scrolled), just before and just after it was taken`, off.slice(0, 40));
   const lists = mine.filter((c) => c.state === 'empty');
-  check(lists.every((c) => c.recent && c.recent.same), `${step}: a new conversation's page lists the same latest conversations on both pages, the made-up ones newest first`,
+  /* The ages are compared when the made-up ones are a minute apart, which minuteStart() keeps within one minute. */
+  const minute = !!prep.recent && prep.recent.apart === data.RECENT_APART;
+  check(lists.every((c) => c.recent && c.recent.same && (!minute || c.recent.sameAges)), `${step}: a new conversation's page lists the same latest conversations on both pages, the made-up ones newest first${minute ? ', each with the same age' : ''}`,
     lists.map((c) => ({ cell: c.place, recent: c.recent })));
   const last = { features: ['claude-compare'], part: EDITOR,
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' };

@@ -11,8 +11,10 @@
  *
  *   toText(t, frame, words, { start })  the log scrolled until its own text holds `words` (wheeled up and then down,
  *                                       for a page that draws only some of its rows), then that text put in the
- *                                       middle of the log by the log's scroll position; with `start`, the log at its
- *                                       start once the text is drawn. Resolves to whether the text was found.
+ *                                       middle of the log by the log's scroll position, again until it is in view
+ *                                       (a page that draws older rows as the log nears its top pushes it down); with
+ *                                       `start`, the log at its start once the text is drawn. Resolves to whether the
+ *                                       text was found.
  *   toRest(frame, at)                   the log at its end ('end') or its start ('start'), again until it stays there
  *                                       (a page can draw more rows once it is there). Resolves to where() of it.
  *   where(frame, { at, words })         where the log is: its scroll position (`top`, `max`, `from` the start and
@@ -24,7 +26,9 @@
  * The log is Agent Tower's #log, or on Claude Code's panel its tallest scroller. The words are looked for in the log's
  * own text: not in Agent Tower's copy of a pinned message (#pinned), its list of your messages (#outline) or its column
  * of jump buttons (#rail). On Claude Code's panel a message sticks to the top of its turn (position: sticky), so the
- * words of a stuck message are where the message would be unstuck: that is where the log is scrolled to.
+ * words of a stuck message are where the message would be unstuck: that is where the log is scrolled to. Words a box
+ * around them cuts off (the part of a folded message under its Show more) are not drawn: the box that cuts them off is
+ * what is put in the middle and looked for in view.
  */
 const cx = require('./cx-compare');
 const { until } = require('./window');
@@ -80,6 +84,18 @@ function inPage(arg) {
     for (const [e, v, p] of undo.reverse()) { if (v) e.style.setProperty('position', v, p); else e.style.removeProperty('position'); }
     return r;
   };
+  /* What is put in view for `el`: el, or the box nearest it that cuts it off wholly (a box that clips what overflows it,
+     such as a folded message's), whose own place is drawn. */
+  const anchorOf = (el) => {
+    const r = el.getBoundingClientRect();
+    for (let e = el.parentElement; e && e !== log; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.overflowY === 'visible' && cs.overflowX === 'visible') continue;
+      const b = e.getBoundingClientRect();
+      if (r.top >= b.bottom - 2 || r.bottom <= b.top + 2) return e;
+    }
+    return el;
+  };
   /* How far the boxes between an element and the log are scrolled inside. */
   const innerOf = (el) => { let n = 0; for (let e = el.parentElement; e && e !== log; e = e.parentElement) n = Math.max(n, e.scrollTop); return Math.round(n); };
   const to = (top) => log.scrollTo({ top, behavior: 'instant' });
@@ -96,7 +112,7 @@ function inPage(arg) {
     if (!hit) return { log: true, hit: false };
     if (arg.start) to(startTop());
     else {
-      const r = unstuckRect(hit.el), lr = log.getBoundingClientRect();
+      const r = unstuckRect(anchorOf(hit.el)), lr = log.getBoundingClientRect();
       const off = r.height >= log.clientHeight - 16 ? r.top - lr.top - 8 : r.top - lr.top - (log.clientHeight - r.height) / 2;
       to(log.scrollTop + off);
     }
@@ -108,7 +124,9 @@ function inPage(arg) {
   if (arg.words) {
     out.found = !!hit;
     if (hit) {
-      const r = hit.el.getBoundingClientRect(), lr = log.getBoundingClientRect();
+      const anchor = anchorOf(hit.el);
+      const r = anchor.getBoundingClientRect(), lr = log.getBoundingClientRect();
+      out.cut = anchor !== hit.el;
       out.seen = r.height >= lr.height - 2 ? r.bottom > lr.top + 4 && r.top < lr.bottom - 4 : r.top >= lr.top - 1 && r.bottom <= lr.bottom + 1;
       out.stuck = hit.stuck;
       out.inner = innerOf(hit.el);
@@ -165,10 +183,11 @@ async function toText(t, frame, words, { start = false } = {}) {
     }
     if (!at.hit) return false;
   }
-  /* Placed, and placed again once the page has drawn what the move brought into view. */
-  for (let i = 0; i < 2; i++) {
+  /* Placed, and placed again until the page, once it has drawn what the move brought into view, has it in view. */
+  for (let i = 0; i < 10; i++) {
     if (!(await run(frame, { op: 'place', words, start })).hit) return false;
     await cx.settled(frame, i ? 3000 : 5000);
+    if ((await where(frame, { at: start ? 'start' : 'mark', words })).ok) break;
   }
   return true;
 }
