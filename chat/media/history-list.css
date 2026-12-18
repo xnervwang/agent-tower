@@ -54,6 +54,22 @@
 .hl-tag.hl-wait { background: color-mix(in srgb, #ef4444 24%, transparent); }
 .hl-tag.hl-run { background: color-mix(in srgb, #22c55e 22%, transparent); }
 .vscode-high-contrast .hl-tag, .vscode-high-contrast-light .hl-tag { border: 1px solid var(--vscode-contrastBorder); }
+/* Archived on an archived row of Codex's Recent chats, which has no heading over them: the theme's text, faint. */
+.hl-tag.hl-archived { background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent); }
+
+/* Archived sessions, the heading over the archived rows (history-list.js): its chevron, its name and their count, in
+   the size of the line of counts. It folds them with a click while nothing is typed; while something is, it does not. */
+.hl-arch {
+  flex: none; display: flex; align-items: center; gap: 4px; width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 4px 8px; border: none;
+  border-radius: 6px; background: none; color: inherit; font-family: inherit; font-size: .85em; text-align: left; cursor: pointer;
+}
+.hl-arch:hover:not(:disabled) { background: var(--vscode-list-hoverBackground); }
+.hl-arch:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.hl-arch:disabled { cursor: default; }
+.hl-arch-name { opacity: .8; }
+.hl-arch-count { opacity: .6; font-variant-numeric: tabular-nums; }
+.hl-root .hl-arch svg.hl-arch-chev { width: 12px; height: 12px; opacity: .7; transform: rotate(90deg); }
+.hl-root .hl-arch.hl-folded svg.hl-arch-chev { transform: none; }
 
 /* A Codex page's Recent chats (history-list.js `recent`): across the page under its header, each row its title and
    its time, what it waits for, and under the pointer its Archive button, as Codex's own list. */

@@ -166,6 +166,9 @@ function sessionOf(raw) {
     createdAt: moment(g('createdAt')), viewedAt: moment(g('viewedAt')), kind,
     parentId: sources.usableId(parent) && parent !== c.sessionId ? parent : '',
     branch: str(g('branch'), 200), worktree: str(g('worktree'), 100), detail: g('detail') !== false,
+    /* Its first message from the user, when the title is another, which the chat pages' history list matches a search
+       against (src/session-history.js); '' when the source does not give it. */
+    prompt: str(g('prompt'), 300).trim(),
     elsewhere, processes: Number.isInteger(processes) && processes > 1 ? Math.min(processes, 99) : 0, procs, badges, agentUnseen: g('unseen') === true,
     /* Its agent still runs it, though maybe nothing shows it, as the conversation host does after its tab closed; kept
        only when true. */

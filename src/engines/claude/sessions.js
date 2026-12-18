@@ -690,9 +690,10 @@ function sidecarTitleOf(file) {
   return r && typeof r.customTitle === 'string' ? r.customTitle.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
 }
 
-/* Reads a transcript's head and tail for its { id, title, titleFrom, createdAt, lastActiveAt, lastUserAt, lastReplyAt,
-   saidAt, cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a rename),
-   'ai' (the title Claude Code gave it) or 'prompt' (its first prompt); `cwd` the folder its last message was written
+/* Reads a transcript's head and tail for its { id, title, titleFrom, prompt, createdAt, lastActiveAt, lastUserAt,
+   lastReplyAt, saidAt, cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a
+   rename), 'ai' (the title Claude Code gave it) or 'prompt' (its first prompt), and `prompt` is that first prompt when
+   the title is another, '' otherwise; `cwd` the folder its last message was written
    in and `startCwd` its first one; `branch` the Git branch its last message was written on (branchOf), '' when none;
    `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when
    it has no messages, or is not a regular file. */
@@ -775,6 +776,7 @@ function summarize(file) {
     if (!out.lastUserAt) out.lastUserAt = headTyped;
     out.title = custom || ai || first;
     out.titleFrom = custom ? 'custom' : ai ? 'ai' : first ? 'prompt' : '';
+    out.prompt = out.titleFrom === 'prompt' ? '' : first;
     if (!out.lastActiveAt) out.lastActiveAt = out.createdAt;
     out.background = isBackground(file);
     out.kind = listKindOf(file);
