@@ -3334,9 +3334,15 @@ function head(s) {
   /* Such a message sent while a request waits with no turn running: the conversation still waits for the request's
      answer, and runs from the moment the message goes (runs()). */
   const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
-  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
+  /* A Codex conversation gives the user's message back before the turn that answers it starts (its userMessage, then
+     turnStart), and the message belongs to that turn (loose): its page is busy from the message given back on, as a
+     Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
+     update rather than in two that a slow machine draws a frame apart, the message first at rest. */
+  const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'
+    ? s.loose.ids.map((id) => s.items[indexOf(id)]).find((it) => it && it.kind === 'user' && !it.hidden && !it.sending) || null : null;
+  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : next ? next.at || null : null;
   return {
-    status: sendingNow ? 'working' : s.status,
+    status: sendingNow || next ? 'working' : s.status,
     sending: sendingNow,
     /* Whether the conversation runs (runs()): what makes its page busy, its message box queue and Esc stop the turn. */
     runs: runs(s),

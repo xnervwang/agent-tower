@@ -25,7 +25,9 @@
  *   side       a new Codex conversation in the secondary side bar, dragged to 346, 262 and back
  *   theme      the theme goes to a light one and back
  *   planbar    Agent Tower's plan bar comes over the box, changes its counts and goes, the log at its end
- *   queue      a message sent while a turn runs, and the turn ended
+ *   queue      a message sent while a turn runs, and the turn ended, the turn of the message held for it starting
+ *              QUEUE_LAG_MS after its message is given back, as on a slow machine: the log's last row against the bar
+ *              under it does not move between the two turns
  *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn
  *   loadingbar the page a few pixels over and under the width at which its row just fits on one line with the model's
  *              name, and the model pill turned to its loading bar, as while the models load: the row takes as many
@@ -59,6 +61,9 @@ const STILL = ['box.', 'text.', 'row.', 'row>', 'foot.', 'over>', 'log.left', 'l
    its end is read too, but a log scrolled by half pixels, as on a screen of two pixels to one, is a pixel or so off
    its end while its last row stays where it was.) */
 const LOG = ['log.lastGap'];
+/* How late the turn of a message held for the end of a turn says it started (test/fake-codex/jumps.js slowstart): long
+   enough that the page draws frames between the message given back and the turn's start on every machine. */
+const QUEUE_LAG_MS = 150;
 
 /* ---- in the page ---- */
 
@@ -731,6 +736,7 @@ async function run(t) {
         ok.push(['sent', !!(await until(() => chat.evaluate(() => (!document.getElementById('input').value ? true : null)).catch(() => null), 10000))]);
         ok.push(['held', await framesMore(60)]);
         await snap(`${label} sent while running`);
+        say(`slowstart ${QUEUE_LAG_MS}`);
         say('end');
         await chat.evaluate(JW.mark, 'turn ended');
         ok.push(['after', await framesMore(120)]);
