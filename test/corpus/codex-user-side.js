@@ -27,7 +27,8 @@
  * turn keeps only its task_complete's error.
  *
  * conversation({ id, cwd, start, dialect }) starts a rollout and returns a builder:
- *   turn({ parts, end, reason, error, took, model, effort, context, review })   one turn, its lines in the order given
+ *   turn({ parts, end, reason, error, took, model, effort, context, review })   one turn, its lines in the order given;
+ *                     the earlier form { user, images, localImages, reply, before, after, contextItems } is taken too
  *   line(type, payload, at)                                                     any other line
  *   lines                                                                       the rollout
  * A turn's parts, each an array:
@@ -54,6 +55,26 @@ const iso = (ms) => new Date(Math.round(ms)).toISOString();
 /* A made-up UUID of the shape Codex gives items and turns: conversation `id`'s with a kind digit for its version and,
    in its last group, the end of `id` and counter `n`, so that no two conversations share one. */
 const subId = (id, kind, n) => `${id.slice(0, 14)}${kind}${id.slice(15, 24)}${id.slice(-6)}${String(n).padStart(6, '0')}`;
+
+/*
+ * A turn given in the earlier form, { user, images, localImages, reply, before, after, contextItems, ... }, as parts:
+ * the user's message (none for user null), the lines of `before`, the reply (none for ''), the lines of `after`, a
+ * `compacted` line among them as a compaction and its context_compacted event left to it. A turn given with `parts`, or
+ * with none of those keys, as it is.
+ */
+const PLAIN_KEYS = ['user', 'images', 'localImages', 'elements', 'reply', 'before', 'after', 'contextItems'];
+function plainTurn(given) {
+  if (!given || given.parts || !PLAIN_KEYS.some((k) => k in given)) return given || {};
+  const { user = 'Hello.', images = [], localImages = [], reply = 'Done.', before = [], after = [], contextItems = null, ...rest } = given;
+  delete rest.elements;
+  const lines = (list) => list.flatMap(([type, payload]) => {
+    if (type === 'compacted') return [['compaction', String((payload && payload.message) || '')]];
+    if (type === 'event_msg' && payload && payload.type === 'context_compacted') return [];
+    return [['raw', type, payload]];
+  });
+  const parts = [...(user === null ? [] : [['user', user, { images, localImages }]]), ...lines(before), ...(reply ? [['reply', reply]] : []), ...lines(after)];
+  return { ...rest, parts, ...(contextItems ? { context: contextItems } : {}) };
+}
 
 function conversation({ id, cwd, start, dialect = 'paginated', model = MODEL, source = 'vscode', originator = 'codex_vscode', meta = {} }) {
   if (!['paginated', 'legacy'].includes(dialect)) throw new Error(`unknown dialect ${dialect}`);
@@ -118,8 +139,9 @@ function conversation({ id, cwd, start, dialect = 'paginated', model = MODEL, so
     raw(turnId, at, type, payload) { line(type, payload, at); },
   };
 
-  const turn = ({ parts = [['user', 'Hello.'], ['reply', 'Done.']], end = 'complete', reason = 'interrupted', error = null, took = 9,
-    model: turnModel = model, effort = 'medium', context = null, review = null } = {}) => {
+  const turn = (given = {}) => {
+    const { parts = [['user', 'Hello.'], ['reply', 'Done.']], end = 'complete', reason = 'interrupted', error = null, took = 9,
+      model: turnModel = model, effort = 'medium', context = null, review = null } = plainTurn(given);
     const t = clock + 60000;
     const turnId = subId(id, 'f', ++turns);
     if (!review) line('event_msg', { type: 'task_started', turn_id: turnId, root_turn_id: turnId, started_at: Math.floor(t / 1000), model_context_window: WINDOW, collaboration_mode_kind: 'default' }, t);
