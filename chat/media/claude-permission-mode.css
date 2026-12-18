@@ -6,7 +6,7 @@
    draws its notice lines there: an info sign in the panel's blue, the words with their title in the strong ink, a × on
    the right, and Learn more a small bordered button floated to the right end of the words' last line, or of a line of
    its own where that line has no room for it. With the longer description the link goes under the words, Show less at
-   its right. In a high contrast theme the line is a box of its own over the message box. */
+   its right. */
 .cl-mode-line {
   /* The panel's info sign: its banner tint, at a lightness of .72 in a dark theme. */
   --cl-info-mark: oklab(from #4a63af .72 a b);
@@ -140,8 +140,8 @@ body.vscode-high-contrast .cl-mode-line-close:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-/* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border along
-   its top and sides, in line with the message box's edge, and no edge along its bottom. */
+/* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border in
+   line with the message box's border and none along its bottom. */
 body.vscode-high-contrast .cl-mode-line {
   margin: -1px -1px 1px;
   border: 1px solid var(--at-hairline-strong, var(--vscode-contrastBorder));

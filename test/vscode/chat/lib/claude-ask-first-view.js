@@ -80,8 +80,8 @@ async function run(t) {
     .map((x) => ({ id: x.input.uri.path.split("/")[1], active: x.isActive }));`);
   const log = path.join(root, 'claude-ask-first-view.jsonl');
   const asks = path.join(root, 'claude-ask-first-view-asks.jsonl');
-  /* The lines closed on this computer, as the extension keeps them (chat/src/host/claude-mode-line-kept.js): cleared
-     for this step and put back after it (lib/claude-mode-line-closed.js). */
+  /* Auto mode lines closed on this computer, which the extension keeps in chat/src/host/claude-mode-line-kept.js, are
+     cleared for this step and put back after it (lib/claude-mode-line-closed.js). */
   const putFile = await LC.keepFile(call, { clear: true });
   let id = '';
   try {

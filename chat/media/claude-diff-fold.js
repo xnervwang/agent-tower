@@ -580,8 +580,8 @@
      change whose rows are `rows`: the change's painter given all of them, each row shown painted as its row in them,
      its colours, where that painter gives those of rows as drawn (its colorsOf, claude-card-diff.js), those of the rows
      shown as the fold gives them, a line cut short coloured from what it keeps of it, as the panel's new look colours
-     the lines it draws; where a line shown is cut short, the characters each line changed told from the lines as shown
-     (its marksOf), as the panel's new look tells them. */
+     the lines it draws; where a line shown is cut short, the characters each line changed are worked out from the lines
+     as shown (its marksOf). */
   function painterOf(kept, painter, rows) {
     if (!painter) return null;
     return () => {

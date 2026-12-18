@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The figure on the message box of a Claude Code conversation with nothing in it yet, as the Claude Code panel's new
- * look draws it (media/claude-perch.js paintBox and player, media/claude-perch.css, painted with the line over the box,
- * media/claude-permission-mode.js): the panel's frames, 24 by 16 of its own pixels, 8 cells high on the box's top 20px
- * in from its right edge, in a high contrast theme too; it greets 1.6s after it shows, sleeps after a minute with the
- * page focused and nothing pressed (a z over its head), wakes when something is pressed, stands still with motion
- * reduced, and gives way to a request card's figure. The timers here are a clock the test moves by hand.
+ * On an empty Claude Code conversation, the page draws a figure on the message box to match the Claude Code panel. The
+ * page uses the panel's frames, 24 by 16 of the figure's own pixels. The figure is 8 cells high and sits on the top
+ * edge of the box, 20px from the right edge, including in a high contrast theme. The page paints the figure with the
+ * line above the box (paintBox and player in media/claude-perch.js, media/claude-perch.css, and
+ * media/claude-permission-mode.js). The figure greets 1.6s after it appears. After a minute of focus without input, it
+ * sleeps with a z above its head. A press wakes it. With reduced motion, the figure stays still. A request card's
+ * figure takes its place. The test advances the clock that drives the timers.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +32,7 @@ function rule(selector) {
   return null;
 }
 
-/* A clock for the player's timers: set and clear, and run(ms) moves it on, firing what falls due in order. */
+/* A clock for the player's timers: set and clear them, and run(ms) advances it, firing due timers in order. */
 function clock() {
   let now = 0, seq = 0;
   const due = new Map();
@@ -90,14 +91,14 @@ function fakePage({ focused = true, reduced = false } = {}) {
   const log = el('div'); log.rect = { top: 35, bottom: 700 }; doc.ids.log = log; doc.body.append(log);
   const dock = el('div'); dock.rect = { top: 760, left: 10, right: 1230, bottom: 880 }; dock.clientTop = 0; dock.clientLeft = 0; dock.clientWidth = 1220; doc.body.append(dock);
   const box = el('form'); box.rect = { top: 770, left: 16, right: 1226, bottom: 880 }; dock.append(box);
-  /* What the figure is laid out in: the dock, as on the page (the message box is not positioned). */
+  /* The figure is laid out in the dock, as on the page (the message box is not positioned). */
   const prepend = box.prepend;
   box.prepend = (...c) => { prepend(...c); for (const x of c) x.offsetParent = dock; };
   return { doc, win, box, log, fire: (t, x) => fire(listeners, t, x), focus: (v) => { focused = v; } };
 }
 const dOf = (svg) => svg.querySelectorAll('path').map((p) => p.getAttribute('d'));
 
-test('the box figure is the panel\'s: 45 frames of a body, a shade, eyes and what is drawn around it, in its own pixels', () => {
+test('the box figure uses the panel\'s 45 frames: a body, a shade, eyes and what is drawn around it, on the figure\'s own pixel grid', () => {
   assert.equal(P.BOX_FRAMES.length, 45);
   for (const f of P.BOX_FRAMES) {
     assert.equal(f.length, 4);
@@ -115,7 +116,7 @@ test('the box figure is the panel\'s: 45 frames of a body, a shade, eyes and wha
   assert.equal(P.SLEEP_FOR, 120000);
 });
 
-test('it greets 1.6s after it shows, sleeps after a minute with nothing pressed, and wakes when something is', () => {
+test('it greets 1.6s after it appears, sleeps after a minute with nothing pressed, and wakes on the next press', () => {
   const pg = fakePage();
   const c = clock();
   const { svg } = P.makeBox(pg.doc);
@@ -172,7 +173,7 @@ test('it does not fall asleep while the page is not focused, and a click on it g
   pg.focus(true);
   pg.fire('focus');
   c.run(60000 + 1);
-  assert.equal(p.now().seq, 'sleep', 'once focused, the minute runs');
+  assert.equal(p.now().seq, 'sleep', 'once the page is focused, the minute runs and it falls asleep');
   pg.focus(false);
   pg.fire('blur');
   const at = p.now().at;
@@ -181,7 +182,7 @@ test('it does not fall asleep while the page is not focused, and a click on it g
   p.end();
 });
 
-test('paintBox puts it first in the box while the conversation is empty, not drawn with no room over the box or something on it, and takes it away once the conversation is not empty', () => {
+test('paintBox puts it first in the box while the conversation is empty, hides it when there is no space above the box or something stands on it, and takes it away once the conversation is not empty', () => {
   const pg = fakePage();
   const c = clock();
   const el = P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
@@ -190,20 +191,20 @@ test('paintBox puts it first in the box while the conversation is empty, not dra
   assert.equal(el.getAttribute('aria-hidden'), 'true');
   assert.equal(el.className, 'cc-perch-box');
   assert.equal(el.style.getPropertyValue('--cc-cell'), '3px');
-  assert.equal(el.style.getPropertyValue('--cc-perch-top'), '10px', 'the box\'s top in the box the figure is laid out in');
+  assert.equal(el.style.getPropertyValue('--cc-perch-top'), '10px', 'the message box\'s top, measured in the dock the figure is laid out in');
   assert.equal(el.style.getPropertyValue('--cc-perch-right'), '4px', 'and its right edge, from that box\'s right');
-  assert.equal(el.hasAttribute('data-off'), false, 'room over the box');
+  assert.equal(el.hasAttribute('data-off'), false, 'space above the box');
   assert.ok(P.boxPerchOf(pg.box).play, 'it moves');
   pg.box.rect = { top: 50, left: 16, right: 1226 };
   P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
-  assert.equal(el.hasAttribute('data-off'), true, 'not drawn with less room over the box than its 24px');
+  assert.equal(el.hasAttribute('data-off'), true, 'not drawn with less than its 24px of space above the box');
   pg.box.rect = { top: 770, left: 16, right: 1226 };
   const line = pg.doc.createElement('div');
   line.rect = { top: 740, bottom: 770 };
   pg.box.parentNode.children.unshift(line);
   line.parentNode = pg.box.parentNode;
   P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
-  assert.equal(el.hasAttribute('data-off'), true, 'not drawn while a line stands over the box');
+  assert.equal(el.hasAttribute('data-off'), true, 'not drawn while a line is shown over the box');
   line.hidden = true;
   P.paintBox(pg.box, { on: true, doc: pg.doc, timers: c });
   assert.equal(el.hasAttribute('data-off'), false, 'drawn again once the line is hidden');
@@ -221,7 +222,7 @@ test('with motion reduced it stands still', () => {
   P.paintBox(pg.box, { on: false, doc: pg.doc });
 });
 
-test('the line over the box paints the figure with the conversation\'s emptiness', () => {
+test('the line over the box calls paintBox with whether the conversation is empty', () => {
   const calls = [];
   const had = global.window;
   global.window = { ClaudePerch: { paintBox: (box, o) => calls.push([box, o.on]) } };
@@ -238,7 +239,7 @@ test('the line over the box paints the figure with the conversation\'s emptiness
   }
 });
 
-test('its look: 12 cells by 8 with its foot on the box\'s top 20px in from its right edge, the shade and the z, drawn in high contrast', () => {
+test('its look: 12 cells by 8, its bottom on the box\'s top 20px in from the right edge, the shade and the z, also in a high contrast theme', () => {
   assert.deepEqual(rule(`${B} #composer > .cc-perch-box`), {
     position: 'absolute', top: 'calc(var(--cc-perch-top, 0px) - 8 * var(--cc-cell, 3px))', right: 'calc(var(--cc-perch-right, 0px) + 20px)', 'z-index': '1',
     width: 'calc(12 * var(--cc-cell, 3px))', height: 'calc(8 * var(--cc-cell, 3px))', 'pointer-events': 'none',

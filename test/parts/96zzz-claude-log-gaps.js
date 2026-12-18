@@ -66,19 +66,19 @@ module.exports = async ({ ok, bad, eq, root, tmp }) => {
   has('body:not([data-agent="Codex"]) #log > .msg.user + .compaction', { 'margin-top': '6.5px' },
     'so does a finished compaction\'s line');
   has('body:not([data-agent="Codex"]) .turn-error .error-way', { padding: '0 8px', height: '24px', 'font-size': 'calc(var(--vscode-chat-font-size, 13px) * 12 / 13)' },
-    'Try again is 24px high at 12/13 of the chat\'s size with no room over and under its words');
+    'Try again is 24px high, its text at 12/13 of the chat\'s font size with no padding above or below');
   has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways', { 'margin-left': '-5px', gap: '4px' }, 'its row starts 15px in from the log\'s edge, its buttons 4px apart');
-  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy', { width: '24px', height: '24px' }, 'and Copy in it is 24px square');
+  has('body:not([data-agent="Codex"]) .turn-error.tl .error-ways > .error-copy', { width: '24px', height: '24px' }, 'Copy in that row is 24px square');
   has('body.vscode-high-contrast:not([data-agent="Codex"]) #worktreeBar', { color: 'color-mix(in oklab, var(--at-ink-quiet) 65%, var(--at-ink-strong))' },
-    'in a high contrast theme the worktree bar\'s words lean more to the strong ink');
+    'in a high contrast theme the worktree bar\'s text takes more of the strong ink in its mix');
   has('body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way', { background: 'var(--vscode-button-secondaryBackground, transparent)' },
     'and on the secondary button\'s ground in a light theme');
   has('body:not([data-agent="Codex"]) .notice.prompt-blocked', { 'padding-top': '5px', 'padding-bottom': '5px' }, 'a hook\'s block has its title 7px under its top and 5px under its last line');
-  has('body:not([data-agent="Codex"]) #log > .msg.user + .notice.prompt-blocked', { 'margin-top': '6.5px' }, 'and stands 14.5px under your message');
+  has('body:not([data-agent="Codex"]) #log > .msg.user + .notice.prompt-blocked', { 'margin-top': '6.5px' }, 'the block stands 14.5px under your message');
   has('body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon', { 'align-self': 'flex-start', width: '15px', 'font-size': '15px', 'margin-left': '-1px',
     'margin-top': 'calc((var(--vscode-chat-font-size, 13px) * 1.5 - 15px) / 2)' },
   'its warning sign is 15px, 1px out to the left, on the title\'s line, so the title starts 20px in');
-  has('body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source', { 'margin-left': '20px' }, 'and the hook\'s name under it starts there too');
+  has('body:not([data-agent="Codex"]) .notice.prompt-blocked .blocked-source', { 'margin-left': '20px' }, 'the hook\'s name under the title starts 20px in too');
   has('body:not([data-agent="Codex"]) #worktreeBar', { margin: '8px 16px 4px', 'border-radius': '12px', 'min-height': '36px',
     background: 'var(--page-bg, var(--vscode-editor-background, transparent))', color: 'color-mix(in oklab, var(--at-ink-quiet) 75%, var(--at-ink-strong))' },
     'the worktree bar is a card 16px in from each side with 12px corners on the page\'s own ground');

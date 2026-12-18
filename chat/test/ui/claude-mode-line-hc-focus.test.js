@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Tests for the focus ring of a high contrast theme on a Claude Code page whose message box shows the auto mode line:
- * the line is docked over the box, outside it (claude-mode-line-dock.css), so the box keeps the ring chat.css draws
- * round the whole box, and the line keeps its own edge (media/claude-permission-mode.css).
+ * Tests for the high contrast focus ring on a Claude Code page whose message box shows the auto mode line. The line is
+ * docked above the box, outside it (claude-mode-line-dock.css), so the box keeps the ring chat.css draws around the
+ * whole box, and the line keeps its own border (media/claude-permission-mode.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

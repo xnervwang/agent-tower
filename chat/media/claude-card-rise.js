@@ -55,8 +55,8 @@
      edges, at most 3.85 lines. For a file's change, also its folder line, the change and the row under it with their
      margins: none of them gives way (claude-box-cap.css keeps every block but the change from shrinking, and
      claude-view-under.css keeps 3.4 em of the change under 400), and a card risen without them is still over its
-     height, its answers scrolled over the row. paint reads this while the card is over its room, where the change is
-     already down to what it keeps. */
+     height, its answers scrolled over the row. paint reads this while the card is taller than its room, when the change
+     has already shrunk to what it keeps. */
   function lowestOf(card, win) {
     const px = (v) => parseFloat(v) || 0;
     const em = px(win.getComputedStyle(card).fontSize) || 13;

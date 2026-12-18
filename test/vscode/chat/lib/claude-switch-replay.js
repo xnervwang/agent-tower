@@ -9,9 +9,9 @@
  * stand-in-profiles/claude-switch-replay.js, which lists each family's row by its alias and keeps each switch in the
  * transcript as Claude Code keeps a switch a set_model request made. The conversation runs in the window
  * (agentTower.chat.runInBackground off), so that after a reload its page is drawn from the transcript:
- *   SP1  a reply, Sonnet 5.5 and then Default picked from the menu, and a second message: the lines read
- *        "Switched to Sonnet 5.5" and "Switched to Opus 5.5", between the first turn and the second, both plain words
- *        with no chevron after them, as words that fit on their line are
+ *   SP1  a reply, Sonnet 5.5 and then Default picked from the menu, and a second message: the lines
+ *        "Switched to Sonnet 5.5" and "Switched to Opus 5.5" show between the two turns, as plain words with no
+ *        chevron after them, since they fit on the line
  *   SP2  after the window reloads, the page drawn from the transcript has the same two lines in the same place, their
  *        colour and size as before; no grey "Set model to ..." row, and the first reply shows no time taken, its turn
  *        ending at its reply and not at the switches after it
@@ -33,11 +33,9 @@ const WANT = ['Switched to Sonnet 5.5', 'Switched to Opus 5.5'];
 /* The log's rows in order once both turns ended: the lines come between the turns. */
 const ROWS = [`user ${FIRST}`, 'reply READY', `switch ${WANT[0]}`, `switch ${WANT[1]}`, `user ${SECOND}`, 'reply DONE'];
 
-/* In the page: the model button, whether the model menu is open, and the log's rows in order: each message, each reply
-   with the time its turn took as the reply shows it, each line across the log on a switch of model with its label's
-   words as drawn (not the short words a line keeps hidden for a narrow page), its colour and size as the page resolves
-   its theme's variables and whether it is a button with a chevron and its full words fit in the room its waves leave
-   them, and any other row that says "Set model to". */
+/* In the page: the model button, whether the model menu is open, and the log's rows in order: messages, replies with
+   the time each turn took, the lines drawn on a switch of model, and any other row that says "Set model to". A
+   switch line is read by its visible words, not the shorter words it keeps hidden for a narrow page. */
 function readLog() {
   const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');

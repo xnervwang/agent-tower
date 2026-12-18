@@ -5,11 +5,11 @@
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-mcp-stopped]`, for the window test of
    the rows of a turn the user stopped by refusing a call (lib/claude-mcp-stopped.js). The model, without asking, Greps
-   for STOP.pattern in STOP.folder (its result STOP.found), then calls a made-up MCP tool with arguments (STOP.mcp,
-   STOP.input) and asks to: a deny gets the error the program gives a call it did not run, with its tool_result_meta,
-   and the turn ends as the program ends one the user's answer stopped, the message "[Request interrupted by user for
-   tool use]" and a result whose terminal reason is aborted_tools, as Claude Code 2.1.347 gives them. An allow gets
-   STOP.result and the turn ends with STOP.done. Nothing is written to the disk. */
+   for STOP.pattern in STOP.folder (finding STOP.found), then asks to call a made-up MCP tool STOP.mcp with the
+   arguments STOP.input. A deny gets the error the program returns for a call it did not run, with its
+   tool_result_meta, and the turn ends the way the program ends a turn stopped by the user's answer: the message
+   "[Request interrupted by user for tool use]" and a result whose terminal reason is aborted_tools, as Claude Code
+   2.1.347 gives them. An allow gets STOP.result and the turn ends with STOP.done. Nothing is written to the disk. */
 const path = require('path');
 
 const STOP = Object.freeze({

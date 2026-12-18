@@ -207,16 +207,16 @@ async function run(t) {
         };
         const shut = await until(opened(false), 10000, 100);
         check(!!shut && shut.expanded === 'false' && shut.tip === null && shut.name === 'Declined \u00b7 2 questions',
-          'dark: folded, its button says it is not expanded, has no tooltip and is named "Declined · 2 questions", as the panel\'s', shut);
+          'dark: folded, its button is marked not expanded, has no tooltip and is named "Declined · 2 questions", as in the panel', shut);
         await c.f.locator('.question.cc-ask.settled.q-declined .q-state').first().click();
         const o = await until(opened(true), 10000, 100);
-        check(!!o && o.expanded === 'true', 'dark: opened, its button says it is expanded', o);
+        check(!!o && o.expanded === 'true', 'dark: opened, its button is marked expanded', o);
         check(!!o && o.box && o.arrow === '"' + String.fromCharCode(0xeab4) + '"' && o.options.length === 4,
           'dark: pressed, the row opens: its arrow points down and the box shows the two questions with all four answers', o);
         await c.f.locator('.question.cc-ask.settled.q-declined .q-state').first().click();
         const back = await until(opened(false), 10000, 100);
         check(!!back && back.box && back.arrow === '"' + String.fromCharCode(0xeab6) + '"' && back.options.length === 0 && back.expanded === 'false',
-          'dark: pressed again, the box holds only the questions, the arrow points right and its button is not expanded', back);
+          'dark: pressed again, the box holds only the questions, the arrow points right and its button is marked not expanded', back);
         await pointerAway(t.page, c.f, until);
       }
       else if (name === 'light') await shot('claude-ask-declined-row-02-light', look);

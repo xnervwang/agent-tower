@@ -28,7 +28,7 @@ const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
 const SETTINGS = ['agentTower.chat.timestamps', 'agentTower.chat.turnFigures'];
-/* The narrow pages the time line wraps on, as a side bar that narrow lays it out. */
+/* Page widths at which the time line wraps, as in a side bar that narrow. */
 const NARROW = [346, 262];
 
 /* The page's theme and settings off, and for each call row and answered question shown: its name, the middle of the
@@ -144,7 +144,7 @@ async function run(t) {
       expect: `A Claude Code conversation in ${THEMES[0][0]} with the times and the figures turned off: the two Read rows and the answered question's row "Question", no grey time line over any of them. Each row's green dot is level with its name; the thin line down the left joins the three dots with a gap around each. Not: a dot over its name, a grey line of times or figures, or the line running through a dot.` });
     common.drewCleanly(check, await c.state().catch(() => null), 'the rows and their dots');
 
-    // DL4. The times back on, on narrow pages: the time line wraps and each dot stays on the middle of its first line.
+    // DL4. With the times back on, on narrow pages: the time line wraps and each dot stays centred on its first line.
     for (const k of SETTINGS) await setting(k, undefined);
     for (const px of NARROW) {
       const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });

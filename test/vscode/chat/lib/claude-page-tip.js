@@ -127,7 +127,7 @@ function readTip(sel) {
 /* In the page: the answer `sel` is in, its arrow, and the fold button, as the pointer leaves them. */
 function readParts() {
   const s = (e) => (e ? getComputedStyle(e) : null);
-  /* The fill the button stands on: the first one of its own over the page under it. */
+  /* The background behind the button: the first ancestor with a fill of its own. */
   const underOf = (e) => {
     for (let n = e.parentElement; n; n = n.parentElement) { const c = getComputedStyle(n).backgroundColor; if (c !== 'rgba(0, 0, 0, 0)' && c !== 'transparent') return c; }
     return 'rgba(0, 0, 0, 0)';
@@ -300,9 +300,10 @@ async function run(t) {
     await pointerAway(page, c.f, until);
     await c.f.locator(FOLD).last().hover();
     const hc = await until(async () => { const x = await c.f.evaluate(readParts); return x.fold && x.fold.over ? x : null; }, 5000, 50) || await c.f.evaluate(readParts);
-    /* No fill to be seen: none, or the very fill it stands on, the card's raised black (claude-card-states.css). */
+    /* No visible fill: no fill at all, or the same colour as what is behind it, either the nearest ancestor's fill or
+       the card's raised black (claude-card-states.css). */
     check(!!hc.fold && hc.fold.outline === '1px dashed' && hc.fold.outlineColor === hc.accent && hc.fold.offset === '-1px' && (hc.fold.bg === 'rgba(0, 0, 0, 0)' || hc.fold.bg === hc.fold.under || hc.fold.bg === hc.fold.raised),
-      `Default High Contrast: the fold button under the pointer ringed by a dashed 1px line of the accent 1px inside it, with no fill of its own (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor}`})`, hc);
+      `Default High Contrast: under the pointer the fold button has a dashed 1px ring in the accent colour, 1px inside its edge, and no fill (${hc.fold && `${hc.fold.outline} ${hc.fold.outlineColor}`})`, hc);
     const hcTip = await tipOf(c.f, FOLD);
     looks(hcTip, 'Default High Contrast: the fold button\'s tip');
     await shot('claude-page-tip-07-fold-hc', { features: ['claude-page-tip'], part: common.EDITOR,

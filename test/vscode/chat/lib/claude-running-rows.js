@@ -20,8 +20,8 @@
  *                   once it ended, how long it took at the right, its start and end times, the success mark's dot
  *   the task's end  "Command “…” Finished" 20px in from the column's left with a short line in front, its end at the
  *                   right, without the time
- * Colours are compared with the page's own variables as the page resolves them; lengths within 0.5px, and the widths of
- * rings, frames and lines, and the focus ring's offset, as whole screen pixels where the window is zoomed out
+ * Colours are compared with the page's own variables as it resolves them. Lengths are within 0.5px; where the window
+ * is zoomed out, the widths of rings, frames and lines and the focus ring's offset are whole screen pixels
  * (screen-px.js). The channel setting and the theme are put back.
  */
 const fs = require('fs');
@@ -35,8 +35,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const TURN = '[turn:claude-running-rows] Sleep and count.';
 const THEMES = [['dark', 'Dark 2026', 'vscode-dark'], ['light', 'Light 2026', 'vscode-light'], ['hc', 'Default High Contrast', 'vscode-high-contrast']];
 const near = (a, b) => Math.abs(a - b) <= 0.5;
-/* One screen pixel in the page's pixels: an edge or a ring is drawn on whole screen pixels where the window is zoomed
-   out (screen-px.js). */
+/* The size of a screen pixel in page pixels. When the window is zoomed out, edges and rings are drawn on whole screen
+   pixels (screen-px.js). */
 let PX = 1;
 
 /* In the page: the background command's row, the subagent's call row and the task's end, and the page's variables as

@@ -10,7 +10,7 @@
  * alias, "sonnet") and says "Set model to `sonnet (claude-sonnet-5-5)`" after a switch to one, as the program does. The
  * conversation runs in the conversation host (agentTower.chat.runInBackground), which keeps its events across a reload:
  *   SR1  Sonnet 5.5 picked from the menu after a reply, then Default: the lines read "Switched to Sonnet 5.5" and
- *        "Switched to Opus 5.5", both plain words with no chevron after them, as words that fit on their line are
+ *        "Switched to Opus 5.5", both plain words with no chevron after them, since their words fit on the line
  *   SR2  after the window reloads, the page drawn again from the events the host kept reads the same two lines, not
  *        "Switched to sonnet": the page draws its log before the model list comes, and names the line by what the
  *        program said it set, then by the list once it comes
@@ -31,10 +31,8 @@ const DEFAULT = 'claude/default';
 const SONNET = 'claude/sonnet';
 const WANT = ['Switched to Sonnet 5.5', 'Switched to Opus 5.5'];
 
-/* In the page: the model button, whether the model menu is open and its rows, and the lines across the log on a
-   switch of model: their label's words as drawn (not the short words a line keeps hidden for a narrow page), its colour
-   and size as the page resolves its theme's variables, and whether it is a button with a chevron and its full words
-   fit in the room its waves leave them. */
+/* In the page: the model button, the model menu's rows when it is open, and the lines drawn across the log on a
+   switch of model. A line is read by its visible words, not the shorter words it keeps hidden for a narrow page. */
 function readLines() {
   const b = document.getElementById('model');
   const menu = document.getElementById('modelMenu');

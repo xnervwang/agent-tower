@@ -203,7 +203,7 @@ test('Status and the other dialogs of claude-extras.js close with the cross draw
         openLink: () => {}, notice: () => {} });
       cl.onMessage({ type: 'claudeOpenDialog', kind });
       if (kind === 'outputStyle') {
-        /* /output-style opens the Output styles menu; its dialog is the menu's Build a custom style. */
+        /* /output-style opens the Output styles menu; its dialog opens from the menu's Build a custom style row. */
         const asked = p.posted.filter((m) => m.type === 'claudeDialog').pop();
         cl.onMessage({ type: 'claudeDialog', kind, seq: asked.seq, data: { outputStyle: '', availableStyles: ['default'] } });
         p.doc.body.querySelector('.cl-style-build').listeners.click[0]({ type: 'click' });

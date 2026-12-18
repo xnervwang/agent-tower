@@ -23,8 +23,8 @@
  *   a failed reply           9.5px under your message; Try again at 12/13 of the chat's size, no room over and under its
  *                            words, on the secondary button's ground in Light 2026, rgb(234, 234, 234)
  *   a finished compaction    6.5px under your message
- *   a hook's block           14.5px under your message, 5px over its title and under its last line, its lines 20px in,
- *                            the warning sign 15px wide, 1px out to the left, centred on the title's line
+ *   a hook's block           14.5px under your message, 5px padding over its title and under its last line, its lines
+ *                            20px in, the warning sign 15px wide, 1px out to the left, centred on the title's line
  *   the worktree bar         a card 16px in from each side, 36px high, 1px edge, 12px corners on the page's ground,
  *                            Open a button 24px high with 6px corners on the controls' faint fill
  *                            at weight 500, the tree's name in code type
@@ -38,8 +38,8 @@ const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light']];
-/* A 1px edge as the page computes it: 1px, or a little more where the screen's scale gives a hairline more than one
-   device pixel (1.44px on a display scaled by 1.44). */
+/* Whether a computed width is a 1px edge: 1px, or a little more on a scaled display (1.44px on a display scaled by
+   1.44). */
 const hair = (v) => { const n = parseFloat(v); return n >= 1 && n < 1.5; };
 const COPIED = 'Copied to clipboard (5 characters, 1 line)';
 const DENY_WORDS = 'Change only the first line instead';
@@ -362,7 +362,7 @@ async function run(t) {
         check(e.marginTop === '9.5px', `${tag}: a failed reply stands 9.5px under your message (${e.marginTop})`, e);
         check(e.fontSize === e.wantSize && e.padding === '0px 8px', `${tag}: Try again is ${e.wantSize} (${e.fontSize}) with no room over and under its words (${e.padding})`, e);
         check(near(e.height, 24) && near(e.copyIn, 15) && near(e.copyW, 24) && near(e.wayIn, 43),
-          `${tag}: Copy and Try again stand as the panel's: Copy 24px wide 15px in from the log's edge, Try again 24px high 43px in (${[e.copyIn, e.copyW, e.height, e.wayIn].join(', ')})`, e);
+          `${tag}: Copy and Try again placed as in the panel: Copy 24px wide, 15px in from the log's edge; Try again 24px high, 43px in (${[e.copyIn, e.copyW, e.height, e.wayIn].join(', ')})`, e);
         if (tag === 'light') check(e.bg === e.secondary && e.bg === 'rgb(234, 234, 234)', `light: Try again is on the secondary button's ground rgb(234, 234, 234) (${e.bg}, the theme's ${e.secondary})`, e);
         else check(e.bg === 'rgba(0, 0, 0, 0)', `dark: Try again has no ground of its own (${e.bg})`, e);
       }
@@ -373,7 +373,7 @@ async function run(t) {
       if (check(!!k, `${tag}: the hook's block is in the log`, r)) {
         check(k.padTop === '5px' && near(k.signMid, k.titleMid), `${tag}: the block has 5px over its title, the warning sign centred on the title's line (${k.signMid}, ${k.titleMid})`, k);
         check(k.padBottom === '5px' && near(k.underUser, 14.5) && near(k.titleIn, 20) && near(k.sourceIn, 20) && near(k.signIn, -1) && near(k.signWidth, 15),
-          `${tag}: the block stands 14.5px under your message with 5px under its lines, its title and the hook's name 20px in, the sign 15px wide 1px out to the left, as the panel's (${[k.underUser, k.padBottom, k.titleIn, k.sourceIn, k.signIn, k.signWidth].join(', ')})`, k);
+          `${tag}: the block stands 14.5px under your message with 5px under its lines, its title and the hook's name 20px in, the sign 15px wide and 1px out to the left, as in the panel (${[k.underUser, k.padBottom, k.titleIn, k.sourceIn, k.signIn, k.signWidth].join(', ')})`, k);
       }
       // LG8. The worktree bar.
       const b = r.bar;

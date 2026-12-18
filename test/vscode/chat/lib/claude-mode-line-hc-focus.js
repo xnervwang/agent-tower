@@ -19,10 +19,10 @@
  * are the contrast border. The colours are compared with the theme's colours worked out in the page, a channel off by
  * one at most; the places in the screenshot's pixels, the ring's box in getComputedStyle within half a pixel.
  *
- * The line's closed state that an earlier step leaves on this computer is cleared first, both the pages' storage of it
- * and the extension's file (lib/claude-mode-line-closed.js), and put back after the step, as are the theme, the layout
- * and the channel setting. A mode used last other than Auto that an earlier step leaves is changed to Auto on a first
- * page and picked again at the end.
+ * An earlier step may have closed the line on this computer. The step clears that record first, both in the pages'
+ * storage and in the extension's file (lib/claude-mode-line-closed.js), and restores it afterwards, as it does the
+ * theme, the layout and the channel setting. If an earlier step left the mode used last at something other than Auto,
+ * the step picks Auto on a first page and picks the earlier mode again at the end.
  */
 const C = require('./t2-cards');
 const LC = require('./claude-mode-line-closed');
@@ -156,8 +156,8 @@ async function grab(page, f, v) {
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
-  /* The extension names a line closed with every auto mode message from its file, whatever the pages' storage holds,
-     so the file is emptied before the first page opens and put back once the step is done. */
+  /* Every auto mode message the extension posts says, from its file, whether the line is closed, whatever the pages'
+     storage holds. So the file is emptied before the first page opens and restored when the step ends. */
   const putFile = await LC.keepFile(t.call, { clear: true });
   try {
     await ringed(t);
@@ -177,12 +177,12 @@ async function ringed(t) {
   const first = await C.open(t, { channel: 'Stand-in mode ring', profile: 't2-cards-auto' });
   if (!first) { await putBack(); return; }
   await clearPage(first.f);
-  /* The pages' own storage of a closed line too, put back at the end (lib/claude-mode-line-closed.js). */
+  /* The pages' own record of a closed line is cleared too and restored at the end (lib/claude-mode-line-closed.js). */
   const putPage = await LC.keepPage(first.f, { clear: true });
-  /* A mode used last other than Auto, which an earlier step may leave, is changed to Auto on the first page and picked
-     again at the end (LC.autoFirst()). */
+  /* An earlier step may have left the mode used last at something other than Auto. If so, Auto is picked on the first
+     page and the earlier mode is picked again at the end (LC.autoFirst(), LC.modeBack()). */
   const mode = await LC.autoFirst(first.f, until);
-  if (mode.picked && !check(mode.ok, `Auto picked on a first page, the mode used last being ${mode.was}, its line shows, for the conversation looked at to start in it`)) {
+  if (mode.picked && !check(mode.ok, `with ${mode.was} as the mode used last, Auto is picked on a first page and its line shows, so the conversation under test starts in Auto`)) {
     await first.close();
     await putBack();
     return;

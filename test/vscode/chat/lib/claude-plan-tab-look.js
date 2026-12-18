@@ -17,16 +17,16 @@
  * room and 12px at a row's ends; a link underlined 1px, 2px under its words, at 75% of its colour, and its full colour
  * under the pointer; a quote 12px in after a 2px line in the quiet ink at 75% (the border colour in high contrast) on
  * no fill; and the whole of a plan taller than the plan card's 360px in the tab, its last step in view at the end of
- * the page. In Dark Modern, Light Modern and Default High Contrast. Each colour is the one the tab's own variable
- * resolves to, compared a channel off by one at most; each length within half a pixel, the quote's line and the strip's
- * hairline on whole screen pixels where the window is zoomed out (screen-px.js). The step gives the page a plan
- * request as the plan preview step does (api.test.dispatchTo); the theme is put back, the tab and the conversation
- * closed.
+ * the page. In Dark Modern, Light Modern and Default High Contrast. Each colour is compared with what the tab's own
+ * variable resolves to, allowing one off in a channel; each length is within half a pixel, and the quote's line and
+ * the strip's hairline lie on whole screen pixels where the window is zoomed out (screen-px.js). The step gives the
+ * page a plan request as the plan preview step does (api.test.dispatchTo); the theme is put back, the tab and the
+ * conversation closed.
  */
 const { open } = require('./t6-asks-claude');
 const SP = require('./screen-px');
 
-/* One screen pixel in the page's pixels: an edge is drawn on whole screen pixels where the window is zoomed out
+/* The size of a screen pixel in page pixels. When the window is zoomed out, edges are drawn on whole screen pixels
    (screen-px.js). */
 let PX = 1;
 const STEPS = Array.from({ length: 14 }, (_, i) => `${i + 1}. Step ${i + 1} of the plan, which reads \`expenses/cli.py\` and writes a test for it.`).join('\n');

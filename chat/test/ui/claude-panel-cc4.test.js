@@ -197,8 +197,8 @@ test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code p
   assert.deepEqual(scroll.children, [table]);
   assert.equal(wrapOne('OpenCode').box.className, 'md-table boxed', 'an OpenCode page\'s as a Claude Code one\'s');
   assert.equal(wrapOne('Codex').box.className, 'md-table', 'a Codex page\'s as before');
-  /* A cell with a word of 25 or more characters run together may break inside it and keeps 12ch, as the panel's
-     data-long-word cells (chat.css). */
+  /* A cell with an unbroken word of 25 or more characters may wrap inside that word and keeps a 12ch minimum width,
+     as the panel's data-long-word cells do (chat.css). */
   const cells = () => ['src/engines/claude/history-reader.js', 'short words only', 'a'.repeat(24)].map((t) => ({ textContent: t, dataset: {} }));
   for (const agent of ['Claude Code', 'OpenCode']) {
     const c = cells();
@@ -207,7 +207,7 @@ test('on a Claude Code or OpenCode page a reply\'s table is in the Claude Code p
   }
   const cx = cells();
   wrapOne('Codex', cx);
-  assert.deepEqual(cx.map((x) => x.dataset.longWord), [undefined, undefined, undefined], 'a Codex page\'s cells as before');
+  assert.deepEqual(cx.map((x) => x.dataset.longWord), [undefined, undefined, undefined], 'no cell of a Codex page is marked');
   assert.match(CSS, /\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word\] \{\n {2}min-width: 12ch;\n\}\nbody:not\(\[data-agent="Codex"\]\) \.md \.md-table td\[data-long-word="unbroken"\] \{\n {2}overflow-wrap: anywhere;\n\}/);
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const boxed = rule('body .md .md-table.boxed');

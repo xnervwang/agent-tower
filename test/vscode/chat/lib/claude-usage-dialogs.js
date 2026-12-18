@@ -4,19 +4,21 @@
 
 'use strict';
 /*
- * The Context usage dialog of a Claude Code page, sized as in the Claude Code panel's new look, for
- * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css): at
- * most 466px wide and the page less 32px, in the chat's font size with the count of tokens 1px larger in the strong
- * ink, Compact 26px high, 4px under the top of what is in the dialog with corners of 4px and its fill kept under the
- * pointer, the close button on the panel's hover fill under the pointer, and a bar 10px high on the stronger hairline;
- * its table, from the breakdown the stand-in's profile (helper/stand-in-profiles/claude-usage-dialogs.js) gives, each
- * share at least 3.4 of its size wide at the row's end and 8px more after the count where the view is 340px wide or
- * more, the space kept free for compacting in the dialog's quiet ink and Free space's swatch the stronger hairline;
- * worked out in the page from the theme's variables. Then, in Dark Modern, Rewind: the keyboard on its list and not in a
- * row, the first row the current one on the list's hover fill and unframed, a row 9px from the box's edge and at least
- * 28px high, its time a step smaller; and Account and usage: at most 426px wide and the page less 32px, each row 3px
- * over and under its line 1.4 high. Each length within half a pixel; a colour a channel off by one at most. The channel
- * setting and the theme are put back as they were.
+ * Checks the Context usage dialog of a Claude Code page against the Claude Code panel's new look, for
+ * test/vscode/chat/run.js on the stand-in claude program, in Dark Modern and Light Modern (media/context-usage.css).
+ * The dialog is 466px wide, or the page's width minus 32px if that is less, in the chat's font size, with the count of
+ * tokens 1px larger in the strong ink. Compact is 26px high, 4px under the top of the dialog's content, with 4px
+ * corners, and keeps its fill under the pointer; the close button has the panel's hover fill under the pointer; the
+ * bar is 10px high on the stronger hairline. The table lists the breakdown that the stand-in's profile
+ * (helper/stand-in-profiles/claude-usage-dialogs.js) gives. Each share is at least 3.4 times its font size wide, at
+ * the row's end, and sits 8px after the count, or 16px where the view is 340px wide or more. The swatch of the space
+ * kept free for compacting is the dialog's quiet ink, and Free space's swatch is the stronger hairline; both colours
+ * are worked out in the page from the theme's variables. Then, in Dark Modern, Rewind keeps the keyboard on its list
+ * and not in a row; its first row is the current one, on the list's hover fill and without a frame; a row starts 9px
+ * from the box's edge, is at least 28px high, and shows its time 1px under the chat's font size. Account and usage is
+ * 426px wide, or the page's width minus 32px if that is less, and each row has 3px over and under a line 1.4 times
+ * its font size. Each length is within half a pixel, and a colour may be one off in a channel. The channel setting and
+ * the theme are put back as they were.
  */
 const path = require('path');
 const { kit, sentIn } = require('./t1-menu');
@@ -64,9 +66,9 @@ function readUsage() {
     closeBg: rgba(getComputedStyle(box.querySelector('.cl-dialog-head > .cl-icon-btn')).backgroundColor),
     closeHover: box.querySelector('.cl-dialog-head > .cl-icon-btn').matches(':hover') && !box.querySelector('.cl-dialog-head > .cl-icon-btn').getAnimations().length,
     fillHover: rgba(resolve('background-color', 'var(--at-fill-hover)')),
-    /* The table's rows: each kind's name, the room between its two counts, where its share ends, how wide the share is
-       and how wide at least, its size, and its swatch's colour and kind; with the dialog's quiet ink and the stronger
-       hairline as they resolve inside the dialog. */
+    /* For each row of the table: the kind's name, the gap between its two counts, the distance from the share's right
+       edge to the row's, the share's width, minimum width and font size, and the swatch's colour and kind. Also the
+       dialog's quiet ink and stronger hairline as they resolve inside the dialog. */
     rows: [...box.querySelectorAll('.cu-table > .cu-row:not(.cu-head)')].map((row) => {
       const rb = row.getBoundingClientRect();
       const tk = row.querySelector('.cu-tokens'), pc = row.querySelector('.cu-pct'), sw = row.querySelector('.cu-sw');
@@ -81,8 +83,9 @@ function readUsage() {
   };
 }
 
-/* In the page: the open Rewind dialog, each row's offset from the box's left edge, height, fill, outline and whether it
-   is the current one, the size of its time, where the keyboard is, and the fill the list's hover fill resolves to. */
+/* In the page: for each row of the open Rewind dialog, its offset from the box's left edge, its height, fill and
+   outline, whether it is the current row, and the font size of its time; also where the keyboard focus is, and what
+   the list's hover fill resolves to. */
 function readRewind() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 1;
@@ -107,7 +110,8 @@ function readRewind() {
     chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13 };
 }
 
-/* In the page: the open Account and usage dialog's width and its rows' names: height, line, size and padding. */
+/* In the page: the width of the open Account and usage dialog and, for each row's name, its height, line height,
+   font size and padding. */
 function readAccount() {
   const box = document.querySelector('.cl-cover > .cl-dialog-box.cl-usage-box');
   if (!box || !box.getClientRects().length) return { open: false };
@@ -161,11 +165,11 @@ async function run(t) {
       check(near(u.compactRadius, 4), `Compact has corners of 4px (${name})`, u.compactRadius);
       const kinds = u.rows.filter((r) => r.name);
       check(JSON.stringify(kinds.map((r) => r.name).sort()) === JSON.stringify(['Autocompact buffer', 'Free space', 'Messages', 'System prompt']),
-        `its table lists the kinds the program gives (${name})`, kinds.map((r) => r.name));
+        `its table lists System prompt, Messages, Autocompact buffer and Free space (${name})`, kinds.map((r) => r.name));
       check(kinds.every((r) => near(r.pctMin, r.pctSize * 3.4) && r.pctW >= r.pctMin - 0.5 && near(r.pctRight, 0) && near(r.gap, u.vw >= 340 ? 16 : 8)),
-        `each share is at least 3.4 of its own size wide at the row's right end, ${u.vw >= 340 ? '16px (8px more in a view 340px wide or more)' : '8px'} after the count of tokens (${name})`, kinds);
+        `each share is at least 3.4 times its font size wide, at the row's right end, ${u.vw >= 340 ? '16px (the view is at least 340px wide)' : '8px'} after the count of tokens (${name})`, kinds);
       const buf = kinds.find((r) => r.buffer), free = kinds.find((r) => r.free);
-      check(!!buf && same(buf.sw, u.quietIn) && buf.sw[3] === 1, `the swatch of the space kept free for compacting is the dialog's quiet ink, opaque (${name})`, { sw: buf && buf.sw, want: u.quietIn });
+      check(!!buf && same(buf.sw, u.quietIn) && buf.sw[3] === 1, `the Autocompact buffer's swatch is the dialog's quiet ink at full opacity (${name})`, { sw: buf && buf.sw, want: u.quietIn });
       check(!!free && same(free.sw, u.hairlineIn), `Free space's swatch is the stronger hairline (${name})`, { sw: free && free.sw, want: u.hairlineIn });
       await f.hover('.cu-box .cu-compact');
       const ch = await until(async () => { const y = await f.evaluate(readUsage); return y.compactHover ? y : null; }, 5000, 100);
@@ -185,7 +189,7 @@ async function run(t) {
       check(!!await until(async () => !(await f.evaluate(readUsage)).open || null, 5000, 100), `Esc closes Context usage (${name})`, null);
     }
 
-    // Rewind and Account and usage as the panel's new look draws them, in Dark Modern.
+    // The Rewind dialog, then the Account and usage dialog, against the panel's new look in Dark Modern.
     await theme('Default Dark Modern');
     await until(async () => (await f.evaluate((x) => document.body.classList.contains(x), 'vscode-dark')) || null, 15000, 200);
     await pointerAway(page, f, until);
@@ -195,9 +199,9 @@ async function run(t) {
     if (check(!!rw, '/rewind opens Rewind with the message sent', await f.evaluate(readRewind))) {
       const first = rw.rows[0];
       check(!rw.inRow && rw.inBox && first.current && same(first.bg, rw.fill) && first.outline === 'none',
-        'the keyboard stays on the list, not in a row; the first row is the current one, on the list\'s hover fill, unframed', rw);
+        'the focus stays on the list, not on a row; the first row is the current one, on the list\'s hover fill and without a frame', rw);
       check(near(first.left, 9) && first.height >= 28 - 0.5 && near(first.ago, rw.chat - 1),
-        'a row starts 9px from the box\'s edge, at least 28px high, its time a step under the chat\'s size', first);
+        'a row starts 9px from the box\'s edge and is at least 28px high, and its time is 1px under the chat\'s font size', first);
       await page.keyboard.press('Escape');
       check(!!await until(async () => !(await f.evaluate(readRewind)).open || null, 5000, 100), 'Esc closes Rewind', null);
     }
@@ -205,9 +209,9 @@ async function run(t) {
     await f.press('#input', 'Enter');
     const acc = await until(async () => { const y = await f.evaluate(readAccount); return y.open && y.rows.length ? y : null; }, 15000, 200);
     if (check(!!acc, '/usage opens Account and usage with its rows', await f.evaluate(readAccount))) {
-      check(near(acc.width, Math.min(426, acc.vw - 32)), `Account and usage is ${Math.min(426, acc.vw - 32)}px wide: at most 426px and the page less 32px`, acc);
+      check(near(acc.width, Math.min(426, acc.vw - 32)), `Account and usage is ${Math.min(426, acc.vw - 32)}px wide: 426px, or the page's width minus 32px if that is less`, acc);
       check(acc.rows.every((y) => y.pad === '3px 3px' && near(y.line, y.size * 1.4, 0.1)) && acc.rows.some((y) => near(y.height, y.line + 6)),
-        'each row is 3px over and under its line 1.4 high: 24.2px for a line at 13px', acc.rows);
+        'each row has 3px over and under a line 1.4 times its font size: 24.2px at 13px', acc.rows);
       await page.keyboard.press('Escape');
       check(!!await until(async () => !(await f.evaluate(readAccount)).open || null, 5000, 100), 'Esc closes Account and usage', null);
     }

@@ -17,10 +17,10 @@ body:not([data-agent="Codex"]) .interrupted-row::before {
 body:not([data-agent="Codex"]) .interrupted-row[data-steps="last"]::after {
   height: 0.5lh;
 }
-/* An MCP call's row right above it (an answered card or a hidden row between them) keeps 5px under its head, as the
-   panel's call keeps 5px under it there; and the message you send next starts 29px under its box, as the panel's turn
-   that ends in it keeps 19px under it and the next message's box starts 10px into its turn: 5px here and the
-   message's own 16px and 8px, the log's rows keeping their margins apart. */
+/* An MCP call's row right above the Interrupted row (an answered card or a hidden row may be between them) keeps 5px
+   under its head, as on the panel; and the next message you send starts 29px under the Interrupted row, as on the panel
+   (19px at the end of the stopped turn plus 10px at the start of the next): here 5px of the row's margin plus the
+   message's own 16px and 8px, since the log's margins do not collapse. */
 body:not([data-agent="Codex"]) #log .tool.tl[data-tool^="mcp__"][data-next="row"]:has(+ .interrupted-row, + [hidden] + .interrupted-row, + .permission.settled + .interrupted-row) {
   padding-bottom: 5px;
 }

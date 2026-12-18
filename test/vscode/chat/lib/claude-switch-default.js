@@ -10,9 +10,9 @@
  * resolving to Opus 5.5's inference profile) and says "Set model to `<model>`" after each switch, as the program does:
  *   the line across the log on a switch   Sonnet picked from the menu after a reply reads "Switched to Sonnet 5.5";
  *                                         Default picked again reads "Switched to Opus 5.5", the model the program
- *                                         set, as the panel's line does, and no line reads "Switched to Default";
- *                                         both plain words with no chevron after them, as words that fit on their
- *                                         line are
+ *                                         set, as on the panel; no line reads "Switched to Default";
+ *                                         both are plain words with no chevron after them, since they fit on
+ *                                         the line
  *   where the menu stands                 its foot 8px over the inside of the message box's 1px edge, the inside as
  *                                         high as it is, or as the whole pixels it is laid out at where those are
  *                                         more, as the panel's popup stands 100% of its box's padding box and 8px over
@@ -31,11 +31,10 @@ const LIGHT = 'Default Light Modern';
 const DEFAULT = 'claude/default';
 const SONNET = 'claude/us.anthropic.claude-sonnet-5-5';
 
-/* In the page: the model button, the lines across the log on a switch of model, their words as drawn (not the short
-   words a line keeps hidden for a narrow page), whether each is a button with a chevron and its full words fit in the
-   room its waves leave them, and where the open model menu stands over the message box: the box's top, the foot of the
-   inside of its edge and that inside's height as a menu standing 100% of it over its foot takes it, and the menu's
-   foot. */
+/* In the page: the model button, the lines drawn across the log on a switch of model, and where the open model menu
+   stands over the message box. A line is read by its visible words, not the shorter words it keeps hidden for a
+   narrow page. innerHeight is the height inside the box's edge, or the box's clientHeight when that whole-pixel
+   height is larger, since a menu placed 100% of it above the box's foot uses the larger one. */
 function readSwitch() {
   const b = document.getElementById('model');
   const menu = document.getElementById('modelMenu');

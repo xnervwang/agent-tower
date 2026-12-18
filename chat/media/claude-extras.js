@@ -1119,15 +1119,15 @@
   function styleShown(name, list) {
     return name === 'default' && !(Array.isArray(list) ? list : []).some((o) => o !== name && String(o).toLowerCase() === 'default') ? 'Default' : bidiSafe(name);
   }
-  /* The rows of the Output styles menu the keys go through, as the panel's menu has them: each style of `styles`, then
-     Build a custom style; none while the styles are not read yet. A row is { kind: 'style', name } or { kind: 'build' }. */
+  /* The rows of the Output styles menu the keys go through: each style of `styles`, then Build a custom style; none
+     while the styles are not read yet. A row is { kind: 'style', name } or { kind: 'build' }. */
   function styleRows(styles) {
     return Array.isArray(styles) ? [...styles.map((name) => ({ kind: 'style', name })), { kind: 'build' }] : [];
   }
   const sameStyleRow = (a, b) => (!a || !b ? a === b : a.kind === b.kind && (a.kind === 'build' || a.name === b.name));
-  /* The row the menu lights after key `key` with row `lit` lit among `rows`, as the panel's menu moves it: Down and Up
-     one row, round from the last to the first and back, Home and End to the first and the last; null for a key that
-     moves nothing, or with no rows. From no row lit, Down lights the first and Up the last. */
+  /* Which of `rows` key `key` moves the highlight to from row `lit`: Down and Up one row, wrapping from the last to the
+     first and back, Home and End to the first and the last; null for a key that moves nothing, or with no rows. With no
+     row highlighted, Down goes to the first and Up to the last. */
   function styleStep(rows, lit, key) {
     const list = Array.isArray(rows) ? rows : [];
     if (!list.length) return null;
@@ -4681,13 +4681,13 @@
     /* ---------- /output-style: the menu over the message box ---------- */
 
     /*
-     * The Output styles menu, as Claude Code's panel opens it from /output-style and Customize's Output styles: over the
-     * message box where the / list stands, from the box's left end; the styles under the heading Output style, the one
-     * in use checked, then Build a custom style, which closes the menu and opens the dialog of that name. The focus
-     * stays in the message box, which names the lit row (aria-activedescendant): Down, Up, Home and End light a row,
-     * the pointer lights the row under it, Enter or a click picks the lit row, and Esc, a press outside the menu or the
-     * focus leaving the box closes it. `styleMenu`: { el, list, seq, styles (undefined until read), current, error,
-     * lit, moved, pointer, aria }.
+     * The Output styles menu, as Claude Code's panel opens it from /output-style and Customize's Output styles: over
+     * the message box where the / list stands, from the box's left end; the styles under the heading Output style, the
+     * one in use checked, then Build a custom style, which opens the dialog of that name. The focus stays in the
+     * message box, which names the highlighted row (aria-activedescendant): Down, Up, Home, End and the pointer move
+     * the highlight; Enter or a click picks the highlighted row; Esc, a press outside the menu or the focus leaving the
+     * box closes the menu. `styleMenu`: { el, list, seq, styles (undefined until read), current, error, lit, moved,
+     * pointer, aria }.
      */
     let styleMenu = null;
     const STYLE_LIST_ID = 'cl-style-list';
@@ -4700,7 +4700,8 @@
       if (at >= 0) return styleRowId(rows[at], at);
       return m.styles.length ? '' : `${STYLE_LIST_ID}-empty`;
     }
-    /* What the message box says while the menu is open: the list it drives and the lit row. */
+    /* The ARIA attributes the message box carries while the menu is open: the list it controls and the highlighted
+       row. */
     function markStyleInput(m) {
       const input = deps.input;
       if (!input || typeof input.setAttribute !== 'function') return;
@@ -4709,7 +4710,8 @@
       if (id) input.setAttribute('aria-activedescendant', id);
       else if (typeof input.removeAttribute === 'function') input.removeAttribute('aria-activedescendant');
     }
-    /* Lights the menu's row `m.lit` on the rows drawn, without drawing them again (the pointer is over one of them). */
+    /* Marks row `m.lit` as highlighted on the rows already drawn, without redrawing them (the pointer is over one of
+       them). */
     function lightStyleRows(m) {
       for (const row of m.el.querySelectorAll('.cl-style-row')) {
         const on = row.id === styleLitId(m);
@@ -4785,7 +4787,8 @@
       } else if (typeof list.removeAttribute === 'function') list.removeAttribute('aria-owns');
       lightStyleRows(m);
     }
-    /* The program's styles for the menu: they light the one in use until the keys or the pointer moved. */
+    /* Takes the program's styles into the menu and highlights the one in use, unless the keys or the pointer already
+       moved the highlight. */
     function styleMenuData(m) {
       const s = styleMenu;
       const d = m.data && typeof m.data === 'object' ? m.data : null;
@@ -4796,15 +4799,15 @@
       if (!s.moved) s.lit = s.styles && s.styles.includes(s.current) ? { kind: 'style', name: s.current } : null;
       paintStyleMenu();
     }
-    /* Picks style `name` for this folder, as the panel's menu does: the menu closes at once, and says so on the page
-       when the program could not take it. */
+    /* Picks style `name` for this folder: the menu closes at once, and a notice on the page says so when the program
+       could not take it. */
     function pickStyle(name) {
       closeStyleMenu();
       change('outputStyleSet', { name }).catch((err) => {
         if (typeof deps.notice === 'function') deps.notice(`Couldn’t switch the output style: ${String((err && err.message) || err).split('\n')[0]}`);
       });
     }
-    /* Build a custom style: the menu closes and the dialog opens on the form's first step, with the styles the menu read. */
+    /* Opens Build a custom style with the styles the menu already read. */
     function buildStyle() {
       const data = styleMenu && styleMenu.data;
       closeStyleMenu();
@@ -4817,7 +4820,8 @@
       if (r.kind === 'build') buildStyle();
       else if (Array.isArray(m.styles) && m.styles.includes(r.name)) pickStyle(r.name);
     }
-    /* The menu's keys, before the message box and the page have them, while the focus is in the box or the menu. */
+    /* The menu's keys, handled on the document in the capture phase, before the message box and the page get them,
+       while the focus is in the box or the menu. */
     const onStyleKey = (e) => {
       const m = styleMenu;
       if (!m || e.isComposing || e.keyCode === 229) return;
@@ -4860,7 +4864,7 @@
       if (!to || to === deps.input || (typeof m.el.contains === 'function' && m.el.contains(to))) return;
       closeStyleMenu();
     };
-    /* The / or @ list opened over the menu by what was typed closes the menu, as the panel shows one list at a time. */
+    /* Typing that opens the / or @ list closes this menu, as the panel shows one list at a time. */
     const onStyleTyped = () => {
       setTimeout(() => {
         const other = deps.dock && typeof document.getElementById === 'function' ? document.getElementById('menu') : null;
@@ -4915,7 +4919,7 @@
     function drawStyles(d) {
       return drawStyleForm(d, styleState());
     }
-    /* The panel's four steps: the name, the description, the instructions, and where to save it, under the dialog's
+    /* The form's four steps, as on the panel: name, description, instructions and where to save it, under the dialog's
        title Build a custom style. */
     function drawStyleForm(d, st) {
       const W = STYLE_WORDS;

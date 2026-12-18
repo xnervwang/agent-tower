@@ -215,14 +215,15 @@ test('the mark goes to the other list, off the lists, and away with a key or the
   assert.ok(!marked(a));
 });
 
-test('the mode menu opened with the pointer leaves the focus on the mode button without the ring of the keys, and with the keys as before', () => {
+test('the mode menu opened with the pointer leaves the focus on the mode button without the keyboard focus ring; opened with a key, the focus stays put', () => {
   const js = read('chat.js');
   const open = js.slice(js.indexOf('  function openModeMenu(byPointer) {'), js.indexOf('  function modeButtonKey(e) {'));
   assert.match(open, /at\.focus\(\{ preventScroll: true, \.\.\.\(byPointer \? \{ focusVisible: false \} : \{\}\) \}\)/);
   assert.match(js, /e\.preventDefault\(\);\n      if \(modeMenu\.hidden\) openModeMenu\(true\); else closeModeMenu\(true\);/, 'the press on the mode button');
-  assert.match(js, /if \(!\['Enter', ' ', 'ArrowDown', 'ArrowUp'\]\.includes\(e\.key\)\) return;\n      e\.preventDefault\(\);\n      openModeMenu\(\);/, 'a key on it');
-  /* The function itself on stand-ins: the mode button keeps the focus, taken with focusVisible false from the pointer
-     and left where it is from a key; a page without media/model-menu-focus.js puts it on the mode in use. */
+  assert.match(js, /if \(!\['Enter', ' ', 'ArrowDown', 'ArrowUp'\]\.includes\(e\.key\)\) return;\n      e\.preventDefault\(\);\n      openModeMenu\(\);/, 'a key on the mode button');
+  /* The function itself on stand-ins. The mode button keeps the focus: opened with the pointer, it is focused with
+     focusVisible false; opened with a key, the focus stays where it is. A page without media/model-menu-focus.js puts
+     the focus on the mode in use. */
   const make = new Function('MF', 'document', 'modeSelect', 'modeList', 'closeModels', 'closeMenu', 'renderModeMenu', 'modeMenu', 'dock', 'form', 'modePick', 'modeByKeys', `${open}\nreturn openModeMenu;`);
   const box = { getBoundingClientRect: () => ({ top: 500, bottom: 560 }) };
   const run = (mf) => {
@@ -237,6 +238,6 @@ test('the mode menu opened with the pointer leaves the focus on the mode button 
     assert.equal(menu.hidden, false);
     return seen;
   };
-  assert.deepEqual(run({}), [['button', { preventScroll: true, focusVisible: false }]], 'the button, and from a key no second time');
-  assert.deepEqual(run(null), [['row', { preventScroll: true, focusVisible: false }]], 'the mode in use, and from a key no second time');
+  assert.deepEqual(run({}), [['button', { preventScroll: true, focusVisible: false }]], 'the button, focused once: a key does not focus it again');
+  assert.deepEqual(run(null), [['row', { preventScroll: true, focusVisible: false }]], 'the mode in use, focused once: a key does not focus it again');
 });

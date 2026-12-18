@@ -4,9 +4,9 @@
 
 'use strict';
 /* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/claude-usage-dialogs.js:
-   get_context_usage gives a breakdown of a window of WINDOW tokens, USED of them in use, as Claude Code answers it: the
-   system prompt and the messages in use, a buffer kept free for compacting, and the free space, so that Context usage
-   draws its table with a swatch of each kind. */
+   get_context_usage answers as Claude Code does, with a breakdown of a WINDOW-token window of which USED tokens are in
+   use: the system prompt and the messages, a buffer kept free for compacting, and the free space, so that Context
+   usage draws its table with a swatch of each kind. */
 const WINDOW = 200000;
 const USED = 18500;
 const BUFFER = 33000;

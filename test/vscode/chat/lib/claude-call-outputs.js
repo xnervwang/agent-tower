@@ -89,7 +89,7 @@ function readDiff() {
   const lines = [...out.querySelectorAll('.out-line')].filter(shown);
   const first = lines.length ? textAt(lines[0]).top : 0;
   const count = [...out.querySelectorAll('.out-more')].find((b) => shown(b) && /more lines/.test(b.textContent));
-  /* A character of the box's font, as CSS counts one (1ch), in a line of the hunk. */
+  /* The width of 1ch in the box's font, measured in a line of the hunk. */
   const ch = (() => {
     const at = lines.find((l) => l.querySelector('.diff-sign')) || pre;
     const p = document.createElement('span');
@@ -222,7 +222,7 @@ async function run(t) {
     check(!!d && d.lines[0].kind === 'about' && d.lines[0].ink === '164,164,164,255' && signed.length === 7 && signed.every((l) => near(l.left, 0) && near(l.right, 0) && near(l.sign.width, 3 * d.ch))
       && !!removed && removed.fill === '255,0,0,23' && removed.sign.ink === '230,153,155,255' && !!added && added.fill === '58,214,123,31' && added.sign.ink === '146,189,157,255'
       && near(d.height, 164) && d.sideways === 0,
-      'its first line in the quiet ink, the hunk\'s lines from edge to edge, the line removed and the line added on their fills with their signs\' colours, nothing to scroll sideways', d && { first: d.lines[0], removed, added, ch: d.ch, height: d.height, sideways: d.sideways });
+      'its first line in the quiet ink, the hunk\'s lines from edge to edge, the removed and added lines on their fills, their signs in their own colours, nothing to scroll sideways', d && { first: d.lines[0], removed, added, ch: d.ch, height: d.height, sideways: d.sideways });
     check(!!added && JSON.stringify(added.words) === JSON.stringify([{ text: '.0', fill: '60,215,120,51', ink: '238,238,238,255' }]) && removed.words.length === 0,
       'the ".0" in the line added, the changed word on the fill of an added word, in the strong ink; nothing marked in the line removed', added && { added: added.words, removed: removed.words });
     await pointerAway(page, f, until);
