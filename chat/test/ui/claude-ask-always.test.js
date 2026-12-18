@@ -40,7 +40,7 @@ const NAMED = [{ type: 'addRules', rules: [{ toolName: 'AskUserQuestion' }], beh
 const named = grantOffer({ permission_suggestions: NAMED });
 const o = (kept = '') => ({ P, agent: 'Claude Code', kept });
 
-test('the button comes right after Submit answer, stays hidden until the card is filled, and does nothing while hidden or disabled', () => {
+test('the button comes right after Submit answer', () => {
   const entry = card();
   let pressed = 0;
   const b = AA.make(mk, entry, () => { pressed++; });
@@ -86,7 +86,7 @@ test('no grant, or the question answered, and there is no second answer', () => 
   assert.equal(b.hidden, true);
   assert.equal(entry.el.getAttribute(AA.MARK), null);
   AA.paint(b, entry, { decision: null }, o());
-  assert.equal(b.hidden, true, 'a request that suggests nothing, as the program sends with its questions, has none');
+  assert.equal(b.hidden, true, 'a request with no permission suggestions, as the program sends with its questions, has no second answer');
 });
 
 /* chat.js's answerAsk, run on a fake card: what it posts to the host. */
@@ -111,7 +111,7 @@ function asked(grant) {
   return entry;
 }
 
-test('the button sends the answers as they stand, with always and the place, and does not go on to the next question', () => {
+test('the button sends the answers as they stand, with always and the place', () => {
   const posted = [];
   const answerAsk = answerAskOf(posted);
   const entry = asked(named);

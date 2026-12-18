@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Two parts of a Claude Code page's log that the panel's new look lays out without empty room or a mark too many:
+ * Two parts of a Claude Code page's log that the panel's new look lays out without an empty line or a second caret:
  *   the head of a call row whose words wrap (media/tool-file-row.css, media/claude-call-heads.css): the words are never
  *     wider than the row, so the parts that take no room, the arrow and an empty state (media/claude-row-look.css),
  *     stay on its first line instead of adding an empty line under the words
@@ -46,17 +46,17 @@ test("a subagent's row has one caret, in its title", () => {
   assert.equal(of(RUNNING, 'body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret').visibility, 'visible', 'visible while the row is open');
 });
 
-test("a call row's words are never wider than the row, so its arrow and an empty state add no line under them", () => {
+test("a call row's words are never wider than the row", () => {
   const ROWS = 'body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"])';
   const wraps = of(CHAT, `body:not([data-agent="Codex"]) :is(${ROWS.replace('body:not([data-agent="Codex"]) ', '')}, .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden])))`);
-  assert.equal(wraps['flex-wrap'], 'wrap', "chat.css lets such a head's parts go under its words");
+  assert.equal(wraps['flex-wrap'], 'wrap', "chat.css lets such a head wrap its parts onto a second line");
   const lead = of(FILE_ROW, `${ROWS} > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead`);
   assert.equal(lead['max-width'], '100%', "a row's words are no wider than the row");
   assert.equal(lead['min-width'], '0');
   assert.equal(of(FILE_ROW, 'body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead')['max-width'], '100%', "as on a file's row that shows its folder");
   const run = of(CALL_HEADS, 'body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead');
   assert.equal(run['max-width'], '100%', "the same for a failed command and an MCP call");
-  /* What the words leave on their line: the head's gap before each part, less what each part takes. */
+  /* Each part's room on the words' line: the head's gap before it plus its own margin, which cancels the gap. */
   const gap = parseFloat(of(CHAT, '.tool-head').gap);
   const chev = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .chev');
   const state = of(LOOK, 'body:not([data-agent="Codex"]) .tool-head > .tool-state:empty');

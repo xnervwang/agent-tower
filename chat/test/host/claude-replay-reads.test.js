@@ -18,7 +18,7 @@ const { createFakeConversation } = require('../ui/fake-conversation');
 
 const ROOT = path.join(__dirname, '..', '..');
 
-/* A Claude Code conversation with the engine's extras, counting how often its options and auto mode are read. */
+/* A Claude Code conversation with the engine's extras. */
 function setup() {
   const vscode = createFakeVscode();
   vscode.workspace.textDocuments = [];

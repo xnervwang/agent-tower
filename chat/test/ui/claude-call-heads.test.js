@@ -235,7 +235,7 @@ test('the run of a failed command\'s and an MCP call\'s words, and the room its 
   assert.match(HEADS, /\.tool-about \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*font-weight: 400;/);
   assert.match(HEADS, /display: grid;\n\s*grid-template-columns: minmax\(0, 1fr\) auto;/);
   assert.equal((HEADS.match(/:has\(> \.exit-code:not\(\[hidden\]\)\):not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\)/g) || []).length, 8,
-    'a row that names the subagent it came from keeps its parts in a line, folded too');
+    'a row that names its subagent keeps its parts on one line, open or folded');
   assert.match(HEADS, /grid-area: 1 \/ 1 \/ auto \/ -1;\n\s*text-wrap: wrap;/);
   assert.match(HEADS, /float: right;\n\s*height: 1px;\n\s*margin-left: 8px;\n\s*visibility: hidden;/);
   assert.match(HEADS, /content: attr\(data-beside\) \/ "";/);
@@ -266,7 +266,7 @@ test("a failed command's row keeps Copy command, the arrow and the exit code apa
   const scoped = HEADS.slice(HEADS.indexOf('@supports (anchor-scope: all) {'));
   assert.match(scoped, /^@supports \(anchor-scope: all\) \{\n[\s\S]*?\.tool\.cc-shell > \.tool-head:has\(> \.exit-code:not\(\[hidden\]\)\) \{\n\s*anchor-scope: --row-end, --row-name, --row-folder;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) \.tool\.cc-shell > \.tool-head:not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\) > \.exit-code:not\(\[hidden\]\) \{\n\s*anchor-name: --row-end;/,
     'Copy command is placed by the exit code, which comes after the arrow');
-  assert.ok(PAGE.indexOf("el('span', 'chev'), entry.exit,") > 0, 'the exit code after the arrow, so that its name is the one the row ends with');
+  assert.ok(PAGE.indexOf("el('span', 'chev'), entry.exit,") > 0, 'the exit code after the arrow, so that the row\'s last part carries the --row-end anchor');
   const shut = 'body:not([data-agent="Codex"]) .tool.cc-shell.shut-row:not(.open) > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden])))';
   const rule = (sel) => { const i = HEADS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return HEADS.slice(i, HEADS.indexOf('}', i)); };
   assert.match(rule(shut), /grid-template-columns: minmax\(0, 1fr\) auto auto;/, 'folded, a column for the arrow after the exit code');

@@ -74,7 +74,7 @@ const rowsOf = (evs) => {
   return s.items.filter((i) => i.kind === 'tool' && i.name === 'WebSearch');
 };
 
-test('while the conversation runs, the pages reach the row, whose count then folds their list', () => {
+test('while the conversation runs, the row gets the pages, and its count folds their list', () => {
   const m = M.createMapper({ now: () => T, jobs: null, durable: () => [] });
   m.startTurn('turn-1');
   const evs = [{ type: 'turnStart', turnId: 'turn-1', at: T }];
@@ -87,7 +87,7 @@ test('while the conversation runs, the pages reach the row, whose count then fol
   assert.deepEqual(end, { words: '6 results', opens: false, hits: HITS });
   assert.equal(SCT.folds(end), true);
   assert.deepEqual(SCT.foldOf(end), { name: '6 results' }, 'the button is named by its words alone');
-  assert.equal(SCT.endOf({ ...row, display: { search: { words: '6 results', opens: false, hits: [{ title: 'x', url: 7 }] } } }), null, 'pages that are not the engine\'s are none');
+  assert.equal(SCT.endOf({ ...row, display: { search: { words: '6 results', opens: false, hits: [{ title: 'x', url: 7 }] } } }), null, 'pages not in the engine\'s shape are not listed');
   assert.equal(SCT.endOf({ ...row, state: 'running' }), null, 'nor before the call ends');
   assert.equal(SCT.endOf({ ...row, name: 'WebFetch' }), null, 'only a WebSearch lists pages');
 });
@@ -119,7 +119,7 @@ test('the sites under a folded row: the first three different web sites the page
   assert.deepEqual(SCT.sitesOf([{ title: '', url: 'http://localhost:8080/x' }, { title: '', url: 'ftp://files.example/a' }, { title: '', url: 'https://a.example' }]), ['a.example'],
     'not a server without a dot in its name, nor an address that is not the web\'s');
   assert.equal(SCT.hostOf('https://www.ledger.example:8443/p'), 'ledger.example:8443');
-  assert.equal(SCT.hostOf('not an address'), 'not an address', 'what is not an address is its own name');
+  assert.equal(SCT.hostOf('not an address'), 'not an address', 'text that is not an address comes back as it is');
 });
 
 /* A row's parts as chat.js makes them for paintList: its OUT box, the box's text and the foot with Open in editor. */
@@ -262,7 +262,7 @@ test('the page wires a search\'s row on a Claude Code page, and the page has no 
   assert.match(PAGE, /if \(!entry\.shownOnce && prompt == null && WS\.opensAtOnce\(item, \{ listed, declined: !!declined \}\)\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/);
   assert.match(PAGE, /if \(typeof WS !== 'undefined' && WS && it\.name === 'WebSearch'\) result = WS\.shownText\(it, result\);/, 'the box shows what the search said without its first line');
   assert.match(PAGE, /CFD\.folds\(entry\)\)\n\s+\|\| \(part === 'output' && typeof WS !== 'undefined' && !!WS && WS\.boxOpens\(entry\.item\) && !box\.classList\.contains\('search-list'\)\)\n\s+\|\| part === 'output' && !!entry\.outMore/,
-    'its box opens the whole text in an editor, counted as a box that shows only part of its text');
+    'its box opens the whole text in an editor, like any box that shows only part of its text');
   assert.doesNotMatch(PAGE, /function paintHits\(|function searchHits\(|tool-hits/, 'no list of its own read from the text');
   assert.doesNotMatch(CHAT_SHEET, /\.tool-hits|\.tool-hit\b/);
   assert.ok(at('claude-web-search.css') > at('claude-search-count.css'), 'the sheet after the search list\'s, whose rows it adds to');

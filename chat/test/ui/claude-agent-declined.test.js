@@ -61,7 +61,7 @@ function row(word) {
   el.append(head);
   return { el, head, name, summary, state };
 }
-/* The shown words at the right of the row's head: the row's own state word, then those paintAgent() adds. */
+/* The words shown at the right of the row's head. */
 const words = (r) => r.head.childNodes.slice(2).filter((n) => !n.hidden && n.textContent).map((n) => n.textContent);
 const child = (status) => ({ childId: 'toolu_1', title: 'Check the other readers', status, since: 1000, ended: 5000 });
 

@@ -153,7 +153,7 @@ test('in a log under 230px the buttons take a row of their own under the line, w
   const inner = m[1];
   const NARROW = `${CC}.tl:not(.remark)`;
   assert.equal(value(inner, NARROW, '--meta-end'), '0px', 'the line has the whole row');
-  assert.equal(value(inner, `${NARROW} > .meta`, 'margin-bottom'), '0', 'the room under the reply goes under the buttons');
+  assert.equal(value(inner, `${NARROW} > .meta`, 'margin-bottom'), '0', 'the room under the reply moves below the buttons');
   assert.equal(value(inner, `${NARROW} > .reply-acts`, 'margin-top'), '0', 'the buttons not drawn back up onto the line');
   assert.equal(value(inner, `${NARROW} > .reply-acts > .reply-act`, 'margin-block'), '0', 'nor a pixel into its box');
   assert.ok(ROOM.indexOf('@container (max-width: 229px)') > ROOM.lastIndexOf('--line-room: 2px;'), 'after the other rules of the sheet');

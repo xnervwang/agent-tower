@@ -73,7 +73,7 @@ function row() {
   return { el, classes, bodyBox, inBox, outBox, diffBox };
 }
 
-test('a failed Glob, Grep, Skill, WebFetch or WebSearch shows its result alone', () => {
+test('a failed search, fetch or skill call shows its result alone', () => {
   for (const name of ['Glob', 'Grep', 'Skill', 'WebFetch', 'WebSearch']) {
     const r = row();
     E.paint(r, call(name), 'Claude Code');
@@ -122,7 +122,6 @@ test('the OUT label and spacing of a result shown alone, and the red box in a hi
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed:not(.ef-with-input) .tool-out > .out-wrap > pre').includes('padding: 2px 4px 2px 6px;'));
   assert.ok(!/\.tool\.ef-failed \.tool-out > \.tool-row-label \{/.test(CSS), 'no rule hides the label of a row that shows its input');
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) \.tool\.ef-failed > \.tool-body,/);
-  /* No rule over the words where they are the first thing in the box, the hidden input's row before them; a list above
-     them keeps it. */
+  /* With the input's row hidden the words are first in the box and get no top border; a list above them keeps it. */
   assert.ok(rule('body:not([data-agent="Codex"]) .tool.ef-failed > .tool-body:not(:has(> .todo-list:not([hidden]))) > .tool-in[hidden] + .tool-out').includes('border-top: none;'));
 });

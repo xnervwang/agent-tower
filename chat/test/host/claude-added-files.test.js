@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How a Claude Code message shows a selection of lines and the files added to it in the message box: as on Claude
- * Code's panel 2.1.352, which draws a selection that went with a message as a card and not in the message's words, the
+ * Code's panel 2.1.352, which draws a selection sent with a message as a card, the
  * words show as typed and each selection or file is a card beside them. The program gets, after the words, a block of
  * the lines (`<path>:<lines>:` and the lines in a ``` fence) or a mention of the file
  * (src/engines/claude/conversation.js contentOf()). The message shows this way while it runs, when the program replays
@@ -55,7 +55,7 @@ test('what the user typed stays in the words: a file they mention with @ gets no
   assert.equal(r.shown, 'Look at @lib/x.js');
   assert.deepEqual(r.attachments, []);
   assert.deepEqual(A.addedFilesOf('What does @b.js#L3-4 do?\n\n/w/b.js:3-4:\n```\nx = 1\n```'), { words: 'What does @b.js#L3-4 do?', added: [] },
-    'no card for the lines a #L mention in the words names, which earlier releases of this extension wrote out');
+    'no card for the lines a #L mention names, which earlier releases of this extension wrote out');
   assert.deepEqual(A.addedFilesOf('Run it:\n\n```\nnpm test\n```'), { words: 'Run it:\n\n```\nnpm test\n```', added: [] }, 'a fence the user typed, under no path');
   assert.deepEqual(A.addedFilesOf('See notes:3:\n```\nx\n```'), { words: 'See notes:3:\n```\nx\n```', added: [] }, 'a fence under a path that is not absolute');
   assert.deepEqual(A.addedFilesOf('Why?\n\n/w/a.txt:\n```\nwhole\n```'),
@@ -89,6 +89,6 @@ test('opened again from its transcript, each message looks as it did while it ra
     const shown = (await H.historyOf(file)).filter((e) => e.type === 'userMessage');
     assert.deepEqual(shown.map((e) => [e.text, e.attachments || []]), SENT.map(([words, files]) => [words, files.map(card)]),
       'a message that is only an added selection shows its card alone');
-    assert.deepEqual((await H.userMessagesOf(file)).map((x) => x.text), SENT.map(([words]) => words), 'the list of messages to go back to shows the words alone');
+    assert.deepEqual((await H.userMessagesOf(file)).map((x) => x.text), SENT.map(([words]) => words), 'the list of messages to fork or rewind to shows the words alone');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

@@ -45,7 +45,7 @@ function notebookRow(input, result) {
 
 test('a NotebookEdit shows the cell\'s new source under its row, numbered, and counts its lines', () => {
   const row = notebookRow({ notebook_path: '/w/bench/parse.ipynb', cell_id: 'cell-2', new_source: 'plot(times)' }, { content: 'Updated cell cell-2 with plot(times)' });
-  assert.ok(row.change, 'the row has the cell as its change');
+  assert.ok(row.change, 'the row\'s change is the cell');
   assert.equal(row.change.kind, 'cell');
   assert.deepEqual(row.change.rows, [{ k: ' ', t: 'plot(times)', o: 1, n: 1 }]);
   assert.deepEqual(CLEAD.labelOf(row.change, () => []), { lead: '1 line', parts: [] }, '"1 line" at the row\'s right');
@@ -131,7 +131,7 @@ test('the page names a NotebookEdit\'s row from its head', () => {
 
 const agentCall = (input, extra = {}) => ({ kind: 'tool', name: 'Agent', state: 'done', input: JSON.stringify(input), ...extra });
 
-test('a subagent of a kind other than the default is named for its kind, "Explore agent"', () => {
+test('a subagent of a kind other than the default: "Explore agent"', () => {
   assert.equal(CLR.kindName(agentCall({ description: 'Find other slow readers', prompt: 'p', subagent_type: 'Explore' })), 'Explore\u00a0agent');
   assert.equal(CLR.kindName(agentCall({ subagent_type: 'Plan' })), 'Plan\u00a0agent');
   assert.equal(CLR.kindName({ kind: 'tool', name: 'Task', state: 'running', input: { subagent_type: 'code-reviewer' } }), 'code-reviewer\u00a0agent', 'a Task call too, whose input is an object');
@@ -160,7 +160,7 @@ test('chat.js names the row "<kind> agent" and puts a dot after the name when th
   assert.match(ROWS_CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-kind > \.tool-head:has\(> \.tool-lead > \.tool-summary:not\(:empty\)\) \.tool-name::after \{\s*content: '\\00a0\\00b7' \/ '';/);
 });
 
-/* ---------- a NotebookEdit's Open in editor ---------- */
+/* ---------- Open in editor on a NotebookEdit's row ---------- */
 
 const WO = require('../../media/claude-write-open.js');
 const { writeText } = require('../../src/host/write-text.js');
@@ -182,7 +182,7 @@ test('a NotebookEdit\'s row has Open in editor, which opens the cell\'s new sour
   assert.deepEqual(writeText(done), { title: 'Notebook cell', text: 'plot(times)\nshow()' });
   const failed = notebookRow({ notebook_path: '/w/bench/read.ipynb', cell_id: 'cell-1', new_source: 'plot(sizes)' }, { content: 'Notebook file does not exist.', isError: true });
   assert.deepEqual(writeText(failed), { title: 'Notebook cell', text: 'plot(sizes)' }, 'a failed one too');
-  assert.deepEqual(writeText({ ...done, input: '{"notebook_path":"/w/bench/parse.ipynb","new_sou' }), { title: 'Notebook cell', text: 'plot(times)\nshow()' }, 'an input cut short opens the lines the row shows');
+  assert.deepEqual(writeText({ ...done, input: '{"notebook_path":"/w/bench/parse.ipynb","new_sou' }), { title: 'Notebook cell', text: 'plot(times)\nshow()' }, 'with its input cut short it opens the lines the row shows');
   const deleted = notebookRow({ notebook_path: '/w/a.ipynb', cell_id: 'c1', edit_mode: 'delete' }, { content: 'Deleted cell c1' });
   assert.equal(writeText(deleted), null, 'a deleted cell has nothing to open');
   const write = { kind: 'tool', name: 'Edit', state: 'done', change: { kind: 'edit', rows: [{ k: '-', t: 'a' }, { k: '+', t: 'b' }] } };

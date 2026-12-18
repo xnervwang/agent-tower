@@ -117,7 +117,7 @@ test('a search whose result is not an error but ends on the program\'s "Web sear
     'a query that holds the words is not a failure');
 });
 
-test('a subagent\'s search that failed so ends Failed among its calls', () => {
+test('a subagent\'s failed search ends Failed among its calls', () => {
   const evs = live({ text: FAILED_TEXT, account: FAILED_ACCOUNT, parent: 'toolu_agent1' });
   const r = childResultOf(evs);
   assert.ok(r, 'the subagent\'s result');
@@ -201,7 +201,7 @@ test('the box takes a first line in other words for the program\'s only where th
   /* A hook made the query longer: the first line names the query that ran, which holds the input's. */
   const ran = `Web search results for query: "crane schedule 2026"\n\n${said}`;
   assert.equal(WS.shownText(item({ display: { query: 'crane schedule 2026' } }), ran), ran, 'the first line names a query other than the input\'s: the text as it is');
-  assert.equal(WS.shownText(item(), ran), ran, 'and so with no query the call ran');
+  assert.equal(WS.shownText(item(), ran), ran, 'likewise when no query is known to have run');
   assert.equal(WS.shownText(item({ display: { query: 'crane schedule' } }), `Results for "crane schedule":\n${said}`), shown, 'the input\'s query ran');
   const error = `Web search results for query: "crane schedule"\nWeb search failed`;
   assert.equal(WS.shownText(item({ state: 'error' }), error), error, 'a result the program marked an error, as it is');

@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The foot of a command's output box on any agent's page once it shows the whole output where no other fold draws one:
- * the box of a short listing, of a failed command, and on a Codex page of every long output (media/claude-out-less.js,
- * media/claude-out-less.css and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new
- * look has it: Show less, its arrow pointing up, with Open in editor at its right; Show less folds the box back to its
- * count of more lines, or to Show more while a line is cut, the button keeping the focus and its place in the view;
- * a held Enter or Space does nothing more. The fold over an output's middle and a long listing's keep their own
- * Show less.
+ * The foot a command's output box gets on any agent's page when it shows the whole output and no other fold gives it
+ * one: the box of a short listing, of a failed command, and on a Codex page of every long output
+ * (media/claude-out-less.js, media/claude-out-less.css and their wiring in media/chat.js and src/ui/page-files.js), as
+ * the Claude Code panel's new look has it: Show less, its arrow pointing up, with Open in editor at its right; Show
+ * less folds the box back to its count of more lines, or to Show more while a line is cut, the button keeping the focus
+ * and its place in the view; a held Enter or Space does nothing more. The fold over an output's middle and a long
+ * listing's keep their own Show less.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
