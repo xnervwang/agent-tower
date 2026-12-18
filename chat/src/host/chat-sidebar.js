@@ -470,7 +470,12 @@ window.addEventListener('message', (ev) => {
   drawChats();
 });
 window.addEventListener('focus', () => vscode.postMessage({ type: 'pageFocused' }));
-box.focus();
+/* The box takes the keyboard's focus as the page loads only when the page has it already, and when VS Code gives the
+   page the focus with nothing on it focused, as the chat page's box does (media/chat.js focusBack): the view restored
+   as the window reloads would otherwise take the focus from the part of the window that has it. */
+const homeFocus = () => { const a = document.activeElement; if (!a || a === document.body || a === document.documentElement) box.focus(); };
+window.addEventListener('focus', () => setTimeout(homeFocus, 0));
+if (document.hasFocus()) box.focus();
 /* After Codex's sign-in page, which joins the page's messages once the page is parsed (media/codex-signin.js). */
 const homeReady = () => vscode.postMessage({ type: 'homeReady', page: ${Number(page) || 0} });
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', homeReady, { once: true }); else homeReady();</script>${extra && extra.tail ? extra.tail : ''}</body></html>`;

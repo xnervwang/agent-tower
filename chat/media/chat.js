@@ -17958,7 +17958,12 @@
   }
   tellHeld();
   paintSend();
-  input.focus();
+  /* The message box takes the keyboard's focus as the page loads only when the page has it already, as the Claude Code
+     panel's page moves the focus only while it has it. A page that loads where the focus is not, as a tab restored in
+     front of another editor group when the window reloads, would otherwise take the focus from the group that has it,
+     and VS Code would then make the page's group the active one. When VS Code gives the page the focus, as it does for
+     a tab opened in front, the box takes it then (focusBack). */
+  if (document.hasFocus()) input.focus();
   let tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }
   api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });
