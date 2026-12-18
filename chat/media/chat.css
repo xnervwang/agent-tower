@@ -6629,6 +6629,12 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
 .info-value.copied {
   opacity: 0.6;
 }
+/* Copy all, at the box's bottom right under its rows on an OpenCode page, a secondary button as OpenCode Agent Plus has
+   it there. */
+#infoBox .info-all {
+  display: block;
+  margin: 6px 0 0 auto;
+}
 
 /* The subagent filter's menu, drawn as the model popup, 4px above its pill and with its right edge at the pill's (the
    page sets both as it opens the menu). */

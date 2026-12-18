@@ -13228,6 +13228,14 @@
       row.append(el('span', 'info-label', r.label), value);
       box.push(row);
     }
+    /* On an OpenCode page Copy all at the box's bottom right copies every row at once (C.infoCopyAll), as OpenCode
+       Agent Plus has it; the other pages' boxes have none, as Claude Code Plus's and Codex Plus's. */
+    if (rows.length && AGENT === 'OpenCode') {
+      const all = el('button', 'secondary info-all', 'Copy all');
+      all.type = 'button';
+      all.dataset.copy = C.infoCopyAll(rows);
+      box.push(all);
+    }
     infoBox.replaceChildren(...box);
     infoBox.hidden = false;
     const at = C.infoPlace(infoBtn.getBoundingClientRect(), dock.getBoundingClientRect(), infoBox.offsetWidth, window.innerWidth);
@@ -13244,9 +13252,11 @@
     const b = e.target.closest('button[data-copy]');
     if (!b) return;
     api.postMessage({ type: 'copy', text: b.dataset.copy });
-    b.textContent = 'copied';
+    /* A value says "copied" in its place for a moment, Copy all says Copied. */
+    const all = b.classList.contains('info-all');
+    b.textContent = all ? 'Copied' : 'copied';
     b.classList.add('copied');
-    setTimeout(() => { b.classList.remove('copied'); b.textContent = b.dataset.copy || '-'; }, C.INFO_COPIED_MS);
+    setTimeout(() => { b.classList.remove('copied'); b.textContent = all ? 'Copy all' : b.dataset.copy || '-'; }, C.INFO_COPIED_MS);
   });
   document.addEventListener('click', (e) => {
     if (!infoBox.hidden) closeInfo();

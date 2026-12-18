@@ -1223,8 +1223,25 @@ async function main() {
         check(!!infoRows && infoRows.map((r) => r[0]).join() === 'Session,Process,Version,Project,Transcripts,Token mode' && infoRows[0][1] === sessionId && /^\d+$/.test(infoProcess)
           && !!infoVersion && infoVersion === ranVersion.text,
           "the info button opens a box with the session id, the agent's process, the version of the OpenCode running, the folder, where the agent keeps the conversation and the token mode", { infoRows, ranVersion });
+        /* Copy all at the box's bottom right, under its last row, copies every row as "<label>: <value>", one a line, as
+           OpenCode Agent Plus copies them, and says Copied for a moment. */
+        const allPlace = await chat.evaluate(() => {
+          const b = document.getElementById('infoBox');
+          const all = b && b.querySelector('.info-all');
+          const rows = b ? [...b.querySelectorAll('.info-row')] : [];
+          if (!all || !all.getClientRects().length || !rows.length) return null;
+          const a = all.getBoundingClientRect(), box = b.getBoundingClientRect(), last = rows[rows.length - 1].getBoundingClientRect();
+          return { words: all.textContent, last: b.lastElementChild === all, below: a.top >= last.bottom - 0.5, right: Math.round(box.right - a.right), inside: a.bottom <= box.bottom + 0.5 && a.left >= box.left };
+        });
+        await call('await vscode.env.clipboard.writeText("NOTHING-COPIED"); return true;').catch(() => {});
+        await chat.click('#infoBox .info-all').catch(() => {});
+        const allSays = await chat.evaluate(() => { const a = document.querySelector('#infoBox .info-all'); return a ? a.textContent : ''; });
+        const copiedAll = await until(async () => { const v = await call('return await vscode.env.clipboard.readText();').catch(() => ''); return v && v !== 'NOTHING-COPIED' ? v : null; }, 10000, 100) || '';
+        const allWant = (infoRows || []).map(([l, v]) => `${l}: ${v === '-' ? '' : v}`).join('\n');
+        check(!!allPlace && allPlace.words === 'Copy all' && allPlace.last && allPlace.below && allPlace.inside && allPlace.right <= 12 && copiedAll === allWant && allSays === 'Copied',
+          'Copy all at the info box\'s bottom right, under its rows, copies every row as "<label>: <value>", one a line, and says Copied', { allPlace, copiedAll, allWant, allSays });
         await shot('04y-info', { features: ['session info'],
-          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; no "Copy all" button.',
+          expect: 'Above the message box, opened from its "ℹ" button, a box about 400 pixels wide with rows Session (an id starting ses_), Process (a number), Version (2.0.0-fake), Project, Transcripts (a path) and Token mode (All features), each a grey label and its value; under the last row, at the box\'s bottom right, a small framed button reading "Copy all" (or "Copied" just after the click).',
           part: '#workbench\\.parts\\.editor' });
         await chat.press('#input', 'Escape');
         const infoClosed = await chat.evaluate(() => document.getElementById('infoBox').hidden);

@@ -2160,7 +2160,7 @@
         "agentTower.chat.infoButton": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
+          "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it, with Copy all to copy every row at once. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
         },
         "agentTower.chat.contextMeter": {
           "type": "boolean",
