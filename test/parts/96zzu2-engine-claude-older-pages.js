@@ -5,9 +5,10 @@
 'use strict';
 /*
  * How the Claude engine cuts a transcript into what a conversation opens with and the pages of older turns, as Claude
- * Code's panel does (history.js historyOf). Opening: a transcript of any size from its last compaction, the rest of a turn compacted as it ran not taken for a turn the agent began on
- * its own, unless the conversation was rewound to before that compaction; one with no compaction whole, and one longer
- * than READ_MAX with none as its last TURNS turns. A page of
+ * Code's panel does (history.js historyOf). Opening: a transcript of up to WHOLE_MAX bytes whole, its compactions and
+ * the turns before them too; a longer one from its last compaction, the rest of a turn compacted as it ran not taken for
+ * a turn the agent began on its own, unless the conversation was rewound to before that compaction; one with no
+ * compaction whole, and one longer than READ_MAX with none as its last TURNS turns. A page of
  * older turns: to the start of the turn in which EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes,
  * are behind, so that a tool result keeps its call and a long turn comes whole; never past the compaction before it,
  * the messages that compaction kept staying where the transcript has them; and EARLIER_MAX bytes back at most, then
@@ -96,10 +97,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const fresh = () => path.join(dir, `t${++n}.jsonl`);
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
 
-  eq([H.WHOLE_MAX, H.READ_MAX, H.EARLIER_MESSAGES, H.EARLIER_BYTES, H.EARLIER_MAX], [0, 128 * MB, 200, 4 * MB, 64 * MB],
-    'none whole but an empty one, a compaction looked for back to 128 MiB, and pages of 200 records or 4 MiB, 64 MiB back at most, as Claude Code\'s panel reads');
+  eq([H.WHOLE_MAX, H.READ_MAX, H.EARLIER_MESSAGES, H.EARLIER_BYTES, H.EARLIER_MAX], [5 * MB, 128 * MB, 200, 4 * MB, 64 * MB],
+    'whole up to 5 MiB, a compaction looked for back to 128 MiB, and pages of 200 records or 4 MiB, 64 MiB back at most, as Claude Code\'s panel reads');
 
-  /* Three turns, a compaction, two more: padded to just under and just over 5 MiB. */
+  /* Three turns, a compaction, two more: padded to just under, at and just over 5 MiB. */
   const compacted = (size) => {
     const file = fresh();
     const t = transcript(file);
@@ -111,18 +112,25 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     t.close();
     return { file, b };
   };
-  await section('under 5 MiB, with a compaction', async () => {
-    const { file, b } = compacted(FIVE - 1024);
-    eq(fs.statSync(file).size, FIVE - 1024, 'a transcript 1 KiB under 5 MiB');
-    const evs = await H.historyOf(file);
-    eq([head(evs), users(evs), compactions(evs)], [b.offset, questions(4, 5), ['Summary of turns 1 to 3']],
-      'is given from its last compaction on as a longer one is, its earlierHistory event at the compact_boundary record');
+  await section('up to 5 MiB, with a compaction', async () => {
+    for (const [size, said] of [[FIVE - 1024, '1 KiB under 5 MiB'], [FIVE, 'of 5 MiB exactly']]) {
+      const { file } = compacted(size);
+      eq(fs.statSync(file).size, size, `a transcript ${said}`);
+      const evs = await H.historyOf(file);
+      eq([head(evs), users(evs), compactions(evs)], [null, questions(1, 5), ['Summary of turns 1 to 3']],
+        `one ${said} is given whole, the turns before its compaction too, with no earlierHistory event`);
+      const at = (q) => evs.findIndex((e) => e.type === 'userMessage' && e.text === q);
+      const c = evs.findIndex((e) => e.type === 'compaction');
+      eq(at('Question 3') >= 0 && at('Question 3') < c && c < at('Question 4'), true,
+        `in one ${said} the compaction comes between the turns before it and those after it`);
+    }
   });
   await section('over 5 MiB, with a compaction', async () => {
-    const { file, b } = compacted(FIVE + 1024);
+    const { file, b } = compacted(FIVE + 1);
+    eq(fs.statSync(file).size, FIVE + 1, 'a transcript 1 byte over 5 MiB');
     const evs = await H.historyOf(file);
     eq([head(evs), users(evs), compactions(evs)], [b.offset, questions(4, 5), ['Summary of turns 1 to 3']],
-      'one 1 KiB over 5 MiB is given from its last compaction on, its earlierHistory event at the compact_boundary record');
+      'one 1 byte over 5 MiB is given from its last compaction on, its earlierHistory event at the compact_boundary record');
     const c = evs.findIndex((e) => e.type === 'compaction');
     const q = evs.findIndex((e) => e.type === 'userMessage');
     eq(c >= 0 && c < q, true, 'the compaction, with its summary, comes before the first turn after it');

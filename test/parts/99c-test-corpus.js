@@ -110,8 +110,12 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
       const replay = async (shape) => H.historyOf(path.join(out, mine.find((r) => r.shape === shape).file), {});
       const count = (ev, type) => ev.filter((e) => e.type === type).length;
       const long = await replay('compacted');
-      ok(count(long, 'compaction') >= 1 && count(long, 'earlierHistory') === 1 ? 'a long compacted conversation opens from its last compaction, with earlier history before it'
-        : 'FAIL: a long compacted conversation shows no compaction');
+      /* Up to WHOLE_MAX bytes it opens whole, every compaction in it; longer, from its last compaction. */
+      const longFile = path.join(out, mine.find((r) => r.shape === 'compacted').file);
+      const whole = fs.statSync(longFile).size <= H.WHOLE_MAX;
+      const boundaries = fs.readFileSync(longFile, 'utf8').split('\n').filter((l) => l.includes('"subtype":"compact_boundary"')).length;
+      eq([count(long, 'earlierHistory'), whole ? count(long, 'compaction') : count(long, 'compaction') >= 1], [whole ? 0 : 1, whole ? boundaries : true],
+        whole ? 'a compacted conversation of up to 5 MiB opens whole, with every compaction in it' : 'a compacted conversation over 5 MiB opens from its last compaction, with earlier history before it');
       const mid = mine.find((r) => r.shape === 'mid-turn');
       const midEv = await H.historyOf(path.join(out, mid.file), {});
       eq(count(midEv, 'userMessage') - count(midEv, 'turnStart'), 1, 'the message typed while a turn ran replays inside that turn, as one more user message than turns');

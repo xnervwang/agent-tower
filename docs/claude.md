@@ -94,7 +94,9 @@ Mermaid blocks appear as diagrams except for the types listed in [Limits](#limit
 
 A thinking row shows `Thinking…` while the model reasons, then the elapsed time, for example `Thought for 12s`. When you reopen the conversation from its saved transcript, the row reads `Thought`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they are all open.
 
-When you open a very long transcript, you see the latest turns first. As you scroll near the top, the page shows **Loading older messages…** while it reads earlier turns. If it cannot read them, click **Show older messages** to try again.
+When you open a saved conversation whose transcript is up to 5 MiB, it opens in full and shows all turns, including those before compaction. A line across the log marks each compaction. For a larger transcript that has been compacted, the log starts at the last compaction, with **Show older messages** at the top of the log. A very long conversation shows its latest turns first, even if it opens in full.
+
+Each click of **Show older messages** goes back no further than the previous compaction. The button shows **Loading older messages…** until they arrive. The row you were reading stays on screen and moves to about halfway down the log, with some of the newly loaded turns visible above it. If the page can't read the older turns, the button stays and a message beneath it says `Couldn’t load older messages. Try again.`
 
 Use the subagent filter under the message box to see all rows, only the main agent's (**Main**), or one subagent's. If the page cannot read back a finished subagent's transcript, you see `No messages loaded for this agent. Sub-agents keep their own transcript files, which the panel does not replay when a session is restored.`
 

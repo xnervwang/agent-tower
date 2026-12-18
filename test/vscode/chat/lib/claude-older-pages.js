@@ -7,14 +7,17 @@
  * A long compacted Claude Code conversation opened from its transcript, for test/vscode/chat/run.js on the stand-in
  * claude program, as Claude Code's panel opens one (src/engines/claude/history.js): a transcript over 5 MiB opens from
  * its last compaction, the compaction's line in the log with the turns after it below and none of the turns before it;
- * with the log scrolled to its top (and the page's button for older messages pressed, where it shows one), the turns
- * before the compaction come in above its line, in order. Written again under 5 MiB, the transcript opens from its last
- * compaction too, as the panel opens a short one. The transcript is made up, with made-up ids, and written
- * where Claude Code keeps the conversation's; the channels and the tab are put back.
+ * with the log scrolled to its top and Show older messages pressed once, the turns before the compaction come in above
+ * its line, in order, and the line, the row being read, stays in sight where the panel puts it (olderPlace()). Written
+ * again under 5 MiB, the transcript opens whole, as the panel opens a short one: the turns before the compaction above
+ * its line from the start, with no Show older messages. With a conversation corpus, two of its compacted conversations
+ * are opened as well (lib/claude-older-corpus.js). The transcript is made up, with made-up ids, and written where
+ * Claude Code keeps the conversation's; the channels and the tab are put back.
  */
 const fs = require('fs');
 const path = require('path');
 const { pointerAway } = require('./pointer-away');
+const corpusPart = require('./claude-older-corpus');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -80,13 +83,65 @@ function rowsOf(next = 0) {
   return { rows, top: log ? log.scrollTop : -1, status: document.body.dataset.status || '', empty, half };
 }
 
-/* In the page: the log scrolled to its top, and the button for older messages pressed where one shows. */
+/* In the page: where the log's last compaction line is, from the log's top (null with none), where the bottom of the
+   button for older messages is (null when none shows) and what it says, and the log's height, scroll and length. With
+   them, as the page reckons where to hold the row read (chat.js readingAt, olderReveal): `read`, the first of the log's
+   rows that reaches below its top, with its top and its words; `earlier`, the bottom of the block the button is in;
+   and `match`, the top of the last row whose words are `text`, when given. */
+function placeOf(text = '') {
+  const log = document.getElementById('log');
+  if (!log) return null;
+  const top = log.getBoundingClientRect().top;
+  const words = (n) => (n.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const lines = log.querySelectorAll('.compaction');
+  const line = lines.length ? lines[lines.length - 1] : null;
+  const b = [...log.querySelectorAll('button')].find((x) => x.getClientRects().length && (x.classList.contains('earlier-btn') || /older messages/i.test(x.textContent || '')));
+  const rows = [...log.children].filter((n) => n.dataset && n.dataset.id && !/-(?:row|interrupted)$/.test(n.dataset.id) && n.getClientRects().length);
+  const read = rows.find((n) => n.getBoundingClientRect().bottom - top > 0);
+  const block = [...log.children].find((n) => n.classList.contains('earlier') && n.getClientRects().length);
+  const same = text ? rows.filter((n) => words(n) === text) : [];
+  return { line: line ? Math.round(line.getBoundingClientRect().top - top) : null, button: b ? Math.round(b.getBoundingClientRect().bottom - top) : null,
+    label: b ? (b.textContent || '').trim() : '', view: log.clientHeight, scroll: Math.round(log.scrollTop), height: log.scrollHeight,
+    read: read ? { top: Math.round(read.getBoundingClientRect().top - top), text: words(read) } : null,
+    earlier: block ? Math.round(block.getBoundingClientRect().bottom - top) : null,
+    match: same.length ? Math.round(same[same.length - 1].getBoundingClientRect().top - top) : null };
+}
+
+/* In the page: the log scrolled to its top. */
 function toTop() {
   const log = document.getElementById('log');
   if (log) log.scrollTop = 0;
+  return !!log;
+}
+
+/* In the page: Show older messages pressed once, where it shows. */
+function pressOlder() {
   const b = [...document.querySelectorAll('#log button')].find((x) => x.getClientRects().length && (x.classList.contains('earlier-btn') || /Show older messages/.test(x.textContent || '')));
   if (b) b.click();
   return !!b;
+}
+
+/* Where the row read belongs once Show older messages has brought the older turns in, as Claude Code's panel places
+   them: `before`, placeOf() as it was when the button was pressed with the log at its top, its row read moved down to
+   half the log's height under the button's block (chat.js olderReveal), unless the turns that came in are shorter than
+   that, when the log is at its top. Says whether `after`, placeOf(before.read.text) once they are in, has that row
+   (`match`) about there, within a tenth of the log's height, and in sight. */
+function olderPlace(before, after) {
+  if (!before || !after || !before.read || before.earlier === null || after.match === null) return { ok: false, want: null };
+  const want = before.read.top + Math.max(0, before.view / 2 - before.earlier);
+  const there = Math.abs(after.match - want) <= before.view / 10 || (after.scroll === 0 && after.match < want);
+  return { ok: there && after.match >= 0 && after.match < after.view, want: Math.round(want) };
+}
+
+/* placeOf(text) in frame `f` once it holds still: two reads `gap` ms apart the same. */
+async function stillPlace(f, until, text = '', gap = 600) {
+  let last = null;
+  return until(async () => {
+    const v = await f.evaluate(placeOf, text);
+    const same = last && v && v.match === last.match && v.line === last.line && v.scroll === last.scroll && v.height === last.height;
+    last = v;
+    return same ? v : null;
+  }, 15000, gap) || last;
 }
 
 /* t: { page, call, check, shot, until, frameWith, folder, root, home } */
@@ -140,10 +195,20 @@ async function run(t, { half = false } = {}) {
         `the half turn the page starts with is its reply alone, under the compaction's line and above question ${BEFORE + 2}, with no empty message of the user's`, opened);
     }
 
-    // OP3. The log scrolled to its top: the turns before the compaction come in above its line.
+    // OP3. The log scrolled to its top and Show older messages pressed once: the turns before the compaction come in
+    // above its line, and the line stays in sight where Claude Code's panel puts it.
     const all = [...before, 'compaction', ...after];
-    const loaded = await until(async () => { await f.evaluate(toTop); const v = await read(); return same(v.rows, all) ? v : null; }, 30000, 500) || await read();
-    check(same(loaded.rows, all), `scrolled to its top, the ${cut} turns before the compaction come in above its line, in order`, loaded);
+    await f.evaluate(toTop);
+    const top = await until(async () => { const v = await f.evaluate(placeOf); return v && v.scroll === 0 && v.line !== null && v.button !== null ? v : null; }, 15000, 300)
+      || await f.evaluate(placeOf);
+    check(!!top && top.button !== null && /^Show older messages$/.test(top.label) && top.line > top.button,
+      'scrolled to its top, the log shows Show older messages above the compaction\'s line', top);
+    check(await f.evaluate(pressOlder), 'Show older messages is pressed once');
+    const loaded = await until(async () => { const v = await read(); return same(v.rows, all) ? v : null; }, 30000, 300) || await read();
+    check(same(loaded.rows, all), `the ${cut} turns before the compaction come in above its line, in order`, loaded);
+    const placed = await stillPlace(f, until, top && top.read ? top.read.text : '');
+    const where = olderPlace(top, placed);
+    check(where.ok, `the row being read is not pushed away: it goes from ${top && top.read ? top.read.top : '?'}px under the log's top to about half the log's height under the button (${where.want}px), as Claude Code's panel puts it, and stays there`, { top, placed, want: where.want });
     if (half) check(loaded.empty === 0 && (loaded.half || {}).reply > (loaded.half || {}).line,
       `with the older page in, question ${cut} is above the compaction's line, the rest of its reply below it, and no message of the user's is empty`, loaded);
     /* The half turn's picture has the compaction's line in the middle of the log, the question and the call above it and
@@ -155,7 +220,7 @@ async function run(t, { half = false } = {}) {
     await picture({ features: [name], part: EDITOR,
       expect: half ? 'A Claude Code conversation with the line across its log, "Compacted" and the like, in the middle: above it the message "Question 4" and its reply\'s Bash call, below it the rest of that reply, "Answer 4, after the compaction.", with no empty message box of the user\'s between the line and it, then the message "Question 5" and its reply.' : 'A Claude Code conversation scrolled to the top of its log: the messages "Question 1", "Question 2" and "Question 3", each followed by a reply that begins "Answer <n>." with three short lines, then near the message box a line across the log, "Compacted · manual · from 150k tokens". Not: "Question 4" above that line, a question shown twice, or a message saying older messages could not be read.' });
     if (!half) {
-      // OP4. The transcript written again under 5 MiB, with the same compaction: the conversation opens from it as well.
+      // OP4. The transcript written again under 5 MiB, with the same compaction: the conversation opens whole.
       await closeTab(id);
       await until(async () => (((await chatTabs()) || []).some((x) => x.id === id) ? null : true), 15000, 300);
       fs.writeFileSync(file, transcriptLines(id, folder, false, 0).join('\n') + '\n');
@@ -164,18 +229,22 @@ async function run(t, { half = false } = {}) {
       const g = await frameWith(page, '#input', 30000, id);
       if (check(!!g, 'the conversation opens once more', { id })) {
         const readShort = () => g.evaluate(rowsOf);
-        const short = await until(async () => { const v = await readShort(); return same(v.rows, ['compaction', ...after]) ? v : null; }, 30000, 300) || await readShort();
-        check(same(short.rows, ['compaction', ...after]), `under 5 MiB it opens from its last compaction too, as Claude Code's panel opens one: the compaction's line, then questions ${after[0]} to ${after[after.length - 1]}, and none of the ${BEFORE} before it`, short);
-        /* Left where it opens, at its foot: scrolled to its top the log would ask for the turns before the compaction. */
+        const short = await until(async () => { const v = await readShort(); return same(v.rows, all) ? v : null; }, 30000, 300) || await readShort();
+        check(same(short.rows, all), `under 5 MiB it opens whole, as Claude Code's panel opens one: questions 1 to ${BEFORE}, the compaction's line, then questions ${after[0]} to ${after[after.length - 1]}`, short);
+        await g.evaluate(toTop);
+        const shortTop = await stillPlace(g, until);
+        check(!!shortTop && shortTop.button === null, 'scrolled to its top, it shows no Show older messages: nothing is left to load', shortTop);
         await pointerAway(page, g, until);
         await shot('claude-older-pages-02-short', { features: ['claude-older-pages-short'], part: EDITOR,
-          expect: `The same Claude Code conversation opened again from a transcript under 5 MiB, its log at its foot: "Question ${after[after.length - 1]}" and under it its reply beginning "Answer ${after[after.length - 1]}." with three short lines, the questions before it above, and the message box at the bottom. Not: a red error card, or a message saying older messages could not be read.` });
+          expect: 'The same Claude Code conversation opened again from a transcript under 5 MiB, scrolled to the top of its log: the messages "Question 1", "Question 2" and "Question 3", each followed by a reply that begins "Answer <n>." with three short lines, then a line across the log, "Compacted · manual · from 150k tokens". Not: a "Show older messages" button above "Question 1", or the log beginning with the compaction\'s line.' });
       }
     }
+    // OP5. With a corpus, two of its compacted conversations, one of each size.
+    if (!half && t.corpus) await corpusPart.run({ ...t, closeTab, chatTabs, placeOf, toTop, pressOlder, olderPlace, stillPlace, tabUri: tab.uri, ownId: id });
   } finally {
     if (id) await closeTab(id);
     await setting('agentTower.chat.claude.channels', channelsWas === undefined ? null : channelsWas).catch(() => {});
   }
 }
 
-module.exports = { run, transcriptLines, rowsOf };
+module.exports = { run, transcriptLines, rowsOf, placeOf, olderPlace };
