@@ -52,8 +52,10 @@ const QUIET = 'agentTower.notifications.waiting';
 const CASES = ['turn', 'cards', 'agent', 'leftover', 'goal', 'model', 'attach', 'typing', 'width', 'side', 'theme', 'planbar', 'queue', 'stop', 'open'];
 /* The parts that hold their place in every case but where the case moves them itself. */
 const STILL = ['box.', 'text.', 'row.', 'row>', 'foot.', 'over>', 'log.left', 'log.right', 'log.inner', 'log.rowLeft', 'log.rowWidth', 'head>'];
-/* And the parts that a reader sees move in the log: the last row against the bar under it. */
-const LOG = ['log.lastGap', 'log.fromEnd'];
+/* And the part that a reader sees move in the log: the last row against the bar under it. (How far the log is from
+   its end is read too, but a log scrolled by half pixels, as on a screen of two pixels to one, is a pixel or so off
+   its end while its last row stays where it was.) */
+const LOG = ['log.lastGap'];
 
 /* ---- in the page ---- */
 
