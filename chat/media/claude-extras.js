@@ -128,11 +128,15 @@
     const reason = (end >= 0 ? t.slice(BLOCKED_HEAD.length, end) : t.slice(BLOCKED_HEAD.length)).trim().replace(/([.!?…])\.$/, '$1');
     return reason || 'No reason provided';
   }
-  /* The words a refused tool row shows: the reason the event gave (`autoBlock`), else the one its result carries. */
+  /* The words a refused tool row shows: the reason the event gave (`autoBlock`), else the one its result carries; for a
+     call the engine says auto mode refused (`refusedBy`, as the transcript keeps it) whose result is in other words,
+     those words, as the panel shows them after "Auto mode:". */
   function blockOf(item) {
     if (!item || item.kind !== 'tool' || item.state !== 'error') return null;
     if (typeof item.autoBlock === 'string' && item.autoBlock) return item.autoBlock;
-    return blockedReason(item.result);
+    const said = blockedReason(item.result);
+    if (said || item.refusedBy !== 'auto_mode' || item.outcome) return said;
+    return String(item.result || '').trim() || 'No reason provided';
   }
 
   /* ---------- the offer of auto mode as the default ---------- */

@@ -2,10 +2,9 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A reply's image, its Copy and Bookmark, and its time line on a Claude Code page, as the Claude Code panel's new look
-   draws them with this page's time line; after chat.css and claude-reply-room.css, whose rules for these parts
-   it replaces there. A Codex page keeps chat.css's, as Codex draws them; an OpenCode page shares the image and the
-   buttons. */
+/* A reply's image, its Copy and Bookmark, and its room under your message on a Claude Code page, as the Claude Code
+   panel's new look draws them; after chat.css and claude-reply-room.css, whose rules for these parts it replaces
+   there. A Codex page keeps chat.css's, as Codex draws them; an OpenCode page shares the image and the buttons. */
 
 /* An image in a reply has the panel's small corner. */
 body:not([data-agent="Codex"]) .md img.reply-image {
@@ -44,35 +43,8 @@ body:not([data-agent="Codex"]) :is(.msg.reply, .notice.said-note) > .reply-acts 
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.625' y='2.625' width='7.75' height='7.75' rx='1.6'/%3E%3Cpath d='M10.375 5.625h1.4a1.6 1.6 0 0 1 1.6 1.6v4.55a1.6 1.6 0 0 1-1.6 1.6h-4.55a1.6 1.6 0 0 1-1.6-1.6v-1.4'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
 }
 
-/* At every width a reply's time line starts its first line and the reply's words continue after it, the stamp
-   at the start of the reply's first block; it wraps there when the column is too narrow, its lines as
-   far apart as its type's (1.5 of it, claude-time-line.css). The box holding it has the words' type and line height
-   (1.5), so that it is laid out like the first line of the block it would start: the stamp's last line sits on that
-   line's baseline, and the line is as tall as the stamp and the words' type need, which is the words' own line height
-   when the stamp does not wrap. The words continue 0.7 of the stamp's type size after it, the room the stamp keeps
-   after itself (claude-time-line.css). Below chat.css's narrow log, which put it on a line of its own, and the line its
-   figures had there. */
-body[data-agent="Claude Code"] .msg.reply.tl > .meta:not(.with-figures),
-body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures {
-  float: left;
-  display: block;
-  height: auto;
-  margin: var(--meta-drop, 0px) 0 0 0;
-  line-height: 1.5;
-}
-/* On a reply that starts with a heading the stamp is the heading's: in the heading's strong ink, faded as on any
-   reply, and with its letter spacing. */
-body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > :is(h1, h2, h3):first-child) > .meta > :is(.time, .elapsed, .call-figures, .figures) {
-  color: var(--at-ink-strong);
-}
-body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h1:first-child) > .meta {
-  letter-spacing: -0.18px;
-}
-body[data-agent="Claude Code"] .msg.reply.tl:has(> .md > h2:first-child) > .meta {
-  letter-spacing: -0.08px;
-}
-/* A reply right after your message has its first line, its time and words, as far under your message's box as the
-   panel has it, 4.5px lower than chat.css's room above a reply. */
+/* A reply right after your message has its first line of words as far under your message's box as the panel has it,
+   4.5px lower than chat.css's room above a reply. */
 body[data-agent="Claude Code"] .msg.user + .msg.reply.tl {
   padding-top: calc(10px + 4.5px);
 }
