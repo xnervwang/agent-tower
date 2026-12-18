@@ -114,7 +114,15 @@ function create(deps) {
     let all = [];
     try { all = (api() && api().allConversations()) || []; } catch (_) { all = []; }
     let merged = new Map();
-    try { merged = attention.readAll(path.join(shared, attention.ATTENTION_DIR), now()).merged; } catch (_) { merged = new Map(); }
+    /* What the windows of this machine say of the conversations they show (attention.js facts), for one this window's
+       session list has no row of: its processes, start and archive. Another machine's process ids name nothing here. */
+    const facts = new Map();
+    try {
+      const read = attention.readAll(path.join(shared, attention.ATTENTION_DIR), now());
+      merged = read.merged;
+      const domain = ownDomain();
+      for (const n of read.needed.values()) if (n.facts && n.domain === domain) for (const [k, f] of n.facts) if (!facts.has(k)) facts.set(k, f);
+    } catch (_) { merged = new Map(); }
     const add = (sourceId, sessionId, c, it) => {
       const key = keys.keyOf(sourceId, sessionId);
       if (!key) return;
@@ -142,7 +150,7 @@ function create(deps) {
            replies only, which lastReplyAt leaves out. */
         endedAt: Math.max(Number(had.endedAt) || 0, Number(it && it.lastReplyAt) || 0, Number(it && it.quietAt) || 0),
         /* When it started, which "New conversations" goes by (service.js syncSwitches). */
-        createdAt: had.createdAt || createdOf(sourceId, sessionId),
+        createdAt: had.createdAt || createdOf(sourceId, sessionId) || (facts.get(attention.keyOf(sourceId, sessionId)) || {}).createdAt || 0,
         plan, open: here || shownElsewhere || alive || !!(it && it.here) || had.open === true, here: here || had.here === true,
         /* What the Supervisor panel lists (view.js): one a window shows, or one the conversation host runs a turn in,
            waits in or runs background work for with no window showing it. One the host only keeps, idle, after its tab
@@ -150,11 +158,11 @@ function create(deps) {
            room (service.js), since a message still reaches it. */
         onPanel: here || shownElsewhere || !!(it && it.here) || had.onPanel === true || (alive && ['working', 'waiting', 'background'].includes(activity)),
         supervises: (c && c.supervises === true) || had.supervises === true,
-        procs: had.procs || procsOf(sourceId, sessionId),
+        procs: (had.procs && had.procs.length ? had.procs : null) || (() => { const p = procsOf(sourceId, sessionId); return p.length ? p : (facts.get(attention.keyOf(sourceId, sessionId)) || {}).procs || []; })(),
         /* The background work its engine follows, as the session list has it (src/session-list.js). */
         work: had.work || workOf(sourceId, sessionId),
         /* Archived in the session list: a supervisor that is gives up its leads at once (service.js). */
-        archived: had.archived === true || archivedOf(sourceId, sessionId),
+        archived: had.archived === true || archivedOf(sourceId, sessionId) || (facts.get(attention.keyOf(sourceId, sessionId)) || {}).archived === true,
         /* It has had no message yet, as the conversation host says (src/agent-host/state.js `empty`): a new conversation. */
         empty: (c && c.empty === true) || had.empty === true,
       }));
