@@ -6723,26 +6723,32 @@ exports.handle = (method, p, fake) => {
       }
       return last;
     };
-    /* Scrolls the log of page `f` to its end and reads where its innermost element whose words start with `words` (a
-       row's head, such as a turn's Edited a.txt) is against the part of the log that shows, as cxScrollToAside reads it:
-       { ok, row, view }, ok when the row is in that part, above the message box's panel. */
-    const cxEndRow = (f, words) => f.evaluate(async (w) => {
+    /* Scrolls the log of page `f` so that its last innermost element whose words start with `words` (a row's head, such
+       as a turn's Edited a.txt) ends at the foot of the part of the log that shows, as cxScrollToAside reads it, and
+       reads { ok, row, view, at }: ok when the row is whole in that part and the point in its middle is its own, no part
+       of the bottom bar over it. */
+    const cxRowAtFoot = (f, words) => f.evaluate(async (w) => {
       const log = document.getElementById('log');
       const dock = document.getElementById('dock');
       const pin = document.getElementById('pinned');
       if (!log || !dock) return { log: !!log, dock: !!dock };
-      log.scrollTop = log.scrollHeight;
-      await new Promise((r) => setTimeout(r, 400));
-      const p = pin && !pin.hidden && pin.getClientRects().length ? pin.getBoundingClientRect() : null;
-      const v = { top: p ? p.bottom + 16 : log.getBoundingClientRect().top, bottom: dock.getBoundingClientRect().top };
+      const view = () => {
+        const p = pin && !pin.hidden && pin.getClientRects().length ? pin.getBoundingClientRect() : null;
+        return { top: p ? p.bottom + 16 : log.getBoundingClientRect().top, bottom: dock.getBoundingClientRect().top };
+      };
       const shown = (n) => n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
       const rows = [...log.querySelectorAll('*')].filter((n) => shown(n) && (n.textContent || '').replace(/\s+/g, ' ').trim().startsWith(w));
       /* The innermost such element: the row's head, not the reply round it. */
       const el = rows.filter((n) => !rows.some((m) => m !== n && n.contains(m))).pop();
-      if (!el) return { found: false, view: [Math.round(v.top), Math.round(v.bottom)] };
+      if (!el) return { found: false };
+      log.scrollTop += el.getBoundingClientRect().bottom - (view().bottom - 8);
+      await new Promise((r) => setTimeout(r, 400));
+      const v = view();
       const r = el.getBoundingClientRect();
-      return { ok: r.bottom <= v.bottom + 0.5 && r.top >= v.top - 0.5, row: [Math.round(r.top), Math.round(r.bottom)], words: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60),
-        view: [Math.round(v.top), Math.round(v.bottom)], scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
+      const hit = document.elementFromPoint((r.left + Math.min(r.right, r.left + 80)) / 2, (r.top + r.bottom) / 2);
+      const own = !!hit && (hit === el || el.contains(hit));
+      return { ok: r.bottom <= v.bottom + 0.5 && r.top >= v.top - 0.5 && own, row: [Math.round(r.top), Math.round(r.bottom)], words: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60),
+        view: [Math.round(v.top), Math.round(v.bottom)], at: hit ? `${hit.tagName.toLowerCase()}.${[...hit.classList].join('.')}` : null, scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
     }, words).catch((e) => ({ error: String(e) }));
     const dialogPress = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${escapeRe(label)}$`) }).first().click({ timeout: 10000 });
     const dialogWith = (text, ms = 15000) => until(async () => { const d = await dialog(); return d && d.text.includes(text) ? d : null; }, ms, 250);
@@ -7021,8 +7027,8 @@ exports.handle = (method, p, fake) => {
         const f = await cxPage('editor', id);
         const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
         check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
-        const end = f ? await cxEndRow(f, 'Edited a.txt') : null;
-        check(!!end && end.ok, 'at the log\'s end the reply\'s row Edited a.txt stands above Work locally and the message box, not behind the bottom bar', end);
+        const foot = f ? await cxRowAtFoot(f, 'Edited a.txt') : null;
+        check(!!foot && foot.ok, 'the reply\'s row Edited a.txt, scrolled to the foot of the log\'s view, shows whole above Work locally and the message box, the point in its middle its own and not the bottom bar\'s', foot);
         const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
         check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
         await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, its Edited a.txt among it, is scrolled under the bottom bar's fading top and the bar, which stand over the log's foot. Only one such notice line.` },
