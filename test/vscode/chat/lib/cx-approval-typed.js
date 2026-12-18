@@ -56,12 +56,17 @@ const PAGES = { official: 'Codex\'s own page', tower: 'Agent Tower\'s Codex page
 
 const wanted = (picked) => !!picked && picked.has(STEP);
 
-/* The turn of ROUNDS a request of the model's is for: the one whose message comes last in it. */
-function roundOf(body) {
-  let best = null;
-  let at = -1;
-  for (const r of ROUNDS) { const i = body.lastIndexOf(r.message); if (i > at) { at = i; best = r; } }
-  return best;
+/* The words of the user's last message a request carries, or ''. */
+function lastUserOf(body) {
+  try {
+    const input = JSON.parse(body).input || [];
+    for (let i = input.length - 1; i >= 0; i--) {
+      const it = input[i];
+      if (!it || it.type !== 'message' || it.role !== 'user') continue;
+      return (Array.isArray(it.content) ? it.content : [it.content]).map((c) => (c && typeof c === 'object' ? c.text || '' : String(c || ''))).join(' ');
+    }
+  } catch (_) { /* not JSON */ }
+  return '';
 }
 /* The outputs of calls a request carries after the user's last message, as text. */
 function outputsOf(body) {
@@ -132,7 +137,7 @@ function readSide({ box, typed, layout = false }) {
   return out;
 }
 
-/* t: { page, call, check, shot, until, sleep, out, prepared } */
+/* t: { page, call, ext, check, shot, until, sleep, out, prepared } */
 async function run(t) {
   const { page, check, shot, until, out, prepared } = t;
   if (!prepared) {
@@ -147,18 +152,20 @@ async function run(t) {
   const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
   if (!check(!!installed, `${STEP}: Codex's own extension is installed beside Agent Tower (${compare.official()})`, installed)) return;
   console.log(`  note  ${STEP}: Codex's own extension ${installed}`);
-  /* The model's answers, and what each request of a turn it was sent carried: its turn, the calls' outputs. A turn's
-     request asks for its next command until each has an output, then gets the turn's last words. */
+  /* The model's answers, and what each request of a turn it was sent carried: the turn the step is in (t.round), the
+     user's last message, the calls' outputs. A turn's request asks for its next command until each has an output,
+     then gets the turn's last words. */
   const asked = [];
   const replyWas = model.state.reply;
   model.state.reply = (body) => {
     let tools = false;
     try { tools = (JSON.parse(body).tools || []).length > 0; } catch (_) { tools = false; }
-    const r = roundOf(body);
+    const r = t.round || null;
     const outs = outputsOf(body);
-    asked.push({ side: t.side, round: r ? r.key : '', tools, outputs: outs.length, outs: outs.map((s) => s.slice(0, 200)), typed: body.includes(TYPED) });
+    const last = lastUserOf(body);
+    asked.push({ side: t.side, round: r ? r.key : '', tools, last: last.slice(0, 120), outputs: outs.length, outs: outs.map((s) => s.slice(0, 200)), typed: body.includes(TYPED) });
     /* Words typed that reached the model as a message of their own are answered, not asked about again. */
-    if (!tools || !r || body.lastIndexOf(TYPED) > body.lastIndexOf(r.message)) return 'Done.';
+    if (!tools || !r || last.includes(TYPED)) return 'Done.';
     if (outs.length < r.commands.length) return { items: [{ type: 'function_call', call_id: `call_${asked.length}`, ...escalated(callFor(body, r.commands[outs.length])) }] };
     return r.done;
   };
@@ -177,8 +184,12 @@ async function run(t) {
     if (when === 'escape') return shot('cx-approval-typed-tower-escape', o);
     return shot('cx-approval-typed-tower-between', o);
   };
+  /* Agent Tower's suggestion of Approve for me, which comes after the third approval allowed by hand and takes the
+     box's place, is kept off for the step and put back as it was; Codex's own page is read as it comes. */
+  const manualWas = typeof t.ext === 'function' ? await t.ext('return api.test.keepManualApprovals();').catch(() => null) : null;
   const got = {};
   try {
+    if (typeof manualWas === 'boolean' && !manualWas) await t.ext('return api.test.keepManualApprovals(true);').catch(() => null);
     for (const side of ['official', 'tower']) {
       t.side = side;
       const f = side === 'official' ? await compare.openOfficial(t, short.officialId, short.ready) : await compare.openTower(t, short.towerId, short.ready);
@@ -186,7 +197,9 @@ async function run(t) {
       const read = (layout = false) => f.evaluate(readSide, { box: BOX[side], typed: TYPED, layout }).catch((e) => ({ error: String(e.message) }));
       got[side] = {};
       for (const r of ROUNDS) {
+        t.round = r;
         const result = await turn(t, { f, read, side, r, asked, snap });
+        t.round = null;
         if (!result) break;
         got[side][r.key] = result;
       }
@@ -197,7 +210,9 @@ async function run(t) {
   } finally {
     model.release();
     model.state.reply = replyWas;
+    t.round = null;
     await compare.close(t);
+    if (typeof manualWas === 'boolean') await t.ext('return api.test.keepManualApprovals(arg);', manualWas).catch(() => null);
   }
 }
 
@@ -230,8 +245,8 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   model.release();
   let stopped = false;
   for (const [k, key] of r.keys.entries()) {
-    /* The approval of this command, its words in the page, the one before it answered. */
-    const came = await until(async () => { const x = await read(); return x.asking && (await f.evaluate((w) => document.body.innerText.includes(w), r.commands[k]).catch(() => false)) ? x : null; }, 30000);
+    /* The approval of this command: after the one before it, once the model was sent that one's output. */
+    const came = await until(async () => { const x = await read(); return x.asking && (k === 0 || asked.slice(from).some((y) => y.outputs >= k)) ? x : null; }, 30000);
     if (!check(!!came, `${name}: approval ${k + 1}, of "${r.commands[k]}", shows with its Allow once`, await read())) break;
     /* The keyboard is waited for on its Allow once for three seconds, and where it is then is read. */
     const moved = await until(async () => { const x = await read(); return x.onAllow ? x : null; }, 3000);
@@ -313,4 +328,4 @@ function compareSides(check, o, w) {
   }
 }
 
-module.exports = { run, wanted, readSide, roundOf, outputsOf, STEP, MESSAGE, TYPED, ROUNDS, BACK };
+module.exports = { run, wanted, readSide, lastUserOf, outputsOf, STEP, MESSAGE, TYPED, ROUNDS, BACK };

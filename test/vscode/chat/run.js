@@ -6057,7 +6057,7 @@ async function main() {
     if (!real && step('cx-row-fold')) await rowFold.run({ page, call, check, shot, until, sleep, frameWith, out: OUT, prepared: compared, user: p.user });
     /* Where the keyboard goes when an approval comes in while the user types in the box, and what Enter does then, on
        Codex's own page and on Agent Tower's (lib/cx-approval-typed.js). */
-    if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    if (!real && step('cx-approval-typed')) await approvalTyped.run({ page, call, ext, check, shot, until, sleep, out: OUT, prepared: compared });
     /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
        by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
     const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared };
