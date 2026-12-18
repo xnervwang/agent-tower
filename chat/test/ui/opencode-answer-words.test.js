@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The words of an OpenCode request's answers, which say how far each lets OpenCode go, as OpenCode Agent Plus words
- * them, and what each answer gives OpenCode back. On the card: Allow once for OpenCode's once, Allow in this project
+ * The words of an OpenCode request's answers, as OpenCode Agent Plus words them, and what each answer sends back to
+ * OpenCode. On the card: Allow once for OpenCode's once, Allow in this project
  * for its always (which OpenCode keeps for the project), and Deny, with Esc at its right, for its reject; then the box
  * "Tell OpenCode what to do instead", whose words deny the request and go to OpenCode as the next message. In the
  * title bar of the request's diff: Allow Once, Allow in This Project and Deny, as on a Codex request's diff. A Claude
@@ -26,7 +26,7 @@ const CLAUDE_ALWAYS = "Yes, and don't ask again";
 const OPENCODE_WORDS = ['Allow once', 'Allow in this project', 'Deny'];
 
 /* The card's three answers on `agent`'s page, read from the page's own expressions: [[words, decision] x 3], the
-   second answer's words as it is drawn again for each paint of the request, and its words on the first paint. */
+   second answer's words each time the request is painted again, and its words on the first paint. */
 function cardAnswers(agent) {
   const words = /const ccWords = ([^;\n]+);/.exec(PAGE);
   assert.ok(words, 'the page picks the words for its answers by agent');
@@ -45,7 +45,7 @@ function cardAnswers(agent) {
 test('an OpenCode card answers Allow once, Allow in this project and Deny, as OpenCode Agent Plus does', () => {
   const oc = cardAnswers('OpenCode');
   assert.deepEqual(oc.answers, [['Allow once', 'allowOnce'], ['Allow in this project', 'allowSession'], ['Deny', 'deny']],
-    "OpenCode's once, always and reject, in words that say how far each lets OpenCode go");
+    "OpenCode's once, always and reject");
   assert.equal(oc.secondFirst, 'Allow in this project', 'and the second answer has those words from its first paint');
   assert.deepEqual(cardAnswers('Codex').answers.map((a) => a[0]), OPENCODE_WORDS, 'as a Codex card');
   assert.deepEqual(cardAnswers('Claude Code').answers.map((a) => a[0]), ['Yes', CLAUDE_ALWAYS, 'No'], "a Claude Code card in the Claude Code panel's words");
@@ -57,7 +57,8 @@ test('the box under Deny is the fourth answer on an OpenCode card: "Tell OpenCod
   assert.ok(told);
   assert.equal(new Function('AGENT', `return ${told[1]};`)('OpenCode'), 'OpenCode');
   assert.match(PAGE, /entry\.denyBox\.placeholder = `Tell \$\{told\} what to do instead`;/);
-  /* Numbered after the three on every page but Codex's old look (NEW_LOOK), an OpenCode page's among them. */
+  /* The box gets the number after the three answers on every page except Codex's old look (NEW_LOOK), an OpenCode
+     page included. */
   assert.match(PAGE, /if \(NEW_LOOK \|\| AGENT === 'Codex'\) \{\n\s*entry\.denyRow = el\('label', 'perm-deny-row'\);\n\s*entry\.denyRow\.append\(el\('span', 'perm-key', String\(entry\.decide\.length \+ 1\)\), entry\.denyBox\);/);
   assert.match(PAGE, /const NEW_LOOK = !CH;/);
   assert.match(PAGE, /const CH = AGENT === 'Codex' && /);
@@ -92,7 +93,7 @@ async function answerWith(t, version, script, decision) {
   return { asked: !!asked, answer: answer && answer.result.outcome };
 }
 
-test("each answer of an OpenCode card gives OpenCode the reply its words say: once, always or reject", async (t) => {
+test("each answer of an OpenCode card sends OpenCode the matching reply: once, always or reject", async (t) => {
   const { answers } = cardAnswers('OpenCode');
   /* The answers OpenCode 1.19.6 and 2.4.1 offer, the same on every request (fixtures/v1-run.jsonl, v2-run.jsonl):
      OpenCode takes the optionId as its reply, and anything other than once or always as reject. */
@@ -145,7 +146,7 @@ const scheme = 'resourceScheme =~ /^agenttowerchat-diff$/i';
 const titleOf = Object.fromEntries(pkg.contributes.commands.map((c) => [c.command, c]));
 const whenOf = (list, id) => list.filter((m) => m.command === id).map((m) => m.when);
 
-test("an OpenCode request's diff has Allow Once, Allow in This Project and Deny in its title bar, the card's three", () => {
+test("an OpenCode request's diff has the card's three answers in its title bar: Allow Once, Allow in This Project and Deny", () => {
   const ids = ['agentTower.chat.diffAllowOnce', 'agentTower.chat.diffAllowInProject', 'agentTower.chat.diffDeny'];
   assert.deepEqual(ids.map((id) => titleOf[id] && [titleOf[id].title, titleOf[id].category, titleOf[id].icon]),
     [['Allow Once', 'Agent Tower', '$(check)'], ['Allow in This Project', 'Agent Tower', '$(check-all)'], ['Deny', 'Agent Tower', '$(close)']]);
@@ -166,7 +167,7 @@ test("an OpenCode request's diff has Allow Once, Allow in This Project and Deny 
   }
 });
 
-test("the panel lists an OpenCode request's open diff where Allow in This Project shows, and not as a Claude Code request's", async () => {
+test("the panel lists an OpenCode request's open diff with the diffs that show Allow in This Project, not with those of a Claude Code request", async () => {
   const P = require('../../src/ui/chat-panel');
   const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
   const { createFakeConversation, demoTurns } = require('./fake-conversation');

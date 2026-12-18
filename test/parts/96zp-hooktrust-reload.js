@@ -69,7 +69,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       eq([!!button(), button() && button().title], [true, 'Review hooks · 1 needs approval'],
         'before the trust the page has the Review hooks button, with one hook waiting');
 
-      /* The work plan's trust: another app-server lists the hooks waiting and writes the trust in them. */
+      /* The work plan's trust: another app-server lists the hooks waiting for trust and records the trust in them. */
       const trusted = await plugin.withAppServer({ program: process.execPath, args: [fake, 'app-server'], env: { ...process.env, ...env }, home: dir },
         async (s) => {
           const st = await plugin.hookStatus({ server: s, cwds: ['/w'] });

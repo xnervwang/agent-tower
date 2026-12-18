@@ -106,7 +106,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     m.handle('hook/completed', { threadId: 'th', turnId: 't1', run: run({ id: 'run-4', status: 'blocked', entries: [] }) });
     eq(others(got), [['promptBlocked', 'hook:run-3', 'failed', 'A UserPromptSubmit hook blocked this message: The prompt names a secret.'],
       ['promptBlocked', 'hook:run-4', 'failed', 'A UserPromptSubmit hook blocked this message.']],
-      'a message a UserPromptSubmit hook blocked is the row a Claude Code conversation gives one, its reason the run\'s feedback, not the context it would have added');
+      'a message blocked by a UserPromptSubmit hook gets the same row as in a Claude Code conversation, with the run\'s feedback as its reason, not the context the hook would have added');
     eq((got[0] || {}).detail, { reason: 'The prompt names a secret.', sourcePath: '/h/hooks.json' }, 'with the reason and where the hook is set up');
 
     got.length = 0;

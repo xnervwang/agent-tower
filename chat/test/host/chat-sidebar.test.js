@@ -294,7 +294,7 @@ test('through extension.js: the OpenCode source opens and starts conversations i
   }
 });
 
-test('a narrow view: under NARROW_BELOW pixels, as its conversation\'s page says its width, its title bar has Session History and New Session alone, as the Claude Code panel\'s side bar, so that its name has room there; the close button is back once it is wider', async () => {
+test('a narrow view: below NARROW_BELOW pixels, by the width its page reports, its title bar has only Session History and New Session, as in the Claude Code panel\'s side bar, leaving room for its name; the close button returns once it is wider', async () => {
   const { s } = make();
   const key = sidebarMod.NARROW;
   assert.strictEqual(key, 'agentTower.chat.sidebarNarrow');
@@ -308,21 +308,21 @@ test('a narrow view: under NARROW_BELOW pixels, as its conversation\'s page says
   s.noteHistory({ type: 'sideWidth', width: 'wide' });
   s.noteHistory({ type: 'sideWidth', width: 0 });
   await settle();
-  assert.strictEqual(control.state.context[key], true, 'still narrow at 399, and a width that is no width changes nothing');
+  assert.strictEqual(control.state.context[key], true, 'still narrow at 399, and a width that is not a positive number changes nothing');
   assert.strictEqual(count(), before);
   s.noteHistory({ type: 'sideWidth', width: 400 });
   await settle();
   assert.strictEqual(control.state.context[key], false, '400 pixels is not narrow');
   s.noteHistory({ type: 'historyOpen' });
   await settle();
-  assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'open', 'the history list is heard as before');
+  assert.strictEqual(control.state.context['agentTower.chat.sidebarHistory'], 'open', 'the history list is reported open');
   /* The title bar's close button only while the view is not narrow: no … menu item, which VS Code would draw a button for
      in its room. */
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8'));
   const close = pkg.contributes.menus['view/title'].filter((m) => m.command === 'agentTower.chat.closeSidebarConversation');
   assert.deepStrictEqual(close.map((m) => [m.group, m.when.endsWith('&& agentTower.chat.sidebarShows && !agentTower.chat.sidebarNarrow')]), [['navigation@2', true]]);
   assert.strictEqual(pkg.contributes.menus.commandPalette.find((m) => m.command === 'agentTower.chat.closeSidebarConversation').when, 'agentTower.chat.sidebarShows && isWorkspaceTrusted', 'the command stays in the Command Palette');
-  /* The page in the side bar says its width, once and on each change. */
+  /* The side bar's page reports its width once, and again on each change. */
   const page = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(page, /if \(document\.documentElement\.dataset\.place === 'sidebar'\) \{[\s\S]{0,400}api\.postMessage\(\{ type: 'sideWidth', width \}\);[\s\S]{0,120}sayWidth\(\);\n\s*window\.addEventListener\('resize', sayWidth\);/);
   const handbook = fs.readFileSync(path.join(ROOT, '..', 'docs', 'chat.md'), 'utf8');

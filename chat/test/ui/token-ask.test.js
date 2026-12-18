@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The ask for a token mode on the chat pages (src/host/token-ask.js, media/token-ask.js), in place of the notice the
- * first start showed (src/token-choice.js pageAsk): a page tells the core when it sends a message, which puts the ask up
- * on every chat page; the page draws it over its message box as the banner of Codex's Windows sandbox setup is drawn,
- * with Learn More, Not now and Choose a Mode..., which answer it from any page. Every chat page has it, Claude Code's,
- * Codex's and OpenCode's alike, and the window tests leave it off but where they look at it.
+ * first start showed (src/token-choice.js pageAsk): a page tells the core when it sends a message, which puts the ask
+ * up on every chat page; the page draws it over its message box, like the banner of Codex's Windows sandbox setup, with
+ * Learn More, Not now and Choose a Mode..., which answer it from any page. Every chat page has it, Claude Code's,
+ * Codex's and OpenCode's alike, and the window tests turn it off except where they test it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -47,7 +47,7 @@ function page(c, raises) {
 }
 const tick = () => new Promise((r) => setImmediate(r));
 
-test('a page\'s message puts the ask up on every page, which are told at once and again once they load', async () => {
+test('a page\'s message puts the ask up on every page, and the pages are told at once and again when they load', async () => {
   const c = core();
   const one = page(c), two = page(c);
   assert.deepEqual([one.posted, two.posted], [[], []], 'nothing is asked as the pages open');
@@ -56,16 +56,16 @@ test('a page\'s message puts the ask up on every page, which are told at once an
   one.say({ type: 'send', text: 'hello' });
   assert.equal(c.raised, 1, 'the first message tells the core');
   const card = { title: TITLE, detail: DETAIL, busy: false };
-  assert.deepEqual([one.ask(), two.ask()], [card, card], 'which has every page draw the card');
+  assert.deepEqual([one.ask(), two.ask()], [card, card], 'every page draws the card');
   two.say({ type: 'send', text: 'again' });
-  assert.deepEqual([c.raised, two.asks().length], [2, 1], 'a later message tells the core again, which asks nothing more, and the pages are not told again');
+  assert.deepEqual([c.raised, two.asks().length], [2, 1], 'a later message raises it with the core again; the core asks nothing more, and the pages get no new ask');
   const late = page(c);
   assert.deepEqual(late.asks(), [card], 'a page that opens while it is up is told at once');
   late.say({ type: 'ready' });
-  assert.deepEqual(late.asks(), [card, card], 'and again once it has loaded, since it may not have been listening yet');
+  assert.deepEqual(late.asks(), [card, card], 'it is told again once it has loaded, since it may not have been listening yet');
   c.busy = true;
   c.change();
-  assert.deepEqual(one.ask(), { ...card, busy: true }, 'while the list of modes is open the pages are told the card waits');
+  assert.deepEqual(one.ask(), { ...card, busy: true }, 'while the list of modes is open the pages show the card as busy');
   c.busy = false;
   c.change();
   for (const s of [one, two, late]) s.stop();
@@ -82,23 +82,23 @@ test('the pages answer it with their buttons, and only with those three', async 
   one.say({ type: 'tokenAskAnswer' });
   one.say({ type: 'codexTrustAnswer', pick: 'later' });
   await tick();
-  assert.deepEqual(c.answers, ['more'], 'what is not one of its answers goes nowhere');
+  assert.deepEqual(c.answers, ['more'], 'an answer that is not one of its buttons is not passed on');
   one.say({ type: 'tokenAskAnswer', pick: 'later' });
   await tick();
-  assert.deepEqual([c.answers, one.ask(), two.ask()], [['more', 'later'], null, null], 'Not now answers it, and the card goes from every page');
+  assert.deepEqual([c.answers, one.ask(), two.ask()], [['more', 'later'], null, null], 'Not now answers it, and every page drops the card');
   c.up = true;
   c.change();
   two.say({ type: 'tokenAskAnswer', pick: 'choose' });
   await tick();
-  assert.deepEqual([c.answers.slice(-1), one.ask()], [['choose'], null], 'as Choose a Mode... does once a mode is picked');
+  assert.deepEqual([c.answers.slice(-1), one.ask()], [['choose'], null], 'Choose a Mode... answers it the same way once a mode is picked, and the card goes');
   one.stop();
   c.up = true;
   c.change();
-  assert.equal(one.ask(), null, 'a page that has gone is told nothing more');
+  assert.equal(one.ask(), null, 'a page that has closed gets no more messages');
   two.stop();
 });
 
-test('while the window tests leave it off, a message puts nothing up; an ask from nowhere is no ask', async () => {
+test('while the window tests leave it off, a message puts nothing up, and without the core\'s ask or a title there is nothing to ask', async () => {
   const c = core();
   let on = false;
   const p = page(c, () => on);
@@ -106,14 +106,14 @@ test('while the window tests leave it off, a message puts nothing up; an ask fro
   assert.deepEqual([c.raised, p.asks()], [0, []], 'with raises() false the core is not told');
   on = true;
   p.say({ type: 'send', text: 'hello' });
-  assert.equal(c.raised, 1, 'once on it is');
+  assert.equal(c.raised, 1, 'once raises() is true, the core is told');
   p.stop();
   const none = [];
   const stop = tokenAsk.page(null, { post: (m) => none.push(m), webview: { onDidReceiveMessage: () => ({ dispose() {} }) } });
   stop();
   assert.deepEqual(none, [], 'without the core\'s ask nothing is posted');
   assert.deepEqual([tokenAsk.shape(null), tokenAsk.shape({ detail: 'x' }), tokenAsk.shape({ title: 'T', detail: 7, busy: 'yes' })],
-    [null, null, { title: 'T', detail: '', busy: false }], 'the page is told only an ask with a title, its words as strings');
+    [null, null, { title: 'T', detail: '', busy: false }], 'the page is sent only an ask that has a title, with its words as strings');
 });
 
 /* ---- the page ---- */
@@ -185,7 +185,7 @@ test('the page draws the ask over its message box as Codex\'s sandbox banner is 
   assert.deepEqual([card(), part.shown()], [null, false], 'put away when told');
   part.onMessage({ type: 'tokenAsk', ask: 'not an ask' });
   part.onMessage({ type: 'tokenAsk', ask: { detail: DETAIL } });
-  assert.equal(card(), null, 'what is not an ask draws nothing');
+  assert.equal(card(), null, 'a message that is not an ask draws nothing');
 
   /* What a page joins to the top of its box as one panel with it: Codex's goal row and Work locally, Claude Code's auto
      mode line. The card goes over them. */
@@ -211,11 +211,11 @@ test('its look is the Windows sandbox banner\'s, and every chat page loads and w
   const styles = pageFiles.STYLES.map((f) => f[1]);
   const scripts = pageFiles.SCRIPTS.map((f) => f[1]);
   assert.ok(styles.includes('token-ask.css') && styles.indexOf('token-ask.css') > styles.indexOf('chat.css'), 'its style sheet comes after chat.css, whose button rules it replaces');
-  assert.ok(scripts.includes('token-ask.js') && scripts.indexOf('token-ask.js') < scripts.indexOf('chat.js'), 'its script comes before chat.js, which reads it');
+  assert.ok(scripts.includes('token-ask.js') && scripts.indexOf('token-ask.js') < scripts.indexOf('chat.js'), 'its script loads before chat.js, which uses it');
 
   const chatJs = fs.readFileSync(path.join(CHAT, 'media', 'chat.js'), 'utf8');
   assert.match(chatJs, /const TA = window\.TokenAsk \? window\.TokenAsk\.create\(\{ api, el, icon, dock, form \}\) : null;/, 'chat.js makes it on every page, whatever the agent');
-  assert.match(chatJs, /if \(TA && TA\.handles\(m\.type\)\) \{ TA\.onMessage\(m\); return; \}/, 'and hands it its message');
+  assert.match(chatJs, /if \(TA && TA\.handles\(m\.type\)\) \{ TA\.onMessage\(m\); return; \}/, 'and passes it the messages it handles');
   const index = fs.readFileSync(path.join(CHAT, 'index.js'), 'utf8');
   const wired = index.indexOf("require('./src/host/token-ask').page(core && core.tokenAsk");
   const codexOnly = index.indexOf('    if (cxComposer) {\n      panel.onDidDispose(codexTrustWait.page(');

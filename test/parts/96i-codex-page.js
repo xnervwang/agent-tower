@@ -262,7 +262,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq((events.find((e) => e.type === 'turnStart') || {}).effort, 'low', 'its turns go with that effort');
       conv.dispose();
       const none = await efforts.createSession('/none', { model: 'codex/gpt-unlisted' });
-      eq(await none.givenEffort(), 'medium', 'a new one whose thread Codex gives no effort runs with the default effort of Codex\'s default model, as Codex\'s composer starts it');
+      eq(await none.givenEffort(), 'medium', 'a new conversation whose thread has no effort from Codex runs at the default effort of Codex\'s default model, as Codex\'s composer starts it');
       none.dispose();
     });
 

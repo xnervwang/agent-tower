@@ -5,12 +5,12 @@
 'use strict';
 /*
  * Through extension.js: after a reload, the chat tab VS Code restored in front, whose resource says "New conversation"
- * while the record of the window's chat tabs (src/host/tab-record.js) has its conversation's title, is put under a
- * resource that carries the title before its page is made (src/host/restored-front.js): the page is not made in the
- * restored tab, which gets only a page of a few lines that reads the saved state VS Code restored it with, a tab of the
- * title opens in its place and in front, the restored one closes, and the new tab is the one that takes up the
- * conversation, once; what the saved state held for the conversation goes to that tab's page. (The conversation is not one the fake backend has, so the new tab's page says
- * it could not be opened; the window step reload-page-once reads real pages.)
+ * while the record of the window's chat tabs (src/host/tab-record.js) has its conversation's title, is reopened under
+ * a resource that has the title before its page is made (src/host/restored-front.js). The restored tab gets only a
+ * short page that reads the state VS Code saved for it; a tab under the title opens in its place and in front, the
+ * restored one closes, and the new tab opens the conversation, once. The saved state for the conversation goes to that
+ * tab's page. (The conversation is not one the fake backend has, so the new tab's page says it could not be opened; the
+ * window step reload-page-once reads real pages.)
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -65,7 +65,7 @@ function countedPanel() {
   return panel;
 }
 
-test('the restored tab in front gets no page: a tab of its title takes its place and makes the page, once', async () => {
+test('the restored tab in front gets no chat page: a tab under the conversation\'s title opens in its place and builds the page once', async () => {
   fs.mkdirSync(STORE, { recursive: true });
   fs.writeFileSync(path.join(STORE, 'chat-tabs.json'), JSON.stringify({ format: 1, at: Date.now(), tabs: [
     { sessionId: OC, title: 'Docs for the parser', viewColumn: 1, active: true, engine: 'opencode' },
@@ -93,14 +93,14 @@ test('the restored tab in front gets no page: a tab of its title takes its place
   assert.ok(await until(() => /restoredState/.test(restoredPanel.webview.html)), 'the restored tab gets a page that reads its saved state');
   restoredPanel.fromPage({ type: 'restoredState', state: { views: { [OC]: { outline: true } }, draft: 'Half a thought', draftOf: OC } });
   const made = await until(() => panels.get(String(chatUri(OC, 'Docs for the parser'))));
-  assert.ok(made, 'a tab of the conversation\'s title opens');
+  assert.ok(made, 'a tab under the conversation\'s title opens');
   assert.deepStrictEqual(opened.map((o) => [o.name, o.column, o.opts.index, o.opts.inactive, o.opts.preserveFocus]), [['Docs for the parser', 0, 1, false, false]],
-    'in the restored tab\'s group and place, in front, with the focus');
+    'in the restored tab\'s group and position, in front and focused');
   assert.ok(await until(() => !group.tabs.some((t) => String(t.input.uri) === String(restoredUri))), 'the restored tab closes');
-  assert.ok(await until(() => made.htmlSets === 1), 'the new tab takes up the conversation');
+  assert.ok(await until(() => made.htmlSets === 1), 'the new tab opens the conversation');
   await new Promise((r) => setTimeout(r, 300));
-  assert.deepStrictEqual([made.htmlSets, restoredPanel.htmlSets], [1, 1], 'once, and the restored tab gets no chat page');
+  assert.deepStrictEqual([made.htmlSets, restoredPanel.htmlSets], [1, 1], 'the new tab\'s page and the restored tab\'s short page are each set once');
   assert.deepStrictEqual(group.tabs.map((t) => t.label), ['notes.txt', 'Docs for the parser']);
-  /* The conversation does not open on the fake backend, so no page takes what was held for it. */
-  assert.deepStrictEqual(require('../../src/ui/views-carry').take(OC), { outline: true }, 'what the saved state held for the conversation is held for its next page');
+  /* The conversation does not open on the fake backend, so no page picks up the state kept for it. */
+  assert.deepStrictEqual(require('../../src/ui/views-carry').take(OC), { outline: true }, 'the saved state for the conversation waits for its next page');
 });
