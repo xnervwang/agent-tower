@@ -15,8 +15,11 @@
  *   OW2  from 140 to 440px wide, 4px at a time: an option on its own in the paragraph (`--month`) is never broken, and in
  *        a longer code (`node export.js --month 2026-01 --out report.csv`) no line ends after the hyphens that start an
  *        option, the code breaking before the option instead
- *   OW3  at each of those widths a code longer than the line, 120 letters with no space, still breaks, and the reply
- *        is no wider than its column
+ *   OW3  at each of those widths a code longer than the line, 120 letters with no space, still breaks over several
+ *        lines, the log does not scroll sideways, and the most the reply reaches past its column at any of them is no
+ *        more than with the codes drawn as before keepOptions (their marks taken off): on a Claude Code or OpenCode page
+ *        inline code keeps its spaces, and a space where its line breaks hangs, with the code's fill under it, a few
+ *        pixels past the column into the log's room at its right, as it did before
  * The OpenCode page is pictured after OW1. What is put in is taken out again with the tabs; the channels are put back
  * as they were.
  */
@@ -96,7 +99,9 @@ function readBreaks(widths) {
     }
     return out;
   };
+  const log = document.getElementById('log');
   const bad = [];
+  const widthsRead = [];
   for (const wide of widths) {
     body.style.maxWidth = `${wide}px`;
     for (const c of codes) {
@@ -113,7 +118,9 @@ function readBreaks(widths) {
         if (a && b && Math.abs(a.top - b.top) > 1) bad.push({ wide, code: words.slice(0, 40), after: words.slice(m.index, last + 2) });
       }
     }
-    if (body.scrollWidth > body.clientWidth + 1) bad.push({ wide, wider: body.scrollWidth - body.clientWidth, past: pastEdge() });
+    const long = codes.find((c) => /^a+$/.test(c.textContent));
+    const longLines = long ? [...long.getClientRects()].filter((r) => r.width > 0).length : 0;
+    widthsRead.push({ wide, wider: body.scrollWidth - body.clientWidth, logWider: log.scrollWidth - log.clientWidth, longLines, past: pastEdge() });
   }
   /* For the notes: the widths at which the reply is wider than its column once the codes are drawn as they were
      before keepOptions (their marks taken off), which says whether a width found here was so already. */
@@ -125,10 +132,10 @@ function readBreaks(widths) {
   }
   for (const wide of widths) {
     body.style.maxWidth = `${wide}px`;
-    if (body.scrollWidth > body.clientWidth + 1) before.push({ wide, wider: body.scrollWidth - body.clientWidth, past: pastEdge() });
+    before.push({ wide, wider: body.scrollWidth - body.clientWidth, past: pastEdge() });
   }
   body.style.maxWidth = '';
-  return { codes: codes.map((c) => c.textContent.slice(0, 40)), bad, unmarked: before };
+  return { codes: codes.map((c) => c.textContent.slice(0, 40)), bad, widths: widthsRead, unmarked: before };
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
@@ -201,9 +208,16 @@ async function run(t) {
       const breaks = (b && b.bad) || [];
       check(!!b && !b.error && b.codes.length === 3 && !breaks.some((x) => x.code),
         `${what}, OW2: from 140 to 440px wide, an option on its own is never broken, and no line of a longer code ends after the hyphens that start an option`, { codes: b && b.codes, bad: breaks.filter((x) => x.code).slice(0, 6), error: b && b.error });
-      if (b && b.unmarked) console.log(`  note  ${what}: with the codes' marks taken off the reply is wider than its column at ${b.unmarked.length} of ${widths.length} widths ${JSON.stringify(b.unmarked.slice(0, 4))}`);
-      check(!!b && !b.error && !breaks.some((x) => x.wider),
-        `${what}, OW3: at each of those widths a code longer than the line still breaks, and the reply is no wider than its column`, breaks.filter((x) => x.wider).slice(0, 6));
+      const read = (b && b.widths) || [];
+      const was = new Map(((b && b.unmarked) || []).map((x) => [x.wide, x.wider]));
+      const past = read.filter((x) => x.wider > 1);
+      console.log(`  note  ${what}: the reply reaches past its column at ${past.length} of ${widths.length} widths with the codes' marks, at most ${Math.max(0, ...read.map((x) => x.wider))}px; at ${[...was.values()].filter((v) => v > 1).length} without them, at most ${Math.max(0, ...was.values())}px`);
+      const most = Math.max(0, ...read.map((x) => x.wider));
+      const mostBefore = Math.max(0, ...was.values());
+      check(!!b && !b.error && read.length === widths.length && read.every((x) => x.longLines > 1 && x.logWider <= 1) && most <= mostBefore + 1,
+        `${what}, OW3: at each of those widths a code longer than the line still breaks over several lines, the log does not scroll sideways, and the most the reply reaches past its column is no more than with the codes drawn as before`,
+        { unbroken: read.filter((x) => x.longLines <= 1).slice(0, 4), sideways: read.filter((x) => x.logWider > 1).slice(0, 4),
+          most, mostBefore, at: read.filter((x) => x.wider === most).slice(0, 2), error: b && b.error });
     }
   } finally {
     for (const id of made) await closeTab(id);
