@@ -15,10 +15,10 @@
  *                   one
  *   ring, running   in a high contrast theme the page's mark, #ff8a5b in a dark one and #c35422 in a light one
  *                   (claude-composer-footer.css, claude-running-rows.css)
- *   sign-in         its main button #c35422 made a shade darker, in every theme, its white words at 4.5 to 1 or more;
- *                   its busy mark in a high contrast theme the page's mark (claude-signin.css)
- *   MCP Send        the main button's colours: #c35422 with white words and edge outside a high contrast theme, the
- *                   theme's button colours in one; its text at a contrast of 4.5 to 1 or more against its fill, at
+ *   sign-in         its main button #c35422 made a shade darker, in every theme, its white text at a contrast of 4.5
+ *                   to 1 or more; its busy mark in a high contrast theme the page's mark (claude-signin.css)
+ *   MCP Send        the main button's colours: a #c35422 fill and edge with white text outside a high contrast theme,
+ *                   the theme's button colours in one; its text at a contrast of 4.5 to 1 or more against its fill, at
  *                   rest and under the pointer (claude-mcp-form-card.css)
  *
  * Colours are read as the 8-bit sRGB a canvas paints them in, a channel off by two at most. The theme is put back.
@@ -64,7 +64,6 @@ async function readColours() {
     slider: paint(s('.model-effort-steps > .effort-fill').backgroundColor),
     ring: ring ? paint(getComputedStyle(ring).stroke) : null,
     running: probe(document.body, 'color', 'var(--cc-working-mark)'),
-    /* Its text is in the card's strong ink, --signin-ink-strong (signin-page.css). */
     signinMain: { bg: paint(main.backgroundColor), ink: probe(box.querySelector('.signin-method.main'), 'color', 'var(--signin-ink-strong)') },
     signinBusy: probe(box.querySelector('.signin-root'), 'color', 'var(--signin-working-mark)'),
     send: { bg: paint(send.backgroundColor), ink: paint(send.color), edge: paint(send.borderTopColor) },
@@ -119,7 +118,7 @@ async function run(t) {
       const sendFill = hc ? r.theme.button : DEEP;
       const sendInk = hc ? r.theme.buttonInk : [255, 255, 255];
       check(same(r.send.bg, sendFill) && same(r.send.ink, sendInk) && same(r.send.edge, sendFill),
-        `${at}: an MCP form's Send is ${hc ? "the theme's button colours" : '#c35422 with white words and edge'} (${rgb(r.send.bg)} / ${rgb(r.send.ink)})`, { send: r.send, fill: sendFill, ink: sendInk });
+        `${at}: an MCP form's Send is ${hc ? "the theme's button colours" : 'a #c35422 fill and edge with white text'} (${rgb(r.send.bg)} / ${rgb(r.send.ink)})`, { send: r.send, fill: sendFill, ink: sendInk });
       const sendRatio = contrast(r.send.ink, under(r.send.bg, r.page));
       check(sendRatio >= 4.5, `${at}: its text has a contrast of ${sendRatio.toFixed(2)} to 1 against its fill`, { send: r.send, page: r.page });
       // Under the pointer.

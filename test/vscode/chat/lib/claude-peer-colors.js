@@ -112,7 +112,7 @@ function older() {
   return !!b;
 }
 
-/* The long conversation, in a tab of its own, its page found again by its id after each reload. */
+/* Runs the long conversation in a tab of its own, finding its page again by its id after each reload. */
 async function longOne(t, reloaded) {
   const { call, check, until } = t;
   const c = await common.open(t, 'peer-colors-long', { CLAUDE_STAND_IN_TRANSCRIPT: '1' });
@@ -138,7 +138,7 @@ async function longOne(t, reloaded) {
       const r = await until(async () => { const v = await read(); return v && v.marks.length >= 2 ? v : null; }, 30000, 200);
       check(late(r), `long conversation, ${label}: only the latest turns show, ${cc} and then ${a}, in the palette's first two colours; ${b} is not drawn yet`, r);
     }
-    /* Show older messages until the turns where the first two senders spoke are in. */
+    /* Presses Show older messages until the turns of the first two senders have come in. */
     let r = null;
     for (let i = 0; i < 8; i++) {
       await c.f.evaluate(older).catch(() => false);

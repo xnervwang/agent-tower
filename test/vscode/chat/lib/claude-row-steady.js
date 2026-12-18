@@ -100,10 +100,10 @@ async function modes(t, f, what) {
     const off = moved(others(first.row), others(now.row));
     check(!off.length, `${what}: with the mode "${now.m.words}" no other part of the row moves (${off.join(', ') || 'none'})`, { before: first.row.parts, now: now.row.parts, room: now.m.room });
     check(!!now.m.pick && !!first.m.pick && Math.abs(now.m.pick.right - first.m.pick.right) <= tol && !!now.m.send && Math.abs(now.m.send.left - first.m.send.left) <= tol,
-      `${what}: and the mode pill's right edge and the send button stay put`, { first: first.m, now: now.m });
+      `${what}: the mode pill's right edge and the send button stay put`, { first: first.m, now: now.m });
   }
   const ws = widths.map(([, w]) => w);
-  check(ws.length > 1 && Math.max(...ws) - Math.min(...ws) > 4, `${what}: the picker's own width changes with the mode's words (${widths.map(([n, w]) => `${n} ${Math.round(w)}px`).join(', ')})`, widths);
+  check(ws.length > 1 && Math.max(...ws) - Math.min(...ws) > 4, `${what}: the picker's own width changes with the mode's name (${widths.map(([n, w]) => `${n} ${Math.round(w)}px`).join(', ')})`, widths);
 }
 
 /* In the page: starts reading the working line on every frame (window.__statusSteady): the verb, and the time's left edge
@@ -152,7 +152,7 @@ async function timer(t, c, say) {
   const rooms = [...new Set(frames.map((x) => x.room))];
   check(frames.length > 0 && rooms.length === 1 && rooms[0] > 0 && frames.every((x) => Math.abs(x.wordW - x.room) <= 0.5),
     `Claude Code: on every frame the working line's verb takes the width kept for the widest verb (${rooms.join(', ')}px)`, { rooms, widths: [...new Set(frames.map((x) => x.wordW))], words });
-  check(frames.length > 0 && span <= tol, `Claude Code: and the time after it keeps its left edge (it moved ${span}px)`, { words, span, first: frames[0], last: frames[frames.length - 1] });
+  check(frames.length > 0 && span <= tol, `Claude Code: the time after it keeps its left edge (it moved ${span}px)`, { words, span, first: frames[0], last: frames[frames.length - 1] });
 }
 
 /* In the page: reads the queue's top edge, and whether the working line has a retry's note, on every frame while the
@@ -203,7 +203,7 @@ async function queueRetry(t, c, say) {
   const noted = frames.filter((x) => x.note).length;
   console.log(`  note  Claude Code: the queue read in ${frames.length} frames, ${noted} of them with the retry's note; its top ${JSON.stringify(tops.length ? [Math.min(...tops), Math.max(...tops)] : null)}; the working line's top ${JSON.stringify([...new Set(frames.map((x) => x.statusTop))].slice(0, 6))}`);
   check(noted > 0 && noted < frames.length, 'Claude Code: the working line grows a retry\'s note and loses it again while the message waits', { frames: frames.length, noted });
-  check(frames.length > 0 && span <= tol, `Claude Code: and the queue keeps its top edge (it moved ${span}px)`, { span, first: frames[0], last: frames[frames.length - 1] });
+  check(frames.length > 0 && span <= tol, `Claude Code: the queue keeps its top edge (it moved ${span}px)`, { span, first: frames[0], last: frames[frames.length - 1] });
 }
 
 /* In the page: the selection's pill, its × and how the pill clips what is past it, or null while the pill is hidden. */
@@ -285,7 +285,7 @@ async function selection(t, c, file) {
       seen.set(what, row);
       if (!like || !seen.has(like)) continue;
       const off = moved(without(seen.get(like)), without(row));
-      check(!off.length, `Claude Code, ${sp.width}px, from ${like} to ${what}: no other part of the row moves as the pill's words change (${off.join(', ') || 'none'})`, { before: seen.get(like).parts, now: row.parts });
+      check(!off.length, `Claude Code, ${sp.width}px, from ${like} to ${what}: no other part of the row moves (${off.join(', ') || 'none'})`, { before: seen.get(like).parts, now: row.parts });
     }
   }
   console.log(`  note  Claude Code: the selection's pill read squeezed (data-fit 1) ${cut} times, its × under it ${under} times`);
@@ -371,13 +371,13 @@ async function channel(t, c, channels, two) {
   if (!check(!!came, 'Claude Code: with a second channel set the channel picker shows')) return;
   const withIt = await rowNow();
   const off = before && withIt ? moved(without(before), without(withIt)) : ['not read'];
-  check(!off.length, `Claude Code: and no other part of the row moves as the picker appears (${off.join(', ') || 'none'})`, { before: before && before.parts, now: withIt && withIt.parts });
+  check(!off.length, `Claude Code: no other part of the row moves as the picker appears (${off.join(', ') || 'none'})`, { before: before && before.parts, now: withIt && withIt.parts });
   await channels(two.slice(0, 1));
   const went = await until(async () => ((await shownPick()) === false ? true : null), 20000);
   check(!!went, 'Claude Code: with one channel again the channel picker goes away');
   const after = await rowNow();
   const back = withIt && after ? moved(without(withIt), without(after)) : ['not read'];
-  check(!back.length, `Claude Code: and no other part of the row moves as the picker goes (${back.join(', ') || 'none'})`, { before: withIt && withIt.parts, now: after && after.parts });
+  check(!back.length, `Claude Code: no other part of the row moves as the picker goes (${back.join(', ') || 'none'})`, { before: withIt && withIt.parts, now: after && after.parts });
 }
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */

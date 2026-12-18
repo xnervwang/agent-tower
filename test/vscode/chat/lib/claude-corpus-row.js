@@ -135,7 +135,7 @@ function watchShown() {
 async function run(t) {
   const { page, call, check, shot, until, sleep, corpus, home, folder } = t;
   if (!corpus) { console.log('  note  claude-corpus-row: no corpus, nothing run'); return; }
-  /* The corpus's Claude Code conversations with subagents, the window's folder's own sorted first. */
+  /* The corpus's Claude Code conversations with subagents. */
   const man = corpus.manifest || {};
   const proj = path.join(home, '.claude', 'projects');
   const here = folder.replace(/[^A-Za-z0-9]/g, '-');
@@ -205,7 +205,6 @@ async function run(t) {
       await sleep(2500);
       const shifts = (await f.evaluate(shiftsOf).catch(() => null)) || [];
       const width = await f.evaluate(() => innerWidth).catch(() => 0);
-      /* The page's frame is hidden while its styles load; the one whole-page shift then is left to the frame check. */
       const loading = shifts.filter((s) => s.value > 0.5);
       const vertical = shifts.filter((s) => s.value <= 0.5 && (Math.abs(s.from[1] - s.to[1]) > 1 || Math.abs(s.from[3] - s.to[3]) > 1));
       console.log(`  note  ${label} (${width}px): ${shifts.length} shifts in the row or the box; ${loading.length} with the page's styles loading; ${JSON.stringify(shifts.slice(0, 10))}`);
@@ -265,7 +264,7 @@ async function run(t) {
     const shown = await shownAll();
     const bad = shown.filter((x) => x.agent && (x.pad !== '0px' || x.mid !== 0));
     console.log(`  note  claude-corpus-row: the page's frame made visible ${shown.length} times: ${JSON.stringify(shown.slice(0, 8))}`);
-    check(shown.length > 0 && !bad.length, 'claude-corpus-row: each time the page\'s frame is made visible its styles are in, the body with no padding and the conversation at the page\'s left edge', { shown, bad });
+    check(shown.length > 0 && !bad.length, 'claude-corpus-row: each time the page\'s frame is made visible its styles have loaded: the body has no padding and the conversation starts at the page\'s left edge', { shown, bad });
   } finally {
     await call('const t = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat"); await vscode.window.tabGroups.close(t); return true;').catch(() => {});
     await c.close();

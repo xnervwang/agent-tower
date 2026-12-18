@@ -5,15 +5,14 @@
 'use strict';
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-page-steady]`, used by the window test
- * of a Claude Code page that does not shift sideways while a turn runs (lib/claude-page-steady.js). The turn starts
- * and does nothing until the step tells it what to do next: it carries out the lines the step appends to the file
- * named by CLAUDE_PAGE_STEADY, one at a time:
+ * of a Claude Code page that does not shift sideways while a turn runs (lib/claude-page-steady.js). The turn carries
+ * out the lines the step appends to the file named by CLAUDE_PAGE_STEADY, one at a time:
  *   stream <id> <n>   an answer streamed as n text deltas DELTA_MS apart, followed by the whole answer
  *   retry <ms>        the program retries a model call in <ms> milliseconds, the provider overloaded (api_retry), which
  *                     the page's working line names with a note under it until the retry is under way
  *   line              an answer of one short line (LINE), its message left open
- *   call              a Bash call in that same message, which then ends, and the call's result
- *   end               the turn ends, its result the last answer's words
+ *   call              a Bash call added to that same message, which then ends, followed by the call's result
+ *   end               the turn ends, with the last answer's words as its result
  * Lines already in the file when the turn starts belong to an earlier turn and are skipped. A turn left waiting for
  * LONGEST_MS ends.
  */

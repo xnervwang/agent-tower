@@ -6,8 +6,8 @@
 /*
  * The rows the Claude Code engine gives Agent Tower's session list (src/engines/claude/index.js listSessions), as the
  * list draws them, for test/vscode/chat/run.js. Each step writes made-up transcripts where Claude Code keeps them for
- * the window's folder, has the list read again (a record written in Claude Code's sessions folder, which the engine
- * watches) and reads the rows:
+ * the window's folder, makes the list read again by writing a record in Claude Code's sessions folder, which the
+ * engine watches, and reads the rows:
  *
  *   claude-list-worktree     a conversation from another working tree of the folder's repository, in a folder beside
  *                            it, is listed with the tree's name as its badge
@@ -21,9 +21,10 @@
  *   claude-list-other-panel  a conversation that Claude Code's panel has open in another window shows as open in
  *                            another VS Code window, named by that window's folder, with the window icon
  *   claude-list-data-dir     (runDataDir, in a window of its own) what the engine's storage folders of two VS Code
- *                            profiles kept before the engine first started comes into its folder for the machine, both
- *                            profiles' conversations made in Agent Tower listed as the user's; once merged, a storage
- *                            folder is not merged again, and after a window reload the list is the same
+ *                            profiles kept before the engine first started is merged into the engine's folder for the
+ *                            machine, both profiles' conversations made in Agent Tower listed as the user's; once
+ *                            merged, a storage folder is not merged again, and after a window reload the list is the
+ *                            same
  *
  * The transcripts, records and ids are made up; each step removes what it writes and puts back the settings it
  * changes.
@@ -84,7 +85,7 @@ function kit(t) {
       return [data, path.join(t.user, 'User', STORAGE)].filter(Boolean);
     },
     /* Writes a record in Claude Code's sessions folder, which the engine watches, so that the list reads its rows
-       again. The record names a made-up process that does not run; done() removes it. */
+       again. The record names a made-up process that does not run. */
     poke() {
       const dir = path.join(claudeDir, 'sessions');
       fs.mkdirSync(dir, { recursive: true });
@@ -193,7 +194,6 @@ async function run(t, which) {
     if (which === 'claude-list-sent-old') {
       const dirs = await k.engineDirs();
       const old = ID(2);
-      /* Its transcript as a `claude -p` run writes one. */
       await k.write(t.folder, old, { at: now - 3 * 3600e3, text: 'Made in a chat page long ago', head: { entrypoint: 'sdk-cli', turnOrigin: 'sdk' } });
       /* The engine's record of the conversations made here, with that one and 2000 named after it. */
       const before = new Map();
@@ -247,8 +247,8 @@ async function run(t, which) {
       const lead = ID(4), job = ID(5);
       await k.write(t.folder, lead, { at: now - 20 * 60000, text: 'Start the nightly job' });
       await k.write(t.folder, job, { at: now - 10 * 60000, text: 'Run the nightly job', head: { entrypoint: 'sdk-cli', sessionKind: 'bg' } });
-      /* The engine's record of the claude --bg jobs its conversations started: this one, with the session its process
-         ran. */
+      /* The engine's record of the claude --bg jobs its conversations started, holding this job and the session its
+         process ran. */
       const jobId = '0a1b2c3d';
       const before = new Map();
       for (const dir of dirs) {
@@ -273,7 +273,7 @@ async function run(t, which) {
         `${which}: with background runs shown, a claude --bg session started by one of the window's conversations is indented directly below that conversation`,
         { lead: rows[at], next: rows[at + 1], child });
       await shot('claude-list-bg-parent-01', { features: [which], part: SIDEBAR,
-        expect: 'Agent Tower\'s session list with the Claude Code row "Start the nightly job" and, directly below it and indented, the row "Run the nightly job". Not: the second row at the left edge, or elsewhere in the list.' });
+        expect: 'Agent Tower\'s session list with the Claude Code row "Start the nightly job" and the row "Run the nightly job" indented directly below it. Not: the second row at the left edge, or elsewhere in the list.' });
     }
 
     if (which === 'claude-list-other-panel') {

@@ -7,15 +7,15 @@
  * The rows Claude Code's panel gives its own labels, on a Claude Code page, for test/vscode/chat/run.js on the
  * stand-in claude program (lib/t3-replies-common.js and the turn helper/stand-in-turns/claude-own-rows.js), with
  * agentTower.chat.runInBackground off so that a reload draws the conversation again from its transcript. What /cost
- * printed is a box of its lines under the command, its columns lined up, with no line of a reply's time over it; what
- * /model set is the line across the log "Switched to" and the model's name. A todo list's row is "Update todos" with
- * "1 of 2 done" at its right; an MCP call's JSON result lists its fields, one name and value per line; a wake-up
- * whose result gives its time is "Schedule wakeup", its reason and "10m · until 09:13", and one whose result does not
- * give it shows its fields and that result; a recurring job is "Schedule", its prompt and its schedule, a box of its
- * result; a command auto mode refused says Blocked and "Auto mode:" before why. A subagent started in the background
- * says Stopped at the right of its row, after its title, and its end line has the time its session ended, not
- * the time the program reported it. With Focus view on, the figures of /cost, the model's line and the todo list stay
- * in view, and the line of the stopped command's run says what it tried. The settings go back as they were.
+ * printed is a box under the command, its columns aligned, with no time line over it; what /model set is the line
+ * across the log "Switched to" and the model's name. A todo list's row is "Update todos" with "1 of 2 done" at its
+ * right; an MCP call's JSON result lists its fields, one name and value per line; a wake-up whose result gives its
+ * time is "Schedule wakeup", its reason and "10m · until 09:13", and one whose result does not give it shows its
+ * fields and that result; a recurring job is "Schedule", its prompt and its schedule, a box of its result; a command
+ * auto mode refused says Blocked and "Auto mode:" before why. A subagent started in the background says Stopped at the
+ * right of its row, after its title, and its end line has the time its session ended, not the time the program
+ * reported it. With Focus view on, the figures of /cost, the model's line and the todo list stay in view, and the
+ * folded line of the stopped command's run says what the command tried to do. The settings go back as they were.
  */
 const common = require('./t3-replies-common');
 const { LINES } = require('../helper/stand-in-turns/claude-own-rows');
@@ -122,14 +122,14 @@ async function steps(t, reloaded) {
     check(!!cost && cost.text === LINES.cost && cost.mono && /pre/.test(cost.white) && !r.lines.some((x) => x.includes('Total cost')),
       'the output of /cost is a box of its two lines as printed, in the code font, not a grey line', { cost, lines: r.lines });
     check(r.switches.some((x) => /^Switched to \S/.test(x) && !x.includes('Set model to')) && !r.lines.some((x) => x.includes('Set model to')),
-      'what /model set is the line across the log "Switched to" and the model', { switches: r.switches, lines: r.lines });
+      'the switch line of /model runs across the log: "Switched to" and the model', { switches: r.switches, lines: r.lines });
 
     // TR3. The todo list, the MCP result, the wake-ups and the job, in the panel's words.
     const todo = tool('TodoWrite');
     check(!!todo && todo.name === 'Update todos' && todo.summary === '' && todo.state === '1 of 2 done', 'the todo list\'s row is "Update todos" with "1 of 2 done" at its right', todo);
     const mcp = r.tools.find((x) => /^mcp__/.test(x.tool));
     check(!!mcp && JSON.stringify(mcp.outFields) === JSON.stringify([['version', '3'], ['entries', '12']]),
-      'the MCP call\'s result in JSON lists its fields, a name and its value a line', mcp);
+      'the MCP call\'s JSON result lists its fields, one name and value per line', mcp);
     const wake = tool('ScheduleWakeup', 0);
     check(!!wake && wake.name === 'Schedule wakeup' && wake.summary === LINES.wakeReason && wake.state === `10m · until ${LINES.wakeAt}`,
       `a wake-up whose result gives its time is "Schedule wakeup", its reason and "10m · until ${LINES.wakeAt}"`, wake);
@@ -164,7 +164,7 @@ async function steps(t, reloaded) {
     check(!!slowRow && slowRow.state === 'Stopped', 'the command it stopped says Stopped at its right', slowRow);
     check(r.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the message a hook blocked has a line saying so', r.hooked);
 
-    // TR4. The background subagent's Stopped sits at the right of its row; its end line has the time its session ended.
+    // TR4. The background subagent.
     const agent = tool('Agent');
     check(!!agent && agent.endWords === 'Stopped' && !!agent.endBox && !!agent.head && agent.endBox.right >= agent.head.right - 40 && !agent.gaps.length,
       'the background subagent\'s Stopped is at the right of its row, with no empty bar in the row', agent);

@@ -214,8 +214,6 @@ async function look(t) {
             expect: `${name}. The list of files open over the message box for "@glyph": a row "${FOLDER}/" whose mark is a folder drawn in thin lines with a tab at its top left that slopes down to the body, and a row "${FILE}" with "${FOLDER}/" after it, whose mark is a page with its top right corner folded, both marks grey and the same size, in a column a little wider than the mark. No red error card.` });
         }
       }
-      /* A file written and then deleted outside VS Code, as an agent's own tools would, comes into the list and leaves
-         it within 10 seconds each time, "@glyph" retyped meanwhile. */
       if (list && tag === 'dark') {
         const later = path.join(folder, FOLDER, LATER);
         const names = (x) => x.rows.map((r) => r.name);

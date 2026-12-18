@@ -113,7 +113,7 @@ async function steps(t, reloaded) {
       const long = wakes.find((x) => x.preview && LINES.wake.replace(/\s+/g, ' ').startsWith(x.preview.slice(0, 40)));
       const short = wakes.find((x) => x.preview === LINES.shortWake);
       const peer = all.find((x) => x.kind === 'message');
-      // WL2. Folded: one line each, in the column, without the box a typed message has.
+      // WL2. Folded.
       check(!!long && long.label === 'Scheduled wake-up' && long.cut && long.rowHeight <= r.lineHeight * 1.3 && long.inColumn && clear(long.fill) && clear(long.headFill) && !long.boxShown && long.expanded === 'false',
         `${tag}: a long wake-up prompt takes one line, about as tall as a line of the reply (${r ? r.lineHeight : '?'}px), in the column, "Scheduled wake-up" and its first words cut with an ellipsis, with no box`, r && { long, lineHeight: r.lineHeight });
       check(!!short && !short.cut, `${tag}: a short wake-up prompt is not cut`, short || all);
@@ -128,7 +128,7 @@ async function steps(t, reloaded) {
         `${tag}: the event from outside the conversation is a line with its source and words, without its <channel> tags`, r && r.sys);
       if (tag === 'dark') {
         await shot('claude-wake-line-01-folded-dark', { features: ['claude-line-messages'], part: common.EDITOR,
-          expect: 'A Claude Code page in a dark theme drawn from its transcript: small grey lines with no box, each on one line: a clock, a time, "Scheduled wake-up" and the first words of a long prompt cut with "…" at the column\'s edge, a chevron; a second wake-up line with a short prompt whole; "Message from Build helper: The build of the upload client is green again on main."; Agent Tower\'s notice with its mark, "Agent Tower" and the line \'"Release notes" finished its turn\'; a centred small line "Event from outside the conversation: ci: …"; under each a reply. Not: a blue-edged message box for any of them, a sender\'s round mark, or "<channel".' });
+          expect: 'A Claude Code page in a dark theme drawn from its transcript: small grey lines with no box, each on one line: a clock, a time, "Scheduled wake-up" and the first words of a long prompt cut with "…" at the column\'s edge, a chevron; a second wake-up line showing its short prompt in full; "Message from Build helper: The build of the upload client is green again on main."; Agent Tower\'s notice with its mark, "Agent Tower" and the line \'"Release notes" finished its turn\'; a centred small line "Event from outside the conversation: ci: …"; under each a reply. Not: a blue-edged message box for any of them, a sender\'s round mark, or "<channel".' });
       }
       // WL3. Opening and folding the long prompt, with a click and with Enter.
       await c.f.evaluate(press, { kind: 'wake' });

@@ -15,15 +15,14 @@
  * scroll offsets stay 0. On a frame where anything moved or the page could be scrolled, the elements that reach past
  * the page's frame (selector and box) are kept with the reading and printed, which names the cause.
  *
- * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet,
- * a reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program
+ * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet, a
+ * reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program
  * announces, which the working line shows with a note under it until the retry starts; on the others the working line
  * standing while the turn goes on), the turn ending, and the page at rest again. Then, still read on every frame, two
  * elements are put past the page's right and bottom edges, which gives the page room to scroll the way any part
- * sticking out of the frame for a while would, and scrolled into view with scrollIntoView() and focus(); then they
- * are removed. The page stays put
- * through that too: nothing past its frame makes it narrower or scrolls it. Each page is read at 393 pixels wide and at
- * the editor area's width, in a dark and in a light theme:
+ * sticking out of the frame for a while would, and scrolled into view with scrollIntoView() and focus(); then they are
+ * removed. The page stays put through that too. Each page is read at 393 pixels wide and at the editor area's width,
+ * in a dark and in a light theme:
  *   claude-page-steady     a Claude Code page on the stand-in claude program, its turn helper/stand-in-turns/
  *                          claude-page-steady.js
  *   cx-page-steady         a Codex page on the stand-in app-server (test/fake-codex-app-server.js), its turn the one
@@ -168,10 +167,11 @@ function sendThroughForm(words) {
   return true;
 }
 /*
- * Puts two elements past the page's frame where a part of the page could put one: one beside the message box's dock
- * reaching past the page's right edge, one under the page's bottom edge, and asks the page to bring each into view, as
- * scrollIntoView() and a focus() without preventScroll do; the first takes the focus. Any part that reaches past the
- * frame for a while (a row of buttons wider than the box, a list or a note placed past the edge) has the same effect.
+ * Puts two elements past the page's frame, in places a real part of the page could reach: one beside the message box's
+ * dock reaching past the page's right edge, one under the page's bottom edge, and asks the page to bring each into
+ * view, as scrollIntoView() and a focus() without preventScroll do; the first takes the focus. Any part that reaches
+ * past the frame for a while (a row of buttons wider than the box, a list or a note placed past the edge) has the same
+ * effect.
  */
 function pushPast() {
   const dock = document.getElementById('dock') || document.body;
@@ -251,7 +251,7 @@ function judge(check, label, got, keep) {
   const edges = Math.max(m.logL, m.logR, m.boxL, m.boxR);
   check(sm.frames > 0 && edges <= tol, `${label}: the log's and the message box's left and right edges stay put from before the message until a while after the turn (the most one moved: ${edges}px)`,
     { moved: m, tol, kept: sm.kept.filter((k) => k.why === 'moved').slice(0, 4) });
-  check(sm.frames > 0 && !sc.left && !sc.top && !sc.bodyLeft && !sc.bodyTop, `${label}: and the page itself never scrolls (it scrolled ${sc.left}px sideways, ${sc.top}px down)`,
+  check(sm.frames > 0 && !sc.left && !sc.top && !sc.bodyLeft && !sc.bodyTop, `${label}: the page itself never scrolls (it scrolled ${sc.left}px sideways, ${sc.top}px down)`,
     { scrolled: sc, past: sm.past, kept: sm.kept.slice(0, 4) });
   return sm;
 }
@@ -272,8 +272,8 @@ async function eachPage(t, d, name) {
   const single = () => call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
   const area = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR).catch(() => 0);
   /* Makes the page `want` pixels wide (0: the editor area's own width) by sizing its conversation's editor group beside
-     an empty one, reading the page's own width once each layout is done: the same width in four reads in a row, two
-     frames apart each. The width it got, or 0. */
+     an empty one. After each layout it reads the page's own width until four reads in a row, two frames apart, agree.
+     Returns the width it got, or 0. */
   const widthTo = async (want) => {
     const width = async () => {
       let last = -1, same = 0;
@@ -354,7 +354,7 @@ async function putBack(call, was) {
   await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 }
 const themeNow = (call) => call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
-/* Waits until page `f()` shows the turn status `test` ('busy' or 'idle'), and returns whether it did. */
+/* Waits until page `f()` shows the turn status `test` ('busy' or 'idle'). */
 const statusIs = (until, f, test, ms = 20000) => until(() => f().evaluate((x) => {
   const s = document.body.dataset.status || '';
   return (x === 'idle' ? s === 'idle' : !!s && s !== 'idle') ? true : null;
@@ -472,7 +472,7 @@ async function runOpenCode(t) {
       again: () => c.again(),
       async turn(k, phase) {
         const id = `o${k}`;
-        /* The turn waits before its reply, streams it OC_WORDS words at a time and waits again before it ends. */
+        /* The played turn: a wait, the reply in deltas of OC_WORDS words, another wait, then the end. */
         const words = Array.from({ length: WORDS }, (_, i) => TURN.wordOf(id, i, WORDS));
         const steps = [{ wait: RUNNING_MS + 300 }];
         for (let i = 0; i < WORDS; i += OC_WORDS) steps.push({ type: 'text', delta: words.slice(i, i + OC_WORDS).join('') }, { wait: TURN.DELTA_MS * OC_WORDS });

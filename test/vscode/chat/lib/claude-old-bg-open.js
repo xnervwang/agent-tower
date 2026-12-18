@@ -83,7 +83,7 @@ const jobOf = (s, k) => `b1d0${hex(s, 2)}${hex(k, 2)}`;
 const resultOf = (job) => `Background session ${job} checked 42 links and found none broken.`;
 
 /* The transcript of an old conversation of kind `k` started in `cwd`: a prompt, the call it made and its result, and
-   a closing reply, all days ago. */
+   a closing reply. */
 function transcriptOf(k, { sessionId, job, cwd, at }) {
   let parent = null;
   let n = 0;
@@ -171,7 +171,7 @@ async function run(t) {
   const observed = { sets: [], reopened: [], live: null };
   const keep = () => fs.writeFileSync(path.join(dir, 'observed.json'), `${JSON.stringify(observed, null, 2)}\n`);
   const project = path.join(claudeHome, 'projects', projectName(folder));
-  /* Opens conversation `id` in a tab of its own and returns whether its page showed up. */
+  /* Opens conversation `id` in a tab of its own. */
   const open = async (id) => {
     await call('await vscode.commands.executeCommand("agentTower.chat.openConversation", { id: arg }); return true;', id).catch(() => false);
     const tab = await until(async () => ((await tabs()) || []).some((x) => x.id === id && x.active) || null, 30000, 200);
@@ -308,7 +308,7 @@ async function run(t) {
         { told: told(), received: live.received() });
       await until(async () => { const s = await live.f.evaluate(readLog).catch(() => null); return s && s.status === 'idle' ? s : null; }, 120000, 500);
       await shot('claude-old-bg-open-02-told-once', { features: ['claude-old-bg-open'], part: kit.EDITOR,
-        expect: `A Claude Code chat tab: the message that started the session and its turn, closing "${ENDS.closing}", then once only the background job's message that says the session failed ("${ENDS.session.error}") and the turn it began.` });
+        expect: `A Claude Code chat tab: the message that started the session and its turn, closing "${ENDS.closing}", then a single background job's message saying the session failed ("${ENDS.session.error}") and the turn it began.` });
       await sleep(SETTLE_MS);
       const later = told().length;
       await reload();

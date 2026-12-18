@@ -69,14 +69,13 @@ async function run(t) {
       check(lastLine > 0 && rows.slice(0, lastLine).includes('user'),
         `the compacted corpus conversation of ${(small.size / (1 << 20)).toFixed(1)} MiB opens whole, with messages above its last compaction's line`, { small, rows: rows.length, lastLine, head: rows.slice(0, 8) });
       const between = await f.evaluate(afterLine);
-      check(Array.isArray(between) && !between.length, 'its last compaction\'s line comes between two turns: no row of the turn before is drawn under it', between);
+      check(Array.isArray(between) && !between.length, 'its last compaction\'s line comes between two turns', between);
       await closeTab(small.id);
     }
   }
 
   if (!big) { console.log('  note  claude-older-pages on the corpus: no compacted conversation over 5 MiB in the folder (make the corpus with a larger --size)'); return; }
-  // OP5b. One over 5 MiB opens from its last compaction under Show older messages; pressed once, older turns come in
-  // above the line, which stays in sight.
+  // OP5b. The compacted conversation over 5 MiB.
   const f = await open(big);
   if (!check(!!f, `a compacted corpus conversation of ${big.size} bytes opens`, big)) return;
   const opened = await f.evaluate(rowsIn);
@@ -84,14 +83,14 @@ async function run(t) {
     `the compacted corpus conversation of ${(big.size / (1 << 20)).toFixed(1)} MiB opens at its last compaction`, { big, rows: opened.length, head: opened.slice(0, 8) });
   await f.evaluate(toTop);
   const top = await until(async () => { const v = await f.evaluate(placeOf); return v && v.scroll === 0 && v.line !== null && v.button !== null ? v : null; }, 15000, 300) || await f.evaluate(placeOf);
-  check(!!top && /^Show older messages$/.test(top.label) && top.line > top.button, 'scrolled to its top, the large corpus conversation shows Show older messages above its last compaction\'s line', top);
+  check(!!top && /^Show older messages$/.test(top.label) && top.line > top.button, 'scrolled to its top, the large corpus conversation has Show older messages above its last compaction\'s line', top);
   check(await f.evaluate(pressOlder), 'the large corpus conversation has a Show older messages button');
   const grown = await until(async () => { const r = await f.evaluate(rowsIn); return r.length > opened.length ? r : null; }, 60000, 500) || await f.evaluate(rowsIn);
   const at = grown.lastIndexOf('compaction');
   check(grown.length > opened.length && grown.slice(0, at).includes('user'), 'older turns come in above its last compaction\'s line', { before: opened.length, after: grown.length, lastLine: at });
   const placed = await stillPlace(f, until, top && top.read ? top.read.text : '');
   const where = olderPlace(top, placed);
-  check(where.ok, `the row being read stays in sight: from ${top && top.read ? top.read.top : '?'}px to about half the log's height under the button (${where.want}px), as Claude Code's panel puts it`, { top, placed, want: where.want });
+  check(where.ok, `the row being read stays in sight: from ${top && top.read ? top.read.top : '?'}px to about half the log's height under the button (${where.want}px)`, { top, placed, want: where.want });
   await pointerAway(page, f, until);
   await shot('claude-older-pages-03-corpus', { features: ['claude-older-pages-corpus'], part: EDITOR,
     expect: 'A long compacted Claude Code conversation of the test corpus just after Show older messages was pressed: in the upper half of the log messages and replies that came in, and about half way down a line across the log that begins with "Compacted", with more messages under it. Not: an empty log above the line, the line at the very top or gone from the screen, or a message saying older messages could not be read.' });

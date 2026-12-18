@@ -120,7 +120,7 @@ async function steps(t, reloaded) {
     const idle = await c.ended(FOCUS.done, 30000);
     check(!!idle, `${tag}: the turn ends with "${FOCUS.done}"`, await c.state().catch(() => null));
     const ended = idle ? await when((r) => laidOut(r, ask, true).ok, 10000) : null;
-    check(!!ended, `${tag}: once the turn ends, Focus view shows from the top the message, a line, the whole reply, a line and the last line "${FOCUS.done}", with no line above the message`, laidOut(await read(), ask, true));
+    check(!!ended, `${tag}: once the turn ends, Focus view shows from the top the message, a line, the whole reply, a line and the last line "${FOCUS.done}"`, laidOut(await read(), ask, true));
     return !!idle;
   };
 
@@ -153,7 +153,7 @@ async function steps(t, reloaded) {
     await shot('claude-focus-text-01-reply-between-runs', { features: ['claude-focus-text'], part: common.EDITOR,
       expect: `Focus view on a Claude Code page: the message "${ASK}", under it a folded line saying what four calls did, then the whole reply of four paragraphs, a second folded line "Ran a command", and the last line "${FOCUS.done}". Not: the reply missing, or a folded line over the message.` });
 
-    // FT2. Focus view off: every call shows, and no line.
+    // FT2. Focus view off.
     await toggle();
     const off = await when((r) => !r.focus && r.rows.filter((x) => x.k === 'tool').length === 5, 15000);
     const offRows = off ? turnRows(off, ASK) : null;
@@ -170,7 +170,7 @@ async function steps(t, reloaded) {
     check(!!told, 'the background command\'s notice comes in the log after that turn, before the next message', await read());
     if (await turn('notice', ASK_AGAIN, 'go2')) await opens('notice', ASK_AGAIN);
 
-    // FT4. After a reload the conversation is redrawn from its transcript and looks the same.
+    // FT4. After a reload.
     await reloaded();
     let f = await c.again(30000);
     if (!f) {

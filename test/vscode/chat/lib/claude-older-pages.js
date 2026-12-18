@@ -212,8 +212,7 @@ async function run(t, { half = false } = {}) {
         `the half turn the page starts with is its reply alone, under the compaction's line and above question ${BEFORE + 2}, with no empty message of the user's`, opened);
     }
 
-    // OP3. Scrolling to the top and pressing Show older messages once: the turns before the compaction come in
-    // above its line, and the line stays in sight where Claude Code's panel puts it.
+    // OP3. Scrolling to the top and pressing Show older messages once.
     const all = [...before, 'compaction', ...after];
     await f.evaluate(toTop);
     const top = await until(async () => { const v = await f.evaluate(placeOf); return v && v.scroll === 0 && v.line !== null && v.button !== null ? v : null; }, 15000, 300)

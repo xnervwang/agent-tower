@@ -155,8 +155,8 @@ async function run(t) {
         check(s.shown && s.fill === s.wantFill && s.ink === s.wantInk && s.arrow === s.wantInk && s.fill !== s.manual,
           `(${name}) with nothing to send in ${mode === 'plan' ? 'Plan' : 'Accept edits'} the send button takes the mode's tint and its drawn arrow the mode's colour, as the panel's, not Manual's orange`, s);
       }
-      /* The keyboard can be on the mode's list only while the page has the focus. VS Code hands the focus to a webview
-         in two parts and now and then drops the second, leaving it on the webview's outer frame (lib/focus-back.js). */
+      /* VS Code hands the focus to a webview in two parts and now and then drops the second, leaving it on the
+         webview's outer frame (lib/focus-back.js). */
       const focused = await pageFocused();
       check(focused, `(${name}) the page has the focus before the keyboard goes on the mode's list`, await f.evaluate(() => document.hasFocus()).catch(() => null));
       const ring = focused ? await f.evaluate(modeRing) : null;
