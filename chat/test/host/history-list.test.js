@@ -151,7 +151,7 @@ test('a pick in a tab opens it in a tab and one in the sidebar in the sidebar; t
   h.dispose();
 });
 
-test('the archived rows go to the page apart from the others; picking one opens it like any other row, and Unarchive asks the core to unarchive it', async () => {
+test('the archived rows go to the page apart from the others; picking one opens it like any other row', async () => {
   const f = fakeCore([row({ id: 'a' })], [row({ id: 'old', archived: true }), row({ id: 'far', s: 'acme', chatOpen: false, archived: true })]);
   const opened = [];
   const h = H.createHistoryList({ core: f.core, ownId: () => 'opencode-plus', openChat: (id, where) => { opened.push([id, where]); } });

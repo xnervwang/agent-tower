@@ -11,7 +11,7 @@
  * the wordmark is Claude Code's official one, packed beside the logos (images/claude-code-wordmark.svg, chat-panel.js
  * wordmarkOf). The editor title bar's Codex buttons draw Codex's logo in a single colour for each theme, as the title
  * bar's icons are drawn; its Agent Tower: Open button draws the figure in the middle of Agent Tower's Marketplace icon,
- * and Open the Chat Sidebar the views' icon. The package holds no drawing of an agent that Agent Tower made itself.
+ * and Open the Chat Sidebar the views' icon.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -194,7 +194,7 @@ test('Agent Tower: Open draws the figure of Agent Tower\'s Marketplace icon in a
   assert.ok(!pkg.contributes.viewsContainers.activitybar.some((c) => c.icon === cmd.icon.light || c.icon === cmd.icon.dark), 'no view uses the button\'s files');
 });
 
-test('Open the Chat Sidebar draws Agent Tower\'s own icon, the one of its views, in a single colour for each theme', () => {
+test('Open the Chat Sidebar draws the icon of Agent Tower\'s views, in a single colour for each theme', () => {
   const pkg = JSON.parse(read(REPO, 'package.json'));
   const cmd = (id) => pkg.contributes.commands.find((c) => c.command === id);
   assert.deepEqual(cmd('agentTower.chat.openSidebar').icon, { light: 'chat/images/editor-title-light.svg', dark: 'chat/images/editor-title-dark.svg' });

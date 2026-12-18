@@ -52,7 +52,7 @@ const TURN = [
 
 test("Focus view puts a line in front of each run of hidden rows, counting the run's own calls and its failed ones", () => {
   const lines = P.focusLines(TURN, P.focusHidden(TURN));
-  assert.deepEqual([...lines.keys()], ['i2', 'i5'], 'a text between two runs of calls splits them; a run of nothing but a thought gets no line');
+  assert.deepEqual([...lines.keys()], ['i2', 'i5'], 'a text between two runs of calls splits them, and a run that holds only a thought gets no line');
   const [a, b] = [lines.get('i2'), lines.get('i5')];
   assert.deepEqual([a.before, a.last, a.turn, a.rows], ['i2', 'i3', 't1', ['i2', 'i3']], 'the line goes in front of the first hidden row, under your message, and the Collapse row after the last');
   assert.deepEqual([b.before, b.last, b.rows], ['i5', 'i6', ['i5', 'i6']], 'the run after the text, under the text');

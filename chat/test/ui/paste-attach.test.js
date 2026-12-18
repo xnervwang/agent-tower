@@ -176,7 +176,7 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
     fire(p.attachEl, 'keydown', { target: chip, key: ' ' });
     fire(p.attachEl, 'keydown', { target: chip, key: 'a' });
     fire(p.attachEl, 'keydown', { target: x, key: 'Enter' });
-    assert.equal(p.opened.length, 4, 'Enter and Space on the card open it; another key does not, nor Enter on its ×');
+    assert.equal(p.opened.length, 4, 'Enter and Space on the card open it; other keys, and Enter on its ×, do not');
 
     fire(p.attachEl, 'click', { target: x });
     assert.equal(p.opened.length, 4, 'its × opens nothing');

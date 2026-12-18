@@ -9,11 +9,11 @@
  * marked as held (src/ui/chat-panel.js html), since it draws the messages only once it has loaded and been sent them; a
  * new conversation's page, and one whose only items are unanswered requests, keep it. When an engine gives a
  * conversation's history as events, the page gets them only after it is made (chat/index.js show, replay), so the
- * window tells the page beforehand whether that history holds a message (src/host/history.js hasMessages, the
- * panel's opensOnMessages), or whether another page's view of the conversation has a row (hasRows). The page keeps a held
- * empty page hidden however its log changes until it has drawn what the host sent it first ('reset', media/chat.js
- * letWelcomeShow), after the latest rows are in the log; from then on it shows as the log's rows say, so a conversation
- * that turns out to have no row shows it.
+ * window tells the page beforehand whether that history holds a message (src/host/history.js hasMessages, the panel's
+ * opensOnMessages), or whether another page's view of the conversation has a row (hasRows). The page keeps a held empty
+ * page hidden however its log changes until it has drawn what the host sent it first ('reset', media/chat.js
+ * letWelcomeShow), after the latest rows are in the log; from then on it shows or hides with the log's rows, so a
+ * conversation that turns out to have no row shows it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -144,7 +144,7 @@ test('a held empty page stays hidden until the first reset is drawn, then follow
   assert.equal(r.shown(), true);
 });
 
-test('the first reset lets the empty page show after its latest rows are in the log', () => {
+test('after the first reset the empty page may show, once its latest rows are in the log', () => {
   const at = PAGE.indexOf("if (m.type === 'reset') {");
   const body = PAGE.slice(PAGE.indexOf('makeRows(m.items || [], () => {', at), PAGE.indexOf("} else if (m.type === 'update') {", at));
   const shownAt = body.indexOf('showStaged(performance.now() + SLICE_MS);');

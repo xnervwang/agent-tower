@@ -83,7 +83,7 @@ function setup(t) {
   return { oc, agents, logs };
 }
 
-test('a restart for new settings waits for a subagent still working after its turn, and goes once it has finished', async (t) => {
+test('a restart for new settings waits for a subagent still working after its turn, and goes ahead once the subagent has finished', async (t) => {
   const { oc, agents, logs } = setup(t);
   const s = await oc.createSession('/w');
   const evs = [];

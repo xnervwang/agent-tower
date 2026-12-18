@@ -65,11 +65,11 @@ test('a switch another window changed reaches this window\'s pages when it comes
   await there.set(false);
   assert.deepEqual(told, [], 'nothing is heard here while the other window has the focus');
   onState({ focused: false });
-  assert.deepEqual(told, [], 'losing the focus tells nothing');
+  assert.deepEqual(told, [], 'losing the focus sends the pages nothing');
   onState({ focused: true });
   assert.deepEqual(told, [false], 'coming to the front, the pages here are told the switch is off');
   onState({ focused: true });
-  assert.deepEqual(told, [false], 'and only once, while it stays as it is');
+  assert.deepEqual(told, [false], 'only once, while the switch stays the same');
   await here.set(true);
   onState({ focused: true });
   assert.deepEqual(told, [false, true], 'a change made here reaches the pages at once, and not again on the focus');

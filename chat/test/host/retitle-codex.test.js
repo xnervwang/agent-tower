@@ -7,7 +7,7 @@
  * How src/host/retitle.js takes a Codex conversation's rename request: the folder is read every
  * half second whether or not a conversation is open here; a conversation no window shows is renamed after
  * OTHERS_WAIT_MS once its rollout has the set_title call or a shell command that runs retitle.py with the title; any
- * file older than ten minutes goes; and a refusal gives its reason with no suggestion the plugin adds itself.
+ * file older than ten minutes is deleted; and a refusal gives its reason without a suggestion added by the plugin.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

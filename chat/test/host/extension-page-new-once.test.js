@@ -6,7 +6,7 @@
 /*
  * Through extension.js with the window tests' fake backend: New session in a chat page's header (the page's /new)
  * asked for twice before the first new conversation has started, as by a double click, starts one conversation, not a
- * second that would open in front of the first and leave it empty; asked for once that one has started, it starts
+ * second that would open in front of the first and leave it empty; a click after that one has started starts
  * another. The Command Palette's New OpenCode Conversation run twice starts two.
  */
 const test = require('node:test');
@@ -54,7 +54,7 @@ test("a page's New session clicked again while its new conversation is starting 
   await provider.resolveCustomEditor(provider.openCustomDocument(vscode.Uri.from({ scheme: 'agenttowerchat-session', path: `/${id}` })), panel);
   panel.fromPage({ type: 'ready' });
 
-  /* Two clicks on New session, the second before the first has a tab. Both ask for theirs at once, so a second
+  /* Two clicks on New session, the second before the first has a tab. Both request a conversation at once, so a second
      conversation would be made before the first's tab opens. */
   const before = sessions().length;
   panel.fromPage({ type: 'pageCommand', name: 'new' });

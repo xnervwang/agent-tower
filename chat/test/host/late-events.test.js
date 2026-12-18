@@ -81,11 +81,11 @@ test('seeLate() shows the kept events without taking them, and they stay until t
   const seen = conv.seeLate();
   assert.deepStrictEqual(seen, [{ type: 'userMessage', text: 'hi', at: 3 }]);
   seen.push({ type: 'text', delta: 'not kept' });
-  assert.deepStrictEqual(conv.takeLate(), [{ type: 'userMessage', text: 'hi', at: 3 }], 'what was seen is still there, as it was');
+  assert.deepStrictEqual(conv.takeLate(), [{ type: 'userMessage', text: 'hi', at: 3 }], 'seeLate() left the events in place, unchanged');
   assert.deepStrictEqual(conv.seeLate(), [], 'once taken there is nothing to see');
 });
 
-test('a page whose conversation got all its messages while the window reloaded is built for them', () => {
+test('a page is built for messages when its conversation got them all while the window was reloading', () => {
   const fs = require('fs');
   const path = require('path');
   const host = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');

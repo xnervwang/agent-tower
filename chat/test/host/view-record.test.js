@@ -47,14 +47,14 @@ test('a conversation keeps its subagent filter beside its Focus view; with none 
   r.setSub(A, 'all');
   assert.deepStrictEqual([r.focus(A), r.sub(A)], [true, 'all']);
   r.setSub(B, 'all');
-  assert.ok(!(B in memo.m.get(KEY)), 'a conversation with nothing left to keep leaves the record');
+  assert.ok(!(B in memo.m.get(KEY)), 'a conversation with nothing left to save is removed from the record');
   assert.strictEqual(r.setSub(C, ''), false);
   assert.strictEqual(r.setSub(C, 'a b'), false, 'not a filter');
   assert.strictEqual(r.setSub(C, 7), false);
   assert.strictEqual(r.sub(C), 'all');
 });
 
-test('no id, a long one, or no Memento keeps nothing; a value of another shape counts as none', () => {
+test('nothing is saved with no id, an overlong id or no Memento; a value of another shape counts as none', () => {
   const memo = memento();
   const r = createViewRecord({ memo });
   assert.strictEqual(r.setFocus('', true), false);

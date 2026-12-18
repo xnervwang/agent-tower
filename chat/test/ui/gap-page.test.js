@@ -390,7 +390,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
     assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true }]);
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
-    assert.deepEqual(set, [[true, conversation.id, true]], 'for this page\'s conversation, from this page');
+    assert.deepEqual(set, [[true, conversation.id, true]], 'set for this page\'s conversation, by this page');
     assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
   /* With the setting off and the conversation's own Focus view on, a page opening on it holds its log back until Focus
@@ -412,7 +412,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   } finally { bare.panel.dispose(); }
 });
 
-test('Focus view keeps your messages, every text and what waits for you; it hides the rest', () => {
+test('Focus view shows your messages, every text and anything waiting for you, and hides the rest', () => {
   const items = [
     { id: 'i1', kind: 'user', turn: 't1' }, { id: 'i2', kind: 'reasoning', turn: 't1' }, { id: 'i3', kind: 'text', turn: 't1' },
     { id: 'i4', kind: 'tool', turn: 't1' }, { id: 'i5', kind: 'permission', turn: 't1', decision: 'allowOnce' }, { id: 'i6', kind: 'text', turn: 't1' },

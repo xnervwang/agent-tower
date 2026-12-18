@@ -7,7 +7,7 @@
  * The mode and channel pickers keep the room of their widest choice to their left (media/pick-room.js, chat.css), so
  * that another choice moves none of the buttons before them:
  *   the room     how much wider the widest choice is than the picker as drawn, never below 0, and 0 with no choices
- *   the watch    each picker of the row gets --pick-room as its choice changes; a Codex page's are left alone
+ *   the watch    each picker in the row gets --pick-room whenever its choice changes, except on a Codex page
  *   the sheet    chat.css makes it the picker's left margin on a Claude Code or OpenCode page, outside the narrow box's
  *                lines, and the page loads pick-room.js after chat.js
  */
@@ -54,7 +54,7 @@ test('each picker in the row has its --pick-room set again whenever its choice c
     assert.equal(r.room(), '0px');
     r.sel.selected = 2;
     r.change();
-    assert.equal(r.room(), '56px', 'the drawn width and the room add up to the widest choice\'s whatever is shown');
+    assert.equal(r.room(), '56px', 'the drawn width plus the room is the widest choice\'s width, whichever choice is shown');
     const cx = row(['Default', 'Full access'], 0, 'Codex');
     assert.equal(R.watch(cx.doc, measure), null, 'a Codex page draws its own mode button');
     assert.equal(cx.room(), undefined);

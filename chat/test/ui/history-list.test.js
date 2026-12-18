@@ -83,7 +83,7 @@ test('the box: Esc closes it before the page takes Esc to stop a turn, its keys 
     'Esc is taken in the capture phase while the box is open');
   assert.match(PAGE, /box\.addEventListener\('keydown', \(e\) => \{\n[^\n]*\n    e\.stopPropagation\(\);/, 'a key in the box does not reach the page');
   assert.match(PAGE, /e\.key === 'Enter'\) \{ e\.preventDefault\(\); pick\(rowsShown\(\)\[at >= 0 \? at : 0\]\); \}/, 'Enter opens the row marked, or the first');
-  assert.match(PAGE, /e\.target\.closest\('#historyBtn'\)\)\) return;\n    close\(\);/, 'a click on the history button under the message box leaves the closing to the button');
+  assert.match(PAGE, /e\.target\.closest\('#historyBtn'\)\)\) return;\n    close\(\);/, 'a click on the history button under the message box is left to the button, which closes the list');
   assert.match(PAGE, /input\.focus\(\);\n    input\.select\(\);/, 'the search field has the focus once the box opens');
   assert.match(PAGE, /acts: \['archive', 'unarchive'\],\n    draggable: false,/, 'a row has only an Archive button, or Unarchive when archived, and cannot be dragged');
   assert.match(PAGE, /window\.ChatVsCodeApi/, 'the page\'s VS Code API is shared, as a page may acquire it only once');
@@ -179,7 +179,7 @@ test('archived conversations are listed last, under an Archived sessions heading
   assert.deepEqual(part('claude').rows.map((r) => r.key), ['y'], 'matched by the agent\'s name too');
   assert.deepEqual([part('nothing like it').rows, part('nothing like it').head], [[], null], 'none that match, no heading');
   assert.deepEqual(L.archivedPart({ rows: [], sources: [] }, '').head, null, 'none archived, no heading');
-  assert.deepEqual(L.archivedPart({ ...arch, archivedTotal: 40 }, '').head.count, 40, 'the count is of all the archived ones, more than are sent');
+  assert.deepEqual(L.archivedPart({ ...arch, archivedTotal: 40 }, '').head.count, 40, 'the count covers all archived rows, including those not sent');
   assert.equal(L.emptyWords(arch, [], false, part('panel')), '', 'a search that only archived rows match does not say No sessions found');
   assert.equal(L.emptyWords({ ...arch, rows: [] }, [], false, part('')), '', 'only archived ones: the heading shows, not No sessions yet');
   assert.equal(L.emptyWords(arch, [], false, part('nothing like it')), 'No sessions found');

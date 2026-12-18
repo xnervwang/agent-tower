@@ -421,7 +421,7 @@ test('chat.js hands each Mermaid code block it draws to the diagram, with its ic
   assert.match(fn, /if \(closed && closed\[1\]\.toLowerCase\(\) === 'mermaid' && window\.ChatMermaid\) window\.ChatMermaid\.decorate\(wrap, \{ icon, post: \(m\) => api\.postMessage\(m\), grew: \(\) => scheduleEnd\(\) \}\);/,
     'a log scrolled to its end stays there as the block grows');
   assert.ok(fn.indexOf('window.ChatMermaid.decorate') > fn.indexOf("el('span', 'code-lang', langName)"), 'after the block has its copy button and its language');
-  assert.match(fn, /const closed = code && \/\(\?:\^\|\\s\)language-/, 'a block still open, named by its fence on its <code> alone, is not drawn as a diagram yet');
+  assert.match(fn, /const closed = code && \/\(\?:\^\|\\s\)language-/, 'an open block, whose language is only on its <code>, is not drawn as a diagram yet');
   assert.match(PAGE, /function markdownHtml\(md, src, plainOpen\)[\s\S]*?tokens\[i\]\.info = ''/, 'a block still open has no language, so it is not drawn');
 });
 

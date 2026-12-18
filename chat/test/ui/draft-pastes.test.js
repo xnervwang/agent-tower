@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A draft keeps its Pasted text cards, as Claude Code's panel keeps a draft's long pastes (media/chat.js saveDraft
- * `pastes`): saved when a paste becomes a card and when a card's × takes it off, given back as cards when the page
- * loads again with that draft. Its images and files are not kept, as on that panel.
+ * `pastes`): saved when a paste becomes a card and when a card is removed with its ×, and restored as cards when the
+ * page loads again with that draft. Its images and files are not kept, as on that panel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,10 +15,10 @@ const path = require('path');
 
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 
-test('the draft saves the words of its Pasted text cards, and no image or file', () => {
+test('the draft saves the text of its Pasted text cards, and no image or file', () => {
   assert.match(PAGE, /draftOf: document\.body\.dataset\.conversation \|\| '',\n\s*pastes: documents\.filter\(\(d\) => d\.pasted && typeof d\.text === 'string'\)\.map\(\(d\) => d\.text\)\.slice\(0, 20\) \}\);/);
   const save = PAGE.slice(PAGE.indexOf('function saveDraft() {'), PAGE.indexOf('function saveDraftSoon() {'));
-  assert.doesNotMatch(save, /images|selections/, 'images and the lines picked are not kept');
+  assert.doesNotMatch(save, /images|selections/, 'images and selected lines are not saved');
 });
 
 test('the draft is saved when a paste becomes a card and when a card is removed', () => {

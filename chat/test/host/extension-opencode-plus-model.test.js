@@ -7,8 +7,8 @@
  * Through extension.js with the window tests' fake backend, the first start after OpenCode Agent Plus: its model
  * (opencodeAgentPlus.model) is carried over as the OpenCode model new OpenCode conversations start with
  * (src/host/plus-settings.js), and agentTower.chat.model is not written. So at agentTower.chat.engine auto New
- * Conversation starts the agent it started before, here Claude Code, whose channel names a program, and a new OpenCode
- * conversation starts on the carried model without asking for one.
+ * Conversation starts the same agent as before the carry-over (here Claude Code, as the test's channel points at a
+ * program), and a new OpenCode conversation starts on the carried model without asking for one.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -56,7 +56,7 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { 
 const readDb = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')); } catch (_) { return { sessions: {} }; } };
 const sent = (id, text) => (readDb().sessions[id] || { events: [] }).events.some((e) => e.type === 'userMessage' && e.text === text);
 
-test("OpenCode Agent Plus's model is carried over for new OpenCode conversations alone: New Conversation keeps its agent", async () => {
+test("OpenCode Agent Plus's model is carried over only for new OpenCode conversations, and New Conversation keeps its agent", async () => {
   extension.activate(context);
   assert.strictEqual(await until(() => memo.get(KEPT_KEY)), 'fake/fake-large', 'carried over at activation as the OpenCode model picked last');
   assert.deepStrictEqual(control.state.configWrites.filter((w) => w[0] === 'agentTower.chat.model'), [], 'agentTower.chat.model is not written');

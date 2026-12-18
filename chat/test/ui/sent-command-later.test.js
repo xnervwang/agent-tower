@@ -29,7 +29,7 @@ test("the 'commands' message names the sent commands drawn before it and leaves 
   assert.match(fn, /if \(again\.length\) paintFolds\(again\);/, 'rows whose new text changes their fold are folded again');
 });
 
-test('a sent command is named only once the page knows it, unless the program recorded it as one', () => {
+test('a sent command gets its name only once the page knows the command, unless the program recorded it as a command', () => {
   const known = [[{ name: 'review' }], []];
   assert.equal(X.sentCommandName('/review the working tree', [[], []], false), '', 'not before the commands come');
   assert.equal(X.sentCommandName('/review the working tree', known, false), '/review');

@@ -38,7 +38,7 @@ const plusLine = (v) => {
 const LINE = 19.5;
 const CUT = 2;
 
-test('the line height Show more and Show less are sized by is the message box\'s, worked out where the box sets it', () => {
+test('Show more and Show less are sized by the message box\'s line height, worked out where the box sets it', () => {
   assert.match(OWN_CSS, /@property --fold-line \{\n\s*syntax: "<length>";\n\s*inherits: true;\n\s*initial-value: 19\.5px;\n\}/);
   assert.equal(of(OWN, `${P} .user-box`)['--fold-line'], '1lh');
   const both = of(OWN, `${P} .fold-more`);
@@ -85,7 +85,7 @@ test('opened, Show less is pulled up onto the message\'s last line and the box e
 test('opened, the last line keeps room for Show less and its fade, so that it covers none of the words', () => {
   const sel = `${P} .user-box:has(> .fold-less:not([hidden])) .bubble::after`;
   const room = of(OWN, sel);
-  assert.equal(room.content, '"Show less" / ""', 'its words, with nothing for a screen reader to read');
+  assert.equal(room.content, '"Show less" / ""', 'the button\'s label, with empty alternative text for screen readers');
   assert.match(PAGE, /entry\.less = foldButton\(entry, 'fold-less', 'Show less'\);/, 'the label of the button it keeps room for');
   for (const [k, v] of [['display', 'inline-block'], ['height', '0'], ['overflow', 'hidden'], ['visibility', 'hidden'], ['white-space', 'nowrap'], ['vertical-align', 'baseline']]) {
     assert.equal(room[k], v, `${k}: ${v}`);
@@ -118,7 +118,7 @@ test('folded, a box that fits its text is at least as wide as Show more, which a
   const pad = of(OWN, `${P} .fold-more`).padding.split(' ').map(px);
   const more = of(OWN, `${P} .fold-more`);
   assert.equal(room['padding-left'], `calc(${caret.width} + ${pad[1] + pad[3] + px(more.gap) + 2 * px(caret.margin.split(' ')[1]) + px(more.right)}px)`,
-    'the rest of the button\'s width, less what it sits out at the right');
+    'the rest of the button\'s width, minus what it overhangs at the right');
   /* The box it widens is the fit-content one. */
   assert.match(CHAT_CSS, /#log \.msg\.user\.peer \.user-box \{[^}]*width: fit-content;/);
 });

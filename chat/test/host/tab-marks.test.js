@@ -77,7 +77,7 @@ test('the tab icon follows working, waiting and stopped; an unread reply puts an
   assert.strictEqual(s.looks(), 0, 'the theme listener goes with the tab');
 });
 
-test("a question in the plan asked after the user's last message makes the tab's dot red once no turn runs", async () => {
+test("once no turn runs, a plan question asked after the user's last message turns the tab's dot red", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-tower-chat-tab-asks-'));
   try {
     const convs = [];

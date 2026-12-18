@@ -88,7 +88,7 @@ test('each conversation keeps its own Focus view and subagent filter across reop
   assert.strictEqual(kept.get(KEY)[b.id], undefined, 'nothing for B');
   await settle();
   assert.strictEqual(views(b.panel).length, bSeen, 'B\'s page is not told anything');
-  assert.strictEqual(views(a.panel).length, aSeen, 'A\'s page, which turned it, is not told again');
+  assert.strictEqual(views(a.panel).length, aSeen, 'A\'s page made the change, so nothing is sent back to it');
   assert.strictEqual(control.state.config['agentTower.chat.focusView'], undefined, 'the setting is not written');
 
   // A's tab closed and opened again: on.
@@ -96,7 +96,7 @@ test('each conversation keeps its own Focus view and subagent filter across reop
   a.panel = await tabOf(a.uri);
   assert.strictEqual(last(a.panel), true, 'A reopened shows Focus view on');
 
-  // Toggle Focus View (Ctrl+Alt+F) with B in front: B alone; then with A in front: A alone.
+  // Toggle Focus View (Ctrl+Alt+F) switches only B while B is in front, then only A while A is in front.
   front(a, b);
   assert.strictEqual(await run('toggleFocusView'), true, 'the command returns true: Focus view is now on in B');
   assert.deepStrictEqual([last(a.panel), last(b.panel)], [true, true]);
@@ -124,7 +124,7 @@ test('each conversation keeps its own Focus view and subagent filter across reop
   assert.strictEqual(await run('toggleFocusView', { where: 'sidebar' }), false);
   assert.deepStrictEqual([last(side), last(a.panel)], [false, false]);
 
-  // The subagent filter set on B's page: kept for B, so B's page opened again shows it; A is not told.
+  // The subagent filter set on B's page is saved for B, so B's reopened page shows it; A's page gets nothing.
   assert.deepStrictEqual([subOf(a.panel), subOf(b.panel)], ['all', 'all']);
   const aViews = views(a.panel).length;
   b.panel.fromPage({ type: 'setSubView', view: 'main' });

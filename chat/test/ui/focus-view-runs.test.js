@@ -154,7 +154,7 @@ test("each run's line goes in front of its own run and opens it alone", () => {
   assert.equal(t.log.children.filter((c) => c.className.startsWith('focus-end')).length, 0);
 });
 
-test('the page keeps a run open as it takes in the run next to it, and forgets a run that is gone', () => {
+test('the page keeps a run open when it absorbs the run next to it, and drops a run that has gone', () => {
   assert.match(PAGE, /function focusRuns\(lines\) \{[\s\S]*?for \(const \[key, line\] of lines\) \{\n\s*for \(const id of line\.rows\) runOf\.set\(id, key\);\n\s*lastRun\.set\(line\.turn, key\);\n\s*if \(!focusOpen\.has\(key\) && line\.rows\.some\(\(id\) => focusOpen\.has\(id\)\)\) focusOpen\.add\(key\);\n\s*\}\n\s*for \(const key of \[\.\.\.focusOpen\]\) if \(!lines\.has\(key\)\) focusOpen\.delete\(key\);/);
   assert.match(PAGE, /thinking: \(key\) => \{ const turn = focusThinkingTurn\(\); return turn != null && focusLastRun\.get\(turn\) === key; \},/, "the turn in progress shows its thinking on its last run's line");
   assert.doesNotMatch(PAGE, /focusOpen\.has\(e\.item\.turn\)/, 'nothing opens by turn');

@@ -34,7 +34,7 @@ test('a wake-up, another conversation\'s message and a subagent\'s fold to a lin
   assert.equal(LM.lineOf({ kind: 'user', text: 'mine' }), null);
   assert.equal(LM.lineOf({ kind: 'user', text: 'relayed', supervisor: { title: 'Lead' }, sender: { title: 'Lead' } }), null);
   assert.equal(LM.lineOf({ kind: 'text', text: 'reply' }), null);
-  assert.equal(LM.lineOf({ kind: 'user', text: 'In the group.', sender: { sourceId: 'claude-code', sessionId: 's2', title: 'Docs pass' } }), null, 'a message Agent Tower passed on, a group chat\'s, keeps its box');
+  assert.equal(LM.lineOf({ kind: 'user', text: 'In the group.', sender: { sourceId: 'claude-code', sessionId: 's2', title: 'Docs pass' } }), null, 'a group chat message that Agent Tower relayed keeps its box');
 });
 
 function row() {
@@ -110,7 +110,7 @@ test('an event from outside the conversation is a line of the program\'s without
   const s = reduceAll([{ type: 'userMessage', text: '<channel source="ci">The nightly build failed on main.</channel>', at: 1000, synthetic: true, origin: 'event' }]);
   const it = s.items.find((x) => x.kind === 'aside');
   assert.deepEqual([it.label, it.text, it.system], ['Event from outside the conversation', 'ci: The nightly build failed on main.', true]);
-  assert.ok(!P.focusHidden(s.items).has(it.id), 'which Focus view keeps');
+  assert.ok(!P.focusHidden(s.items).has(it.id), 'Focus view keeps the event in view');
 });
 
 test("Agent Tower's notice to a supervisor says in one line which conversations and what happened to them", () => {

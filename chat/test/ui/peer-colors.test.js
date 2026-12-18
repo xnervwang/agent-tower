@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The colours of the round marks of other conversations' senders (chat.js slotOf, markSender; chat.css
+ * The colours of the round marks beside senders from other conversations (chat.js slotOf, markSender; chat.css
  * [data-peer-slot]): a fixed palette taken in turn by each sender in the order it first speaks in the conversation, kept
  * with the conversation (media/view-state.js peerOrder), a supervisor's purple apart, every colour dark enough for the
  * mark's white letter.
@@ -53,7 +53,7 @@ test('senders keep the order the panel gives; the page puts a new one last and t
 const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 const INDEX = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
 
-test('the panel gives the page the order before it draws the conversation, and adds the senders the page tells it of', () => {
+test('the panel sends the page the order before it draws the conversation, and adds the senders the page reports', () => {
   assert.match(PANEL, /sendReset\(shift = 0\) \{\n\s*this\.posted = this\.state;\n\s*this\.mapKey = '';\n\s*this\.postMap\(\);\n\s*this\.postPeerOrder\(\);\n\s*this\.post\(\{ type: 'reset'/);
   assert.match(PANEL, /case 'peerOrder':\n\s*if \(this\.peerOrder && this\.conversation && Array\.isArray\(msg\.keys\)\) \{/);
   assert.match(PANEL, /keys = this\.peerOrder\.add\(this\.conversation\.id, msg\.keys\.slice\(0, 20\)\);/);

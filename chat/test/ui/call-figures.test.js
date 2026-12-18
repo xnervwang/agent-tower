@@ -82,6 +82,6 @@ test("every page styles a call's line of times, with its figures after the delay
   const hide = CSS.indexOf('body .tl:not(.msg.reply) > .meta {\n  display: none;');
   const flat = CSS.indexOf('body .tool.tl:not(.msg.reply) > .meta {\n  display: block;\n  height: 0;\n  margin: 0;\n  padding: 0;\n  overflow: hidden;\n}');
   assert.ok(hide > 0 && flat > hide, 'the new look draws no line of times over a call, as the panel does; its box stays at zero height, because the line down the steps is drawn from it');
-  assert.match(CSS, /\nbody \.tool\.tl \.child\.ended > \.child-time \{\n  display: none;\n\}/, 'nor the start and end times under an Agent row, whose end has how long it took');
+  assert.match(CSS, /\nbody \.tool\.tl \.child\.ended > \.child-time \{\n  display: none;\n\}/, 'and no start and end times under an Agent row, since its end line already says how long it took');
   assert.ok(!/\.tool\.cx-call\s*>\s*\.meta/.test(CODEX_CSS), "Codex's page has no rule of its own for the line over a call");
 });
