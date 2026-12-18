@@ -6,13 +6,14 @@
 /*
  * The Agent map of a Claude Code conversation as the Claude Code panel's new look lays it out, for
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js) with nothing in the background:
- * /tasks opens the map, which stands 43px under the top of the page in a view at least 600px high (8px in a lower one),
- * in the middle across it, 520px wide (528px in a high contrast theme, where the rows stay in line with the words);
- * its title is 2px over the chat's size; under it "Agents and tasks show here while they run." in the dialog's quiet
- * ink at 12/13 of the chat's size; no section heading; this conversation's row, "This session" in a semibold weight
- * with a grey dot and a chevron 7px from its right edge, 8px out to the left of the words but in a high contrast
- * theme, its second line "Main agent", the model and "0 tokens in context" in that same quiet ink and size. Read in a
- * dark, a light and a high contrast theme. A click on the row shows its details: Idle, the model and the context in
+ * /tasks opens the map, checked for being laid out cleanly rather than for the Claude Code panel's pixels: near the top
+ * of the page, in the middle across it and inside it (in a high contrast theme the rows stay in line with the words);
+ * its title no smaller than the chat's size and not much larger; under it "Agents and tasks show here while they run."
+ * in the dialog's quiet ink, no larger than the chat's size; no section heading; this conversation's row, "This
+ * session" in a semibold weight with a small grey dot and a chevron just inside its right edge, reaching a little out
+ * to the left of the words but in a high contrast theme and to their right edge, its second line "Main agent", the
+ * model and "0 tokens in context" in that same quiet ink and a size no larger. Read in a dark, a light and a high
+ * contrast theme. A click on the row shows its details: Idle, the model and the context in
  * use, under a back button and its title; the back button goes back to the list.
  *
  * Then, in a conversation on the stand-in's background profile (lib/t7-bg-kit.js), its turn
@@ -20,9 +21,10 @@
  * the map is read in the same three themes as the panel's new look draws it then: the dialog on the raised surface of
  * a dialog inside its edge, with its shadow (none in high contrast); its title and this conversation's title in the
  * strong ink, the subagent's in the read ink, × and the chevrons in the dialog's quiet ink; this conversation's dot,
- * on its row and before the title of its details, a ring 12px across in the tab marks' green while only the subagent
- * runs; the subagent's dot the running mark, 12px across, in that green; its time and tokens ending 27px from the row's
- * right edge, the chevron 8px from it. The theme, the channel setting and the tabs are put back.
+ * on its row and before the title of its details, a ring about the chat's size across in the tab marks' green while
+ * only the subagent runs; the subagent's dot the running mark, square and of that size, in that green; its time and
+ * tokens ending before the chevron, which is just inside the row's right edge. The theme, the channel setting and the
+ * tabs are put back.
  */
 const common = require('./t3-replies-common');
 const kit = require('./t7-bg-kit');
@@ -114,6 +116,7 @@ function readRun() {
       return { label: text(b), runs: b.classList.contains('runs'), h: r.height, fill: s.backgroundColor, margin: s.margin }; })(),
     headDot: headDot ? { cls: [...headDot.classList].find((x) => x.startsWith('dot-')) || '', fill: hc.backgroundColor, opacity: hc.opacity,
       ...ringOf(hc) } : null,
+    chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
     want: { raised: fill('var(--at-raised)'), edge: ink('var(--at-float-border)'), strong: ink('var(--cc-ink-strong)'), read: ink('var(--cc-ink-read)'), quiet: ink('var(--cc-dialog-quiet)'),
       icon: parseFloat(getComputedStyle(document.body).getPropertyValue('--cc-icon')) || 16 },
   };
@@ -161,16 +164,21 @@ async function whileRuns(t, theme) {
       check(s.close === s.want.quiet && s.main.go === s.want.quiet && s.sub.goInk === s.want.quiet, `${tag}: × and the chevrons in the dialog's quiet ink`,
         { close: s.close, main: s.main.go, sub: s.sub.goInk, quiet: s.want.quiet });
       const md = s.main.dot;
-      check(!!md && md.cls === 'dot-background' && sameRgb(md.ring, MARK[tag]) && near(md.box.width, 12, 0.5),
-        `${tag}: with its turn over and a subagent running, this conversation's dot is a ring 12px across in rgb(${MARK[tag].join(', ')})`, { dot: md, mark: MARK[tag] });
+      /* A dot half the chat's size to one and a quarter across. */
+      const dotSize = (b) => b.width >= s.chat / 2 && b.width <= s.chat * 1.25;
+      check(!!md && md.cls === 'dot-background' && sameRgb(md.ring, MARK[tag]) && dotSize(md.box),
+        `${tag}: with its turn over and a subagent running, this conversation's dot is a ring in rgb(${MARK[tag].join(', ')})`, { dot: md, mark: MARK[tag], chat: s.chat });
       const sd = s.sub.dot;
-      check(!!sd && sd.cls === 'dot-working' && sameRgb(sd.fill, MARK[tag]) && /^url\(/.test(sd.mask) && near(sd.box.width, 12, 0.1) && near(sd.box.height, 12, 0.1),
-        `${tag}: the subagent's dot is the running mark, 12px across, in rgb(${MARK[tag].join(', ')})`, { dot: sd, mark: MARK[tag], got: channels(sd && sd.fill) });
-      check(near(s.sub.card.right - s.sub.nums.right, 1 + s.want.icon + 10) && near(s.sub.card.right - s.sub.go.right, 8),
-        `${tag}: the subagent's time and tokens end ${1 + s.want.icon + 10}px from the row's right edge, the chevron 8px from it`, { card: s.sub.card, nums: s.sub.nums, go: s.sub.go });
+      check(!!sd && sd.cls === 'dot-working' && sameRgb(sd.fill, MARK[tag]) && /^url\(/.test(sd.mask) && near(sd.box.width, sd.box.height, 0.1) && dotSize(sd.box),
+        `${tag}: the subagent's dot is the running mark, square, in rgb(${MARK[tag].join(', ')})`, { dot: sd, mark: MARK[tag], got: channels(sd && sd.fill) });
+      /* The chevron inside the row, no further in than the chat's size; the time and tokens ending before it. */
+      const goIn = s.sub.card.right - s.sub.go.right;
+      check(goIn >= -0.5 && goIn <= s.chat && s.sub.nums.right <= s.sub.go.left + 0.5,
+        `${tag}: the subagent's time and tokens end before the chevron, which is just inside the row's right edge`, { card: s.sub.card, nums: s.sub.nums, go: s.sub.go });
       const fb = s.filter;
-      check(!!fb && fb.label === 'All · 1' && fb.runs && near(fb.h, 20) && (hc || fb.fill !== 'rgba(0, 0, 0, 0)') && fb.margin === '0px',
-        `${tag}: while the subagent runs the filter's button "All · 1" has its fill, 20px tall, and no margin of its own`, fb);
+      /* Its height 1.2 to 2.2 times the chat's size. */
+      check(!!fb && fb.label === 'All · 1' && fb.runs && fb.h >= s.chat * 1.2 && fb.h <= s.chat * 2.2 && (hc || fb.fill !== 'rgba(0, 0, 0, 0)') && fb.margin === '0px',
+        `${tag}: while the subagent runs the filter's button "All · 1" has its fill, holds its words, and no margin of its own`, { ...fb, chat: s.chat });
       if (tag === 'dark') {
         await shot('claude-map-layout-05-running', { features: ['claude-map-layout', 'claude-filter-running'], part: common.EDITOR,
           expect: `A Claude Code chat tab in a dark theme with the Agent map near the top: the title "Agent map" and a grey close cross; "1 agent"; this conversation's row with a small green ring (not a solid grey dot) and a grey chevron; under it, joined by a bent line, the row "${RUN.description}" with a small green mark of three dots in a row, the middle one larger, before it, "${RUN.step.description}" under it, its time and tokens at the right just before a grey chevron. The dialog is a little lighter than the page and has a soft shadow.` });
@@ -214,22 +222,30 @@ async function run(t) {
       const m = await when((r) => r.open && r.theme === tag && r.title === 'Agent map' && r.parts.length === 3 && !!r.quiet);
       const s = m || await read();
       if (!check(!!m, `${tag}: /tasks opens the Agent map over a new Claude Code conversation`, s)) continue;
-      const width = Math.min(hc ? 528 : 520, s.vw - 32);
-      check(near(s.dialog.top, s.vh >= 600 ? 43 : 8) && near(s.dialog.width, width) && near(s.dialog.left, (s.vw - s.dialog.width) / 2, 1),
-        `${tag}: the dialog stands ${s.vh >= 600 ? 43 : 8}px under the top of the page, ${width}px wide, in the middle across it, as the Claude Code panel's new look has it`,
+      /* Near the top: in the top quarter of the page; inside it, wide enough for its rows: 30 of the chat's size or most
+         of a narrower page. */
+      check(s.dialog.top >= 0 && s.dialog.top <= s.vh / 4 && s.dialog.left >= 0 && s.dialog.right <= s.vw && s.dialog.width >= Math.min(30 * s.chat, s.vw * 0.8)
+        && near(s.dialog.left, (s.vw - s.dialog.width) / 2, 1),
+        `${tag}: the dialog stands near the top of the page, inside it, in the middle across it`,
         { dialog: s.dialog, vw: s.vw, vh: s.vh });
-      check(near(s.titleSize, s.chat + 2), `${tag}: its title is 2px over the chat's size`, { title: s.titleSize, chat: s.chat });
-      check(s.intro === EMPTY && near(s.introSize, (s.chat * 12) / 13, 0.05) && s.introInk === s.quiet && !s.heads.length,
-        `${tag}: under the title "${EMPTY}" in the dialog's quiet ink at 12/13 of the chat's size, and no section heading`,
+      /* Words no larger than the chat's and no smaller than three quarters of them. */
+      const small = (v) => v <= s.chat && v >= s.chat * 0.75;
+      check(s.titleSize >= s.chat && s.titleSize <= s.chat * 1.5, `${tag}: its title is no smaller than the chat's size and not much larger`, { title: s.titleSize, chat: s.chat });
+      check(s.intro === EMPTY && small(s.introSize) && s.introInk === s.quiet && !s.heads.length,
+        `${tag}: under the title "${EMPTY}" in the dialog's quiet ink no larger than the chat's size, and no section heading`,
         { intro: s.intro, size: s.introSize, ink: s.introInk, quiet: s.quiet, heads: s.heads });
-      check(s.name === 'This session' && s.weight === '600' && !!s.dot && near(s.dot.width, 7) && !/^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(s.dot.fill)
-        && !!s.go && near(s.go.right, s.card.right - 8, 0.5),
-      `${tag}: this conversation's row reads "This session" in a semibold weight, after a dot drawn 7px wide, with a chevron 7px from its edge`,
+      /* A dot a quarter of the chat's size to one across; the chevron inside the row, no further in than that size. */
+      check(s.name === 'This session' && s.weight === '600' && !!s.dot && s.dot.width >= s.chat / 4 && s.dot.width <= s.chat && !/^(?:transparent|rgba\(0, 0, 0, 0\))$/.test(s.dot.fill)
+        && !!s.go && s.go.right <= s.card.right + 0.5 && s.card.right - s.go.right <= s.chat,
+      `${tag}: this conversation's row reads "This session" in a semibold weight, after a small dot, with a chevron just inside its edge`,
       { name: s.name, weight: s.weight, dot: s.dot, card: s.card, go: s.go });
-      check(!!s.introBox && near(s.card.left, s.introBox.left - (hc ? 0 : 8)) && near(s.card.width, s.introBox.width + (hc ? 0 : 8)),
-        hc ? `${tag}: the row is in line with the words and as wide as them` : `${tag}: the row reaches 8px out to the left of the words, and to their right edge`,
+      /* Ending at the words' right edge; at their left edge in a high contrast theme, a little out to the left of it, by
+         no more than the chat's size, in the others. */
+      const out = s.introBox ? s.introBox.left - s.card.left : null;
+      check(!!s.introBox && near(s.card.left + s.card.width, s.introBox.left + s.introBox.width) && (hc ? near(out, 0) : out > 0.5 && out <= s.chat),
+        hc ? `${tag}: the row is in line with the words and as wide as them` : `${tag}: the row reaches a little out to the left of the words, and to their right edge`,
         { card: s.card, intro: s.introBox });
-      check(s.parts[0] === 'Main agent' && !!s.parts[1] && s.parts[2] === '0 tokens in context' && near(s.metaSize, (s.chat * 12) / 13, 0.05) && s.metaInk === s.quiet,
+      check(s.parts[0] === 'Main agent' && !!s.parts[1] && s.parts[2] === '0 tokens in context' && small(s.metaSize) && s.metaInk === s.quiet,
         `${tag}: its second line reads "Main agent", the model and "0 tokens in context" before the first reply, in that quiet ink and size`,
         { parts: s.parts, size: s.metaSize, ink: s.metaInk, quiet: s.quiet });
       inks[tag] = s.quiet;

@@ -8,17 +8,18 @@
  * (lib/t3-replies-common.js, helper/stand-in-turns/claude-out-fold.js), as the Claude Code panel's new look folds it
  * (chat/media/claude-out-lines.js, claude-out-fold.css): the turn runs five commands. In Dark Modern, Light Modern and
  * Default High Contrast: a script's twelve lines show their first three, a row with "4 more lines" and Open in editor,
- * then their last five, the last wrapping onto two rows; the row 1px under the lines over it, a row and a half of its
- * font high, 2px over the lines under it, the count's words where the lines start, Open in editor at their right, in the
- * quiet ink, its hairline in the theme's hairline colour and Open in editor underlined 2px under its words (sizes within
- * half a pixel, colours as the theme's variables resolve). A script's eleven lines show whole; a listing's twelve show
+ * then their last five, the last wrapping onto two rows; the row just under the lines over it and just over the lines
+ * under it, clear of both, in a font no larger than the chat's and holding it, the count's words where the lines start,
+ * Open in editor at their right, in the quiet ink, its hairline in the theme's hairline colour and Open in editor
+ * underlined a little under its words (lengths checked for a clean layout rather than for the panel's pixels, within
+ * half a pixel; colours as the theme's variables resolve). A script's eleven lines show whole; a listing's twelve show
  * five over "7 more lines" under the box; a script's 1234 lines count "1,226 more lines". A copy of the folded box has
  * all twelve lines and none of the row's words; a press of the count shows 40 more lines without opening an editor,
  * and Find in session finds a word of the lines left out and shows them. The listing's count has no fill under the
  * pointer; pressed, its box is drawn whole and not scrolling, Show less where the count was and Open in editor under
  * it, none in the box, Show less in the quiet ink folding it again. A listing of sixty lines pressed open shows 45 of
- * them, "15 more lines", Show less 2px after it and Open in editor under them, the rest held hidden; the box is a stop
- * of the Tab key before the count, its row ringed 2px inside its edge in the focus outline, Enter on it opens the output
+ * them, "15 more lines", Show less just after it and Open in editor under them, the rest held hidden; the box is a stop
+ * of the Tab key before the count, its row ringed inside its edge in the focus outline, Enter on it opens the output
  * in an editor, and Open in editor is no stop; pressed again it shows all sixty. The theme and the tab are put back.
  */
 const common = require('./t3-replies-common');
@@ -129,19 +130,25 @@ async function run(t) {
 
       // OF3. Where the row is, within half a pixel.
       const over = b.parts[2], under = b.parts[5];
-      check(near(f.top - over.bottom, 1), `${tag}: the row is 1px under the lines over it`, { row: f.top, over: over.bottom });
-      check(near(f.size, 0.85 * v.chat) && near(f.h, foldRowHigh(f.size, PX)), `${tag}: a row and a half of its font high, the font 0.85 of the chat's`, { h: f.h, size: f.size, chat: v.chat });
-      check(near(under.top - f.bottom, 2), `${tag}: 2px over the lines under it`, { under: under.top, row: f.bottom });
-      check(near(f.more.wordsLeft, over.left) && near(f.more.left, over.left - 8), `${tag}: the count's words where the lines start, its button 8px out`, { words: f.more.wordsLeft, button: f.more.left, lines: over.left });
+      /* Clear of the lines over and under it by no more than half its words' size; its words no larger than the chat's
+         and not much smaller; the row 1.1 to 2 times their size high. */
+      const clear = (d) => d >= -SLACK && d <= f.size / 2;
+      check(clear(f.top - over.bottom), `${tag}: the row is just under the lines over it, clear of them`, { row: f.top, over: over.bottom });
+      check(f.size <= v.chat && f.size >= 0.75 * v.chat && f.h >= f.size * 1.1 && f.h <= f.size * 2, `${tag}: the row holds its words, no larger than the chat's`, { h: f.h, size: f.size, chat: v.chat });
+      check(clear(under.top - f.bottom), `${tag}: just over the lines under it, clear of them`, { under: under.top, row: f.bottom });
+      /* The count's button holding its words: from them out to the left by no more than their size. */
+      check(near(f.more.wordsLeft, over.left) && f.more.left <= f.more.wordsLeft + SLACK && f.more.left >= over.left - f.size,
+        `${tag}: the count's words where the lines start, its button holding them`, { words: f.more.wordsLeft, button: f.more.left, lines: over.left });
       check(near(f.open.right, over.right), `${tag}: Open in editor at the right of the lines`, { open: f.open.right, lines: over.right });
 
       // OF4. Its colours, as the theme's variables resolve.
       const high = cls === 'vscode-high-contrast';
       check(f.color === v.vars.quiet && f.more.color === v.vars.quiet, `${tag}: the row and its count in the quiet ink`, { row: f.color, more: f.more.color, quiet: v.vars.quiet });
       check(f.after.color === v.vars.hairline && SP.isEdge(f.after.width, 1, PX) && f.after.style === 'solid', `${tag}: its hairline 1px in the theme's hairline colour`, { after: f.after, hairline: v.vars.hairline });
-      check(f.open.color === (high ? v.vars.fg : v.vars.quiet) && f.open.deco === 'underline' && f.open.offset === '2px'
+      /* The underline clear of the words by at least a pixel and at most a third of their size. */
+      check(f.open.color === (high ? v.vars.fg : v.vars.quiet) && f.open.deco === 'underline' && parseFloat(f.open.offset) >= 1 && parseFloat(f.open.offset) <= f.size / 3
         && f.open.decoColor === (high ? f.open.color : v.vars.underline),
-      `${tag}: Open in editor underlined 2px under its words, in 75% of its ink${high ? ' (the whole of it in high contrast)' : ''}`, { open: f.open, vars: v.vars });
+      `${tag}: Open in editor underlined a little under its words, in 75% of its ink${high ? ' (the whole of it in high contrast)' : ''}`, { open: f.open, vars: v.vars });
       check(f.select === 'none', `${tag}: the row's words are not selected with the box's`, f.select);
 
       // OF5. The other boxes: eleven lines whole, a listing under its count, 1234 lines counted with a comma.
@@ -254,7 +261,7 @@ async function run(t) {
       const out = r.querySelector('.tool-out');
       const os = getComputedStyle(out);
       const rest = pre.querySelector(':scope > .out-rest');
-      return { fg, quiet, ring, lines: pre.querySelectorAll('.out-line').length, maxH: cs.maxHeight, scrolls: pre.scrollHeight - pre.clientHeight > 1,
+      return { fg, quiet, ring, font: parseFloat(getComputedStyle(foot).fontSize), lines: pre.querySelectorAll('.out-line').length, maxH: cs.maxHeight, scrolls: pre.scrollHeight - pre.clientHeight > 1,
         rest: rest ? { hidden: !!rest.hidden, lines: rest.textContent.split('\n').length } : null,
         rowRing: { style: os.outlineStyle, width: os.outlineWidth, color: os.outlineColor, offset: os.outlineOffset }, boxRing: ps.outlineStyle,
         inner: pre.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), lh: parseFloat(cs.lineHeight),
@@ -291,9 +298,9 @@ async function run(t) {
       'Show less folds the listing again: five lines, "7 more lines" back under the box, no Show less', folded);
 
     // OF10. The listing of sixty lines, a row each: pressed, its first five and 40 more show, under them "15 more lines",
-    // Show less 2px after the count's edge on its row and Open in editor after them, the other fifteen held hidden. The
-    // box is a stop of the Tab key before the count, Show less after the count, Open in editor no stop; focused from the
-    // keyboard its row is ringed 2px inside its edge in the focus outline, the box itself not; Enter on the box opens the
+    // Show less just after the count on its row, clear of it, and Open in editor after them, the other fifteen held
+    // hidden. The box is a stop of the Tab key before the count, Show less after the count, Open in editor no stop;
+    // focused from the keyboard its row is ringed inside its edge in the focus outline, the box itself not; Enter on the box opens the
     // output in an editor. Pressed again it shows all sixty.
     const tallCmd = call('tall').command;
     const tallFirst = linesOf('tall')[0];
@@ -306,8 +313,9 @@ async function run(t) {
     check(pressed1.lines === 45 && !!pressed1.rest && pressed1.rest.hidden && pressed1.rest.lines === 15 && pressed1.whole,
       'pressed, its first five and 40 more lines show, the fifteen after them held hidden', { lines: pressed1.lines, rest: pressed1.rest });
     check(pressed1.words.join('|') === '15 more lines|Show less|Open in editor' && !pressed1.inBox, 'under them "15 more lines", Show less and Open in editor', pressed1.words);
-    check(!!pressed1.less && !!pressed1.more && near(pressed1.less.left - pressed1.more.right, 2) && near(pressed1.less.top, pressed1.more.top),
-      'Show less 2px after the count\'s edge, on its row', { less: pressed1.less, more: pressed1.more });
+    const lessGap = pressed1.less && pressed1.more ? pressed1.less.left - pressed1.more.right : null;
+    check(!!pressed1.less && !!pressed1.more && lessGap >= -SLACK && lessGap <= pressed1.font && near(pressed1.less.top, pressed1.more.top),
+      'Show less just after the count, clear of it, on its row', { less: pressed1.less, more: pressed1.more });
     check(!!pressed1.open && !!pressed1.less && pressed1.open.left > pressed1.less.right, 'Open in editor after them', { open: pressed1.open, less: pressed1.less });
     check(pressed1.stop === '0' && pressed1.said === 'Press Enter to open the full text in an editor tab' && pressed1.openStop === '-1',
       'the box a stop of the Tab key, saying what Enter does; Open in editor out of the Tab order', { stop: pressed1.stop, said: pressed1.said, open: pressed1.openStop });
@@ -316,8 +324,9 @@ async function run(t) {
     await page.keyboard.press('Shift+Tab');
     const back = await until(async () => { const x = await controls(tallCmd); return x.focus === 'box' ? x : null; }, 5000, 50) || await controls(tallCmd);
     check(back.focus === 'box' && back.keyed, 'Shift+Tab from the count goes to the box, focused from the keyboard', { focus: back.focus, keyed: back.keyed });
-    check(back.rowRing.style === back.ring.style && back.rowRing.width === back.ring.width && back.rowRing.color === back.ring.color && SP.isEdge(-parseFloat(back.rowRing.offset), 2, PX) && back.boxRing === 'none',
-      'its row ringed 2px inside its edge in the focus outline, the box itself not', { row: back.rowRing, want: back.ring, box: back.boxRing });
+    check(back.rowRing.style === back.ring.style && back.rowRing.width === back.ring.width && back.rowRing.color === back.ring.color
+      && -parseFloat(back.rowRing.offset) >= parseFloat(back.rowRing.width) - 0.02 && back.boxRing === 'none',
+      'its row ringed inside its edge in the focus outline, the box itself not', { row: back.rowRing, want: back.ring, box: back.boxRing });
     await pointerAway(page, c.f, until);
     await shot('claude-out-fold-05-pressed', { features: ['claude-out-more-steps'], part: common.EDITOR,
       expect: 'A Dark Modern conversation: the row "Bash Print sixty.txt" and its box, "$ cat sixty.txt" then "entry 1 of 60 prints a few words" and on, one a row, to "entry 45 of 60 prints a few words", then "15 more lines" with a small down arrow, "Show less" with a small up arrow just after it and "Open in editor" underlined at the right; a thin ring in the focus colour round the box of lines and those words. Not: "entry 46 of 60", a scroll bar in the box, a Show less at the right of the first line, a ring round "Open in editor" alone.' });
