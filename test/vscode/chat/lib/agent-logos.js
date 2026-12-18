@@ -22,7 +22,7 @@
  * away whole once it has no room, and the message box with sixteen lines no taller than the panel lets its own grow;
  * on every agent's page, in the two high contrast themes, a dashed edge on the send button while there is nothing to
  * send, as on the panel;
- * then the same page with its first message answered, in a dark, a light and a high contrast theme: its rows,
+ * then the same page with its first message answered, in dark, light and high contrast themes: its rows,
  * its header's title and its message box 16px from the page's sides, as the panel keeps its chat at that width.
  */
 const fs = require('fs');

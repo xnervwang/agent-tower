@@ -28,8 +28,8 @@ const pixels = require('../../lib/pixels');
  * second pixel.
  *
  * drawnAtOne(img, view): drawnAt() for the window's CSS size `view`. A macOS window drawn at a scale can give a picture
- * at the screen's pixels whose content is laid out at CSS pixels; a part's own screenshot, cut at the screen's pixels,
- * then lands beside the part.
+ * at the screen's pixels whose content is laid out at CSS pixels; a screenshot of the part alone is then cut at the
+ * screen's pixels and lands beside the part.
  *
  * drawnScale(img, view, ratio): the number of picture pixels per CSS pixel in the window's picture when its drawing
  * fills only its top left, and 0 otherwise. It is 1 when drawnAtOne() holds, and `ratio`, the window's

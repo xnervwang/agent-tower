@@ -14,19 +14,20 @@
  * with lines selected the pill "3 lines" after the ring; with the cache cold the watch after the ring too, and the pill
  * cut short before the model's name is. 240 pixels wide, with and without the lines selected, the row is not rough
  * (lib/narrow-composer.js roughNow): every part is shown in full, no part overlaps another or leaves the row, and each
- * line has its parts on one centre line and starts where the row starts; how many lines it takes and which part goes
- * on which is left to the row. The cache's minutes are left out, as the panel leaves them out of such a footer; the
- * model's tooltip still has them. The Claude Code page is given the model list that a program of its channel would
- * send, its Default resolving to Opus 5.5 with the 1M context window, so that its model button names that model as it
- * does once a conversation has run; without the list it reads "Model" (lib/narrow-composer.js nameClaudeModel). On the lines the pill starts 8px after the part before it, the row's gap and 6px, as the
- * panel's chip at its footer's second fit stage. Dragged wider, from 560 down to 440 pixels, a row squeezed onto one
- * line with the cache warm cuts the pill short down to its least width, its × out of sight, before the watch gives up
- * its mark and again before it gives up its minutes, as the panel counts its chip at its least width at fit stage 1: no
- * squeeze is taken where the pill could still give way; just over the width where the watch first gives up its mark the
- * pill is cut short beside the whole watch; and at no width on the way is the row rough, but for that selection pill
- * cut short on the squeezed line. A file in the editor with nothing selected, from 786 pixels down to 240: the row
- * is not rough at any width, and the file's pill shows the file's whole name, cut short only when it has a line to
- * itself that is still too narrow for the name. An OpenCode page 346 pixels wide with nothing
+ * line has its parts on one centre line and starts where the row starts; how many lines it takes and which part goes on
+ * which is left to the row. As in the panel, such a footer leaves out the cache's minutes; the model's tooltip still
+ * has them. The Claude Code page is given the model list that a program of its channel would send, its Default
+ * resolving to Opus 5.5 with the 1M context window, so that its model button names that model as it does once a
+ * conversation has run; without the list it reads "Model" (lib/narrow-composer.js nameClaudeModel). On the lines the
+ * pill starts 8px after the part before it, the row's gap and 6px, as the panel's chip at its footer's second fit
+ * stage. Dragged wider, from 560 down to 440 pixels, a row squeezed onto one line with the cache warm cuts the pill
+ * short down to its least width, its × out of sight, before the watch gives up its mark and again before it gives up
+ * its minutes, as the panel counts its chip at its least width at fit stage 1: no squeeze is taken where the pill could
+ * still give way; just over the width where the watch first gives up its mark the pill is cut short beside the whole
+ * watch; and the row is not rough at any width on the way, apart from the selection pill cut short on the squeezed
+ * line. A file in the editor with nothing selected, from 786 pixels down to 240: the row is not rough at any width, and
+ * the file's pill shows the file's whole name, cut short only when it has a line to itself that is still too narrow for
+ * the name. An OpenCode page 346 pixels wide with nothing
  * selected, in its mode Ask before edits: the ring after the model's name where the mode's words would be cut with it on
  * the buttons' line, as the panel's footer takes its readings step for a mode that long, and on the buttons' line where
  * they fit; nothing else goes up, the mode cut by no more than it shows beside the side bar's history button. 262
@@ -285,7 +286,7 @@ async function run(t) {
   }
   check(!!await until(async () => ((await modeNow()) === 'Manual') || null, 10000), 'the page is in Manual', await modeNow());
   const named = () => nameClaudeModel(f, until);
-  check((await named()) === CLAUDE_MODEL_NAME, `given the models its channel's program would list, the model button names the model the Default runs, ${CLAUDE_MODEL_NAME}`,
+  check((await named()) === CLAUDE_MODEL_NAME, `with the model list its channel's program would send, the model button names the Default's model, ${CLAUDE_MODEL_NAME}`,
     await f.evaluate(() => document.getElementById('model').textContent));
   await cache(Date.now());
   await until(() => f.evaluate(() => { const c = document.querySelector('#tools .cl-cache'); return !!c && c.dataset.cacheWindow === 'warm'; }), 10000);

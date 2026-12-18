@@ -14,7 +14,7 @@
  *   LE4  rows put in after them as the page builds them: a call whose subagent's steps are not shown and an answered
  *        question's form leave 14.5px before a reply, as an open call's box does, and before another call the 9.6px
  *        they had; none of them marked as the log's end
- * A block as high as two pages goes in at the log's start first, so that the log scrolls and its end is at the bar.
+ * First a block twice the window's height is put at the log's start, so that the log scrolls and its end is at the bar.
  * Lengths within a pixel, as the log's end is laid out at whole pixels of the bar's height. What is put in is taken
  * out again, the theme put back as it was.
  */
@@ -133,7 +133,7 @@ async function run(t) {
     // LE3. A finished compaction at the end.
     await ext('return api.test.dispatchTo(arg.id, arg.ev);', { id: c.id, ev: { type: 'compaction', status: 'completed', trigger: 'manual', preTokens: 21000, summary: SUMMARY } });
     const d = await settle((x) => x.end.mark && /\bcompaction\b/.test(x.end.cls) && !!x.line);
-    if (check(!!d, "a finished compaction's line at the end is marked as the log's end", d || await c.f.evaluate(readEnd).catch(() => null))) {
+    if (check(!!d, "a finished compaction's line, last in the log, is marked as the log's end", d || await c.f.evaluate(readEnd).catch(() => null))) {
       check(d.marked.length === 1, 'one row marked', d.marked);
       check(near(d.boxTop - d.end.bottom, ROOM) && d.boxTop - d.line.bottom > 24 + 8, `the bottom of its row as far above the message box (${(d.boxTop - d.end.bottom).toFixed(2)}px), its line clear of the bar's fading strip`,
         { boxTop: d.boxTop, line: d.line, row: d.end, margin: d.end.margin });

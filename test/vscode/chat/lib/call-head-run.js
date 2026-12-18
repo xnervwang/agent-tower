@@ -6,9 +6,9 @@
 /*
  * The head of a call's row on a Claude Code page, which the Claude Code panel's new look writes as one run of text
  * (media/tool-file-row.css), for test/vscode/chat/run.js on the stand-in claude program (lib/t3-replies-common.js), in
- * an editor tab in Dark 2026. Rows built as chat.js builds them go in the log, each held to a narrow width, and read:
+ * an editor tab in Dark 2026. Rows like the ones chat.js builds are put in the log, each held to a narrow width, and read:
  *   HR1  a Grep row 200px wide: its pattern and folder wrap from the tool's name, nothing of them cut, over the row's
- *        whole width; the count beside them or on a line of its own under them, over none of their words
+ *        whole width; the count beside them or on a line of its own under them, covering none of their words
  *   HR2  a Read row with a range 150px wide: the range wraps between its words
  *   HR3  an Edit row with a long file name and a Declined state 180px wide: the file's name whole and over at least
  *        three quarters of the row's width, Declined covering none of its words

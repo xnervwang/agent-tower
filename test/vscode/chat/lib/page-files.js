@@ -9,8 +9,8 @@
  * built by build/pack-stage.js from the files chat/src/ui/page-files.js lists). Besides those two it may load only the
  * icon font and the pictures it shows by their address (chat/images/, as the welcome art over a Claude Code page's
  * sign-in page), and none of the files the bundle holds, by the page's resource timing entries. The bundle's script
- * runs and its style sheet applies. The run has no codex program, so the Codex conversation runs on the stand-in the
- * engine's checks use (test/fake-codex-app-server.js), set as the Codex channel's program for this step alone.
+ * runs and its style sheet applies. The run has no codex program, so for this step alone the Codex channel's
+ * program is the stand-in the engine's checks use (test/fake-codex-app-server.js).
  */
 const path = require('path');
 

@@ -300,9 +300,9 @@ async function run(t) {
   if (pinned.shown) {
     await chat.click('#pinned');
     /* The jump holds its row for about a second; the reading is done once the box stays at the pin's place. The click
-       moves the log at once, but the page places the pin in the frame its scroll event asks for, so each reading waits
-       two frames: a callback asked for now runs before the page's own in that frame, and one asked for from inside it
-       runs after. */
+       moves the log at once, but the page places the pin in an animation frame that its scroll handler requests, so
+       each reading waits two frames: a callback asked for now runs before the page's own in that frame, and one asked
+       for from inside it runs after. */
     const back = await until(() => chat.evaluate((id) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const m = document.querySelector(`#log [data-id="${id}"]`); const l = document.getElementById('log');
       if (!m) { done(null); return; }
@@ -497,7 +497,7 @@ async function run(t) {
   //      typed. The setting is 3 here, so that a message of five lines folds.
   await setting('agentTower.chat.foldedMessageLines', 3);
   const BLANKS = [real ? 'Reply with one short sentence. Do not use any tools.' : 'Demo: page-long', '', '', '', 'The last line, after three blank ones.'].join('\n');
-  check(await turn(BLANKS), 'a message with three blank lines in it is sent and answered');
+  check(await turn(BLANKS), 'a message with three blank lines is sent and answered');
   const blanks = () => chat.evaluate(() => {
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
     const c = u.querySelector('.fold-clip'), b = u.querySelector('.bubble'), cs = getComputedStyle(c);

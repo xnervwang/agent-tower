@@ -352,7 +352,7 @@ async function run(t) {
         const y = await narrowWrap(t, f, 'return sum(');
         const ret = y.find((z) => z.text.includes('return sum('));
         check(!!ret && ret.long && ret.rows.map((r) => r.trim()).join(' | ') === 'return sum(item.amount | for item in items)',
-          'Claude Code: in a 346px page the line "return sum(item.amount for item in items)" breaks after "return sum(item.amount" and goes on with "for item in items)", as the Claude Code panel breaks it', ret);
+          'Claude Code: in a 346px page the line "return sum(item.amount for item in items)" breaks after "return sum(item.amount" and goes on with "for item in items)", as in the Claude Code panel', ret);
         check(y.length > 0 && y.every((z) => z.split === 0), 'Claude Code: and no part that the page keeps whole is split across rows', y.filter((z) => z.split));
         // CB9. A deeply indented line whose first name does not fit after the indent keeps that name on the
         // indent's row.
@@ -364,7 +364,7 @@ async function run(t) {
         console.log(`  note  code-block-ink: with its indent free to break, the deep line would take the rows ${JSON.stringify(loose)}`);
         await f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply pre')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
         await shot('code-ink-08-claude-narrow-wrap', { features: ['code-block-ink'], part: C.EDITOR,
-          expect: 'The Dark 2026 theme, a Claude Code page squeezed to a narrow column: a Python code block whose first line is "def total(items):" and whose second line reads "return sum(item.amount" and goes on, on the next line under a small hooked arrow, with "for item in items)". After two blank lines, "class Report:", "def build(self, rows):" and "for row in rows:" each indented further, and a last line indented further still whose name "totals_by_customer_and_region_after_tax" starts on the same row as its indent, runs to the block\'s right edge, the rest of the line on the next row under the arrow. Not: "for item" left on the first line with only "in items)" under the arrow, a row holding only the indent with the name starting on the row under it, or any line running past the block\'s right edge.' });
+          expect: 'The Dark 2026 theme, a Claude Code page squeezed to a narrow column: a Python code block whose first line is "def total(items):" and whose second line reads "return sum(item.amount" and continues on the next line, under a small hooked arrow, with "for item in items)". After two blank lines, "class Report:", "def build(self, rows):" and "for row in rows:" each indented further, and a last line indented further still whose name "totals_by_customer_and_region_after_tax" starts on the same row as its indent, runs to the block\'s right edge, the rest of the line on the next row under the arrow. Not: "for item" left on the first line with only "in items)" under the arrow, a row holding only the indent with the name starting on the row under it, or any line running past the block\'s right edge.' });
         await f.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
       } finally {
         await conv.close();
@@ -436,7 +436,7 @@ async function run(t) {
         const on = await until(async () => { const x = await chat.evaluate(readCodexWrap); return x && x.button && x.rows >= 2 ? x : null; }, 15000, 200)
           || await chat.evaluate(readCodexWrap);
         check(!!on && on.button && on.wrapped && on.pressed === 'true' && on.rows >= 2 && on.text === CX_CODE,
-          'Codex: in a 346px page the reply\'s long code line breaks over two rows or more, its block\'s Wrap button pressed', on);
+          'Codex: in a 346px page the reply\'s long code line breaks over two rows or more, with its block\'s Wrap button pressed', on);
         await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply .code > .wrap-code')].pop(); if (b) b.click(); });
         const off = await until(async () => { const x = await chat.evaluate(readCodexWrap); return x && !x.wrapped && x.rows === 1 ? x : null; }, 5000, 100)
           || await chat.evaluate(readCodexWrap);
