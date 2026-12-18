@@ -127,7 +127,8 @@ function spoken(name) {
   const words = parts.map((w) => (/.[A-Z]/.test(w) ? w : w.toLowerCase())).join(' ') || name;
   return capital(words.replace(/\bmcp\b/, 'MCP').replace(/\bgit hub\b/, 'GitHub'));
 }
-/* Names, in lower case, that are the panel's own: its tools', in words too, and the words it names tools with. */
+/* The lower-case names the panel treats as its own: its tools' names, also split into words, and the words it uses for
+   tools. */
 const OWN_NAMES = new Set([...CORE_TOOLS, ...[...CORE_TOOLS].map(spoken), ...CALLED.values(), 'Chart', ...SAID.values()].map((n) => n.toLowerCase()));
 const ownName = (name) => OWN_NAMES.has(name.toLowerCase()) || /^(?:\w+ notebook cell|Claude in .+|Chrome\b.*)$/i.test(name);
 
@@ -151,9 +152,8 @@ function claudeToolName(name) {
 }
 
 /* The title under which a call of tool `tool` on a page of `engine` opens its `part` ('input', 'output' or 'prompt',
-   the last for an Agent call's prompt alone), as the Claude Code panel's new look titles it: "<tool> <part>", with the
-   tool named as the panel names it on a Claude Code page (claudeToolName) and by its own name on another page, and any
-   slash in it made an underscore. */
+   the last for an Agent call's prompt alone), as the Claude Code panel's new look titles it: "<tool> <part>", any slash
+   in the tool's name made an underscore. */
 function partTitle(tool, part, engine) {
   const name = String(tool || '') || 'Tool';
   return `${(engine === 'claude' ? claudeToolName(name) : name).replace(/[\\/]/g, '_')} ${part}`;

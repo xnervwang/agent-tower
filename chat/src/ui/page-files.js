@@ -82,7 +82,7 @@ const STYLES = Object.freeze([
      ink, after chat.css, whose rules for the box's text and height it replaces. */
   ['media', 'claude-failed-out.css'],
   /* Show less under a command's whole output on any agent's page, after chat.css, claude-out-fold.css and
-     claude-out-tail.css, whose rules for the box's button it overrides for this button. */
+     claude-out-tail.css, whose rules for the box's button it overrides. */
   ['media', 'claude-out-less.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
@@ -471,7 +471,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-user-marks.js'],
   /* The rail kept off an open request on every agent's page, before codex-timeline.js and chat.js, which use it. */
   ['media', 'rail-over.js'],
-  /* What a page clears at the message box once it is sent its whole view again, before chat.js, which calls it. */
+  /* What a page clears at the message box when the extension sends it a whole view again, before chat.js, which calls
+     it. */
   ['media', 'reset-dock.js'],
   ['media', 'codex-timeline.js'],
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,

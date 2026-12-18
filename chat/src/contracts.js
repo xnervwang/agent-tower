@@ -197,8 +197,9 @@
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A question from a replay comes settled:
  *                    `settled` says how, and an accepted one carries the `answer` content. A `questionSettled` may
- *                    carry the `answer` given, by property, which the question's row keeps. A `grant` ({ allowSession?,
- *                    places? }, as a permission request carries them) marks one whose card offers a second answer.
+ *                    carry the `answer` given, keyed by property, for the question's row to keep. A `grant`
+ *                    ({ allowSession?, places? }, as a permission request carries them) marks one whose card offers a second
+ *                    answer.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell', or the kind of task the agent
  *                    names otherwise (Claude Code's 'monitor', 'workflow'), which the agent map names.

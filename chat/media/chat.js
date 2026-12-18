@@ -3331,8 +3331,8 @@
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
     render: (target, text) => renderMarkdown(target, text), ctrlEnter: () => composerSet.ctrlEnter === true }) : null;
   const asksAside = () => !!SQ && caps.sideQuestion === true;
-  /* Every chat page's card over the message box asking which features may add to the agent's context, which the first
-     message a chat page of the window sends puts up (media/token-ask.js). */
+  /* Every chat page's card over the message box asking which features may add to the agent's context, put up by the
+     first message sent from any chat page of the window (media/token-ask.js). */
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
   /* A Claude Code page's cards for the calls that reach claude.ai, such as SendToProject (media/claude-cloud.js). */
   const CLOUD = AGENT === 'Claude Code' && window.ClaudeCloud ? window.ClaudeCloud.create({ el, doc: document, win: window }) : null;
@@ -5389,7 +5389,8 @@
   function answerAsk(entry, accepting, opts) {
     if (!entry || !entry.values || !entry.item) return;
     const always = accepting && !!opts && opts.always === true && !!entry.askAlways;
-    /* The second answer neither waits for the answers nor goes on to the next question, as on the panel's card. */
+    /* The second answer sends without waiting for the answers to be filled in and without going on to the next question,
+       as on the panel's card. */
     if (always && (entry.sent || entry.askAlways.hidden || entry.askAlways.disabled)) return;
     if (!always) {
       if (accepting && entry.ccTabs && entry.submit.disabled) return;
@@ -5681,7 +5682,7 @@
     if (wt) return { name: wt.name, summary: wt.summary, worktree: wt };
     const cloud = CLOUD ? CLOUD.ownRow(item) : null;
     if (cloud) return cloud;
-    /* Any other call of a tool the panel names in words of its own: "Send message", "Create task" (TN.rowName). */
+    /* Any other call of a tool the panel gives a name of its own: "Send message", "Create task" (TN.rowName). */
     const named = TN ? TN.rowName(item.name) : '';
     return named ? { name: named, summary: String(item.summary || '') } : null;
   }
@@ -5998,8 +5999,8 @@
   /* A call's IN or OUT box opens its whole text in an editor on a click while it shows only part of it, as the Claude
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
-    /* Not a command's output on a Codex page, nor its command while it runs: a click in a command's box on Codex's page
-       opens nothing (Open in editor under a long output still does). A folded command's box opens whatever it shows
+    /* Not a command's output on a Codex page, nor its command while it runs: on Codex's own page a click in a command's
+       box opens nothing (Open in editor under a long output still does). A folded command's box opens whatever it shows
        (CFD). The box of what a WebSearch gave the model opens on a click however much of it shows, as the panel's does
        (WS.boxOpens; WS is undeclared where a check runs this on its own). */
     const cut = () => !(CT && entry.item && P.isShell(entry.item.name) && (part === 'output' || entry.item.state === 'running'))
@@ -10635,9 +10636,9 @@
     showImageAt(Math.max(0, imageView.list.indexOf(img)));
     (imageView.close || imageView.box).focus({ preventScroll: true });
   }
-  /* Open in editor: the image shown, at the size it has on a screen of the window's density (the panel halves one 2000
-     pixels wide or more on a screen of twice the density), in an editor tab beside the conversation named as the box
-     is (src/host/diagram-tab.js openPicture); the box closes. */
+  /* Open in editor: the image shown, at its size for the window's pixel density (the panel halves one 2000 pixels wide
+     or more on a screen of twice the density), in an editor tab beside the conversation named as the box is
+     (src/host/diagram-tab.js openPicture); the box closes. */
   function openShownPicture() {
     const img = imageView && imageView.shown;
     const src = img ? img.getAttribute('src') || '' : '';
@@ -17680,8 +17681,8 @@
         log.replaceChildren();
         if (loadBar && !loadBar.hidden) log.prepend(loadBar);
         keepQueuedLast();
-        /* A page held back until its rows were drawn (opened 'rows') shows with them: the rest of this, its place in
-           the log among it, is done before the page is next drawn. */
+        /* A page held back until its rows were drawn (opened 'rows') shows now; the rest of this function, which puts
+           the log at its place, runs before the page is next drawn. */
         rowsDrawn();
         drawnOnce = true;
         paintHookWarning();

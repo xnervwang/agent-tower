@@ -10988,8 +10988,8 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
      would share cannot hold them all, it moves to a line of its own, and is cut short only if that one is too narrow as
      well. The panel's chip is cut short down to 52px instead, but its line holds only the model's name and its
      readings, where this one holds this extension's own buttons too, and the chip would be cut there to "3 …" while the
-     panel's chip shows its words in full. A selection's pill that has a line of its own gives up its last word where
-     that brings it back after the model's name (composer-fit.js). */
+     panel's chip shows its words in full. A selection's pill on a line of its own drops its last word when that lets it
+     fit after the model's name again (composer-fit.js). */
   body:not([data-agent="Codex"]) #tools .ctx-pill:is(.ctx-file, .ctx-selection) {
     flex: 0 1 auto;
   }

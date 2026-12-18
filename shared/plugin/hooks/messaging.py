@@ -399,8 +399,8 @@ def count_message(a, b, now_ms=None, home=None, titles=None):
     """Counts one message from the conversation keyed `a` to the one keyed `b`, unless the two have sent each other the
     limit in the last ten minutes. `titles` gives the two conversations' titles by key, for the refusal record.
 
-    Returns (counted, n, limit, retry_at); `retry_at`, for a refused message, is when the earliest message that keeps the
-    pair at its limit is ten minutes old, and None otherwise."""
+    Returns (counted, n, limit, retry_at). For a refused message, `retry_at` is when the earliest message that keeps the
+    pair at its limit turns ten minutes old; otherwise it is None."""
     now = int(time.time() * 1000) if now_ms is None else now_ms
     titles = titles if isinstance(titles, dict) else {}
     held = _lock(home)

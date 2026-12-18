@@ -58,7 +58,7 @@
     const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
     return Math.round(Math.floor(v * dpr + 1e-4) / dpr * 1000) / 1000;
   }
-  /* A figure on a request's top edge drawn or hidden (claude-perch.js toggles these on it and on its stage). */
+  /* A figure on a request's top edge drawn or hidden (claude-perch.js sets these on the figure and on its stage). */
   const FIGURE = ['data-off', 'data-cut'];
   const isFigure = (n) => !!n && !!n.classList && (n.classList.contains('cc-perch') || n.classList.contains('cc-perch-stage'));
 

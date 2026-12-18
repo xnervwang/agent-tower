@@ -9,12 +9,12 @@
  * nowhere else). The new view lists the requests that wait, so nothing drawn for the requests of the previous view may
  * stay:
  *
- * - before(items), as the reset comes and before the page forgets its rows: each question card waiting in the dock
- *   above the message box (`.question.docked`: a Claude Code page's question card, and the cards a Codex page docks the
- *   same way) leaves it, letting go of the room the page held for it (claude-ask-room.js, which marks the page's body
- *   while it holds a card) and of the figure on its top edge (claude-perch.js); and the states of a Claude Code page's
- *   request cards (claude-card-states.js) drop the cards they hold, except that the state of the request that waited
- *   first is kept while that request is still in the view (`items`).
+ * - before(items), called when the reset arrives, before the page forgets its rows: each question card waiting in the
+ *   dock above the message box (`.question.docked`: a Claude Code page's question card, and the cards a Codex page
+ *   docks the same way) leaves it, letting go of the room the page held for it (claude-ask-room.js, which marks the
+ *   page's body while it holds a card) and of the figure on its top edge (claude-perch.js); and the states of a Claude
+ *   Code page's request cards (claude-card-states.js) drop the cards they hold, except that the state of the request
+ *   that waited first is kept while that request is still in the view (`items`).
  * - after(), once the view's rows are drawn: the rail is measured again (rail-over.js), so that it is no longer kept
  *   off a card that is gone, nor left hidden for one.
  *

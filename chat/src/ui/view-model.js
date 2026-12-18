@@ -1536,7 +1536,7 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-/* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
+/* A step read back from a subagent's transcript (`replayed`) is marked so: a Claude Code page draws the
    steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of a step
    read back are not joined to words that come live. */
 function childStep(c, e, replayed = false) {
@@ -2725,8 +2725,8 @@ function reduce(s, ev, now) {
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
-      /* A result that is not marked an error but that the engine says failed, by the program's own words (Claude
-         Code's `failed`), ends the call as an error does. */
+      /* A result that is not marked an error but that the engine says failed (Claude Code's `failed`) ends the call as
+         an error does. */
       const patch = {
         state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,

@@ -3787,7 +3787,7 @@ ${files.scripts}
       const target = id || (first ? first.id : '');
       if (target) await c.steerQueued(target);
     } else if (action === 'delete') {
-      /* Delete, as on Codex's own page: the message goes and the message box is left as it is. */
+      /* Delete, as on Codex's own page: removes the message and leaves the message box as it is. */
       await c.unqueue(id);
     } else if (action === 'edit') {
       /* Edit message, as on Codex's own page: the message comes out of the queue, and its words and images go into the

@@ -289,10 +289,10 @@ function create(host, opts = {}) {
    * extension: the first message sent from any chat page of the window puts the ask up (raiseAsk(), from
    * chat/src/host/token-ask.js), as a card over the message box of every chat page of the window, and the message goes
    * without waiting for an answer. Choose a Mode... opens the list of modes; a mode picked there, or Not now, answers
-   * it for good, here and in the windows that look again (on their next message, or once they take the focus). Learn
-   * More opens the handbook and leaves the card up. A mode set in the user settings meanwhile, from the status bar or
-   * by hand, answers it as well. pageAsk() is { title, detail, busy } while it is up, `busy` while its list is open,
-   * and null otherwise; onDidChangeAsk(fn) calls fn whenever that may differ.
+   * it for good, here and in each other window once it checks again (on its next message, or when it takes the focus).
+   * Learn More opens the handbook and leaves the card up. A mode set in the user settings meanwhile, from the status
+   * bar or by hand, answers it as well. pageAsk() is { title, detail, busy } while it is up, `busy` while its list is
+   * open, and null otherwise; onDidChangeAsk(fn) calls fn whenever that may differ.
    */
   let raised = false, picking = false;
   const askers = new Set();

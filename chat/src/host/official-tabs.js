@@ -324,7 +324,7 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
     return { resumed, asked: false, moved: 0, missed: unmatched };
   }
   const busy = tabs.filter((t) => t.busy).length;
-  /* How many of the tabs have no record, as one no message was sent in; each gets a new conversation (moveTabs()). */
+  /* How many of the tabs have no record; each gets a new conversation (moveTabs()). */
   const fresh = openNew ? tabs.filter((t) => !hasRecord(t.engine, t.session)).length : 0;
   const claude = tabs.filter((t) => t.engine === 'claude').length;
   const where = [claude ? `${plural(claude, 'tab')} in Claude Code's panel` : '', tabs.length - claude ? `${plural(tabs.length - claude, 'tab')} in Codex's page` : '']
