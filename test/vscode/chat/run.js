@@ -221,6 +221,7 @@ const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
+const compare = require('./lib/cx-compare');
 
 /*
  * The real backend's AWS profile in the window's own home: <home>/.aws/config holds the profile of --aws-profile with
@@ -408,6 +409,8 @@ async function main() {
   if (process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
+  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js). */
+  if (compare.wanted(picked)) neighbours.push(compare.official());
   for (const ext of [vsix, ...neighbours]) {
     const r = code(['--install-extension', ext, `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${ext} failed: ${r.out}`);
@@ -458,6 +461,7 @@ async function main() {
     return false;
   };
 
+  const compared = compare.wanted(picked) ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;
   const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
@@ -5610,11 +5614,15 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
+       <out>/compare (lib/cx-compare.js). */
+    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
   } finally {
     await closeWindow();
+    if (compared) compared.stop();
     if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
     /* Each run's folders, VS Code's profile among them, take tens of megabytes; a failed run's stay for its logs. */
     if (failed) console.log(`  note  the temporary root is kept for its logs: ${root}`);
