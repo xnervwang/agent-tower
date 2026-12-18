@@ -14,6 +14,7 @@
  *                left as it is
  *   model        a model picked on a page of window A goes with that conversation's next turn; a conversation started
  *                in window B afterwards starts on Codex's default, and Codex's configuration is not written
+ *   effort, plan the effort and plan mode picked on a page of window A go with that conversation's next turn alone
  *   focus        Focus view turned on in a conversation of window A is that conversation's alone: off in window B's
  *                conversation and in a new one, and on again when window B opens the first one
  *   speed        a speed picked in one conversation of window A is that conversation's and config.toml's: another
@@ -157,6 +158,18 @@ async function run(t) {
     check(textOf(ranY) === 'Again in window B' && ranY.model !== 'gpt-other', "cx-scope: the other window's open conversation keeps its own model", ranY);
     const writes = [...asked('config/batchWrite'), ...asked('config/value/write')];
     check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model writes no model to Codex's configuration", writes);
+
+    // 1a. The effort and plan mode picked in one conversation.
+    await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); api.postMessage({ type: 'setOption', id: 'effort', value: 'high' }); api.postMessage({ type: 'setOption', id: 'collaborationMode', value: 'plan' }); });
+    await sleep(800);
+    await say(page, x.f, 'With high effort and a plan', 'a');
+    await say(b.page, y.f, 'Still as it was in window B', 'b');
+    const effX = asked('turn/start').filter((q) => q.threadId === x.id).pop() || {};
+    const effY = asked('turn/start').filter((q) => q.threadId === y.id).pop() || {};
+    check(effX.effort === 'high' && (effX.collaborationMode || {}).mode === 'plan' && effY.effort !== 'high' && (!effY.collaborationMode || effY.collaborationMode.mode !== 'plan'),
+      "cx-scope: the effort and plan mode picked in window A's conversation go with its next turn, and window B's conversation keeps its own", { x: { effort: effX.effort, mode: effX.collaborationMode }, y: { effort: effY.effort, mode: effY.collaborationMode } });
+    await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'collaborationMode', value: 'default' }));
+    await sleep(500);
 
     // 1b. Focus view, kept for the conversation it was turned on in.
     await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setFocusView', on: true }));

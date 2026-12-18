@@ -10,6 +10,7 @@
  *                   with the same settings, never give two conversations one id, as two Codex app-servers do not
  *   turn/start      notes the message's words for its thread in the JSON file FAKE_SCOPE_STATE, and leaves the turn to
  *                   the stand-in
+ *   collaborationMode/list   Codex's two presets, Plan and Default, so that a conversation has plan mode
  *   thread/resume   of a thread noted there: the thread with one turn for each message noted, each answered with a reply
  *                   of REPLY_LINES lines, the same every time it is read, so that a page drawn again after a reload has
  *                   the same rows
@@ -34,6 +35,10 @@ function handle(method, params, fake) {
     s[t.id] = { cwd: t.cwd, texts: [] };
     write(s);
     fake.reply({ thread: t, model: params.model || 'gpt-test', modelProvider: 'test', reasoningEffort: 'medium', ...ASKING });
+    return true;
+  }
+  if (method === 'collaborationMode/list') {
+    fake.reply({ data: [{ name: 'Plan', mode: 'plan', model: null, reasoning_effort: 'medium' }, { name: 'Default', mode: 'default', model: null, reasoning_effort: null }] });
     return true;
   }
   if (method === 'turn/start') {
