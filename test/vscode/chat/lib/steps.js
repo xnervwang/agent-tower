@@ -568,6 +568,7 @@ const NEEDS = {
   'cc-compare-side': [],
   'cc-compare-mid': [],
   'cc-compare-wide': [],
+  'cc-probe': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],

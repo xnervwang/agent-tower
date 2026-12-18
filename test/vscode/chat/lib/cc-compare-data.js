@@ -17,6 +17,11 @@
  *   tools(at)     each tool's call ending well, failing and refused, one tool after another (TOOLS)
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
+ *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): a message and
+ *                 its answer each, each its own words, the first written RECENT_AGES[0] seconds before `now`, each next
+ *                 one a minute earlier; any other conversation of the folder written later than a minute before the
+ *                 oldest of them is dated back to then, in the order it had, as both pages list by the time a file was
+ *                 last written
  *
  * write(home, cwd, id, records) writes one, dated by its records; copyAs(home, cwd, from, to) copies conversation
  * `from` (and its folder of subagent transcripts) as `to`, every id in it changed; towerId(id) is the id of Agent Tower's
@@ -206,6 +211,41 @@ function long(id, cwd, at, n = 120) {
   return chain(id, cwd, at, items, 3);
 }
 
+/* The conversations a new conversation's page lists, newest first: an id and the words of its message each. Their
+   ages, in seconds before the time they are written at, are half a minute past a whole minute, so that each page says
+   the same age of each for the half minute after they are written. */
+const RECENT = Object.freeze([
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c1', 'Rename the config loader to settings'],
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c2', 'Add a retry to the uploader'],
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c3', 'Explain the cache keys in the build'],
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c4', 'Split the release script in two'],
+  ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c5', 'Check the links in the changelog'],
+].map(([id, words]) => Object.freeze({ id, words })));
+const RECENT_AGES = Object.freeze(RECENT.map((_, i) => 90 + 60 * i));
+
+/* Writes RECENT in folder `cwd` under `home`, each dated RECENT_AGES before `now`, and dates back every other
+   conversation of the folder written later than a minute before the oldest of them. Resolves to { ids, moved }: their
+   ids, newest first, and the ids dated back. */
+function writeRecent(home, cwd, now = Date.now()) {
+  const ids = RECENT.map((r) => r.id);
+  const floor = now - (RECENT_AGES[RECENT_AGES.length - 1] + 60) * 1000;
+  const dir = projectDir(home, cwd);
+  const later = [];
+  if (fs.existsSync(dir)) {
+    for (const n of fs.readdirSync(dir)) {
+      if (!n.endsWith('.jsonl') || ids.includes(n.slice(0, -6))) continue;
+      const st = fs.statSync(path.join(dir, n));
+      if (st.isFile() && st.mtimeMs > floor) later.push({ id: n.slice(0, -6), at: st.mtimeMs });
+    }
+  }
+  later.sort((a, b) => b.at - a.at).forEach((x, i) => { const t = new Date(floor - (i + 1) * 1000); fs.utimesSync(path.join(dir, `${x.id}.jsonl`), t, t); });
+  RECENT.forEach(({ id, words }, i) => {
+    const at = now - RECENT_AGES[i] * 1000;
+    write(home, cwd, id, chain(id, cwd, at - 2000, [said(words), reply('Done: see the change in the diff.')], 1));
+  });
+  return { ids, moved: later.map((x) => x.id) };
+}
+
 /* Writes conversation `id` of folder `cwd` under `home`, its file dated by its last record; returns its path. */
 function write(home, cwd, id, records) {
   const dir = projectDir(home, cwd);
@@ -255,4 +295,4 @@ function shapeOf(file) {
   return { first: words(typed[0]), middle: words(typed[Math.floor(typed.length / 2)]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
 }
 
-module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION };
+module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION, RECENT, RECENT_AGES, writeRecent };
