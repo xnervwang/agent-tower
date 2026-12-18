@@ -107,6 +107,23 @@ function placeOf(text = '') {
     match: same.length ? Math.round(same[same.length - 1].getBoundingClientRect().top - top) : null };
 }
 
+/* In the page: the words of the log's rows between its last compaction line and the message of the user's after it,
+   one entry for each row that shows any; null with no compaction line. */
+function afterLine() {
+  const log = document.getElementById('log');
+  const kids = log ? [...log.children].filter((n) => n.getClientRects().length) : [];
+  let i = -1;
+  kids.forEach((n, k) => { if (n.classList.contains('compaction') || n.querySelector('.compaction')) i = k; });
+  if (i < 0) return null;
+  const out = [];
+  for (const n of kids.slice(i + 1)) {
+    if ((n.classList.contains('msg') && n.classList.contains('user')) || n.querySelector('.msg.user')) break;
+    const w = (n.textContent || '').replace(/\s+/g, ' ').trim();
+    if (w) out.push(w.slice(0, 120));
+  }
+  return out;
+}
+
 /* In the page: the log scrolled to its top. */
 function toTop() {
   const log = document.getElementById('log');
@@ -231,6 +248,8 @@ async function run(t, { half = false } = {}) {
         const readShort = () => g.evaluate(rowsOf);
         const short = await until(async () => { const v = await readShort(); return same(v.rows, all) ? v : null; }, 30000, 300) || await readShort();
         check(same(short.rows, all), `under 5 MiB it opens whole, as Claude Code's panel opens one: questions 1 to ${BEFORE}, the compaction's line, then questions ${after[0]} to ${after[after.length - 1]}`, short);
+        const between = await g.evaluate(afterLine);
+        check(Array.isArray(between) && !between.length, `the compaction's line comes between turn ${BEFORE} and question ${after[0]}: no row of turn ${BEFORE}'s is drawn under it`, between);
         await g.evaluate(toTop);
         const shortTop = await stillPlace(g, until);
         check(!!shortTop && shortTop.button === null, 'scrolled to its top, it shows no Show older messages: nothing is left to load', shortTop);
@@ -240,11 +259,11 @@ async function run(t, { half = false } = {}) {
       }
     }
     // OP5. With a corpus, two of its compacted conversations, one of each size.
-    if (!half && t.corpus) await corpusPart.run({ ...t, closeTab, chatTabs, placeOf, toTop, pressOlder, olderPlace, stillPlace, tabUri: tab.uri, ownId: id });
+    if (!half && t.corpus) await corpusPart.run({ ...t, closeTab, chatTabs, placeOf, toTop, pressOlder, olderPlace, stillPlace, afterLine, tabUri: tab.uri, ownId: id });
   } finally {
     if (id) await closeTab(id);
     await setting('agentTower.chat.claude.channels', channelsWas === undefined ? null : channelsWas).catch(() => {});
   }
 }
 
-module.exports = { run, transcriptLines, rowsOf, placeOf, olderPlace };
+module.exports = { run, transcriptLines, rowsOf, placeOf, olderPlace, afterLine };
