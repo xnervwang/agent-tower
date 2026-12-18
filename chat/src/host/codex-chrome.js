@@ -282,9 +282,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     say({ type: 'cxChromeCompacted', seq, outcome: failed === null ? 'started' : 'failed', reason: String(failed || '').slice(0, 200) });
   }
 
-  /* Work locally: whether the folder is in a git repository, the branch checked out there, and, where the conversation
-     says, whether it has started (a thread Codex keeps: one opened from its record, or one a message was sent in), which
-     the page cannot tell before its first state. */
+  /* Work locally: whether the folder is in a git repository, the branch checked out there, and, when the conversation
+     can tell (hasThread()), whether it has started (opened from Codex's record, or sent a message). */
   const gitInfo = git || createGitInfo();
   async function sendWhere() {
     const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
@@ -299,7 +298,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
   const speedsOf = () => { try { const t = tiers(); return t && typeof t === 'object' ? t : null; } catch (_) { return null; } };
-  /* The messages sent in any Codex conversation, which Up brings back in a conversation with none of its own yet. */
+  /* The messages the user sent in any Codex conversation, for the Up key in the message box of a conversation that has
+     none of its own yet. */
   const prompts = createPromptHistory({ memo });
   const sendPrompts = () => say({ type: 'cxChromePrompts', texts: prompts.list() });
   const recent = createRecentModels({ memo, conversation, engine: codex, tier: () => { const t = speedsOf(); return t && t.selected ? t.selected : null; }, log });
@@ -364,7 +364,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
         else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
         if (ev && ev.type === 'turnStart') recent.record();
-        /* Kept by the window as the conversation is made (chat/index.js); this page is given the list again. */
+        /* The window records the user's message (chat/index.js, as it makes the conversation); this page then gets the
+           prompts again (sendPrompts). */
         if (typedPrompt(ev)) Promise.resolve().then(sendPrompts);
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;

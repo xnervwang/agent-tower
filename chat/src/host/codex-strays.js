@@ -7,10 +7,10 @@
  * Before the work plan in Codex installs its plugin (src/host/codex-work-plan.js), the copies no installed extension
  * keeps any more have their registration taken out of config.toml (the engine's dropStrayPlugins,
  * src/engines/codex/plugin-strays.js): an extension uninstalled from every editor on this machine can leave its copy
- * registered, its hooks then doing nothing, and a conversation would run them beside this copy's. An extension counts
- * as installed when this editor has it (vscode.extensions) or another editor on this machine holds a copy of it; the
- * extensions Agent Tower replaces keep none, installed or not (plugin-strays.js kept()), so the copy an earlier release
- * of one registered is taken out at once.
+ * registered, with hooks that do nothing but that a conversation would run beside those of this extension's copy. An
+ * extension counts as installed when this editor has it (vscode.extensions) or another editor on this machine holds a
+ * copy of it; the extensions Agent Tower replaces count as keeping no copy, installed or not (plugin-strays.js kept()),
+ * so the copy an earlier release of one registered is taken out at once.
  *
  *   settle(engine, status, { vscode, python, say, failed })   Promise of the plugin status to go on with: `status` when
  *                                                     nothing was taken out, else the status read again. failed() is

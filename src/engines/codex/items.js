@@ -102,8 +102,8 @@ function rolloutFile(file) {
   try { return fs.statSync(file).isFile() ? file : ''; } catch (_) { return ''; }
 }
 
-/* The namespace Codex lists request_user_input under among the tools it defers (0.177 and later), which it records the
-   call with; a call of that name in any other namespace is some MCP server's own tool. */
+/* Codex 0.177 and later defer request_user_input and record its call under this namespace; a call of that name in any
+   other namespace is some MCP server's own tool. */
 const QUESTION_NAMESPACE = 'message_user';
 const read = new Map();
 function planUpdatesOf(file) {

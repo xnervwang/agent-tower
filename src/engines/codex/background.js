@@ -43,10 +43,10 @@
  * When a reading no longer finds a detached command that an earlier one listed, and notices are on
  * (ctx.codexSettings().detachedEndNotices, which the token mode decides), its end is written down for its conversation
  * (src/engines/codex/left-ends.js), open here or not, and the conversation is told with a turn of its own
- * (sendNotice()) once it is open here and idle, at most once every BATCH_MS; ends that come meanwhile wait for the next.
- * Only what happened while it was open here is told: an end written down before the conversation was opened in this
- * window (`openedAt`), or a session's change that happened before then (its `changedAt`), is dropped as the window
- * claims it, so that opening a conversation never starts a turn.
+ * (sendNotice()) once it is open here and idle, at most once every BATCH_MS; ends that come meanwhile wait for the
+ * next. Only what happened while it was open here is told: an end written down before the conversation was opened in
+ * this window (`openedAt`), or a `claude --bg` session's change (below) that happened before then (its `changedAt`), is
+ * dropped when this window claims the conversation's ends, so that opening a conversation never starts a turn.
  * Ends that come close together go in one notice, as the Claude engine's do (src/engines/claude/notices.js): it waits
  * until BATCH_QUIET_MS have passed since the latest end written down for the conversation, or BATCH_MAX_MS since the
  * oldest, so that commands a script stops one after another open one turn, not one each.
@@ -54,8 +54,8 @@
  * launched is told the same way when it finishes, fails, is stopped, dies or waits for an answer, unless the
  * conversation stopped it itself (claude-left.js signature(), stoppedBy()); the states last seen are kept in the same
  * folder, so that every window tells a change once, with the time of the last look (`lookedAt`, renewed at least every
- * LOOK_EVERY_MS): a session first found, as a conversation's rollout is first read, is news only if what it says
- * happened after that look (claude-left.js changedAt()), and is otherwise how it is.
+ * LOOK_EVERY_MS). A session found for the first time, as when a conversation's rollout is first read, is news only if
+ * its change came after that look (claude-left.js changedAt()); otherwise it is recorded as it stands, with no notice.
  *
  * A conversation's sub-agents, at any depth (src/engines/codex/subagent-work.js kinOf), are its own as well: what a
  * reading finds of theirs is listed with its own, each with the sub-agent's `threadId`, and stopped as its own; the end
@@ -105,7 +105,7 @@ const SHARE_FORMAT = 2;
 /* A reading's file is read again at most this often for the rows of one listing. */
 const SHARED_READ_MS = 1000;
 const BATCH_MS = 60000;
-/* How often the states of the `claude --bg` sessions are written again when none changed, for their last look. */
+/* How often the `claude --bg` sessions' states are written again when none changed, to renew `lookedAt`. */
 const LOOK_EVERY_MS = 60000;
 /* A conversation's ends are told once none has come for BATCH_QUIET_MS, or BATCH_MAX_MS after the oldest. */
 const BATCH_QUIET_MS = 15000;
@@ -582,7 +582,7 @@ function create(api) {
   };
   const openIds = () => new Set([...api.open.keys()].map((k) => String(k).toLowerCase()));
   const convOf = (id) => { for (const [k, c] of api.open) if (String(k).toLowerCase() === id) return c; return null; };
-  /* When each conversation object was opened here (conversation()): what happened before is not told to it. */
+  /* When each conversation object was opened here (conversation()). */
   const openedAt = new WeakMap();
 
   /* ── the conversations' rollouts, for the verdicts and the claude --bg launches ── */
@@ -706,8 +706,8 @@ function create(api) {
     const was = bgSeenFile ? (() => { try { return JSON.parse(fs.readFileSync(bgSeenFile, 'utf8')); } catch (_) { return null; } })() : bgSeenHere;
     const before = was && was.jobs && typeof was.jobs === 'object' ? was.jobs : null;
     const lookedAt = was ? Number(was.lookedAt) || Number(was.at) || 0 : 0;
-    /* The last look that saw each session as `before` has it: the file's, or this window's own since, which saw the
-       same or would have written. */
+    /* When the sessions were last seen in the states `before` holds: the file's last look, or this window's own if
+       later, since that look saw the same states or would have written new ones. */
     const since = Math.max(lookedAt, lookedHere);
     lookedHere = now();
     const live = new Set(r.live || []);
@@ -726,8 +726,6 @@ function create(api) {
     if (before && noticesOn()) {
       for (const { thread, id, sig, e } of changes) {
         if (before[id] === sig) continue;
-        /* A session first found, as an old conversation is opened, says how it is: news only if that came after the
-           last look. */
         const first = before[id] === undefined;
         const at = claude.changedAt(e, { first, since });
         if (first && at < since - claude.SEEN_SLACK_MS) continue;
@@ -854,8 +852,8 @@ function create(api) {
       const c = store.claim(id);
       if (!c.ends.length) return;
       if (!noticesOn()) { c.done(); return; }
-      /* What happened before the conversation was opened here is not told: by the change's own time for a session's,
-         else by when it was written down. */
+      /* The ends from before the conversation was opened here are dropped: a session's by the time of its change, the
+         others by when they were written down. */
       const since = openedAt.get(conv) || 0;
       const fresh = c.ends.filter((e) => (Number(e.changedAt) || Number(e.at) || 0) >= since);
       if (fresh.length < c.ends.length) api.log(`left running: ${c.ends.length - fresh.length} end(s) of ${id} not told: they came before it was opened here`);
@@ -934,8 +932,8 @@ function create(api) {
           setImmediate(() => { (ran ? scan({ fresh: true }) : Promise.resolve()).then(() => tellAll(id)); });
         }
       });
-      /* What an earlier reading found of it; the ends written down for it before it was opened here are dropped, not
-         told (tell()). */
+      /* What an earlier reading found of it, and the ends written down for it (tell() drops those from before it was
+         opened here). */
       setImmediate(() => {
         if (disposed) return;
         const r = latest();

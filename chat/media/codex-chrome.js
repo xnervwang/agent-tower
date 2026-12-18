@@ -1380,7 +1380,8 @@
    * on the home page), and `words` a class the bar and the words take too, as the page's own words have it.
    */
   const MODEL_STATE_WORDS = Object.freeze({ loading: 'Loading model…', unavailable: 'Could not load models', retry: 'Retry loading models' });
-  /* The words the page is written with in the model pill, and that chat.js gives it while the models load. */
+  /* The model button's text in the page's HTML (src/ui/chat-panel.js), which chat.js also gives it while the models
+     load. */
   const MODEL_LOADING_WORDS = 'Loading models…';
   /* The model button's name for a screen reader once the models are listed, the Claude Code panel's. */
   const MODEL_BUTTON_NAME = 'Switch model or effort';
@@ -2057,11 +2058,11 @@
 
     /* ---- the header ---- */
     /* In a tab the page has the header every page has there (#pageHead, src/ui/chat-panel.js), as the Claude Code panel
-       has one: its title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that panel
-       has no counterpart of, go first among its buttons. Codex's Recent chats and New chat have no place there: the
-       conversation list shows Codex's conversations, those in progress among them, and starts a new one. A sub-agent's
-       page has the back button before its title there, and the title is the sub-agent's mark and name. Elsewhere (the
-       sidebar) the page draws Codex's own header, with all four of its buttons. */
+       has one: the header's title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that
+       panel has no counterpart of, go first among the header's buttons. Codex's Recent chats and New chat have no place
+       there: the conversation list shows Codex's conversations, including those in progress, and can start a new one. A
+       sub-agent's page has the back button before its title there, and the title is the sub-agent's mark and name.
+       Elsewhere (the sidebar) the page draws Codex's own header, with all four of its buttons. */
     const shared = $('pageHead');
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
@@ -2126,7 +2127,6 @@
        closed too), for Recent chats' count of the conversations in progress (runningCount). */
     let historyRows = null;
     function paintRecent() {
-      /* In a tab Recent chats is not on the page (the header above). */
       if (shared && sharedActs) return;
       const h = deps.head();
       const n = runningCount(historyRows, !!h && h.status !== 'idle');
@@ -2250,7 +2250,7 @@
     });
     /* How Codex is signed in, as the host last said ('cxChromeAuth'), for the Settings menu (settingsRows). */
     let auth = null;
-    /* The messages sent in any Codex conversation, as the host last gave them ('cxChromePrompts'). */
+    /* The messages the user sent in any Codex conversation, from the host's latest 'cxChromePrompts'. */
     let prompts = [];
     gearBtn.addEventListener('click', () => openPop(gearBtn, settingsRows(auth), (r) => {
       if (r.id === 'settings') page('settings');
@@ -2320,15 +2320,15 @@
     });
     where.append(whereBtn);
     if (deps.form && deps.form.parentNode) deps.form.parentNode.insertBefore(where, deps.form);
-    /* Where the conversation's folder is, as the host tells it ('cxChromeWhere' { git, branch, started }): in a git
-       repository or not, the branch checked out there, and whether the conversation has started (null where the host
-       does not say). */
+    /* The host's 'cxChromeWhere' { git, branch, started }: whether the conversation's folder is in a git repository,
+       the branch checked out there, and whether the conversation has started (null where the host does not say). */
     let whereNow = { git: true, branch: '', started: null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
-    /* Until the page has its first state (chat.js's head, null before it) it cannot tell a conversation that has started
-       from one that has not, unless the host has said which: without that the row is not taken away yet, as the host's
-       word that the folder is in no git repository often comes first and an opened conversation's row went for a frame
-       and came back. With it, a new conversation's row goes at once rather than showing for the frames before. */
+    /* Before its first state (chat.js's head, null until then), the page cannot tell whether the conversation has
+       started unless the host has said so (`whereNow.started`). Until the head or the host tells, Work locally is not
+       hidden: the host's word that the folder is in no git repository often comes first, and an opened conversation's
+       button would vanish for a frame and come back. When the host says a new conversation has not started, the button
+       goes at once, without waiting for the first state. */
     function paintWhere() {
       const h = typeof deps.head === 'function' ? deps.head() : null;
       const known = !!(h && h.status) || typeof whereNow.started === 'boolean';
@@ -2450,12 +2450,11 @@
     }
     paintGoal();
     if (toolsRow && typeof MutationObserver === 'function') new MutationObserver(paintGoal).observe(toolsRow, { childList: true });
-    /* The agent map's pill ("1 terminal", "goal paused") comes and goes with what runs in the background, a command of
-       the running turn among them, and Codex's own footer has nothing that does. Where chat.js puts it, after the
-       context ring, it moved the model's pill and IDE context aside each time it came and back each time it went; so
-       on a Codex page it goes at the end of the row's left part, right before its spacer, where it takes only the
-       spacer's room and the parts before it keep their places. On the line a wider row adds under itself, and in the
-       narrow box, codex-chrome.css places it. */
+    /* The agent map's pill ("1 terminal", "goal paused") appears and disappears with what runs in the background,
+       including a command of the running turn; Codex's own footer has nothing like it. After the context ring, where
+       chat.js puts it, it pushed the model's pill and IDE context aside each time it appeared. On a Codex page it goes
+       at the end of the row's left part, right before its spacer, so that it takes only the spacer's room and the parts
+       before it stay where they are. codex-chrome.css places it on a wider row's second line and in the narrow box. */
     const pillEl = $('background');
     const spacerEl = toolsRow && typeof toolsRow.querySelector === 'function' ? toolsRow.querySelector(':scope > .spacer') : null;
     if (pillEl && spacerEl && pillEl.parentNode === toolsRow && pillEl.nextElementSibling !== spacerEl) spacerEl.before(pillEl);
@@ -2556,8 +2555,9 @@
         };
         for (const x of [e, ...e.querySelectorAll('*')]) {
           if (!(x instanceof HTMLElement)) continue;
-          /* The model pill's loading bar holds no words: the band its ::before slides across it makes it scroll wider
-             than it is, which is no word cut short, and a row with it would never be on one line. */
+          /* The model pill's loading bar has no text to cut short: the band its ::before slides across makes the bar's
+             scrollWidth larger than its width, and counting that as cut text would keep the row from ever fitting on
+             one line. */
           if (x.classList.contains('cx-model-shimmer')) continue;
           const c = getComputedStyle(x);
           if (c.position === 'absolute' || c.position === 'fixed' || c.display === 'inline' || c.display === 'none') continue;
@@ -2598,14 +2598,14 @@
       const turnOff = (on) => {
         if (on) { if (row.dataset.turnOff === undefined) row.dataset.turnOff = ''; } else if (row.dataset.turnOff !== undefined) delete row.dataset.turnOff;
       };
-      /* While Codex's models load, the row is laid out for the name the pill shows once they come, where the page knows
-         the conversation's model already (dataset.current, which chat.js sets from the head before the list comes):
-         Codex's composer names a model as its id is written (shortName), with the effort after it. For the layout the
-         loading bar is given that name's width in the page's font (#tools data-cx-guess with the rule of `guessSheet`),
-         and the bar then takes the room the layout leaves it (codex-chrome.css). Laid out for the bar's own width, the
-         row would go on to a second line and back, or on to one line and back to two, as the name came. The width is
-         set in a sheet of the page's own and the row marked by an attribute no observer here hears, so that laying the
-         row out so changes nothing that would lay it out again. */
+      /* While Codex's models load, the row is laid out for the name the pill will show once they come, when the page
+         already knows the conversation's model (the model button's dataset.current, which chat.js sets from the head
+         before the list comes); Codex's composer names a model by its id as written (shortName), followed by the
+         effort. For the layout the loading bar is given that name's width in the page's font (#tools data-cx-guess and
+         the rule in `guessSheet`), and afterwards the bar takes whatever room the layout leaves it (codex-chrome.css).
+         Laid out for the bar's own width, the row would change its number of lines when the name came. The width is set
+         in a style sheet of the page's own, and the row is marked with an attribute no MutationObserver here watches,
+         so that this layout does not set off another. */
       let guessSheet = null;
       try {
         if (typeof CSSStyleSheet === 'function' && Array.isArray(document.adoptedStyleSheets)) {
@@ -2617,7 +2617,7 @@
       let ruler = null;
       /* Before the head names the model (an opened conversation's first state can come without it), the row is laid out
          for the bar at its own width (codex-chrome.css .cx-model-shimmer), as Codex's: wider than most names, so that a
-         row that will take two lines with the name takes them from the start. */
+         row the name will put on two lines is on two lines from the start. */
       const LOADING_BAR_WIDTH = 144;
       const guessWidth = () => {
         if (!guessSheet || !model || model.dataset.cxModelState !== 'loading') return 0;
@@ -2662,9 +2662,9 @@
           const has = (w) => shownEl(wordsOf[w]());
           const failed = !!model && model.dataset.cxModelState === 'failed';
           /* While the models load and the model's name is not known, the pill's loading bar gives up its room before
-             anything else (codex-chrome.css), and the row keeps no room between its two parts for it: the bar is wider
-             than most models' names, and the row would take a second line for the moment the models load and give it up
-             once the name came. Laid out for the name (`guess`), the row keeps the room it keeps beside the name. */
+             anything else (codex-chrome.css), and the row keeps no gap between its two parts: the bar is wider than
+             most model names, and the row would take a second line and drop it when the name came. Laid out for the
+             name (`guess`), the row keeps its usual gap (ROW_KEEP). */
           const keep = !guess && !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
           let fits = () => rowFits(false);
           if (failed) mark(wordsOff((off) => { mark(off); return rowFits(false); }, has));
@@ -2690,16 +2690,14 @@
       };
       let width = -1;
       if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
-      /* The page resized, as it is each time its tab or the side bar is made wider or narrower: the row is laid out for
-         its new width at once. The resize event comes before the frame is laid out, while the observer above hears of
-         the new width only once the frame has been laid out with the old width's marks, and the row would be drawn so
-         for that frame (a part squeezed, or a line too many) before it is laid out again on the next. */
+      /* On a resize the row is laid out for its new width at once. The resize event comes before the frame is laid out,
+         while the observer above hears of the new width only after a frame has been laid out with the old width's
+         marks, and that frame would be drawn with a part squeezed or a line too many. */
       window.addEventListener('resize', () => { if (row.clientWidth !== width) { width = row.clientWidth; fitWords(); } });
       /* Its parts shown or hidden, their words and classes; not the marks this sets (data-cx-icons, data-cx-line,
          data-map-off, data-turn-off, data-cx-guess). The row is laid out at once, in the microtask after the change, as
-         composer-fit.js fits the narrow box's row: laid out in an animation frame, it would come a frame late where the
-         change is made while the page draws in one, as chat.js shows the sub-agent filter there, and for that frame a
-         part would be squeezed or the row a line too many. */
+         composer-fit.js fits the narrow box's row. In an animation frame it would be a frame late for a change made
+         inside one, as chat.js shows the sub-agent filter. */
       if (typeof MutationObserver === 'function') {
         new MutationObserver(fitWords).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });
       }
@@ -2733,10 +2731,9 @@
         modelPillState($('model'), 'loading');
         retries.again();
       }, true);
-      /* The page's first frame draws the pill as it is while the models load, rather than the words the page is
-         written with ("Loading models…"), which would show for a frame, a little narrower, before the first paint
-         turned them into the loading bar: the pill would widen and then narrow to the model's name. A pill chat.js
-         has drawn already with a model's name is left as it is. */
+      /* The page's first frame draws the pill as it is while the models load, rather than the HTML's text ("Loading
+         models…"), which would show for a frame, a little narrower, before the first paint (paintModel) turned it into
+         the loading bar. A pill that chat.js has already drawn with a model's name is left alone. */
       if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
@@ -3123,7 +3120,7 @@
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'copied') { const n = copiedNote(typeof m.tag === 'string' ? m.tag : '', m.ok === true); if (n) deps.showNote(n); }
       else if (m.type === 'cxChromeAuth') auth = authOf(m);
-      /* The messages sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
+      /* The messages the user sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
       else if (m.type === 'cxChromePrompts') prompts = (Array.isArray(m.texts) ? m.texts : []).filter((t) => typeof t === 'string').slice(-100).map((t) => t.slice(0, 20000));
       else if (m.type === 'cxChromeTurnExtras') {
         for (const t of (Array.isArray(m.turns) ? m.turns : []).slice(0, 2000)) {
