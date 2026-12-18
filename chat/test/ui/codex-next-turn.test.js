@@ -45,6 +45,8 @@ test('a Codex page is idle again when the turn for the message does not start, a
   assert.deepEqual(head(s), ['idle', null], 'a turn that ended before it began takes the message with it');
   const sending = vm.reduce(codex(), { type: 'ui.sending', text: 'A first message' }, 1000);
   assert.deepEqual(head(sending), ['idle', null], 'a first message the page shows as it sends it, not given back yet, is the page\'s own');
+  const goal = vm.reduce(codex(), { type: 'userMessage', text: 'Keep the monthly totals right', at: 1100, goal: true }, 1100);
+  assert.deepEqual(head(goal), ['idle', null], 'a goal\'s objective, Sent as goal, waits for no turn of its own: Codex starts the goal\'s turn or not');
   for (const engine of ['opencode', 'claude']) {
     const other = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'userMessage', text: 'Hello', at: 1100 }], vm.initialState(), 1100);
     assert.equal(vm.head(other).status, 'idle', `${engine}: its page goes by its own engine`);
