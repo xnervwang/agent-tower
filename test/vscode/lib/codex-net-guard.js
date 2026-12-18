@@ -18,7 +18,8 @@
  *                           other host with 403 and records it in <dir>/events.jsonl (one JSON object a line, kind
  *                           'connect' or 'http', with the host and port asked for), and passes one to 127.0.0.1,
  *                           localhost or ::1 on (kind 'local'). Resolves with { dir, port, url, env(), events(), stop() };
- *                           env() is the variables that send a program's connections to it.
+ *                           env() is the variables that send a program's connections to it, with the one that keeps
+ *                           codex's remote control from starting (proxyEnv()).
  *   watch(guard, onEvent)   calls onEvent with each event but 'local' as soon as it is recorded (it reads every 200 ms),
  *                           a refused start (kind 'refused') among them. Returns a function that stops it after reading
  *                           once more.
@@ -507,8 +508,12 @@ function readEvents(dir) {
   return out;
 }
 
+/* The proxy's variables, and the switch that keeps the app-server's remote control from starting: it would wait for a
+   ChatGPT sign-in, saying so every second, to connect to chatgpt_base_url, and config.toml has no key that turns it off
+   (features.remote_control is ignored; allow_remote_control is read only from the system's requirements.toml). */
 function proxyEnv(url) {
-  return { HTTPS_PROXY: url, HTTP_PROXY: url, ALL_PROXY: url, https_proxy: url, http_proxy: url, all_proxy: url, NO_PROXY, no_proxy: NO_PROXY };
+  return { HTTPS_PROXY: url, HTTP_PROXY: url, ALL_PROXY: url, https_proxy: url, http_proxy: url, all_proxy: url, NO_PROXY, no_proxy: NO_PROXY,
+    CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED: '1' };
 }
 
 /** Starts the guard of folder `dir`: its proxy in a process of its own, which ends with this one. */

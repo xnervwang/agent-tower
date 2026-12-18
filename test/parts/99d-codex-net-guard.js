@@ -77,8 +77,9 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const seen = [];
   const stopWatch = G.watch(guard, (e) => seen.push(e), 50);
   const env = guard.env();
-  eq([env.HTTPS_PROXY, env.https_proxy, env.ALL_PROXY, env.NO_PROXY.split(',').sort().join(',')], [guard.url, guard.url, guard.url, '127.0.0.1,::1,localhost'],
-    'env() sends HTTPS, HTTP and every other proxied connection to the guard, all but this machine\'s');
+  eq([env.HTTPS_PROXY, env.https_proxy, env.ALL_PROXY, env.NO_PROXY.split(',').sort().join(','), env.CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED],
+    [guard.url, guard.url, guard.url, '127.0.0.1,::1,localhost', '1'],
+    'env() sends HTTPS, HTTP and every other proxied connection to the guard, all but this machine\'s, and keeps remote control off');
   const connect = (target) => new Promise((resolve) => {
     const s = net.connect(guard.port, '127.0.0.1', () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`));
     let got = '';
