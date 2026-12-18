@@ -358,18 +358,23 @@ async function officialFrame(page, ready, ms = OPEN_MS) {
   }, ms, 500);
 }
 
-/* In Codex's own page: whether an element of its timeline, on top at its own place in the window, holds `want`, so
-   that the title in the page's header and a text the page keeps out of sight (a route it is leaving, a copy it
-   measures) do not count. */
+/* In Codex's own page: whether an element of its timeline holds `want`, on top at its own place in the window, or
+   scrolled out of the timeline's view above or below it (the page opens a conversation at its end), so that the title
+   in the page's header and a text the page keeps out of sight (a route it is leaving, a copy it measures) do not
+   count. */
 const SHOWN = (want) => {
   const log = document.querySelector('[data-app-action-timeline-scroll]');
   if (!log) return false;
+  const view = log.getBoundingClientRect();
   const w = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
     if (!n.nodeValue.includes(want) || !n.parentElement) continue;
+    if (getComputedStyle(n.parentElement).visibility === 'hidden') continue;
     for (const r of n.parentElement.getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue;
+      if (r.bottom <= view.top || r.top >= view.bottom) return true;
       const x = r.left + Math.min(r.width / 2, 8), y = r.top + r.height / 2;
-      if (r.width < 1 || r.height < 1 || x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
+      if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
       const top = document.elementFromPoint(x, y);
       if (top && (top === n.parentElement || n.parentElement.contains(top) || top.contains(n.parentElement))) return true;
     }
