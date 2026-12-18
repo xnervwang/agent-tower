@@ -1049,9 +1049,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         continue;
       }
       const compacted = compaction && /^\/compact(?:\s|$)/.test(shown.trim()) ? compaction : null;
-      if (!compacted) flushCompaction();
+      /* A compaction the program made as this message was sent comes between the turn before and this one, as Claude
+         Code's panel draws its line, and as the replay from that compaction puts it after the page before it. */
       end('endTurn', before);
       release();
+      if (!compacted) flushCompaction();
       /* A notice the engine sent (mapper.js NOTICE_HEAD) is a message nobody typed, and the turn it began the
          conversation's own, as they were while it ran; unless the program joined words the user typed meanwhile after
          its end line (chat/src/notices.js splitEnd), when the turn is the user's. */

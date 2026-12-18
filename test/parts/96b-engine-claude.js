@@ -729,7 +729,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   eq(evs.map((e) => [e.type, tA(e) || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
     [['turnStart', 'turn 1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
       ['compaction', 'completed'], ['turnEnd', 'turn 1'], ['turnStart', 'turn 2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'turn 2'], ['title', 'Files in the folder']],
-    'a short transcript with a compaction replays whole: each typed message as a turn with its replies and tools, leaving out model-only, subagent and interruption records, with the compaction marked where it came, and ends with the title');
+    'a short transcript with a compaction replays whole: each typed message as a turn with its replies and tools, leaving out model-only, subagent and interruption records, with a compaction the user stopped the turn after marked in that turn, and ends with the title');
   eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ')],
     ['claude/claude-x', 'u-1', true],
     'the replay keeps the model of each turn and the id of each message, and names a turn begun by a typed message after that message\'s uuid');

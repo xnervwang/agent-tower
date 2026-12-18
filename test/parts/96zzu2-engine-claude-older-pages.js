@@ -123,6 +123,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const c = evs.findIndex((e) => e.type === 'compaction');
       eq(at('Question 3') >= 0 && at('Question 3') < c && c < at('Question 4'), true,
         `in one ${said} the compaction comes between the turns before it and those after it`);
+      eq([evs[c - 1] && evs[c - 1].type, evs[c + 1] && evs[c + 1].type], ['turnEnd', 'turnStart'],
+        `in one ${said} the compaction is in no turn: the turn before it has ended and the next begins after it, as its line is drawn between them`);
     }
   });
   await section('over 5 MiB, with a compaction', async () => {
