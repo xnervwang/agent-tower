@@ -1693,9 +1693,11 @@ body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-mode
 
 /* ---- The row under the box ---- */
 /* The row under the box has no button for the folder's other conversations, as Codex's composer footer has none; the
-   page lists them under its header's history button. */
+   page lists them under its header's history button. It has not given way to a narrow row, so the … button's menu
+   does not list it (composer-fit.js; chat.css sets --given-way in a narrow row). */
 body.cx-chrome #tools #historyBtn {
   display: none;
+  --given-way: 0;
 }
 /* The agent map's pill ("goal paused", "1 timer") ends the row's left part, right before its spacer (codex-chrome.js
    puts it there), so that it takes only the spacer's room. In a wider box it stays in the row while every part fits,

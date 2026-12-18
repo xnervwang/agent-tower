@@ -8596,9 +8596,11 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
 }
 /* A page with the header has no history button in the row under the message box, as the Claude Code panel's has
    none: the conversation list opens the folder's other conversations. The header and the bottom bar are both children
-   of the body; a :has() rule on the body would have the browser check the whole page again after any change in it. */
+   of the body; a :has() rule on the body would have the browser check the whole page again after any change in it.
+   Hidden so whatever the row's width, it has not given way, and the … button's menu does not list it (composer-fit.js). */
 #pageHead ~ #bottom #tools #historyBtn {
   display: none;
+  --given-way: 0;
 }
 /* In a tab a Codex page has the new look's header (claude-page-head.css), measured from the column's edges as a Codex
    page lays out its log and its message box, the page's sides. Codex's More and Settings (codex-chrome.js) are as

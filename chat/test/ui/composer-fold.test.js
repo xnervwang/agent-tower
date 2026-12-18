@@ -122,6 +122,13 @@ test('the … button shows while its menu lists any button, the buttons in it ar
   assert.match(CSS, /@container tools \(max-width: 290px\) \{\n\s*body\[data-agent\] #tools \.cl-review \{\n\s*display: none;\n\s*--given-way: 1;/);
   assert.match(CSS, /@container tools \(max-width: 250px\) \{\n\s*body\[data-agent\] #tools #historyBtn \{\n\s*display: none;\n\s*--given-way: 1;/);
   assert.match(CSS, /#subMenu, #toolsMenu \{/, 'its menu drawn as the subagent filter\'s');
+  /* Where the history button is hidden at every width, it has not given way, and the menu does not list it: on a page
+     with the header, over chat.css's narrow-row rule by its ids, and on a Codex page, by coming after it. */
+  assert.match(CSS, /\n#pageHead ~ #bottom #tools #historyBtn \{\n\s*display: none;\n\s*--given-way: 0;\n\}/);
+  const CHROME = read('media', 'codex-chrome.css');
+  assert.match(CHROME, /\nbody\.cx-chrome #tools #historyBtn \{\n\s*display: none;\n\s*--given-way: 0;\n\}/);
+  const files = read('src', 'ui', 'page-files.js');
+  assert.ok(files.indexOf("['media', 'codex-chrome.css']") > files.indexOf("['media', 'chat.css']"), 'codex-chrome.css after chat.css');
   const SCRIPT = read('media', 'composer-fit.js');
   assert.match(SCRIPT, /more\.id = 'toolsMore';[\s\S]*more\.setAttribute\('aria-haspopup', 'menu'\);/);
   assert.match(SCRIPT, /menu\.setAttribute\('role', 'menu'\);/);
