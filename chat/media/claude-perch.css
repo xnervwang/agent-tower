@@ -109,8 +109,7 @@ body[data-agent="Claude Code"] .cc-perch-stage:is([data-still], .vscode-reduce-m
    on the box's top 20px in from its right edge (--cc-perch-top and --cc-perch-right give those edges in the box it is
    laid out in) and drawn over whatever is above the box, in a high contrast theme as well. What is drawn around it,
    such as the z while it sleeps, may rise above its head. Only its body takes the pointer, so a click on it makes it
-   greet. It is not drawn while the log has too little room over the box, something stands over the box (data-off), or a
-   menu is open over the box. */
+   greet. It is not drawn with data-off (claude-perch.js measureBox) or while a menu is open over the box. */
 body[data-agent="Claude Code"] #composer > .cc-perch-box {
   position: absolute;
   top: calc(var(--cc-perch-top, 0px) - 8 * var(--cc-cell, 3px));

@@ -4700,7 +4700,8 @@
       if (at >= 0) return styleRowId(rows[at], at);
       return m.styles.length ? '' : `${STYLE_LIST_ID}-empty`;
     }
-    /* What the message box says while the menu is open: the list it drives and the lit row. */
+    /* The ARIA attributes the message box carries while the menu is open: the list it controls and the highlighted
+       row. */
     function markStyleInput(m) {
       const input = deps.input;
       if (!input || typeof input.setAttribute !== 'function') return;
@@ -4709,7 +4710,8 @@
       if (id) input.setAttribute('aria-activedescendant', id);
       else if (typeof input.removeAttribute === 'function') input.removeAttribute('aria-activedescendant');
     }
-    /* Lights the menu's row `m.lit` on the rows drawn, without drawing them again (the pointer is over one of them). */
+    /* Marks row `m.lit` as highlighted on the rows already drawn, without redrawing them (the pointer is over one of
+       them). */
     function lightStyleRows(m) {
       for (const row of m.el.querySelectorAll('.cl-style-row')) {
         const on = row.id === styleLitId(m);

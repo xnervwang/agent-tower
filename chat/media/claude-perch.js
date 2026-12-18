@@ -26,11 +26,11 @@
  *   room in a view under 600px times that scale (offOf). Nor in a high contrast theme (claude-perch.css). It hides while
  *   less than 97% of it is in sight (`data-cut`).
  * - The message box of an empty conversation has a figure of its own (paintBox, which media/claude-permission-mode.js
- *   calls whenever it paints the line over the box): the panel's, in frames (BOX_FRAMES), on the box's top 20px in from
- *   its right edge, in a high contrast theme too. It greets 1.6s after it shows and when clicked, and falls asleep
- *   after a minute with the page focused and nothing pressed, a z over its head, until a key or a press wakes it
- *   (player). It gives way to a request card's figure, and is not drawn while the log has less room over the box than
- *   its height or something stands over the box. With motion reduced it stands still.
+ *   calls whenever it paints the line over the box), on the box's top 20px in from its right edge, in a high contrast
+ *   theme too. It greets 1.6s after it shows and when clicked, and falls asleep after a minute with the page focused
+ *   and nothing pressed, a z over its head, until a key or a press wakes it (player). It gives way to a request card's
+ *   figure, and is not drawn while the log has less room over the box than its height or something stands over the box.
+ *   With motion reduced it stands still.
  */
 (function (root, factory) {
   const api = factory();
@@ -246,9 +246,9 @@
     return s.el;
   }
   /* The figure that sits on the message box of an empty conversation, as the panel's new look draws it (paintBox,
-     claude-perch.css): 24 by 16 of its own pixels, two to a cell, so 36 by 24 at a scale of 1. Each frame is its body,
-     its shade, its eyes and what is drawn around it (the z over its head as it sleeps), as paths in its own pixels; the
-     frames are the Claude Code extension's own (ThirdPartyNotices.txt). */
+     claude-perch.css): 24 by 16 of its own pixels, two to a cell, so 36 by 24 at a scale of 1. Each frame is four paths
+     in its own pixels: body, shade, eyes, and what is drawn around it (the z over its head as it sleeps); the frames
+     are the Claude Code extension's own (ThirdPartyNotices.txt). */
   const BOX_FRAMES = Object.freeze([
     ['M4 0h16v2h-16zM4 2h2v2h-2zM8 2h8v2h-8zM18 2h2v2h-2zM0 4h24v4h-24zM4 8h16v4h-16zM4 12h2v4h-2zM8 12h2v4h-2zM14 12h2v4h-2zM18 12h2v4h-2z', '', 'M6 2h2v2h-2zM16 2h2v2h-2z', ''],
     ['M4 1h16v2h-16zM4 3h20v2h-20zM4 5h2v2h-2zM8 5h16v1h-16zM8 6h7v1h-7zM18 6h6v1h-6zM1 7h19v3h-19zM2 10h18v1h-18zM4 11h16v2h-16zM4 13h2v3h-2zM8 13h2v3h-2zM14 13h2v3h-2zM18 13h2v3h-2z', '', 'M6 5h2v2h-2zM15 6h3v1h-3z', ''],
@@ -299,11 +299,10 @@
   const GREET = Object.freeze([[0, 4], [1, 1], [2, 1], [1, 1], [2, 2], [3, 1], [4, 2], [5, 1], [6, 1], [7, 1], [8, 1], [9, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [11, 1], [12, 1], [10, 1], [13, 1], [14, 1], [15, 1], [16, 1], [17, 2], [18, 1], [19, 1], [0, 2]]);
   const SLEEP = Object.freeze([[0, 4], [20, 2], [21, 2], [22, 2], [23, 5], [24, 5], [25, 1], [26, 4], [27, 2], [23, 3], [24, 5], [25, 3], [26, 2], [27, 4], [23, 1], [24, 5], [25, 5]]);
   const WAKE = Object.freeze([[0, 1], [28, 2], [29, 2], [30, 3], [29, 2], [31, 3], [29, 2], [32, 2], [0, 2], [33, 2], [34, 2], [35, 3], [34, 2], [35, 3], [34, 2], [33, 2], [0, 2], [36, 1], [37, 2], [38, 2], [37, 2], [39, 2], [37, 2], [36, 2], [0, 2], [40, 1], [41, 2], [42, 2], [41, 2], [42, 2], [41, 2], [43, 1], [44, 1], [0, 7]]);
-  /* GREET, SLEEP and WAKE are its moves: each step is a frame and the number of twelfths of a second it stays. The
-     figure greets GREET_AFTER ms after it appears and whenever it is clicked. With the page focused and nothing pressed
-     for SLEEP_AFTER ms it lies down and sleeps, repeating the steps from SLEEP_LOOP on; SLEEP_FOR ms later it holds the
-     last one. A key or a press wakes it (WAKE). While the page is not focused it does not fall asleep, and a sleep
-     under way stops where it is. */
+  /* GREET, SLEEP and WAKE are its moves: each step is a frame and the number of twelfths of a second it stays. With the
+     page focused and nothing pressed for SLEEP_AFTER ms it lies down and sleeps, repeating the steps from SLEEP_LOOP
+     on; SLEEP_FOR ms later it holds the last one. A key or a press wakes it (WAKE). While the page is not focused it
+     does not fall asleep, and a sleep under way stops where it is. */
   const SLEEP_LOOP = 4;
   const GREET_AFTER = 1600;
   const SLEEP_AFTER = 60000;
@@ -399,12 +398,11 @@
     if (doc.body && doc.body.classList.contains('vscode-reduce-motion')) return true;
     try { return !!(win && typeof win.matchMedia === 'function' && win.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { return false; }
   }
-  /* Whether a request card on page `doc` has its figure: the box's figure gives way to it, as the panel's does to an
-     open request. */
+  /* Whether page `doc` shows a request card's figure: the box's figure gives way to it, as the panel's does to an open
+     request. */
   const cardsOn = (doc) => [...perches.values()].some((s) => s.doc === doc);
   /* Lays the box figure out: its cell size; the message box's top and right edges, measured inside the edges of the
-     figure's offset parent (which need not be the message box); and data-off while the log has less room over the box
-     than the figure's height or something stands over the box. */
+     figure's offset parent (which need not be the message box); and data-off (see the file head). */
   function measureBox(box, s) {
     const win = s.doc.defaultView;
     const cell = cellOf(win && win.devicePixelRatio);
@@ -420,8 +418,8 @@
     const room = log ? box.getBoundingClientRect().top - log.getBoundingClientRect().top : Infinity;
     s.el.toggleAttribute('data-off', room < 8 * cell || overBox(box));
   }
-  /* Whether something is shown over message box `box` in the bar it stands in (a line, a bar or a card before it): the
-     figure would stand on it, where the panel hides its figure under its notices. */
+  /* Whether anything shows above message box `box` in its parent (a line, a bar or a card before it): the figure would
+     stand on it, where the panel hides its figure under its notices. */
   function overBox(box) {
     for (let e = box.previousElementSibling; e; e = e.previousElementSibling) {
       if (!e.hidden && !e.classList.contains('cc-perch') && e.getClientRects().length) return true;
@@ -442,7 +440,6 @@
          parent, which moves with what is over the box. */
       const R = doc.defaultView && doc.defaultView.ResizeObserver;
       if (typeof R === 'function') s.sizes = new R(() => { if (s.el.isConnected) measureBox(box, s); });
-      /* Elements added to, removed from, shown or hidden in the box's parent, which may come to stand over the box. */
       const M = doc.defaultView && doc.defaultView.MutationObserver;
       if (typeof M === 'function' && box.parentNode) {
         s.over = new M(() => { if (s.el.isConnected) measureBox(box, s); });
@@ -451,8 +448,6 @@
     }
     s.o = o;
     watch(doc);
-    /* While a request card shows its figure, the box figure is taken off but kept, so it comes back when the card
-       goes. */
     if (cardsOn(doc)) { hideBox(s); return null; }
     if (s.el.parentNode !== box) {
       box.prepend(s.el);

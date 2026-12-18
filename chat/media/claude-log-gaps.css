@@ -55,9 +55,8 @@ body.vscode-light:not([data-agent="Codex"]) .turn-error .error-way:hover {
   background: var(--vscode-button-secondaryHoverBackground, var(--at-fill-hover));
 }
 
-/* A message a hook blocked: 14.5px under your message, 5px of room over and under its lines, its title 7px under the
-   block's top and its lines 20px in; the warning sign 15px wide, 1px out to the left of the block, centred on the
-   title's line. */
+/* A message a hook blocked: 14.5px under your message, its title 7px under the block's top, and the warning sign
+   centred on the title's line. */
 body:not([data-agent="Codex"]) .notice.prompt-blocked {
   padding-top: 5px;
   padding-bottom: 5px;

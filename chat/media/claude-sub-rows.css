@@ -73,8 +73,8 @@ body:not([data-agent="Codex"]) #tools #subBtn.runs {
 body:not([data-agent="Codex"]) #tools #subBtn:focus-visible {
   outline-offset: 1px;
 }
-/* On a Claude Code or OpenCode page it has no margin of its own, as Claude Code Plus's button beside the mode has none:
-   the row's gap alone separates it from its neighbours. */
+/* On a Claude Code or OpenCode page it has no margin, like Claude Code Plus's button beside the mode: the row's gap
+   alone separates it from its neighbours. */
 body:not([data-agent="Codex"]) #tools #subBtn {
   margin: 0;
 }

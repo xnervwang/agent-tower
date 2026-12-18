@@ -39,10 +39,9 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) .exit-box > .codicon-e
   color: var(--cc-error-text);
 }
 
-/* × under the pointer in the page's primary ink on the panel's hover fill, that ink at 14% (11% in a light theme), as
-   the panel's icon buttons are. A high contrast theme keeps the page's hover fill, none in a dark one and the list's
-   in a light one, and draws a dashed 1px line of the focus colour inside the button's edge unless the keys have put
-   the focus on it. */
+/* × under the pointer in the page's primary ink on a faint fill of that ink, as the panel's icon buttons are. A high
+   contrast theme keeps the page's hover fill, none in a dark one and the list's in a light one, and draws a dashed line
+   of the focus colour inside the button's edge unless the button has keyboard focus. */
 body:not([data-agent="Codex"]) .exit-close:hover {
   color: var(--cc-primary, var(--vscode-foreground));
   background: color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 14%, transparent);
@@ -75,7 +74,7 @@ body:not([data-agent="Codex"]) .exit-detail {
 }
 /* In a light theme the output sits on the page's own well colour (claude-look.css --cc-well), as on the panel, where it
    depends on where the page is: 3% black in an editor tab, the editor's background in the side bar. A dark theme keeps
-   chat.css's well of an error's output, a high contrast theme its own. */
+   chat.css's well for an error's output, and a high contrast theme keeps its own. */
 body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-detail {
   --at-well: var(--cc-well);
 }

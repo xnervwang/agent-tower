@@ -148,9 +148,8 @@
 
   /* The characters row `row` changed against its partner `partner` (both { k, t, o?, n?, follows? }), as [start, end]
      ranges of its text in order; [] for two lines not alike enough. For a line cut short (media/claude-line-cut.js),
-     the characters it keeps from its cut-off end (`follows`) are compared too, and its ranges stop at the end of its
-     shown text: two such lines are alike enough when they have half their characters in common counting those, or half
-     of what each of them shows. */
+     its `follows` are compared too, and its ranges stop at the end of its shown text: two such lines are alike enough
+     when they have half their characters in common counting those, or half of what each of them shows. */
   function changedIn(row, partner) {
     if (!row || !partner || (row.k !== '-' && row.k !== '+')) return [];
     const own = textOf(row);

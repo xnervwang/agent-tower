@@ -2031,9 +2031,9 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
   color: var(--at-ink-quiet);
   text-align: center;
 }
-/* Learn more about MCP takes the width of its words alone. Add server and Add hook in the MCP and Hooks dialogs' title
-   bars take, under the pointer, the panel's hover fill and no underline. In a high contrast theme the link and Add
-   server are underlined. */
+/* Learn more about MCP is only as wide as its words. Add server and Add hook in the MCP and Hooks dialogs' title bars
+   take, under the pointer, the panel's hover fill and no underline. In a high contrast theme the link and Add server
+   are underlined. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
   align-self: flex-start;
 }
@@ -2720,15 +2720,15 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box .cl-plugin-desc + .cl
   margin-top: 4px;
 }
 /* Hooks, Permission rules and Memory as wide as the panel's: what they hold reaches 8px into the dialog's padding at
-   either side and keeps the 8px at its right for its scroll bar whether or not it shows, so that a row's words end
-   16px from the dialog's edge and its highlight 8px from it, scrolled or not. */
+   either side and keeps the 8px at its right for its scroll bar whether or not it shows, so that a row's words end 16px
+   from the dialog's edge and its highlight 8px from it, whether or not it scrolls. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box:is(.cl-settings-box, .cl-hooks-box) > .cl-dialog-content {
   margin-right: -8px;
   scrollbar-gutter: stable;
 }
-/* Plugins as the panel's: its tabs right under the title, without the 3px the other dialogs leave there, and kept there
-   while the list scrolls under them; what it holds keeps 5px and its 8px scroll bar at its right, 13px into the
-   dialog's padding, so the tabs, the search and the list keep one width whether the list scrolls or not. */
+/* In Plugins the tabs sit right under the title, without the 3px the other dialogs leave there, and stay there while
+   the list scrolls under them; the content keeps 5px and its 8px scroll bar at its right, 13px into the dialog's
+   padding, so the tabs, the search and the list keep one width whether the list scrolls or not. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box > .cl-dialog-head + .cl-dialog-content {
   margin-top: 0;
 }
@@ -2743,9 +2743,8 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box > .cl-dialog-content 
   z-index: 1;
   background: var(--at-raised);
 }
-/* Permission rules with rules saved: the first kind's heading at the top of the dialog's content. A rule's words and
-   Remove share its first line, and what the rule does runs under them across the whole row (100cqw); Remove's edge is
-   drawn inside it. */
+/* Permission rules with rules saved: a rule's words and Remove share its first line, and what the rule does runs under
+   them across the whole row (100cqw); Remove's edge is drawn inside it. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-dialog-content > .cl-rule-section:first-child > .cl-rule-heading {
   margin-top: 0;
 }

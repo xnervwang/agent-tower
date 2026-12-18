@@ -102,8 +102,8 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::before {
   content: '(';
 }
-/* The pattern starts 3px plus a space after the search's name, as on the panel: the head's 6px gap less 3, then a space
-   in the words' font before the opening quote. */
+/* The pattern starts 3px plus a space after the search's name: the head's 6px gap less 3, then a space in the words'
+   font before the opening quote. */
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary:has(> .tool-pattern:first-child) {
   margin-inline-start: -3px;
 }
@@ -536,7 +536,7 @@ body:not([data-agent="Codex"]) .tool-head > .tool-request {
   padding: 0 4px;
   border-radius: 6px;
 }
-/* On an MCP call's row, Request keeps 6px after the call's state (Declined, Interrupted), as on the panel. */
+/* On an MCP call's row, Request keeps 6px after the call's state (Declined, Interrupted). */
 body:not([data-agent="Codex"]) .tool[data-tool^="mcp__"] > .tool-head > .tool-state:not(:empty) + .tool-request {
   margin-inline-start: 0;
 }
