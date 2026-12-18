@@ -118,7 +118,11 @@ function stopReasonOf(turn) {
 }
 
 const KIND_WORD = { add: 'Add', delete: 'Delete', update: 'Update' };
+/* What Codex writes after a moved file's hunks ("Moved to: <its new path>"), which is not a line of the patch. */
+const MOVED_NOTE = /\n+Moved to: [^\n]*\n?$/;
 
+/* The patch text of a fileChange item's `changes`, as Codex's apply_patch writes it. Codex gives an added file's diff
+   and a deleted file's diff as the file's text, without hunks: its lines are the lines added and the lines removed. */
 function patchTextOf(changes) {
   const out = ['*** Begin Patch'];
   for (const c of Array.isArray(changes) ? changes : []) {
@@ -126,10 +130,14 @@ function patchTextOf(changes) {
     const type = (c.kind && c.kind.type) || 'update';
     out.push(`*** ${KIND_WORD[type] || 'Update'} File: ${c.path}`);
     if (type === 'update' && c.kind.move_path) out.push(`*** Move to: ${c.kind.move_path}`);
-    const diff = String(c.diff || '');
+    let diff = String(c.diff || '');
+    if (type === 'update' && c.kind.move_path) diff = diff.replace(MOVED_NOTE, '\n');
+    const whole = (type === 'add' || type === 'delete') && !/^@@/m.test(diff);
     for (const line of diff.split('\n')) {
       if (/^(diff --git |index |--- |\+\+\+ )/.test(line)) continue;
-      if (type === 'add' && line && !/^[+@]/.test(line)) out.push(`+${line}`); else if (line !== '') out.push(line);
+      if (whole && line) out.push(`${type === 'add' ? '+' : '-'}${line}`);
+      else if (type === 'add' && line && !/^[+@]/.test(line)) out.push(`+${line}`);
+      else if (line !== '') out.push(line);
     }
   }
   out.push('*** End Patch');
