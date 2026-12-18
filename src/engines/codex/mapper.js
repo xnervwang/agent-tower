@@ -931,19 +931,30 @@ function historyEvents(thread) {
 
   /* A plan update as the live mapper gives turn/plan/updated; the model's questions as the live conversation asks them
      (src/engines/codex/conversation.js, item/tool/requestUserInput), settled, each answered with what Codex gave the
-     model (several answers as Codex's panel writes them, joined with commas). */
+     model (several answers as Codex's panel writes them, joined with commas): an answer that is none of a question's
+     options is the user's own words, in the question's box for them, as the live form sent it (conversation.js gives
+     Codex the box's words when no option is picked). Questions Codex was given an empty answer to, as when they were
+     let go unanswered, were not blocking (Codex sends them so), and settle as dismissed: the page says Codex went on
+     without the answer. One Codex was given nothing for (its turn stopped first) stays as it was. */
   const planEvents = (turnId, p) => {
     if (p.questions) {
-      const { questions, schema, message } = native.userInputFormOf(p.questions);
+      const { questions, schema, message, own } = native.userInputFormOf(p.questions);
       const answer = {};
       for (const q of questions) {
         const given = p.answers[q.id] && Array.isArray(p.answers[q.id].answers) ? p.answers[q.id].answers : [];
         const words = given.filter((a) => a != null && String(a).trim()).map(String);
-        if (words.length) answer[q.id] = words.join(', ');
+        const labels = new Set((Array.isArray(q.options) ? q.options : []).map((o) => String((o && o.label) || '')));
+        const box = own.get(q.id);
+        const typed = box ? words.filter((w) => !labels.has(w)) : [];
+        const picked = words.filter((w) => !typed.includes(w));
+        if (picked.length) answer[q.id] = picked.join(', ');
+        if (typed.length) answer[box] = typed.join(', ');
       }
       const requestId = `ask:${turnId}:${p.callId}`;
-      out.push({ type: 'question', requestId, message, schema, settled: 'accept', answer, at: p.at });
-      if (p.answeredAt > 0) out.push({ type: 'questionSettled', requestId, action: 'accept', answer, at: p.answeredAt });
+      const none = !Object.keys(answer).length && p.answeredAt > 0;
+      const settled = none ? 'cancel' : 'accept';
+      out.push({ type: 'question', requestId, message, schema, settled, answer, at: p.at, ...(none ? { blocking: false } : {}) });
+      if (p.answeredAt > 0) out.push({ type: 'questionSettled', requestId, action: settled, answer, at: p.answeredAt });
       return;
     }
     const id = `plan:${turnId}:${p.callId}`;
