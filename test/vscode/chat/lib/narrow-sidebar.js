@@ -16,7 +16,10 @@
  * buttons' line beside +, and Manual whole; with lines selected the pill "3 lines" after the ring, cut short down to its
  * least width where the line has no room for it; with the cache cold the watch after the ring too, and the pill cut
  * short before the model's name is (or whole on a line of its own). The same page as while a turn runs, its stop
- * button in the send button's place: the mode whole there too. 240 pixels wide, with and without the lines selected, the row is not rough
+ * button in the send button's place: the mode whole there too. Then the side bar dragged in one go to 700 pixels and
+ * back, the row read on every frame (lib/frame-rows.js): while it widens the row never takes a line more than it had a
+ * frame before, and while it narrows never a line less, so that it does not flip between one line and two at the width
+ * where they meet (composer-fit.js stays()). 240 pixels wide, with and without the lines selected, the row is not rough
  * (lib/narrow-composer.js roughNow): every part is shown in full, no part overlaps another or leaves the row, and each
  * line has its parts on one centre line and starts where the row starts; how many lines it takes and which part goes on
  * which is left to the row. As in the panel, such a footer leaves out the cache's minutes; the model's tooltip still
@@ -50,6 +53,7 @@
 const fs = require('fs');
 const path = require('path');
 const { pillLookNow, chipLook, nameClaudeModel, roughNow, CLAUDE_MODEL_NAME } = require('./narrow-composer');
+const FR = require('./frame-rows');
 const { sideLeftAsFound } = require('./editor-room');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
@@ -324,6 +328,38 @@ async function run(t) {
   check(r1b.modeCut === 0 && ordered(r1b) && r1b.last === 'send-group' && !r1b.modelCut,
     `${SIDE} pixels wide, a Claude Code page as while a turn runs, its stop button in the send button's place: the mode, Manual, whole, + and / first on the buttons' line and the page's own buttons gone up the leftmost`, r1b);
   await runningLook(false, true);
+  await row((r) => slashStays(r));
+
+  // NS1c. Dragged in one go to 700 pixels and back, read on every frame: the row's lines change one way only each way.
+  const dragTo = async (want) => {
+    const edge = await page.evaluate(() => {
+      const b = document.getElementById('workbench.parts.auxiliarybar').getBoundingClientRect();
+      const s = [...document.querySelectorAll('.monaco-sash.vertical')].map((e) => e.getBoundingClientRect())
+        .find((r) => r.height > 100 && Math.abs((r.left + r.right) / 2 - b.left) < 4);
+      return s && { x: (s.left + s.right) / 2, y: b.top + b.height / 2, width: b.width };
+    });
+    if (!edge) return;
+    await page.mouse.move(edge.x, edge.y);
+    await page.mouse.down();
+    await page.mouse.move(edge.x - (want - edge.width), edge.y, { steps: 40 });
+    await page.mouse.up();
+    await sleep(800);
+  };
+  await f.evaluate(FR.startRows);
+  await f.evaluate(FR.rowsMark, 'wider');
+  await dragTo(700);
+  await f.evaluate(FR.rowsMark, 'narrower');
+  await dragTo(SIDE);
+  const frames = (await f.evaluate(FR.rowsStop).catch(() => null)) || [];
+  /* The frames whose row has a line more than the frame before while the side bar widens, or a line less while it
+     narrows. */
+  const flips = frames.filter((x, i) => i > 0 && x.mark === frames[i - 1].mark
+    && (x.mark === 'wider' ? x.lines > frames[i - 1].lines : x.lines < frames[i - 1].lines)).map((x) => ({ mark: x.mark, width: x.width, lines: x.lines, at: x.at }));
+  const seen = (mark) => [...new Set(frames.filter((x) => x.mark === mark).map((x) => x.lines))];
+  console.log(`  note  narrow side bar: dragged to 700 and back, ${frames.length} frames, lines while widening ${JSON.stringify(seen('wider'))}, narrowing ${JSON.stringify(seen('narrower'))}`);
+  check(frames.length > 20 && seen('wider').includes(1) && !flips.length,
+    `a Claude Code page's side bar dragged in one go from ${SIDE} to 700 pixels and back: on no frame does the row take a line more while it widens, or a line less while it narrows; it goes to one line once and back once`, { frames: frames.length, flips: flips.slice(0, 10) });
+  await widthTo(SIDE);
   await row((r) => slashStays(r));
 
   // NS2. Three lines selected in the editor.

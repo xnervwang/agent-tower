@@ -60,7 +60,10 @@
  * to its least width again before each next one, as the panel counts its chip at its least width at fit stage 1; else
  * the narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with
  * the steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them but the
- * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A file's pill, unlike a
+ * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A box wider than the width at
+ * which the row last took those lines, with the same parts, keeps them until it is LINES_SLACK pixels wider than that,
+ * as the narrow box's lines are kept until the box is that much wider than 400 pixels: dragged to and fro over the width
+ * where the row fits on one line, it changes its lines once each way rather than back and forth (stays()). A file's pill, unlike a
  * selection's, fits only with its name whole: a row that would cut it short to stay squeezed onto one line goes on to
  * the next squeeze, and to the narrow box's lines, where the pill has a line of its own (chat.css). A Codex page keeps
  * Codex's footer and is never marked (codex-chrome.css).
@@ -164,6 +167,18 @@
     return rank(a) > rank(b);
   }
 
+  /* How much wider than the width at which the row last needed the narrow box's lines a box with the same parts has to
+     be before it leaves them. */
+  const LINES_SLACK = 16;
+  /*
+   * Whether a box `width` wide, whose row's parts are `parts` (rowKey without the width) and which fits on one line,
+   * keeps the narrow box's lines: `last` is { width, parts }, the width at which the row last needed them with the parts
+   * it had then, or null.
+   */
+  function stays(last, width, parts) {
+    return !!last && last.parts === parts && width < last.width + LINES_SLACK;
+  }
+
   /*
    * Whether a Codex page's agent map pill goes up to the model's line: `need` the room it takes there (its width, its
    * margins and the gap before it, as the ring's is counted), `free` what that line has left past its last part once
@@ -173,7 +188,7 @@
     return need > 0 && need <= free;
   }
 
-  return { STEPS, ICONS, SQUEEZES, next, lower, wide, tighter, mapFits };
+  return { STEPS, ICONS, SQUEEZES, LINES_SLACK, next, lower, wide, tighter, stays, mapFits };
 }));
 
 (function () {
@@ -400,22 +415,32 @@
      file's name to "N lines selected" and back, keeps the fit that takes more off the row of the two, so that the pill
      changing its words back does not fit the row the other way again and move its other parts. */
   let held = null;
-  const rowKey = () => {
+  /* The parts the row shows, and with them the box's width (rowKey). */
+  const partsKey = () => {
     const parts = [...tools.children].filter(shown).map((e) => e.id || e.classList[0] || e.tagName);
     const cache = tools.querySelector('.cl-cache');
-    return `${composer.clientWidth}|${parts.join(',')}|${cache ? cache.dataset.cacheWindow || '' : ''}`;
+    return `${parts.join(',')}|${cache ? cache.dataset.cacheWindow || '' : ''}`;
   };
+  const rowKey = () => `${composer.clientWidth}|${partsKey()}`;
+  /* The width at which the row last needed the narrow box's lines, in the narrow box or as a wider box's fit, with its
+     parts then (F.stays). */
+  let linesAt = null;
   function fit() {
     queued = false;
     stageAt(0, []);
     if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
-    if (narrow()) { held = null; set(F.lower(look)); return; }
+    /* The parts read with no step taken, as a wider box reads them. */
+    if (narrow()) { held = null; set([]); linesAt = { width: composer.clientWidth, parts: partsKey() }; set(F.lower(look)); return; }
     set([]);
     if (!squeezes) return;
     let got = F.wide((stage, squeeze) => { stageAt(stage, squeeze); return lineFits(stage); }, hasSqueeze);
     const key = rowKey();
     if (held && held.key === key && F.tighter(held.got, got)) got = held.got;
     held = { key, got };
+    const parts = partsKey();
+    if (got.stage === 2) linesAt = { width: composer.clientWidth, parts };
+    else if (F.stays(linesAt, composer.clientWidth, parts)) got = { stage: 2, squeeze: [] };
+    else linesAt = null;
     stageAt(got.stage, got.squeeze);
     if (got.stage === 2) {
       composer.dataset.fit = 'lines';
