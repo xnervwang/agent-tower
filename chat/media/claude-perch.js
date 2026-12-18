@@ -27,10 +27,10 @@
  *   less than 97% of it is in sight (`data-cut`).
  * - The message box of an empty conversation has a figure of its own (paintBox, which media/claude-permission-mode.js
  *   calls whenever it paints the line over the box), on the box's top 20px in from its right edge, in a high contrast
- *   theme too. It greets 1.6s after it shows and when clicked, and falls asleep after a minute with the page focused
- *   and nothing pressed, a z over its head, until a key or a press wakes it (player). It gives way to a request card's
- *   figure, and is not drawn while the log has less room over the box than its height or something stands over the box.
- *   With motion reduced it stands still.
+ *   theme too. It greets 1.6s after it appears and when clicked. After a minute with the page focused and nothing
+ *   pressed it falls asleep, a z over its head, until a key or a press wakes it (player). It gives way to a request
+ *   card's figure, and is not drawn when the log above the box is shorter than the figure or something stands on top of
+ *   the box. With motion reduced it stands still.
  */
 (function (root, factory) {
   const api = factory();
@@ -301,8 +301,8 @@
   const WAKE = Object.freeze([[0, 1], [28, 2], [29, 2], [30, 3], [29, 2], [31, 3], [29, 2], [32, 2], [0, 2], [33, 2], [34, 2], [35, 3], [34, 2], [35, 3], [34, 2], [33, 2], [0, 2], [36, 1], [37, 2], [38, 2], [37, 2], [39, 2], [37, 2], [36, 2], [0, 2], [40, 1], [41, 2], [42, 2], [41, 2], [42, 2], [41, 2], [43, 1], [44, 1], [0, 7]]);
   /* GREET, SLEEP and WAKE are its moves: each step is a frame and the number of twelfths of a second it stays. With the
      page focused and nothing pressed for SLEEP_AFTER ms it lies down and sleeps, repeating the steps from SLEEP_LOOP
-     on; SLEEP_FOR ms later it holds the last one. A key or a press wakes it (WAKE). While the page is not focused it
-     does not fall asleep, and a sleep under way stops where it is. */
+     on; SLEEP_FOR ms later it holds the last one. While the page is not focused it does not fall asleep, and a sleep
+     under way stops where it is. */
   const SLEEP_LOOP = 4;
   const GREET_AFTER = 1600;
   const SLEEP_AFTER = 60000;
@@ -310,7 +310,7 @@
   const TICK = 1000 / 12;
 
   /* Plays the box figure's moves on `svg` (its four paths) in page `doc`. o.timers: { set, clear } in place of the
-     window's timers (the tests'). Gives back { end, now } (now: the move playing and its step). */
+     window's timers (the tests'). Returns { end, now }; now() gives the move playing and its step. */
   function player(svg, doc, o = {}) {
     const win = doc.defaultView;
     const set = (o.timers && o.timers.set) || ((fn, ms) => win.setTimeout(fn, ms));
@@ -426,8 +426,8 @@
     }
     return false;
   }
-  /* Draws or takes away the figure on message box `box`. o: { on (the conversation has nothing in it yet), still
-     (motion reduced), doc, timers (as player's) }. Not drawn while a request card has its figure. */
+  /* Draws or removes the figure on message box `box`. o: { on (the conversation has nothing in it yet), still (motion
+     reduced), doc, timers (as player's) }. Not drawn while a request card has its figure. */
   function paintBox(box, o = {}) {
     if (!box) return null;
     const doc = o.doc || box.ownerDocument;

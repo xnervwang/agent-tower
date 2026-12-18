@@ -1430,10 +1430,10 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-di
 }
 /* The Output styles menu (claude-extras.js openStyleMenu), laid out like the one in the Claude Code panel's new look:
    where the / list stands over the message box (chat.css #menu), from the box's left end, as wide and as high as that
-   list, with the edge, corners and shadow of the panel's menus (claude-menu-look.css). The heading Output style in the
-   menu's quiet ink; rows 26px high at the usual font size, inset from the menu's sides; the check and the chevron after
-   the name; a separator over Build a custom style. The highlighted row on the menu's light fill, inside a 1px ring of
-   the focus colour unless the pointer highlighted it; the style in use in the strong ink. */
+   list, framed like the panel's menus (claude-menu-look.css). The heading Output style in the menu's quiet ink; rows
+   26px high at the usual font size, inset from the menu's sides; the check and the chevron after the name; a separator
+   over Build a custom style. The highlighted row on the menu's light fill, inside a 1px ring of the focus colour unless
+   the pointer highlighted it; the style in use in the strong ink. */
 .cl-style-menu {
   position: absolute;
   left: 0;
@@ -2031,9 +2031,8 @@ body:not([data-agent="Codex"]) .cl-mcp-box .cl-mcp-none {
   color: var(--at-ink-quiet);
   text-align: center;
 }
-/* Learn more about MCP is only as wide as its words. Add server and Add hook in the MCP and Hooks dialogs' title bars
-   take, under the pointer, the panel's hover fill and no underline. In a high contrast theme the link and Add server
-   are underlined. */
+/* Learn more about MCP is only as wide as its words. In a high contrast theme the link and Add server are
+   underlined. */
 body:not([data-agent="Codex"]) .cl-mcp-box .cl-hook-foot > .cl-link {
   align-self: flex-start;
 }

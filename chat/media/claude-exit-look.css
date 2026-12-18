@@ -40,8 +40,8 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) .exit-box > .codicon-e
 }
 
 /* × under the pointer in the page's primary ink on a faint fill of that ink, as the panel's icon buttons are. A high
-   contrast theme keeps the page's hover fill, none in a dark one and the list's in a light one, and draws a dashed line
-   of the focus colour inside the button's edge unless the button has keyboard focus. */
+   contrast theme keeps the page's hover fill, which is no fill in the dark theme and the list's hover fill in the light
+   one, and draws a dashed line of the focus colour inside the button's edge unless the button has keyboard focus. */
 body:not([data-agent="Codex"]) .exit-close:hover {
   color: var(--cc-primary, var(--vscode-foreground));
   background: color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 14%, transparent);

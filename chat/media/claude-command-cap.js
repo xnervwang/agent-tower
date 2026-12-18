@@ -89,9 +89,9 @@
   const isAsk = (e) => !!e.classList && (e.classList.contains('permission') || e.classList.contains('question'));
   /* Whether `log` holds requests (permission, question or dialog cards) and nothing else of the conversation: each
      request still waiting for its answer or answered and hidden, and no other row but the working line and the empty
-     queue. The panel keeps its requests out of the conversation's messages, so for the panel a conversation whose
-     program asks before its first message is empty, and stays empty once its card is answered and gone. The figure over
-     a card (claude-perch.js) is a log row of its own (data-perch) and does not count. Whether one of them waits is
+     queue. The panel keeps its requests out of the conversation's messages, so a conversation whose program asks before
+     its first message is empty, and stays empty once its card is answered and gone. The figure over a card
+     (claude-perch.js) is a log row of its own (data-perch) and does not count. Whether one of them waits is
      asksTop's. */
   function asksOnly(log) {
     if (!log || !log.children) return false;

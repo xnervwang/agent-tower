@@ -14,9 +14,9 @@
  *   shown too (`--spare`); more than that puts a row under the command, Show more where its words start and Open in
  *   editor at the right (footOf).
  * - Show more shows the whole command (shownRows), under Show less, which folds it again.
- * - Over its permission request's card folded to its title (lifted), it shows LIFTED_ROWS rows the same way, with Show
- *   more under them once two or more rows are hidden, as the panel's Bash row does then. A shorter command shows all
- *   its rows there too.
+ * - Over a lifted card (its permission request's card folded to its title), it shows LIFTED_ROWS rows the same way,
+ *   with Show more under them once two or more rows are hidden, as the panel's Bash row does then. A shorter command
+ *   shows all its rows there too.
  *
  * A command of several lines whose box opens in an editor on a click whatever it shows, as the panel's does (opens:
  * longer than LONG characters, or of more than OPEN_LINES lines), each line a row block of its own in the box
@@ -106,7 +106,6 @@
 
   /* The rows a folded command of one line shows: ROWS, or all of them once Show more was pressed (`presses` over 0). */
   const shownRows = (presses) => (Number(presses) > 0 ? ALL : ROWS);
-  /* The rows a folded command shows over a lifted card, or each line of it when it has several. */
   const LIFTED_ROWS = 1;
 
   /* Whether the row of `entry` waits on its permission request with the card folded to its title: the page then marks
