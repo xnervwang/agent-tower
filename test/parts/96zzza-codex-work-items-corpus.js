@@ -42,7 +42,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const asks = [...items.planUpdatesOf(write(byName.get('questions'))).values()].flatMap((t) => t.asks);
   eq(asks.map((q) => [q.questions.map((x) => x.id), q.answers]), [
     [['target', 'tests'], { target: { answers: ['Release (Recommended)'] }, tests: { answers: ['Yes (Recommended)'] } }],
-    [['bucket'], { bucket: { answers: ['user_note: Use the staging bucket instead'] } }],
+    [['bucket'], { bucket: { answers: ['Use the staging bucket instead'] } }],
     [['skip'], {}],
   ], 'the model\'s questions, recorded under Codex\'s message_user namespace, are read back with their answers');
   const plans = [...items.planUpdatesOf(write(byName.get('plan'))).values()].flatMap((t) => t.plans);

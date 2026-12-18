@@ -456,9 +456,15 @@ async function boxOf(frame, side) {
  *                          last such on the page; { click: { official, tower } } names its words on each page, and
  *                          a page it names none for is left alone; { clickAll: … } clicks every such button, first
  *                          to last, once each (the folds of a page, say)
+ *   { expandAll: { official, tower } }   opens every fold of the conversation on the pages it names (true): three
+ *                          passes over the elements of the page's tallest scroller that say they are folded
+ *                          (aria-expanded false) or are a button whose words begin with `words` (a regular expression's
+ *                          source, by default the words Codex's page heads its folds of work with)
  *   { scroll: text }       scrolls the page to `text`, as a mark does
- *   { expect: { side, has, lacks, what } }   a check of the run (t.check), on `side` ('official' or 'tower'; both
- *                          when not given): the page shows each text of `has` and none of `lacks` (a text or a list),
+ *   { expect: { side, has, lacks, hasSelector, lacksSelector, what } }   a check of the run (t.check), on `side`
+ *                          ('official' or 'tower'; both when not given): the page shows each text of `has` and none of
+ *                          `lacks` (a text or a list), and has an element of each selector of `hasSelector` and none of
+ *                          `lacksSelector`,
  *                          named "<module>/<case> <side>: <what>"; the waits before it are what makes it hold
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
@@ -489,6 +495,22 @@ async function live(t, frame, side, steps, dir, got) {
       }, every).catch(() => 0);
       await settled(frame, 8000);
     }
+    if (s.expandAll && s.expandAll[side]) {
+      const words = typeof s.expandAll.words === 'string' ? s.expandAll.words : '^(Worked for|Read |Ran |Edited |Explored|Searched|Called|Viewed|Created|Deleted|Wrote|Updated|Thought|Generated|Spawned|Waited|Sent|Closed|Opened|Asked|Used|Finished|Started)';
+      for (let pass = 0; pass < 3; pass++) {
+        const n = await frame.evaluate((src) => {
+          const re = new RegExp(src);
+          const scrollers = [...document.querySelectorAll('*')].filter((e) => e.scrollHeight > e.clientHeight + 4);
+          const area = scrollers.sort((a, b) => b.scrollHeight - a.scrollHeight)[0] || document.body;
+          const folds = [...area.querySelectorAll('[aria-expanded="false"], button, [role="button"]')].filter((e) => e.offsetParent !== null
+            && (e.getAttribute('aria-expanded') === 'false' || (re.test(String(e.innerText || '').trim()) && e.getAttribute('aria-expanded') !== 'true')));
+          for (const f of folds) f.click();
+          return folds.length;
+        }, words).catch(() => 0);
+        await settled(frame, 6000);
+        if (!n) break;
+      }
+    }
     if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
     if (s.click && (typeof s.click === 'string' || s.click[side])) {
       const words = typeof s.click === 'string' ? s.click : s.click[side];
@@ -506,8 +528,13 @@ async function live(t, frame, side, steps, dir, got) {
       const shown = String(await frame.evaluate(() => document.body.innerText).catch(() => ''));
       const has = [].concat(s.expect.has || []);
       const lacks = [].concat(s.expect.lacks || []);
-      const absent = has.filter((x) => !shown.includes(x));
-      const present = lacks.filter((x) => shown.includes(x));
+      const sel = (list) => frame.evaluate((qs) => qs.map((q) => !!document.querySelector(q)), list).catch(() => list.map(() => null));
+      const hasSel = [].concat(s.expect.hasSelector || []);
+      const lacksSel = [].concat(s.expect.lacksSelector || []);
+      const found = await sel(hasSel);
+      const foundLacks = await sel(lacksSel);
+      const absent = [...has.filter((x) => !shown.includes(x)), ...hasSel.filter((q, i) => found[i] !== true)];
+      const present = [...lacks.filter((x) => shown.includes(x)), ...lacksSel.filter((q, i) => foundLacks[i] !== false)];
       if (typeof t.check === 'function') t.check(!absent.length && !present.length, `${got.case} ${side}: ${s.expect.what}`, { absent, present });
     }
     if (s.picture) { await settled(frame, 8000); got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame)); }

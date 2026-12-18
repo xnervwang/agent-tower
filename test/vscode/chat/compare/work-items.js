@@ -62,7 +62,7 @@ function cases({ cwd, now }) {
   };
   /* Codex's page folds the work of a finished turn under "Worked for …": each fold of the page opened, last first, and
      the page pictured again (worked-open), so that its rows show beside Agent Tower's. */
-  const opened = (...at) => [{ clickAll: { official: 'Worked for' } }, { picture: 'worked-open' }, ...at.flatMap((text, i) => [{ scroll: text }, { picture: `worked-open-${i + 1}` }])];
+  const opened = (...at) => [{ expandAll: { official: true } }, { picture: 'worked-open' }, ...at.flatMap((text, i) => [{ scroll: text }, { picture: `worked-open-${i + 1}` }])];
 
   /* Opened first and not looked at: the first conversation a window opens in Codex's page can be pictured before that
      page has drawn it (a dialog the window shows once comes and goes as it opens). */
@@ -181,7 +181,7 @@ function cases({ cwd, now }) {
       { ask: [{ id: 'target', header: 'Target', question: 'Which target should the build use?', options: [{ label: 'Release (Recommended)', description: 'Optimised, no debug info' }, { label: 'Debug', description: 'With symbols' }] },
         { id: 'tests', header: 'Tests', question: 'Run the tests after?', options: [{ label: 'Yes (Recommended)', description: 'Takes a minute' }, { label: 'No', description: 'Faster' }] }],
       answers: { target: { answers: ['Release (Recommended)'] }, tests: { answers: ['Yes (Recommended)'] } } },
-      { ask: [{ id: 'bucket', header: 'Bucket', question: 'Where should the artifacts go?', options: [{ label: 'Production', description: 'The live bucket' }, { label: 'Nowhere', description: 'Keep them local' }] }], answers: { bucket: { answers: ['user_note: Use the staging bucket instead'] } } },
+      { ask: [{ id: 'bucket', header: 'Bucket', question: 'Where should the artifacts go?', options: [{ label: 'Production', description: 'The live bucket' }, { label: 'Nowhere', description: 'Keep them local' }] }], answers: { bucket: { answers: ['Use the staging bucket instead'] } } },
       { ask: [{ id: 'skip', header: 'Skip', question: 'Skip this one?', options: [{ label: 'Skip', description: 'Leave it out' }, { label: 'Keep', description: 'Do it anyway' }] }], answers: {} },
       { asyncAsk: [{ title: 'Which colour should the badge be?', options: ['Green', 'Blue'] }, { title: 'Round corners?', options: ['Yes', 'No'] }] },
       { say: 'Built the release target; I asked about the badge.', phase: 'final_answer' },
@@ -204,7 +204,7 @@ function cases({ cwd, now }) {
     c.turn({ user: 'Get ready.', steps: [{ say: 'Ready.', phase: 'final_answer' }] });
   }, { ready: 'Get ready.', live: [{ respond }, { send }, { wait }, { picture: 'live' }, ...(more.after || [])], note: more.note });
   /* Once the turn has ended, Codex's fold of its work opened and the page pictured again (live-open). */
-  const afterEnd = (text) => ({ after: [{ wait: text }, { clickAll: { official: 'Worked for' } }, { picture: 'live-open' }] });
+  const afterEnd = (text) => ({ after: [{ wait: text }, { expandAll: { official: true } }, { picture: 'live-open' }] });
 
   liveCase('live-approval-command', 21, 'Make the build folder outside the sandbox.',
     [{ items: [exec('mkdir -p /tmp/cxp-build', { sandbox_permissions: 'require_escalated', justification: 'Create the build folder the release needs' })] }, reply('Made it.')],
