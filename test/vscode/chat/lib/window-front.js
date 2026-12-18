@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A VS Code window of the window tests put in front of the system's windows, so that it has the system's focus
+ * Brings a window-test VS Code window in front of the system's other windows, so that it has the system's focus
  * (vscode.window.state.focused), for test/vscode/chat/run.js and its steps. Page.bringToFront (Playwright) does it on
  * Linux and macOS. On Windows it raises the window within VS Code only: the system keeps the focus with the window
  * that had it, as it does for any program not in front that asks for it. Once a step's own VS Code has quit, the focus
