@@ -57,6 +57,19 @@ test("the row of buttons is held on every page; the log too where a worktree bar
   assert.match(CSS, /body:is\(\[data-opening~="worktree"\], \[data-opening~="held"\]\) #middle \{\s*visibility: hidden;\s*\}/);
 });
 
+test("a new conversation's empty page holds its hint back until its latest conversations come, which may take its place", () => {
+  const recent = async () => [];
+  assert.deepEqual(opening(htmlOf('opencode', { recent })), ['tools', 'recent'], 'a new conversation with the latest ones to show');
+  const said = (role, text, at) => ({ kind: 'message', at, message: { role, content: [{ type: 'text', text }] } });
+  assert.deepEqual(opening(htmlOf('opencode', { recent, history: [said('user', 'Hi', 1), said('assistant', 'Hello', 2)] })), ['tools'],
+    'a conversation with messages has no empty page to show');
+  assert.match(CSS, /body\[data-opening~="recent"\] #welcome :is\(\.welcome-words > p, #recent\) \{\s*visibility: hidden;\s*\}/, 'the wordmark shows meanwhile');
+});
+
+test('a row you open or close with a click keeps its head in place: the log does not keep the row after it in place then', () => {
+  assert.match(PAGE, /log\.addEventListener\('click', \(\) => \{\n\s*log\.style\.overflowAnchor = 'none';\n\s*requestAnimationFrame\(\(\) => requestAnimationFrame\(\(\) => \{ log\.style\.overflowAnchor = ''; \}\)\);\n\s*\}, true\);/);
+});
+
 test("the message box's words are the idle box's from the start", () => {
   const words = (html) => (/<textarea id="input"[^>]* placeholder="([^"]*)"/.exec(html) || [])[1];
   assert.equal(words(htmlOf('claude')), 'Ask Claude');
@@ -102,6 +115,7 @@ test('the page shows the row of buttons with the models, the log with the worktr
   assert.match(at('models'), /applyModels\(m\);\s*opened\('tools'\);/);
   assert.match(at('readOnly'), /applyReadOnly\(m\);\s*opened\('held'\);/);
   assert.match(at('worktree'), /opened\('worktree'\);\s*$/);
+  assert.match(at('recent'), /paintRecent\(Array\.isArray\(m\.items\) \? m\.items : \[\]\);\s*opened\('recent'\);/);
 });
 
 test('the window tells the page when the conversation is outside the workspace folder', () => {

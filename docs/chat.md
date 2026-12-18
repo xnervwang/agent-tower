@@ -160,7 +160,7 @@ If the conversation uses another worktree of the folder's repository, **In workt
 
 Select **Bookmarks** to open or close its panel beside the conversation. If the tab is 500 pixels wide or less, the panel opens below the conversation. To close it, you can also select its **x** or press Esc.
 
-Select the bookmark button under a reply to add it to **Bookmarks**. Each entry shows the reply's first line and how long ago it was written, such as `2m ago`. Select an entry to read the reply below the list, then select **Show in session** to scroll to it or **Remove bookmark**.
+Select the bookmark button under a reply to add it to **Bookmarks**. Each entry shows the reply's first line and how long ago it was written, such as `2m ago`. Select an entry to read the reply below the list, then select **Show in session** to scroll to it or **Remove bookmark**. A conversation keeps its bookmarks when you close its tab and open it again later, in any window.
 
 Drag the panel's left edge to resize it. The width you choose stays in place after a reload, and you can double-click the edge to restore the default.
 

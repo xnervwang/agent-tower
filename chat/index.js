@@ -746,6 +746,28 @@ function start(context, log, gate, channel, core) {
   /* The user's time zone, as the last chat page to load reported it. The plugin's time-zone hook reads it from
      client-time-zone.json in the plans folder. */
   const memo = context.globalState && typeof context.globalState.get === 'function' ? context.globalState : null;
+  /* The bookmarks of a conversation whose last page was closed, by the records their replies follow
+     (src/ui/fork-marks.js), so that the page it opens in next has them again: in the global state, every window's and
+     after a reload, for the CLOSED_MARKS_MAX conversations closed last. */
+  const CLOSED_MARKS = 'agentTower.chat.closedBookmarks';
+  const CLOSED_MARKS_MAX = 200;
+  const closedMarks = {
+    keep(id, chat) {
+      if (!memo || !id || !chat || typeof chat.marksToCarry !== 'function') return;
+      let marks = [];
+      try { marks = chat.marksToCarry(); } catch (_) { marks = []; }
+      const all = { ...(memo.get(CLOSED_MARKS) || {}) };
+      delete all[id];
+      if (marks.length) all[id] = marks;
+      const ids = Object.keys(all);
+      for (const old of ids.slice(0, Math.max(0, ids.length - CLOSED_MARKS_MAX))) delete all[old];
+      Promise.resolve(memo.update(CLOSED_MARKS, all)).catch(() => {});
+    },
+    give(id) {
+      const marks = memo && id ? (memo.get(CLOSED_MARKS) || {})[id] : null;
+      if (Array.isArray(marks) && marks.length) require('./src/ui/fork-marks').hold(id, marks);
+    },
+  };
   /* The slash commands each agent listed last, for its folder and channel (ChatPanel's commandsStore). */
   const knownCommands = require('./src/host/known-commands');
   const commandsStore = context.workspaceState && typeof context.workspaceState.get === 'function' ? knownCommands.createCommandsStore({ state: context.workspaceState }) : null;
@@ -1072,6 +1094,8 @@ function start(context, log, gate, channel, core) {
     /* The folder its worktree bar is asked for (worktreeOf below): when it is not the workspace's, the conversation may
        be in a worktree, and the page holds its log back until git has said. */
     const barFolder = (conv.engine === 'claude' && claudeFolderNow(entry.id, conv.cwd)) || conv.cwd;
+    /* The bookmarks its last page had when its tab was closed, for the page made now (closedMarks below). */
+    if (!twinFirst) closedMarks.give(conv.id);
     /* The new conversation this page asked for (/new, a Codex page's new chat) while it is
        being started. Asked for again meanwhile, as by a double click, it starts no second one, which would open in
        front of the first and leave the first empty: the page gets the first. Once it has started, New starts another.
@@ -1320,7 +1344,9 @@ function start(context, log, gate, channel, core) {
         claudeTrust.heard(entry.id, ev, String(conv.cwd || (manager.snapshot(entry.id) || {}).cwd || ''), conv).catch((e) => log(`Claude Code trust: ${e.message}`));
       }
     });
-    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine })); chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
+    panel.onDidDispose(() => { off(); offFront.dispose(); historyPage.dispose(); if (sideHistory) sideHistory.dispose(); keptDraft.close(keepClosedDraft({ chat, chats, drafts, engine: conv.engine }));
+      if (![...chats].some((c) => c !== chat && !c.disposed && c.conversation === conv)) closedMarks.keep(conv.id, chat);
+      chats.delete(chat); noteAddTarget(); noteRename(); links.settingChanged(); if (cxComposer) cxComposer.dispose(); if (clExtras) clExtras.dispose(); });
     return chat;
   }
 

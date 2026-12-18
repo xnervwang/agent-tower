@@ -1148,8 +1148,10 @@ class ChatPanel {
        host's first messages come: the message box's row of buttons until the models are given ('tools': the buttons
        the program offers show one by one as their messages come, the model's name after "Loading models…"); and the
        log, until the worktree bar ('worktree', only where the conversation's folder is not the workspace's) and the
-       read-only banner ('held', when the page opens read-only) have their place over it. */
-    const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : [])].join(' ');
+       read-only banner ('held', when the page opens read-only) have their place over it; and on a new conversation's
+       empty page its hint, until the latest conversations come, which would take the hint's place ('recent'). */
+    const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
+      ...(!heldWelcome && this.recent ? ['recent'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
        placeholder). */
     const idleWords = engine === 'claude' ? 'Ask Claude' : `Ask ${agent}`;

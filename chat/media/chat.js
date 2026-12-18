@@ -2929,7 +2929,8 @@
   /* What the page holds back while it opens (src/ui/chat-panel.js html data-opening; chat.css hides it): 'tools', the
      message box's row of buttons, until the models come, which the host sends after what else the row shows (the
      options, the commands, what may go with a message); 'worktree' and 'held', the log, until the worktree bar or the
-     read-only banner is in its place over it. Each shows once its message has been drawn, and all of them after
+     read-only banner is in its place over it; 'recent', a new conversation's hint, until the latest conversations
+     that may take its place come. Each shows once its message has been drawn, and all of them after
      OPENING_MS whatever came, so that a host that sends one of them late leaves no part hidden. */
   const OPENING_MS = 2000;
   const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
@@ -16302,6 +16303,13 @@
      call's row opened by a click. */
   log.addEventListener('toggle', () => paintToBottom(), true);
   log.addEventListener('click', () => requestAnimationFrame(paintToBottom));
+  /* A row you open or close with a click keeps its head where it was, under the pointer. The browser would keep the row
+     after it in place instead (scroll anchoring), so that a row opened at the log's end moved its head up by all it
+     grew; the log comes back to its end with the next update, as when it grows by itself. */
+  log.addEventListener('click', () => {
+    log.style.overflowAnchor = 'none';
+    requestAnimationFrame(() => requestAnimationFrame(() => { log.style.overflowAnchor = ''; }));
+  }, true);
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
     /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
@@ -17010,6 +17018,7 @@
       input.focus();
     } else if (m.type === 'recent') {
       paintRecent(Array.isArray(m.items) ? m.items : []);
+      opened('recent');
     } else if (m.type === 'worktree') {
       const bar = $('worktreeBar');
       if (bar) {
