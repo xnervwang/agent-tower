@@ -66,6 +66,7 @@ const NEEDS = {
   'next-conversation': [],
   'codex-own': [],
   'claude-bash': [],
+  'claude-own-rows': [],
   'group-chat': [],
   'codex-route': [],
   'plan-preview': [],

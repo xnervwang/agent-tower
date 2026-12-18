@@ -3763,6 +3763,10 @@ async function main() {
     if (!real && step('next-conversation')) await require('./lib/next-conversation').run({ page, call, ext, check, shot, until, sleep, chatUris, folder: p.folder });
     if (!real && step('codex-own')) await require('./lib/codex-own').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('claude-bash')) await require('./lib/claude-bash').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The rows Claude Code's panel draws in words of its own, a command's output, a todo list, an MCP result in JSON,
+       wake-ups, a scheduled job, a refused command and a background subagent, drawn again from the transcript, with
+       Focus view off and on, on the stand-in claude program (lib/claude-own-rows.js). */
+    if (!real && step('claude-own-rows')) await require('./lib/claude-own-rows').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
     if (!real && step('group-chat')) await require('./lib/group-chat').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('codex-route')) await require('./lib/codex-route').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('plan-preview')) await require('./lib/plan-preview').run({ page, call, ext, check, shot, until, sleep });

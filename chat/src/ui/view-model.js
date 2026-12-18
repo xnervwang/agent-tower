@@ -366,6 +366,19 @@ function addTaskRows(s, task, line, at, by, raw) {
   return s;
 }
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
+/* A background task the previous session left running, which Claude Code tells of once the conversation is taken up
+   again, ended with that session: its line has the time of the last row before the turn in progress, not the time the
+   notice came. */
+const LEFT_RUNNING = /\bdidn['\u2019]t finish before the previous session ended$/;
+function endedWithSession(s, task, at) {
+  if (!task || !LEFT_RUNNING.test(task.summary)) return at;
+  const turn = s.turn ? s.turn.id : null;
+  for (let i = s.items.length - 1; i >= 0; i--) {
+    const it = s.items[i];
+    if (it && (turn === null || it.turn !== turn) && typeof it.at === 'number' && it.at > 0) return Math.min(it.at, at);
+  }
+  return at;
+}
 
 /* { sourceId, sessionId, title, body } when `text` is a message from another conversation, `body` being its words: the
    first line is the whole line Agent Tower puts before such a message, or it is a message from another Claude Code
@@ -2262,6 +2275,13 @@ function onOther(s, ev, at) {
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
+  /* The output a command typed in a message left in the transcript after it (Claude Code's `commandResult`), which the
+     panel draws under the command as its result: the model /model says it set is that line across the log, named. */
+  if (otherKind === 'localCommand' && ev.commandResult === true) {
+    patch.commandResult = true;
+    const set = state !== 'error' && !text.trim().includes('\n') ? /^Set model to `?([^\s`()]+)/.exec(text.trim()) : null;
+    if (set) patch.switchedTo = oneLine(set[1], 200);
+  }
   /* The note form a command's answer takes when the program gives one (`noteForm`), by which Claude Code's panel draws
      it as a note; not for what it wrote to stderr. */
   if (otherKind === 'localCommand' && run && NOTE_FORMS.has(run.form) && state !== 'error') patch.noteForm = run.form;
@@ -2314,6 +2334,7 @@ function originMessage(s, ev, at) {
   const keptBy = s.loose ? s.loose.by : '';
   if (ev.origin === 'task-notification') {
     const task = taskNoticeOf(text);
+    at = endedWithSession(s, task, at);
     const line = task ? taskNoticeText(task) : 'A background task ended.';
     const raw = clip(text.trim(), 4000);
     const rows = taskRows(task, line, raw);

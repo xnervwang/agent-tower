@@ -11,10 +11,11 @@
  * Claude Code panel words its folded row: while a call runs, what it does ("Running a command…"), and the number of
  * calls once there is more than that one; while the model thinks between two calls, "Thinking…" and the number of
  * calls; once neither, what they did ("Read 2 files, ran a command" and the lines an edit added and removed, "Started
- * a command" for one still running in the background), then how many failed, were declined or were stopped. A turn
- * with text between its calls has one such row for each run. A click shows the run's calls under it,
- * and a Collapse row after them folds them again. While a call that can move to the background runs, a Run in
- * background button stays under the row, as the panel keeps one there, and says beside it why a move did not happen.
+ * a command" for one still running in the background), then how many failed, auto mode blocked, were declined or
+ * were stopped. A turn with text between its calls has one such row for each run. A click shows the run's calls
+ * under it, and a Collapse row after them folds them again. While a call that can move to the background runs, a
+ * Run in background button stays under the row, as the panel keeps one there, and says beside it why a move did not
+ * happen.
  *
  * The working line's right end says which call runs and since when, as Claude Code Plus writes it beside the panel's
  * spinner (clockWords), and the Focus button says what is on screen and what a click does, in Claude Code Plus's
@@ -144,23 +145,25 @@
     return `Running ${toolPhrase(it)}…`;
   }
 
-  /* How a call that ended went: '' when it went through, else 'failed', 'declined' or 'stopped'. `declined(it)` says
-     whether you declined it. */
-  function outcome(it, declined) {
+  /* How a call that ended went: '' when it went through, else 'failed', 'blocked', 'declined' or 'stopped'.
+     `declined(it)` says whether you declined it, `blocked(it)` whether auto mode refused it. */
+  function outcome(it, declined, blocked) {
     if (it.state === 'aborted' || it.outcome === 'interrupted') return 'stopped';
     if (it.outcome === 'declined' || (declined && declined(it))) return 'declined';
+    if (it.state === 'error' && blocked && blocked(it)) return 'blocked';
     if (it.state === 'error') return 'failed';
     return '';
   }
-  /* The ended calls' failures, declines and stops, as [count, word] in the panel's order, for those there are. */
-  function statesOf(calls, declined) {
-    const n = { failed: 0, declined: 0, stopped: 0 };
+  /* The ended calls' failures, refusals, declines and stops, as [count, word] in the panel's order, for those there
+     are. */
+  function statesOf(calls, declined, blocked) {
+    const n = { failed: 0, blocked: 0, declined: 0, stopped: 0 };
     for (const it of calls) {
       if (it.state === 'running') continue;
-      const o = outcome(it, declined);
+      const o = outcome(it, declined, blocked);
       if (o) n[o] += 1;
     }
-    return ['failed', 'declined', 'stopped'].filter((w) => n[w] > 0).map((w) => [n[w], w]);
+    return ['failed', 'blocked', 'declined', 'stopped'].filter((w) => n[w] > 0).map((w) => [n[w], w]);
   }
   /* The lines `change` adds and removes, or null when it does not say. */
   function linesOf(change) {
@@ -181,7 +184,8 @@
    * that ran and failed with an exit code ran. Past four kinds, the three first in rank are named and the rest counted
    * as tools used. null when none of the calls says anything, for the count of calls in its place.
    *
-   * `opts.declined(it)` says whether you declined a call, `opts.exitCode(it)` whether a failed command gave an exit
+   * `opts.declined(it)` says whether you declined a call, `opts.blocked(it)` whether auto mode refused it, which is a
+   * try too, `opts.exitCode(it)` whether a failed command gave an exit
    * code, `opts.goOn` the ids of the calls whose command or agent still runs in the background: a kind of those whose
    * every call does was started, not done ("Started a command").
    */
@@ -196,8 +200,7 @@
       if (!kind) continue;
       if (kind === 'edited' && PLAN_FILE.test((it.file && str(it.file.path)) || '')) continue;
       if (kind === 'agent') lines = null;
-      const o = outcome(it, opts.declined);
-      if (o === 'stopped' && kind === 'command') continue;
+      const o = outcome(it, opts.declined, opts.blocked);
       const notFetched = kind === 'fetch' && it.fetched === false;
       const through = o === '' ? !notFetched
         : o === 'failed' && kind === 'command' ? !!(opts.exitCode && opts.exitCode(it))
@@ -261,7 +264,7 @@
    *           with "Thinking…" always;
    *   words   with none running, what they did (foldWords), or null;
    *   lines   the lines its edits added and removed, or null;
-   *   states  [count, word] of the calls that failed, were declined or were stopped, each written after the words with
+   *   states  [count, word] of the calls that failed, were blocked, declined or stopped, each written after the words with
    *           " · ": the word alone for a run of one call that did, else the count and the word;
    *   count   the number of calls, the row's words when there are no others;
    *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; `goesOn`
@@ -273,7 +276,7 @@
     const list = (calls || []).filter(Boolean);
     const n = list.length;
     const count = `${counted(n)} ${plural(n, 'tool call')}`;
-    const states = statesOf(list, opts.declined);
+    const states = statesOf(list, opts.declined, opts.blocked);
     const running = list.filter((it) => it.state === 'running');
     const failed = states.some(([, w]) => w === 'failed');
     const state = running.length ? 'running' : failed ? 'error' : 'done';
@@ -354,7 +357,7 @@
    * holds the keyboard's focus hands it to the run's row (handFocus), as does a Collapse row that goes once its run
    * folds, and a row place() moves keeps the focus it or its button holds.
    */
-  function rows({ doc, entry, isOpen, toggle, post, declined, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
+  function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
     const byKey = new Map();
     const make = (tag, cls, text) => {
       const e = doc.createElement(tag);
@@ -430,7 +433,7 @@
     }
     function paint(r) {
       const list = calls(r);
-      const w = lineWords(list, { declined, exitCode, thinking: thinking(r.run) === true, goOn: goOn() });
+      const w = lineWords(list, { declined, blocked, exitCode, thinking: thinking(r.run) === true, goOn: goOn() });
       const open = isOpen(r.run);
       const cls = `focus-line tl state-${w.state}${w.waiting ? ' waiting' : ''}${open ? ' open' : ''}${w.live ? ' live' : ''}${w.goesOn ? ' goes-on' : ''}`;
       if (r.el.className !== cls) r.el.className = cls;
