@@ -8,8 +8,8 @@
  * (src/host/claude-request-diff.js, wired in src/ui/chat-panel.js openDiff()): what is typed while its card waits goes
  * into the message box. Its group is the active one all the same, where VS Code draws its title bar's Accept and
  * Reject: in front in another group than the conversation's, through _workbench.diff with its group made the active
- * one; failing that command, through vscode.diff and the focus moved to that group, as before. An OpenCode page's
- * View diff opens as it did.
+ * one; failing that command, through vscode.diff with the focus moved to that group. An OpenCode page opens no diff
+ * by itself, and its View diff opens through vscode.diff and takes the focus.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -248,7 +248,7 @@ test('without _workbench.diff, the diff opens through vscode.diff and its group 
   } finally { c.chat.dispose(); }
 });
 
-test('an OpenCode page\'s View diff opens as it did, with the focus, its group then focused', async () => {
+test('an OpenCode page opens no diff by itself, and its View diff opens through vscode.diff and takes the focus', async () => {
   const c = open({ files: 1 }, 'opencode');
   try {
     c.ask('k3m4', '/w/file0.txt');
