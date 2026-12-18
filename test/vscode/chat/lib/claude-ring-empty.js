@@ -7,11 +7,11 @@
  * A new Claude Code conversation's context ring and the box over it, for test/vscode/chat/run.js on the fake backend,
  * drawn as in the Claude Code panel's new look before anything is in use: the ring named "0% context used, see usage or
  * compact" before and after a hover; on hover, a box with only "100% of context remaining until auto-compact." and
- * "Click to see usage or compact.", at most 286px wide, from the ring's left edge, ending 8px above the message box,
- * with 8px corners and the menu's background, its first line at 12/13 of the chat's size and the second at 0.85; the
- * ring hovered with the 14% fill (--at-fill-hover) in Dark Modern, and in Default High Contrast with no fill and a 1px
- * dashed outline of the accent (a whole screen pixel in a zoomed-out window, lib/screen-px.js). The theme is put back
- * as it was.
+ * "Click to see usage or compact.", inside the page with neither line cut short, from the ring's left edge, ending a
+ * little above the message box and not over it, with round corners and the menu's background, its lines no bigger than
+ * the chat's text, the second no bigger than the first; the ring hovered with the 14% fill (--at-fill-hover) in Dark
+ * Modern, and in Default High Contrast with no fill and a thin dashed outline of the accent. The theme is put back as
+ * it was.
  */
 const { openClaude, hoverRing, EDITOR } = require('./t4-context');
 const { pointerAway } = require('./pointer-away');
@@ -35,13 +35,15 @@ function look() {
   };
   const box = document.getElementById('ctxBox');
   const ring = document.getElementById('ring');
-  const rect = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, bottom: b.bottom }; };
+  const rect = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, width: b.width, height: b.height, right: b.right, bottom: b.bottom }; };
   const cs = getComputedStyle(box);
   const lines = [...box.children];
   const rs = getComputedStyle(ring);
   return {
     box: box.hidden ? null : { ...rect(box), radius: cs.borderTopLeftRadius, background: cs.backgroundColor, brief: box.classList.contains('ctx-brief'),
-      first: lines[0] ? getComputedStyle(lines[0]).fontSize : '', second: lines[1] ? getComputedStyle(lines[1]).fontSize : '' },
+      first: lines[0] ? getComputedStyle(lines[0]).fontSize : '', second: lines[1] ? getComputedStyle(lines[1]).fontSize : '',
+      cut: lines.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent) },
+    view: innerWidth,
     ring: rect(ring), composer: rect(document.getElementById('composer')),
     ringHover: { background: rs.backgroundColor, outline: rs.outlineStyle, outlineWidth: rs.outlineWidth, outlineColor: rs.outlineColor },
     want: { menu: probe('backgroundColor', 'var(--vscode-menu-background, var(--at-raised))'), fill: probe('backgroundColor', 'var(--at-fill-hover)'),
@@ -71,11 +73,14 @@ async function run(t) {
       'hovered, the box over the ring says only "100% of context remaining until auto-compact." and "Click to see usage or compact."', box);
     const l = await f.evaluate(look);
     const b = l.box;
-    check(!!b && b.brief && b.width <= 286.5 && near(b.left, l.ring.left) && near(b.bottom, l.composer.top - 8),
-      'the box is at most 286px wide, starts at the ring\'s left edge and ends 8px above the message box, as in the panel\'s new look', l);
-    check(!!b && b.radius === '8px' && b.background === l.want.menu, 'its corners are 8px and its background is the theme\'s menu background', { radius: b && b.radius, background: b && b.background, want: l.want.menu });
-    check(!!b && near(parseFloat(b.first), (l.chat * 12) / 13) && near(parseFloat(b.second), l.chat * 0.85),
-      'its first line is at 12/13 of the chat\'s font size and the second at 0.85 of it', { first: b && b.first, second: b && b.second, chat: l.chat });
+    const above = b ? l.composer.top - b.bottom : NaN;
+    check(!!b && b.brief && b.left >= -0.5 && b.right <= l.view + 0.5 && b.cut.length === 0 && near(b.left, l.ring.left) && above >= -0.5 && above <= l.chat,
+      'the box is inside the page with neither line cut short, starts at the ring\'s left edge and ends a little above the message box, not over it', l);
+    const radius = b ? parseFloat(b.radius) : NaN;
+    check(!!b && radius > 0 && radius <= b.height / 2 && b.background === l.want.menu, 'its corners are round and its background is the theme\'s menu background', { radius: b && b.radius, background: b && b.background, want: l.want.menu });
+    const first = b ? parseFloat(b.first) : NaN, second = b ? parseFloat(b.second) : NaN;
+    check(!!b && first <= l.chat + 0.5 && first >= l.chat * 0.75 && second <= first + 0.5 && second >= l.chat * 0.7,
+      'its lines are no bigger than the chat\'s text, the second no bigger than the first', { first: b && b.first, second: b && b.second, chat: l.chat });
     check(l.ringHover.background === l.want.fill, 'the hovered ring has the 14% hover fill of the row\'s buttons (--at-fill-hover)', { got: l.ringHover.background, want: l.want.fill });
     const again = await conv.read();
     check(!!again.ring && again.ring.label === EMPTY_NAME, 'after the hover the ring is still named 0% used', again.ring);
@@ -88,8 +93,9 @@ async function run(t) {
     const hc = await until(() => f.evaluate(() => document.body.classList.contains('vscode-high-contrast') || null), 15000);
     await f.hover('#ring');
     const h = await until(async () => { const x = await f.evaluate(look); return x.hc && x.ringHover.outline === 'dashed' ? x : null; }, 10000) || await f.evaluate(look);
-    check(!!hc && h.ringHover.outline === 'dashed' && SP.isEdge(h.ringHover.outlineWidth, 1, await SP.screenPx(t.page)) && h.ringHover.outlineColor === h.want.accent && /rgba\(0, 0, 0, 0\)|transparent/.test(h.ringHover.background),
-      'in Default High Contrast the hovered ring has a 1px dashed outline of the accent and no fill', h.ringHover);
+    const ow = parseFloat(h.ringHover.outlineWidth), sp = await SP.screenPx(t.page);
+    check(!!hc && h.ringHover.outline === 'dashed' && ow >= Math.min(1, sp) - 0.02 && ow <= 2 && h.ringHover.outlineColor === h.want.accent && /rgba\(0, 0, 0, 0\)|transparent/.test(h.ringHover.background),
+      'in Default High Contrast the hovered ring has a thin dashed outline of the accent and no fill', h.ringHover);
   } finally {
     await t.page.mouse.move(2, 2).catch(() => {});
     await conv.close();

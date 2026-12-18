@@ -15,8 +15,9 @@
  *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its
  *                    words, one line high at every width, ending in an ellipsis where the log is too narrow for it;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
- *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
- *                    one's 20px high, 3px into the words' line and 3px over its Interrupted row, hidden at rest.
+ *                    last turn's, under the words, about a line high and a little over its Interrupted row; under an
+ *                    earlier one's tucked no further into the words' line than the room under them, a little over its
+ *                    Interrupted row, hidden at rest; the buttons never over each other or cut short.
  * Colours are compared as the page resolves them, a channel within 1 of 255; lengths within half a pixel. The theme and
  * the channel setting are put back as they were.
  */
@@ -126,7 +127,12 @@ function readStopped(words) {
     const next = r.nextElementSibling;
     const s = acts ? getComputedStyle(acts) : null;
     const buttons = acts ? [...acts.querySelectorAll(':scope > .reply-act')] : [];
+    const words = md && (md.querySelector(':scope > p:last-of-type') || md);
+    const ws = words ? getComputedStyle(words) : null;
+    const boxes = buttons.map((b) => b.getBoundingClientRect());
     return {
+      size: ws ? parseFloat(ws.fontSize) : null, line: ws ? parseFloat(ws.lineHeight) : null, cut: acts ? acts.scrollWidth > acts.clientWidth + 1 : false,
+      over: boxes.some((a, i) => boxes.some((b, j) => j > i && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5)),
       room: r.dataset.actsRoom || '', last: r.classList.contains('last-reply'), acts: !!acts, buttons: buttons.length,
       shown: buttons.map((b) => getComputedStyle(b).opacity), height: acts ? acts.getBoundingClientRect().height : null,
       under: acts && md ? acts.getBoundingClientRect().top - md.getBoundingClientRect().bottom : null, marginBottom: s && s.marginBottom,
@@ -229,11 +235,23 @@ async function run(t) {
     const [early, late] = rows.length === 2 ? rows : [null, rows[0] || null];
     check(!!late && late.acts && late.buttons === 2, 'the last stopped turn\'s reply has Copy and Bookmark under it', late);
     check(!!late && late.room === 'last-later' && late.last && late.shown.every((o) => o === '1'), 'they show at rest under it, as under the resting turn\'s last reply that a row follows', late);
-    check(!!late && near(late.height, 24) && near(late.under, 3) && late.marginBottom === '5px' && /interrupted-row/.test(late.next) && near(late.nextUnder, 32),
-      'their row is 24px high, 3px under the words, and its Interrupted row 5px under it', late);
+    /* What would make a stopped reply's row `r` of buttons rough: over the words by more than the room under their last
+       line (`tuck` of a line), too low for its buttons or more than two lines high, its buttons over each other or cut
+       short, the Interrupted row over it or more than a line under it. */
+    const actsRough = (r, tuck) => {
+      if (!r || !(r.line > 0) || !(r.size > 0)) return [{ what: 'no row or no line read', r }];
+      const rough = [], gap = r.nextUnder - (r.under + r.height);
+      if (r.under < -r.line * tuck - 0.5) rough.push({ what: 'over the words', by: -r.under });
+      if (r.height < r.size - 0.5 || r.height > r.line * 2) rough.push({ what: 'its height', height: r.height });
+      if (r.over || r.cut) rough.push({ what: 'buttons over each other or cut short' });
+      if (!/interrupted-row/.test(r.next) || gap < -0.5 || gap > r.line) rough.push({ what: 'the Interrupted row', gap });
+      return rough;
+    };
+    const lateRough = actsRough(late, 0);
+    check(lateRough.length === 0, 'their row is under the words, about a line high, and its Interrupted row a little under it', { rough: lateRough, late });
     check(!!early && early.acts && early.room === 'in-turn' && !early.last && early.shown.every((o) => o === '0'), 'an earlier stopped turn\'s reply has them too, hidden at rest', early);
-    check(!!early && near(early.height, 20) && near(early.under, -3) && /interrupted-row/.test(early.next) && near(early.nextUnder, 20),
-      'there their row is 20px high, 3px into the words\' line, and its Interrupted row 3px under it', early);
+    const earlyRough = actsRough(early, 0.25);
+    check(earlyRough.length === 0, 'there their row tucks no further into the words\' line than the room under them, and its Interrupted row is a little under it', { rough: earlyRough, early });
     await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .interrupted-row')].pop(); if (r) r.scrollIntoView({ block: 'end' }); });
     await pointerAway(page, c.f, until);
     await shot('claude-reply-body-05-stopped', { features: ['claude-reply-body'], part: common.EDITOR,

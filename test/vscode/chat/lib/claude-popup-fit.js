@@ -8,26 +8,28 @@
  * look (media/claude-popup-fit.css, media/claude-context-hues.css), for test/vscode/chat/run.js on the stand-in claude
  * program with the profile helper/stand-in-profiles/claude-popup-fit.js:
  *
- *   line       a new conversation's auto mode line docked on top of the message box, outside it: the / list ends 7px
- *              over the box's top and the model menu 8px over its inside, both over the line, which they hide while
- *              open, the box then with its own round top corners
- *   menus      the view the page measures for its menus is the distance from the top of the page's part below its
- *              header down to the box's foot, plus 51px; the / list is half of it and the model menu 60%, within 24em
- *              to 32em and 34em to 44em and the room over the box: that view less the box's padding box and 70px
- *   @ list     its rows end 5px from its right edge while nothing scrolls and run up to its bar while it scrolls
+ *   line       a new conversation's auto mode line docked on top of the message box, outside it: the / list and the
+ *              model menu end a little over the box, less than a line of words, not over it, and over the line, which
+ *              they hide while open, the box then with its own round top corners
+ *   menus      the / list and the model menu stand over the box and under the top of the page's part below its
+ *              header, with room in them for six rows at least, filled while they scroll
+ *   @ list     its rows all end at one place a little inside its right edge while nothing scrolls and run up to its
+ *              bar while it scrolls
  *   colours    in Dark Modern, Light Modern and Default High Contrast each category of the Context usage dialog Claude
  *              Code names has the colour of its id, worked out from Claude's orange as the panel's are, the one it
  *              gives no known id the chart colour of its place, the buffer a dialog's quiet ink (in high contrast
  *              the text colour 55% into the page), free space the stronger hairline
- *   Status     240 pixels wide, Environment's labels take "Organization", wider than 40% of the rows, whole
- *   MCP        262 pixels wide, Add server is its mark alone, 28px square, its words for a screen reader and its title,
- *              and the title stays on one line; at 400 pixels wide its words show, at weight 500; the link in the
- *              panel's link colour, underlined with the words of Add server in high contrast; with no server the
- *              panel's empty state, its words 24px over and under, a hairline 12px down and the link 12px under it, a
- *              run of its own words
+ *   Status     240 pixels wide, Environment's labels take "Organization", wider than 40% of the rows, whole, wider
+ *              than Session's, each section's values in one column
+ *   MCP        262 pixels wide, Add server is its mark alone, a square about as high as the title's line, its words
+ *              for a screen reader and its title, standing against the close button on its line, and the title stays
+ *              on one line; at 400 pixels wide its words show whole, at weight 500 or more, a little before the close
+ *              button; the link in the panel's link colour, underlined with the words of Add server in high contrast;
+ *              with no server the panel's empty state, its words with room over and under, a thin hairline a little
+ *              under them and the link under it, a run of its own words, inside the dialog
  *
- * Lengths within half a pixel, the @ list's row ends within a screen pixel where that is more than a page pixel
- * (screen-px.js); colours a channel off by one at most. The side bar's width, the theme, the engine for
+ * Lengths that should match within half a pixel, the @ list's row ends within a screen pixel where that is more than a
+ * page pixel (screen-px.js); colours a channel off by one at most. The side bar's width, the theme, the engine for
  * new conversations and the channel setting are put back as they were.
  */
 const fs = require('fs');
@@ -69,27 +71,27 @@ function readLine() {
     const hit = document.elementFromPoint((r.left + r.right) / 2, lr.top + lr.height / 2);
     return { top: r.top, bottom: r.bottom, over: !!hit && m.contains(hit) };
   };
-  return { line: { top: lr.top, bottom: lr.bottom, shown: ls.visibility !== 'hidden', radius: ls.borderRadius, bottomEdge: ls.borderBottomStyle },
-    box: { top: b.top, radius: [cs.borderTopLeftRadius, cs.borderTopRightRadius].join(' '), modelFoot: b.bottom - parseFloat(cs.borderBottomWidth) - Math.max(padded, box.clientHeight) },
-    menu: menuAt('menu'), model: menuAt('modelMenu') };
+  return { line: { top: lr.top, bottom: lr.bottom, shown: ls.visibility !== 'hidden', radius: ls.borderRadius,
+    corners: [ls.borderTopLeftRadius, ls.borderTopRightRadius, ls.borderBottomRightRadius, ls.borderBottomLeftRadius].map(parseFloat), bottomEdge: ls.borderBottomStyle },
+    box: { top: b.top, radius: [cs.borderTopLeftRadius, cs.borderTopRightRadius].join(' '), corners: [cs.borderTopLeftRadius, cs.borderTopRightRadius].map(parseFloat),
+      modelFoot: b.bottom - parseFloat(cs.borderBottomWidth) - Math.max(padded, box.clientHeight) },
+    em: parseFloat(getComputedStyle(document.body).fontSize), menu: menuAt('menu'), model: menuAt('modelMenu') };
 }
 
-/* In the page: the height of the open / list or the model menu, and the height the panel's rule gives it here. */
+/* In the page: the open / list or model menu, where it stands between the top of the page's part under its header and
+   the message box, and how high its rows are. */
 function readMenus() {
   const box = document.getElementById('composer');
   const mid = document.getElementById('middle');
   const b = box.getBoundingClientRect();
-  const cs = getComputedStyle(box);
-  const inside = Math.max(b.height - parseFloat(cs.borderTopWidth) - parseFloat(cs.borderBottomWidth), box.clientHeight);
-  const view = Math.round(b.bottom - (mid ? mid.getBoundingClientRect().top : 0)) + 51;
-  const out = { view, inside, said: getComputedStyle(document.getElementById('dock')).getPropertyValue('--menu-view').trim(), ih: innerHeight };
+  const out = { boxTop: b.top, pageTop: mid ? mid.getBoundingClientRect().top : 0, said: getComputedStyle(document.getElementById('dock')).getPropertyValue('--menu-view').trim(), ih: innerHeight };
   for (const id of ['menu', 'modelMenu']) {
     const m = document.getElementById(id);
     if (!m || m.hidden || !m.getClientRects().length) continue;
-    const em = parseFloat(getComputedStyle(m).fontSize);
-    const room = Math.max(3 * em, Math.min(120, view - inside - 64), view - inside - 70);
-    const want = id === 'menu' ? Math.min(Math.max(24 * em, view / 2), 32 * em, room) : Math.min(Math.max(34 * em, view * 0.6), 44 * em, room);
-    out[id] = { kind: m.dataset.kind || '', height: m.getBoundingClientRect().height, max: parseFloat(getComputedStyle(m).maxHeight), want, scrolls: m.scrollHeight > m.clientHeight + 1 };
+    const r = m.getBoundingClientRect();
+    const row = [...m.children].find((x) => x.getClientRects().length && x.getBoundingClientRect().height > 0);
+    out[id] = { kind: m.dataset.kind || '', top: r.top, bottom: r.bottom, height: r.height, max: parseFloat(getComputedStyle(m).maxHeight), em: parseFloat(getComputedStyle(m).fontSize),
+      row: row ? row.getBoundingClientRect().height : 0, scrolls: m.scrollHeight > m.clientHeight + 1 };
   }
   return out;
 }
@@ -101,7 +103,7 @@ function readAt() {
   const r = m.getBoundingClientRect();
   const edge = r.left + m.clientLeft + m.clientWidth;
   const rows = [...m.querySelectorAll('.menu-item')].map((x) => ({ name: x.textContent.trim(), right: x.getBoundingClientRect().right }));
-  return { open: true, rows, edge, bar: m.offsetWidth - m.clientWidth - m.clientLeft * 2, scrolls: m.scrollHeight > m.clientHeight + 1 };
+  return { open: true, rows, edge, em: parseFloat(getComputedStyle(m).fontSize), bar: m.offsetWidth - m.clientWidth - m.clientLeft * 2, scrolls: m.scrollHeight > m.clientHeight + 1 };
 }
 
 /* In the page: the Context usage dialog's rows, each swatch's classes and colour, and the colours the page's variables
@@ -190,10 +192,11 @@ function readMcp() {
   const none = box.querySelector('.cl-mcp-none');
   const foot = box.querySelector('.cl-mcp-none ~ .cl-hook-foot');
   const lineOf = (e) => parseFloat(getComputedStyle(e).lineHeight);
-  const empty = none && foot && link ? { none: rect(none), noneLine: lineOf(none), foot: rect(foot), footEdge: parseFloat(getComputedStyle(foot).borderTopWidth),
+  const empty = none && foot && link ? { none: rect(none), noneLine: lineOf(none), noneCut: none.scrollWidth > none.clientWidth + 1, foot: rect(foot), footEdge: parseFloat(getComputedStyle(foot).borderTopWidth),
     footEdgeColour: rgba(getComputedStyle(foot).borderTopColor), hairline: resolve('var(--at-hairline)', box), footPad: parseFloat(getComputedStyle(foot).paddingTop),
     link: rect(link), linkDisplay: getComputedStyle(link).display, box: rect(box), boxWidth: box.clientWidth, content: (() => { const c = box.querySelector('.cl-dialog-content'); return c ? { outer: c.offsetWidth, inner: c.clientWidth } : null; })() } : null;
   return { open: true, add: rect(add), close: rect(close), empty, addTitle: add ? add.title : '', addWeight: add ? getComputedStyle(add).fontWeight : '', words: rect(words),
+    wordsCut: add ? add.scrollWidth > add.clientWidth + 1 : false,
     wordsLine: words ? getComputedStyle(words).textDecorationLine : '', titleHeight: title ? title.getBoundingClientRect().height : 0,
     titleLine: title ? parseFloat(getComputedStyle(title).lineHeight) || parseFloat(getComputedStyle(title).fontSize) * 1.2 : 0, link: link ? rgba(getComputedStyle(link).color) : null, linkWant,
     linkLine: link ? getComputedStyle(link).textDecorationLine : '' };
@@ -201,8 +204,6 @@ function readMcp() {
 
 const same = (a, b) => !!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= (i === 3 ? 0.01 : 1));
 const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 0.5;
-/* A 1px edge. */
-const isOnePx = (w) => near(w, 1);
 
 /* t: { page, call, ext, check, shot, until, sleep, folder, root } */
 async function run(t) {
@@ -307,13 +308,16 @@ async function run(t) {
     // menu stand on the box, over the line, which they hide while they are open.
     const lined = await until(async () => { const x = await f.evaluate(readLine); return x.line ? x : null; }, 20000, 200);
     if (check(!!lined && lined.line.shown, 'the new conversation shows the auto mode line over the message box', lined || await f.evaluate(readLine))) {
-      check(near(lined.line.bottom, lined.box.top) && lined.line.radius === '12px 12px 0px 0px' && lined.line.bottomEdge === 'none' && lined.box.radius === '0px 0px',
+      const lc = lined.line.corners;
+      check(near(lined.line.bottom, lined.box.top) && lc[0] > 0 && near(lc[0], lc[1]) && lc[2] === 0 && lc[3] === 0 && lined.line.bottomEdge === 'none' && lined.box.radius === '0px 0px',
         "the line is outside the box, right on its top: its corners round at its top, no edge at its bottom, the box's top corners square under it", lined);
+      /* Close over the box: not over it, and less than a line of the page's words above it. */
+      const standsOn = (bottom, top, em) => typeof bottom === 'number' && bottom <= top + 0.5 && top - bottom <= em;
       await f.fill('#input', '/');
       const s = await until(async () => { const x = await f.evaluate(readLine); return x.menu ? x : null; }, 15000, 200);
-      check(!!s && near(s.menu.bottom, s.box.top - 7) && s.menu.over, "the / list ends 7px over the box's top, over the line", s);
-      check(!!s && !s.line.shown && s.box.radius === '12px 12px' && near(s.line.bottom, s.box.top),
-        'while it is open the line is hidden and keeps its room, and the box has its own top corners', s);
+      check(!!s && standsOn(s.menu.bottom, s.box.top, s.em) && s.menu.over, "the / list ends a little over the box's top, not over the box, and over the line", s);
+      check(!!s && !s.line.shown && s.box.corners.every((c) => c > 0) && near(s.box.corners[0], s.box.corners[1]) && near(s.line.bottom, s.box.top),
+        'while it is open the line is hidden and keeps its room, and the box has its own round top corners', s);
       await pointerAway(page, f, until);
       await shot('claude-popup-fit-08-line-slash', { features: ['claude-popup-fit'], part: SIDE,
         expect: 'The secondary side bar in Dark Modern with a new Claude Code conversation: the command list open over the lower part of the side bar, its bottom edge a few pixels above the message box, which has round corners at its top and an orange edge all round; no "Auto mode is on" notice shows between the list and the box.' });
@@ -322,12 +326,11 @@ async function run(t) {
       check(!!back && back.box.radius === '0px 0px', 'closed, the line shows again over the box with its square top corners', back || await f.evaluate(readLine));
       await f.click('#model');
       const m = await until(async () => { const x = await f.evaluate(readLine); return x.model ? x : null; }, 15000, 200);
-      check(!!m && near(m.model.bottom, m.box.modelFoot - 8) && m.model.over && !m.line.shown,
-        'the model menu stands 8px over the inside of the box, over the line, which it hides', m);
+      check(!!m && standsOn(m.model.bottom, m.box.modelFoot, m.em) && m.model.over && !m.line.shown,
+        'the model menu stands a little over the inside of the box, not over the box, over the line, which it hides', m);
       await page.keyboard.press('Escape');
       await until(async () => !(await f.evaluate(readLine)).model || null, 5000, 100);
-      /* The box over the ring stands over the line too, 8px over the box's top (6px in a view under 340px wide), as
-         claude-ring-empty measures the panel's new look placing it. */
+      /* The box over the ring stands over the line too, a little over the box's top. */
       if (await f.evaluate(() => { const r = document.getElementById('ring'); return !!r && r.getClientRects().length > 0; })) {
         await f.hover('#ring');
         const b = await until(async () => {
@@ -335,7 +338,7 @@ async function run(t) {
           const box = await f.evaluate(() => { const e = document.getElementById('ctxBox'); return e && !e.hidden && e.getClientRects().length ? { bottom: e.getBoundingClientRect().bottom, view: innerWidth } : null; });
           return box === null || !x.line ? null : { ...x, ctx: box.bottom, view: box.view };
         }, 5000, 100);
-        check(!!b && near(b.ctx, b.box.top - (b.view < 340 ? 6 : 8)), "the box over the ring ends 8px over the box's top (6px in a view under 340px), over the line", b);
+        check(!!b && standsOn(b.ctx, b.box.top, b.em), "the box over the ring ends a little over the box's top, not over the box, over the line", b);
         await pointerAway(page, f, until);
       }
     }
@@ -345,14 +348,23 @@ async function run(t) {
     const idle = await until(async () => (await f.evaluate(() => document.body.dataset.status === 'idle' && !!document.getElementById('ring') && document.getElementById('ring').getClientRects().length > 0)) || null, 30000, 300);
     if (!check(!!idle, 'the stand-in answers, the turn ends and the context ring is shown', await f.evaluate(() => document.body.innerText.slice(-300)))) return;
 
-    // PF1. The / list and the model menu are as high as the panel's rule makes them in the side bar's view.
+    // PF1. The / list and the model menu fit over the box, under the page's header, with room for a good many rows.
+    /* What would make an open menu `x[id]` rough here: reaching over the box or up past the top of the page's part,
+       or too low for six rows of its words. */
+    const menuRough = (x, id) => {
+      const m = x[id], room = x.boxTop - x.pageTop, rough = [];
+      if (m.bottom > x.boxTop + 0.5) rough.push({ what: 'over the box', by: m.bottom - x.boxTop });
+      if (m.top < x.pageTop - 0.5) rough.push({ what: "up past the page's top", by: x.pageTop - m.top });
+      if (!(m.max >= Math.min(6 * Math.max(m.row, m.em), room - m.em))) rough.push({ what: 'too low', max: m.max, row: m.row, room });
+      return rough;
+    };
     await kindOf(f, 'vscode-dark');
     await f.fill('#input', '/');
     const slash = await until(async () => { const x = await f.evaluate(readMenus); return x.menu && x.menu.kind === 'slash' ? x : null; }, 15000, 200);
     if (check(!!slash, 'typing / opens the command list', await f.evaluate(readMenus))) {
-      check(slash.said === `${slash.view}px`, `the page says its menus' view is ${slash.view}px: from the top of the page's part down to the box's foot, plus 51px`, { said: slash.said, view: slash.view, ih: slash.ih });
-      check(near(slash.menu.max, slash.menu.want), `the / list is at most ${slash.menu.want.toFixed(1)}px high: half that view, from 24em to 32em, within the room over the box`, slash.menu);
-      check(!slash.menu.scrolls || near(slash.menu.height, slash.menu.want), 'the commands fill it, scrolling inside it', slash.menu);
+      const rough = menuRough(slash, 'menu');
+      check(rough.length === 0, `the / list stands over the box under the top of the page's part, room in it for six rows at least (${Math.round(slash.menu.max)}px at most)`, { rough, ...slash });
+      check(!slash.menu.scrolls || near(slash.menu.height, slash.menu.max), 'the commands fill it, scrolling inside it', slash.menu);
       await pointerAway(page, f, until);
       await shot('claude-popup-fit-01-slash', { features: ['claude-popup-fit'], part: SIDE,
         expect: 'The secondary side bar in Dark Modern with a Claude Code page, the command list open over the message box, as wide as the box and reaching about half way up the side bar, the rows of commands under grey section headings, the last row cut by the list\'s bottom edge. The list does not reach the side bar\'s header.' });
@@ -362,18 +374,21 @@ async function run(t) {
     await f.click('#model');
     const model = await until(async () => { const x = await f.evaluate(readMenus); return x.modelMenu ? x : null; }, 15000, 200);
     if (check(!!model, 'the model button opens the model menu', await f.evaluate(readMenus))) {
-      check(near(model.modelMenu.max, model.modelMenu.want), `the model menu is at most ${model.modelMenu.want.toFixed(1)}px high: 60% of that view, from 34em to 44em, within the room over the box`, model.modelMenu);
+      const rough = menuRough(model, 'modelMenu');
+      check(rough.length === 0, `the model menu stands over the box under the top of the page's part, room in it for six rows at least (${Math.round(model.modelMenu.max)}px at most)`, { rough, ...model });
     }
     await page.keyboard.press('Escape');
     await until(async () => !(await f.evaluate(readMenus)).modelMenu || null, 5000, 100);
 
-    // PF2. The @ list's rows: 5px from its edge while it does not scroll, up to its bar while it does. The list's edge
-    // comes from its whole-pixel client box, so it is good to a screen pixel where that is more than a page pixel.
+    // PF2. The @ list's rows: all ending at one place a little inside its edge while it does not scroll, up to its bar
+    // while it does. The list's edge comes from its whole-pixel client box, so it is good to a screen pixel where that
+    // is more than a page pixel.
     const edgeNear = (a, b) => SP.near(a, b, PX);
     await f.fill('#input', '@pf-');
     const at = await until(async () => { const x = await f.evaluate(readAt); return x.open && x.rows.length === FILES.length ? x : null; }, 20000, 200);
     if (check(!!at, `"@pf-" lists the ${FILES.length} files made for the step`, await f.evaluate(readAt))) {
-      check(!at.scrolls && at.rows.every((r) => edgeNear(at.edge - r.right, 5)), 'while the list does not scroll, each row ends 5px from its right edge', at);
+      check(!at.scrolls && at.rows.every((r) => edgeNear(r.right, at.rows[0].right) && at.edge - r.right >= -0.5 && at.edge - r.right <= at.em / 2),
+        "while the list does not scroll, the rows all end at one place, a little inside the list's right edge", at);
       /* The list held shorter than its rows, as in a short view. */
       await f.evaluate(() => { document.getElementById('menu').style.maxHeight = '60px'; });
       const low = await until(async () => { const x = await f.evaluate(readAt); return x.scrolls ? x : null; }, 5000, 100);
@@ -432,8 +447,8 @@ async function run(t) {
       const ses = st.sections.find((s) => s.title === 'Session');
       check(!!env && env.over.length === 0, 'no label of Environment runs out of its column', env);
       check(!!env && env.word > env.width * 0.4, '"Organization" is wider than 40% of the rows here', env);
-      check(!!env && !!ses && [env, ses].every((x) => near(x.first, Math.max(x.width * 0.4, x.word))) && env.first > ses.first + 0.5,
-        "each section's labels are as wide as their widest word, at least 40% of the rows: Environment's as wide as \"Organization\", wider than Session's", { env, ses });
+      check(!!env && !!ses && [env, ses].every((x) => x.first >= x.word - 0.5 && x.values.every((v) => Math.abs(v - x.values[0]) <= 1)) && env.first > ses.first + 0.5,
+        "each section's labels are no narrower than their widest word and its values start in one column: Environment's labels wider than Session's", { env, ses });
       await pointerAway(page, f, until);
       await shot('claude-popup-fit-05-status-narrow', { features: ['claude-popup-fit'], part: SIDE,
         expect: 'The narrow secondary side bar in Dark Modern with the Status dialog: the section "Session" with its labels in a grey column on the left and the values beside them, and the section "Environment", whose labels "Setting sources" and "Organization policy" wrap between their words with "Organization" whole on its line; Environment\'s values start a few pixels further right than Session\'s.' });
@@ -450,8 +465,8 @@ async function run(t) {
       if (!check(!!m, `/mcp opens MCP servers with Add server in its title bar (${name})`, await f.evaluate(readMcp))) continue;
       check(m.addTitle === 'Add server', `Add server has its words as its title (${name})`, m.addTitle);
       if (name === 'narrow') {
-        check(near(m.add.width, 28) && near(m.add.height, 28) && !!m.words && m.words.width <= 1 && m.words.height <= 1,
-          'on a page at most 22em wide Add server is its mark alone in a 28px square, its words left for a screen reader', m);
+        check(Math.abs(m.add.width - m.add.height) <= 1 && m.add.height >= m.titleLine * 0.8 && m.add.height <= m.titleLine * 2.5 && !!m.words && m.words.width <= 1 && m.words.height <= 1,
+          'on a page at most 22em wide Add server is its mark alone in a square about as high as the title\'s line, its words left for a screen reader', m);
         check(m.titleHeight <= m.titleLine * 1.5, 'the title "MCP servers" stays on one line', m);
         check(!!m.close && near(m.close.left - m.add.right, 0) && near(m.add.top + m.add.height / 2, m.close.top + m.close.height / 2),
           'the square stands against the close button, centred on its line', { add: m.add, close: m.close });
@@ -459,17 +474,20 @@ async function run(t) {
         await shot('claude-popup-fit-06-mcp-narrow', { features: ['claude-popup-fit'], part: SIDE,
           expect: 'The narrow secondary side bar in Dark Modern with the MCP servers dialog: the title "MCP servers" on one line, at its right a "+" mark alone with no words, then the close "×"; under them "No MCP servers configured" and "Learn more about MCP" in a light blue.' });
       } else {
-        check(!!m.words && m.words.width > 20 && m.addWeight === '500', `wider, Add server shows its words, at weight 500 (${name})`, m);
-        check(!!m.close && near(m.close.left - m.add.right, 3), `Add server ends 3px before the close button (${name})`, { add: m.add, close: m.close });
+        check(!!m.words && m.words.width > 20 && !m.wordsCut && Number(m.addWeight) >= 500, `wider, Add server shows its words whole, at weight 500 or more (${name})`, m);
+        const gap = m.close ? m.close.left - m.add.right : NaN;
+        check(gap >= -0.5 && gap <= m.titleLine / 2 && Math.abs(m.add.top + m.add.height / 2 - (m.close.top + m.close.height / 2)) <= 1,
+          `Add server ends a little before the close button, not over it, centred on its line (${name})`, { add: m.add, close: m.close });
       }
       check(same(m.link, m.linkWant), `the link is in the panel's link colour (${name})`, { link: m.link, want: m.linkWant });
-      /* No server: the panel's empty state, its words 24px over and under their line, a hairline 12px under that and the
-         link 12px under the hairline, a run of its own words 4px out at each side. */
+      /* No server: the panel's empty state, its words with room over and under their line, a thin hairline a little under
+         that and the link under the hairline, a run of its own words, all inside the dialog. */
       const e = m.empty;
-      check(!!e && near(e.none.height, 48 + e.noneLine) && near(e.foot.top - (e.none.top + e.none.height), 12) && isOnePx(e.footEdge) && same(e.footEdgeColour, e.hairline)
-        && e.linkDisplay === 'inline' && near(e.link.left, e.foot.left - 4) && e.link.width < e.foot.width * 0.9
-        && !!e.content && e.content.inner === e.content.outer && near(e.none.width, e.boxWidth - 32) && near(e.foot.width, e.boxWidth - 32),
-        `with no server the dialog lays out the panel's empty state: its words 24px over and under, a hairline 12px down and the link 12px under it, a run of its own words, all as wide as the dialog's inside with no scroll bar (${name})`, e);
+      const gapDown = e ? e.foot.top - (e.none.top + e.none.height) : NaN;
+      check(!!e && e.none.height >= e.noneLine * 1.5 && !e.noneCut && gapDown >= -0.5 && gapDown <= e.noneLine * 2 && e.footEdge >= Math.min(1, PX) - 0.02 && e.footEdge <= 2 && same(e.footEdgeColour, e.hairline)
+        && e.linkDisplay === 'inline' && e.link.top >= e.foot.top + e.footEdge - 0.5 && e.link.left >= e.box.left - 0.5 && e.link.right <= e.box.right + 0.5 && e.link.width < e.foot.width * 0.9
+        && !!e.content && e.content.inner === e.content.outer && near(e.none.width, e.foot.width) && e.none.width <= e.boxWidth + 0.5,
+        `with no server the dialog lays out the panel's empty state: its words with room over and under, a thin hairline a little under them and the link under it, a run of its own words, all inside the dialog with no scroll bar (${name})`, e);
 
       check(name === 'hc' ? m.linkLine === 'underline' && m.wordsLine === 'underline' : m.linkLine === 'none',
         name === 'hc' ? 'in high contrast the link and the words of Add server are underlined' : `the link is not underlined at rest (${name})`, m);

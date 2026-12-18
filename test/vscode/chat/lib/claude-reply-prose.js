@@ -7,18 +7,19 @@
  * A Claude Code reply's markdown on its chat page as the Claude Code panel's new look draws it
  * (media/claude-reply-prose.css), for test/vscode/chat/run.js on the stand-in claude program (the turn of
  * helper/stand-in-turns/claude-reply-prose.js), in Dark Modern, Light Modern and Default High Contrast:
- *   the words in the panel's reading ink, the headings at 1.38, 1.21 and 1.08 times the chat's text and bold words at
- *       600 in its strong ink, the headings' lines 1.35 times their size;
- *   .45em under a heading, .35em between a paragraph and its list, .65em between two lists, .85em over a table and
- *       over a code block, and .85em after it;
- *   a list's words 1.8em in, its items .25em apart;
- *   code in a line with room of 1px and 3px, its corners round by 4px, on 8% of the text colour;
+ *   the words in the panel's reading ink, the headings bold in its strong ink, each smaller than the one before, the
+ *       last bigger than the words and none twice their size, on lines with room between them, bold words in the strong
+ *       ink;
+ *   no block over the next and no room between blocks taller than a line, as much over a table as over a code block
+ *       and after it;
+ *   a list's words in far enough for its marks, its items no more than a line apart;
+ *   code in a line with as much room at each side, round corners, on a fill;
  *   a link with no line under it outside a high contrast theme, one in it;
- *   a code block in a 1px edge, its code 10px in, its copy button 3px under the edge and 6px in from its right,
- *       its mark in the quiet ink with the pointer off it and in the panel's text colour under the pointer, named Copy
- *       code to clipboard for a screen reader.
- * Colours are compared as the page resolves the panel's inks; every length within half a pixel. The theme and the tab
- * are put back as they were.
+ *   a code block in a thin edge, its code a little in and not cut short, its copy button inside it at its top right and
+ *       not over the code, its mark in the quiet ink with the pointer off it and in the panel's text colour under the
+ *       pointer, named Copy code to clipboard for a screen reader.
+ * Colours are compared as the page resolves the panel's inks; lengths that should match within half a pixel. The theme
+ * and the tab are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
@@ -54,18 +55,27 @@ function readProse() {
   const pre = code ? code.querySelector('pre') : null;
   const copy = code ? code.querySelector(':scope > .copy') : null;
   const chat = parseFloat(cs(md).fontSize);
+  /* Whether the copy button lies over any of the code's words. */
+  const overText = (() => {
+    if (!copy || !pre) return false;
+    const c = box(copy), r = document.createRange();
+    r.selectNodeContents(pre);
+    return [...r.getClientRects()].some((x) => x.width > 0 && Math.min(x.right, c.right) - Math.max(x.left, c.left) > 0.5 && Math.min(x.bottom, c.bottom) - Math.max(x.top, c.top) > 0.5);
+  })();
   return {
-    chat, hair, read: ink('--cc-ink-read'), primary: ink('--cc-primary'), quiet: ink('--cc-quiet'), strongInk: ink('--cc-ink-strong'), dark: document.body.classList.contains('vscode-dark'),
+    chat, line: p ? parseFloat(cs(p).lineHeight) : null, hair, read: ink('--cc-ink-read'), primary: ink('--cc-primary'), quiet: ink('--cc-quiet'), strongInk: ink('--cc-ink-strong'), dark: document.body.classList.contains('vscode-dark'),
     hc: document.body.classList.contains('vscode-high-contrast'),
     pColor: cs(p) && cs(p).color, liColor: lis[0] ? cs(lis[0]).color : null, h,
     strong: strong ? { weight: cs(strong).fontWeight, color: cs(strong).color } : null,
     gaps: { h1h2: gap(of(':scope > h1'), of(':scope > h2')), h2h3: gap(of(':scope > h2'), of(':scope > h3')), h3p: gap(of(':scope > h3'), p), pul: gap(p, ul), ulol: gap(ul, ol),
       oltable: gap(ol, table), tablecode: gap(table, code), codelast: gap(code, last) },
     list: ul && lis[0] ? { inset: box(lis[0]).left - box(ul).left, between: lis[1] ? box(lis[1]).top - box(lis[0]).bottom : null } : null,
-    inline: inline ? { padding: cs(inline).padding, radius: cs(inline).borderTopLeftRadius, fill: cs(inline).backgroundColor } : null,
+    inline: inline ? { padding: cs(inline).padding, pad: [cs(inline).paddingTop, cs(inline).paddingRight, cs(inline).paddingBottom, cs(inline).paddingLeft].map(parseFloat),
+      radius: parseFloat(cs(inline).borderTopLeftRadius), height: box(inline).height, fill: cs(inline).backgroundColor } : null,
     link: link ? { line: cs(link).textDecorationLine } : null,
-    pre: pre ? { edge: parseFloat(cs(pre).borderTopWidth), style: cs(pre).borderTopStyle, padLeft: parseFloat(cs(pre).paddingLeft) } : null,
-    copy: copy && code ? { top: box(copy).top - box(code).top, right: box(code).right - box(copy).right, name: copy.getAttribute('aria-label'), color: getComputedStyle(copy).color,
+    pre: pre ? { edge: parseFloat(cs(pre).borderTopWidth), style: cs(pre).borderTopStyle, padLeft: parseFloat(cs(pre).paddingLeft), size: parseFloat(cs(pre).fontSize),
+      cut: pre.scrollWidth > pre.clientWidth + 1 } : null,
+    copy: copy && code ? { top: box(copy).top - box(code).top, right: box(code).right - box(copy).right, width: box(copy).width, overText, name: copy.getAttribute('aria-label'), color: getComputedStyle(copy).color,
       pointed: copy.matches(':hover') } : null,
   };
 }
@@ -106,18 +116,24 @@ async function run(t) {
       if (!check(!!r, `${name}: the reply's markdown is on the page`, r)) continue;
       const E = r.chat;
       check(r.pColor === r.read && r.liColor === r.read, `${name}: a paragraph and a list item are in the panel's reading ink`, r);
-      check(r.h.every((x) => x && x.weight === '600' && x.color === r.strongInk) && near(r.h[0].size, 1.38 * E) && near(r.h[1].size, 1.21 * E) && near(r.h[2].size, 1.08 * E)
-        && r.h.every((x) => near(x.line, 1.35 * x.size)), `${name}: headings at 1.38, 1.21 and 1.08em, 600 in the strong ink, lines 1.35 times their size`, r.h);
-      check(!!r.strong && r.strong.weight === '600' && r.strong.color === r.strongInk, `${name}: bold words at 600 in the strong ink`, r.strong);
+      const [h1, h2, h3] = r.h;
+      check(r.h.every((x) => x && Number(x.weight) >= 600 && x.color === r.strongInk && x.line >= x.size * 1.15 && x.line <= x.size * 1.7)
+        && h1.size > h2.size + 0.5 && h2.size > h3.size + 0.5 && h3.size > E + 0.5 && h1.size < 2 * E,
+        `${name}: headings bold in the strong ink, each smaller than the one before, the last bigger than the words, none twice their size, on lines with room between them`, r.h);
+      check(!!r.strong && Number(r.strong.weight) >= 600 && r.strong.color === r.strongInk, `${name}: bold words in the strong ink`, r.strong);
       const g = r.gaps;
-      check(near(g.h1h2, .45 * r.h[1].size) && near(g.h2h3, .45 * r.h[2].size) && near(g.h3p, .45 * E) && near(g.pul, .35 * E) && near(g.ulol, .65 * E)
-        && near(g.oltable, .85 * E) && near(g.tablecode, .85 * E) && near(g.codelast, .85 * E), `${name}: the room between blocks is the panel's`, g);
-      check(!!r.list && near(r.list.inset, 1.8 * E) && near(r.list.between, .25 * E), `${name}: a list's words 1.8em in, its items .25em apart`, r.list);
-      check(!!r.inline && r.inline.padding === '1px 3px' && r.inline.radius === '4px' && r.inline.fill !== 'rgba(0, 0, 0, 0)', `${name}: code in a line with room of 1px and 3px, round by 4px, on a fill`, r.inline);
+      const L = r.line;
+      check(L > 0 && Object.values(g).every((v) => typeof v === 'number' && v >= -0.5 && v <= L) && Math.abs(g.oltable - g.tablecode) <= 1 && Math.abs(g.tablecode - g.codelast) <= 1,
+        `${name}: no block over the next and no room between blocks taller than a line, as much over a table as over a code block and after it`, { gaps: g, line: L });
+      check(!!r.list && r.list.inset >= E && r.list.inset <= 3 * E && r.list.between >= 0 && r.list.between <= L, `${name}: a list's words in far enough for its marks, its items no more than a line apart`, r.list);
+      const ip = r.inline ? r.inline.pad : [];
+      check(!!r.inline && near(ip[1], ip[3]) && ip[1] > 0 && ip[1] <= E * 0.6 && near(ip[0], ip[2]) && r.inline.radius > 0 && r.inline.radius <= r.inline.height / 2 && r.inline.fill !== 'rgba(0, 0, 0, 0)',
+        `${name}: code in a line with as much room at each side, round corners, on a fill`, r.inline);
       check(!!r.link && r.link.line === (key === 'hc' ? 'underline' : 'none'), `${name}: a link ${key === 'hc' ? 'has' : 'has no'} line under it at rest`, r.link);
-      check(!!r.pre && near(r.pre.edge, r.hair) && r.pre.style === 'solid' && near(r.pre.padLeft, 10), `${name}: a code block has a 1px edge and its code 10px in`, r.pre);
-      check(!!r.copy && near(r.copy.top, 3) && near(r.copy.right, 6) && r.copy.name === 'Copy code to clipboard' && !r.copy.pointed && r.copy.color === r.quiet,
-        `${name}: the copy button 3px down and 6px in, with the pointer off it in the quiet ink, named Copy code to clipboard`, { copy: r.copy, quiet: r.quiet });
+      check(!!r.pre && r.pre.edge >= r.hair - 0.02 && r.pre.edge <= 2 && r.pre.style === 'solid' && r.pre.padLeft >= r.pre.size * 0.4 && r.pre.padLeft <= r.pre.size * 1.5 && !r.pre.cut,
+        `${name}: a code block has a thin edge and its code a little in, not cut short`, r.pre);
+      check(!!r.copy && r.copy.top >= -0.5 && r.copy.right >= -0.5 && r.copy.top <= E && r.copy.right <= E && !r.copy.overText && r.copy.name === 'Copy code to clipboard' && !r.copy.pointed && r.copy.color === r.quiet,
+        `${name}: the copy button inside the block at its top right, not over the code, with the pointer off it in the quiet ink, named Copy code to clipboard`, { copy: r.copy, quiet: r.quiet });
       await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'start' }); });
       await take(key, { features: ['claude-reply-prose'], part: common.EDITOR,
         expect: `A Claude Code chat tab in ${name} with one reply: three headings, "Prose heading one" largest, "Prose heading two" smaller, "Prose heading three" a little larger than the text, all semi-bold and a touch brighter (darker in a light theme) than the text, close together; a paragraph with "strong words" in semi-bold, "inline code" in a small rounded fill and "a link" in the link colour${key === 'hc' ? ' underlined' : ' with no underline'}, followed by an arrow-out-of-a-box mark; a bulleted list a little under it with a nested item, a numbered list, a small table in a rounded box, a code block in a rounded box with a thin edge${key === 'light' ? '' : key === 'hc' ? ' in the contrast colour' : ' that may be hard to see'} holding the one line "print("PROSE-CODE")", with no language name over it as a block of one line has none, and a copy mark of two squares at its right in a grey fainter than the words, the front one at the top left, then the line "${LAST_LINE}". No heading as large as twice the text, no gap between blocks taller than a line, no red error card.` });

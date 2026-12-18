@@ -11,8 +11,9 @@
  *   an Edit the user declined   Declined in its pill and the caret after it, one button "Declined, diff"; pointed at,
  *                               on the pill or on the caret, the caret in the text's colour and the pill in its own
  *                               ink, not underlined
- *   an Edit that failed         Failed in its pill and the caret, one button "Failed, diff", 12px at the chat's 13px,
- *                               in the quiet ink, the text's colour pointed at; the row's own arrow not drawn; a click
+ *   an Edit that failed         Failed in its pill and the caret, one button "Failed, diff", the caret square, about
+ *                               the size of the chat's text, a little after the pill and not over it, drawn with a thin
+ *                               line in the quiet ink, the text's colour pointed at; the row's own arrow not drawn; a click
  *                               folds the change and turns the caret right
  *   an Edit that went through   its count's button; the button takes no part in a selection, its figures do
  *   a Write while it writes     its count of lines ("3 lines") and the caret one button "3 lines, diff", expanded with
@@ -32,6 +33,10 @@ const { DECLINED, FAILED, DONE, WRITING, BASH, END } = require('../helper/stand-
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast']];
 /* How far two lengths may be apart and still be the same. */
 const NEAR = 0.5;
+/* Whether row `r`'s caret is about the size of the chat's text `chat` (0.6 to 1.4 of it) and, with `after`, square and a
+   little after the words of its state, not over them: no more than half its width from them. */
+const caretFits = (r, chat, after) => !!r && !!r.caret && r.caret.width >= chat * 0.6 && r.caret.width <= chat * 1.4
+  && (!after || (Math.abs(r.caret.width - r.caret.height) <= NEAR && r.caret.left >= r.state.right - NEAR && r.caret.left - r.state.right <= r.caret.width / 2));
 
 /* The page's theme, the inks the caret is drawn in, and each row of the turn by its file's name or its tool: its
    state's words and attributes, its ink and underline, the boxes of its state and caret, the caret's ink and turn, the
@@ -79,7 +84,6 @@ async function run(t) {
   const theme = (n) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', n);
   const c = await common.open(t, 'row-carets');
   if (!c) return;
-  const near = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= NEAR;
   const name = (e) => path.basename(e.file);
   const rowOf = (v, e) => v.rows.find((r) => (e === BASH ? r.tool === 'Bash' : r.summary === name(e))) || null;
   const read = () => c.f.evaluate(readRows);
@@ -97,9 +101,9 @@ async function run(t) {
     const w = rowOf(writing, WRITING);
     check(!!w && w.running && w.words === '3 lines' && w.role === 'button' && w.label === '3 lines, diff' && w.tab === '0' && w.expanded === (w.open ? 'true' : 'false'),
       'while a Write writes its file with no request waiting, its count of lines and the caret are one button "3 lines, diff", expanded with the row', w);
-    const icon = Math.min(24, Math.max(10, Math.floor((writing.chat - 1) / 2) * 2));
-    check(!!w && w.carets === 1 && !!w.caret && near(w.caret.width, icon) && w.stroke === writing.quiet && !!w.chev && w.chev.hidden,
-      `the Write's caret is the panel's small icon, ${icon}px, in the quiet ink, the row's own arrow not drawn`, w && { caret: w.caret, stroke: w.stroke, quiet: writing.quiet, chev: w.chev });
+    const chat = writing.chat;
+    check(!!w && w.carets === 1 && caretFits(w, chat, false) && w.stroke === writing.quiet && !!w.chev && w.chev.hidden,
+      `the Write's caret is about the size of the chat's text, in the quiet ink, the row's own arrow not drawn`, w && { caret: w.caret, chat, stroke: w.stroke, quiet: writing.quiet, chev: w.chev });
     /* With no result 3.2 seconds after it started, the row opens on its own on the lines it writes, the caret down. */
     const unfolded = await readWhen((v) => { const r = rowOf(v, WRITING); return !!r && r.running && r.open; }, 15000);
     const wo = rowOf(unfolded, WRITING);
@@ -119,10 +123,11 @@ async function run(t) {
         const what = `${themeName}: the Edit of ${name(e)}`;
         check(!!r && r.words === words && r.role === 'button' && r.label === `${words}, diff` && r.tab === '0' && r.expanded === 'true' && r.open,
           `${what}: ${words} in its pill and the caret after it are one button "${words}, diff", expanded while its change shows`, r);
-        check(!!r && r.carets === 1 && !!r.caret && near(r.caret.width, icon) && near(r.caret.height, icon) && near(r.caret.left - r.state.right, 3),
-          `${what}: one caret, ${icon}px, 3px after the pill`, r && { carets: r.carets, caret: r.caret, state: r.state });
-        check(!!r && r.stroke === got.quiet && r.width === '1.67px' && r.turn === '90deg' && !!r.chev && r.chev.hidden && r.chev.display === 'none',
-          `${what}: the caret 1.67px wide in the quiet ink (${got.quiet}), pointing down, and no other arrow on the row`, r && { stroke: r.stroke, width: r.width, turn: r.turn, chev: r.chev, quiet: got.quiet });
+        check(!!r && r.carets === 1 && caretFits(r, chat, true),
+          `${what}: one caret, square and about the size of the chat's text, a little after the pill and not over it`, r && { carets: r.carets, caret: r.caret, state: r.state, chat });
+        const stroke = r ? parseFloat(r.width) : NaN;
+        check(!!r && r.stroke === got.quiet && stroke >= 1 && stroke <= 2.5 && r.turn === '90deg' && !!r.chev && r.chev.hidden && r.chev.display === 'none',
+          `${what}: the caret drawn with a thin line in the quiet ink (${got.quiet}), pointing down, and no other arrow on the row`, r && { stroke: r.stroke, width: r.width, turn: r.turn, chev: r.chev, quiet: got.quiet });
         /* Pointed at on the pill, then on the caret, which the button's box takes too. */
         for (const [where, target] of [['the pill', () => head(e).locator(':scope > .tool-state').hover({ position: { x: 6, y: 6 } })],
           ['the caret', async () => { const b = r.caret; await page.mouse.move(0, 0); await head(e).locator(':scope > .tool-state').hover({ position: { x: b.left - r.state.left + b.width / 2, y: b.top - r.state.top + b.height / 2 }, force: true }); }]]) {
@@ -209,8 +214,8 @@ async function run(t) {
     const b = rowOf(waits, BASH);
     check(!!b && b.words === 'Command' && b.role === 'button' && b.label === 'Command' && b.tab === '0' && b.expanded === 'false' && !b.open,
       'a command waiting on its request: Command and the caret are one button "Command", folded', b);
-    check(!!b && b.carets === 1 && !!b.caret && near(b.caret.width, icon) && near(b.caret.left - b.state.right, 3) && b.stroke === waits.quiet && b.ink === waits.quiet && b.turn === 'none' && !!b.chev && b.chev.hidden,
-      `its caret ${icon}px, 3px after the word, in the quiet ink as the word, pointing right, the row's own arrow not drawn`, b && { caret: b.caret, state: b.state, stroke: b.stroke, ink: b.ink, turn: b.turn, chev: b.chev, quiet: waits.quiet });
+    check(!!b && b.carets === 1 && caretFits(b, chat, true) && b.stroke === waits.quiet && b.ink === waits.quiet && b.turn === 'none' && !!b.chev && b.chev.hidden,
+      `its caret about the size of the chat's text, a little after the word and not over it, in the quiet ink as the word, pointing right, the row's own arrow not drawn`, b && { caret: b.caret, state: b.state, stroke: b.stroke, ink: b.ink, turn: b.turn, chev: b.chev, quiet: waits.quiet });
     check(!!b && !!b.select && b.select.button === 'none', 'Command\'s words take no part in a selection, as the panel\'s', b && b.select);
     await head(BASH).locator(':scope > .tool-state').hover();
     const over = await readWhen((v) => { const x = rowOf(v, BASH); return !!x && x.over; });

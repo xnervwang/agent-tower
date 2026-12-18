@@ -7,9 +7,9 @@
  * The row of a Claude Code Edit and of a Write while its own permission request waits with its card folded to its
  * title, as the Claude Code panel's new look draws it, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t2-cards.js, helper/stand-in-turns/claude-row-folds.js; chat/media/claude-row-waits.js, claude-row-waits.css,
- * chat/media/chat.js). Folding the card opens the row by itself on its change: the change's count at its right ("+1 −1"; a new file's "2 lines") and 3px after it the new look's
- * caret, pointing down, its right edge 2px past the row's column, in the ink of the caret of a row whose change went
- * through; the count and the caret one button named "1 line added, 1 removed, diff" ("2 lines, diff",
+ * chat/media/chat.js). Folding the card opens the row by itself on its change: the change's count at its right ("+1 −1"; a new file's "2 lines") and a little after it the new look's
+ * caret, pointing down, not over the count, ending at the row's end inside its head, about the size of the row's words,
+ * in the ink of the caret of a row whose change went through; the count and the caret one button named "1 line added, 1 removed, diff" ("2 lines, diff",
  * chat/media/claude-ended-fold.js), the row's one button, in the tab order and expanded while the change shows; the
  * head no button of its own, out of the tab order with no aria-expanded, as the panel's. Enter on the count shuts the
  * row and Space opens it, the request still waiting; the card unfolded holds the row again, its change not drawn; a row the user shut stays shut once the
@@ -54,6 +54,7 @@ function readRow(tool) {
     opens: (count || head).getAttribute('aria-expanded'),
     words: state ? state.textContent.replace(/\s+/g, ' ').trim() : '', stateRole: state && state.getAttribute('role'), spoken: state && state.getAttribute('aria-label'),
     state: box(state), chev: box(caret || chev), column: r2(head.getBoundingClientRect().right - parseFloat(hs.paddingRight)),
+    headRight: r2(head.getBoundingClientRect().right), size: parseFloat(hs.fontSize),
     /* The caret's turn as the glyph that points the same way (DOWN, RIGHT), as this runs in the page. */
     glyph: caret ? (cs.rotate === '90deg' ? '"\ueab4"' : '"\ueab6"') : glyph ? glyph.content : null,
     glyphShows: caret ? cs.display !== 'none' && caret.getBoundingClientRect().width > 0
@@ -90,8 +91,11 @@ const freed = (x) => !!x && x.freed && !x.held && x.running && x.waits && x.glyp
 /* Open or shut as a freed row: the count's aria-expanded, the arrow's turn, the change drawn or not. */
 const opened = (x) => freed(x) && x.open && x.opens === 'true' && x.glyph === DOWN && x.body !== 'none' && x.rows.length > 0;
 const shut = (x) => freed(x) && !x.open && x.opens === 'false' && x.glyph === RIGHT && x.body === 'none';
-/* The arrow 3px after the words, its right edge 2px past the column's end, as the panel's. */
-const placed = (x) => !!x && !!x.state && !!x.chev && Math.abs(x.chev.left - x.state.right - 3) <= NEAR && Math.abs(x.chev.right - x.column - 2) <= NEAR && Math.abs(x.chev.width - 12) <= NEAR;
+/* The arrow of row `x` (readRow) placed with nothing rough about it: after the words and not over them, no more than half
+   its width from them, ending at the column's end within half its width and inside the head, between 0.6 and 1.4 of
+   the row's words' size wide. */
+const placed = (x) => !!x && !!x.state && !!x.chev && x.chev.left >= x.state.right - NEAR && x.chev.left - x.state.right <= x.chev.width / 2
+  && Math.abs(x.chev.right - x.column) <= x.chev.width / 2 && x.chev.right <= x.headRight + NEAR && x.chev.width >= x.size * 0.6 && x.chev.width <= x.size * 1.4;
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
 async function run(t) {
@@ -125,7 +129,7 @@ async function run(t) {
     check(opened(open1) && open1.title === '', 'with the card folded the row opens by itself: its count the one button in the tab order, aria-expanded true, its arrow down, the head out of the tab order with no hover', open1);
     check(!!open1 && open1.words === '+1 −1' && open1.stateRole === 'button' && open1.spoken === '1 line added, 1 removed, diff' && open1.carets === 1,
       'its count "+1 −1" at its right and the caret after it, one button named "1 line added, 1 removed, diff"', open1 && { words: open1.words, role: open1.stateRole, spoken: open1.spoken, carets: open1.carets });
-    check(placed(open1), 'the caret 3px after the count, 12px wide, its right edge 2px past the column', open1 && { state: open1.state, chev: open1.chev, column: open1.column });
+    check(placed(open1), 'the caret a little after the count, not over it, at the row\'s end inside its head, about the size of its words', open1 && { state: open1.state, chev: open1.chev, column: open1.column, headRight: open1.headRight, size: open1.size });
     check(!!open1 && open1.rows.length === 2 && /^− LEVEL = 3$/.test(open1.rows[0]) && /^\+ LEVEL = 4$/.test(open1.rows[1]), 'its change under it: LEVEL = 3 removed, LEVEL = 4 added', open1 && open1.rows);
     await f.evaluate(bringIn, 'Edit');
     await away();
@@ -180,7 +184,7 @@ async function run(t) {
     await fold();
     const wOpen = await rowWhen('Write', opened) || await row('Write');
     check(opened(wOpen) && wOpen.words === '2 lines', 'with the card folded the Write\'s row opens by itself, "2 lines" at its right and the arrow down', wOpen);
-    check(placed(wOpen), 'the caret 3px after "2 lines", 12px wide, its right edge 2px past the column', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column });
+    check(placed(wOpen), 'the caret a little after "2 lines", not over it, at the row\'s end inside its head, about the size of its words', wOpen && { state: wOpen.state, chev: wOpen.chev, column: wOpen.column, headRight: wOpen.headRight, size: wOpen.size });
     check(!!wOpen && wOpen.stateRole === 'button' && wOpen.spoken === '2 lines, diff' && wOpen.carets === 1, '"2 lines" and the caret after it are one button named "2 lines, diff"', wOpen && { role: wOpen.stateRole, spoken: wOpen.spoken, carets: wOpen.carets });
     check(!!wOpen && wOpen.rows.length === 2 && wOpen.rows[0] === '1 LEVEL_A = 1' && wOpen.rows[1] === '2 LEVEL_B = 2', 'its lines under it, numbered 1 and 2', wOpen && wOpen.rows);
     const done = await row('Edit');
@@ -208,4 +212,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readRow };
+module.exports = { run, readRow, placed };

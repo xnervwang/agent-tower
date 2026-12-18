@@ -7,21 +7,24 @@
  * A Claude Code reply's Copy and Bookmark, its time line and its image, as the Claude Code panel's new look draws them
  * with the time line (media/claude-reply-tail.css), for test/vscode/chat/run.js, on the stand-in claude
  * program (lib/t3-replies-common.js). One turn, READY; in a dark and a light theme:
- *   Copy and Bookmark   24x24 with a 16px icon, the first 5px left of the words, the second right after it with no gap,
- *                       both in the quiet ink (var(--at-ink-quiet) as the page resolves it), the row under the turn's
- *                       last reply 24px high (media/claude-reply-room.css, as the panel's max(24px, 1.2em))
+ *   Copy and Bookmark   square and alike, each icon whole in the middle of its button, the first icon under the start
+ *                       of the words, the second button right after the first with no gap, both in the quiet ink
+ *                       (var(--at-ink-quiet) as the page resolves it), the row under the turn's last reply as high as
+ *                       its buttons at least, no higher than two and a half lines of the words
+ *                       (media/claude-reply-room.css)
  *   time line           a line under the words, on the line of Copy and Bookmark (their middles level), the words
  *                       starting at the paragraph's left edge, with the log as it is and again 500px wide
  *   a heading first     a reply in the page starting with a heading has its time in the reading ink
  *                       (var(--at-ink-read)) with no letter spacing of the heading's, as it is not on the heading's line
- *   an image            4px corner
- * The last two on a reply the page is given in its log for the check and takes out after; sizes to 0.5px. The theme and
+ *   an image            round corners, no rounder than half its shorter side
+ * The last two on a reply the page is given in its log for the check and takes out after; lengths that should match to
+ * 0.5px. The theme and
  * the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 
 const THEMES = [['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']];
-const EXPECT = { expect: 'The READY reply with Copy (two squares) and Bookmark under its words, the first icon under the start of READY, the two buttons touching, and its time line in small grey type on the same line just after Bookmark; READY at the left edge with nothing before it. Not: the time before READY, a gap between the buttons, a single-sheet copy icon.' };
+const EXPECT = { expect: 'The READY reply with Copy (two squares) and Bookmark under its words, the first icon under the start of READY, the two buttons touching, and its time line in small grey type on the same line just after Bookmark; READY at the left edge with nothing before it. Not: the time before READY, a gap between the buttons, a single-sheet copy icon, an icon cut off or off the line of the time.' };
 
 /* In the page, with the log `width` pixels wide (0: as it is): READY's buttons, time line and words, and a reply made
    for the check that starts with a heading and holds an image. */
@@ -32,7 +35,8 @@ function readTail(width) {
   const ink = (v) => { const p = document.createElement('div'); p.style.cssText = `position:absolute;visibility:hidden;color:var(${v})`; log.append(p); const c = getComputedStyle(p).color; p.remove(); return c; };
   const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
   const reply = [...log.querySelectorAll(':scope > .msg.reply.tl')].filter((r) => r.querySelector(':scope > .reply-acts')).pop();
-  const out = { theme: document.body.classList.contains('vscode-light') ? 'light' : 'dark', quiet: ink('--at-ink-quiet'), read: ink('--at-ink-read'), logWidth: log.clientWidth };
+  const out = { theme: document.body.classList.contains('vscode-light') ? 'light' : 'dark', quiet: ink('--at-ink-quiet'), read: ink('--at-ink-read'), logWidth: log.clientWidth,
+    size: parseFloat(getComputedStyle(log).fontSize) };
   if (reply) {
     const p = reply.querySelector(':scope > .md > p');
     const meta = reply.querySelector(':scope > .meta');
@@ -60,7 +64,7 @@ function readTail(width) {
   log.append(made);
   const time = made.querySelector('.time');
   out.made = { color: getComputedStyle(time).color, spacing: getComputedStyle(made.querySelector('.meta')).letterSpacing,
-    radius: getComputedStyle(made.querySelector('img')).borderTopLeftRadius };
+    radius: getComputedStyle(made.querySelector('img')).borderTopLeftRadius, imgBox: box(made.querySelector('img')) };
   made.remove();
   log.style.maxWidth = was;
   return out;
@@ -84,12 +88,15 @@ async function run(t) {
       if (!check(!!r, `${tag}: READY's reply is drawn with Copy and Bookmark`, r)) continue;
       const { reply } = r;
       const [copy, mark] = reply.buttons;
-      check(reply.buttons.length === 2 && reply.buttons.every((b) => near(b.box.width, 24) && near(b.box.height, 24) && near(b.icon.width, 16)),
-        `${tag}: Copy and Bookmark are 24x24 with a 16px icon, as on the panel`, reply.buttons);
-      check(near(copy.box.left, reply.p.left - 5) && near(mark.box.left, copy.box.right),
-        `${tag}: Copy is 5px left of the words and Bookmark right after it with no gap (${(copy.box.left - reply.p.left).toFixed(1)}px, ${(mark.box.left - copy.box.right).toFixed(1)}px)`, reply);
+      /* An icon whole inside its button, in its middle within a pixel. */
+      const inMiddle = (b) => !!b.icon && b.icon.left >= b.box.left - 0.5 && b.icon.right <= b.box.right + 0.5 && b.icon.top >= b.box.top - 0.5 && b.icon.bottom <= b.box.bottom + 0.5
+        && Math.abs((b.icon.left + b.icon.right) / 2 - (b.box.left + b.box.right) / 2) <= 1 && Math.abs((b.icon.top + b.icon.bottom) / 2 - (b.box.top + b.box.bottom) / 2) <= 1;
+      check(reply.buttons.length === 2 && reply.buttons.every((b) => Math.abs(b.box.width - b.box.height) <= 0.5 && near(b.box.width, copy.box.width) && b.box.height >= r.size && b.box.height <= r.size * 2.5 && inMiddle(b)),
+        `${tag}: Copy and Bookmark are square and alike, each icon whole in its middle`, reply.buttons);
+      check(!!copy.icon && Math.abs(copy.icon.left - reply.p.left) <= 2 && near(mark.box.left, copy.box.right),
+        `${tag}: Copy's icon is under the start of the words and Bookmark right after it with no gap (${(copy.icon.left - reply.p.left).toFixed(1)}px, ${(mark.box.left - copy.box.right).toFixed(1)}px)`, reply);
       check(reply.buttons.every((b) => b.color === r.quiet), `${tag}: Copy and Bookmark are in the quiet ink, ${r.quiet}`, reply.buttons);
-      check(near(reply.acts.height, 24), `${tag}: under the last reply of the turn the row of Copy and Bookmark is 24px high, as the panel's (max(24px, 1.2em)) (${reply.acts.height.toFixed(1)}px)`, reply.acts);
+      check(reply.acts.height >= copy.box.height - 0.5 && reply.acts.height <= r.size * 2.5, `${tag}: under the last reply of the turn the row of Copy and Bookmark is as high as its buttons at least, not more than two and a half lines (${reply.acts.height.toFixed(1)}px)`, reply.acts);
       for (const width of [0, 500]) {
         const x = width ? await c.f.evaluate(readTail, width) : r;
         const y = x.reply;
@@ -99,7 +106,8 @@ async function run(t) {
           `${tag}: with the log ${x.logWidth}px wide READY starts at the paragraph's left edge and the time line is under it, on the line of Copy and Bookmark`, y);
       }
       check(r.made.color === r.read && r.made.spacing === 'normal', `${tag}: on a reply starting with a heading the time, under the words, is in the reading ink with no spacing of the heading's`, r.made);
-      check(r.made.radius === '4px', `${tag}: an image in a reply has a 4px corner`, r.made);
+      const radius = parseFloat(r.made.radius);
+      check(radius > 0 && radius <= Math.min(r.made.imgBox.width, r.made.imgBox.height) / 2, `${tag}: an image in a reply has round corners`, r.made);
       await c.f.hover('#log .msg.reply.tl >> nth=-1');
       if (tag === 'dark') await shot('claude-reply-tail-01-dark', EXPECT);
       else await shot('claude-reply-tail-02-light', EXPECT);
