@@ -10,8 +10,13 @@
  * button that uninstalls them and one that keeps it from saying so again.
  *
  * They are found in vscode.extensions.all, which lists the enabled extensions of this extension host: one installed on
- * the other side of a remote connection, or disabled, is not seen, and a disabled one draws nothing either. A release
- * of one of them that depends on Agent Tower is one of Agent Tower's sources, not one it replaces, and is left out.
+ * the other side of a remote connection, or disabled, is not seen, and a disabled one draws nothing either. They are
+ * known by their ids alone: a release of one of them is one to uninstall whatever it depends on, the last releases
+ * depending on Agent Tower alone and doing nothing but undo what the earlier ones changed outside their own folders.
+ *
+ * A choice not to be told again is kept for each extension at the version it was made for (keyOf), so that a release
+ * installed after it, such as the last one in place of a full one, is said once more. Only a release that contributes
+ * more than its settings (`works`) draws anything or opens anything, and only such releases are said to.
  *
  * The uninstalls go through workbench.extensions.uninstallExtension, which removes an extension from whichever side
  * it is installed on and asks nothing. An extension cannot be uninstalled while another one installed depends on it,
@@ -19,7 +24,7 @@
  * The extensions keep running until the window is reloaded, which the notice after the uninstalls offers.
  */
 const noticeTime = require('./notice-time');
-const { SELF, nameList } = require('./dependents');
+const { nameList } = require('./dependents');
 
 /* In the order they are uninstalled in: the feature extensions under their current and their earlier ids, then the
    core they depend on. */
@@ -36,8 +41,15 @@ const SHOW_BUTTON = 'Show in Extensions';
 const field = (o, k) => { try { return o == null ? undefined : o[k]; } catch (_) { return undefined; } };
 const lower = (s) => String(s).toLowerCase();
 
-/** The extensions of IDS in `all` (vscode.extensions.all), in the order of IDS: [{ id, name }]. */
-function found(all, self = SELF) {
+/* Whether manifest `pkg` contributes anything but settings: the last releases keep only their settings, so that Agent
+   Tower can read the values set for them. */
+function contributesMore(pkg) {
+  const c = field(pkg, 'contributes');
+  try { return !!c && typeof c === 'object' && Object.keys(c).some((k) => k !== 'configuration'); } catch (_) { return false; }
+}
+
+/** The extensions of IDS in `all` (vscode.extensions.all), in the order of IDS: [{ id, name, version, works }]. */
+function found(all) {
   let list = [];
   try { list = Array.from(all || []); } catch (_) { list = []; }
   const out = [];
@@ -45,27 +57,32 @@ function found(all, self = SELF) {
     const ext = list.find((e) => typeof field(e, 'id') === 'string' && lower(e.id) === want);
     if (!ext) continue;
     const pkg = field(ext, 'packageJSON') || {};
-    const deps = field(pkg, 'extensionDependencies');
-    if (Array.isArray(deps) && deps.some((d) => typeof d === 'string' && lower(d) === lower(self))) continue;
     const name = field(pkg, 'displayName');
-    out.push({ id: ext.id, name: typeof name === 'string' && name.trim() ? name.trim() : ext.id });
+    const version = field(pkg, 'version');
+    out.push({ id: ext.id, name: typeof name === 'string' && name.trim() ? name.trim() : ext.id, version: typeof version === 'string' ? version : '',
+      works: contributesMore(pkg) });
   }
   return out;
 }
 
 const names = (list) => nameList(list.map((x) => x.name));
 const one = (list) => list.length === 1;
+/** What a choice about found extension `x` is kept under: its id, lower case, and the version it was made for. */
+const keyOf = (x) => `${lower(x.id)}@${x.version || ''}`;
+/** The found extensions that contribute more than their settings. */
+const working = (list) => list.filter((x) => x.works);
 
 /** The warning and its buttons for `list`, found() of the extensions installed. */
 function wording(list) {
   const single = one(list);
-  return {
-    message: `${names(list)} ${single ? 'is' : 'are'} installed beside Agent Tower, which replaces ${single ? 'it' : 'them'}. `
-      + `While ${single ? 'it is' : 'they are'}, a second conversation list sits beside Agent Tower's in the activity bar, and the `
-      + 'conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower.',
-    uninstall: single ? 'Uninstall It' : 'Uninstall Them',
-    keep: KEEP,
-  };
+  const full = working(list);
+  const parts = [`${names(list)} ${single ? 'is' : 'are'} installed beside Agent Tower, which replaces ${single ? 'it' : 'them'}.`];
+  if (full.length) {
+    const who = full.length === list.length ? (single ? 'it is' : 'they are') : `${names(full)} ${one(full) ? 'is' : 'are'}`;
+    parts.push(`While ${who}, a second conversation list sits beside Agent Tower's in the activity bar, and the `
+      + 'conversations it opens go to the Claude Code and Codex panels rather than to Agent Tower.');
+  }
+  return { message: parts.join(' '), uninstall: single ? 'Uninstall It' : 'Uninstall Them', keep: KEEP };
 }
 
 const reasonOf = (e) => String((e && e.message) || e || 'unknown error').trim().replace(/\.+$/, '');
@@ -102,7 +119,7 @@ async function uninstall(vscode, list, say = () => {}) {
 /*
  * One window's watch. check() looks at the installed extensions and, when some of IDS are there, warns about them:
  * once for each set found in this window, never again for one the user picked Don't Show Again for (on this profile,
- * kept in `memento`, the globalState), unless an extension it did not cover is found with it, and not again in this
+ * kept in `memento`, the globalState), unless an extension or a version it did not cover is found with it, and not again in this
  * window for one the user had uninstalled. Resolves to 'none', 'told' (this set was said), 'kept', 'dismissed' or
  * uninstall()'s result. quiet() takes the set installed now as said in this window, for a notice that says it instead
  * (src/switchover/).
@@ -111,21 +128,21 @@ function create({ vscode, memento, say = () => {} }) {
   let told = '';
   const uninstalled = new Set();
   const current = () => found(vscode.extensions.all).filter((x) => !uninstalled.has(lower(x.id)));
-  const keyOf = (list) => list.map((x) => lower(x.id)).join(',');
-  function quiet() { told = keyOf(current()); }
+  const setKey = (list) => list.map(keyOf).join(',');
+  function quiet() { told = setKey(current()); }
   async function check() {
     const list = current();
     if (!list.length) { told = ''; return 'none'; }
-    const key = keyOf(list);
+    const key = setKey(list);
     if (key === told) return 'told';
     told = key;
     const kept = (memento && memento.get(KEPT_KEY, [])) || [];
-    if (list.every((x) => kept.includes(lower(x.id)))) return 'kept';
+    if (list.every((x) => kept.includes(keyOf(x)))) return 'kept';
     const w = wording(list);
     say(`installed beside Agent Tower: ${list.map((x) => x.id).join(', ')}`);
     const pick = await noticeTime.warning(vscode, w.message, w.uninstall, w.keep);
     if (pick === w.keep) {
-      if (memento) await memento.update(KEPT_KEY, [...new Set(kept.concat(list.map((x) => lower(x.id))))]);
+      if (memento) await memento.update(KEPT_KEY, [...new Set(kept.concat(list.map(keyOf)))]);
       return 'kept';
     }
     if (pick !== w.uninstall) return 'dismissed';
@@ -135,4 +152,4 @@ function create({ vscode, memento, say = () => {} }) {
   return { check, quiet };
 }
 
-module.exports = { IDS, KEPT_KEY, found, wording, uninstall, create };
+module.exports = { IDS, KEPT_KEY, found, keyOf, working, wording, uninstall, create };
