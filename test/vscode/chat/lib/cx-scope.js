@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How far a Codex page's switches and what it remembers reach, for test/vscode/chat/run.js (step cx-scope), on the
- * stand-in app-server (test/fake-codex-app-server.js) as the only Codex channel, in two windows of one VS Code: window A,
+ * stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/scope.js) as the only Codex channel, in two windows of one VS Code: window A,
  * the run's own, and window B, opened beside it on the same folder (lib/window.js openWindow). As the run's settings
  * have it (agentTower.chat.runInBackground off), each window runs its own engine and its own app-server; the global
  * state, the engine's storage folder and the stand-in's request log are the same for both.
@@ -27,6 +27,8 @@ const { readJsonLines } = require('../../../lib/jsonl');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
+/* Threads numbered after the stand-in's process, so that the two windows' stand-ins give no two conversations one id. */
+const OWN_IDS = path.join(ROOT, 'test', 'fake-codex', 'scope.js');
 const CHANNEL = 'Codex scope';
 const DRAFT = 'Words left for the other window';
 const SIDE = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
@@ -67,6 +69,8 @@ async function run(t) {
   const seen = { a: new Set(), b: new Set() };
   let b = null;
   const tabs = [];
+  /* Window B as it is, beside the step's other results, when a check that looks at it fails. */
+  const keepB = async (name) => { if (b) await b.page.screenshot({ path: path.join(dir, `b-${name}.png`) }).catch(() => {}); };
   /* The Codex chat page in `pg` that no step here has had yet, or the one of conversation `id`, once its scripts ran. */
   const pageIn = (pg, known, id = '') => until(async () => {
     for (const f of pg.frames()) {
@@ -106,7 +110,7 @@ async function run(t) {
     return { f: done.f, id: done.conversation };
   };
   try {
-    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: log } }]);
+    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: OWN_IDS } }]);
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     b = await win.openWindow({ name: 'cx-scope-b' });
     const upB = await until(() => b.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
@@ -115,7 +119,7 @@ async function run(t) {
     // 1. The model picked in one conversation.
     const x = await startIn({ page, call }, 'a', 'First in window A');
     const y = x && await startIn(b, 'b', 'First in window B');
-    if (!check(!!x && !!y, 'cx-scope: a Codex conversation runs a turn in each window', { x: x && x.id, y: y && y.id })) return;
+    if (!check(!!x && !!y, 'cx-scope: a Codex conversation runs a turn in each window', { x: x && x.id, y: y && y.id })) { await keepB('start'); return; }
     await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-other', 'gpt-other']) api.postMessage({ type: 'setModel', id }); });
     await sleep(800);
     await say(page, x.f, 'After the pick in window A', 'a');
@@ -137,7 +141,7 @@ async function run(t) {
       await b.page.bringToFront();
       await b.call('return vscode.commands.executeCommand("workbench.action.focusActiveEditorGroup");').catch(() => {});
       const offB = await until(async () => { const r = await look(y.f); return r && !r.ide ? r : null; }, 15000);
-      check(!!offB, 'cx-scope: once window B comes to the front, its page shows IDE context off too', await look(y.f));
+      if (!check(!!offB, 'cx-scope: once window B comes to the front, its page shows IDE context off too', await look(y.f))) await keepB('ide');
       await page.bringToFront();
       await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setIdeContext', on: true }));
       await until(async () => { const r = await look(x.f); return r && r.ide ? r : null; }, 10000);
@@ -160,7 +164,7 @@ async function run(t) {
     await b.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x.id).catch(() => {});
     const xB = await pageIn(b.page, new Set(), x.id);
     const draftB = xB && await until(async () => { const r = await look(xB); return r && r.box === DRAFT ? r : null; }, 15000);
-    check(!!draftB, 'cx-scope: the words left in the box of a conversation window A closed are in its box when window B opens it', xB ? await look(xB) : null);
+    if (!check(!!draftB, 'cx-scope: the words left in the box of a conversation window A closed are in its box when window B opens it', xB ? await look(xB) : null)) await keepB('draft');
     if (xB) await xB.fill('#input', '').catch(() => {});
 
     // 5. The place a conversation the sidebar shows again was read at.
