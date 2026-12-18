@@ -12,7 +12,7 @@
  *   crash         answers with a protocol error
  *   table         answers with structured content and no text
  *   delete_rows   is marked destructive, so Codex asks before it runs it
- *   slow          answers after the `ms` milliseconds it is given
+ *   slow          answers after `ms` milliseconds
  */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAADAAAABACAIAAADTQmMRAAAATklEQVR4nO3OQQ0AIAwAsclBDv6DGFxwPJpUQGft85XJB0JCQkL1QEhISKgeCAkJCdUDISEhoXogJCQkVA+EhISE6oGQkJBQPRASEnrsAqG68OKMUiNNAAAAAElFTkSuQmCC';
 let buf = '';

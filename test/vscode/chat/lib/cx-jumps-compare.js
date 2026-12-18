@@ -44,8 +44,8 @@ const wanted = (picked) => !!picked && picked.has(STEP);
 
 /* ---- the model's turn ---- */
 
-/* The tool the request offers to run a command, and its arguments for `line`: Codex's unified exec, its shell command,
-   or its older shell. */
+/* Picks the tool the request offers for running a command and builds its arguments for `line`: Codex's unified exec,
+   its shell command, or its older shell. */
 function callFor(body, line) {
   let tools = [];
   try { tools = (JSON.parse(body).tools || []).map((t) => t && (t.name || t.type)).filter(Boolean); } catch (_) { tools = []; }
@@ -53,7 +53,8 @@ function callFor(body, line) {
   if (tools.includes('shell_command')) return { name: 'shell_command', arguments: JSON.stringify({ command: line }) };
   return { name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', line] }) };
 }
-/* The arguments of `call` with Codex's request to run outside the sandbox, which asks the user first. */
+/* `call` with arguments that ask Codex to run the command outside the sandbox, which Codex asks the user about
+   first. */
 function escalated(call) {
   const args = JSON.parse(call.arguments);
   return { ...call, arguments: JSON.stringify({ ...args, sandbox_permissions: 'require_escalated', justification: 'It writes the report outside the workspace.' }) };
@@ -73,7 +74,7 @@ function outputsIn(body) {
 /*
  * The model's answer to each request of one turn, as Codex's Responses stream: the first with thinking in two parts,
  * a few words and a command that runs two seconds; the next four a quick command each; the last a long reply, streamed
- * in sixty pieces 40ms apart, ending in END. Each piece is its own event, sent when its time comes.
+ * in sixty pieces 40ms apart, ending in END. Each piece is its own event.
  */
 function turnReply({ ask = false } = {}) {
   return {
@@ -195,7 +196,7 @@ async function run(t) {
           const seen = f.parentFrame() ? await f.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
           const from = raw ? JW.seenFrom(raw, seen) : 1;
           console.log(`  note  ${STEP} ${side} open ${c.name}: shown from the watch's frame ${from} of ${raw ? raw.frames.length : 0}`);
-          check(!!raw && raw.frames.length > 0, `${STEP}: ${side}: the ${c.name} conversation's page is read from its first frames`);
+          check(!!raw && raw.frames.length > 0, `${STEP}: ${side}: the watch reads the ${c.name} conversation's page from its first frames`);
           report(side, `open-${c.name}`, raw ? JW.unseenBefore(raw, from) : null);
           if (side === 'official' && c.name === 'long') await shot('cxjc1-official-long', { features: ['codex-jumps-compare'], part: EDITOR,
             expect: `Codex's own page in an editor tab as wide as the editor area, the long made-up conversation open at its end: the last reply's paragraphs, list and code block, and the message box at the bottom with its row of buttons (+, the approval mode, the model and its effort, IDE context, the send button).` });
@@ -281,7 +282,6 @@ async function run(t) {
         report(side, 'tab', await f.evaluate(JW.stop).catch(() => null));
         await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); return true;').catch(() => {});
       }
-      /* Sends `words` from the box. */
       const send = async (words) => {
         await f.click(box[side], { timeout: 10000 }).catch(() => {});
         await page.keyboard.type(words, { delay: 2 });

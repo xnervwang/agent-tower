@@ -111,7 +111,7 @@ test('each pass looks at Codex Plus\'s copy left in Codex\'s cache, from config.
   assert.equal(at > 0 && fs.existsSync(cache), true, 'the first pass records when it found no entry for Codex Plus\'s copy in config.toml, and leaves the cache');
   starts = [at - 1, at + 1];
   await t.plan.sync();
-  assert.equal(fs.existsSync(cache), true, 'a later pass leaves it while a codex program started before that time runs');
+  assert.equal(fs.existsSync(cache), true, 'a later pass leaves it while a codex program that started before that time is still running');
   starts = [at + 1];
   await t.plan.sync();
   for (let i = 0; i < 50 && fs.existsSync(cache); i++) await new Promise((r) => setTimeout(r, 20));
@@ -172,7 +172,7 @@ test('while Codex loads the plugin from another marketplace, a pass installs and
   touchConfig(t, '');
   await t.plan.sync();
   await t.plan.whenIdle();
-  assert.equal(t.plan.planNotice(), null, 'once Codex loads no other copy, the row has nothing to say');
+  assert.equal(t.plan.planNotice(), null, 'once Codex loads no other copy, the row is gone');
   t.plan.dispose();
 });
 

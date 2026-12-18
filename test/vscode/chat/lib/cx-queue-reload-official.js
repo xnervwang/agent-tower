@@ -185,7 +185,7 @@ async function run(t) {
       await v.page.screenshot({ path: path.join(dir, '01-official-queued.png') }).catch(() => {});
       result.official.queued = { asked: !!firstAsked, shown: !!shownQueued, sentBeforeReload: sent('official', FOLLOW), key: firstAsked ? firstAsked.key : '', tabs: await tabs() };
       if (!check(!!firstAsked && !!shownQueued && result.official.queued.sentBeforeReload === 0,
-        'cx-queue-reload-official: on Codex\'s own page a follow-up typed while the first turn runs waits, not yet sent', { ...result.official.queued, frames: before.map((r) => r.text.slice(0, 400)) })) break official;
+        'cx-queue-reload-official: on Codex\'s own page a follow-up typed while the first turn runs waits in the queue', { ...result.official.queued, frames: before.map((r) => r.text.slice(0, 400)) })) break official;
       await sleep(1500);
       const reloadedAt = Date.now();
       await v.reload();
@@ -248,7 +248,7 @@ async function run(t) {
     const queuedRow = firstAsked && await until(async () => { const r = await f.evaluate(readTower).catch(() => null); return r && r.queued.some((q) => q.text.includes(FOLLOW)) ? r : null; }, 20000);
     result.tower.queued = { asked: !!firstAsked, shown: !!queuedRow, sentBeforeReload: sent('tower', FOLLOW), conversation: queuedRow ? queuedRow.conversation : '' };
     if (!check(!!firstAsked && !!queuedRow && result.tower.queued.sentBeforeReload === 0,
-      'cx-queue-reload-official: on Agent Tower\'s Codex page a follow-up sent while the first turn runs is queued, not yet sent', { ...result.tower.queued, page: queuedRow })) { save(); return; }
+      'cx-queue-reload-official: on Agent Tower\'s Codex page a follow-up sent while the first turn runs waits in the queue', { ...result.tower.queued, page: queuedRow })) { save(); return; }
     await sleep(1500);
     const reloadedAt = Date.now();
     await win.reload();
@@ -265,11 +265,10 @@ async function run(t) {
     const off = result.official.after ? result.official.after.sentAfterReload : null;
     if (off !== null) {
       check(result.tower.after.sentAfterReload === off,
-        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it as many times as Codex\'s own page does, none if Codex leaves it waiting',
+        'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it as many times as Codex\'s own page does',
         { official: off, tower: result.tower.after.sentAfterReload });
     } else {
-      /* Where Codex's own page could not be read (a machine that cannot load it), what it did on the machines that
-         could: sent once. */
+      /* Where Codex's own page could not be read, what it did on the machines that could: sent once. */
       check(result.tower.after.sentAfterReload === OFFICIAL_SENDS,
         'cx-queue-reload-official: after a window reload Agent Tower\'s Codex page sends the follow-up queued before it once, as Codex\'s own page does where it could be read',
         { tower: result.tower.after.sentAfterReload });

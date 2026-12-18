@@ -8,8 +8,8 @@
  * window's comparisons open (test/vscode/chat/compare/work-items.js, the cases that need no running turn), one of each
  * kind of entry Codex itself puts in a conversation (reasoning, replies, plan updates, commands, file changes, MCP
  * calls, web searches and images, sub-agents, questions, context usage). They are written under `home` (CODEX_HOME)
- * with ids of their own, so that a comparison run on the corpus writes its copies beside them. The pictures they name
- * go in `folder`, the window's folder they were started in.
+ * with ids of their own, so that a comparison run on the corpus writes its copies beside them. The pictures the
+ * conversations name go in `folder`: the window's folder, which is also where they were started.
  *
  * write({ home, folder, now }) returns one entry per conversation: { key, shape, kind, parent, folder, title,
  * titleFrom, createdAt, updatedAt, id, file }.

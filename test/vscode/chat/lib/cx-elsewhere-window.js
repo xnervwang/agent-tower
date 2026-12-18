@@ -72,7 +72,7 @@ async function run(t) {
     const marked = await until(async () => { const d = await drawn(); return d && d.dim ? d : null; }, 60000);
     await rowOf().hover().catch(() => {});
     const tip = await until(async () => { const x = await list.hover(); return /VS Code window/.test(x) ? x : null; }, 10000);
-    check(!!marked && !marked.procs, 'cx-elsewhere-window: with the second window showing it, its row here is dimmed and counts no processes', marked);
+    check(!!marked && !marked.procs, 'cx-elsewhere-window: with the second window showing it, its row here is dimmed and shows no count of processes', marked);
     check(!!tip, 'cx-elsewhere-window: its hover names the other VS Code window', tip || await list.hover());
     await shot('cx-elsewhere-window-1-row', { part: SIDEBAR, features: ['codex-elsewhere-window'],
       expect: `The session list in the side bar with the row "${TITLE}" dimmed, with the pointer over it: its pin, rename and archive buttons at its end, and its hover open below it with a last line "Open in the VS Code window "cx-elsewhere-b (Workspace)"". Not: "· 2 processes" or any red words after its title.` });

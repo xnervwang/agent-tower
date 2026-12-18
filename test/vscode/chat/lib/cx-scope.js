@@ -8,9 +8,8 @@
  * far it reaches (one conversation, one window, every window, Codex's configuration). It runs on the stand-in
  * app-server (test/fake-codex-app-server.js, with test/fake-codex/scope.js) as the only Codex channel, in two windows
  * of one VS Code: window A, the run's own, and window B, opened beside it on the same folder (lib/window.js
- * openWindow). As the run's settings have it (agentTower.chat.runInBackground off), each window runs its own engine
- * and its own app-server; the global state, the engine's storage folder and the stand-in's request log are the same
- * for both.
+ * openWindow). With agentTower.chat.runInBackground off (the run's setting), each window runs its own engine and its
+ * own app-server; the global state, the engine's storage folder and the stand-in's request log are the same for both.
  *
  *   window       agentTower.chat.codex.contextWindow goes with the request that starts a conversation, config.toml
  *                left as it is
@@ -127,9 +126,8 @@ async function run(t) {
     return null;
   }, 30000);
   const look = (f) => f.evaluate(readPage).catch(() => null);
-  /* Sends `words` from page `f` of window page `pg` and waits for its turn to end. Returns what the page then shows,
-     with `f` the frame that now shows the conversation: a new conversation's first message can replace the page it
-     was typed in. */
+  /* Sends `words` from page `f` and waits for its turn to end. Returns what the page then shows, with `f` the frame
+     that now shows the conversation: a new conversation's first message can replace the page it was typed in. */
   const say = async (pg, f, words, side) => {
     const before = (await look(f)) || { users: 0, conversation: '' };
     await f.fill('#input', words);
@@ -212,7 +210,7 @@ async function run(t) {
     // 1c. A speed picked in one conversation, with another open beside it.
     const x2 = await startIn({ page, call }, 'a', 'Second in window A');
     if (check(!!x2, 'cx-scope: a second Codex conversation runs a turn in window A')) {
-      /* Both on the model that has a speed: the first conversation was moved to another one above. */
+      /* Both conversations on the model that has a speed: step 1 moved the first one to another model. */
       await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-test', 'gpt-test']) api.postMessage({ type: 'setModel', id }); });
       await sleep(1500);
       for (const f of [x.f, x2.f]) await f.evaluate(() => { window.__cxScopeSpeeds = null; window.addEventListener('message', (e) => { if (e.data && e.data.type === 'codexSpeeds') window.__cxScopeSpeeds = e.data; }); });
@@ -265,7 +263,7 @@ async function run(t) {
         { attached, besideA, besideB });
       await x2.f.evaluate(() => { for (const b of document.querySelectorAll('#attachments .att-remove')) b.click(); }).catch(() => {});
 
-      // 1c'''. A usage banner, as the host passes on Codex's rateLimitUpsell ('codexUpsell'), dismissed on one page.
+      // 1c'''. A usage banner dismissed on one page (the host passes Codex's rateLimitUpsell on as 'codexUpsell').
       const banner = (f) => f.evaluate(() => !!document.querySelector('.cx-upsell')).catch(() => null);
       const sendBanner = (f, u) => f.evaluate((v) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'codexUpsell', upsell: v } })), u).catch(() => {});
       const shownX = await until(async () => { if (await banner(x.f)) return true; await sendBanner(x.f, UPSELL); return null; }, 10000);
@@ -335,7 +333,7 @@ async function run(t) {
       const turnZ = asked('turn/start').slice(turnsBefore).find((q) => q.threadId === z.id) || null;
       const shownZ = again ? await look(again.f) : null;
       if (!check(!!turnZ && turnZ.approvalsReviewer !== 'user' && !!shownZ && shownZ.mode === 'auto-review',
-        "cx-scope: Ask for approval picked last in window A leaves window B's conversation in Approve for me, its next turn carrying no other mode",
+        "cx-scope: Ask for approval picked last in window A leaves window B's conversation in Approve for me, and its next turn carries no other mode",
         { turn: turnZ && { approvalPolicy: turnZ.approvalPolicy, approvalsReviewer: turnZ.approvalsReviewer }, mode: shownZ && shownZ.mode })) await keepB('asking-modes');
     }
 
