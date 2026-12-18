@@ -1940,9 +1940,14 @@ ${files.scripts}
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
   }
 
-  /* `shift`: how many items came in above the ones the page had (loadEarlier). */
+  /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
+     page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
+     after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
+     later, and on a narrow box move the filter up to the pill's line then (claude-map-look.css). */
   sendReset(shift = 0) {
     this.posted = this.state;
+    this.mapKey = '';
+    this.postMap();
     this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
@@ -1960,8 +1965,6 @@ ${files.scripts}
     this.postFold();
     if (this.models || this.modelsError) this.postModels();
     else this.loadModels();
-    this.mapKey = '';
-    this.postMap();
     this.lookForDetached(0);
     for (const m of this.waiting.splice(0)) this.post(m);
     this.postHeldMarks();
