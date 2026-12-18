@@ -25,10 +25,19 @@
  *                window is answered first and what it said is kept: Agent Tower's question about the conversations
  *                open in the official panels with Move to Agent Tower, any other one with Escape.
  *   6  reload    both windows are reloaded.
+ *   7  cache     with Codex Plus's copy of the work plan plugin in Codex's cache (put there by its release with the
+ *                plugin), both windows are reloaded once more, and the copy goes once no codex program started before
+ *                Agent Tower found its registration gone (src/engines/codex/plugin-strays.js dropOldCaches).
+ *
+ * Part 2 also puts the model of one conversation as Claude Code Plus keeps it, and Agent Plus's entry for another, in
+ * their storage folders of the profile; after part 4 they must be in the Claude engine's folder for the machine,
+ * ~/.agent-tower/engines/claude, which the engine reads as it runs (src/switchover/gather.js gatherChoices), and not in
+ * Agent Tower's storage folder of the profile.
  *
  * After each part the state is read and written to <out>/corpus-switch.json under that part's name: the extensions
  * installed and active, Agent Plus's list and its Recently closed, the official tabs, the switchover record, Agent Tower's
- * list. Checks are made only where a part could not be done; what came over is for corpus-closed-carry.
+ * list. Checks are made only where a part could not be done, and for the model, the entry and the cache above; what
+ * else came over is for corpus-closed-carry.
  *
  * run() resolves with { a, b, home, folder, old, close() } (old: what part 2 wrote, by agent), or null without a corpus.
  */
@@ -43,6 +52,11 @@ const REPO = path.join(__dirname, '..', '..', '..', '..');
 const GROUP = 'Corpus group';
 const COLORS = ['purple', 'green'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/* The model part 2 gives each of the two conversations, which no corpus conversation has. */
+const PLUS_MODEL = 'claude-sonnet-corpus-switch-plus';
+const AP_MODEL = 'claude-haiku-corpus-switch-agent-plus';
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) { return null; } };
+const writeJson = (f, d) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(d)); };
 
 /* The session list of extension `extId` in window `page` (Agent Plus's and Agent Tower's draw the same rows):
    { sections: { <key>: [[source, id]] }, rows } or null when it is not drawn. */
@@ -198,6 +212,19 @@ async function run(t) {
   old.agentPlusClosed = ((apList && apList.sections.closed) || []);
   keep('agent-plus-list', { closedNow, byOrder, list: apList, tabs: await tabsOf(a.call) });
   check(old.agentPlusClosed.length > 0, 'corpus-switch: Agent Plus\'s list has the conversations closed in the official panels under Recently closed', apList);
+  /* The model Claude Code Plus kept for one conversation, and Agent Plus's entry for another. */
+  const globalStorage = path.join(a.profile.user, 'User', 'globalStorage');
+  const picked = { plus: cl[10] || '', ap: cl[11] || '' };
+  if (picked.plus) writeJson(path.join(globalStorage, 'xnervwang.claude-code-plus', 'models', `${picked.plus}.json`), { v: 1, model: PLUS_MODEL, at: Date.now() });
+  if (picked.ap) {
+    const f = path.join(globalStorage, 'xnervwang.agent-plus', 'claude', 'claude-choices.json');
+    writeJson(f, { ...(readJson(f) || {}), [picked.ap]: { model: AP_MODEL, at: Date.now() } });
+  }
+  keep('picked', picked);
+  const codexHome = path.join(home, '.codex');
+  const oldCache = path.join(codexHome, 'plugins', 'cache', 'codex-plus');
+  const leftRecord = path.join(codexHome, 'plugins', 'data', 'agent-work-plan-agent-tower', 'cache-left-codex-plus.json');
+  const cacheBefore = fs.existsSync(oldCache);
   await t.shot('corpus-switch-01-old', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-switch'],
     expect: 'Window S-A with the old extensions: Agent Plus\'s conversation list in the side bar with Recently closed, a group named Corpus group, a pinned row and coloured titles. Not: Agent Tower\'s list, an error.' });
 
@@ -221,6 +248,17 @@ async function run(t) {
   keep('tower', { install: inst, tower, activated, switchover: gathered });
   check(!!activated, 'corpus-switch: Agent Tower installs into the running VS Code from its .vsix and starts', { inst, tower });
   check(!!gathered, 'corpus-switch: its first start gathers the old extensions\' data (~/.agent-tower/switchover.json has a gather)', gathered);
+  if (picked.plus && picked.ap) {
+    const machineFile = path.join(home, '.agent-tower', 'engines', 'claude', 'claude-choices.json');
+    const towerFile = path.join(globalStorage, TOWER, 'claude', 'claude-choices.json');
+    const got = await until(() => { const d = readJson(machineFile); return d && d[picked.plus] && d[picked.ap] ? d : null; }, 60000, 1000);
+    const inTower = readJson(towerFile) || {};
+    const seen = { plus: got && got[picked.plus], ap: got && got[picked.ap], towerStorage: { plus: inTower[picked.plus] || null, ap: inTower[picked.ap] || null } };
+    keep('engine-choices', seen);
+    check(!!got && got[picked.plus].model === PLUS_MODEL && got[picked.ap].model === AP_MODEL,
+      'corpus-switch: the model Claude Code Plus kept for a conversation and Agent Plus\'s entry for another are in the Claude engine\'s folder for the machine after the gather', seen);
+    check(!seen.towerStorage.plus && !seen.towerStorage.ap, 'corpus-switch: and not in Agent Tower\'s storage folder of the profile', seen);
+  } else t.note('corpus-switch: the corpus has too few Claude Code conversations to give two of them a model; that check is not made');
   await t.shot('corpus-switch-02-tower', { on: a.page, features: ['corpus-switch'],
     expect: 'Window S-A just after Agent Tower was installed beside the old extensions: a notice that their data came over, with Uninstall Them and Keep Them for Now. Not: an error notice.' });
 
@@ -258,6 +296,22 @@ async function run(t) {
   }
   await t.shot('corpus-switch-03-after', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-switch'],
     expect: 'Window S-A after the old extensions were uninstalled and the window reloaded: Agent Tower\'s conversation list in the side bar. Not: Agent Plus\'s list, an error.' });
+
+  /* 7. Codex Plus's copy in Codex's cache. */
+  if (cacheBefore) {
+    const noted = await until(() => (!fs.existsSync(oldCache) || fs.existsSync(leftRecord) ? true : null), 90000, 1000);
+    const at = Number((readJson(leftRecord) || {}).at) || 0;
+    await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
+    await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
+    const gone = await until(() => (!fs.existsSync(oldCache) ? true : null), 90000, 1000);
+    const starts = await require(path.join(REPO, 'src', 'engines', 'codex', 'codex-starts.js')).codexStarts();
+    const older = Array.isArray(starts) ? starts.filter((ms) => !(ms > at)).length : null;
+    const cache = { noted: !!noted, at, gone: !!gone, starts, older, left: fs.existsSync(leftRecord) };
+    keep('codex-cache', cache);
+    check(!!noted && at > 0, 'corpus-switch: once Codex Plus is gone, Agent Tower notes when it first found its copy in Codex\'s cache with nothing in config.toml naming it', cache);
+    check(!!gone || (older !== null && older > 0), `corpus-switch: after another reload the copy is gone from Codex's cache${gone ? '' : ', or a codex program started before that time still runs'}`, cache);
+    if (!gone) t.note(`corpus-switch: Codex Plus's copy stays in Codex's cache: ${older === null ? 'the starts of the codex programs could not be told' : `${older} codex program(s) started before ${new Date(at).toISOString()} still run`}`);
+  } else t.note('corpus-switch: Codex Plus put no copy of the work plan plugin in Codex\'s cache (a release without it); the cache check is not made');
 
   const ext = (w) => Object.assign(w, { ext: (body, arg, ms) => w.call(`${CHAT} ${body}`, arg, ms) });
   return { a, b: b ? ext(b) : null, home, folder, old, record, listOf,
