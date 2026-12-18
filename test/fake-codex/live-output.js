@@ -10,7 +10,8 @@
  *
  * The text of the message that starts a turn:
  *   "run"   starts a command and stays in progress, the command running, until turn/interrupt or test/endTurn; once
- *           the turn is stopped the command runs on, as Codex leaves it
+ *           the turn is stopped the command runs on, as Codex leaves it: a command of its unified exec, the kind Codex
+ *           keeps past its turn
  * Requests the checks send to drive it, each answered after what it sends:
  *   test/print { threadId, itemId, deltas }    the command prints each of `deltas`, one outputDelta each
  *   test/finish { threadId, itemId, output }   the command exits with `output` as all it printed
@@ -33,7 +34,7 @@ function handle(method, p, fake) {
     reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
     setImmediate(() => {
       const script = 'for i in 1 2 3; do echo tick $i; sleep 1; done';
-      const item = { type: 'commandExecution', id: `exec-live-${n}`, command: `/bin/bash -lc '${script}'`, cwd: '/w', processId: String(5100 + n), source: 'agent',
+      const item = { type: 'commandExecution', id: `exec-live-${n}`, command: `/bin/bash -lc '${script}'`, cwd: '/w', processId: String(5100 + n), source: 'unifiedExecStartup',
         status: 'inProgress', commandActions: [{ type: 'unknown', command: script }], aggregatedOutput: null, exitCode: null, durationMs: null,
         startedAtMs: 1797000001000 + n * 1000, completedAtMs: null };
       turns.set(threadId, { turnId });
