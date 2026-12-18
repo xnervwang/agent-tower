@@ -34,7 +34,8 @@
  * button is off its line or the mode's words are cut at all, on a Claude Code or OpenCode page this extension's own
  * buttons go up one at a time, the leftmost first, so that the buttons keep their order and the mode its words whole;
  * once they are all up, or on a Codex page where the mode is cut by more than it shows, the / button and its
- * neighbours go up; else the pill's last word goes where the pill is cut. What has no room on the model's line goes on a line over it (chat.css
+ * neighbours go up; else the pill's last word goes where the pill is cut, or where, on a line of its own, it would fit
+ * after the model's name without it. What has no room on the model's line goes on a line over it (chat.css
  * draws the lines from the bottom). On a Claude Code or OpenCode page the subagent filter's pill is on the model's line
  * in the narrow box, last there (chat.css), and is not counted in that line's room: its words change with what it shows,
  * and coming or going it moves nothing else. It stops at the first pick already taken. #tools's data-lowered lists the steps
@@ -86,9 +87,10 @@
    * cut and still shown, `font` the mode's font size; `warm` while the cache's watch shows its minutes; `readings` the
    * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width
    * over 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's
-   * words are cut short; on a Claude Code page, `agents` the room the agent map's pill takes on the buttons' line (0
-   * once it went up), `em8` 8em of its words' size, `rest` while it still says words after its count, and `restWidth`
-   * the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
+   * words are cut short, or while it has a line of its own and would fit after the model's name without its last word
+   * (a Claude Code or OpenCode page); on a Claude Code page, `agents` the room the agent map's pill takes on the
+   * buttons' line (0 once it went up), `em8` 8em of its words' size, `rest` while it still says words after its
+   * count, and `restWidth` the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
    * `whole` where the mode keeps its words whole (a Claude Code or OpenCode page): there its words cut at all take
    * those buttons up and then the / button, where elsewhere only the mode cut by more than it shows takes the / button.
    */
@@ -342,6 +344,16 @@
       roomNoWord = edge - end + giveNoWord;
       free = edge - end;
     }
+    /* On a Claude Code or OpenCode page, a selection's pill that has a line of its own (chat.css keeps its words whole
+       there) and would sit after the model's name without its last word, its margins and the gap before it counted. */
+    let wordUp = false;
+    if (whole && shown(model) && shown(pill) && shown(word)) {
+      const mb = model.getBoundingClientRect(), pb = pill.getBoundingClientRect();
+      if (!(pb.top < mb.bottom && pb.bottom > mb.top)) {
+        const c = getComputedStyle(pill);
+        wordUp = pb.width - word.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + gap <= free;
+      }
+    }
     /* On a Claude Code page, the agent map's pill, on the buttons' line until it goes up. */
     const bg = document.body.dataset.agent === 'Claude Code' ? document.getElementById('background') : null;
     const pillShown = !!bg && shown(bg) && !bg.classList.contains('solo');
@@ -354,7 +366,7 @@
     const restWidth = rest ? restWords.reduce((n, e) => { const c = getComputedStyle(e); return n + e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + 2; }, 0) : 0;
     /* This extension's own buttons still on the buttons' line. */
     const icons = steps.includes('menu') ? 0 : own().filter((e) => shown(e) && !e.hasAttribute('data-up')).length;
-    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && overflow(label) > 0, agents, em8, rest, restWidth, icons, whole };
+    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && (overflow(label) > 0 || wordUp), agents, em8, rest, restWidth, icons, whole };
   }
 
   /* A Codex page's agent map pill, which goes up to the model's line last (data-map-up); none on another page. */
@@ -458,13 +470,15 @@
     if (box) raiseMap();
   }
   /* Each of the row's parts as it comes: a style can make one wider or narrower while the box keeps its width and the
-     row's DOM stays as it was, as a theme or the editor's font does. A fitting starts from none of the steps and lands
-     on the same ones for the same sizes, so the sizes it leaves start no further fitting. */
+     row's DOM stays as it was, as a theme or the editor's font does. Each is watched by its border box, its padding
+     and border with it: a style that widens a part by its padding alone sends the pill after it to a line of its own,
+     and nothing's own size changes then. A fitting starts from none of the steps and lands on the same ones for the
+     same sizes, so the sizes it leaves start no further fitting. */
   let sizes = null;
   const watched = new WeakSet();
   function watchParts() {
     if (!sizes) return;
-    for (const e of tools.children) if (!watched.has(e)) { watched.add(e); sizes.observe(e); }
+    for (const e of tools.children) if (!watched.has(e)) { watched.add(e); sizes.observe(e, { box: 'border-box' }); }
   }
   /* F.fits counts the fittings, which the window tests read to tell a row at rest from one fitted over and over. */
   const later = () => {
