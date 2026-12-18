@@ -8,10 +8,9 @@
  * Agent Tower (images/), a file for each theme, whether or not Claude Code's and Codex's official extensions are
  * installed.
  *
- * A chat tab's icon (tabIcons) is its agent's official logo, packed with Agent Tower (images/logos/), with a dot for the
- * conversation's state: green while a turn runs, a
- * green ring while only its background work runs, red while it waits for the user, none once it has stopped. The logo
- * is cut away round the dot so the dot reads at tab size; Claude
+ * A chat tab's icon (tabIcons) is its agent's official logo, packed with Agent Tower (images/logos/), with a dot for
+ * the conversation's state: green while a turn runs, a green ring while only its background work runs, red while it
+ * waits for the user, none once it has stopped. The logo is cut away round the dot so the dot reads at tab size; Claude
  * Code's and Codex's tabs look the same whether their official extension is installed or not. File names carry a hash
  * of the drawing: VS Code keeps an image it has loaded for as long as its URL stays the same.
  *

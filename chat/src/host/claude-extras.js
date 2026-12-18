@@ -24,7 +24,8 @@
  *     ('claudeOpenDialog' { kind, page }), and the page asks for what fills the dialogs ('claudeDialog' { kind, seq }),
  *     which comes back under the same seq. The plugins come in two answers: the installed ones and the marketplaces
  *     first, then the marketplaces' other plugins, which take Claude Code a while to list. /model, /effort,
- *     /output-style and /context stand in for the program's only typed alone, /tags only while the program lists it;
+ *     /output-style and /context stand in for the program's only typed alone, /output-style offered whether or not the
+ *     program lists one, /tags only while the program lists it;
  *     /sandbox exclude <pattern> adds the pattern to the sandbox's excluded commands, and /plan [open|<description>]
  *     turns plan mode on, sends the description or shows the plan (the program runs neither in a chat page);
  *   - the dialogs' changes ('claudeOp' { seq, kind, ... }, answered with 'claudeOpDone' { seq, kind, ok, data, error }):
@@ -41,7 +42,8 @@
  *     editor (memoryFileToOpen) and a memory folder in the file manager (memoryFolderToOpen), and the settings file a
  *     hook edit's refusal names opened; and this conversation's MCP servers read again (mcpStatus), which the dialog
  *     does while a plugin's server is connecting, and one added with `claude mcp add` (mcpAdd { name, scope, config },
- *     src/host/claude-mcp-add.js), which the MCP servers dialog offers ({ mcpAdd: true } with its data). After a
+ *     src/host/claude-mcp-add.js), which the MCP servers dialog offers ({ mcpAdd: true } with its data, or beside the
+ *     error when its servers could not be read). After a
  *     CLAUDE.md is opened, the notice that the session reads it when it starts offers Restart Claude, which saves the
  *     memory files opened from the dialog first. The plugin calls name
  *     the conversation, whose program's MCP statuses the lists they read come with. `data` is what the call read back;
@@ -50,7 +52,10 @@
  *     Status dialog words them;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes, with `closed`, the auto mode
  *     lines the user closed on this computer (claude-mode-line-kept.js), which the page's close of one keeps
- *     ('claudeAutoNoticeClosed' { kind }); the page's answer to the offer ('claudeAutoAnswer') and to a Continue /
+ *     ('claudeAutoNoticeClosed' { kind }). Whether it changed is asked on the events that may change it only once the
+ *     page is up: a long conversation's replay gives thousands of them before its page has loaded, and each asking
+ *     reads the conversation's options, which read the window's Claude Code settings. The page's answer to the offer
+ *     ('claudeAutoAnswer') and to a Continue /
  *     Stop card ('claudeRespondDialog', a closable card closed with no choice,
  *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those cards and
  *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
@@ -156,7 +161,8 @@ const COMMANDS = Object.freeze([
   { name: 'instructions', kind: 'memory', call: 'memoryInfo', page: 'instructions', description: 'Edit CLAUDE.md files', icon: 'note' },
   { name: 'plugin', aliases: ['plugins', 'marketplace'], kind: 'plugins', call: '', description: 'List installed plugins and marketplaces', icon: 'extensions' },
   { name: 'rewind', aliases: ['checkpoint', 'undo'], kind: 'rewind', call: '', description: 'Go back to before one of your messages', icon: 'discard' },
-  { name: 'output-style', kind: 'outputStyle', call: 'outputStyles', program: 'output-style', bare: true, description: 'Change response formatting style', icon: 'symbol-color' },
+  /* Offered whether or not the program lists an /output-style, as Claude Code's panel always offers Output styles. */
+  { name: 'output-style', kind: 'outputStyle', call: 'outputStyles', bare: true, description: 'Change response formatting style', icon: 'symbol-color' },
   { name: 'tags', kind: 'tags', call: 'spendTags', program: 'tags', description: 'Choose a tag for this session', icon: 'tag' },
   { name: 'tasks', aliases: ['bashes'], kind: 'tasks', call: '', description: "View and manage this session's background work", icon: 'pulse' },
   { name: 'plan', kind: 'plan', call: 'setOption', words: true, description: 'Turn on plan mode or view the plan', icon: 'checklist' },
@@ -371,6 +377,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const eng = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   let disposed = false;
   let lastAuto = '';
+  /* Whether the page has said it is up ('claudeReady'), which it is sent the auto mode message on in full. */
+  let pageUp = false;
   let opened = 0;
 
   acquire(vscode);
@@ -380,7 +388,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const totals = (t) => ({ count: t && Number(t.count) > 0 ? Number(t.count) : t && Array.isArray(t.files) ? t.files.length : 0,
     added: (t && Number(t.added)) || 0, removed: (t && Number(t.removed)) || 0 });
   const modeNow = () => {
-    const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'mode');
+    const list = read('options');
+    const o = (Array.isArray(list) ? list : []).find((x) => x && x.id === 'mode');
     return o ? String(o.value || '') : '';
   };
   const closedLines = modeLineKept.createReader(modeLineFile);
@@ -388,8 +397,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const autoNow = () => {
     const auto = read('autoMode');
     const closed = closedLines();
-    return { key: JSON.stringify([auto, modeNow(), closed]),
-      msg: { type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode: modeNow(), ...(closed.length ? { closed } : {}) } };
+    const mode = modeNow();
+    return { key: JSON.stringify([auto, mode, closed]),
+      msg: { type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode, ...(closed.length ? { closed } : {}) } };
   };
   function postAuto(force) {
     const { key, msg } = autoNow();
@@ -414,6 +424,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
+    pageUp = true;
     postAuto(true);
     tellDialogs();
     postHeld();
@@ -515,7 +526,10 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
      or 'outputStyle'), sent to the page under `seq`. With `start` false the skills are read only from a program that
      runs, as the Slash commands dialog asks for them. */
   async function fill(kind, seq, again = false, { start = true, page: at = '' } = {}) {
-    const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...fields }); };
+    /* The MCP servers dialog's servers that could not be read still come with Add server where the host adds them, as
+       the panel's dialog offers it beside the failure. */
+    const unread = kind === 'status' && at === 'mcp' && typeof addMcpServer === 'function' ? { mcpAdd: true } : {};
+    const answer = (fields) => { if (!disposed) say({ type: 'claudeDialog', kind, seq, ...(again ? { again: true } : {}), ...(fields.data ? {} : unread), ...fields }); };
     /* The Status dialog's MCP servers page, the panel's MCP servers dialog: the servers alone, from the program that
        runs or is started for it, with what the dialog can do to them. */
     if (kind === 'status' && at === 'mcp' && has('mcpServers')) {
@@ -1214,7 +1228,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (signInFailed && signInClosed) { signInClosed = false; signInShown = false; }
         paintSignIn();
       }
-      if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
+      if (pageUp && (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage')) postAuto(false);
     },
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {

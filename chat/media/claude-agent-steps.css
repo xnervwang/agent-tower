@@ -1,0 +1,123 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* A subagent's steps under the row of the Agent call that started it, on a Claude Code page (claude-agent-steps.js), as
+   the Claude Code panel's new look draws a subagent's own messages: a row on the log's line for each, the first a row's
+   room below the call, the others as far apart as a turn's rows; its words in the reply's look after a grey dot, its
+   calls named in the quiet ink with their words after them and the dot of how they went (green, red, or the running
+   pulse), their result under them once opened. The line runs from the call's dot to the last step's (--steps-up,
+   --steps-down, measured by the script), whatever the call's row says of its own line. */
+body[data-agent="Claude Code"] #log .tool > .agent-steps {
+  position: relative;
+  clear: both;
+  margin-top: 20px;
+}
+body[data-agent="Claude Code"] #log .tool > .agent-steps[hidden] {
+  display: none;
+}
+body.hide-subagents[data-agent="Claude Code"] #log .tool > .agent-steps {
+  display: none;
+}
+body[data-agent="Claude Code"] #log .tool > .agent-steps::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: calc(-1 * var(--steps-up, 0px));
+  bottom: var(--steps-down, 0px);
+  width: 1px;
+  background: var(--line);
+}
+body[data-agent="Claude Code"] #log .agent-steps > .agent-step {
+  position: relative;
+  min-width: 0;
+  line-height: 19.5px;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .agent-step:not(:first-child) {
+  margin-top: 10px;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .agent-step::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: -21px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-call.state-done::before {
+  background: var(--cc-success-mark, var(--ok));
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-call.state-error::before {
+  background: var(--cc-error-mark, var(--fail));
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-call.state-running::before {
+  background: var(--vscode-progressBar-background);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-more::before {
+  display: none;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-more {
+  color: var(--cc-quiet, var(--muted));
+  font-style: italic;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-text > .md {
+  overflow-wrap: anywhere;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-text > .md > :first-child {
+  margin-top: 0;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-text > .md > :last-child {
+  margin-bottom: 0;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  list-style: none;
+  cursor: pointer;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-head::-webkit-details-marker {
+  display: none;
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-bare > .step-head {
+  cursor: default;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-name {
+  flex: none;
+  white-space: nowrap;
+  color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-words {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-end {
+  flex: none;
+  margin-left: auto;
+  color: var(--cc-error-text, var(--fail));
+}
+body[data-agent="Claude Code"] #log .agent-steps > .step-thinking > .step-head {
+  color: var(--cc-quiet, var(--muted));
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-out, body[data-agent="Claude Code"] #log .agent-steps .step-thought {
+  margin: 6px 0 0;
+  padding: 6px 8px;
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background);
+}
+body[data-agent="Claude Code"] #log .agent-steps .step-out {
+  font-family: var(--mono);
+  font-size: var(--small);
+  line-height: 1.5;
+}

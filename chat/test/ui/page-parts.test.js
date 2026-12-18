@@ -148,11 +148,23 @@ test('a turn whose figures say they begin with its duration has it drawn as the 
   assert.equal(el.children[0].className, 'dur', 'figures from before the field: a second or more');
 });
 
-test('agentTower.chat.turnFigures hides the line over a reply on every page, a Codex page\'s too, and a Codex reply\'s figures have no hover', () => {
+test('agentTower.chat.turnFigures hides the line over a reply on every page, a Codex page\'s too, and every page\'s figures have their hover, a Codex page\'s too', () => {
   assert.ok(CSS.includes('body[data-off~="turnFigures"] .figures,'), 'its time with the rest');
   assert.ok(!CSS.includes('cx-own-dur'), 'no exception for a Codex turn');
   assert.ok(CSS.includes('body[data-off~="replyDuration"] .figures .dur,'), 'which replyDuration still hides');
-  assert.match(PAGE, /entry\.el\.title = AGENT === 'Codex' \? '' : parts\.join\('\\n'\);/);
+  assert.match(PAGE, /entry\.el\.title = parts\.join\('\\n'\);/);
+  /* A reply's row of text has the words of its figures in its hover. */
+  assert.match(PAGE, /const tip = item && item\.kind === 'text' \? \[\.\.\.entry\.callFigures\.children\]\.map\(\(c\) => c\.textContent\)\.join\(''\) : '';/);
+});
+
+test('in a narrow log the time line under a reply keeps its time, the duration and the context share, each whole, on every page: the cost and the model are left out with the "·" before each, and the figures of a reply\'s row with neither of those kept are left out', () => {
+  const at = CSS.indexOf('@container (max-width: 600px) {\n  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig.cost, .fig.modelName),');
+  assert.ok(at > 0, 'a rule for a narrow log');
+  const block = CSS.slice(at, CSS.indexOf('\n}\n', at));
+  assert.match(block, /> :is\(\.fig-sep, \.dur-sep\):has\(\+ :is\(\.fig\.cost, \.fig\.modelName\)\),/, 'the "·" before each');
+  assert.match(block, /\.call-figures:not\(:has\(> \.fig\.contextShare\)\) \{\n\s*display: none;/);
+  assert.ok(!/data-agent/.test(block), 'on every agent\'s page');
+  assert.ok(at > CSS.indexOf('body .msg.reply.tl:not(.remark) > .meta {'), 'after the rules of the one time line');
 });
 
 test('the chimes follow agentTower.chat.chime where it is set, and the note button sets it', () => {
@@ -178,4 +190,10 @@ test("the work plan's offer and quiet pattern: their settings, and the values ev
     const src = fs.readFileSync(path.join(ROOT, 'src', 'host', f), 'utf8');
     assert.ok(src.includes('...planOffer.offerValues(vscode)') && src.includes('planOffer.affectsOffer(e)'), `${f} writes them and rewrites them as they change`);
   }
+});
+
+test("a reply's time line lets the pointer through to the Copy and Bookmark drawn back up onto its row, on every page, its own parts keeping it for their hover", () => {
+  assert.match(CSS, /\nbody \.msg\.reply\.tl > \.meta \{\n\s*pointer-events: none;\n\}\nbody \.msg\.reply\.tl > \.meta \* \{\n\s*pointer-events: auto;\n\}/);
+  /* The line fades, which makes it a layer over the buttons, and it starts after the buttons' room. */
+  assert.match(CSS, /body \.msg\.reply\.tl:not\(\.remark\) > \.meta \{[^}]*opacity: var\(--at-stamp-opacity\);/);
 });

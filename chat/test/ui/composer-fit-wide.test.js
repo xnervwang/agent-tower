@@ -122,8 +122,8 @@ test("the page lays a squeezed row out as the panel's footer at fit stage 1, and
 
 test('the script fits a wider box\'s row from stage 0 each time, but on a Codex page, and marks the box only for the narrow box\'s lines', () => {
   assert.match(SCRIPT, /const squeezes = document\.body\.dataset\.agent !== 'Codex';/);
-  assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n\s*if \(narrow\(\)\) \{ held = null; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
-  assert.match(SCRIPT, /let got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, hasSqueeze\);\n\s*const key = rowKey\(\);\n\s*if \(held && held\.key === key && F\.tighter\(held\.got, got\)\) got = held\.got;\n\s*held = \{ key, got \};\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
+  assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;\n(\s*\/\*[^\n]*\*\/\n)?\s*if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);\n\s*if \(!squeezes\) return;/);
+  assert.match(SCRIPT, /let got = F\.wide\(\(stage, squeeze\) => \{ stageAt\(stage, squeeze\); return lineFits\(stage\); \}, hasSqueeze\);\n\s*const key = rowKey\(\);\n\s*if \(held && held\.key === key && F\.tighter\(held\.got, got\)\) got = held\.got;\n\s*held = \{ key, got \};\n\s*const parts = partsKey\(\);\n\s*if \(got\.stage === 2\) linesAt = \{ width: composer\.clientWidth, parts \};\n\s*else if \(F\.stays\(linesAt, composer\.clientWidth, parts\)\) got = \{ stage: 2, squeeze: \[\] \};\n\s*else linesAt = null;\n\s*stageAt\(got\.stage, got\.squeeze\);\n\s*if \(got\.stage === 2\) \{\n\s*composer\.dataset\.fit = 'lines';\n\s*set\(F\.lower\(look\)\);/);
   /* The parts as they are laid out: the pill at stage 1 cut short down to its 52px whatever squeeze is left, the others
      not cut; the last ends inside the row's padding, to the fraction of a pixel. */
   assert.match(SCRIPT, /if \(!\(stage === 1 && e === pill\) && cutBy\(e\) > 0\) return false;/, 'a part cut short does not fit');
@@ -134,17 +134,46 @@ test('the script fits a wider box\'s row from stage 0 each time, but on a Codex 
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/, 'data-fit and data-squeeze are not watched: setting them starts no new fitting');
 });
 
-test('a fitting for the same width and parts keeps the fit of the two that takes more off the row, so that words changing back move nothing', () => {
-  /* Stage 2, the narrow box's lines, takes more than any squeezing; more squeezes more than fewer; stage 1 more than 0. */
+test('for the same width and parts the tighter of two fits is kept, so that text changing back does not move the row', () => {
+  /* Tighter, in order: stage 2 (the narrow box's lines) over any squeezing, more squeezed parts over fewer, stage 1 over 0. */
   assert.equal(F.tighter({ stage: 2, squeeze: [] }, { stage: 1, squeeze: ['clock', 'agents'] }), true);
   assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: [] }), true);
   assert.equal(F.tighter({ stage: 1, squeeze: [] }, { stage: 0, squeeze: [] }), true);
   assert.equal(F.tighter({ stage: 0, squeeze: [] }, { stage: 1, squeeze: [] }), false, 'a looser fit is not kept');
-  assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: ['clock'] }), false, 'nor the same one');
-  assert.equal(F.tighter(null, { stage: 0, squeeze: [] }), false, 'nor none');
-  /* Kept for the box's width, the parts the row shows and the cache's state; the narrow box forgets it. */
+  assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: ['clock'] }), false, 'nor an equal fit');
+  assert.equal(F.tighter(null, { stage: 0, squeeze: [] }), false, 'nor a missing fit');
+  /* The fit is cached by the box's width, the parts the row shows and the cache's state; the narrow box clears it. */
   assert.match(SCRIPT, /const parts = \[\.\.\.tools\.children\]\.filter\(shown\)\.map\(\(e\) => e\.id \|\| e\.classList\[0\] \|\| e\.tagName\);/);
-  assert.match(SCRIPT, /return `\$\{composer\.clientWidth\}\|\$\{parts\.join\(','\)\}\|\$\{cache \? cache\.dataset\.cacheWindow \|\| '' : ''\}`;/);
+  assert.match(SCRIPT, /return `\$\{parts\.join\(','\)\}\|\$\{cache \? cache\.dataset\.cacheWindow \|\| '' : ''\}`;/);
+  assert.match(SCRIPT, /const rowKey = \(\) => `\$\{composer\.clientWidth\}\|\$\{partsKey\(\)\}`;/);
+});
+
+test("a box a little wider than the width at which its row last needed the narrow box's lines keeps them, with the same parts: dragged to and fro over the width where the row fits on one line, it changes its lines once each way", () => {
+  assert.equal(F.LINES_SLACK, 16);
+  const last = { width: 400, parts: 'attach,slashBtn,ring,model|cold' };
+  assert.equal(F.stays(null, 401, last.parts), false, 'never in the lines, nothing to keep');
+  assert.equal(F.stays(last, 401, last.parts), true, 'just over the width, the lines kept');
+  assert.equal(F.stays(last, 415, last.parts), true, 'up to 15 pixels wider');
+  assert.equal(F.stays(last, 416, last.parts), false, '16 pixels wider: one line');
+  assert.equal(F.stays(last, 405, 'attach,slashBtn,ring,model,subBtn|cold'), false, 'with other parts the row is fitted afresh');
+  assert.equal(F.stays(last, 400, last.parts), false, 'a box as wide as where it needed them, fitting on one line, takes it');
+  assert.equal(F.stays(last, 380, last.parts), false, 'and so does a narrower one: a row that needed the lines wider than it fits now');
+  /* Dragged wider from the narrow box, back a little, and wider again: the lines go once, at 416 pixels, and come back
+     only where the row does not fit on one line. */
+  const fitsAt = (w) => w > 404;
+  let held = null;
+  const shapes = [];
+  for (const w of [390, 398, 400, 402, 406, 410, 404, 408, 412, 416, 420, 412, 405, 404, 403, 402]) {
+    let lines;
+    if (w <= 400) { held = { width: w, parts: last.parts }; lines = true; }
+    else if (!fitsAt(w)) { held = { width: w, parts: last.parts }; lines = true; }
+    else if (F.stays(held, w, last.parts)) lines = true;
+    else { held = null; lines = false; }
+    shapes.push(lines ? 2 : 1);
+  }
+  assert.deepEqual(shapes, [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 2, 2, 2], 'two lines to 420 pixels, one line back down to 405, two again at 404');
+  const changes = shapes.filter((s, i) => i && s !== shapes[i - 1]).length;
+  assert.equal(changes, 2, 'once each way');
 });
 
 test("a file's pill keeps its name whole: a squeezed row does not cut it short, and in the narrow box it moves to a line of its own before it is cut", () => {

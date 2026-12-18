@@ -5,14 +5,14 @@
 'use strict';
 /*
  * The agent map of one conversation: what it started that is still running, which the chat page's background pill
- * counts and the dialog it opens lists (media/chat.js). It holds the
- * conversation's own row (`me`). The session manager's snapshot (src/host/session-manager.js) gives the shell commands
- * the agent moved to the background (`background`) and the subagents it runs (`subagents`); the last scan of /proc
- * (src/host/detached.js for OpenCode, the conversation's detached() for Codex) gives the commands that left the agent
- * (`detached`), OpenCode's `opencode run`s (`runs`) and Codex's `codex exec`s (`codexExec`). A Codex conversation also
- * has its wake-up (`wakeups`, src/engines/codex/wakeup.js) and its goal (`goal`, src/engines/codex/goals.js), which the
- * host passes in. Nothing here reads the disk but taskOutputOf(), which reads the end of the file a background command's
- * output goes to, for its details on the page.
+ * counts and the dialog it opens lists (media/chat.js). It holds the conversation's own row (`me`). The session
+ * manager's snapshot (src/host/session-manager.js) gives the shell commands the agent moved to the background
+ * (`background`) and the subagents it runs (`subagents`); the last scan of /proc (src/host/detached.js for OpenCode,
+ * the conversation's detached() for Codex) gives the commands that left the agent (`detached`), OpenCode's `opencode
+ * run`s (`runs`) and Codex's `codex exec`s (`codexExec`). A Codex conversation also has its wake-up (`wakeups`,
+ * src/engines/codex/wakeup.js) and its goal (`goal`, src/engines/codex/goals.js), which the host passes in. Nothing
+ * here reads the disk but taskOutputOf(), which reads the end of the file a background command's output goes to, for
+ * its details on the page.
  *
  * `codexExec`, `wakeups` and `goal` are in the map only when it has some, so a map without them has the fields it
  * always had. Each list is oldest first. In each entry of background, detached, runs, codexExec and subagents:

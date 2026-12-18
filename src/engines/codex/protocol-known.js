@@ -77,7 +77,7 @@ const NOTIFICATIONS = Object.freeze({
   'thread/settings/updated': { in: 'conversation.js', handled: 'a model or effort changed by another client becomes the conversation\'s own, and its options are sent again' },
   'thread/sample/textDelta': { in: 'native.js', handled: 'left off the page on purpose: a delta' },
   'hook/started': { in: 'native.js', handled: 'left off the page on purpose: hook/completed gives the row' },
-  'hook/completed': { in: 'native.js', handled: 'an `other` row for a hook that said something, failed, blocked or stopped' },
+  'hook/completed': { in: 'native.js', handled: 'an `other` row for a hook that said something, failed, blocked or stopped; a prompt a UserPromptSubmit hook blocked is a promptBlocked row' },
   'turn/diff/updated': { in: 'native.js', handled: 'an `other` row with the turn\'s whole diff, one per turn, replaced as it changes' },
   'item/autoApprovalReview/started': { in: 'native.js', handled: 'an `other` row for Codex\'s automatic review of an action, replaced by its outcome' },
   'item/autoApprovalReview/completed': { in: 'native.js', handled: 'the outcome of Codex\'s automatic review, in the row its start made' },

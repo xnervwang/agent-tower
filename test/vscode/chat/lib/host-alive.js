@@ -9,10 +9,11 @@
  * its tab closes. Agent Tower's openConversation, which a conversation link, the arrow on a Conversations row and a
  * notice's Open run, opens its tab again in this window at once, asking no other window first, and the page has the
  * reply that came meanwhile. With its tab closed again, a message through Agent Tower's deliver() reaches it and starts
- * a turn without its tab coming back, a supervisor's model change applies to it at once, and with Alive lead in front the
- * Supervisor panel lists it, a tick there makes Alive lead its lead, and supervise_relay passes it a message, a window
- * then showing it; with New conversations turned on there for Alive lead, a conversation opened after it is ticked for
- * Alive lead by when it started. Once Stop Background Conversations has
+ * a turn without its tab coming back, and a supervisor's model change applies to it at once. With Alive lead in front
+ * the Supervisor panel lists it while a turn runs in it, and a tick there makes Alive lead its lead; once the host only
+ * keeps it, idle, the panel leaves it out and counts it as ticked but not open, and supervise_relay still passes it a
+ * message, a window then showing it. With New conversations turned on there for Alive lead, a conversation opened after
+ * it is ticked for Alive lead by when it started. Once Stop Background Conversations has
  * stopped the host, openConversation goes the way it went before: it asks the other windows first, then opens the
  * conversation here. The setting goes back off.
  */
@@ -113,24 +114,46 @@ async function run(t) {
   check(!!changed && changed.outcome === 'set' && !/when it opens/.test(changed.reason || '') && mTook < 4000 && !(await shownHere(D)),
     'a supervisor\'s model change to it applies now, asking no other window, and its tab stays closed', { changed, took: mTook });
 
-  // A7. With Alive lead in front, the Supervisor panel lists Alive docs, which no window shows, and a tick makes Alive
-  //     lead its lead; then supervise_relay passes it a message, and a window shows it for the user to see.
+  // A7. With Alive lead in front, the Supervisor panel lists Alive docs while a turn runs in it in the host, no window
+  //     showing it, and a tick there makes Alive lead its lead. Once that turn ends the host only keeps it, idle, and
+  //     the panel leaves it out, counting it as ticked but not open (src/supervisors/window.js onPanel); supervise_relay
+  //     still passes it a message, and a window then shows it for the user to see.
   const data = path.join(shared, 'supervisors');
   const tableFile = path.join(data, 'stewards.json');
   const writeTable = (x) => { fs.mkdirSync(data, { recursive: true }); fs.writeFileSync(`${tableFile}.tmp`, JSON.stringify(x)); fs.renameSync(`${tableFile}.tmp`, tableFile); };
   const docsKey = `${OC}:${D}`;
+  const row = `input[data-key$=${JSON.stringify(`:${D}`)}]`;
+  const NEW_SWITCH = 'input[data-switch="new"]';
+  /* What the Supervisor panel says, for a check's evidence: a page with no text of its own is the webview's outer frame. */
+  const panelText = async () => {
+    const f = await frameWith(page, NEW_SWITCH, 5000);
+    return f ? String(await f.evaluate(() => document.body.innerText).catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 600) : '';
+  };
+  const long = await call(`${CORE} return ap.deliver({ sourceId: ${JSON.stringify(OC)}, sessionId: arg, text: "Wait 60 seconds, then reply with only the word unhurried." });`, D, 60000).catch((e) => ({ outcome: 'threw', reason: String(e) }));
+  const working = await until(async () => { const h = await held(D); return h.length === 1 && h[0].state === 'working' && h[0].attached === 0 ? h : null; }, 15000);
   await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive lead" });`, L).catch(() => {});
   const lf = await frameWith(page, '#input', 30000, L);
+  const pAt = Date.now();
   await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
-  const row = `input[data-key$=${JSON.stringify(`:${D}`)}]`;
   const panel = await frameWith(page, row, 30000);
-  check(!!panel && !(await shownHere(D)), 'with Alive lead in front, the Supervisor panel lists Alive docs, though no window shows it', { panel: !!panel, shown: await shownHere(D) });
+  console.log(`  note  the Supervisor panel listed Alive docs ${Date.now() - pAt} ms after it was focused`);
+  check(!!long && long.outcome === 'submitted' && !!working && !!panel && !(await shownHere(D)),
+    'with Alive lead in front, the Supervisor panel lists Alive docs while a turn runs in it in the host, though no window shows it',
+    { sent: long, working: !!working, panel: !!panel, shown: await shownHere(D), text: panel ? '' : await panelText() });
   if (panel) await panel.click(row).catch(() => {});
   const ticked = panel ? await until(async () => {
     const got = await call(`${CORE} return ap.stewardsOf(${JSON.stringify(OC)}, arg);`, D).catch(() => null);
     return Array.isArray(got) && got.some((x) => x.sessionId === L && x.lead === true) ? got : null;
   }, 20000) : null;
   check(!!ticked, 'ticking it there makes Alive lead its lead supervisor', ticked);
+  const quiet = working ? await until(async () => { const h = await held(D); return h.length === 1 && h[0].state === 'stopped' && h[0].attached === 0 ? h : null; }, 90000) : null;
+  const off = quiet ? await until(async () => {
+    const f = await frameWith(page, NEW_SWITCH, 5000);
+    return f ? f.evaluate((s) => (!document.querySelector(s) && /ticked conversations? (is|are) not open/.test(document.body.innerText)) || null, row).catch(() => null) : null;
+  }, 20000) : null;
+  check(!!quiet && !!off && !(await shownHere(D)),
+    'once that turn ends and the host only keeps it, idle, the panel leaves it out and counts it as ticked but not open',
+    { quiet: !!quiet, off: !!off, text: off ? '' : await panelText() });
   if (lf) {
     await lf.fill('#input', `Use the supervise_relay tool to pass ${docsKey} this message: Reply with only the word relayed.`);
     await lf.press('#input', 'Enter');
@@ -145,7 +168,6 @@ async function run(t) {
   await call(`return vscode.commands.executeCommand("agentTower.openConversation", { sourceId: ${JSON.stringify(OC)}, sessionId: arg, title: "Alive lead" });`, L).catch(() => {});
   await until(async () => ((await inFront()) === L ? true : null), 10000);
   await call('await vscode.commands.executeCommand("agentTower.supervisor.focus"); return true;').catch(() => {});
-  const NEW_SWITCH = 'input[data-switch="new"]';
   const switches = await frameWith(page, NEW_SWITCH, 30000);
   if (switches && !await switches.evaluate((s) => document.querySelector(s).checked, NEW_SWITCH).catch(() => false)) await switches.click(NEW_SWITCH).catch(() => {});
   const newOn = await until(async () => {

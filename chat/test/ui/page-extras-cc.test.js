@@ -50,11 +50,11 @@ const TURN = [
   { id: 'i12', kind: 'text', turn: 't2', text: 'More words.' },
 ];
 
-test("Focus view's line of each run of hidden rows goes in front of the run's first row and counts its own calls and those that failed", () => {
+test("Focus view puts a line in front of each run of hidden rows, counting the run's own calls and its failed ones", () => {
   const lines = P.focusLines(TURN, P.focusHidden(TURN));
-  assert.deepEqual([...lines.keys()], ['i2', 'i5'], 'a text between two runs of calls splits them; a run of nothing but a thought gets no line');
+  assert.deepEqual([...lines.keys()], ['i2', 'i5'], 'a text between two runs of calls splits them, and a run that holds only a thought gets no line');
   const [a, b] = [lines.get('i2'), lines.get('i5')];
-  assert.deepEqual([a.before, a.last, a.turn, a.rows], ['i2', 'i3', 't1', ['i2', 'i3']], 'in front of the first row Focus view hides, under your message, its Collapse row after the last');
+  assert.deepEqual([a.before, a.last, a.turn, a.rows], ['i2', 'i3', 't1', ['i2', 'i3']], 'the line goes in front of the first hidden row, under your message, and the Collapse row after the last');
   assert.deepEqual([b.before, b.last, b.rows], ['i5', 'i6', ['i5', 'i6']], 'the run after the text, under the text');
   assert.deepEqual([a.calls, a.running, a.failed, b.calls, b.failed], [1, 0, 1, 1, 0], "a subagent's own call is not counted, as the panel counts it under the call that started it");
   assert.deepEqual([a.ids, b.ids], [['i3'], ['i5']], "each run's own calls, in order");
@@ -78,7 +78,7 @@ test('while a call runs the line says what it does, as the panel words its folde
   assert.equal(FV.lineWords(calls).text, 'Running a command… 2 tool calls');
   assert.equal(FV.lineWords([{ ...items[1], permissionItem: 'i9' }]).text, 'Waiting for permission…', 'a call that waits on a request');
   assert.equal(FV.lineWords([{ ...items[1], state: 'done', doneAt: 13000 }, items[2]]).text, 'Read a file, ran a command');
-  assert.equal(FV.lineWords([{ ...items[1], state: 'aborted', doneAt: 15000 }]).text, 'Tried to run a command · stopped', 'a command you stopped is a try');
+  assert.equal(FV.lineWords([{ ...items[1], state: 'aborted', doneAt: 15000 }]).text, 'Tried to run a command · stopped', 'a command you stopped reads as tried');
   assert.equal(FV.lineWords([{ id: 'x', kind: 'tool', state: 'done' }]).text, 'Used a tool', 'a call without a name is a tool used');
 });
 
@@ -88,7 +88,7 @@ test('the page places the line in Focus view and opens the turn on a click', () 
   assert.match(PAGE, /const out = focusing \? P\.focusHidden\(entries\.map\(\(e\) => e\.item\)\) : null;\n\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
   assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(focusRunOf\.get\(e\.item\.id\)\)/, "an opened run's rows show");
   assert.match(FOCUS, /if \(r\.bg\.nextElementSibling !== anchor\.el\) anchor\.el\.before\(r\.bg\);\n\s*if \(r\.bg\.previousElementSibling !== r\.el\) r\.bg\.before\(r\.el\);/);
-  assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'the runs opened are forgotten when Focus view goes off');
+  assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'turning Focus view off clears the list of opened runs');
   assert.doesNotMatch(PAGE, /tickFocusLines/, 'the line has no time to count up');
   assert.match(PAGE, /if \(view\.focus && prev && prev\.state !== item\.state\) scheduleSide\(\);/, 'a call that ends changes its line');
   assert.match(PAGE, /focusLineOf\.clear\(\);\n\s*scheduleSide\(\);/, 'a reset drops the lines with the rows');
@@ -157,7 +157,7 @@ test('the view opens over the page from a click on a reply\'s image, and Esc or 
   assert.match(PAGE, /box\.setAttribute\('role', 'dialog'\);\n\s*box\.setAttribute\('aria-modal', 'true'\);/);
   assert.doesNotMatch(PAGE, /image-view-close/, 'no close button of its own');
   assert.match(PAGE, /box\.title = 'Click or press Esc to close';/);
-  assert.match(PAGE, /imageView\.box\.focus\(\{ preventScroll: true \}\);/);
+  assert.match(PAGE, /\(imageView\.close \|\| imageView\.box\)\.focus\(\{ preventScroll: true \}\);/, 'the focus on Close preview where the view has it, else on the view');
   assert.match(PAGE, /box\.addEventListener\('click', \(e\) => \{ e\.stopPropagation\(\); closeImage\(\); \}\);/);
   assert.match(PAGE, /if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); closeImage\(\); \}/, 'its Esc does not reach the handler that stops the turn');
   assert.match(PAGE, /else if \(\/\^\[,\.123\]\$\/\.test\(e\.key\)\) e\.preventDefault\(\);\n\s*\}, true\);/, 'the page\'s keys wait while it is open');

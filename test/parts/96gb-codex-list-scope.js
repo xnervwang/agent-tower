@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * Which rows of a Codex listing the engine reads more for (src/engines/codex/index.js listWith, session-list.js
- * inWindow). The list asks Codex for the newest conversations of the machine besides the window's folders, and each
- * part of the engine may read more for a row: its questions (thread/items/list), its goal (thread/goal/get), its turns
- * (thread/turns/list). A row of a folder outside the window's gets none of that and is left out of the listing; one
- * whose listed folder is gone is read for its folder now first (thread/read), and then counts as of that folder, for
- * every reading of the next listings as well. A listing with no folders gives every row. The app-server is test/fake-codex-app-server.js with
- * test/fake-codex/list-scope.js.
+ * For which rows of a Codex listing the engine fetches more (src/engines/codex/index.js listWith, session-list.js
+ * inWindow). Besides the window's folders, the list asks Codex for the machine's newest conversations, and parts of the
+ * engine may fetch more for a row: its questions (thread/items/list), its goal (thread/goal/get), its turns
+ * (thread/turns/list). A row from a folder outside the window gets none of that and is left out of the listing. For a
+ * row whose listed folder is gone, the engine first reads where it went on (thread/read), and the row then counts as of
+ * that folder in later listings too. A listing with no folders gives every row. The app-server is
+ * test/fake-codex-app-server.js with test/fake-codex/list-scope.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -53,14 +53,14 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   try {
     const rows = await e.listSessions({ folders: [work], hostPid: fakePid(10) });
     eq(rows.map((r) => [r.id, r.cwd]).sort(), [[IN, work], [SUB, sub], [GONE_IN, work]].sort(),
-      'a listing for a window gives the rows of its folders and those below them, and one whose folder is gone that went on in one of them');
+      'a listing for a window gives the rows of its folders and those below them, and a row whose folder is gone but that went on in one of them');
     eq([perRow(OUT), asked(OUT)['thread/read'] || 0], [[], 0],
-      'nothing more is read for the row of a folder outside the window\'s, one of the newest conversations of the machine');
+      'nothing more is read for a row from a folder outside the window, though it is among the machine\'s newest');
     eq([asked(GONE_OUT)['thread/read'], perRow(GONE_OUT)], [1, []],
-      'one whose folder is gone is read for its folder now, and nothing more once that is outside the window\'s');
+      'for one whose folder is gone, thread/read finds where it went on, and nothing more is read once that is outside the window');
     eq([perRow(IN), perRow(GONE_IN).includes('thread/goal/get'), perRow(GONE_IN).includes('thread/items/list')], [PER_ROW, true, true],
-      'the window\'s rows are read for as before, one that went on in the window\'s folder among them');
-    /* The next listing knows where those two went on (index.js folderOf). */
+      'the window\'s rows get their usual reads, including one that went on in the window\'s folder');
+    /* The next listing remembers which folder those two moved to (index.js folderOf). */
     const next = await e.listSessions({ folders: [work], hostPid: fakePid(10) });
     eq([next.map((r) => r.id).sort(), asked(GONE_IN)['thread/turns/list'] > 0, perRow(GONE_OUT), asked(GONE_OUT)['thread/read']], [[IN, SUB, GONE_IN].sort(), true, [], 1],
       'the next listing reads the turns of the one that went on in the window\'s folder too, and still nothing for the other, whose folder is not read again');

@@ -8,12 +8,11 @@
  * Agent Tower's kit (window.agentTowerKit), whose token and share formats it uses.
  *
  * meterLines() is the hover of a conversation whose agent says where it compacts on its own (head().compactAt; Codex
- * does), in this layout: the model and the share in use, the window, what is in it and what
- * is free, where the agent compacts and how far off that is, the conversation's tokens so far, and what the work plan
- * has added to the context, which the page reads from the agent's information box (meterInfo). A conversation
- * without that point keeps the ring's plain hover. lowBeforeCompact() outlines such a ring ahead of that point instead
- * of when little of the window is left. compactHint() is the hover's line for any conversation that compacts from its
- * ring.
+ * does), in this layout: the model and the share in use, the window, what is in it and what is free, where the agent
+ * compacts and how far off that is, the conversation's tokens so far, and what the work plan has added to the context,
+ * which the page reads from the agent's information box (meterInfo). A conversation without that point keeps the ring's
+ * plain hover. lowBeforeCompact() outlines such a ring ahead of that point instead of when little of the window is
+ * left. compactHint() is the hover's line for any conversation that compacts from its ring.
  */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -60,8 +59,8 @@
     return lines;
   }
 
-  /* Where the window comes from, under its row: Codex reports 95% of the window it works with,
-     which the contextWindow setting asked for, config.toml's model_context_window gave, or Codex has for the model. */
+  /* Where the window comes from, under its row: Codex reports 95% of the window it works with, which the contextWindow
+     setting asked for, config.toml's model_context_window gave, or Codex has for the model. */
   function windowNote(f, model) {
     if (!f || typeof f !== 'object') return '';
     /* Codex works with less than the window asked for when the model allows no more: Codex's maximum. */
@@ -74,8 +73,7 @@
     return '';
   }
 
-  /* Whether a Codex conversation's ring is outlined: from LOW_AT% of the window in use,
-     wherever Codex compacts. */
+  /* Whether a Codex conversation's ring is outlined: from LOW_AT% of the window in use, wherever Codex compacts. */
   const LOW_AT = 80;
   const lowAt = (pct) => typeof pct === 'number' && pct >= LOW_AT;
 

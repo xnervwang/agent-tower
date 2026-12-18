@@ -114,6 +114,43 @@ test("a command's card has Copy output over its output, which copies what it pri
   assert.match(CSS, /\.tool-out:hover \.cx-copy-out,\n\.cx-copy-out:focus-visible \{\n\s*opacity: 1;/, 'shown with the pointer over the output');
 });
 
+test("Copy output keeps clear of the output box's scroll bar, left of it by the bar's width, measured as the box changes size", () => {
+  const item = cmd('seq 1 400', { result: '1\n2\n3' });
+  const row = toolRow(item);
+  const observed = [];
+  let measure = null;
+  const win = {
+    getComputedStyle: () => ({ borderLeftWidth: '0px', borderRightWidth: '0px' }),
+    ResizeObserver: class { constructor(fn) { measure = fn; } observe(target) { observed.push(target); } },
+  };
+  row.outPre.ownerDocument = { defaultView: win };
+  Object.assign(row.outPre, { offsetWidth: 400, clientWidth: 400 });
+  /* Elements with a style that keeps its custom properties. */
+  const styled = (tag, cls, text) => {
+    const e = el(tag, cls, text);
+    const props = {};
+    e.style = { setProperty: (k, v) => { props[k] = String(v); }, removeProperty: (k) => { delete props[k]; }, getPropertyValue: (k) => props[k] || '' };
+    return e;
+  };
+  const { p } = page(() => [row], { el: styled });
+  p.paintTool(row, item);
+  p.paintTool(row, item);
+  const b = findIn(row.outBox, /\bcx-copy-out\b/);
+  assert.deepEqual(observed, [row.outPre], 'the box is watched, once, by one observer');
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '', 'not measured as the row is drawn, but once the box is laid out');
+  measure([{ target: row.outPre }]);
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '', 'no bar while the lines do not scroll');
+  /* The whole output shown, its lines scroll in the box: a 10px bar takes its right edge. */
+  row.outPre.clientWidth = 390;
+  measure([{ target: row.outPre }]);
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '10px', 'moved left by the 10px bar');
+  row.outPre.clientWidth = 400;
+  measure([{ target: row.outPre }]);
+  assert.equal(b.style.getPropertyValue('--cx-out-bar'), '', 'back where it was once the box no longer scrolls');
+  assert.match(CSS, /\.cx-copy-out \{\n\s*position: absolute;\n\s*top: 2px;\n\s*right: calc\(10px \+ var\(--cx-out-bar, 0px\)\);/,
+    'the style sheet sets it 10px from the box\'s right, and the bar\'s width further left');
+});
+
 test('a read, a search or a listing is the shared row, which opens as any call\'s row does, as the Claude Code panel\'s new look draws a Read', () => {
   const item = read('README.md');
   const row = toolRow(item);
@@ -241,6 +278,11 @@ test("a hook's feedback folds to one dim line on the right that a click opens an
 test('a notice Agent Tower sent is folded the same way, on the right, its lines on its one line', () => {
   const text = 'Conversations you manage changed:\n- Build (codex:01234567-89ab-cdef-0123-456789abcdef) is idle\n\n- Tests finished';
   assert.equal(CT.asideFold({ label: 'Agent Tower notice', text }), 'Agent Tower notice: Conversations you manage changed: · Build is idle · Tests finished');
+  assert.equal(CT.asideFold({ label: 'Supervisor notice from Agent Tower', text: '"Release checks" (codex:01234567-89ab-cdef-0123-456789abcdef) finished its turn.\n  Now: idle' }),
+    'Supervisor notice from Agent Tower: "Release checks" finished its turn. · Now: idle', 'a supervisor notice is folded as that one is, named after its sender');
+  assert.equal(CT.asideFold({ label: 'Codex Plus notice', text: 'work this conversation left running has ended.\n- npm run build (pid 31337) ended' }),
+    'Codex Plus notice: work this conversation left running has ended. · npm run build (pid 31337) ended', 'and so is a notice Codex Plus left in the conversation');
+  assert.equal(CT.asideFold({ label: 'Release checks', text: 'x' }), null, 'a sender of another kind is not a notice');
   const body = el('div', 'aside-text', text);
   const entry = { el: el('details', 'reasoning aside tl'), body, item: { kind: 'aside', id: 'a2', label: 'Agent Tower notice', text } };
   entry.el.append(el('summary'), body);

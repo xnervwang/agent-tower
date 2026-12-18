@@ -110,7 +110,7 @@ test('a model change and a rerouted request are lines across the log with their 
 });
 
 test("on a Codex page a waiting request stays over the message box, as on the other agents' pages, and Codex adds its keys", () => {
-  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}const share = C\.subagentShare\(item\);/);
+  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}else if \(RO && [^\n]*\n {4}const share = C\.subagentShare\(item\);/);
   assert.match(PAGE, /menuOpen: \(\) => !!menu/);
   assert.doesNotMatch(CSS, /cx-request-open #composer/, 'the message box stays');
   assert.doesNotMatch(CSS, /\.cx-asking \.q-self/, 'the line counting down to the agent answering by itself is drawn');
@@ -232,7 +232,7 @@ test('a Codex page draws a plan update as a row with its list and a reasoning su
   assert.equal(CT.liveReasoning, undefined, 'no summary a running turn is on stands for the working line');
   assert.match(CSS, /body\.cx-tl #log \.cx-unshown \{\n  display: none !important;/);
   const SRC = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.js'), 'utf8');
-  assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item\)\);/, 'the page hides what it does not draw');
+  assert.match(SRC, /mark\(e\.el, 'cx-unshown', unshown\(e\.item\)( \|\| alone)?\);/, 'the page hides what it does not draw');
   assert.ok(!/body\.cx-tl #log [^{]*\.tl::before[^{]*\{\s*display: none;/.test(CSS), "a thinking row keeps the new look's dot");
 });
 
@@ -505,6 +505,24 @@ test("a turn the user stopped is drawn as Codex's page draws it: its rows as the
   assert.ok(of('figures').row.classList.contains('cx-unshown'), 'nor the figures on a row of their own');
   assert.ok(!of('tool').el.classList.contains('cx-unshown'), 'the call stands');
   assert.equal(log.children.find((c) => /cx-work-line/.test(c.className)), undefined, 'under no Worked for');
+});
+
+test('a turn with nothing else in the log, as one whose prompt a hook blocked, has no figures either, as Codex\'s page draws nothing for it', () => {
+  const el = (tag, cls, text) => { const e = fakeEl(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const items = [{ kind: 'user', id: 'u1', turn: 't1', text: 'Where is it?' }, { kind: 'text', id: 'x1', turn: 't1', text: 'Here.' },
+    { kind: 'figures', id: 'f1', turn: 't1', reason: 'endTurn', text: '9s' }, { kind: 'figures', id: 'f2', turn: 't2', reason: 'endTurn', text: '9s' }];
+  const log = el('div', 'log');
+  log.root = true;
+  const rows = items.map((it) => {
+    const r = { el: el('div', it.kind), item: it };
+    if (it.kind === 'figures') { r.el = el('span', 'figures'); r.row = el('div', 'figures-row'); r.row.append(r.el); log.append(r.row); } else log.append(r.el);
+    return r;
+  });
+  const page = CT.create({ el, icon: (n) => el('span', `codicon codicon-${n}`), entries: () => rows, head: () => null, now: () => 6000 });
+  page.paintTimeline();
+  const fig = (id) => rows.find((r) => r.item.id === id);
+  assert.ok(!fig('f1').row.classList.contains('cx-unshown') && !fig('f1').el.classList.contains('cx-unshown'), 'a turn with a message and a reply keeps its figures');
+  assert.ok(fig('f2').row.classList.contains('cx-unshown') && fig('f2').el.classList.contains('cx-unshown'), 'the empty one has none');
 });
 
 test("every turn has its time over its reply as the other agents' pages write it, nothing of Codex's own in its place", () => {
@@ -995,3 +1013,11 @@ test("the account's usage limit is a line across the log, its words after an ⓘ
     'the rules and the ⓘ only where the log is 32rem wide or more');
 });
 
+
+test("while Codex compacts, its row in Codex's words is the only line: no working line under it saying the same, as on Codex's page", () => {
+  assert.match(PAGE, /const compactRow = AGENT === 'Codex' && !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running' && !e\.el\.hidden\);\n\s*statusEl\.hidden = \(head\.status === 'waiting' && !r\) \|\| compactRow;/,
+    'the working line hidden while a shown compaction row runs, on a Codex page only');
+  assert.match(PAGE, /\n\s*if \(compactRow\) return;\n/, 'and not drawn');
+  const now = Date.now();
+  assert.equal(CT.compactionWords({ kind: 'compaction', status: 'running', at: now }, { now }), 'Compacting context', "the row's words, Codex's");
+});

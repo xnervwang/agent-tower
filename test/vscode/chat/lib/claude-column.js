@@ -54,7 +54,7 @@ const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
    request, the header's title and its padding, whether the log scrolls, and the body's classes. */
 function readColumn(has) {
   const q = (n) => Math.round(n * 100) / 100;
-  const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: q(b.left), right: q(b.right) }; };
+  const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: q(b.left), right: q(b.right), top: q(b.top), bottom: q(b.bottom) }; };
   const log = document.getElementById('log');
   const cs = getComputedStyle(log);
   const lb = log.getBoundingClientRect();
@@ -96,6 +96,7 @@ function readColumn(has) {
     pinned: pin && !pin.hidden ? box(pin) : null, composer: box(document.getElementById('composer')),
     ink: pinWords ? { words: paint(getComputedStyle(pinWords).color), strong: paint(probe('var(--at-ink-strong)')) } : null,
     card: box(document.querySelector('#log .permission:not(.settled)')),
+    railShown: (() => { const r = document.getElementById('rail'); return !!r && r.getClientRects().length > 0 && getComputedStyle(r).visibility !== 'hidden'; })(),
     look: pin && !pin.hidden ? pinLook(pin, paint, probe) : null,
     head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight), cc: head.classList.contains('cc-head') } : null,
   };
@@ -141,7 +142,8 @@ function columnAs(check, v, tag) {
 }
 
 /* The pinned message, drawn as the panel draws its sticky message: no drop shadow, the page's background above and
-   beside it only, and under it 4px of that background, then a 14px fade of it, as the gap-page step reads it too. In a
+   beside it, over its round corners and 5px under it, and under it 4px of that background, then a 14px fade of it, as
+   the gap-page step reads it too. In a
    high contrast theme nothing fades under it, and its arrow is 24px square in the text's colour, framed 1px inside in
    the contrast border. */
 function pinLookAs(check, v, tag) {
@@ -149,8 +151,8 @@ function pinLookAs(check, v, tag) {
   if (!check(!!L, `${tag}: the pinned message's look is read`, v.look)) return;
   const same = (a, b) => !!a && !!b && a.every((x, i) => Math.abs(x - b[i]) <= 1);
   const hc = /\bvscode-high-contrast\b/.test(v.body);
-  check(/^(rgba?|oklab|oklch|color)\([^)]*\) 0px -5px 0px 5px$/.test(L.shadow) && same(L.shadowInk, L.pageBg),
-    `${tag}: the pinned message casts no shadow; the page's background is over the strip above it and beside it, not under it`, L);
+  check(/^(rgba?|oklab|oklch|color)\([^)]*\) 0px -5px 0px 5px, (rgba?|oklab|oklch|color)\([^)]*\) 0px 0px 0px 5px$/.test(L.shadow) && same(L.shadowInk, L.pageBg),
+    `${tag}: the pinned message casts no shadow; the page's background is over the strip above it, beside it and over its round corners, reaching 5px under it`, L);
   if (hc) check(L.band.image === 'none', `${tag}: nothing fades under the pinned message in a high contrast theme`, L.band);
   else check(/^linear-gradient\(/.test(L.band.image) && /transparent|rgba\([^)]*, 0\)/.test(L.band.image) && /\b4px\b/.test(L.band.image) && near(parseFloat(L.band.height), 18),
     `${tag}: under the pinned message 4px of the page's background, then the rows fade out over 14px`, L.band);
@@ -245,6 +247,9 @@ async function run(t) {
     const waiting = await until(async () => { const v = await read(); return v && v.card && v.composer ? v : null; }, 10000, 300) || await read();
     check(!!waiting && !!waiting.card && near(waiting.card.left, waiting.composer.left) && near(waiting.card.right, waiting.composer.right),
       `a page ${waiting ? waiting.vw : '?'} pixels wide: the Edit's open request is as wide as the message box, over it`, waiting);
+    const railMeets = !!waiting && !!waiting.rail && waiting.railShown && !!waiting.card && waiting.rail.right > waiting.card.left + NEAR && waiting.rail.left < waiting.card.right - NEAR
+      && waiting.rail.bottom > waiting.card.top + NEAR && waiting.rail.top < waiting.card.bottom - NEAR;
+    check(!!waiting && !railMeets, 'the rail does not meet the waiting card', waiting && { rail: waiting.rail, card: waiting.card });
     const allow = `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${card.request}"]`;
     await noHooksAsk();
     await C.tap(f, allow);

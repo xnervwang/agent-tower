@@ -6,10 +6,10 @@
 /*
  * A turn that ended with quiet replies only (a dash or [[quiet]] after its last tool call) leaves nothing to read, so
  * the session list does not mark its conversation unread, leaving such a reply out of its list's
- * last reply: the session manager says when such a turn ended (`quietAt`), a later reading of the engine's list at
- * that reply does not move the last reply, and the Claude Code and Codex rows (engine-source.js toSession) leave the
+ * last reply: the session manager says when such a turn ended (`quietAt`), a later read of the engine's list does not
+ * move the last reply to that reply, and the Claude Code and Codex rows (engine-source.js toSession) leave the
  * engine's reply of that turn out, whether the conversation is open here or runs in the conversation host
- * (host-states.js). A turn that says something is a reply as before.
+ * (host-states.js).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

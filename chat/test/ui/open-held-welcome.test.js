@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * Opening a conversation that has messages shows no empty page first. The page of such a conversation is built with
- * its empty page (#welcome, a new conversation's wordmark, hint and latest conversations) hidden and marked as held
- * (src/ui/chat-panel.js html), since it draws the messages only once it has loaded and been sent them; a new
- * conversation's page, and one whose only items are requests waiting for their answer, keep it. A conversation whose
- * history an engine gives as events is given them only after its page is made (chat/index.js show, replay), so the
- * window tells the page beforehand whether that history holds a message (src/host/history.js hasMessages, the
- * panel's opensOnMessages), or the view of another page of it a row (hasRows). The page keeps a held
- * empty page hidden however its log changes until it has drawn what the host sent it first ('reset', media/chat.js
- * letWelcomeShow), after the latest rows are in the log; from then on it shows as the log's rows say, so a conversation
- * that turns out to have no row shows it.
+ * Opening a conversation that has messages shows no empty page first (the empty page is #welcome: a new conversation's
+ * wordmark, hint and latest conversations). The page of such a conversation is built with its empty page hidden and
+ * marked as held (src/ui/chat-panel.js html), since it draws the messages only once it has loaded and been sent them; a
+ * new conversation's page, and one whose only items are unanswered requests, keep it. When an engine gives a
+ * conversation's history as events, the page gets them only after it is made (chat/index.js show, replay), so the
+ * window tells the page beforehand whether that history holds a message (src/host/history.js hasMessages, the panel's
+ * opensOnMessages), or whether another page's view of the conversation has a row (hasRows). The page keeps a held empty
+ * page hidden however its log changes until it has drawn what the host sent it first ('reset', media/chat.js
+ * letWelcomeShow), after the latest rows are in the log; from then on it shows or hides with the log's rows, so a
+ * conversation that turns out to have no row shows it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -40,7 +40,7 @@ function pageOf(engine, history, extra = {}) {
 }
 const welcomeTag = (html) => (/<div id="welcome"[^>]*>/.exec(html) || [''])[0];
 
-test('a conversation with messages has its page built with its empty page hidden and held; a new one keeps it', () => {
+test('a page opened on a conversation with messages is built with the empty page hidden and held; a new conversation\'s page shows it', () => {
   for (const engine of ['opencode', 'codex', 'claude']) {
     const old = pageOf(engine, HISTORY);
     assert.ok(old.chat.state.items.length > 0, `${engine}: the history gives the view its rows`);
@@ -49,7 +49,7 @@ test('a conversation with messages has its page built with its empty page hidden
   }
 });
 
-test('a history given as events after the page is made: the page is built for its messages when the window says it has some', () => {
+test('a history sent as events after the page exists: the page is built for messages when the window says the history has some', () => {
   const EVENTS = [{ type: 'turnStart', turnId: 't1', at: 1000 }, { type: 'userMessage', text: 'Fix the parser', at: 1000 },
     { type: 'text', delta: 'Fixed it.', at: 2000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 2000 }];
   assert.equal(hasMessages(historyFor(EVENTS)), true, 'events of a message and its reply');
@@ -64,16 +64,16 @@ test('a history given as events after the page is made: the page is built for it
     assert.equal(welcomeTag(p.html), '<div id="welcome" hidden data-held="">', `${engine}: built before its events are replayed`);
     assert.equal(p.chat.hasRows(), false, 'the view has no row yet');
     p.chat.replay(EVENTS);
-    assert.equal(p.chat.hasRows(), true, 'and has them once they are replayed, which another page of it is told by');
+    assert.equal(p.chat.hasRows(), true, 'it has rows once they are replayed');
   }
   assert.equal(welcomeTag(pageOf('claude', [], { opensOnMessages: false }).html), '<div id="welcome">');
   const INDEX = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   const made = INDEX.indexOf('    const chat = new ChatPanel({');
   const told = INDEX.lastIndexOf('const opensOnMessages = twinFirst ? twinFirst.hasRows() : hasMessages(conv.saved) || (lateFirst.length > 0 && hasMessages(historyFor(lateFirst)));', made);
-  assert.ok(told > 0 && made > told && INDEX.indexOf('      opensOnMessages,\n', made) > made, 'chat/index.js show() works it out before it makes the panel and gives it');
+  assert.ok(told > 0 && made > told && INDEX.indexOf('      opensOnMessages,\n', made) > made, 'chat/index.js show() works out opensOnMessages before it creates the panel, and passes it in');
 });
 
-test('a conversation whose only items are requests waiting for their answer keeps its empty page', () => {
+test('a conversation whose only items are unanswered requests keeps its empty page', () => {
   const uri = (p) => ({ fsPath: p });
   const html = (items) => ChatPanel.prototype.html.call({ vscode: { Uri: { joinPath: (b, ...q) => uri(path.join(b.fsPath, ...q)) } }, extensionUri: uri(ROOT),
     conversation: { engine: 'claude', cwd: '' }, parentOf: () => null, state: { items } }, { asWebviewUri: (u) => `x://${u.fsPath}`, cspSource: 'x:' }, uri('/none'), uri('/none'), uri('/none'));
@@ -103,7 +103,7 @@ function el(id = '') {
 function emptyPage(welcome) {
   const start = PAGE.indexOf('\n  const blank = (e) =>');
   const end = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function letWelcomeShow() {', start)) + 4;
-  assert.ok(start > 0 && end > start, 'the empty page block is where it was');
+  assert.ok(start > 0 && end > start, 'the empty page code is found in chat.js');
   const log = el('log');
   const statusEl = el('status');
   const queuedEl = el('queued');
@@ -122,20 +122,20 @@ test('a held empty page stays hidden until the first reset is drawn, then follow
   const p = emptyPage(welcome);
   assert.equal(p.shown(), false, 'hidden as the page starts with no row in its log');
   p.paintWelcome();
-  assert.equal(p.shown(), false, 'and as its log changes before the first reset is drawn');
+  assert.equal(p.shown(), false, 'it stays hidden while its log changes before the first reset is drawn');
   p.row();
   p.paintWelcome();
   p.letWelcomeShow();
-  assert.equal(welcome.hidden, false, 'no longer held once the first reset is drawn');
+  assert.equal(welcome.hidden, false, 'released once the first reset is drawn');
   assert.equal('data-held' in welcome.attrs, false);
-  assert.equal(p.shown(), false, 'and not shown, the log having rows');
+  assert.equal(p.shown(), false, 'and it stays hidden while the log has rows');
 
   const none = el('welcome');
   none.hidden = true;
   none.attrs['data-held'] = '';
   const q = emptyPage(none);
   q.letWelcomeShow();
-  assert.equal(q.shown(), true, 'a held page whose first reset has no row shows its empty page');
+  assert.equal(q.shown(), true, 'a held page shows its empty page when its first reset has no rows');
 
   const fresh = el('welcome');
   const r = emptyPage(fresh);
@@ -144,7 +144,7 @@ test('a held empty page stays hidden until the first reset is drawn, then follow
   assert.equal(r.shown(), true);
 });
 
-test('the first reset lets the empty page show after its latest rows are in the log', () => {
+test('after the first reset the empty page may show, once its latest rows are in the log', () => {
   const at = PAGE.indexOf("if (m.type === 'reset') {");
   const body = PAGE.slice(PAGE.indexOf('makeRows(m.items || [], () => {', at), PAGE.indexOf("} else if (m.type === 'update') {", at));
   const shownAt = body.indexOf('showStaged(performance.now() + SLICE_MS);');

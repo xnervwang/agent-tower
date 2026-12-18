@@ -1383,10 +1383,12 @@ body.cx-tl #log .compaction.cx-compaction .compaction-label {
 body.cx-tl #log .tool.cc-shell .tool-out {
   position: relative;
 }
+/* Copy output at the top right of a command's output, left of the box's scroll bar by as much as the bar is wide while
+   the output scrolls in the box (codex-timeline.js watchBar sets --cx-out-bar). */
 .cx-copy-out {
   position: absolute;
   top: 2px;
-  right: 10px;
+  right: calc(10px + var(--cx-out-bar, 0px));
   padding: 2px 4px;
   color: var(--muted);
   background: none;

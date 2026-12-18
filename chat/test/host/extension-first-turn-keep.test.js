@@ -5,12 +5,12 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend: a conversation's tab in front, opened before the
- * conversation had a title, once it has one. From VS Code 1.106 a tab shows the title its panel gives, so a page that a
- * message or a reply reached since it was built stays, as when a new conversation's first turn ends or it is renamed
- * after: its HTML is set once, the panel takes the title, and the page hears of it in a message. A page built after the
- * conversation's last message and reply, as a tab restored after a reload has once it is shown, is opened again under
- * the title, which its resource then carries for the next reload. Before 1.106 a tab is named after its resource
- * alone, so the tab is opened again under the title when the first turn ends.
+ * conversation had a title, once it has one. From VS Code 1.106 a tab shows the title its panel gives, so the tab and
+ * its page stay: when a new conversation's first turn ends, when it is renamed after, and when its page is made again
+ * later, as a tab's is after a reload, where opening it again under its title built its page twice and showed two tabs
+ * of it for a moment (a tab VS Code restores is put under its title before its page is made, src/host/restored-front.js). Its HTML is set once, the panel takes the title, and the page hears of
+ * it in a message. Before 1.106 a tab is named after its resource alone, so the tab is opened again under the title when
+ * the first turn ends, and a tab restored after a reload once its page is ready, with what that page reported.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -133,7 +133,7 @@ test('from VS Code 1.106 the first turn and a rename leave the tab and its page 
   assert.deepStrictEqual(control.state.closedTabs, []);
 });
 
-test('from VS Code 1.106 a page built after the last message and reply is opened again under the title, as a restored tab once shown', async () => {
+test('from VS Code 1.106 a tab whose page was made after its conversation\'s last turn keeps its page and its resource: it is not opened again under its title, nor closed', async () => {
   const t = await setUp();
   vscode.version = '1.150.0';
   control.state.closedTabs.length = 0;
@@ -150,10 +150,12 @@ test('from VS Code 1.106 a page built after the last message and reply is opened
   const restored = await show(t, { id: first.id, uri: first.uri });
   assert.ok(await until(() => t.api.test.snapshot(first.id)), 'the conversation is open in the new page');
   t.api.test.retitleTabs(true);
-  const again = await until(() => reopenedUnder(t, restored.openedAt, title));
-  assert.ok(again, 'the tab is opened again under its title, which its resource then carries');
-  assert.strictEqual(again.path.split('/')[1], first.id);
-  assert.ok(await until(() => control.state.closedTabs.length === 1), 'and the tab with the older name closes');
+  await sleep(RETITLE_MS);
+  assert.strictEqual(reopenedUnder(t, restored.openedAt, title), undefined, 'the tab is not opened again under its title');
+  assert.deepStrictEqual(control.state.closedTabs, [], 'and is not closed');
+  assert.strictEqual(restored.panel.htmlSets, 1, 'its page is built once');
+  assert.strictEqual(nameOf(restored.uri), 'New conversation', 'the tab keeps the resource it was opened with');
+  assert.ok(restored.panel.title.includes(tabTitle(title)), `the tab shows the conversation's title: ${restored.panel.title}`);
 });
 
 /* The id of the reply a page can bookmark in the items it was last given (src/ui/fork-marks.js bookmarkable). */
@@ -173,9 +175,9 @@ function bookmarkableReply(panel) {
   return '';
 }
 
-test('a restored tab is opened again under its title only once its page is ready, with the bookmarks the page reports', async () => {
+test('before VS Code 1.106 a restored tab is opened again under its title only once its page is ready, with the bookmarks the page reports', async () => {
   const t = await setUp();
-  vscode.version = '1.150.0';
+  vscode.version = '1.105.0';
   control.state.closedTabs.length = 0;
   t.api.test.retitleTabs(false);
   const first = await show(t);

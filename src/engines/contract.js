@@ -72,8 +72,8 @@
  *                              `elsewhere` while other programs have it open: [{ kind, label, detail, running }] as a
  *                              session's `elsewhere` in docs/protocol.md, `kind` 'vscode' for a program in another VS
  *                              Code window (one another window of this extension drives, and the agent's own panel
- *                              there), 'terminal', 'desktop', 'exec' (a background run) or
- *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
+ *                              there), 'terminal', 'desktop', 'exec' (a background run) or 'other' (such as the agent's
+ *                              own panel in this window), `label` a few words that read after "open in",
  *                              `detail` lines for the hover and `running` true while a turn runs there. An entry for
  *                              the agent's own official panel may also carry `official`, the agent whose panel it is
  *                              ('claude' for Claude Code's), and, when that panel is in the window the list is for (its
@@ -815,10 +815,10 @@
  *                    thought in that thinking block (a positive whole number of milliseconds), when the program says,
  *                    live and replayed. A Claude Code reasoning with an empty `delta` is a thinking block of a signature
  *                    and no words (as Amazon Bedrock gives them), or, live, just after the words of a block that
- *                    streamed, how long that block thought (`durationMs`), its words not given again. OpenCode, which
- *                    does not say how long the model thought, gives a live thought's `durationMs` the same way, on a
- *                    reasoning event without words before the event that ends it, and a replayed one's on the event
- *                    itself, from the times of its reasoning part in OpenCode's export. A live one carries the time it
+ *                    streamed, how long that block thought (`durationMs`), its words not given again. OpenCode does
+ *                    not say how long the model thought: for a live thought its engine gives `durationMs` the same way,
+ *                    on a reasoning event without words just before the thought ends, and for a replayed thought on the
+ *                    reasoning event itself, from the times OpenCode's export gives. A live one carries the time it
  *                    came as `at` (see `at`).
  *   replyId          on text, reasoning and toolCall: the model's reply the event is part of, the message one model call
  *                    answered with (Claude Code's assistant message.id, OpenCode's assistant message id), live and
@@ -866,6 +866,9 @@
  *                    Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
+ *                    Claude Code's `besideWords` is true on a call of the conversation's own that came in one message
+ *                    with words of the model's (a record of the transcript holding a text besides the call, live and
+ *                    replayed), which Claude Code's panel draws in the row of those words and its Focus view keeps.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
  *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
  *                    characters before `delta` it left out. A page shows the end of it in the call's row until the
@@ -925,8 +928,9 @@
  *                    `reason`, why it retries when the program's words name it ('noAnswer' for no answer from the
  *                    server, 'overloaded', 'serverError' for a status of 500 or above); and `hears` once the program
  *                    has said it sends a model request, so that it will also say when the retried one goes out.
- *                    OpenCode's carries `reason` 'overloaded' for a rate limit, 'serverError' for a server's failure,
- *                    or else `cause`, the error's words, for a page to say why it retries.
+ *                    OpenCode's carries `reason` 'overloaded' for a rate limit, 'serverError' for a status of 500 or
+ *                    above or an error with neither a kind nor a status, or else `cause`, the error message, so that a
+ *                    page can say why it retries.
  *   options          all of the conversation's settings, sent again each time one of them changes.
  *   commands         the slash commands the agent offers; a message `/<name> args` runs one.
  *   compaction       the agent compacting the conversation: 'running', then 'completed' with the summary it wrote,
@@ -952,7 +956,8 @@
  *                    or that did not get to its end, ends 'stopped', not 'failed' (src/engines/claude/call-end.js agentStopped()).
  *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said,
+ *                    task runs in the background once the program has said, `replayed` (replayed only) on a step read
+ *                    back from its own transcript,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
@@ -983,6 +988,9 @@
  *                    Codex's page answers such a form with Accept (accept, with the answers), Deny (decline) or Cancel
  *                    (cancel), none of which stops the turn. Its `serverTitle`, when Codex has listed the server, is the
  *                    title the server gives itself (serverInfo), by which Codex's page names it.
+ *                    Its `grant`, from Claude Code, marks a question whose card offers a second answer under Submit
+ *                    answer, as on a request: { allowSession?, places? } as a PermissionRequest carries them, which
+ *                    respondQuestion's `always` gives.
  *   background       work the agent left running after its turn, such as a shell command it moved to the background:
  *                    'running' until the process exits, then 'done'. `kind` is 'shell' for a command; Claude Code's
  *                    are also 'monitor', 'agent' and 'session' (a `claude --bg` session, its `id` the job id).
@@ -1066,7 +1074,7 @@
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
- *     replyId?: string } |
+ *     replyId?: string, besideWords?: boolean } |
  *   { type: 'toolOutput', id: string, delta: string, at: number, skipped?: number } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,
@@ -1076,6 +1084,7 @@
  *   { type: 'permissionSettled', requestId: string, decision: PermissionDecision, choice?: string, backToPlan?: true, timedOut?: true } |
  *   { type: 'question', requestId: string, message: string, schema: object, toolId?: string, subagent?: { childId: string, title: string }, source?: 'requestUserInput' | 'elicitation',
  *     settled?: 'accept' | 'decline' | 'cancel', answer?: object, blocking?: false, autoResolveMs?: number, approval?: { tool?: string }, server?: string, serverTitle?: string,
+ *     grant?: { allowSession?: object, places?: object[] },
  *     suggestion?: { kind: 'connector' | 'plugin', action: 'install' | 'enable', id: string, name: string, reason: string, installUrl?: string, remotePluginId?: string, suggestionId?: string } } |
  *   { type: 'questionSettled', requestId: string, action: 'accept' | 'decline' | 'cancel', timedOut?: true, answer?: object } |
  *   { type: 'usage', input: number, output: number, cacheRead?: number, cacheWrite?: number, contextUsed: number, contextWindow?: number, costUsd?: number,
@@ -1148,6 +1157,10 @@
  * carries the paste's whole `text` for the page to open: live, from the userMessage the message is sent with on, and
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
+ * A 'selection' carries the `text` that went to the agent for it, for its card's Show the text that was sent, where
+ * the engine has it: Claude Code's the words of its <ide_selection> block, live and replayed, or, live, the lines it
+ * sent after the message's words; OpenCode's the selection as it sent it, live and replayed; none of Codex's, whose
+ * panel sends no selection's text.
  * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 
@@ -1248,7 +1261,9 @@
  *                    with Esc, as Claude Code's card tells its program. Codex's takes, in place of the decision, the `id`
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
- *   respondQuestion  answers a `question` event; false when that request is no longer open.
+ *   respondQuestion  answers a `question` event; false when that request is no longer open. With `always`, on a
+ *                    question that carries a `grant`, it is its second answer: it allows with the answers given so far
+ *                    and keeps what the grant names, where `destination` says when it is one of the grant's `places`.
  *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
  *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.
@@ -1446,7 +1461,7 @@
  *   commands(): Array<{ name: string, description: string }>,
  *   attachments(): { images: boolean, files: boolean, selection: boolean, pdf?: boolean, text?: boolean },
  *   respondPermission(requestId: string, decision: PermissionDecision | string, opts?: string | { message?: string, input?: object, destination?: string, byEscape?: boolean }): boolean,
- *   respondQuestion(requestId: string, answer: { action: 'accept', content: object } | { action: 'decline' | 'cancel' }): boolean,
+ *   respondQuestion(requestId: string, answer: { action: 'accept', content: object, always?: true, destination?: string } | { action: 'decline' | 'cancel' }): boolean,
  *   history(): Promise<AgentEvent[]>,
  *   reload(): Promise<AgentEvent[]>,
  *   checkBackground(): void,

@@ -7,26 +7,25 @@
  * Each engine's own folder on this machine, ~/.agent-tower/engines/<engine> (under AGENT_TOWER_HOST_HOME when that is
  * set), given to the engine as ctx.dataDir both in a window and in the conversation host, so that what an engine keeps
  * there is one record for every window, VS Code product and profile on the machine. ctx.storageDir stays the
- * extension's storage folder of the window (in the host, of the window that configured first): an engine reads VS
+ * extension's storage folder in the window's profile (in the host, the first configured window's): an engine reads VS
  * Code's own storage beside it, as the lists and colours the replaced extensions kept.
  *
  *   dataDirOf(id, env)            the folder
  *   profileStorageDirs(storageDir)  the engine's storage folder of each VS Code profile beside `storageDir`
  *                                 (<User>/globalStorage/<extension>/<engine>): the default profile's, then each of
  *                                 <User>/profiles/<name>/globalStorage/<extension>/<engine> that exists
- *   mergeOnce({ to, from, log })  copies into `to` the files of each folder of `from` it has not merged before, keeping
- *                                 every file `to` already has and, where two of `from` hold the same file, the newer;
- *                                 nothing is deleted. The folders merged are listed in `to`/MARK, so a folder is merged
- *                                 once: an engine calls it as it starts keeping its files in `to`, after which the old
- *                                 folders are only what they were then. Resolves { copied, merged } (merged: the folders
- *                                 merged this time); never rejects.
+ *   mergeOnce({ to, from, log })  copies into `to` the files of each folder in `from` that it has not merged yet,
+ *                                 keeping every file `to` already has and, where two folders of `from` hold the same
+ *                                 file, the newer; nothing is deleted. The folders already merged are listed in
+ *                                 `to`/MARK, so each is merged only once: an engine calls it as it starts keeping its
+ *                                 files in `to`, after which the old folders are left as they were. Resolves
+ *                                 { copied, merged } (merged: the folders merged this time); never rejects.
  */
 const fs = require('fs');
 const path = require('path');
 const { home } = require('../agent-host/dirs');
 
 const MARK = '.merged-from.json';
-/* The profiles looked at beside the default one, at most. */
 const MAX_PROFILES = 50;
 
 const dataDirOf = (id, env = process.env) => path.join(home(env), 'engines', String(id));
@@ -76,7 +75,7 @@ async function mergeOnce({ to, from = [], log = () => {} } = {}) {
     if (!sources.length) return out;
     fs.mkdirSync(target, { recursive: true, mode: 0o700 });
     const had = new Set(filesOf(target));
-    /* The time of each file copied in this merge, so that of two sources the newer copy stays. */
+    /* The modification time of each file copied in this merge, so that the newer of two sources' copies wins. */
     const taken = new Map();
     for (const src of sources) {
       for (const rel of filesOf(src)) {

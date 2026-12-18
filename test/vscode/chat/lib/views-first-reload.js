@@ -6,10 +6,11 @@
 /*
  * What a new Claude Code conversation's page keeps for it across the first reload of the window, for
  * test/vscode/chat/run.js on the fake backend (the stand-in claude program, writing its transcript so that the
- * conversation comes back). A conversation opened in a tab and sent its first message has its tab opened again under its
- * title once it is shown after a reload, with a page of its own (chat/index.js retitleTab, on for this step): that page
- * keeps what the one before it kept, the list of your messages left open, a reply's bookmark and the subagent filter on
- * Main, and they are still there after a second reload.
+ * conversation comes back). A conversation opened in a tab and sent its first message comes back after the first
+ * reload in one tab, put under a resource that carries its title before its page is made (chat/src/host/
+ * restored-front.js), and is not opened again under its title once shown (chat/index.js retitleTab, on for this step):
+ * its one page keeps what the one before it kept, the list of your messages left open, a reply's bookmark and the
+ * subagent filter on Main, and they are still there after a second reload.
  */
 const path = require('path');
 
@@ -67,25 +68,27 @@ async function run(t) {
     const set = await until(async () => { const r = await f.evaluate(readViews); return r.outline && r.marks === 1 && r.main ? r : null; }, 10000, 150);
     if (!check(!!set, 'views across the first reload: the list of your messages opens, the reply takes a bookmark and the filter shows Main', set || await f.evaluate(readViews))) return;
 
-    // V2. The first reload: the tab is opened again under its title, with a page of its own that keeps all three.
+    // V2. The first reload: one tab, under its title, and its one page keeps all three.
     for (const n of [1, 2]) {
       await f.evaluate(() => { window.__viewsMark = true; }).catch(() => {});
       await reload();
       await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
       /* The page VS Code restored with the tab, shown; the extension that started anew has the reopening off until the
-         step turns it on, which reopens the tab in front under its title once its page is ready. */
+         step turns it on, which leaves the tab in front as it is. */
       const restored = await until(async () => {
         const x = ((await tabs()) || []).find((y) => y.id === id);
         if (x && !x.active) await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => false);
         return pageOf(id);
       }, 90000, 500);
       if (n === 1 && restored) await ext('return api.test.retitleTabs(true);');
+      /* The tab would be opened again 300 ms after it was shown, once its page is ready. */
+      if (n === 1 && restored) await sleep(3000);
       f = await until(async () => {
-        const x = ((await tabs()) || []).find((y) => y.id === id);
-        const g = x ? await pageOf(id) : null;
-        return g && (n > 1 || x.name !== opened.name) ? g : null;
+        const x = ((await tabs()) || []).filter((y) => y.id === id);
+        const g = x.length === 1 ? await pageOf(id) : null;
+        return g && x[0].name !== opened.name ? g : null;
       }, 60000, 500);
-      if (!check(!!f, `views across the first reload: after reload ${n} the conversation's tab has its page${n === 1 ? ', opened again under its title' : ''}`, { tabs: await tabs(), opened })) return;
+      if (!check(!!f, `views across the first reload: after reload ${n} the conversation's one tab has its page, under a resource that carries its title, not ${JSON.stringify(opened.name)}`, { tabs: await tabs(), opened })) return;
       const after = await until(async () => { const r = await f.evaluate(readViews); return r.replies >= 1 && r.filter ? r : null; }, 30000, 200) || await f.evaluate(readViews);
       check(after.outline && after.marks === 1 && after.main && !after.marked,
         `views across the first reload: after reload ${n} the page still has the list of your messages open, the reply's bookmark and the filter on Main`, after);

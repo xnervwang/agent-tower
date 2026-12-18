@@ -1637,12 +1637,15 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 /* As in the Claude Code panel's new look and on Codex's page, they show under the last reply of the conversation's last
    turn (.last-reply, chat.js markLines), under another while the pointer or the focus is on it or it is bookmarked, and
-   else not, keeping their place. Each rule is on body[data-agent], which every chat page's body has, so that it keeps
-   the specificity it had when it left Codex pages out. */
+   else not, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them, the last
+   reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still coming in.
+   Each rule is on body[data-agent], which every chat page's body has, so that it keeps the specificity it had when it
+   left Codex pages out. */
 body[data-agent] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,
 body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
@@ -2071,7 +2074,8 @@ body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
 
 /* ---------- requests: the open one sits right above the message box ---------- */
 
-/* A request's card takes the focus on a click, for Enter to answer it (chat.js P.enterAnswers), and draws no ring for it. */
+/* A request's card takes the focus from the keyboard (claude-card-states.js), not from a click (chat.js keepFocusOnPress),
+   and draws no ring for it. */
 .permission:focus {
   outline: none;
 }
@@ -3990,6 +3994,30 @@ body.vscode-high-contrast .msg.user .att-card {
 .msg.user .att-card .att-name {
   font-size: inherit;
 }
+/* A sent selection's Show the text that was sent (chat.js attachmentEl): the panel's eye at the card's end, a small
+   button in the card's icon ink, the text's while pointed at or focused. */
+.att-card .att-sent {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: calc(100% - 4px);
+  min-width: 18px;
+  margin-inline: 1px -4px;
+  padding: 0 2px;
+  border-radius: 4px;
+  line-height: 1;
+}
+.att-card .att-sent:is(:hover, :focus-visible) {
+  background: var(--at-fill-hover, var(--vscode-toolbar-hoverBackground));
+}
+.att-card .att-sent:is(:hover, :focus-visible) .codicon {
+  color: var(--vscode-foreground);
+}
+.att-card .att-sent .codicon {
+  font-size: 14px;
+}
 /* A file your words name with an @ is a chip in them, in the link's colour, which opens the file, as the Claude Code
    panel draws a mention in your message. */
 .msg.user .mention-chip {
@@ -4196,8 +4224,8 @@ button.iv-ctl:disabled {
 #imageView:focus {
   outline: none;
 }
-/* A Claude Code or OpenCode page's view: the image alone, 16px clear of the panel's edges, on
-   black at 78%. */
+/* A Claude Code or OpenCode page's view: the image in its box (below), 16px clear of the panel's edges, on black at
+   78%. */
 body:not([data-agent="Codex"]) #imageView {
   padding: 16px;
   background: color-mix(in srgb, black 78%, transparent);
@@ -4207,6 +4235,76 @@ body:not([data-agent="Codex"]) .image-view-img {
   border-radius: 4px;
   background: none;
   box-shadow: none;
+}
+/* Its box (chat.js buildImageView), as the Claude Code panel's preview draws one: in the middle of the page, at least 220
+   by 150 pixels, framed on the raised fill with the float's shadow and round corners. Its head, a line under it, has
+   the image's name at a pixel over the chat's size in weight 600, cut short with an ellipsis, then Open in editor and
+   Close preview, 28px buttons in the quiet ink with no fill until pointed at; under the head the image, on a
+   checkerboard where it is transparent, as large as the page leaves room for. A click in the box does not close it. */
+body:not([data-agent="Codex"]) #imageView.iv-boxed {
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+.iv-card {
+  --iv-head: max(36px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 16px));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: min(220px, 100%);
+  min-height: min(150px, 100%);
+  max-width: 100%;
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--at-float-border, var(--vscode-widget-border, var(--rule)));
+  border-radius: 10px;
+  background: var(--at-raised, var(--vscode-editorWidget-background));
+  box-shadow: var(--at-float-shadow, 0 4px 16px var(--vscode-widget-shadow, transparent));
+}
+.iv-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  box-sizing: border-box;
+  height: var(--iv-head);
+  padding: 0 4px 0 16px;
+  border-bottom: 1px solid var(--at-hairline, var(--rule));
+}
+.iv-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: calc(var(--vscode-chat-font-size, 13px) + 1px);
+  font-weight: 600;
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+.iv-head button.iv-ctl {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--at-ink-quiet, var(--muted));
+}
+.iv-head button.iv-ctl:is(:hover, :focus-visible):not(:disabled) {
+  background: var(--at-fill-hover, var(--vscode-toolbar-hoverBackground));
+  color: var(--at-ink-strong, var(--vscode-foreground));
+}
+body.vscode-high-contrast .iv-head button.iv-ctl:hover:not(:focus-visible) {
+  outline: 1px dashed var(--vscode-contrastActiveBorder, var(--vscode-focusBorder));
+  outline-offset: -1px;
+}
+.iv-card > .iv-stage {
+  align-items: center;
+  justify-content: center;
+}
+body:not([data-agent="Codex"]) .iv-card .image-view-img {
+  max-width: calc(100vw - 34px);
+  max-height: calc(100vh - 34px - var(--iv-head, 36px));
+  border-radius: 0;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--vscode-foreground) 14%, transparent) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
 }
 /* An image that loads or cannot be shown: what is happening, then its path in the editor's font, dimmed. */
 .image-missing {
@@ -6628,6 +6726,12 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
 }
 .info-value.copied {
   opacity: 0.6;
+}
+/* Copy all, at the box's bottom right under its rows on an OpenCode page, a secondary button as OpenCode Agent Plus has
+   it there. */
+#infoBox .info-all {
+  display: block;
+  margin: 6px 0 0 auto;
 }
 
 /* The subagent filter's menu, drawn as the model popup, 4px above its pill and with its right edge at the pill's (the
@@ -9434,32 +9538,6 @@ body.vscode-high-contrast[data-off~="userMessageEdge"] .msg.user:not(.supervisor
   border-radius: 6px;
   cursor: pointer;
 }
-/* A web search's pages in its row's body (chat.js paintHits): a link and its site a line each. */
-.tool-hits {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 4px 0;
-}
-.tool-hits[hidden] {
-  display: none;
-}
-.tool-hit {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-}
-.tool-hit .hit-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tool-hit .hit-host {
-  flex: none;
-  color: var(--muted);
-  font-size: var(--small);
-}
 /* Open artifact ↗ at the end of an Artifact call's row, a link in the row's small type. */
 .tool-head .tool-artifact {
   flex: none;
@@ -9556,6 +9634,27 @@ body #log > #status {
   min-height: 24px;
   margin: 4px 0 0;
 }
+/* Under a reply the line's words stand 10px higher against the rows over it, in each of its looks. As a plain line it
+   is a row 20px high, 4px into the room over it, and so takes 16px of the log's height, the room the reply keeps under
+   it once the turn ends (data-log-end): as the line goes at the turn's end, the turn's rows stay where they were, as
+   the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place. With a retry's note under it, it
+   stands 6px into that room; while it compacts, 1px under the reply (claude-log-gaps.css puts it 11px under any other
+   row): a note or a compaction coming and going moves the line's words and the rows over it together. The line ends
+   where the log's rows end, its words over the bar's fading strip. On a Codex page it is a row 20px high, the room of
+   the turn's figures that come in its place (.figures-row). */
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
+  min-height: 20px;
+  margin-top: -4px;
+}
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting]) {
+  margin-top: -6px;
+}
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-compacting] {
+  margin-top: 1px;
+}
+body[data-agent="Codex"] #log > #status {
+  min-height: 20px;
+}
 /* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
    Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey
    figures. */
@@ -9651,10 +9750,17 @@ body #pinned {
   border-bottom-width: 0;
   border-radius: var(--at-radius);
 }
-/* Nor do the rows scrolling under it show past its round corners: under its shadow, a ring of the page's background
-   as wide as the corners leave room (a 12px corner leaves at most 5px). */
-body:not([data-agent="Codex"]) #pinned {
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 5px var(--page-bg);
+/* Nor do the rows scrolling under it show past its round corners, on every agent's page: under its shadow, a ring of
+   the page's background as wide as the corners leave room (a 12px corner leaves at most 5px), and a pixel more for a
+   zoomed window, whose edges land on screen pixels. */
+body #pinned {
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 6px var(--page-bg);
+}
+/* On a Codex page the strip over it reaches the log's top: it starts 8px above the 1px top edge the pin keeps in every
+   theme but a high contrast one (claude-own-message.css), so it covers that pixel too. */
+body:not(.vscode-high-contrast)[data-agent="Codex"] #pinned::before {
+  top: -9px;
+  height: 9px;
 }
 /* A high contrast theme keeps its frame, as your messages in the log keep theirs, and the strip over it and the band
    under it start outside the frame again. */
@@ -9969,6 +10075,27 @@ body .msg.reply.tl:not(.remark) > .meta .call-figures::before,
 body .msg.reply.tl:not(.remark) > .meta .call-figures > :is(.fig-sep, .dur-sep)::after {
   white-space: nowrap;
 }
+/* The time line lies over the room where the reply's Copy and Bookmark are drawn back up onto it (claude-reply-room.css,
+   codex-timeline.css), and its fading makes it a layer of its own over them: on every agent's page it lets the pointer
+   through to them, its own parts keeping it, so that a click lands on the button under it at any width and the
+   figures keep their hover. */
+body .msg.reply.tl > .meta {
+  pointer-events: none;
+}
+body .msg.reply.tl > .meta * {
+  pointer-events: auto;
+}
+/* In a narrow log, on every agent's page, the time line keeps the time, the turn's duration and the share of the
+   context, each whole: the cost and the model are left out, with the "·" before each, rather than cut short with an
+   ellipsis, and the figures' hover names them all (chat.js, the figures' title). A reply's figures over its call row
+   with none of those kept are left out, their "·" with them. */
+@container (max-width: 600px) {
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig.cost, .fig.modelName),
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig-sep, .dur-sep):has(+ :is(.fig.cost, .fig.modelName)),
+  body .msg.reply.tl:not(.remark) > .meta .call-figures:not(:has(> .fig.contextShare)) {
+    display: none;
+  }
+}
 /* A remark's time line, one line high so that the second line of its words starts at the edge again; anything but a
    paragraph or a heading of words starts under it. In a narrow log it takes a line of its own, as the times of the
    other rows do, its lines as far apart as a call's on a Claude Code or OpenCode page. */
@@ -10020,6 +10147,16 @@ body .notice.level-error.turn-error.tl > .meta {
 .turn-error .error-words {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+/* A web address in the error is a link in the link colour, underlined under the pointer, as Codex's own page links one
+   (chat.js linksIn). */
+.turn-error .error-link {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+}
+.turn-error .error-link:hover {
+  color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
+  text-decoration: underline;
 }
 .turn-error .error-ways {
   clear: both;
@@ -10774,9 +10911,12 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
    cache's minutes are left out while it is warm; the context ring and the cache's watch go after the model's name,
    before the selection's pill; the pill says "3 lines" for "3 lines selected"; and the / button goes up after the
    model's name as well, with the information, history, Focus view, sound and sub-agent buttons, as the buttons beside
-   the panel's / button go up with it. The lines are then drawn from the bottom, the buttons' line lowest, so that
-   what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps its words
-   before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the line. */
+   the panel's / button go up with it. On a Claude Code or OpenCode page, before the / button, this extension's own
+   buttons go up one at a time, the leftmost first ([data-up]), wherever the mode's words are cut at all, so that the
+   mode keeps them whole and the buttons their order. The lines are then drawn from the bottom, the buttons' line
+   lowest, so that what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps
+   its words before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the
+   line. */
 @container composer (max-width: 400px) or style(--fit-lines: 1) {
   body[data-agent] #tools[data-lowered] {
     flex-wrap: wrap-reverse;
@@ -10791,6 +10931,9 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
     order: 3;
   }
+  body:not([data-agent="Codex"]) #tools[data-lowered] > [data-up] {
+    order: 3;
+  }
   body[data-agent] #tools[data-lowered] .ctx-pill {
     order: 4;
     box-sizing: border-box;
@@ -10799,6 +10942,15 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
      there they move nothing else. */
   body[data-agent] #tools[data-lowered~="menu"] #subBtn {
     order: 4;
+  }
+  /* On a Claude Code or OpenCode page it is on the model's line whatever steps are taken, last there, as the panel puts
+     its Agents pill after the model's name: coming and going with the subagents, it moves none of the buttons under it
+     (composer-fit.js leaves it out of that line's room). */
+  body:not([data-agent="Codex"]) #tools #subBtn {
+    order: -2;
+  }
+  body:not([data-agent="Codex"]) #tools[data-lowered] #subBtn {
+    order: 5;
   }
   /* The pickers keep no room for a wider choice on these lines (above, pick-room.js). */
   body:not([data-agent="Codex"]) #tools .mode-pick {
@@ -10885,6 +11037,18 @@ body .question.settled.decision-answered > .perm-title {
 }
 .question.q-shut .q-state .chev::before {
   content: '\eab6';
+}
+/* On an OpenCode page an answered question keeps the question it asked after "Question", and the line under its title
+   says what was answered ("Answered: Config: Staging"), as OpenCode Agent Plus writes the row; the button at the right
+   that folds the box is its arrow alone, that line saying Answered already. */
+body[data-agent="OpenCode"] .question.settled .perm-title .perm-summary:not(:empty) {
+  display: inline;
+}
+body[data-agent="OpenCode"] .question.settled.decision-answered > .perm-result:not(:empty) {
+  display: block;
+}
+body[data-agent="OpenCode"] .question.settled .q-state > :not(.chev) {
+  display: none;
 }
 body .question.settled.q-shut > .q-box {
   display: none;

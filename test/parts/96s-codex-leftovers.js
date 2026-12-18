@@ -358,8 +358,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     mark(listedId, written + 1000, 'Bash');
     const e = createEngine({ channels: () => [channel({ CODEX_HOME: codexHome })], env: process.env, waitingPollMs: 50, now: () => written + 5000 });
     try {
-      /* The stand-in's thread/read answers that a conversation whose folder is not there went on in /w, so /w is one of the
-         window's folders too: the engine lists only the rows of the window's folders. */
+      /* The stand-in's thread/read says a conversation whose folder is gone went on in /w, and the engine lists only rows
+         in the window's folders. */
       const row = (await e.listSessions({ folders: ['/old-project', '/w'] })).find((r) => r.id === listedId);
       eq(row && [row.status, row.waitingFor], ['waiting', { kind: 'permission', tool: 'Bash' }],
         'a conversation another window or the terminal interface has asking for an approval is listed as waiting for it');

@@ -33,14 +33,14 @@ test('a Claude Code and an OpenCode page name the message box Message input', ()
   for (const engine of ['claude', 'opencode']) {
     const box = boxOf(engine);
     assert.match(box, / aria-label="Message input"/, `${engine}: named as the Claude Code panel names its box`);
-    /* The words the page writes in the empty, idle box once it runs (media/chat.js placeholder), so that they do not
-       change as it starts. */
-    assert.match(box, engine === 'claude' ? / placeholder="Ask Claude"/ : / placeholder="Ask OpenCode"/, `${engine}: the placeholder is the idle box's`);
+    /* The placeholder chat.js sets in the empty, idle box once the page runs, so that it does not change as the page
+       starts. */
+    assert.match(box, engine === 'claude' ? / placeholder="Ask Claude"/ : / placeholder="Ask OpenCode"/, `${engine}: the placeholder is the one the idle box shows`);
   }
 });
 
 test('a Codex page leaves its box unnamed but for the placeholder', () => {
   const box = boxOf('codex');
   assert.doesNotMatch(box, /aria-label=/);
-  assert.match(box, / placeholder="Ask Codex"/);
+  assert.match(box, / placeholder="Ask Codex anything\. @ to use plugins or mention files"/);
 });

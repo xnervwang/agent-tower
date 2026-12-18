@@ -78,6 +78,7 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels, KEPT_KEY: OPENCODE_KEPT } = require('./src/host/models');
+const { START_KEY: TOKEN_MODE_START } = require('../src/token-choice');
 const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-wanted');
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
@@ -97,6 +98,8 @@ const officialTabs = require('./src/host/official-tabs');
    Agent Tower's conversation list are in; and how many half seconds opening one waits for the list to know it. */
 const OFFICIAL_TABS_MS = 4000;
 const OFFICIAL_TABS_KNOWN_TRIES = 40;
+/* How long the move waits on Windows for the table that gives the parents of Claude Code's panel processes. */
+const OFFICIAL_TABS_PARENTS_MS = 12000;
 const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
@@ -177,6 +180,8 @@ const { findBarTab } = require('./src/host/find-bar-tab');
 const { openWalkthrough } = require('./src/host/walkthrough');
 /* Agent names by engine id (src/engines). */
 const AGENTS = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
+/* VS Code's commands that put the focus in the editor group of each column. */
+const GROUP_FOCUS = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth'].map((n) => `workbench.action.focus${n}EditorGroup`);
 /* Display names of OpenCode's provider ids, for the Account & usage section. */
 const PROVIDER_NAMES = Object.freeze({ 'amazon-bedrock': 'Amazon Bedrock', anthropic: 'Anthropic', openai: 'OpenAI', opencode: 'OpenCode', google: 'Google',
   openrouter: 'OpenRouter', 'github-copilot': 'GitHub Copilot', xai: 'xAI', mistral: 'Mistral', deepseek: 'DeepSeek' });
@@ -1038,9 +1043,12 @@ function start(context, log, gate, channel, core) {
     if (!allowed) for (const c of chats) if (!c.disposed && typeof c.leaveBypass === 'function') c.leaveBypass();
   }));
 
+  /* How many chat pages this extension host built for each conversation, for the window tests (api.test.pagesMade). */
+  const pagesMade = new Map();
   function show(panel, entry) {
     const { ChatPanel } = require('./src/ui/chat-panel');
     const conv = entry.conversation;
+    if (conv && conv.id) pagesMade.set(conv.id, (pagesMade.get(conv.id) || 0) + 1);
     /* A Codex conversation's agent map comes from the conversation and its engine, not from OpenCode's /proc scan; its
        sub-agents with a reply nobody has read, from Agent Tower's session list. */
     const subUnread = core && typeof core.unreadOf === 'function' ? {
@@ -1138,8 +1146,9 @@ function start(context, log, gate, channel, core) {
       /* A Claude Code conversation's bar follows it into the worktree it entered with EnterWorktree, as the panel's does:
          the folder its transcript's last message was written in, else the one it started in. */
       worktreeOf: (cwd) => worktreeOf((conv.engine === 'claude' && claudeFolderNow(entry.id, cwd)) || cwd),
-      /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do. */
-      openRecent: (id) => openSession(id, panel.inSidebar === true ? 'sidebar' : 'tab'),
+      /* The sidebar's page opens a conversation it lists in the sidebar, as its home page and Claude Code's sidebar do; a
+         tab's page with nothing in it yet gives its tab to it (openRecentHere). */
+      openRecent: (id) => (panel.inSidebar === true ? openSession(id, 'sidebar') : openRecentHere(entry.id, id, chat)),
       /* The sidebar's page in its empty view: its program waits for the user (src/host/chat-sidebar.js standby). */
       waitToStart: typeof panel.waitsToStart === 'function' ? () => panel.waitsToStart() : undefined,
       /* A Codex one has no thread: its first message starts a conversation in its place (startFromStandby). */
@@ -1328,6 +1337,9 @@ function start(context, log, gate, channel, core) {
       panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
       panel.onDidDispose(require('./src/host/codex-trust-ask').page(codexPlan, { post: (m) => chat.post(m), webview: panel.webview }));
     }
+    /* Every chat page asks over its message box which features may add to the agent's context, once the first message
+       a chat page of the window sends puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
+    panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
@@ -1350,7 +1362,8 @@ function start(context, log, gate, channel, core) {
       panel.onDidDispose(() => { for (const d of offAhead) d.dispose(); });
     }
     const draft = drafts.get(entry.id);
-    if (draft) { drafts.delete(entry.id); chat.compose({ draft }); }
+    const pastes = restoredPastes.get(entry.id);
+    if (draft || pastes) { drafts.delete(entry.id); restoredPastes.delete(entry.id); chat.compose({ draft: draft || '', ...(pastes ? { pastes } : {}) }); }
     /* Another page of this conversation has the turns this window ran since it opened, which conv.saved lacks. */
     const twin = [...chats].find((c) => c !== chat && !c.disposed && c.conversation === conv);
     /* The events that came between the conversation's history and this page, which keepLate() kept for the first one. */
@@ -1492,6 +1505,9 @@ function start(context, log, gate, channel, core) {
   const refOf = (file, editor) => mentions.refFor(file, { folders: folderPaths(), ...selectedIn(file, editor) });
 
   const drafts = new Map();
+  /* The words of the Pasted text cards a restored tab's draft held, for the page of the tab put in its place
+     (carryRestored), which shows them as cards again. */
+  const restoredPastes = new Map();
   /* The drafts of this window's pages, which outlive the extension host (src/host/kept-drafts.js). */
   const draftRecord = createDraftRecord({ memo: context.globalState });
 
@@ -2099,6 +2115,26 @@ function start(context, log, gate, channel, core) {
     editor.reopen(id);
     return true;
   }
+  /* Conversation `to`, picked in the Recent sessions of the page of `from` in a tab. Where that page has nothing in it
+     yet, `to` opens in that tab, as the Claude Code panel opens a recent session where it was picked: `to` takes the
+     tab over with a page of its own (handTabOver), the tab naming it from then on, and `from` is let go of as its tab's
+     closing would; where a tab shows only the name its resource carries (before VS Code 1.106), `to` opens in a tab of
+     the same group and the tab of `from` closes. One with a tab or page here already comes forward there, and from a
+     page that has messages `to` opens as from any list. */
+  async function openRecentHere(from, to, chat) {
+    const blankHere = !!chat && !chat.disposed && !chat.hasRows();
+    if (!to || to === from || !blankHere || manager.panelOf(to) || chatTabs(to).length) return openSession(to, 'tab');
+    const tabs = chatTabs(from);
+    if (!tabs.length) return openSession(to, 'tab');
+    if (locks.holder(to) && !(await takeOver(to))) return false;
+    if (!tabsShowPanelTitles()) {
+      const ok = await openSession(to, 'tab', { viewColumn: tabs[0].group.viewColumn });
+      if (ok) for (const t of chatTabs(from)) await Promise.resolve(vscode.window.tabGroups.close(t, true)).catch((e) => log(`closing the tab of ${from}: ${(e && e.message) || e}`));
+      return ok;
+    }
+    const took = await handTabOver(from, to, { adopt: false });
+    return took === null ? openSession(to, 'tab') : took;
+  }
   /* Locks the group the new tab of `id` went into, so that files open in the others (agentTower.chat.lockEditorGroups),
      also before the window's tabs show the tab (src/host/chat-group.js lockChatGroup). */
   async function lockChatGroup(id) {
@@ -2136,18 +2172,29 @@ function start(context, log, gate, channel, core) {
      that waited until it is opened again under its own after a reload (retitleTab). */
   const handedOver = new Set();
   /*
-   * Until its page loads, VS Code names a chat tab restored after a reload by the last part of its resource, so the
-   * resource carries the title (agenttower-source uriOf). A conversation's title comes after its tab opened (OpenCode
-   * names a new one after its first reply) or changes when it is renamed, so the tab is opened again under its title:
-   * beside itself, where the old one closes, and only while it is in front and the conversation idle. The draft in its
-   * box goes along; the conversation stays open throughout. The new tab has a new page, without where the old one was
-   * scrolled or the blocks opened in it. From VS Code 1.106, which shows the title a panel gives on its tab, a page
-   * that a message or a reply reached since it was built (src/ui/chat-panel.js builtAt) keeps its tab, as when a new
-   * conversation's first turn ends; that tab is opened again under its title once it is shown after a reload, when its
-   * page is new anyway. Before 1.106 a tab shows only the name its resource carries. The window tests turn it on only
-   * where they check it, since it replaces the page the other steps hold.
+   * Before VS Code 1.106 a chat tab shows only the last part of its resource, so the resource carries the title
+   * (agenttower-source uriOf). A conversation's title comes after its tab opened (OpenCode names a new one after its
+   * first reply) or changes when it is renamed, so there the tab is opened again under its title: beside itself, where
+   * the old one closes, and only while it is in front and the conversation idle. The draft in its box goes along; the
+   * conversation stays open throughout. The new tab has a new page, without where the old one was scrolled or the
+   * blocks opened in it. From 1.106 VS Code shows the title a panel gives on its tab, so a tab with a page is never
+   * opened again under its title there: done once the tab was shown after a reload, it built the page a second time and
+   * showed two tabs of the conversation side by side for a moment, where the Claude Code panel builds its page once.
+   * VS Code does not give a restored custom editor the title its page last gave it, so a tab it restores is put under
+   * a resource that carries its title before its page is made: the one it resolves as the window opens by
+   * restored-front.js, the ones behind others by restored-names.js. The window tests turn this on only where they check
+   * it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
+  /* The same for the ask for a token mode that a page's first message puts up (src/host/token-ask.js): it would sit
+     over the message box in every picture after the first message of a window, so the window tests turn it on only
+     where they check it (api.test.tokenAsk). */
+  let tokenAskOn = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
+  /* A message with words in it, from the sidebar's home page, puts the ask up as a chat page's does. */
+  const raiseTokenAsk = (text) => {
+    if (typeof text !== 'string' || !text.trim() || !tokenAskOn || !core || !core.tokenAsk) return;
+    try { core.tokenAsk.raise(); } catch (_) { /* the core says what failed */ }
+  };
   const READY_WAIT_MS = 5000;
   const renaming = new Set();
   const tabsShowPanelTitles = () => {
@@ -2158,12 +2205,11 @@ function start(context, log, gate, channel, core) {
     const title = titleOf(id);
     const tab = chatTabs(id).find((t) => t.isActive && t.group.isActive);
     const s = manager.snapshot(id);
-    if (!retitling || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
+    if (!retitling || tabsShowPanelTitles() || renaming.has(id) || !title || !tab || !s || s.activity === 'working' || s.activity === 'waiting') return;
     /* A tab handed over keeps the page it was handed over with until a reload gives it a new one anyway (handTabOver). */
     if (handedOver.has(id) && ap.rawSessionOfUri(tab.input.uri) !== id) return;
     if (ap.nameOfUri(tab.input.uri) === ap.tabName(title)) return;
     const chat = [...chats].find((c) => c.conversation && c.conversation.id === id);
-    if (chat && tabsShowPanelTitles() && Math.max(s.lastUserAt || 0, s.lastReplyAt || 0) >= (chat.builtAt || 0)) return;
     renaming.add(id);
     try {
       /* A tab restored after a reload has a page that reports its bookmarks and keeps its draft only once it is ready;
@@ -2438,19 +2484,42 @@ function start(context, log, gate, channel, core) {
     const claudeSessions = require('../src/engines/claude/sessions');
     const oldExtensions = require('../src/old-extensions');
     const claudeProcs = require('../src/engines/claude/processes');
-    const panelProcesses = () => {
-      const out = [];
-      for (const [sessionId, list] of claudeSessions.openProcesses()) {
-        for (const p of list) {
-          if (p.entrypoint === 'claude-vscode' && !p.machine && claudeProcs.descendsFrom(p.pid, [process.pid])) out.push({ sessionId, pid: p.pid, busy: p.status === 'busy' });
-        }
+    /* Windows gives a process's parent only from a PowerShell run (sessions.js windowsAncestry), so there the panel's
+       processes are read once a table that has them is in (ready()). */
+    const winAncestry = process.platform === 'win32' ? claudeSessions.windowsAncestry() : null;
+    const fromHere = (pid) => claudeProcs.descendsFrom(pid, [process.pid], winAncestry ? { parent: (q) => winAncestry.parentOf(q) || 0 } : {});
+    const panelOnes = () => [...claudeSessions.openProcesses()].flatMap(([sessionId, list]) => list.filter((p) => p.entrypoint === 'claude-vscode' && !p.machine)
+      .map((p) => ({ sessionId, pid: p.pid, busy: p.status === 'busy' })));
+    const panelProcesses = () => panelOnes().filter((p) => fromHere(p.pid));
+    /* Until every panel process has a known parent, a run that failed leaving them none, or OFFICIAL_TABS_PARENTS_MS
+       is over; a table that came without one that started meanwhile is waited past for the next. */
+    const ready = async () => {
+      if (!winAncestry) return;
+      const from = Date.now();
+      const unknown = () => panelOnes().filter((p) => winAncestry.parentOf(p.pid) === undefined).length;
+      let left = unknown();
+      if (!left) return;
+      let tables = 0;
+      while (left && Date.now() - from < OFFICIAL_TABS_PARENTS_MS) {
+        await new Promise((resolve) => {
+          let sub = null;
+          const timer = setTimeout(() => { if (sub) sub.dispose(); resolve(); }, Math.max(0, OFFICIAL_TABS_PARENTS_MS - (Date.now() - from)));
+          sub = winAncestry.onTable(() => { tables++; clearTimeout(timer); sub.dispose(); resolve(); });
+        });
+        left = unknown();
       }
-      return out;
+      const all = panelOnes();
+      log(`official tabs: waited ${Date.now() - from} ms and ${tables} reading(s) of the processes for the parents of Claude Code's panel processes; `
+        + `${all.filter((p) => (winAncestry.parentOf(p.pid) || 0) > 0).length} of ${all.length} known, ${all.filter((p) => fromHere(p.pid)).length} of this window`);
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
+    /* A Claude Code conversation no message was sent in has no transcript, and none Agent Tower's list knows. A Codex
+       tab that names its conversation has one: Codex's page starts the thread with the first message. */
+    const hasRecord = (engine, id) => engine !== 'claude' || !!backend.engineOf(id) || !!claudeSessions.transcriptOf(id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
-      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState };
+      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState,
+      hasRecord, openNew: async (engine, viewColumn) => !!(await newConversationId({ engine, waits: true, viewColumn })), ready };
     const oldInstalled = () => oldExtensions.found(vscode.extensions.all).length > 0;
     /* Whether Agent Tower's first gather on this machine ran while they were installed (src/switchover/state.js). */
     const oldBefore = () => { try { return require('../src/switchover/state').read().gathers.some((g) => g && g.final === false); } catch (_) { return false; } };
@@ -2464,6 +2533,7 @@ function start(context, log, gate, channel, core) {
     /* A conversation an official tab of this window holds, as one VS Code restored from before Agent Tower: that tab
        comes to the front, and a notification offers to move the conversation here. Resolves whether there was one. */
     officialHere = async (id) => {
+      await ready();
       const t = officialTabs.tabOf(vscode, id, moving);
       if (!t) return false;
       const front = await officialTabs.bringForward(vscode, t).catch((e) => { log(`bringing the tab of ${id} forward failed: ${(e && e.message) || e}`); return false; });
@@ -2512,8 +2582,8 @@ function start(context, log, gate, channel, core) {
   const interruptedNotice = 'Closing or reloading the window stopped a turn that was running in this conversation. Send your message again to continue.';
   /* The chat tabs handed over to the conversation started for their first message (handTabOver), kept over a reload:
      VS Code brings such a tab back under the resource of the one that waited, which names the one started for it
-     (agenttower-source heirs). A pair goes once no tab of this window has that resource any more, as once the tab is
-     opened again under its own (retitleTab). */
+     (agenttower-source heirs). A pair goes once no tab of this window has that resource any more: the tab closed, or,
+     before VS Code 1.106, it was opened again under its own (retitleTab). */
   const HEIRS_KEY = 'agentTower.chat.tabHeirs';
   const heirsMemo = context.workspaceState && typeof context.workspaceState.get === 'function' ? context.workspaceState : null;
   const keepHeirs = () => { if (heirsMemo) Promise.resolve(heirsMemo.update(HEIRS_KEY, ap.heirs.list().length ? ap.heirs.list() : undefined)).catch(() => {}); };
@@ -2528,6 +2598,12 @@ function start(context, log, gate, channel, core) {
   const editor = new ChatEditorProvider({
     manager,
     show,
+    /* A tab VS Code restored is put under a resource that carries its title before its page is made
+       (src/host/restored-front.js). */
+    renameRestored: (uri, keep, readState) => restoredFront.take(uri, keep, readState),
+    /* A new conversation's page, with no message yet, may give its tab to one picked in its Recent sessions
+       (openRecentHere). */
+    blank: (entry) => !!(entry && entry.conversation) && !hasMessages(entry.conversation.saved),
     reopened: (id) => {
       if (interrupted.take(id)) tell(interruptedNotice);
       const left = unsent.take(id);
@@ -2571,9 +2647,11 @@ function start(context, log, gate, channel, core) {
       const t = marks.withMarks(s.title, { steward: crowns.has(s.sessionId), unseen: s.unseen || unreadMarks.has(s.sessionId), envelope: envelope.envelope(vscode) });
       return temporaries.is(s.sessionId) ? marks.withTemporary(t) : t;
     },
-    knownTitle: (id) => titleOf(id),
+    /* As a restored tab is named (restoredTitleOf): a list or record read before the conversation's own title says
+       New conversation, which is not put on the tab. */
+    knownTitle: (id) => restoredTitleOf(id),
     titleOf: (id) => {
-      const t = tabTitle(titleOf(id));
+      const t = tabTitle(restoredTitleOf(id));
       if (!t) return t;
       const crowned = crowns.has(id) ? marks.withMarks(t, { steward: true }) : t;
       return temporaries.is(id) ? marks.withTemporary(crowned) : crowned;
@@ -2758,11 +2836,11 @@ function start(context, log, gate, channel, core) {
   /* Conversation `to`, started for the first message `text` of `from`, which waits in a tab, takes over that tab's page
      (the chat editor's handOver), the tab naming `to` from then on (agenttower-source heirs, kept over a reload):
      true once it has, false when it did not open there (the tab says why), null when no tab here shows `from`. */
-  async function handTabOver(from, to, { text = '' } = {}) {
+  async function handTabOver(from, to, { text = '', adopt = true } = {}) {
     ap.heirs.set(from, to);
     handedOver.add(to);
     let took = null;
-    try { took = await editor.handOver(from, to, { text }); } catch (e) { log(`handing the tab of ${from} over to ${to} failed: ${(e && e.stack) || e}`); took = null; }
+    try { took = await editor.handOver(from, to, { text, adopt }); } catch (e) { log(`handing the tab of ${from} over to ${to} failed: ${(e && e.stack) || e}`); took = null; }
     if (took === null) { ap.heirs.drop(from); handedOver.delete(to); }
     keepHeirs();
     return took;
@@ -2770,7 +2848,9 @@ function start(context, log, gate, channel, core) {
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
-    memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }), home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
+    memo: context.workspaceState,
+    /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
+    start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
     standby: sidebarStandby,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
@@ -2800,8 +2880,8 @@ function start(context, log, gate, channel, core) {
   const tabRecord = createTabRecord({
     file: context.storageUri && context.storageUri.scheme === 'file' ? path.join(context.storageUri.fsPath, 'chat-tabs.json') : '',
     tabs: () => vscode.window.tabGroups.all.flatMap((g) => g.tabs.filter((t) => ap.isChatTab(t))
-      /* By the conversation's title where this window knows it: a tab keeps the resource it opened with once its page has
-         had a turn (retitleTab), which names a new conversation New conversation. */
+      /* By the conversation's title where this window knows it: from VS Code 1.106 a tab keeps the resource it opened
+         with (retitleTab), which names a new conversation New conversation. */
       .map((t) => ({ sessionId: ap.sessionOfUri(t.input.uri), title: titleOf(ap.sessionOfUri(t.input.uri)) || ap.nameOfUri(t.input.uri), viewColumn: g.viewColumn, active: t.isActive,
         engine: engineKnown(ap.sessionOfUri(t.input.uri)) }))),
     shown: (id) => sidebar.current() === id,
@@ -2845,13 +2925,34 @@ function start(context, log, gate, channel, core) {
      once the dropped tabs were opened again, and after that when a list teaches a title one of them still waits for.
      The title is the one this window knows, else the one the record of its chat tabs kept. */
   const recordedTabTitle = (id) => { const t = (tabRecord.atStart.find((x) => x.sessionId === id) || {}).title || ''; return t === 'New conversation' ? '' : t; };
+  /* The title a tab restored as the window opens is named by (src/host/restored-front.js titleFor). */
+  const restoredTitleOf = (id) => require('./src/host/restored-front').titleFor(titleOf(id), recordedTabTitle(id));
   /* A restored tab of a conversation with a reply nobody here has seen carries the envelope after its title until it
      is clicked, as the Claude Code panel's does; its page, once built, names it from then on. */
   const unseenHere = (id) => { try { const s = manager.snapshot(id); return !!(s && s.unseen) || unseenRecord.has(id) || unreadMarks.has(id); } catch (_) { return false; } };
   const restoredName = (id, t) => { const n = ap.tabName(t); return n && unseenHere(id) ? marks.withEnvelope(n, true, envelope.envelope(vscode)) : n; };
   const restoredNames = createRestoredNames({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u), nameOf: (u) => ap.rawNameOfUri(u),
-    resolved: (u) => editor.resolved(u), titleOf: (id) => titleOf(id) || recordedTabTitle(id), tabName: (t, id) => restoredName(id, t),
+    resolved: (u) => editor.resolved(u), titleOf: (id) => restoredTitleOf(id), tabName: (t, id) => restoredName(id, t),
     uriOf: (id, t) => ap.uriOfName(id, restoredName(id, t)), viewType: ap.VIEW_TYPE, log });
+  /* What a restored tab's saved state held for its conversation goes to the page of the tab put in its place: the
+     views its page kept (src/ui/views-carry.js), the draft in its box and its Pasted text cards. */
+  const carryRestored = (id, state) => {
+    if (!state || typeof state !== 'object' || Array.isArray(state)) return;
+    const engine = engineKnown(id) || (tabRecord.atStart.find((x) => x.sessionId === id) || {}).engine || 'opencode';
+    let views = null;
+    try { views = require('./media/view-state.js').own(state, id, AGENTS[engine] || AGENTS.opencode); } catch (_) { views = null; }
+    if (views && Object.keys(views).length) require('./src/ui/views-carry').hold(id, views);
+    const ours = !state.draftOf || state.draftOf === id;
+    if (ours && typeof state.draft === 'string' && state.draft.trim() && !drafts.has(id)) drafts.set(id, state.draft);
+    const pastes = ours && Array.isArray(state.pastes) ? state.pastes.filter((t) => typeof t === 'string' && t).slice(0, 20) : [];
+    if (pastes.length) restoredPastes.set(id, pastes);
+  };
+  /* The tab VS Code asks this window to resolve as it opens, one in front of its group or one shown before it was
+     named, put under its title before its page is made, by the title the window knows or the record kept. */
+  const restoredFront = require('./src/host/restored-front').createRestoredFront({ vscode, isChatTab: (t) => ap.isChatTab(t), sessionOf: (u) => ap.sessionOfUri(u),
+    nameOf: (u) => ap.nameOfUri(u), titleOf: (id) => restoredTitleOf(id), tabName: (t) => ap.tabName(t), uriOf: (id, t) => ap.uriOf(id, t),
+    carry: carryRestored, focusGroup: (column) => (GROUP_FOCUS[column - 1] ? vscode.commands.executeCommand(GROUP_FOCUS[column - 1]) : undefined), viewType: ap.VIEW_TYPE, log });
+  if (tabRecord.atStart.length) log(`the record of this window's chat tabs has ${tabRecord.atStart.length}, ${tabRecord.atStart.filter((t) => recordedTabTitle(t.sessionId)).length} with a title`);
   let namesStarted = false;
   let namesSoon = null;
   const nameRestoredSoon = () => {
@@ -4036,6 +4137,15 @@ function start(context, log, gate, channel, core) {
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
+      /* The ask for a token mode on the chat pages: { on } turns its raising by a page's message on or off, { start }
+         writes the first-install record of the core's token mode (src/token-choice.js START_KEY), such as 'new' to have
+         it owed again; resolves to { on, start, ask }, ask being what the pages are told. */
+      tokenAsk: async (o = {}) => {
+        if (o && typeof o.on === 'boolean') tokenAskOn = o.on;
+        if (o && typeof o.start === 'string') await context.globalState.update(TOKEN_MODE_START, o.start || undefined);
+        const ask = core && core.tokenAsk ? core.tokenAsk : null;
+        return { on: tokenAskOn, start: context.globalState.get(TOKEN_MODE_START) || '', ask: ask ? ask.now() : null };
+      },
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */
@@ -4081,6 +4191,8 @@ function start(context, log, gate, channel, core) {
       /* The draft the window's record of drafts holds for conversation `id` (src/host/kept-drafts.js). */
       keptDraft: (id) => draftRecord.get(String(id || '')),
       pageBuilds: () => [...chats].map((c) => ({ id: (c.conversation && c.conversation.id) || '', ...c.rebuilds() })),
+      /* How many chat pages this extension host built for conversation `id` since it started. */
+      pagesMade: (id) => pagesMade.get(String(id || '')) || 0,
       /* Tells the session list's source that what it reads changed, as a DB change or another window would. */
       sessionsChanged: () => { sessionSource.changed(); return true; },
       /* Asks to move Claude Code's and Codex's open conversation tabs here now, asked before or not (src/host/official-tabs.js). */

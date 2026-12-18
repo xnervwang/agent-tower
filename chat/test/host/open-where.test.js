@@ -216,9 +216,9 @@ test('the agents of the chat pages list the sidebar first for the Conversations 
   assert.deepStrictEqual(api.test.source.sessionActions.open, ['tab', 'sidebar']);
 });
 
-/* A temporary Claude Code conversation starts only in a tab, and the Conversations list greys out
-   New in sidebar while its hourglass is on (src/session-list.js capsOf `temporary`); a Codex one starts in either. */
-test('a temporary Claude Code conversation starts only in a tab, also when asked for the sidebar; a Codex one in either', async (t) => {
+/* The Conversations list greys out New in sidebar while a Claude Code conversation's hourglass is on
+   (src/session-list.js capsOf `temporary`). */
+test('a temporary Claude Code conversation starts only in a tab, even when asked for the sidebar; a temporary Codex one starts in either', async (t) => {
   const { registerAll } = require('../../src/host/engine-source');
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'na-open-where-temp-'));
   t.after(() => fs.rmSync(home, { recursive: true, force: true }));

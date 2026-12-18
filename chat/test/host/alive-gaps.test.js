@@ -161,7 +161,7 @@ test("a supervisor's model change to a Codex conversation is refused with its re
 });
 
 /* ── The work plan off in Codex (M449, M463, M515): no model change, and the host's Codex source does not supervise ── */
-test("a supervisor's model change to a Codex conversation is refused while the work plan is off, as no model file is kept then", async () => {
+test("with the work plan off, a supervisor's model change to a Codex conversation is refused, as no model file is kept then", async () => {
   const { createSetModel } = require('../../src/host/set-model');
   const brand = require('../../src/brand');
   const kept = [];

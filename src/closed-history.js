@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * The conversations closed lately on this machine, for the session list's Recently closed and the grey stripe of a row
- * closed lately (src/session-list.js). One file for the machine, closed.json in the folder of the project records
- * (src/session-store.js), which every window of every project reads, so a conversation closed in one window is in
- * Recently closed in each window whose list has it:
+ * The record of what was closed on this machine, which the session list's Recently closed and the grey stripe on a row
+ * closed lately come from (src/session-list.js). One file for the machine, closed.json in the folder of the project
+ * records (src/session-store.js), which every window of every project reads, so a conversation closed in one window is
+ * in Recently closed in each window whose list has it:
  *
  *   { "format": 1, "closed": [{ "k": <key>, "at": <ms>, "where": "tab" | "sidebar" | "", "p": <project key> }] }
  *
@@ -17,10 +17,10 @@
  * conversation opens again: the list leaves out the ones open now, and the next closing moves it to the head.
  *
  * Several windows write it: a write takes the lock folder beside the file, reads the file as it is now, puts the
- * window's pending entries into it, for each conversation the later closing winning, writes the whole file to a
- * temporary name renamed into place and releases the lock. A lock older than LOCK_STALE_MS was left by a window that
- * died while writing, and is taken over. While the window may not write, as in Restricted Mode, its entries wait in
- * memory and are read with the file's.
+ * window's pending entries into it (of two closings of one conversation, the later wins), writes the whole file under a
+ * temporary name, renames it into place and releases the lock. A lock older than LOCK_STALE_MS was left by a window
+ * that died while writing, and is taken over. While the window may not write, as in Restricted Mode, its entries wait
+ * in memory and are read with the file's.
  */
 const fs = require('fs');
 const path = require('path');
@@ -39,14 +39,14 @@ const isKey = (k) => {
   if (typeof k !== 'string' || k.length > 2000) return false;
   try { const v = JSON.parse(k); return Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string' && !!v[0] && !!v[1]; } catch (_) { return false; }
 };
-/* An entry as the file keeps it, or null. */
+/* `c` checked and trimmed to an entry, or null when it is not one. */
 function entryOf(c) {
   if (!c || typeof c !== 'object' || !isKey(c.k) || !(Number.isFinite(c.at) && c.at > 0)) return null;
   return { k: c.k, at: c.at, where: WHERE.includes(c.where) ? c.where : '', p: typeof c.p === 'string' ? c.p.slice(0, PROJECT_MAX) : '' };
 }
 
-/* `newer` and `older` together: one entry for each conversation, its latest closing, newest first, at most KEEP. Of two
-   closings at the same time, the one put in later comes first: the one in `newer`, or in either list the one before. */
+/* `newer` and `older` merged as the top of this file describes. Of two closings at the same time, the one added later
+   comes first: one from `newer` before one from `older`, and within a list, the earlier one. */
 function merged(newer, older) {
   const best = new Map();
   for (const c of newer.concat(older)) {
@@ -94,7 +94,7 @@ function createClosedHistory({ dir, now = Date.now, log = () => {}, writable = (
     try { if (now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) { fs.rmdirSync(lock); fs.mkdirSync(lock); return true; } } catch (_) { /* another took it */ }
     return false;
   }
-  /* Whether nothing is left to write. */
+  /* Writes what is pending; true once nothing is left to write. */
   function flush() {
     timer = null;
     if (!pending.length) return true;

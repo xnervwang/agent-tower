@@ -223,7 +223,7 @@ async function run(t) {
     await page.keyboard.press('Escape');
     await settle();
     await shot('cxc1-codex-new-chat', { features: ['cx-chrome-latest-response', 'cx-chrome-chat-actions'], part: '#workbench\\.parts\\.editor',
-      expect: 'The page of a new Codex conversation in a tab: the shared header at the top with no title yet and, among its buttons at the right, a "…" (Chat actions) and a gear before Bookmarks, history and +; the Codex mark and name in the middle of the empty page, with a Recent sessions list under it; the message box at the bottom with "Ask Codex", and in its row of buttons a shield with a small yellow dot. No "Latest response" words anywhere, and no menu or tooltip open.' });
+      expect: 'The page of a new Codex conversation in a tab: the shared header at the top with no title yet and, among its buttons at the right, a "…" (Chat actions) and a gear before Bookmarks, history and +; the Codex mark and name in the middle of the empty page, with a Recent sessions list under it; the message box at the bottom with "Ask Codex anything. @ to use plugins or mention files" (cut with an ellipsis where it does not fit), and in its row of buttons a shield with a small yellow dot. No "Latest response" words anywhere, and no menu or tooltip open.' });
 
     /* 475, before: Review hooks counts the plugin's hook. */
     const shield = await until(() => ev(readCodexPage).then((r) => (r.hooks ? r.hooks : null)), 20000);

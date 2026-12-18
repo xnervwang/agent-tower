@@ -128,9 +128,9 @@ test('Learn more stays the same button once pressed, Show less, its words and ar
 });
 
 test('Add server opens the MCP form with the focus in its Name box', () => {
-  const at = EXTRAS.indexOf('        if (d.mcpAdd === true) {');
+  const at = EXTRAS.indexOf('    function mcpAddIn(out) {');
   assert.ok(at > 0, 'the dialog has Add server');
-  const add = EXTRAS.slice(at, EXTRAS.indexOf('          };\n', at));
+  const add = EXTRAS.slice(at, EXTRAS.indexOf('      };\n', at));
   assert.match(add, /dialog\.afterPaint = \(\) => \{ const n = dialog && dialog\.content\.querySelector\('#cl-hook-field-mcp-name'\); if \(n\) n\.focus\(\); \};\n\s*paintDialog\(\);/,
     'before the form is drawn');
   assert.match(EXTRAS, /out\.push\(text\('mcp-name', 'name', 'Name', 'text', 'example-tools'\)\);/, 'the Name box is the field keyed mcp-name');
