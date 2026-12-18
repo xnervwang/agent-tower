@@ -21,14 +21,11 @@
    Each button is 24px wide and as high as the row up to 24px, its icon 16px, the two next to each other, the first
    5px out of the words' left edge, as the panel's.
    The reply's time line, and on the turn's last reply the turn's figures, are the rest of that row (chat.js puts the
-   line under the words and the buttons after it): the line is the row, as high as it and in its place. Under the last
-   reply, where the buttons show at rest, it starts 6px after them, 49px from the words' edge, the buttons drawn back
-   up onto it; the last reply keeps that room before it has the buttons, while it is still coming in, so that neither
-   its words nor the line move when the buttons and the figures come in at the turn's end. Under any other reply, where
-   the panel shows nothing at rest, the line starts at the words' edge, as the column's other time lines do, and the
-   buttons come 6px after its end, on its line, the line leaving their room at the row's end and ending in an ellipsis
-   before it. The row's height is a length worked out on the reply, so that the line, in the stamp's smaller type, is
-   exactly as high as the buttons' row. */
+   line under the words and the buttons after it): the line is the row, as high as it and in its place, and starts 6px
+   after the buttons, 49px from the words' edge, the buttons drawn back up onto it. The last reply keeps that room
+   before it has the buttons, while it is still coming in, so that neither its words nor the line move when the
+   buttons and the figures come in at the turn's end. The row's height is a length worked out on the reply, so that
+   the line, in the stamp's smaller type, is exactly as high as the buttons' row. */
 @property --acts-height {
   syntax: '<length>';
   inherits: true;
@@ -61,17 +58,6 @@ body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts {
   height: var(--acts-height);
   gap: 0;
   margin: calc(-1 * var(--acts-height) - var(--acts-below) - var(--line-room, 0px)) 0 calc(var(--acts-below) + var(--line-room, 0px)) -5px;
-}
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room]:not(.last-reply) > .meta {
-  display: inline-block;
-  vertical-align: top;
-  max-width: calc(100% - 54px);
-  padding-left: 0;
-}
-body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room]:not(.last-reply) > .reply-acts {
-  display: inline-flex;
-  vertical-align: top;
-  margin: var(--acts-gap) 0 calc(var(--acts-below) + var(--line-room, 0px)) 6px;
 }
 body:not([data-agent="Codex"]) .msg.reply.tl[data-acts-room] > .reply-acts > .reply-act {
   width: 24px;
