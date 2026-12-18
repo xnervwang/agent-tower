@@ -4039,6 +4039,9 @@ async function main() {
        notices set each way, again after a window reload, and a session started while one is open that then ends, on the
        stand-in claude program: opening starts no turn, and an end is told once (lib/claude-old-bg-open.js). */
     if (!real && step('claude-old-bg-open')) await require('./lib/claude-old-bg-open').run({ page, call, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, home: p.home, out: OUT, corpus });
+    /* A long Claude Code conversation shows its last reply soon after it is opened, as Claude Code's panel shows one
+       (lib/claude-long-open.js). */
+    if (!real && step('claude-long-open')) await require('./lib/claude-long-open').run({ page, call, check, shot, until, folder: p.folder, home: p.home, out: OUT });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-focus-kept')) await require('./lib/claude-focus-kept').run({ page, call, check, shot, until, sleep, folder: p.folder, home: p.home });
@@ -5004,6 +5007,11 @@ async function main() {
        switched 22px under them, the last reply's room as before, and the pointer, the focus and a bookmark showing them
        without moving anything, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-room.js). */
     if (!real && step('claude-reply-room')) await require('./lib/claude-reply-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The row under each block of a reply on a Claude Code and an OpenCode page: no time line moves sideways while three
+       blocks stream in and as the turn ends, every line starts at its words' edge, each block's Copy and Bookmark at its
+       row's right end show under the pointer, take it at their centres and bookmark the block into the Bookmarks panel,
+       whose entry brings the log back to it (lib/reply-row-marks.js). */
+    if (!real && step('reply-row-marks')) await require('./lib/reply-row-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The folder line of a Claude Code Write's card for a file whose name is not plain: the whole path with the name at
        its end, data-has-name on it and the card's title held to four lines; a plain name's folder alone, the title not
        held; in a dark and a light theme, on the stand-in claude program (lib/claude-card-folder-names.js). */
@@ -5027,6 +5035,13 @@ async function main() {
        nothing; in a dark and a light theme and opened again from the transcript, on the stand-in claude program
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
+    /* Esc on a waiting Claude Code question card, the focus on an option or in its Other box, on cards of one and two
+       questions, in a tab and in the secondary side bar: the program is answered as Claude Code's panel answers it, a
+       denial that asks to interrupt, with no interrupt request besides; the question's row says Declined; the turn ends
+       as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when it stops,
+       and so again once the conversation is opened from its transcript, on the stand-in claude program
+       (lib/claude-ask-escape.js). */
+    if (!real && step('claude-ask-escape')) await require('./lib/claude-ask-escape').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The hover of the file a Claude Code Read's, Edit's and Write's row names: none on the name, the rest of the path
        in the folder after it, and on a row of Claude's plan file, named "plan", the plan file's whole path, in a dark
        and a light theme, on the stand-in claude program (lib/claude-file-name-tip.js). */
@@ -5591,7 +5606,7 @@ async function main() {
     /* More icons a Claude Code page takes from the Claude Code panel's own drawings: the slash on the commands button,
        the send arrows, the mode icons, the @ list's file and folder icons, Open in editor, a turn error's Copy and the
        tab's done badge. On the stand-in claude program (lib/claude-official-glyphs.js). */
-    if (!real && step('claude-official-glyphs')) await require('./lib/claude-official-glyphs').run({ page, call, check, shot, until, folder: p.folder, root });
+    if (!real && step('claude-official-glyphs')) await require('./lib/claude-official-glyphs').run({ page, call, check, shot, until, folder: p.folder, root, proc: w.proc });
     /* The tooltips the page draws for anything with a title, styled as in the Claude Code panel's new look: on the
        buttons under the message box, Copy code, a Monitor's name, a request card's fold button and place, the effort
        slider, and Send on an OpenCode page. On the stand-in claude program (lib/claude-page-tip.js). */
