@@ -83,6 +83,7 @@ const NEEDS = {
   'focus-per-conversation': [],
   'transcript-width': [],
   'page-memory-scope': [],
+  'views-first-reload': [],
   't1-menu-picks': [],
   't1-menu-account': [],
   't1-menu-session': [],

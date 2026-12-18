@@ -36,7 +36,7 @@
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
- *               openPasted { text }.
+ *               openPasted { text }, viewsKept { views }.
  *
  * With each message the page sends the editor's selection, or else the file open in the editor (the composer settings
  * say which), shown lit on the pill under the box; the pill's × leaves it out of this message, and a click on a selection
@@ -3133,7 +3133,21 @@
      one saved state keeps apart from the others' (view-state.js). The subagent filter is 'all', 'main' or a subagent's
      childId: the extension keeps it with the conversation and sends it in 'view' (chat/src/host/view-record.js), and
      until then the page starts from what an older saved state held (C.savedSubagentView). */
-  const kept = window.ViewState ? window.ViewState.own(api.getState(), document.body.dataset.conversation || '', AGENT) : (api.getState() || {});
+  /* A page that opens in place of another page of its conversation (a new conversation's tab opened again under its title
+     after a reload, chat/index.js retitleTab) starts with nothing saved: it takes what that page kept, which the
+     extension gives it (data-views, src/ui/views-carry.js). The page tells the extension what it keeps ('viewsKept'),
+     now and with each change (keep). */
+  const kept = (() => {
+    if (!window.ViewState) return api.getState() || {};
+    const id = document.body.dataset.conversation || '';
+    const own = window.ViewState.own(api.getState(), id, AGENT);
+    let given = null;
+    try { given = Object.keys(own).length ? null : JSON.parse(document.body.dataset.views || 'null'); } catch (_) { given = null; }
+    if (given && typeof given === 'object' && !Array.isArray(given)) api.setState(window.ViewState.put(api.getState() || {}, id, given, AGENT));
+    const now = window.ViewState.own(api.getState(), id, AGENT);
+    api.postMessage({ type: 'viewsKept', views: now });
+    return now;
+  })();
   /* The plans Implement this plan? was answered for. */
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
   let outlineOpen = kept.outline === true;
@@ -10167,6 +10181,7 @@
   function keep(patch) {
     const st = api.getState() || {};
     api.setState(window.ViewState ? window.ViewState.put(st, document.body.dataset.conversation || '', patch, AGENT) : { ...st, ...patch });
+    if (window.ViewState) api.postMessage({ type: 'viewsKept', views: window.ViewState.own(api.getState(), document.body.dataset.conversation || '', AGENT) });
   }
   /* Whether rows carry Focus view's focus-out mark, and the ids of the rows it hides (P.focusHidden). */
   let focusMarked = false;

@@ -215,6 +215,7 @@ const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
 const keptMarks = require('./kept-marks');
+const viewsCarry = require('./views-carry');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
@@ -989,6 +990,10 @@ class ChatPanel {
        takes from the conversation it was made of, until its view shows their replies (src/ui/fork-marks.js). */
     this.pageMarks = [];
     this.heldMarks = forkMarks.take(this.conversation && this.conversation.id);
+    /* What the page keeps for its conversation in its saved state, as it last reported it ('viewsKept'), for a page that
+       opens in its place; and what the page before this one kept, which this page starts from (views-carry.js). */
+    this.pageViews = null;
+    this.givenViews = viewsCarry.take(this.conversation && this.conversation.id);
     /* The ids of those given to the page that it has not reported back yet. */
     this.sentMarks = [];
 
@@ -1155,7 +1160,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}>
 ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -2830,6 +2835,9 @@ ${files.scripts}
       case 'draftKept':
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
         if (this.keptDraft.trim()) this.startTyped();
+        break;
+      case 'viewsKept':
+        this.pageViews = viewsCarry.clean(msg.views);
         break;
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);
