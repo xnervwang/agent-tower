@@ -72,6 +72,7 @@ const { overOfficialEnv } = require('./src/host/official-env');
 const { engineOfModel } = require('../src/engines/index');
 const { folderTest } = require('../src/folders');
 const { codexSettings, onDidChangeSettings: onDidChangeCodexSettings, codexContextMeter } = require('./src/host/codex-settings');
+const { createPromptHistory, typed: typedPrompt } = require('./src/host/codex-prompt-history');
 const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoice: noteClaudeChoice, MEMO: CLAUDE_MEMO } = require('./src/host/claude-settings');
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
@@ -600,6 +601,7 @@ function start(context, log, gate, channel, core) {
   /* The conversations with a reply nobody here has looked at, so that a reload keeps their envelope (unseen-record.js). */
   const unseenRecord = createUnseenRecord({ memo: context.workspaceState });
   let manager = null;
+  const codexPrompts = createPromptHistory({ memo: context.globalState });
   manager = createSessionManager({
     unseen: (id) => unseenRecord.has(id),
     locks,
@@ -673,6 +675,9 @@ function start(context, log, gate, channel, core) {
          conversation it opens again, which the session manager takes in as they came (sinceHistory). */
       conv.sinceHistory = since;
       conv.on(onAuth);
+      /* What the user types in a Codex conversation, the first message of one that waited for it among them, for Up on
+         a new Codex conversation's page (src/host/codex-prompt-history.js). */
+      if ((inner.engine || 'opencode') === 'codex') conv.on((ev) => { if (typedPrompt(ev)) codexPrompts.record(ev.text); });
       /* The messages it gets, and its background work with the Bash calls that may stop it, for the supervisors this
          window carries out (src/supervisors/window-events.js). */
       {

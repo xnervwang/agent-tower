@@ -360,7 +360,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
         else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
         if (ev && ev.type === 'turnStart') recent.record();
-        if (typedPrompt(ev)) { prompts.record(ev.text); sendPrompts(); }
+        /* Kept by the window as the conversation is made (chat/index.js); this page is given the list again. */
+        if (typedPrompt(ev)) Promise.resolve().then(sendPrompts);
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
     } catch (_) { offConv = null; }

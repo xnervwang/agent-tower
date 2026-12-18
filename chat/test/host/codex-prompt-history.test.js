@@ -41,6 +41,9 @@ test('a Codex page with no message of its own brings them back with Up, a page w
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(page, /const before = none && AGENT === 'Codex' && CH && typeof CH\.prompts === 'function' \? CH\.prompts\(\) : \[\];\n\s*return before\.length \? \[\.\.\.before, \.\.\.ownTexts\(\)\]\.slice\(-200\) : ownTexts\(\);/);
   const chrome = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'host', 'codex-chrome.js'), 'utf8');
-  assert.match(chrome, /if \(typedPrompt\(ev\)\) \{ prompts\.record\(ev\.text\); sendPrompts\(\); \}/, 'each message typed is kept as it is sent');
+  const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.match(index, /if \(\(inner\.engine \|\| 'opencode'\) === 'codex'\) conv\.on\(\(ev\) => \{ if \(typedPrompt\(ev\)\) codexPrompts\.record\(ev\.text\); \}\);/,
+    'each message typed in a Codex conversation is kept as the window hears it, the first message of a new one among them');
+  assert.match(chrome, /if \(typedPrompt\(ev\)\) Promise\.resolve\(\)\.then\(sendPrompts\);/, 'and the page is given the list again');
   assert.match(chrome, /sendTurnExtras\(\);\n\s*sendPrompts\(\);/, 'and the page is given the list as it loads');
 });
