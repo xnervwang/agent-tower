@@ -5081,6 +5081,10 @@ async function main() {
     /* A subagent picked in the subagent filter with Focus view on shows its rows alone, no line of the main
        conversation's calls, on the stand-in claude program (lib/claude-subagent-only-rows.js). */
     if (!real && step('claude-subagent-only-rows')) await require('./lib/claude-subagent-only-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The subagent filter's pill first of the row's right-hand buttons, before the prompt cache's clock, so that its
+       changing words move no other part of the row, on a Claude Code page on the stand-in claude program and an OpenCode
+       page on the fake backend (lib/claude-subview-first.js). */
+    if (!real && step('claude-subview-first')) await require('./lib/claude-subview-first').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
