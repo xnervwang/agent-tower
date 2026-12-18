@@ -21,7 +21,7 @@
  */
 const cx = require('./cx-timeline-rows');
 const SP = require('./screen-px');
-const { sideLeftAsFound } = require('./editor-room');
+const { sideLeftAsFound, sideBarAway } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const AUX = '#workbench\\.parts\\.auxiliarybar';
@@ -285,32 +285,39 @@ async function run(t) {
   };
 
   try {
-    /* In a tab: the chat's group the share of the editor area that makes its page `width` wide, an empty group beside it. */
-    const opened = await cx.codexPage(t, {}, 'Rail and request stand-in');
-    if (check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) {
-      const { chat } = opened;
-      await post(chat, viewOf(cases[0], Date.now()));
-      const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-      for (const width of TAB_WIDTHS) {
-        let share = area > 0 ? Math.min(1, Math.max(0.1, width / area)) : 0.5;
-        let got = 0;
-        if (share >= 0.98) { await single(); await sleep(500); got = await chat.evaluate(() => innerWidth); } else {
-          for (let i = 0; i < 6; i++) {
-            await layout(share);
-            await sleep(400);
-            got = await chat.evaluate(() => innerWidth);
-            if (Math.abs(got - width) <= 2) break;
-            share = Math.min(0.95, Math.max(0.08, share + (width - got) / area));
+    /* In a tab: the chat's group the share of the editor area that makes its page `width` wide, an empty group beside it.
+       A step before this one can leave the secondary side bar shown, a column beside the editor area that leaves it
+       short of the wide tab, so the side bar is closed for the tab and shown again after it, before the side bar's part. */
+    const putSide = await sideBarAway(t);
+    try {
+      const opened = await cx.codexPage(t, {}, 'Rail and request stand-in');
+      if (check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab')) {
+        const { chat } = opened;
+        await post(chat, viewOf(cases[0], Date.now()));
+        const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+        for (const width of TAB_WIDTHS) {
+          let share = area > 0 ? Math.min(1, Math.max(0.1, width / area)) : 0.5;
+          let got = 0;
+          if (share >= 0.98) { await single(); await sleep(500); got = await chat.evaluate(() => innerWidth); } else {
+            for (let i = 0; i < 6; i++) {
+              await layout(share);
+              await sleep(400);
+              got = await chat.evaluate(() => innerWidth);
+              if (Math.abs(got - width) <= 2) break;
+              share = Math.min(0.95, Math.max(0.08, share + (width - got) / area));
+            }
+            /* VS Code keeps an editor group a few hundred pixels wide at least, so in an editor area less than that wider
+               than the wide tab the group beside it leaves the page short of it: there the chat's group takes the area. */
+            if (width === TAB_WIDTHS[0] && got < width - 4) { await single(); await sleep(500); got = await chat.evaluate(() => innerWidth); }
           }
-          /* VS Code keeps an editor group a few hundred pixels wide at least, so in an editor area less than that wider
-             than the wide tab the group beside it leaves the page short of it: there the chat's group takes the area. */
-          if (width === TAB_WIDTHS[0] && got < width - 4) { await single(); await sleep(500); got = await chat.evaluate(() => innerWidth); }
+          if (!check(Math.abs(got - width) <= 4 || (width === TAB_WIDTHS[0] && got >= width - 4), `the Codex page in a tab is brought to about ${width} pixels wide`, got)) continue;
+          await measure(chat, 'tab', got, width);
         }
-        if (!check(Math.abs(got - width) <= 4 || (width === TAB_WIDTHS[0] && got >= width - 4), `the Codex page in a tab is brought to about ${width} pixels wide`, got)) continue;
-        await measure(chat, 'tab', got, width);
+        await single();
+        await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
       }
-      await single();
-      await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
+    } finally {
+      await putSide();
     }
 
     /* In the secondary side bar, dragged by its left edge to each width. */
