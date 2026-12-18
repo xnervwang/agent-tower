@@ -150,14 +150,23 @@ async function steps(t, reloaded) {
     const saidAt = [...said.matchAll(/\b(\d\d):(\d\d)(?::\d\d)?\b/g)].map((m) => Number(m[1]) * 60 + Number(m[2]));
     check(!!end && (!times.length || !saidAt.length || Math.abs(times[0] - saidAt[0]) <= 1),
       'the line of its end has the time its session ended, not the hour later the program told of it', { end, said });
-    await c.f.evaluate(() => { const b = document.querySelector('#log .command-result'); if (b) b.scrollIntoView({ block: 'start' }); }).catch(() => {});
+    /* The log is scrolled to the /cost message, so that its pinned copy does not cover the box under it. */
+    const scrollTo = (sel, words, block) => c.f.evaluate(({ sel: s, words: w, block: k }) => {
+      const n = [...document.querySelectorAll(s)].find((x) => !w || x.textContent.includes(w));
+      if (n) n.scrollIntoView({ block: k });
+    }, { sel, words, block }).catch(() => {});
+    await scrollTo('#log .msg.user', '/cost', 'start');
     await t.sleep(300);
     await shot('claude-own-rows-01-rows', { features: ['claude-own-row-words'], part: common.EDITOR,
       expect: 'A Claude Code page drawn from its transcript: under "/cost" a box of two lines in the code font, "Total cost:" and "Total duration (API):" with their values lined up; under "/model sonnet" a wavy line across the log "Switched to Sonnet 5.5"; rows "Update todos" with "1 of 2 done" at the right over a list, an MCP row whose box lists "version 3" and "entries 12", "Schedule wakeup waiting for the slow test" with "10m · until 09:13" at the right, a second one open on "delaySeconds 600" and "prompt …" over its result, "Schedule Summarise yesterday\'s notes." with "Every day at 9:00 AM" at the right, a Bash "Deploy" row with an amber dot, a Blocked pill and "Auto mode:" in bold. Not: "TodoWrite", "ScheduleWakeup", "CronCreate", raw JSON braces.' });
-    await c.f.evaluate(() => { const b = document.querySelector('#log .tool.tl[data-tool="TaskStop"]'); if (b) b.scrollIntoView({ block: 'center' }); }).catch(() => {});
+    await scrollTo('#log .tool.tl.auto-blocked', '', 'start');
     await t.sleep(300);
     await shot('claude-own-rows-02-later', { features: ['claude-own-row-words'], part: common.EDITOR,
-      expect: 'Further down the same page: a Bash "Deploy" row with an amber dot, a Blocked pill at its right and under its command "Auto mode:" in bold before the reason in the text colour, not red; a Bash "Run the slow test" row with a Stopped pill at its right; a "Stop task bgslow7 “Run the slow test”" row whose box lists message, task_id and task_type; a line "A hook blocked the prompt" under the blocked message; an "Agent Check save path" row with a Stopped pill at the right of the row, next to the transcript icon, with no grey bar in the row.' });
+      expect: 'Further down the same page, from the refused command: a Bash "Deploy" row with an amber dot, a Blocked pill at its right and under its command "Auto mode:" in bold before the reason in the text colour, not red; a Bash "Run the slow test" row with a Stopped pill at its right; a "Stop task bgslow7 “Run the slow test”" row whose box lists message, task_id and task_type; a line "A hook blocked the prompt" under the blocked message.' });
+    await scrollTo('#log .tool.tl[data-tool="Agent"]', '', 'center');
+    await t.sleep(300);
+    await shot('claude-own-rows-03-subagent', { features: ['claude-own-row-words'], part: common.EDITOR,
+      expect: 'The end of the same page: an "Agent Check save path" row with its Stopped pill at the right of the row, just before the transcript icon, and no grey bar between the title and the pill; under the reply a centred line "Background agent \\"Check save path\\" didn\'t finish before the previous session ended" whose time is that of the reply above it.' });
 
     // TR5. Focus view on: the command's figures, the model line and the todo list stay; the stopped run says what it tried.
     await toggle();
