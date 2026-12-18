@@ -3864,8 +3864,16 @@ ${files.scripts}
     else return;
     if (pm && typeof pm.set === 'function') { try { pm.set(auto); } catch (err) { this.showError(err); } }
     const after = () => { this.options = this.readOptions(); this.postOptions(); this.postPermissionMode(); };
-    if (!want || (modeOpt && modeOpt.value === want) || typeof this.conversation.setOption !== 'function') { after(); return; }
-    Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(after, (err) => { this.showError(err); after(); });
+    /* Modes asked for one after another, as Shift+Tab pressed again before the program has answered: each goes to the
+       program in turn, and the page is given the mode only once the last of them is answered, so that the answer to an
+       earlier one does not put back on the page a mode the user has moved on from. While one is on its way, the mode
+       the options say is not yet the program's, so a mode asked for is sent even when they name it. */
+    const asking = (this.modeAsking || 0) > 0;
+    if (!want || (!asking && modeOpt && modeOpt.value === want) || typeof this.conversation.setOption !== 'function') { after(); return; }
+    const ask = (this.modeAsks = (this.modeAsks || 0) + 1);
+    this.modeAsking = (this.modeAsking || 0) + 1;
+    const answered = () => { this.modeAsking -= 1; if (ask === this.modeAsks) after(); };
+    Promise.resolve().then(() => this.conversation.setOption('mode', want)).then(answered, (err) => { this.showError(err); answered(); });
   }
 
   /* `focus`: the diff takes the focus, so that VS Code shows its title bar's actions, which it shows only in the editor

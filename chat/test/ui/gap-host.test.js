@@ -237,6 +237,41 @@ test('the permission mode: Edit automatically and Ask before edits switch to bui
   chat.dispose();
 });
 
+test('the permission mode: modes asked for one after another reach the page only once the program has answered the last, so an earlier answer does not put back a mode the user has moved on from', async () => {
+  const conv = conversation();
+  const MODES = ['default', 'acceptEdits', 'plan'];
+  conv.opts = [{ id: 'mode', name: 'Mode', value: 'default', values: MODES.map((value) => ({ value, name: value })) }];
+  /* The program answers each change only when the test says so, in the order it was asked, as a slow one does. */
+  const waiting = [];
+  let engineMode = 'default';
+  conv.options = () => conv.opts.map((o) => (o.id === 'mode' ? { ...o, value: engineMode } : o));
+  conv.setOption = (id, v) => new Promise((resolve) => { conv.set.push([id, v]); waiting.push(() => { engineMode = v; resolve(); }); });
+  const { panel, chat } = panelFor(conv);
+  panel.fromPage({ type: 'ready' });
+  await settle();
+  const modesPosted = () => posted(panel, 'options').map((m) => (m.options.find((o) => o.id === 'mode') || {}).value);
+  const before = modesPosted().length;
+  /* Shift+Tab three times: Accept edits, Plan, and back to Manual, before the program has answered the first. */
+  for (const m of ['acceptEdits', 'plan', 'default']) { panel.fromPage({ type: 'setPermissionMode', mode: m }); await settle(5); }
+  assert.deepEqual(conv.set, [['mode', 'acceptEdits'], ['mode', 'plan'], ['mode', 'default']],
+    'each goes to the program, Manual too though the options still named it when it was asked for');
+  waiting.shift()();
+  await settle();
+  waiting.shift()();
+  await settle();
+  assert.deepEqual(modesPosted().slice(before), [], 'the answers to the first two leave the page with the mode it shows');
+  waiting.shift()();
+  await settle();
+  assert.deepEqual(modesPosted().slice(before), ['default'], 'once the last is answered the page has the mode the program is in');
+  /* One asked for alone, with nothing on its way, reaches the page once answered, as before. */
+  panel.fromPage({ type: 'setPermissionMode', mode: 'plan' });
+  await settle(5);
+  waiting.shift()();
+  await settle();
+  assert.deepEqual(modesPosted().slice(before), ['default', 'plan']);
+  chat.dispose();
+});
+
 test('the permission mode: the page is told whether OpenCode\'s own permission rules apply when it loads and whenever the setting changes, and Bypass permissions switches to build', async () => {
   const conv = conversation();
   conv.opts = [{ id: 'mode', name: 'Mode', value: 'plan', values: [{ value: 'build', name: 'Build' }, { value: 'plan', name: 'Plan' }] }];
