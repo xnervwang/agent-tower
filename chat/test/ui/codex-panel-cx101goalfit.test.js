@@ -89,9 +89,10 @@ test('codex-chrome.css: the pill gone up sits at the right end of the model\'s l
   /* Not lowered: the model's line is ordered before the break (chat.css gives it -1). */
   const parts = Number(decl(ruleOf(narrow, 'body.cx-chrome #tools[data-map-up]:not([data-lowered]) :is(.model-pill, .ctx-pill, #ideCtx)'), 'order'));
   assert.ok(parts < Number(decl(up, 'order')) && Number(decl(up, 'order')) < -1, 'the model\'s name and IDE context first, the pill after them, all before the break');
-  /* Lowered: the model's line is ordered after the break (chat.css gives it 1), the ring 3 and IDE context 4. */
+  /* Lowered: the model's line is ordered after the break (chat.css gives it 1), IDE context 2 with the model's name, and
+     the ring 3. */
   const lowered = Number(decl(ruleOf(narrow, `body.cx-chrome #tools[data-map-up][data-lowered] > ${PILL}`), 'order'));
   const ide = Number(decl(ruleOf(CHROME, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'));
   const ring = Number(decl(ruleOf(CSS, '  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),\n  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound)'), 'order'));
-  assert.ok(lowered > ide && ide > ring && ring > 1, `lowered, the pill (${lowered}) after IDE context (${ide}) and the ring (${ring})`);
+  assert.ok(lowered > ring && ring > ide && ide > 1, `lowered, the pill (${lowered}) after the ring (${ring}) and IDE context (${ide})`);
 });

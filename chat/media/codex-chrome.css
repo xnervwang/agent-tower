@@ -831,24 +831,17 @@ body.cx-chrome #tools[data-cx-line] .model-pill {
   flex: 9999 1 40px;
   max-width: max-content;
 }
-/* In the narrow box IDE context moves to the model's own line above the buttons, after the model's name, where the
-   Claude Code panel puts its selection chip (chat.css). When the context ring has moved up there too (composer-fit.js),
-   IDE context comes after it. */
+/* In the narrow box IDE context moves to the model's own line above the buttons, right after the model's name, where
+   the Claude Code panel puts its selection chip (chat.css), and stays there whatever goes up after the name
+   (composer-fit.js): the context ring, the / button and the … button come after it. In a narrow side bar the
+   information, Focus view and sound buttons go into the … button's menu where the buttons' line has no room for them
+   (composer-fit.js), so that the buttons stay on one line under the model's name. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools #ideCtx {
     order: -2;
   }
   body.cx-chrome #tools[data-lowered] #ideCtx {
-    order: 4;
-  }
-}
-/* In a narrow side bar, where the buttons' line has no room for the information, Focus view and sound buttons beside
-   the others even once the context ring has gone up after the model's name (composer-fit.js), those three give way, so
-   that the buttons stay on one line under the model's name rather than some taking a line of their own over it: +, /,
-   those three, the approval mode as its 30px icon and the send button take 202px. */
-@container tools (width < 202px) {
-  body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound) {
-    display: none;
+    order: 2;
   }
 }
 .cx-mode.warn {

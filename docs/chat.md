@@ -154,6 +154,8 @@ In Codex, the header also has **Chat actions** and **Settings** before **Bookmar
 
 Under the message box, **+**, **/**, the context ring and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. In Codex, the approval mode takes the place of the permission mode.
 
+When the message box is narrow, the model moves to a line above the buttons, and the context ring follows it while that line has room. In Claude Code and OpenCode, the information, **Focus** and note buttons then follow one at a time. Buttons that fit on neither line go into the **More actions** (**…**) menu, which lists them by name; in a narrow sidebar it also lists the history and changes buttons.
+
 A new conversation shows the agent's mark and name above **Recent sessions**. The list shows the folder's three latest conversations with their titles and how long ago they took place, or `Needs input` for a conversation waiting for you. If the list includes another agent's conversation, each row starts with its agent's mark. Click a row to replace the new conversation with the one you selected. It opens in the same tab, or in the sidebar if you started there. A folder with no conversations shows a suggestion for what to ask instead.
 
 If the conversation uses another worktree of the folder's repository, **In worktree** and the worktree's name appear at the top of the page. Select **Open** to open that folder in a new window.

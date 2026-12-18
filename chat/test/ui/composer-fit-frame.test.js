@@ -23,13 +23,19 @@ const vm = require('vm');
 const SCRIPT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'composer-fit.js'), 'utf8');
 
 /* A page with the box, its row and the agent map's pill, and observers and animation frames the test runs itself. A
-   fitting takes data-fit off the box (composer-fit.js fit()), which the test puts on to tell one has run. */
+   fitting takes data-fit off the box (composer-fit.js fit()), which the test puts on to tell one has run. The script
+   adds the … button to the row and its menu to the page, which take attributes and listeners here and do nothing. */
 function page(agent) {
-  const el = (id) => ({ id, dataset: {}, hidden: false, open: false, children: [], clientWidth: 380, classList: { contains: () => false },
-    getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 0, right: 380, top: 0, bottom: 26, width: 380, height: 26 }),
-    querySelector: () => null, querySelectorAll: () => [], contains: () => false, hasAttribute: () => false });
-  const tools = el('tools'), composer = el('composer'), background = el('background');
-  const byId = { tools, composer, background };
+  const el = (id) => {
+    const attrs = new Map();
+    return { id, dataset: {}, hidden: false, open: false, children: [], clientWidth: 380, classList: { contains: () => false }, style: {},
+      getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 0, right: 380, top: 0, bottom: 26, width: 380, height: 26 }),
+      querySelector: () => null, querySelectorAll: () => [], contains: () => false, hasAttribute: (n) => attrs.has(n),
+      setAttribute: (n, v) => attrs.set(n, String(v)), removeAttribute: (n) => attrs.delete(n), getAttribute: (n) => (attrs.has(n) ? attrs.get(n) : null),
+      append: () => {}, after: () => {}, insertBefore: () => {}, addEventListener: () => {}, focus: () => {}, getContext: () => null };
+  };
+  const tools = el('tools'), composer = el('composer'), background = el('background'), dock = el('dock');
+  const byId = { tools, composer, background, dock };
   const frames = [], resized = [], resizes = [], mutations = [];
   const window = {
     requestAnimationFrame: (f) => { frames.push(f); return frames.length; },
@@ -41,7 +47,7 @@ function page(agent) {
   class ResizeObserver { constructor(cb) { this.cb = cb; resizes.push(this); } observe() {} }
   class MutationObserver { constructor(cb) { this.cb = cb; mutations.push(this); } observe() {} }
   const document = { getElementById: (id) => byId[id] || null, body: { dataset: { agent } }, documentElement: {}, fonts: null, activeElement: null,
-    createElement: () => ({ getContext: () => null }) };
+    createElement: () => el('') };
   /* The box is wider than the narrow box (no break before the buttons' line), so fitting the row only removes its marks. */
   const getComputedStyle = () => ({ content: 'none', columnGap: '0px', paddingRight: '0px', borderRightWidth: '0px', fontSize: '12px', order: '0',
     position: 'static', display: 'block', maxWidth: 'none', marginLeft: '0px', marginRight: '0px' });

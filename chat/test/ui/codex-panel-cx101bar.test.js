@@ -17,8 +17,8 @@
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
  *     393 pixels wide and drops them on one 346 pixels wide.
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
- *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three give way
- *     only where that line still has no room for them.
+ *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three go into the …
+ *     button's menu only where that line still has no room for them (media/composer-fit.js).
  *   - Only in the narrow box does the pill get a line of its own, over the model's line, so that the buttons' line
  *     stays at the box's foot whether the pill shows or not.
  *
@@ -146,8 +146,8 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   assert.ok(narrow, 'rules for the narrow box');
   assert.equal(value(rule(narrow, 'body.cx-chrome #tools #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools .model-pill'), 'order'),
     'on the model\'s line, as the editor selection\'s chip (.ctx-pill) is on the other pages');
-  assert.equal(value(rule(narrow, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools[data-lowered] .ctx-pill'), 'order'),
-    'after the ring when the ring has gone up to the model\'s line too, where the selection\'s chip goes then');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'), value(rule(CSS, 'body[data-agent] #tools[data-lowered] .model-pill'), 'order'),
+    'right after the model\'s name whatever goes up after it, the ring too');
   /* The buttons' line of a new conversation then: +, /, the spacer, the information, Focus view and sound buttons, and
      the send button's group with the approval mode as its icon; the row is the side bar less its frame, the page's
      sides, the box's border and the row's padding. */
@@ -161,12 +161,10 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   const parts = [button, button, 0, button, button, button, mode + gap + send];
   const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
-  const m = /\n@container tools \(width < (\d+(?:\.\d+)?)px\) \{\n/.exec(CHROME);
-  const giveWay = m && value(rule(atRules(CHROME, `@container tools (width < ${m[1]}px)`), 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)'), 'display') === 'none' ? Number(m[1]) : NaN;
-  t.diagnostic(`the buttons' line ${need}px; rows ${rowOf(262)}px at 262 and ${rowOf(240)}px at 240; the three give way under ${giveWay}px`);
-  assert.equal(giveWay, need, 'the three give way exactly where the line has no room for them');
-  assert.ok(rowOf(262) >= giveWay, `262 pixels wide they stay (${rowOf(262)}px row)`);
-  assert.ok(rowOf(240) < giveWay, `240 pixels wide they give way (${rowOf(240)}px row)`);
+  t.diagnostic(`the buttons' line ${need}px; rows ${rowOf(262)}px at 262 and ${rowOf(240)}px at 240`);
+  assert.doesNotMatch(CHROME, /@container tools \(width < \d/, 'no width at which the three leave the row');
+  assert.ok(rowOf(262) >= need, `262 pixels wide they stay (${rowOf(262)}px row)`);
+  assert.ok(rowOf(240) < need, `240 pixels wide they have no room, and go into the … button's menu (${rowOf(240)}px row)`);
 });
 
 test('codex-chrome.css: the agent map\'s pill on a line of its own over the model\'s line only in the narrow box', () => {

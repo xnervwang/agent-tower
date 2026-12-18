@@ -6723,8 +6723,9 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
 }
 
 /* The subagent filter's menu, drawn as the model popup, 4px above its pill and with its right edge at the pill's (the
-   page sets both as it opens the menu). */
-#subMenu {
+   page sets both as it opens the menu); the … button's menu (composer-fit.js) is drawn the same, 4px above the button
+   with its left edge at the button's where the dock has room for it. */
+#subMenu, #toolsMenu {
   position: absolute;
   z-index: 20;
   min-width: 160px;
@@ -6739,10 +6740,14 @@ body:not([data-agent="Codex"]) #attachments > .att-chip > :not(.att-name) {
   color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
   box-shadow: var(--at-float-shadow);
 }
-#subMenu:focus {
+#subMenu:focus, #toolsMenu:focus {
   outline: none;
 }
-#subMenu .menu-name {
+#toolsMenu .menu-item .codicon-check {
+  margin-left: auto;
+  color: inherit;
+}
+#subMenu .menu-name, #toolsMenu .menu-name {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -10944,6 +10949,10 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   body:not([data-agent="Codex"]) #tools[data-lowered] > [data-up] {
     order: 3;
   }
+  /* The … button gone up (composer-fit.js), after what went up before it, on every agent's page. */
+  body[data-agent] #tools[data-lowered] > #toolsMore[data-up] {
+    order: 3;
+  }
   body[data-agent] #tools[data-lowered] .ctx-pill {
     order: 4;
     box-sizing: border-box;
@@ -10993,15 +11002,31 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     flex: 0 1 auto;
   }
 }
+/* The two give way where the row is narrow, and the … button's menu lists them then (composer-fit.js, which reads
+   --given-way). */
 @container tools (max-width: 290px) {
   body[data-agent] #tools .cl-review {
     display: none;
+    --given-way: 1;
   }
 }
 @container tools (max-width: 250px) {
   body[data-agent] #tools #historyBtn {
     display: none;
+    --given-way: 1;
   }
+}
+/* The … button (composer-fit.js), on every agent's page: shown while its menu lists any of this extension's own buttons,
+   those the row has no room for (data-folded) being left out of the row; in their place on the buttons' line, or once
+   it goes up, after what went up before it (data-up). */
+#tools > #toolsMore {
+  display: none;
+}
+#tools[data-more] > #toolsMore {
+  display: inline-flex;
+}
+#tools > [data-folded] {
+  display: none;
 }
 
 /* An answered question's row (chat.js answeredRow): its time and figures on a line of their own, "Question" in the

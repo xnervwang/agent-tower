@@ -13684,7 +13684,9 @@
     }
     infoBox.replaceChildren(...box);
     infoBox.hidden = false;
-    const at = C.infoPlace(infoBtn.getBoundingClientRect(), dock.getBoundingClientRect(), infoBox.offsetWidth, window.innerWidth);
+    /* Over the ℹ button, or over the … button while the ℹ button is in its menu (composer-fit.js). */
+    const anchor = infoBtn.getClientRects().length ? infoBtn : $('toolsMore') || infoBtn;
+    const at = C.infoPlace(anchor.getBoundingClientRect(), dock.getBoundingClientRect(), infoBox.offsetWidth, window.innerWidth);
     infoBox.style.bottom = `${at.bottom}px`;
     infoBox.style.left = `${at.left}px`;
   }
