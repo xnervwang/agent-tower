@@ -25,10 +25,11 @@ function withModelChoice(inner, deps) {
   let pending = deps.needsChoice === true;
   let choosing = null;
 
-  function setModel(model) {
+  /* `how`, when given, goes to the engine's conversation as it is (a Codex conversation's { forNew }). */
+  function setModel(model, how) {
     pending = false;
     chosen = model;
-    const r = inner.setModel(model);
+    const r = how === undefined ? inner.setModel(model) : inner.setModel(model, how);
     emit({ type: 'ui.model', model });
     return r;
   }
@@ -198,6 +199,7 @@ function withModelChoice(inner, deps) {
     'handOver',
     'hasThread',
     'heldMessages',
+    'holdsFirstMessage',
     'hooksInfo',
     'implementPlan',
     'info',

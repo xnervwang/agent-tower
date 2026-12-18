@@ -133,7 +133,8 @@ function create(api) {
             if (!target) throw new Error('No model Codex offers here takes the persistent effort');
           }
           const id = str(target.model) || str(target.id);
-          if (!sameModel(target, modelOfConv(conv))) await conv.setModel(id);
+          /* Not for new conversations, as Codex's composer does not save a model picked for Persistent mode. */
+          if (!sameModel(target, modelOfConv(conv))) await conv.setModel(id, { forNew: false });
           await conv.setOption('effort', PERSISTENT);
           return id;
         },

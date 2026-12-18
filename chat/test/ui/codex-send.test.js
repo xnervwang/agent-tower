@@ -161,7 +161,7 @@ test('the page drawing the send button again names it again', () => {
     cc.onMessage({ type: 'codexResumeOffer', on: true });
     assert.equal(watched.length, 1);
     assert.equal(watched[0].node, btn);
-    assert.deepEqual(watched[0].opts.attributeFilter, ['class', 'hidden']);
+    assert.deepEqual(watched[0].opts.attributeFilter, ['class', 'hidden', 'data-cx-reading'], 'and for whether a first message is held back');
     btn.classList.toggle('empty', false);
     watched[0].fn();
     assert.equal(btn.getAttribute('aria-label'), 'Send');

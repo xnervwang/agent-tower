@@ -36,7 +36,8 @@ test('a Claude Code or OpenCode page is built with "Send message" on its send bu
 
 test("a Codex page is built with the same button, and names it as Codex's own page does once it paints", () => {
   assert.equal(sendOf('codex'), sendOf('claude'));
-  assert.match(CODEX_CMDS, /setAttr\(btn, 'aria-label', sendWord\(\{ busy, followUp, resume \}\)\);[\s\S]{0,120}btn\.title = '';/, 'Send, Queue or Steer, with no hover');
+  assert.match(CODEX_CMDS, /setAttr\(btn, 'aria-label', sendWord\(\{ busy, followUp, resume \}\)\);[\s\S]{0,160}btn\.title = reading \? READING_WORDS : '';/,
+    'Send, Queue or Steer, with no hover but Codex\'s "Loading…" while a new conversation\'s first message is held back');
 });
 
 test('the page keeps "Send message" whichever key sends, and lets the Codex page name its own', () => {

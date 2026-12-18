@@ -211,7 +211,9 @@ function createSetModel(deps) {
     }
     let note = '', pending = '', set = '';
     try {
-      if (newModel) await conv.setModel(picked);
+      /* For this conversation alone: a Codex conversation does not save it for the conversations started after it, as
+         it saves a model picked in its model menu. */
+      if (newModel) await conv.setModel(picked, { forNew: false });
       if (effort) {
         const cur = deps.files.currentOf(conv);
         if (effortNow(cur) && cur.effort !== effort && (!newModel || !running)) { await conv.setOption('effort', effort); set = effort; }

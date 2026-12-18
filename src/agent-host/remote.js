@@ -546,11 +546,12 @@ function connectHost(options = {}) {
         }
       },
       abort() { p.live().then(() => p.ask('abort')).catch((e) => log(`stopping ${p.id}: ${(e && e.message) || e}`)); },
-      async setModel(model) {
+      /* `how`, when given, goes to the engine's conversation as it is (a Codex conversation's { forNew }). */
+      async setModel(model, how) {
         const v = modelValue(model);
         if (v) p.snap = { ...p.snap, model: v };
         await p.live();
-        await p.ask('setModel', { model: plain(model) });
+        await p.ask('setModel', { model: plain(model), ...(how && typeof how === 'object' ? { how: plain(how) } : {}) });
       },
       getModel() { return String(p.snap.model || ''); },
       preferEffort(value) { p.live().then(() => p.ask('preferEffort', { value: String(value || '') })).catch(() => {}); },

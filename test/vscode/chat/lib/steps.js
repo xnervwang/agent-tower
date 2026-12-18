@@ -454,6 +454,7 @@ const NEEDS = {
   'claude-head-click': [],
   'claude-command-lines': [],
   'cx-firstsend': [],
+  'cx-modelstart': [],
   'opencode-read-row': [],
   'opencode-whole-folder': [],
   'opencode-edit-search': [],

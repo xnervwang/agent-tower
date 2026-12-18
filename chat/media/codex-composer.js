@@ -7,7 +7,8 @@
  * What a Codex conversation's page adds to its message box, as Codex's own page has it: the `$` list of skills, the
  * Plugins group of the "+" menu, the /status box, the Share feedback dialog and the box it turns into once sent, the
  * Chat memories box of /memories, Persistent mode's list of models, the banners of a retiring model and of the
- * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), the card of a
+ * account's usage, the banner of Codex's Windows sandbox setup (and the message it keeps back meanwhile), a new
+ * conversation's first message held back while Codex reads the settings of its folder, the card of a
  * connector or plugin Codex suggests, and the line that says a message the window sent waits for your answer to the
  * trust dialog of the work plan hooks; and around
  * approvals, the suggestion of Approve
@@ -1131,6 +1132,50 @@
       return true;
     }
 
+    /* ---- a new conversation's first message while Codex reads the settings of its folder ---- */
+
+    /* While the host says the first message is held back ('codexFirstHold'), as Codex's composer holds a new chat's
+       until Codex has given the requirements and permission profiles of its folder: the send button turns into Codex's
+       spinner (#send data-cx-reading, codex-composer.css; codex-cmds.js gives it Codex's hover, "Loading…"), and a
+       message sent stays in the box (refuseHeld()), which sends it by itself once the host says the hold is over. */
+    let holding = false;
+    let heldBack = false;
+    const sendButton = () => (deps.form && typeof deps.form.querySelector === 'function' ? deps.form.querySelector('#send') : null);
+    function paintHold() {
+      const b = sendButton();
+      if (!b) return;
+      const spin = b.querySelector('.cx-send-reading');
+      if (holding) {
+        if (b.dataset.cxReading === undefined) b.dataset.cxReading = '';
+        b.setAttribute('aria-disabled', 'true');
+        if (!spin) {
+          const s = icon('loading');
+          s.classList.add('codicon-modifier-spin', 'cx-send-reading');
+          s.setAttribute('aria-hidden', 'true');
+          b.append(s);
+        }
+      } else {
+        if (b.dataset.cxReading !== undefined) delete b.dataset.cxReading;
+        b.removeAttribute('aria-disabled');
+        if (spin) spin.remove();
+      }
+    }
+    function setHold(on) {
+      holding = on === true;
+      paintHold();
+      if (holding || !heldBack) return;
+      heldBack = false;
+      const f = deps.form;
+      if (f && typeof f.requestSubmit === 'function') f.requestSubmit();
+      else if (f && typeof f.dispatchEvent === 'function') f.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+    /* Whether the message in the box is held back; it goes once the hold is over. */
+    function refuseHeld() {
+      if (!holding) return false;
+      heldBack = true;
+      return true;
+    }
+
     /* ---- the Chat memories box of /memories ---- */
 
     /* As Codex's composer has it: its title and what the switches apply to; Use memories, which cannot change once the
@@ -1831,9 +1876,11 @@
       TERMINALS_NOTE,
       createSuggestion,
       fillSuggestion,
-      /* Whether the message in the box is kept back while Codex's Windows sandbox is not set up (chat.js asks before it
-         sends). */
-      refuse: refuseWinSandbox,
+      /* Whether the message in the box is kept back while Codex's Windows sandbox is not set up, or held back while a new
+         conversation's page waits for the settings of its folder (chat.js asks before it sends). */
+      refuse: () => refuseWinSandbox() || refuseHeld(),
+      /* Whether a message sent now would be held back (refuseHeld). */
+      holds: () => holding,
       /* The mentions that go with the message `text`; the picked ones are let go of. */
       take(text) {
         const out = mentionsIn(text, picked, skills || []);
@@ -1852,6 +1899,7 @@
         if (agentsPart && agentsPart.onMessage(m)) { deps.refresh('at'); return; }
         if (hooks && hooks.onMessage(m)) return;
         if (askPart && askPart.onMessage(m)) return;
+        if (m.type === 'codexFirstHold') { setHold(m.on === true); return; }
         if (m.type === 'codexSkills') {
           if (m.seq !== skillsSeq) return;
           skills = Array.isArray(m.skills) ? m.skills.filter((s) => s && s.name && s.mention) : [];

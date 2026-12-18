@@ -5418,6 +5418,9 @@ async function main() {
        the Sidebar: the conversation it starts takes over the page it was typed on, which is not loaded again, and no tab
        is opened or closed for it; before it the page offers no Branch chat (lib/cx-firstsend.js). */
     if (!real && step('cx-firstsend')) await require('./lib/cx-firstsend').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* A new Codex conversation's model pill for a model Codex does not list, its effort, and its first message held back
+       while Codex has not answered the reads of the folder's settings (lib/cx-modelstart.js). */
+    if (!real && step('cx-modelstart')) await require('./lib/cx-modelstart').run({ page, call, check, shot, until, sleep, frameWith });
     /* An OpenCode page's rows as the Claude Code page's steps check them, each on a turn the fake backend plays as a
        step gives it (lib/opencode-turns.js): a read's row that opens nothing (lib/opencode-read-row.js); a folder written
        whole from the root on the file's name's line or the next (lib/opencode-whole-folder.js); the new text of an
