@@ -680,7 +680,11 @@ async function run(t, step) {
                 const at = { at: want.at, before: placeOf(before), after: placeOf(after) };
                 at.ok = at.before.ok && at.after.ok && at.before.top === at.after.top;
                 cell.scroll[side][name] = at;
-                if (!at.ok) cell.off.push(`${side} ${name}: not at ${want.at}${want.words ? ` ${JSON.stringify(want.words)}` : ''} (${JSON.stringify(at.before)} -> ${JSON.stringify(at.after)})`);
+                if (!at.ok) {
+                  cell.off.push(`${side} ${name}: not at ${want.at}${want.words ? ` ${JSON.stringify(want.words)}` : ''} (${JSON.stringify(at.before)} -> ${JSON.stringify(at.after)})`);
+                  at.why = (before && before.why) || null;
+                  if (want.words) at.placed = scroll.lastPlaced();
+                }
               }
               cell.ms[`${side}-${key}`] = Date.now() - t1;
             }

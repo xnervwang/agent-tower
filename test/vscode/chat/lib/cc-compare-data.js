@@ -241,7 +241,8 @@ function newestRecordAt(file) {
 
 /* Writes RECENT in folder `cwd` under `home`, newest first, later than every other conversation of the folder by both
    of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart,
-   or closer when the latest other conversation leaves less room (never under RECENT_LEAST apart). Resolves to { ids,
+   or closer when the latest other conversation leaves less room between it and the newest (never under RECENT_LEAST
+   apart). Resolves to { ids,
    at, apart, latest, later }: their ids and times, how far apart they are, the latest time of any other conversation,
    and the ids of the others still later than the oldest of them (none, unless the folder leaves no room). */
 function writeRecent(home, cwd, now = Date.now()) {
@@ -261,7 +262,7 @@ function writeRecent(home, cwd, now = Date.now()) {
   const latest = others.reduce((m, x) => Math.max(m, x.at), 0);
   const newest = now - 2000;
   const room = newest - latest - 2000;
-  const apart = Math.max(RECENT_LEAST, Math.min(RECENT_APART, Math.floor(room / RECENT.length)));
+  const apart = Math.max(RECENT_LEAST, Math.min(RECENT_APART, Math.floor(room / Math.max(1, RECENT.length - 1))));
   const at = RECENT.map((_, i) => newest - i * apart);
   RECENT.forEach(({ id, words }, i) => {
     write(home, cwd, id, chain(id, cwd, at[i] - 2000, [said(words), reply('Done: see the change in the diff.')], 1));
