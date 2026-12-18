@@ -145,7 +145,8 @@ function readRailCard() {
     probe.style.width = first && first !== 'auto' ? first : '100%';
     document.body.append(probe);
     const bb = box(bottom);
-    ground = { left: bb.left, right: Math.round((bb.left + probe.getBoundingClientRect().width) * 10) / 10, size, fade: parseFloat(cs.paddingTop) || 0 };
+    ground = { left: bb.left, right: Math.round((bb.left + probe.getBoundingClientRect().width) * 10) / 10, size, fade: parseFloat(cs.paddingTop) || 0,
+      by: bottom.classList.contains('cx-rail-by') };
     probe.remove();
   }
   return {
@@ -235,13 +236,19 @@ async function run(t) {
       }
     }
   };
+  /* The rail's place, an open request's column and the bottom bar's ground follow the request in the page's next frames
+     (codex-timeline.js keepRailOver, from requestAnimationFrame and a ResizeObserver), which a slow window draws late:
+     a reading is checked once it shows them done, or after 3 seconds as it is then. */
+  const railDone = (r) => !!r && r.railOn && !r.under.length && !r.overlap && !r.railCovered.length
+    && !(r.ground && r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5 && r.ground.right > r.rail.left + 0.5);
   const measureOne = async (frame, where, width, asked, c) => {
     await post(frame, viewOf(c, Date.now()));
     await cx.pointerAway(frame);
     const got = await until(async () => { const r = await frame.evaluate(readRailCard); return r && r.railOn && Math.abs(r.page.width - width) <= 4 ? r : null; }, 10000, 200)
       || await frame.evaluate(readRailCard);
     await sleep(300);
-    const r = (await frame.evaluate(readRailCard)) || got;
+    const r = (await until(async () => { const x = await frame.evaluate(readRailCard); return railDone(x) ? x : null; }, 3000, 100))
+      || (await frame.evaluate(readRailCard)) || got;
     readings.push({ where, width, card: c.name, r });
     const at = `${where} ${r ? Math.round(r.page.width) : '?'}x${r ? Math.round(r.page.height) : '?'}, ${c.name}`;
     console.log(`    measured ${at}: ${JSON.stringify(r)}`);
