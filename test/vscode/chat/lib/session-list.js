@@ -181,6 +181,21 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     }
     check(made.length === 5, 'five more conversations are made and closed', made);
     if (made.length < 5) return;
+    /* A new conversation with no message yet, open here, is listed as New conversation; once its tab closes before its
+       first message, it leaves the list. */
+    {
+      const before = await h.frontId();
+      await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+      const fresh = await until(async () => { const f = await h.frontId(); return f && f !== before ? f : null; }, 30000);
+      await h.show();
+      const listedNew = !!fresh && !!h.sl && await h.wait((r) => { const x = h.find(r, fresh, 'ungrouped'); return !!x && x.title === 'New conversation' && x.stripe === 'here'; }, 15000);
+      check(!!listedNew, 'a new conversation with no message yet, open in this window, is listed in Ungrouped as New conversation with the solid stripe',
+        fresh && h.sl ? (await h.rows()).filter((r) => r.id === fresh) : { fresh });
+      if (fresh) {
+        await h.closeLoaded(fresh);
+        check(!!await h.wait((r) => !h.find(r, fresh), 15000), 'and once its tab closes before its first message, it is not listed any more');
+      }
+    }
     const [green, ring, permission, red, redRing] = made;
     await call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', sessionId);
     await until(async () => ((await h.frontId()) === sessionId) || null, 15000);
