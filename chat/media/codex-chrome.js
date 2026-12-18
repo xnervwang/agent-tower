@@ -2283,7 +2283,16 @@
        not, and the branch checked out there. */
     let whereNow = { git: true, branch: '' };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
-    function paintWhere() { where.hidden = !whereShown({ started: started(), git: whereNow.git }); }
+    /* Until the page has its first state (chat.js's head, null before it) it cannot tell a conversation that has started
+       from one that has not, so the row is not taken away yet: the host's word that the folder is in no git repository
+       often comes first, and an opened conversation's row went for a frame and came back. */
+    function paintWhere() {
+      const h = typeof deps.head === 'function' ? deps.head() : null;
+      const known = !!(h && h.status);
+      const shown = whereShown({ started: started(), git: whereNow.git });
+      if (!shown && !known && !where.hidden) return;
+      where.hidden = !shown;
+    }
     whereBtn.addEventListener('click', () => {
       hideTip();
       const head = el('div', 'cx-pop-title', whereTitle(started()));

@@ -404,6 +404,13 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
     p.chrome.paint();
     assert.equal(btn.parentNode.hidden, false);
   });
+  /* Before the page has its first state it cannot tell whether the conversation has started: the host's word that the
+     folder is outside git does not take the row away yet, so an opened conversation's row does not go for a frame. */
+  withPage({ head: null }, (p) => {
+    const btn = p.doc.body.querySelector('.cx-where-btn');
+    p.hear({ type: 'cxChromeWhere', git: false, branch: '' });
+    assert.equal(btn.parentNode.hidden, false, 'kept before the first state');
+  });
 });
 
 test('the approval mode: a named profile, a mode the requirements leave out, and Custom', () => withPage({}, (p) => {
