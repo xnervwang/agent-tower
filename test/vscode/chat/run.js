@@ -116,7 +116,9 @@
  * where their editor title buttons and the chat's land. AGENT_TOWER_CHAT_UI_STEPS, a regular expression of the step
  * names in test/vscode/chat/lib/steps.js, takes only the steps it matches and the earlier ones they rely on; each step
  * prints its name as it starts. A pattern that matches none of them runs none (the vscode workflow passes the same
- * pattern to test/vscode/run.js). A failed check keeps a screenshot and each frame's visible text in <out>/failures,
+ * pattern to test/vscode/run.js). AGENT_TOWER_CHAT_UI_MAC_LIKE=1 gives the windows a macOS runner's size and zoom, so
+ * that a check that reads lengths in a zoomed-out window can be tried on Linux or Windows first. A failed check keeps a
+ * screenshot and each frame's visible text in <out>/failures,
  * and VS Code's logs are copied to <out>/vscode-logs at the end. Exits non-zero if a check fails. Needs playwright-core
  * (found through --deps or NODE_PATH). --fonts gives VS Code a fontconfig file of its own, for a machine with no CJK
  * font, where Chinese text would be drawn as boxes. With CI=true and no --vscode, the version of VS Code in
@@ -283,6 +285,10 @@ function cliOf(exe) {
 
 /* The zoom level of this run's windows on macOS (lib/window.js fitZoom), from the first window's size. */
 const ZOOM = { level: 0 };
+/* AGENT_TOWER_CHAT_UI_MAC_LIKE=1 lays a window out as a macOS runner does on any system: 1024 by 678, zoomed out to the
+   level that gives the page about 1440 by 900, so that a screen pixel is 1.44 page pixels as on the runners' Macs. */
+const MAC_LIKE = process.env.AGENT_TOWER_CHAT_UI_MAC_LIKE === '1';
+const MAC_SIZE = MAC_LIKE ? { size: '1024x678' } : {};
 
 function writeSettings(user, extra) {
   fs.mkdirSync(path.join(user, 'User'), { recursive: true });
@@ -458,7 +464,7 @@ async function main() {
     return false;
   };
 
-  const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
+  const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED, ...MAC_SIZE });
   win = w;
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
@@ -472,7 +478,7 @@ async function main() {
     if (r.status !== 0) throw new Error(`installing ${vsix} for window ${name} failed: ${r.out}`);
     if (ownBuild) require('./lib/own-build').ownBuild(q.exts, `window ${name}'s own build`);
     writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
-    const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
+    const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-${name}.log`), ...MAC_SIZE });
     const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
     await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
     return { ...two, ext: ext2 };
@@ -482,7 +488,7 @@ async function main() {
      chat page drops its outline column, and a Mac's own screen may give it another size: there the window is zoomed out
      to the level that brings it nearest to that size, measured on the window itself, and the windows opened after it
      take the same level. A window of that size keeps its zoom. */
-  if (process.platform === 'darwin') {
+  if (process.platform === 'darwin' || MAC_LIKE) {
     const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]).catch(() => null);
     ZOOM.level = at ? fitZoom(at[0], at[1]) : 0;
     if (ZOOM.level) {
@@ -3749,7 +3755,7 @@ async function main() {
               writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', ...settings });
               installed = true;
             }
-            const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-detach-${Date.now()}.log`) });
+            const two = await open({ exe, profile: q, env, playwright, log: path.join(OUT, `vscode-detach-${Date.now()}.log`), ...MAC_SIZE });
             const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
             await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
             return { ...two, ext: ext2 };
@@ -3787,7 +3793,7 @@ async function main() {
            after the start, with its updates turned off as well: the window gets a proxy that answers nothing. */
         writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false,
           'http.proxy': 'http://127.0.0.1:9', 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'] });
-        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-icons-${name}.log`) });
+        const two = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-icons-${name}.log`), ...MAC_SIZE });
         const ext2 = (body, arg, ms) => two.call(`${CHAT} ${body}`, arg, ms);
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
