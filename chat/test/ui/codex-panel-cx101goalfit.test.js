@@ -53,7 +53,7 @@ test('the pill goes up only where the model\'s line has room for all of it', () 
      (about 182px). */
   assert.equal(F.mapFits(92, 289 - 142), true, '346px: room for the pill on the model\'s line');
   assert.equal(F.mapFits(92, 326 - 210), true, '393px: room for the pill on the model\'s line');
-  assert.equal(F.mapFits(92, 205 - 182), false, '262px: no room, the pill keeps its line under the buttons');
+  assert.equal(F.mapFits(92, 205 - 182), false, '262px: no room, the pill keeps a line of its own above the model\'s name');
   assert.equal(F.mapFits(92, 92), true, 'room to the pixel is room');
   assert.equal(F.mapFits(92, 91.5), false, 'half a pixel short is not');
   assert.equal(F.mapFits(0, 200), false, 'no pill shown, nothing goes up');

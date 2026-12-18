@@ -8,7 +8,7 @@
  * #background data-turn-only when the host's map has nothing): it comes and goes with each of those commands, so it
  * takes only the room the row under the box already has. In the narrow box it goes up to the model's line where that
  * line has room for it, as any pill does, and is otherwise left out of the row (media/composer-fit.js marks #tools
- * data-map-off) rather than given a line of its own under the buttons. In a wider box the row is laid out without it,
+ * data-map-off) rather than given a line of its own over the model's. In a wider box the row is laid out without it,
  * and it is put back only if it then fits whole without the row taking another line (media/codex-chrome.js fitWords
  * keeps the same mark). Each file sets and clears the mark only on its own side of the narrow box's width, so the two
  * never undo each other. media/codex-chrome.css draws the mark and gives the narrow box's line of its own only to a
