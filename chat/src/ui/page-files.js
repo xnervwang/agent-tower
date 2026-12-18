@@ -394,6 +394,9 @@ const STYLES = Object.freeze([
   /* A background command's row, a subagent's call row and a background task's end on a Claude Code page, after
      chat.css, claude-row-look.css and claude-look.css, whose rules for them it replaces and whose inks it uses. */
   ['media', 'claude-running-rows.css'],
+  /* A subagent's steps under its call's row on a Claude Code page, after claude-running-rows.css, whose row it adds
+     to, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-agent-steps.css'],
   /* The colours of selected words and of links on a Claude Code or OpenCode page, after claude-look.css, whose inks
      they use. */
   ['media', 'claude-page-inks.css'],
@@ -634,6 +637,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-map-look.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
+  /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
+     Code panel gives the rows of calls it draws no row of its own for, which chat.js reads as window.ClaudeToolNames. */
+  ['media', 'claude-agent-steps.js'],
+  ['media', 'claude-tool-names.js'],
   /* The output of a command the program ran itself (such as /model), drawn as a note with its time and Copy, which
      chat.js reads as window.ClaudeCommandNote; after page-extras.js, whose stamp and split it uses. */
   ['media', 'claude-command-note.js'],

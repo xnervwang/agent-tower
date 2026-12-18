@@ -950,7 +950,8 @@
  *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
  *                    parent when `title` is ''), which leaves its state as it was. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said,
+ *                    task runs in the background once the program has said, `replayed` (replayed only) on a step read
+ *                    back from its own transcript,
  *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
  *                    live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`

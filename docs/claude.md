@@ -76,7 +76,7 @@ Along with the usual chat features, you see the same rows, cards and dialogs as 
 
 ### Tool calls
 
-Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name.
+Each call in a turn has its own row. A `Bash` row shows the description the agent gave the command. It starts open, with the command and its output. You'll find the file name in a `Read` row. For an `Agent` call, look in the row for the subagent's name. While the turn waits for the subagent, its messages and calls appear under that row. A subagent running in the background doesn't show them there, and they don't appear again when you reopen the conversation.
 
 On an `Edit` or `Write` row, click **Open diff** to see the change in VS Code's diff. You see the whole file if it still contains the edit. If the file no longer contains the edit or the `Write` is very large, you see only the changed parts (see [Limits](#limits)). If a `Write` replaced a file, the left side shows the file as it was before the write.
 
@@ -86,7 +86,7 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
-A `TodoWrite` call is an `Update todos` row that says how many items are done, such as `1 of 2 done`. A `ScheduleWakeup` call is a `Schedule wakeup` row with its reason and when it wakes, such as `10m · until 09:13`. A `CronCreate` call is a `Schedule` row with its prompt and its schedule. If the result doesn't say when, the row opens on the call's fields and its result. A `TaskStop` call is a `Stop task` row with the task and the stopped command's description, and its result listed one field per line; the command it stopped says **Stopped**.
+A `TodoWrite` call is an `Update todos` row that says how many items are done, such as `1 of 2 done`. A `ScheduleWakeup` call is a `Schedule wakeup` row with its reason and when it wakes, such as `10m · until 09:13`. A `CronCreate` call is a `Schedule` row with its prompt and its schedule. If the result doesn't say when, the row opens on the call's fields and its result. A `TaskStop` call is a `Stop task` row with the task and the stopped command's description, and its result listed one field per line; the command it stopped says **Stopped**. An `EnterWorktree` call is an `Enter worktree` row with the worktree's name, open on its result, and an `ExitWorktree` call is an `Exit worktree` row. Other calls are named as Claude Code's panel names them, such as `Send message` or `Create task`.
 
 When you type a command such as `/cost` in a message, what it printed appears under it in a box, with its columns lined up. What `/model` set appears as a line across the log, `Switched to` and the model.
 
