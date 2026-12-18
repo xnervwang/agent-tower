@@ -120,8 +120,9 @@ function readForm() {
     dark: document.body.classList.contains('vscode-dark'), wellDark: /\/ 0\.19\)|0\.19\)$/.test(fill) };
 }
 
-/* Runs in the page; reads the MCP servers dialog whose servers could not be read: its failure's words and Try again,
-   Add server in its title bar, and the link that ends its contents. Returns { open: false } while none is open. */
+/* Runs in the page; reads the MCP servers dialog shown when the servers could not be read: the words of the failure and
+   Try again, Add server in its title bar, and the link that ends its contents. Returns { open: false } while none is
+   open. */
 function readUnread() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);

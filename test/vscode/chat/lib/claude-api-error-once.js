@@ -105,7 +105,7 @@ async function run(t) {
       rows && all.map((w, i) => [w.slice(0, 40), rows[i]]));
     common.drewCleanly(check, await c.state(), 'the failed turns');
     await shot('claude-api-error-once-01-live', { features: ['claude-api-error-once'], part: common.EDITOR,
-      expect: `A Claude Code chat tab whose last turns each failed: the message "${TAG} overloaded marked" with one row under it, a red dot, its time and "${FAILURES.overloaded.marked}", "API Error: 529" in red, with a copy icon and Try again under it; then "${TAG} overloaded plain" with one such row, "${FAILURES.overloaded.plain}". Not: the same words a second time as a reply in the text's colour above the red row, nor a time line between the two.` });
+      expect: `A Claude Code chat tab whose last turns each failed: the message "${TAG} overloaded marked" with one row under it, a red dot, its time and "${FAILURES.overloaded.marked}", "API Error: 529" in red, with a copy icon, a bookmark icon right next to it and Try again under it; then "${TAG} overloaded plain" with one such row, "${FAILURES.overloaded.plain}". Not: the same words a second time as a reply in the text's colour above the red row, nor a time line between the two.` });
 
     const dir = path.join(home, '.claude', 'projects', projectName(folder));
     fs.mkdirSync(dir, { recursive: true });

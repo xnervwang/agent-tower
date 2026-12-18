@@ -213,6 +213,9 @@ const STYLES = Object.freeze([
   ['media', 'claude-trust-line.css'],
   /* The ask for a token mode over the message box of every chat page, after chat.css, whose button rules it replaces. */
   ['media', 'token-ask.css'],
+  /* The cards over the message box that ask about a setting stepping aside for a request, after token-ask.css and
+     codex-composer.css, which draw two of them. */
+  ['media', 'dock-yield.css'],
   /* The context ring, the editor's pill and the squeezed row under the message box of a Claude Code or OpenCode page,
      after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-composer-footer.css'],
@@ -512,6 +515,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
   ['media', 'token-ask.js'],
+  /* Those cards stepping aside for a request, after rail-over.js, whose requests it counts, and before chat.js, which
+     makes it. */
+  ['media', 'dock-yield.js'],
   ['media', 'claude-find.js'],
   ['media', 'effort-slider.js'],
   ['media', 'model-menu-focus.js'],

@@ -526,6 +526,9 @@ function createMapper({ now = Date.now } = {}) {
          metadata: the call failed, and its row names the code. */
       const exit = meta && Number.isInteger(meta.exit) && isShell(t) ? meta.exit : null;
       if (exit !== null) display.exitCode = exit;
+      /* Its write says in the same metadata whether the file was there before (`exists`): one that was not is a file
+         the call created, which Focus view's row says as the Claude Code panel's does (media/focus-view.js). */
+      if (meta && meta.exists === false && t.name === 'write') display.created = true;
       out.push({ type: 'toolResult', id, content: text, isError: exit !== null && exit !== 0, display, at: now() });
     } else if (status === 'failed') {
       t.done = true;

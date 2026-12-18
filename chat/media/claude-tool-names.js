@@ -7,12 +7,20 @@
  * The name a Claude Code call's row starts with on a Claude Code page, as the Claude Code panel's new look names a call
  * it has no row of its own for (media/chat.js ownRow):
  *
- *   rowName(name)     the panel's name of tool `name`, or '' where the row keeps the tool's own name. A tool Claude Code
- *                     has is named in words ("Enter worktree", "Send message"), or in the panel's own words for a few
- *                     ("Create task", "List resources", "Notify"); a tool it does not have whose name is two words or
- *                     more run together is named in those words, unless they name a tool it has, and one whose name is
- *                     a name of the panel's is named in brackets ("[bash]"). The tools the panel draws a row of their
- *                     own for, with a name of its own, are left out (OWN_ROWS).
+ *   panelName(name)   the panel's name of tool `name`: its own words for a few tools first ("Update todos", "Plan mode";
+ *                     PowerShell as it is, CALLED); a tool Claude Code has in words ("Enter worktree", "Send message"),
+ *                     or in other words of the panel's for a few ("Create task", "List resources", "Notify"); a tool it
+ *                     does not have whose name is two words or more run together in those words, unless they name a
+ *                     tool it has, and one whose name is a name of the panel's in brackets ("[bash]").
+ *   rowName(name)     the name the row of a call of `name` starts with, or '' where the row keeps the tool's own name:
+ *                     the panel's name of the tool, but "Claude’s plan" and "Edit notebook cell" for the rows that
+ *                     present a plan and edit a cell (ROW_NAMES). The tools the panel draws a row of their own for,
+ *                     with a name of its own, are left out (OWN_ROWS), and so are MCP tools (chat.js mcpRow).
+ *   stepName(name, mcpHead)
+ *                     the name a call of `name` has in a subagent's steps (claude-agent-steps.js), which the panel
+ *                     names as it names the call's row: rowName's, those of the rows left out of it (STEP_NAMES), an
+ *                     MCP tool's server and then the tool's words after a dot, as mcpHead(name) (agent-own.js) gives
+ *                     them, and any other tool's own name.
  *   worktreeRow(item) the row of an EnterWorktree or ExitWorktree call, as the panel draws it: { name, summary, fields,
  *                     said }, `summary` the words after the name (the first of the input's fields the panel looks in
  *                     that is one short line), `fields` the input's other fields as JSON of an object ('' for none),
@@ -35,16 +43,26 @@
     'ReadMcpResourceTool', 'ReadNotifications', 'RemoteTrigger', 'ReportFindings', 'ScheduleWakeup', 'SendFeedback', 'SendMessage', 'SendUserFile',
     'SendUserMessage', 'SetGoal', 'ShareOnboardingGuide', 'ShowOnboardingRolePicker', 'Skill', 'SubagentHandback', 'TaskCreate', 'TaskGet', 'TaskList',
     'TaskStop', 'TaskUpdate', 'TodoWrite', 'ToolSearch', 'WaitForMcpServers', 'WebFetch', 'WebSearch', 'Workflow', 'Write']);
-  /* The tools the panel names in words of its own. */
+  /* The panel's own words for some tools, which name the tool before anything else does: PowerShell keeps its name. The
+     host titles a call's parts with the same words (src/host/open-content.js CALLED). */
+  const CALLED = Object.freeze({ AskUserQuestion: 'Question', EnterPlanMode: 'Plan mode', ExitPlanMode: 'Plan', PowerShell: 'PowerShell',
+    SandboxNetworkAccess: 'Network access', SendToProject: 'Send to project', TodoWrite: 'Update todos', ToolSearch: 'Search tools' });
+  /* The tools the panel names in words of its own in place of their names' words. */
   const OWN_NAMES = Object.freeze({
     CronCreate: 'Schedule', CronDelete: 'Cancel schedule', CronList: 'List schedules', ListMcpResourcesTool: 'List resources', PushNotification: 'Notify',
     ReadMcpResourceDirTool: 'Read resource folder', ReadMcpResourceTool: 'Read resource', ScheduleWakeup: 'Schedule wakeup', SubagentHandback: 'Send report',
     TaskCreate: 'Create task', TaskGet: 'Read task', TaskList: 'List tasks', TaskStop: 'Stop task', TaskUpdate: 'Update task',
   });
   /* Other names the panel gives its rows, which a tool it does not have is not given. */
-  const OTHER_NAMES = Object.freeze(['Question', 'Plan mode', 'Plan', 'PowerShell', 'Network access', 'Send to project', 'Update todos', 'Search tools', 'Chart']);
+  const OTHER_NAMES = Object.freeze([...Object.values(CALLED), 'Chart']);
+  /* The rows the panel names otherwise than it names their tool: the call that presents a plan, a notebook cell's edit. */
+  const ROW_NAMES = Object.freeze({ ExitPlanMode: 'Claude\u2019s plan', NotebookEdit: 'Edit notebook cell' });
   /* The tools whose row the panel draws with a name of its own, which the row keeps as the page names it. */
   const OWN_ROWS = new Set(['AskUserQuestion', 'ToolSearch', 'SandboxNetworkAccess', 'TaskOutput', 'AgentOutputTool', 'Search']);
+  /* What those rows, and a call of Task (Agent's older name), are named in a subagent's steps, where the page draws
+     no row of their own for them. */
+  const STEP_NAMES = Object.freeze({ AskUserQuestion: 'Question', ToolSearch: 'Search tools', SandboxNetworkAccess: 'Network access', Task: 'Agent' });
+  const own = (map, key) => (Object.prototype.hasOwnProperty.call(map, key) ? map[key] : '');
   /* A name of two words or more run together, each capitalised. */
   const RUN_TOGETHER = /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/;
   /* Names the panel gives rows of tools that are not among TOOLS. */
@@ -68,6 +86,7 @@
   function panelName(name) {
     const n = String(name || '');
     if (!n) return '';
+    if (own(CALLED, n)) return CALLED[n];
     if (KNOWN.has(n)) return OWN_NAMES[n] || words(n);
     if (taken(n)) return `[${n}]`;
     const w = words(n);
@@ -76,8 +95,14 @@
   function rowName(name) {
     const n = String(name || '');
     if (!n || OWN_ROWS.has(n) || /^mcp__/.test(n)) return '';
-    const p = panelName(n);
+    const p = own(ROW_NAMES, n) || panelName(n);
     return p === n ? '' : p;
+  }
+  function stepName(name, mcpHead) {
+    const n = String(name || '');
+    const head = /^mcp__/.test(n) && typeof mcpHead === 'function' ? mcpHead(n) : null;
+    if (head && head.name) return head.tool ? `${head.name} \u00b7 ${head.tool}` : head.name;
+    return rowName(n) || own(STEP_NAMES, n) || n;
   }
 
   /* The fields the panel looks in, in order, for the words after a tool's name, and the most characters they may have. */
@@ -105,5 +130,5 @@
     return { name: words(name), summary: key ? input[key].trim() : '', fields: rest.length ? JSON.stringify(Object.fromEntries(rest)) : '', said };
   }
 
-  return { rowName, panelName, words, worktreeRow, TOOLS, OWN_NAMES, OWN_ROWS, ENTERED_TAIL, SUMMARY_KEYS };
+  return { rowName, panelName, stepName, words, worktreeRow, TOOLS, CALLED, OWN_NAMES, OWN_ROWS, ENTERED_TAIL, SUMMARY_KEYS };
 }));

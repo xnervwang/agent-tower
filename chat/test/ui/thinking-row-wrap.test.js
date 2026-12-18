@@ -7,7 +7,8 @@
  * A thinking row in a log too narrow for it, on every agent's page: its time, its delay, its model and its words wrap
  * after the time and after each "·", each part whole,
  * and the words stay with their arrow, as the Claude Code panel's new look keeps them in one box. Nothing of the row
- * runs past the log's right edge.
+ * runs past the log's right edge. A row with no time to show (one opened from history without it, or the times turned
+ * off) keeps no room for it, so that its model and, once it wraps, its words start at one edge.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -30,6 +31,14 @@ test("a thinking row's dot ends its line, and a call's figures are written as be
   assert.match(dot, /content: '\\00a0\\00b7\\00a0\\200b';/, 'glued to the delay, the break after it');
   assert.match(dot, /white-space: normal;/);
   assert.match(rule('body:not([data-off~="timestamps"]) .elapsed + .call-figures::before'), /content: ' \\00b7  ';/, "a call's row keeps its own");
+});
+
+test('a thinking row with no time to show keeps no room for it: no 6px after an empty time, no space before its model', () => {
+  assert.match(rule('details.reasoning:not(.aside) > summary > .time:empty'), /display: none;/, 'the empty time takes no room, nor its 6px');
+  const lead = rule('details.reasoning:not(.aside) > summary > .time:empty + .call-figures::before,\nbody[data-off~="timestamps"] details.reasoning:not(.aside) > summary > .call-figures::before');
+  assert.match(lead, /content: none;/, 'the model starts where the row does, with no time before it and with the times turned off');
+  assert.match(rule('details.reasoning .time, details.reasoning .elapsed'), /margin-right: 6px;/, 'a time that shows keeps its 6px');
+  assert.match(rule('.call-figures::before'), /content: ' ';/, 'and the space before the model after it');
 });
 
 test("a hook's feedback and a notice, drawn as a thinking row, keep their own wrapping", () => {

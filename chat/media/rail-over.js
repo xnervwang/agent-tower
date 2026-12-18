@@ -10,8 +10,10 @@
  * log's part of the page, is the rail's --rail-ask-top, which the page's #rail rules keep it 4px over (codex-chrome.css,
  * claude-row-look.css); a figure standing on a request's top edge (claude-perch.css) counts with the request. Where the
  * rail has no room over it, less than the rail's height and 4px over and under it, the request in the log takes rail-by,
- * and so does the bottom bar with a request in the message box's place where the rail reaches past the bar's fading
- * strip; the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
+ * and so does the bottom bar with a request in the message box's place where the rail reaches within 4px of what of the
+ * bar covers it: the foot of the bar's fading strip where the rail stands over the bar (a Claude Code or OpenCode page,
+ * claude-menu-look.css), the bar's top where the bar stands over the rail (a Codex page, whose rail ends 4px over it,
+ * codex-chrome.css); the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
  * the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
  * suggestion of Approve for me (codex-composer.js) waits in the message box's place as such a request does and counts
  * as one; it never settles, it goes. Measured again in the next frame once a request is painted, opens, settles or
@@ -58,6 +60,12 @@
     const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
     return Math.round(Math.floor(v * dpr + 1e-4) / dpr * 1000) / 1000;
   }
+  /* Whether the bottom bar, whose computed style is `barStyle`, stands over the rail, its z-index above the rail's in
+     the page's one stacking context: then its fading strip covers the rail from the bar's top. */
+  function coveredBy(rail, barStyle) {
+    const z = (v) => { const n = parseInt(v, 10); return Number.isFinite(n) ? n : 0; };
+    return !!barStyle && z(barStyle.zIndex) > z(getComputedStyle(rail).zIndex);
+  }
   /* A figure on a request's top edge drawn or hidden (claude-perch.js toggles these on it and on its stage). */
   const FIGURE = ['data-off', 'data-cut'];
   const isFigure = (n) => !!n && !!n.classList && (n.classList.contains('cc-perch') || n.classList.contains('cc-perch-stage'));
@@ -93,14 +101,16 @@
       const h = rail.hidden ? 0 : heightOf(rail);
       const by = top !== null && h > 0 && top < h + 8;
       for (const c of asks) if (c.classList.contains('rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('rail-by');
-      /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
-         over the bar (chat.css #rail lets it into the bar's fading strip up to 4px short of the strip's foot, and no
-         higher than 4px under the log's top), the bar takes rail-by. */
+      /* A request in the message box's place is in the bottom bar. Where the rail has no room over the bar (the page's
+         #rail rules let it into the bar's fading strip up to 4px short of the strip's foot where it stands over the bar,
+         end it 4px over the bar's top where the bar stands over it, and place it no higher than 4px under the log's
+         top), the bar takes rail-by. */
       const bar = document.getElementById('bottom');
       if (bar && bar.classList) {
         let low = false;
         if (h > 0 && asks.some((c) => c.parentElement && c.parentElement.id === 'dock')) {
-          const fade = parseFloat(getComputedStyle(bar).paddingTop) || 0;
+          const barStyle = getComputedStyle(bar);
+          const fade = coveredBy(rail, barStyle) ? 0 : parseFloat(barStyle.paddingTop) || 0;
           low = rail.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + fade - 4 + 0.5;
         }
         if (bar.classList.contains('rail-by') !== low) bar.classList.toggle('rail-by');
@@ -138,5 +148,5 @@
     return { request, keep, measure };
   }
 
-  return { create, ASKS, topOf, onDots };
+  return { create, ASKS, topOf, onDots, coveredBy };
 }));

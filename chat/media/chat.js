@@ -1502,8 +1502,8 @@
   /* Of `rows`, the log's rows in order as { fail, later } (fail: the row of an error a turn ended with; later: a row
      after which an earlier error is not the conversation's latest, a reply, a step of a turn or a message of yours not
      still queued), the index of the failed row no such row follows, under which a Claude Code or OpenCode page keeps
-     Copy and the way on (Switch model, Try again) at rest, as the panel's new look offers them under the latest reply
-     only; -1 for none. */
+     Copy, Bookmark and the way on (Switch model, Try again) at rest, as the panel's new look offers them under the
+     latest reply only; -1 for none. */
   function latestFailure(rows) {
     for (let i = rows.length - 1; i >= 0; i--) {
       if (rows[i].fail) return i;
@@ -3334,6 +3334,9 @@
   /* Every chat page's card over the message box asking which features may add to the agent's context, which the first
      message a chat page of the window sends puts up (media/token-ask.js). */
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
+  /* That card, and the other cards over the message box that ask about a setting, out of the page while a request waits
+     on it (media/dock-yield.js). */
+  if (window.DockYield) window.DockYield.create({ doc: document, dock, log: $('log') });
   /* A Claude Code page's cards for the calls that reach claude.ai, such as SendToProject (media/claude-cloud.js). */
   const CLOUD = AGENT === 'Claude Code' && window.ClaudeCloud ? window.ClaudeCloud.create({ el, doc: document, win: window }) : null;
   /* A Claude Code page's auto mode line at the top of the message box (media/claude-permission-mode.js). The
@@ -3974,9 +3977,47 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
       if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
     }
+    keepOptions(target);
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
+  }
+  /*
+   * Where an inline code of a reply does not break, on every agent's page, as the Claude Code panel keeps it: one that
+   * is a single option, a hyphen and at most 15 characters more with no space (`--month`, `-v`), is kept whole, so that
+   * it goes to the next line as one when it does not fit (data-whole); in a longer one the hyphens that start an
+   * option, `-x` or `--name` at its start or after a space, and a `--` alone, are kept with what follows
+   * (span[data-hyphens]), so that it breaks before the option rather than after its hyphens. A code longer than the
+   * line still breaks where it must (chat.css). Not a code inside a link, which the panel leaves as it is, nor a text
+   * of the code of more than HYPHENS_MOST characters. Done before the long words are given their breaks.
+   */
+  const WHOLE_CODE = /^-\S{1,15}$/;
+  const OPTION_HYPHENS = /(^|\s)(--?(?=[A-Za-z])|--(?!\S))/;
+  const HYPHENS_MOST = 1000;
+  function keepOptions(target) {
+    for (const code of target.querySelectorAll('code')) {
+      if (code.closest('pre, a')) continue;
+      if (WHOLE_CODE.test(code.textContent)) { code.dataset.whole = ''; continue; }
+      for (const n of [...code.childNodes]) {
+        if (n.nodeType !== 3 || n.nodeValue.length > HYPHENS_MOST) continue;
+        /* The parts come in threes: the text before, the space before the hyphens, which goes with that text, and the
+           hyphens. */
+        const parts = n.nodeValue.split(OPTION_HYPHENS);
+        if (parts.length < 3) continue;
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < parts.length; i += 3) {
+          const before = parts[i] + (parts[i + 1] || '');
+          if (before) frag.appendChild(document.createTextNode(before));
+          if (i + 2 < parts.length) {
+            const glue = document.createElement('span');
+            glue.dataset.hyphens = '';
+            glue.textContent = parts[i + 2];
+            frag.appendChild(glue);
+          }
+        }
+        n.replaceWith(frag);
+      }
+    }
   }
 
   /* A reply's table scrolls sideways in a box of its own, named Table, as the Claude Code panel's new look draws one; the
@@ -4296,7 +4337,8 @@
     })).map((i) => kids[i]));
     for (const n of kids) if (said(n.classList)) n.classList.toggle('last-reply', last.has(n));
     if (AGENT !== 'Codex') {
-      /* And the latest failed row, which alone keeps Copy and the way on at rest (P.latestFailure, chat.css .last-fail). */
+      /* And the latest failed row, which alone keeps Copy, Bookmark and the way on at rest (P.latestFailure, chat.css
+         .last-fail). */
       const latest = P.latestFailure(kids.map((n) => {
         const c = n.classList;
         return { fail: c.contains('turn-error'), later: shown(n) && n !== statusEl && n !== queuedEl && (ends(c, n) || (c.contains('msg') && c.contains('reply'))) };
@@ -5995,11 +6037,12 @@
   /* A call's IN or OUT box opens its whole text in an editor on a click while it shows only part of it, as the Claude
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
-    /* Not a command's output on a Codex page, nor its command while it runs: a click in a command's box on Codex's page
-       opens nothing (Open in editor under a long output still does). A folded command's box opens whatever it shows
-       (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's does
-       (WS.boxOpens; WS is undeclared where a check runs this on its own). */
-    const cut = () => !(CT && entry.item && P.isShell(entry.item.name) && (part === 'output' || entry.item.state === 'running'))
+    /* Not a command's box on a Codex page, its output or the command itself: a click in either on Codex's page opens no
+       editor (it shows a long command whole where it is; Open in editor under a long output still opens the output),
+       and a command too long for its box, as a narrow page makes many, stays in it. A folded command's box opens
+       whatever it shows (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's
+       does (WS.boxOpens; WS is undeclared where a check runs this on its own). */
+    const cut = () => !(CT && entry.item && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
@@ -6985,10 +7028,11 @@
 
   /* The error a turn ended with, on every agent's page, as the Claude Code panel's new look draws a failed
      reply: a red dot, the time and the delay after the turn's message, the error's first words in red (P.errorHead) and
-     the rest in the text's colour; under it Copy, and Switch model, which opens the model list, or Try again, which
-     sends what P.againWords gives while the conversation is idle, where the error calls for one (P.errorWays); under
-     an earlier failed row than the latest, as on the panel, Copy only while the pointer or the focus is on it and no
-     way on (.last-fail, markLines). */
+     the rest in the text's colour; under it Copy, on a Claude Code or OpenCode page Bookmark, which marks the row as a
+     reply's Bookmark marks its reply (toggleMark, the click on the log's reply-act buttons), and Switch model, which
+     opens the model list, or Try again, which sends what P.againWords gives while the conversation is idle, where the
+     error calls for one (P.errorWays); under an earlier failed row than the latest, as on the panel, Copy and Bookmark
+     only while the pointer or the focus is on it or the row is bookmarked, and no way on (.last-fail, markLines). */
   function fillTurnError(entry, item) {
     if (entry.sys) { entry.sys = null; entry.el.replaceChildren(); }
     if (!entry.fail) {
@@ -7012,10 +7056,16 @@
         if (asked && (!head || head.status === 'idle')) api.postMessage({ type: 'send', text: asked });
       });
       const ways = el('div', 'error-ways');
-      ways.append(copy, model, again);
+      ways.append(copy);
+      if (AGENT !== 'Codex') {
+        entry.markBtn = actButton('error-bookmark', 'bookmark', 'Bookmark response');
+        ways.append(entry.markBtn);
+      }
+      ways.append(model, again);
       entry.el.replaceChildren(meta, words, ways);
       entry.fail = { time, lead, rest, model, again };
     }
+    if (entry.markBtn) paintMark(entry, item);
     entry.el.classList.add('turn-error', 'tl', 'state-error');
     stampIn(entry.fail.time, item);
     const said = P.errorHead(item.text);
@@ -8296,8 +8346,9 @@
       if (e.branchBtn.title !== title) { e.branchBtn.title = title; e.branchBtn.setAttribute('aria-label', title); }
     }
   }
-  function paintMark(host) {
-    const on = marked.has(host.item.id);
+  /* `item`: the row's, given where the entry does not hold it yet (fillTurnError). */
+  function paintMark(host, item = host.item) {
+    const on = marked.has(item.id);
     host.markBtn.classList.toggle('on', on);
     host.markBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
     host.markBtn.title = on ? (AGENT !== 'Codex' ? 'Remove bookmark' : 'Remove the bookmark') : MARK_TIP;
@@ -9344,11 +9395,12 @@
            draws this row again as it folds, unfolds or is answered). */
         if (HR) HR.paint(entry, HR.holds(item, card), freed);
         /* How a call ended, where it folds the row's change, is a button with the caret after it (claude-ended-fold.js),
-           and so is the change's count, or a write's count of its lines while no request holds the row or its folded
-           card frees it, and Command while a command's request waits; after HR, which gives a row that is not held its
-           arrow back, as this hides the row's arrow for the caret's. */
+           and so is the change's count (its figures, or a whole text's count of its lines alone, a notebook cell's
+           "1 line"), or a write's count of its lines while no request holds the row or its folded card frees it, and
+           Command while a command's request waits; after HR, which gives a row that is not held its arrow back, as this
+           hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
-          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
+          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del, .n-lead)'), lines: !!lines, freed, waiting, change })
           || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })
           || (listed && SCT.foldOf(entry.countEnd)), entry.open);
         /* The head is then no button of its own, as the panel's: Tab reaches that button, not the head before it. */
@@ -12632,9 +12684,10 @@
       times: child && child.since ? `${stamp(child.since)}${child.ended ? `→${clock(child.ended)}` : ''}` : '',
       show: sub ? () => { bgEl.open = true; showDetail(sub.key); } : null,
     });
-    /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says. */
+    /* What the subagent does, under the row, unless it runs in the background, as the agent map or its call says; each
+       of its calls named as the panel names that call's row (TN.stepName). */
     if (CAS) CAS.paint(entry, item, { doc: document, background: (!!sub && sub.backgrounded === true) || P.inputField(item && item.input, 'run_in_background') === true,
-      render: (target, text) => renderMarkdown(target, text), name: (tool) => (TN && TN.rowName(tool)) || tool });
+      render: (target, text) => renderMarkdown(target, text), name: (tool) => (TN ? TN.stepName(tool, O.mcpHead) : tool) });
   }
   /* Draws again the row of the call that started the subagent a request (`item`) is from, once the request's row is
      drawn: that call's line says whether the subagent waits on a request (childWaits()), and an update draws the call's
@@ -13851,9 +13904,9 @@
   let refocusTimer = 0;
   /* When the user last changed the message box's text, for P.keysAnswer. */
   let typedAt = -Infinity;
-  /* When the message box last took the focus back here, for a Codex page's approvals (focusComingAsk); -Infinity again
-     once the focus leaves the box, which is then no longer where this page put it. Only the timer below knows that the
-     page moved the focus, not the user: the box's focus event is the same for a click, Tab and input.focus(). */
+  /* When the message box last took the focus back here, for a Codex page's questions (focusComingQuestion); -Infinity
+     again once the focus leaves the box, which is then no longer where this page put it. Only the timer below knows
+     that the page moved the focus, not the user: the box's focus event is the same for a click, Tab and input.focus(). */
   let refocusedAt = -Infinity;
   if (CH) input.addEventListener('blur', () => { refocusedAt = -Infinity; });
   function noteAsks() {
@@ -13875,10 +13928,9 @@
   }
 
   /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
-     while the focus is in no field that takes typed text (codex-chrome.js askTakesFocus): not from the message box,
-     which stays under the card here, unless this page put the focus back in the box once the request before was
-     answered and the box is still empty, nothing typed since, so that Enter allows one request after another as on
-     Codex's page. Once for each request, when its card can first take the focus, and not while the page has not got
+     as Codex's own page has it: from the message box too, whatever it holds, the words typed there staying in it, and
+     from what takes no typed text, not from another field such as the Find in session bar's (codex-chrome.js
+     approvalTakesFocus). Once for each request, when its card can first take the focus, and not while the page has not got
      the focus or a dialog of the page's is open, which keeps its own. Until the card shows it is looked for again a
      frame later, ASK_FOCUS_FRAMES times. */
   const ASK_FOCUS_FRAMES = 10;
@@ -13894,12 +13946,12 @@
     }
     askFocused.add(entry);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
-    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
+    if (window.CodexChrome.approvalTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
   }
 
-  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst), by
-     the rule an approval's takes it by (focusComingAsk, askTakesFocus): from what takes no typed text, and from the
-     message box only while it is empty with the focus the page put back there after the request before. Once for each
+  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst)
+     (codex-chrome.js askTakesFocus): from what takes no typed text, and from the message box only while it is empty
+     with the focus the page put back there after the request before. Once for each
      question, a frame later while its card is not drawn yet. */
   function focusComingQuestion(tries) {
     const ask = dockedAsk();
@@ -17206,6 +17258,26 @@
      call's row opened by a click. It moves the rows under the pinned message too, which is placed again. */
   log.addEventListener('toggle', () => { paintToBottom(); schedulePin(); }, true);
   log.addEventListener('click', () => requestAnimationFrame(() => { paintToBottom(); schedulePin(); }));
+  /* The log's rows also change height with no scroll and no click that reaches the log: a box folded again by its
+     Show less, which keeps its click to itself, a row taken out, an image or a diagram drawn late. The button is painted
+     again then too, once the rows are laid out, so that it does not stay over a log that is at its end now. While the
+     log follows its end it is only hidden there, not shown: the log comes back to its end with the next update, as it
+     does when it grows by itself. Each row is watched as it goes in, the log's own children only. */
+  if (toBottom && typeof ResizeObserver === 'function' && typeof MutationObserver === 'function') {
+    const resized = () => { if (!stick || atBottom()) paintToBottom(); };
+    const rowSizes = new ResizeObserver(resized);
+    let rowsFrame = 0;
+    const rowsGone = () => { if (!rowsFrame) rowsFrame = requestAnimationFrame(() => { rowsFrame = 0; resized(); }); };
+    for (const e of log.children) rowSizes.observe(e);
+    new MutationObserver((list) => {
+      let gone = false;
+      for (const m of list) {
+        for (const n of m.addedNodes) if (n.nodeType === 1) rowSizes.observe(n);
+        for (const n of m.removedNodes) if (n.nodeType === 1 && !n.isConnected) { rowSizes.unobserve(n); gone = true; }
+      }
+      if (gone) rowsGone();
+    }).observe(log, { childList: true });
+  }
   /* A row you open or close with a click keeps its head where it was, under the pointer. The browser would keep the row
      after it in place instead (scroll anchoring), so that a row opened at the log's end moved its head up by all it
      grew; the log comes back to its end with the next update, as when it grows by itself. */

@@ -105,9 +105,16 @@ test('1.x: write and edit requests carry the file before and after', async (t) =
   const { oc } = setup(t, 'v1-edit.jsonl', V1);
   const s = await oc.createSession(CWD);
   const perms = [];
-  s.on((ev) => { if (ev.type === 'permission') { perms.push(ev.request); setImmediate(() => s.respondPermission(ev.requestId, 'allowOnce')); } });
+  const results = [];
+  s.on((ev) => {
+    if (ev.type === 'toolResult') results.push(ev);
+    if (ev.type === 'permission') { perms.push(ev.request); setImmediate(() => s.respondPermission(ev.requestId, 'allowOnce')); }
+  });
   await s.send('Create a file hello.txt containing exactly the line: hello world. Use the write tool.');
   await s.send('Change hello.txt so the line reads: hello there. Use the edit tool.');
+  const created = results.map((r) => !!(r.display && r.display.created));
+  assert.ok(results.length >= 2 && created[0] && created.slice(1).every((x) => !x),
+    `the write of a file that was not there is marked created, from its metadata's exists, and no call after it: ${JSON.stringify(created)}`);
   assert.equal(perms.length, 2);
   assert.equal(perms[0].kind, 'write');
   assert.equal(perms[0].tool, 'write');

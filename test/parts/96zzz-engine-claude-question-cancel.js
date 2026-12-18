@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A Claude Code question (AskUserQuestion) the user cancels or declines on its card (src/engines/claude/conversation.js
- * respondQuestion): the program is answered as Claude Code's own panel answers it, a denial with the panel's words, an
- * interrupt and the user's rejection, and nothing else is sent; how the turn then ends is the program's to say, so a
- * program that goes on after the denial ends the turn as it ends any other, with no Interrupted row, and one that stops
- * there ends it once as stopped. A page drawn again from the transcript draws the turn's end as the page drew it while
- * the conversation ran. One question and two; cancelled and declined. The program is a stand-in in this process, with
+ * respondQuestion): the program gets the same answer Claude Code's own panel gives, a denial with the panel's words, an
+ * interrupt and the user's rejection, and nothing else is sent; how the turn then ends is up to the program, so a
+ * program that goes on after the denial ends the turn normally, with no Interrupted row, and one that stops
+ * there ends it once as stopped. Opened again from the transcript, the page shows the turn's end as it did while the
+ * conversation ran. One question and two; cancelled and declined. The program is a stand-in in this process, with
  * made-up ids.
  */
 const fs = require('fs');
@@ -18,12 +18,12 @@ const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
 
 const SID = 'c0ffee00-0000-4000-8000-00000000c6a2';
-/* The words Claude Code's panel gives a denied call the user did not explain. */
+/* The words Claude Code's panel sends for a denied call when the user gives no reason. */
 const PANEL_DENIED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
 const STOPPED_MARK = '[Request interrupted by user for tool use]';
 
 /* A spawn that starts a stand-in program in this process; `script(api)` runs once per start: api.next(pred) resolves
-   with the next message the conversation writes that `pred` takes, api.out(msg) writes a line to the conversation, and
+   with the next message from the conversation that `pred` accepts, api.out(msg) writes a line to the conversation, and
    api.interrupts counts the interrupt requests the conversation sent. A control request the script does not take is
    answered with success. */
 function scripted(script) {
@@ -71,7 +71,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const VM = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
   const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what} timed out`)), ms))]);
   const page = (evs) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...evs], null, () => Date.parse('2026-12-16T12:00:00.000Z'));
-  /* What a page drawn from `evs` ends the turn with: the reason of its figures (the page adds an Interrupted row for
+  /* How a page drawn from `evs` ends the turn: the reason its figures give (the page adds an Interrupted row for
      'aborted'), the decision on the question's row, and the words of the replies. */
   const drawn = (evs) => {
     const s = page(evs);
@@ -89,7 +89,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   /*
    * One turn whose only call is AskUserQuestion with `questions`, answered with `answer`. After a denial the program
-   * either goes on, giving the model's reply and ending the turn as it ends any (`ending` 'goes on'), or stops there as
+   * either goes on, giving the model's reply and ending the turn normally (`ending` 'goes on'), or stops there as
    * Claude Code does when told to interrupt: the stopped mark and a result whose terminal reason is aborted_tools
    * ('stops'). Its events, what the program was told, the interrupt requests it was sent, and the transcript lines of
    * the turn as the program would keep them.
@@ -123,7 +123,7 @@ module.exports = async ({ eq, tmp, root }) => {
     return { evs, response, interrupts };
   };
 
-  /* The transcript the program keeps of such a turn, read again (history.js) as a conversation opened again is. */
+  /* The transcript the program keeps of such a turn, read back by history.js the way a reopened conversation is. */
   const replayed = async (questions, message, ending, name) => {
     let at = Date.parse('2026-12-16T10:00:00.000Z');
     let n = 0;
@@ -146,12 +146,12 @@ module.exports = async ({ eq, tmp, root }) => {
       const goes = await askTurn(questions, { action }, 'goes on');
       const stops = await askTurn(questions, { action }, 'stops');
       eq([goes.response, stops.response], [told, told],
-        `${qname}, ${action}: the program is told no in Claude Code's panel's words, to interrupt, as the user's rejection, as the panel tells it`);
-      eq([goes.interrupts, stops.interrupts], [0, 0], `${qname}, ${action}: and no interrupt request is sent besides, as the panel sends none`);
+        `${qname}, ${action}: the program gets the panel's own answer: a denial in its words, an interrupt, and the user's rejection`);
+      eq([goes.interrupts, stops.interrupts], [0, 0], `${qname}, ${action}: and no separate interrupt request is sent, as the panel sends none`);
       eq([goes.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action), stops.evs.filter((e) => e.type === 'questionSettled').map((e) => e.action)],
-        [[action], [action]], `${qname}, ${action}: the question settles as the page answered it`);
+        [[action], [action]], `${qname}, ${action}: the question settles with the page's answer`);
       eq(goes.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['endTurn'],
-        `${qname}, ${action}: a program that goes on after the denial ends the turn as it ends any other, not as stopped`);
+        `${qname}, ${action}: a program that goes on after the denial ends the turn normally, not as stopped`);
       eq(drawn(goes.evs), { ends: ['endTurn'], question: 'dismissed', replies: ['No answer, so I stopped.'] },
         `${qname}, ${action}: so the page draws the question dismissed and the reply after it, with no Interrupted row`);
       eq(stops.evs.filter((e) => e.type === 'turnEnd').map((e) => e.reason), ['aborted'],
@@ -160,7 +160,7 @@ module.exports = async ({ eq, tmp, root }) => {
       const goesAgain = await replayed(questions, goes.response.message, 'goes on', `${qname.replace(/ /g, '-')}-${action}-goes`);
       const stopsAgain = await replayed(questions, stops.response.message, 'stops', `${qname.replace(/ /g, '-')}-${action}-stops`);
       eq([drawn(goesAgain), drawn(stopsAgain).ends, drawn(stopsAgain).question], [drawn(goes.evs), drawn(stops.evs).ends, 'dismissed'],
-        `${qname}, ${action}: the conversation opened again draws the turn's end and the question as the page drew them while it ran`);
+        `${qname}, ${action}: reopened, the conversation shows the turn's end and the question as the page showed them while it ran`);
     }
   }
 };

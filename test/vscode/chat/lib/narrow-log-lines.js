@@ -5,19 +5,19 @@
 'use strict';
 /*
  * A narrow chat's log on each agent's page, for test/vscode/chat/run.js: with an editor beside the chat and the chat's
- * group about 395 pixels wide, the page is drawn a turn with a thinking row that has its time, its delay (none on a
+ * group about 395 pixels wide, the page is sent a turn with a thinking row that has its time, its delay (none on a
  * Codex page) and its model, a command whose time line has its time, its delay and the turn's figures (the context's
- * share, the cost and the model), then an Agent Tower notice, the long line of the program's that tells of commands
- * left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
+ * share, the cost and the model), then an Agent Tower notice: the program's long line about commands left running. On a Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in
  * claude of lib/t3-replies-common.js) and an OpenCode page alike, nothing of them runs past the log's column or under
  * the rail, and the log does not scroll sideways, so no scrollbar under it takes its height: the notice wraps on the
  * Claude Code and OpenCode pages and is cut with an ellipsis on a Codex page, whose notice is one folded line; the
  * thinking row wraps after its parts, its words with their arrow; the command's time line wraps between its parts, each
- * whole. The time line under the reply, one line, keeps the time, the turn's duration and the context share, each whole
+ * whole. A second thinking row after the command has no time, as a conversation opened from history has none: it keeps
+ * no room for one, its model starting at the row's left edge and each of its lines at that edge. The time line under
+ * the reply, one line, keeps the time, the turn's duration and the context share, each whole
  * and with no ellipsis: the cost and the model are left out of it in so narrow a log, and the hover of its figures
- * names them. The reply's Copy and Bookmark, which lie on the time line's row, take the pointer at their centres, the
- * line letting it through to them, there and again with the editor beside the chat closed and the chat as wide as the
- * window.
+ * names them. The reply's Copy and Bookmark, which lie on the time line's row, get the pointer at their centres, the
+ * line letting it through, there and again with the editor beside the chat closed and the chat as wide as the window.
  */
 const path = require('path');
 const fs = require('fs');
@@ -40,6 +40,8 @@ const NOTICE = 'Agent Tower notice, not a message from the user: 2 commands this
 const COMMANDS = { codex: ['exec_command', { command: 'npm run watch' }], claude: ['Bash', { command: 'npm run watch', description: 'Start the build watch' }],
   opencode: ['bash', { command: 'npm run watch', description: 'Start the build watch' }] };
 const MODELS = { codex: 'gpt-5.5-codex-max', claude: 'claude/claude-opus-5-5-20261201', opencode: 'amazon-bedrock/anthropic.claude-opus-5-5-20261201-v1:0' };
+/* The words of the thinking row drawn without a time. */
+const UNTIMED = 'Checking that the watch has settled.';
 
 /* The turn and the notice each page is drawn, as the view model gives them for `engine`, its times just past. */
 function viewFor(engine) {
@@ -52,11 +54,18 @@ function viewFor(engine) {
     { type: 'usage', input: 61000, output: 400, contextUsed: 61400, contextWindow: 1000000, costUsd: 0.031 },
     { type: 'toolCall', id: 'nl1-call', name: COMMANDS[engine][0], input: COMMANDS[engine][1], at: t0 + 14000 },
     { type: 'toolResult', id: 'nl1-call', content: 'watching', at: t0 + 15000 },
+    { type: 'reasoning', delta: UNTIMED, at: t0 + 15500, durationMs: 2000 },
     { type: 'text', delta: 'Started it; it is watching the build now.', at: t0 + 16000 },
     { type: 'turnEnd', turnId: 'nl1', reason: 'endTurn', at: t0 + 17000 },
     { type: 'userMessage', text: NOTICE, synthetic: true, at: t0 + 20000 },
   ];
-  return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 21000));
+  const view = vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 21000));
+  /* The view model gives every row a time; the second thinking row is drawn without one, as a row from history. */
+  return { ...view, items: view.items.map((it) => {
+    if (it.kind !== 'reasoning' || it.text !== UNTIMED) return it;
+    const { at, ...rest } = it;
+    return rest;
+  }) };
 }
 
 /* In the page: the buttons under the log's last reply that has them, each with what the pointer meets at its centre
@@ -96,9 +105,17 @@ function narrowLog() {
     const parts = [...sm.children].filter(shown);
     const label = sm.querySelector('.label');
     const caret = sm.querySelector('.thought-caret');
+    const time = sm.querySelector(':scope > .time');
     const mid = (n) => { const b = [...n.getClientRects()].pop(); return b ? b.top + b.height / 2 : 0; };
+    /* Where the row's parts start: its content box's left edge, and the left of each line its parts are on. */
+    const sc = getComputedStyle(sm);
+    const edge = sm.getBoundingClientRect().left + parseFloat(sc.borderLeftWidth) + parseFloat(sc.paddingLeft);
+    const starts = new Map();
+    for (const x of rects(parts)) { const k = Math.round(x.top + x.height / 2); starts.set(k, Math.min(starts.has(k) ? starts.get(k) : Infinity, x.left)); }
     return { ...reach(rects(parts)), lines: lines(rects(parts)), label: label ? label.textContent : '', elapsed: shown(sm.querySelector('.elapsed')),
-      model: (sm.querySelector('.call-figures') || {}).textContent || '', together: !caret || Math.abs(mid(caret) - mid(label)) < 6 };
+      model: (sm.querySelector('.call-figures') || {}).textContent || '', together: !caret || Math.abs(mid(caret) - mid(label)) < 6,
+      time: time && time.textContent ? time.textContent : '', timeShown: shown(time), edge: Math.round(edge * 10) / 10,
+      starts: [...starts.entries()].sort((a, b) => a[0] - b[0]).map((e) => Math.round(e[1] * 10) / 10) };
   });
   /* Each call's time line: how far its parts reach, on how many lines, and whether each part of its figures is on one. */
   const calls = [...log.querySelectorAll('.tool > .meta')].filter(shown).map((m) => {
@@ -151,13 +168,13 @@ async function run(t) {
         const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
         return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(call); } } : null;
       },
-      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, "·" and model (gpt-5.5-codex-max medium), with no delay, wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its arrow starting a line of its own, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
+      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, "·" and model (gpt-5.5-codex-max medium), with no delay, wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its arrow starting a line of its own, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its model (gpt-5.5-codex-max medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after it or on the line under it, starting at that same left edge, then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
     { engine: 'claude', agent: 'Claude Code', take: (o) => shot('nl2-claude-narrow-log', o),
       open: async () => {
         const c = await t3.open(t, 'narrow-log');
         return c ? { id: c.id, done: () => c.close() } : null;
       },
-      expect: 'The editor area: on the left a Claude Code conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·", ctx 6%, cost $0.031 and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow beside the words starting a line of its own, then the command row "Bash Start the build watch" whose grey time line (its times, 14s, ctx 6%, cost $0.031 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines with a small arrow at its end, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
+      expect: 'The editor area: on the left a Claude Code conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·", ctx 6%, cost $0.031 and model (opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow beside the words starting a line of its own, then the command row "Bash Start the build watch" whose grey time line (its times, 14s, ctx 6%, cost $0.031 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its figures and model (ctx 6%, cost $0.031, opus-5-5-20261201 medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after it or on the line under it, starting at that same left edge, then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines with a small arrow at its end, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
     { engine: 'opencode', agent: 'OpenCode', take: (o) => shot('nl3-opencode-narrow-log', o),
       open: async () => {
         const known = (await chatTabs()).map((x) => x.id);
@@ -165,7 +182,7 @@ async function run(t) {
         const id = await until(async () => { const x = (await chatTabs()).find((y) => y.active && !known.includes(y.id)); return x ? x.id : null; }, 30000) || '';
         return id ? { id, done: () => closeChat(id) } : null;
       },
-      expect: 'The editor area: on the left an OpenCode conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·" and model (claude-opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow beside the words starting a line of its own, then the command row "bash Start the build watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines with a small arrow at its end, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
+      expect: 'The editor area: on the left an OpenCode conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, delay (12s), "·" and model (claude-opus-5-5-20261201 medium) wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its small arrow beside the words starting a line of its own, then the command row "bash Start the build watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its model (claude-opus-5-5-20261201 medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after it or on the line under it, starting at that same left edge, then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, the small grey centred notice "Agent Tower notice: 2 commands this conversation left running detached are no longer running. Their exit codes cannot be known; look at their output if you need the result." on several lines with a small arrow at its end, all of it inside the conversation. Nothing runs under the buttons at the conversation\'s right edge.' },
   ];
 
   for (const p of pages) {
@@ -181,10 +198,10 @@ async function run(t) {
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine));
     const drawn = await until(async () => {
       const r = await chat.evaluate(narrowLog).catch(() => null);
-      return r && r.painted && r.sys.length && r.think.length && r.think[0].label && r.calls.length && r.calls[0].figures ? r : null;
+      return r && r.painted && r.sys.length && r.think.length >= 2 && r.think.every((x) => x.label) && r.calls.length && r.calls[0].figures ? r : null;
     }, 15000, 300);
     const s = drawn || await chat.evaluate(narrowLog).catch(() => null);
-    /* Read on its own: the page knows no function of this file but the one it is given. */
+    /* Read in a separate call: the page has no function of this file except the one it is given. */
     if (s) s.acts = await chat.evaluate(actsHit).catch((e) => [{ error: e.message }]);
     const inside = (x) => !!x && x.right <= s.right + 1 && x.left >= s.left - 1;
     check(!!drawn && s.width >= 220 && s.width <= 380, `the ${p.agent} page's log is narrow: its column is about 300 pixels wide`, s && { width: s.width });
@@ -192,13 +209,19 @@ async function run(t) {
     check(!!notice && inside(notice), `on the ${p.agent} page the Agent Tower notice stays inside the log's column, short of the rail`, s && { column: [s.left, s.right], notice });
     if (p.engine === 'codex') check(!!notice && notice.folded && notice.cut, 'on the Codex page the notice is its one folded line, cut with an ellipsis where the column ends', notice);
     else check(!!notice && !notice.folded && notice.lines >= 2, `on the ${p.agent} page the notice wraps onto more lines, as the Claude Code panel wraps its own lines`, notice);
-    const row = s && s.think[0];
-    /* A Codex page's thinking row has no delay from the message (codex-timeline.css), as Codex's page has none. */
+    const row = s && s.think.find((x) => x.time);
+    /* A Codex page's thinking row shows no delay from the message (codex-timeline.css), as on Codex's own page. */
     const delayed = p.engine === 'codex' ? !row || !row.elapsed : !!row && row.elapsed;
     check(!!row && inside(row) && delayed && !!row.model,
       p.engine === 'codex' ? 'on the Codex page the thinking row with its time and its model, and no delay, stays inside the log\'s column'
         : `on the ${p.agent} page the thinking row with its time, its delay and its model stays inside the log's column`, s && { column: [s.left, s.right], row });
     check(!!row && row.lines >= 2 && row.together && /^Thought for 3s$/.test(row.label), `on the ${p.agent} page the thinking row wraps after its parts, Thought for 3s with its arrow`, row);
+    /* The row with no time: its first part is its model, at the row's left edge, where the words of a row that wraps
+       start; with room kept for a time, the model would start that room in and its words under it at the edge. */
+    const bare = s && s.think.find((x) => !x.time);
+    check(!!bare && !bare.timeShown && !bare.elapsed && !!bare.model && inside(bare) && /^Thought for 2s$/.test(bare.label) && bare.together
+      && bare.starts.length >= 1 && bare.starts.every((x) => Math.abs(x - bare.edge) <= 1),
+    `on the ${p.agent} page a thinking row with no time, as one opened from history, keeps no room for it: its model starts at the row's left edge and each of its lines starts at that edge`, s && { column: [s.left, s.right], bare });
     const call1 = s && s.calls[0];
     check(!!call1 && inside(call1) && /ctx \d+%/.test(call1.figures) && /cost /.test(call1.figures),
       `on the ${p.agent} page the command's time line with its time, its delay and the turn's figures stays inside the log's column`, s && { column: [s.left, s.right], call: call1 });
@@ -206,9 +229,9 @@ async function run(t) {
     const tail = s && s.reply;
     check(!!tail && !tail.cut && /ctx \d+%/.test(tail.words) && !/cost |opus|gpt-|claude/.test(tail.words) && tail.parts.every((c) => !/\b(cost|modelName)\b/.test(c))
       && /Model: /.test(tail.tip) && /Context: /.test(tail.tip),
-      `on the ${p.agent} page the time line under the reply keeps its time, the duration and the context share, with no ellipsis, the cost and the model left out of it and named in its figures' hover`, tail);
+      `on the ${p.agent} page the time line under the reply keeps its time, the duration and the context share, with no ellipsis; the cost and the model are left out of it and named in the hover of its figures`, tail);
     const hits = (a) => Array.isArray(a) && a.some((x) => x.button === 'reply-copy') && a.some((x) => x.button === 'reply-mark') && a.every((x) => x.self);
-    check(!!s && hits(s.acts), `on the ${p.agent} page the reply's Copy and Bookmark take the pointer at their centres in the narrow log: the time line over their row lets it through to them`, s && s.acts);
+    check(!!s && hits(s.acts), `on the ${p.agent} page, in the narrow log, the reply's Copy and Bookmark get the pointer at their centres: the time line over their row lets it through`, s && s.acts);
     check(!!s && !s.sideways, `the ${p.agent} page's log does not scroll sideways`, s && { sideways: s.sideways });
     check(!!s && s.under === 0, `the ${p.agent} page's log has no scrollbar under it to take its height`, s && { under: s.under });
     await putAway();

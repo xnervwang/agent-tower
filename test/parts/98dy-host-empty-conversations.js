@@ -8,7 +8,7 @@
  * one in a window: while a window shows it, the host lists it as a new conversation (module-api.js sessions() and
  * state.json `empty`); once no window shows it, the host closes it (host.js leftUnspoken), and neither its state file
  * nor alive.js names it; opened again, its first message lists it as any other. A conversation with messages is listed
- * with no window, as before. A supervisor's message, carried out or refused, starts no conversation.
+ * with no window. A supervisor's message, carried out or refused, starts no conversation.
  */
 const crypto = require('crypto');
 const fs = require('fs');
