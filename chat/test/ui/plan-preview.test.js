@@ -370,7 +370,7 @@ test('comments sent with keep planning read back as in the Claude Code panel\'s 
   assert.deepEqual(long[0].children.slice(1).map((r) => r.hidden), [false, true], 'when two comments run past 400 characters together, only the first shows');
   const plain = feedbackOf([{ quote: '', comment: 'No quote' }])[0];
   assert.equal(plain.children[0].textContent, 'Comments', 'comments that do not each quote the plan are not counted');
-  assert.equal(plain.children[1].children[0].children.length, 1, 'nor numbered');
+  assert.equal(plain.children[1].children[0].children.length, 1, 'and they get no numbers');
   assert.match(FB_CSS, /body:not\(\[data-agent="Codex"\]\) \.tool-out \.plan-feedback\.numbered \.plan-note-n \{\n\s*background: var\(--at-fill-control\);\n\s*color: var\(--vscode-foreground\);/,
     'its pills use the controls\' fill, as the panel\'s do');
   assert.match(FB_CSS, /\.plan-feedback\.numbered > \.plan-note\[hidden\] \{\n\s*display: none;/);

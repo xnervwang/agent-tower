@@ -71,7 +71,7 @@ test('on a Claude Code or OpenCode page the last row of a log at rest is marked'
     for (const other of [row('tool tl', 't1'), row('permission tl', 'p1'), row('question tl', 'q1'), user('u2')]) {
       const rows = [user('u1'), reply('r1'), other];
       marker(agent, rows).mark();
-      assert.deepEqual(marks(rows), [], `${agent}: not ${other.className}, nor the reply before it`);
+      assert.deepEqual(marks(rows), [], `${agent}: neither ${other.className} nor the reply before it is marked`);
     }
   }
 });
