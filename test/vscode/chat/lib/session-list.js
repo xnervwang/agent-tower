@@ -300,7 +300,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.show();
     await h.act(ring, 'archive');
     check(!!await h.wait((r) => h.find(r, ring, 'archived') && !h.find(r, ring, 'ungrouped')), 'Archive moves it to Archived');
-    await h.expand('Archived');
+    await h.expand('Archived sessions');
     await h.row(ring, 'archived').click({ button: 'right' });
     const archivedItems = await h.menu();
     check(!!archivedItems && archivedItems.includes('Delete...'), 'an archived OpenCode conversation\'s menu offers Delete', archivedItems);
@@ -326,12 +326,12 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
     await h.wait((r) => h.find(r, red, 'archived'));
     await h.away();
     await shot('06e-sessions-archived', { features: ['archived'],
-      expect: `The ARCHIVED section expanded under Ungrouped, listing the conversation open here (with its solid stripe) and "${T.red}", each with the OpenCode mark.`,
+      expect: `The ARCHIVED SESSIONS section expanded under Ungrouped, listing the conversation open here (with its solid stripe) and "${T.red}", each with the OpenCode mark.`,
       part: SIDEBAR });
     await h.act(sessionId, 'unarchive', 'archived');
     await h.act(red, 'unarchive', 'archived');
     check(!!await h.wait((r) => h.find(r, sessionId, 'ungrouped') && h.find(r, red, 'ungrouped')), 'Unarchive puts them back in Ungrouped');
-    await h.collapse('Archived').catch(() => {});
+    await h.collapse('Archived sessions').catch(() => {});
 
     // A group.
     await call('await vscode.commands.executeCommand("agentTower.newSessionGroup"); return true;');
@@ -351,7 +351,7 @@ async function run(ctx, { sessionId, folder, plans, home, setTheme }) {
       check(!!await h.wait((r) => h.find(r, permission, group)), 'an OpenCode conversation can be added to a group');
       await h.away();
       await shot('06f-sessions-group', { features: ['groups'],
-        expect: `Sections in this order: OPENCODE WORK (a folder icon, count 1) holding "${T.permission}", then UNGROUPED with the other OpenCode conversations, among them the two just unarchived, and no ARCHIVED section, which has nothing left in it; each section header is a band with a line above and below.`,
+        expect: `Sections in this order: OPENCODE WORK (a folder icon, count 1) holding "${T.permission}", then UNGROUPED with the other OpenCode conversations, among them the two just unarchived, and no ARCHIVED SESSIONS section, which has nothing left in it; each section header is a band with a line above and below.`,
         part: SIDEBAR });
       await h.head('OpenCode work').click({ button: 'right' });
       await h.item('Delete Group').click();

@@ -144,6 +144,8 @@ function dimShare(fg, bg, least) {
     unpin: ['M9.5 2.5l4 4', 'M10.5 3.5L7 7H4.5L9 11.5V9l3.5-3.5', 'M6.5 9.5L3 13', 'M2.5 2.5l11 11'],
     pencil: ['M10.5 2.5l3 3-7.5 7.5H3v-3z'],
     archive: ['M2.5 3.5h11v3h-11z', 'M3.5 6.5v6h9v-6', 'M6.5 9h3'],
+    /* Conversations in no group, a list of rows. */
+    list: ['M5.5 4.5h8', 'M5.5 8h8', 'M5.5 11.5h8', 'M2.5 4.5h.5', 'M2.5 8h.5', 'M2.5 11.5h.5'],
     restore: ['M6 3.5l-3 3 3 3', 'M3 6.5h7a3 3 0 0 1 0 6H8'],
     history: ['M3 8a5 5 0 1 0 1.5-3.5', 'M3 2.5V5h2.5', 'M8 5.5V8l2 1.5'],
     folder: ['M2 4.5A1 1 0 0 1 3 3.5h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z'],
@@ -305,7 +307,9 @@ function dimShare(fg, bg, least) {
   /* ── sections ── */
   /* Ungrouped and Archived have no icon; a blank as wide as one takes its place, so that every section's label starts
      in one column. */
-  const SECTION_ICON = { account: 'account', closed: 'history', group: 'folder' };
+  /* Each section's icon before its name, in the line style of the others: Archived sessions has the drawing of a row's
+     Archive button. */
+  const SECTION_ICON = { account: 'account', closed: 'history', group: 'folder', ungrouped: 'list', archived: 'archive' };
   function makeSection(key, kind) {
     const s = el('div', 'sl-section');
     s.dataset.key = key;
