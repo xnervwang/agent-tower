@@ -83,6 +83,7 @@ const NEEDS = {
   'claude-old-bg-open': [],
   't7-bg-focus': [],
   'focus-per-conversation': [],
+  'claude-focus-kept': [],
   'transcript-width': [],
   'page-memory-scope': [],
   'views-first-reload': [],

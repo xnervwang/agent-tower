@@ -80,6 +80,8 @@
  * folded row says Thinking…, Started a command and why Run in background did not move a call (lib/t7-bg-focus.js).
  * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
+ * Focus view on a Claude Code page keeps the calls the model wrote in one record with its words, cards and all, and
+ * folds those of records of their own, as Claude Code's panel does (lib/claude-focus-kept.js).
  * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * What a Claude Code page keeps only while it lives goes with a reload and stays with another tab in front (lib/page-memory-scope.js).
  * A new conversation's page keeps what it kept for it across the first reload, its tab opened again under its title (lib/views-first-reload.js).
@@ -3990,6 +3992,7 @@ async function main() {
     if (!real && step('claude-old-bg-open')) await require('./lib/claude-old-bg-open').run({ page, call, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, home: p.home, out: OUT, corpus });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('claude-focus-kept')) await require('./lib/claude-focus-kept').run({ page, call, check, shot, until, sleep, folder: p.folder, home: p.home });
     if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('page-memory-scope')) await require('./lib/page-memory-scope').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('views-first-reload')) await require('./lib/views-first-reload').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
