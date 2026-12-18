@@ -3189,9 +3189,12 @@
         const quiet = stopNote(e.item, stopped);
         const out = recourseOut(e.item, recourseNow);
         if (e.item.kind === 'figures') {
-          /* Nor does a turn that failed write them: Codex's page shows the error alone. */
-          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn) || out);
-          mark(e.el, 'cx-unshown', unshown(e.item));
+          /* Nor does a turn that failed write them: Codex's page shows the error alone. Nor one with nothing else in the
+             log, such as a turn whose prompt a UserPromptSubmit hook blocked, which Codex keeps no message of: Codex's page
+             draws nothing for it. */
+          const alone = e.item.turn != null && !items.some((it) => it !== e.item && it.turn === e.item.turn && it.kind !== 'figures');
+          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn) || out || alone);
+          mark(e.el, 'cx-unshown', unshown(e.item) || alone);
           if (out) mark(e.el, 'cx-unshown', true);
         }
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */
