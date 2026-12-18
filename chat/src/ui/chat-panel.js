@@ -1181,8 +1181,12 @@ class ChatPanel {
     let focusOn = false;
     /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
     try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
+    /* A Codex page that opens on a conversation's messages holds back the whole page until they are drawn and the message
+       box's row with them ('rows'), Codex's mark in its middle meanwhile, as Codex's page opens one: its first frame is
+       then the page as it stays, not its header without the title, an empty log and an empty message box. */
+    const wholePage = engine === 'codex' && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
-      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
+      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
        placeholder). */
     const idleWords = engine === 'claude' ? 'Ask Claude' : `Ask ${agent}`;
@@ -1206,7 +1210,7 @@ ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
 <body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}>
-${pageHead}<div id="worktreeBar" role="status" hidden></div>
+${wholePage ? `<div id="cxOpening" aria-hidden="true">${AGENT_MARKS.codex}</div>` : ''}${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
 <div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>

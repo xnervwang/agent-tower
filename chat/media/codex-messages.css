@@ -5,9 +5,14 @@
 /* What a Codex conversation's page draws as Codex's own panel does (media/codex-messages.js), over chat.css: only
    under body[data-agent="Codex"], so the other agents' pages keep theirs. */
 
-/* A reply's link to a file: the file's icon in front of its words and location. */
+/* A reply's link to a file: the file's icon in front of its words and location, kept on the line of the words' start
+   (the link does not wrap between the two; its words wrap as words do). */
 body[data-agent="Codex"] .md a.cx-file {
   text-decoration: none;
+  white-space: nowrap;
+}
+body[data-agent="Codex"] .md a.cx-file .cx-file-name {
+  white-space: normal;
 }
 body[data-agent="Codex"] .md a.cx-file .codicon {
   font-size: 14px;

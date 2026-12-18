@@ -166,7 +166,7 @@ For a shorter everyday log, choose `STEPS_PROSE`. Commands show only as `Ran com
 
 ### Long conversations
 
-When you open a Codex conversation, you see only the latest five turns, as on Codex's own page. Each time you scroll back to the top, the page loads five more turns until the first turn is in view. If the turns on screen do not fill the log, the page loads more without you having to scroll.
+While a tab opens a Codex conversation, it shows Codex's mark in its middle until the conversation's messages and the message box are in place, so the page does not appear half drawn. When you open a Codex conversation, you see only the latest five turns, as on Codex's own page. Each time you scroll back to the top, the page loads five more turns until the first turn is in view. If the turns on screen do not fill the log, the page loads more without you having to scroll.
 
 You see no indication at the top of the log while earlier turns load. The turn you are reading stays in place. If those turns fail to load, you see no error. Scroll up again to retry.
 
@@ -180,6 +180,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | `Codex asks` | The questions in a reply. The row starts open; answer a question in your next message |
 | A question card with Codex's options, and `Codex answers this itself in <n>s if you do not.` | A question Codex asks while it works. Choose an option or write your own answer. If you do not answer within 90 seconds, as in Codex's own page, Codex goes on without your answer and the card says `Codex went on without your answer`. When you reopen the conversation, the card shows the answer you gave |
 | `Codex’s plan` and the plan's title | The plan Codex proposes in [plan mode](#plan-mode) |
+| `Thinking…` with the summary under it | What the model is thinking about, as it writes it. The row stays open while the model thinks and folds to `Thought for <n>s` once it is done; click it to open it again. If you open or fold it yourself while the model thinks, it stays as you left it |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
 | `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |
 | A hook's words on the right, with **Hook feedback** under them | What a hook told Codex to carry on with. Click the words to read the whole text; **Hook feedback** opens the hooks in [Codex Settings](#codex-settings) |
