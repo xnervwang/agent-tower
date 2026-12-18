@@ -351,7 +351,7 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    that the conversation is a supervisor, which the list crowns. */
 function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false } = {}) {
   /* `untitled` names one that has had no message, a new conversation; one with messages and no title yet has none,
-     which the list draws as (untitled), as Claude Code Plus's rows had it. */
+     which the list draws as (untitled). */
   const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
     || !!(here && (Number(here.lastUserAt) > 0 || Number(here.lastReplyAt) > 0));
   const out = {

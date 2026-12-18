@@ -6,7 +6,7 @@
 /*
  * Which conversations the Supervisor panel (src/supervisors/view.js) lists and what it names them, by the session
  * table's fields (src/supervisors/window.js): one the conversation host only keeps, idle, after its tab closed is not
- * listed and counts as not open, as in Claude Code Plus's panel and as the session list counts it closed, while one the
+ * listed and counts as not open, as the session list counts it closed, while one the
  * host runs a turn in or one a window shows is listed; a row with no title of its own takes the one the supervisors'
  * table keeps for it before its session id; Codex's '(untitled)' counts as no title, as the other agents' New
  * conversation does; and past 500 open conversations the ticked ones are listed first, a ticked one left out counted
