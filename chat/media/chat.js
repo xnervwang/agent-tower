@@ -16589,6 +16589,23 @@
 
   /* ---------- messages from the extension ---------- */
 
+  /* The agent map `m` the host sent, alone ('agentMap') or with the head it changed with ('update'): kept, and drawn
+     unless `draw` is false. */
+  function takeMap(m, draw = true) {
+    agentMap = m.shown === true ? m : null;
+    const keys = new Set(entriesOf(agentMap).map((x) => x.key));
+    for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
+    if (!draw) return;
+    drawMap();
+    /* A subagent's call row follows the map: its icon while the map lists it, and Waiting while it is parked on work
+       of its own. */
+    if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
+    /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
+    const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
+    if (sids !== mapSids) { mapSids = sids; paintSenders(); }
+    applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+  }
+
   /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
      then taken in their order, as they would have been after a reset drawn at once. */
   const gate = P.messageGate(takeMessage, (err) => setTimeout(() => { throw err; }));
@@ -16660,7 +16677,13 @@
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
       for (const item of m.items || []) upsert(item);
+      /* The agent map that changed with the head comes with it (chat-panel.js flush), and is kept before the head is
+         drawn, so that the pill is drawn from both: as a turn ends, the head no longer counts the turn's commands and the
+         map has those it left running. */
+      const map = m.agentMap && typeof m.agentMap === 'object' ? m.agentMap : null;
+      if (map) takeMap(map, false);
       if (m.head) applyHead(m.head);
+      if (map) takeMap(map);
       if (wasAtBottom) scheduleEnd();
       else if ((m.items || []).length) noteBelow();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
@@ -16831,17 +16854,7 @@
       const last = P.lastMessage(ordered.filter((e) => log.contains(e.el)));
       if (last) { last.el.tabIndex = -1; last.el.focus(); }
     } else if (m.type === 'agentMap') {
-      agentMap = m.shown === true ? m : null;
-      const keys = new Set(entriesOf(agentMap).map((x) => x.key));
-      for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
-      drawMap();
-      /* A subagent's call row follows the map: its icon while the map lists it, and Waiting while it is parked on work
-         of its own. */
-      if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
-      /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
-      const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
-      if (sids !== mapSids) { mapSids = sids; paintSenders(); }
-      applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+      takeMap(m);
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {
         stopping.delete(String(m.key || ''));

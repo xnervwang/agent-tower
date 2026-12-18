@@ -325,6 +325,11 @@ function createHost(deps) {
   const handedAt = new Map();
   const listings = createListings({ now, holding: () => { const t = now(); for (const h of handedAt.values()) if (t - h.at < LISTING_HOLD_MS) return true; return false; } });
   const HANDED_OVER = new Set(['userMessage', 'userMessageTaken', 'userMessageWithdrawn', 'queue', 'turnEnd']);
+  /* The events that say a conversation has had a message: one written to it, a turn of its program, a reply or a call
+     in one, the work a turn left. A conversation with none of them in its history or since (unspoken) is one New
+     Conversation, a chat page's empty view or a supervisor's --open started that has had no first message yet. */
+  const SPOKE = new Set(['userMessage', 'turnStart', 'text', 'reasoning', 'toolCall', 'toolResult', 'turnEnd', 'compaction', 'subagent', 'background']);
+  const spokeIn = (events) => Array.isArray(events) && events.some((ev) => !!ev && SPOKE.has(ev.type));
   /* The messages handed to `rec` have reached its program, or will not: the listings go on. */
   const handedOver = (rec) => {
     let any = false;
@@ -486,6 +491,10 @@ function createHost(deps) {
      host lists it nowhere it lists its conversations (conversations, the state file's `standby`, module-api.js
      sessions()). The one that message starts is listed. */
   const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
+  /* Whether `rec` has had no message yet (SPOKE). While no window shows it, it is no conversation the user has, and the
+     host lists it nowhere it lists its conversations (the state file's `empty` with `attached` 0, module-api.js
+     sessions()); while a window shows it, it is listed as a new conversation (`empty`). */
+  const unspoken = (rec) => !!rec && rec.spoke !== true;
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;
     /* A conversation that does something only while a window shows it (Codex's wake-ups) is told whether one does. */
@@ -511,6 +520,7 @@ function createHost(deps) {
     if (rec.pending && rec.pending.length) row.pending = rec.pending;
     else if (rec.background.size) row.pending = [...rec.background.values()];
     if (standsBy(rec)) row.standby = true;
+    else if (unspoken(rec)) row.empty = true;
     state.set(rec.key, row);
     review(rec);
     handoff.review();
@@ -643,6 +653,7 @@ function createHost(deps) {
     const seq = rec.ring.push(ev, json ? json.length : undefined);
     rec.journal.append(seq, ev, json);
     if (ev.type === 'turnEnd') for (const fn of rec.endWaiters.splice(0)) fn(ev);
+    if (!rec.spoke && SPOKE.has(ev.type)) rec.spoke = true;
     if (handedAt.size && HANDED_OVER.has(ev.type) && ev.synthetic !== true) handedOver(rec);
     noteMessage(rec, ev, rec.owner.event(ev), now());
     if (ev.type === 'turnEnd') rec.lastTurnByUser = rec.owner.byUser();
@@ -684,6 +695,8 @@ function createHost(deps) {
     let writer;
     /* The events that come while history() reads, which the record takes in after its history (history-from.js). */
     let took = () => [];
+    /* A history that could not be read says nothing of the messages it has: the conversation counts as one that had some. */
+    let unread = false;
     if (saved) {
       base = saved.base;
       ring = createRing({ maxBytes: ringBytes, base, start: saved.start });
@@ -691,7 +704,7 @@ function createHost(deps) {
       epoch = saved.meta.epoch;
       writer = saved.writer();
     } else {
-      try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { log(`history of ${key}: ${(e && e.message) || e}`); }
+      try { const h = await historyFrom(conv); base = h.events; took = h.took; } catch (e) { unread = true; log(`history of ${key}: ${(e && e.message) || e}`); }
       epoch = `${instanceId}.${++gen}`;
       ring = createRing({ maxBytes: ringBytes, base });
       writer = journal.start(key, { engine, id, cwd: conv.cwd, epoch, base });
@@ -703,7 +716,10 @@ function createHost(deps) {
          that said something, for noteState. */
       quiet: createQuietTurn(), quietAt: 0, shownAt: Number(conv.lastReplyAt) || 0,
       /* When the user last wrote in it (userAtOf), and the latest message in it that was not the user's. */
-      userAt: 0, otherAt: 0 };
+      userAt: 0, otherAt: 0,
+      /* Whether it has had a message (SPOKE): from its history, the events an earlier host took, or what its engine says
+         of its last message and reply. */
+      spoke: unread || spokeIn(base) || (!!saved && spokeIn(saved.events.map((x) => x.ev))) || Number(conv.lastUserAt) > 0 || Number(conv.lastReplyAt) > 0 };
     /* Whose its latest turn is, from its history and the events an earlier host took, as a chat page tells it. */
     for (const ev of base) noteMessage(rec, ev, rec.owner.event(ev), 0);
     if (saved) for (const x of saved.events) noteMessage(rec, x.ev, rec.owner.event(x.ev), 0);
@@ -1432,7 +1448,7 @@ function createHost(deps) {
 
   function parts() {
     if (!moduleParts) {
-      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, userAtOf, recordOut,
+      moduleParts = createModuleApi({ records, open: openRecord, create: createRecord, close: closeRecord, backend: () => backend, stateOf, standsBy, unspoken, userAtOf, recordOut,
         send: (key, text, extra) => handlers.send({ key, text, extra }), actions, runsUnasked: deps.runsUnasked, now, log,
         listSessions: (opts) => listings.run(listingKey(null, opts), () => backendOrThrow().listSessions(opts), laneOf(opts)),
         hand: (key, text, extra) => { const rec = records.get(String(key || '')); return rec ? hand(rec, String(text || ''), extra && Object.keys(extra).length ? extra : undefined) : null; } });

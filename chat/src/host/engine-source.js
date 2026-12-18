@@ -349,10 +349,14 @@ const backgroundPlace = (e) => String(e.kind || 'other') === 'other' && BACKGROU
    `untitled` the title of a row with none; `official`, the official agent whose tab in this window holds it as this
    window finds it, marks the place where another program has it open as that tab, when its engine did not; `steward`
    that the conversation is a supervisor, which the list crowns. */
-function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false } = {}) {
+function toSession(row, here, { goal = null, fork = false, othersOnly = false, host = null, untitled = 'New conversation', official = '', steward = false, keptIsLive = false } = {}) {
+  /* `untitled` names one that has had no message, a new conversation; one with messages and no title yet has none,
+     which the list draws as (untitled). */
+  const spoke = Number(row.lastActiveAt) > 0 || Number(row.lastUserAt) > 0 || Number(row.lastReplyAt) > 0
+    || !!(here && (Number(here.lastUserAt) > 0 || Number(here.lastReplyAt) > 0));
   const out = {
     sessionId: String(row.id),
-    title: String((here && here.named && here.title) || row.title || untitled).slice(0, 500),
+    title: String((here && here.named && here.title) || row.title || (spoke ? '' : untitled)).slice(0, 500),
     cwd: String(row.cwd || ''),
     createdAt: Number(row.createdAt) || 0,
     lastActiveAt: Math.max(Number(row.lastActiveAt) || 0, (here && Number(here.lastActiveAt)) || 0),
@@ -369,8 +373,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
   const viewed = Math.max(Number(row.viewedAt) || 0, (here && Number(here.viewedAt)) || 0);
   if (viewed) out.viewedAt = viewed;
   /* Its engine still runs it, as the conversation host does after its tab closed (src/engines/contract.js listSessions):
-     the list does not count it closed. */
-  if (row.live === true) out.live = true;
+     the list does not count it closed. With `keptIsLive`, for an engine whose rows never say so, the conversation host
+     keeping it (hostRuns `kept`) says so, as OpenCode's source has it (session-source.js hostRuns). */
+  if (row.live === true || (keptIsLive && host && host.kept === true)) out.live = true;
   /* The engine's lines for the hover, such as what still runs after the turn, as the list takes them. */
   const hover = (Array.isArray(row.hover) ? row.hover : []).filter((l) => typeof l === 'string' && l.trim()).slice(0, 6).map((l) => l.slice(0, 200));
   if (hover.length) out.hover = hover;
@@ -789,7 +794,8 @@ function createEngineSource(agent, deps) {
   /* What the conversation host says of this engine's conversations, by id: { activity, waitingFor } for one that runs a
      turn, waits for an answer or runs background work, lastReplyAt when its last reply landed, quietAt when its latest
      turn ended answering with quiet replies only, and lastTurnByUser false when a message from another conversation or
-     a notice started its last turn and the user wrote nothing in it. */
+     a notice started its last turn and the user wrote nothing in it. Every one the host keeps open is there, with
+     `kept`, which makes a Codex row `live` (toSession keptIsLive): Codex's engine does not say so of its rows. */
   async function hostRuns() {
     const out = new Map();
     if (typeof deps.hosted !== 'function') return out;
@@ -797,7 +803,7 @@ function createEngineSource(agent, deps) {
     try { list = await deps.hosted(agent.engine); } catch (_) { list = null; }
     for (const c of Array.isArray(list) ? list : []) {
       if (!c || typeof c.id !== 'string') continue;
-      const r = {};
+      const r = { kept: true };
       if (['working', 'waiting', 'background'].includes(c.state)) {
         r.activity = c.state;
         if (c.state === 'waiting') r.waitingFor = (c.waitingFor && typeof c.waitingFor === 'object' && reasonOf(c.waitingFor)) || { kind: 'permission' };
@@ -805,7 +811,7 @@ function createEngineSource(agent, deps) {
       if (Number(c.lastReplyAt) > 0) r.lastReplyAt = Number(c.lastReplyAt);
       if (Number(c.quietAt) > 0) r.quietAt = Number(c.quietAt);
       if (c.lastTurnByUser === false) r.lastTurnByUser = false;
-      if (r.activity || r.lastReplyAt || r.quietAt || r.lastTurnByUser === false) out.set(c.id, r);
+      out.set(c.id, r);
     }
     return out;
   }
@@ -839,7 +845,7 @@ function createEngineSource(agent, deps) {
          program running, has no time: it is listed only while it is open here, as the agents list no empty one. */
       .filter((r) => Number(r.createdAt) > 0 || Number(r.lastActiveAt) > 0 || !!snapshotOf(r.id))
       .map((r) => { const here = snapshotOf(r.id); return toSession(r, here, { goal: here ? goalHere(r.id) : null, fork: forks(r), othersOnly: agent.engine === 'claude', host: hosted.get(String(r.id)) || null, untitled: untitledOf(agent.engine).row,
-        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id) }); });
+        official: heldHere.has(String(r.id)) ? agent.engine : '', steward: stewardOf(r.id), keptIsLive: agent.engine === 'codex' }); });
     /* A conversation open here that the engine's list does not have yet, such as a new one before its first message. */
     for (const s of open()) {
       if (sessions.some((x) => x.sessionId === s.sessionId)) continue;
