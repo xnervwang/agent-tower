@@ -45,13 +45,15 @@ const LIST_MS = 180000;
 
 const has = (program) => { try { cp.execFileSync('sh', ['-c', `command -v ${program}`], { stdio: 'ignore' }); return true; } catch (_) { return false; } };
 
-/* The rows of the list's page, with what each draws: its dot, whether it is dimmed, the marks after its title, its
-   indent. */
+/* The rows of the list's page, with what each draws: its dot ('' for none), whether it is dimmed, the marks after its
+   title, the red count of the processes that have it open ('' when hidden), its indent. */
 const rowsOf = (sl) => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].map((r) => {
   let key = [];
   try { key = JSON.parse(r.dataset.key || '[]'); } catch (_) { /* none */ }
   const sec = r.closest('.sl-section');
-  return { id: key[1] || '', section: sec ? sec.dataset.key : '', dot: r.dataset.dot || '', dim: r.classList.contains('sl-elsewhere'),
+  const procs = r.querySelector('.sl-procs');
+  return { id: key[1] || '', section: sec ? sec.dataset.key : '', dot: r.dataset.dot && r.dataset.dot !== 'none' ? r.dataset.dot : '', dim: r.classList.contains('sl-elsewhere'),
+    procs: procs && !procs.classList.contains('sl-hidden') ? procs.textContent : '',
     marks: (r.querySelector('.sl-marks') || {}).textContent || '', indent: r.style.paddingLeft || '', title: (r.querySelector('.sl-title') || {}).textContent || '',
     time: (r.querySelector('.sl-time') || {}).textContent || '' };
 }));
@@ -186,7 +188,7 @@ async function run(t) {
     const oneTip = one ? await hoverOf(target) : '';
     await list.away();
     seen.one = { row: oneRow, hover: oneTip };
-    check(!!seen.oneLock && !!oneRow && oneRow.dim && /terminal pts\/\d+/.test(oneTip) && !/process/.test(oneRow.marks),
+    check(!!seen.oneLock && !!oneRow && oneRow.dim && /terminal pts\/\d+/.test(oneTip) && !oneRow.procs,
       'corpus-cx-list: a conversation a terminal holds is dimmed, its hover names the terminal, and its row counts no processes', seen.one);
     /* Two processes on terminals, each holding a part of the lock file (POSIX locks of their own bytes). */
     letGo();
@@ -194,11 +196,11 @@ async function run(t) {
     lockf(0);
     lockf(1);
     seen.twoLocks = await held(2);
-    const two = await waitRows((r) => { const x = byId(r).get(target); return x && /2 processes/.test(x.marks); }, 40000);
+    const two = await waitRows((r) => { const x = byId(r).get(target); return x && /2 processes/.test(x.procs); }, 40000);
     const twoRow = two && byId(two).get(target);
     const twoTip = two ? await hoverOf(target) : '';
     seen.two = { row: twoRow, hover: twoTip };
-    check(!!seen.twoLocks && !!twoRow && twoRow.dim && /2 processes/.test(twoRow.marks),
+    check(!!seen.twoLocks && !!twoRow && twoRow.dim && /2 processes/.test(twoRow.procs),
       'corpus-cx-list: held by two processes, its row says "2 processes" in red after its title', seen.two);
     check(/runs this conversation in 2 processes at once/.test(twoTip) && (twoTip.match(/pid \d+, started [^,]+, in terminal pts\/\d+/g) || []).length === 2,
       'corpus-cx-list: and its hover names each of them, with its pid, when it started and its terminal', twoTip);
@@ -218,10 +220,10 @@ async function run(t) {
     const listB = sessionList.create({ page: b.page, call: b.call, until, sleep });
     await listB.show();
     const bRows = await until(async () => { const r = listB.sl ? await rowsOf(listB.sl).catch(() => null) : null; const x = r && byId(r).get(target); return x ? r : null; }, 60000);
-    const inA = await waitRows((r) => { const x = byId(r).get(target); return x && !/processes/.test(x.marks); }, 40000);
+    const inA = await waitRows((r) => { const x = byId(r).get(target); return x && !x.procs; }, 40000);
     seen.askedHere = { a: inA && byId(inA).get(target), b: bRows && byId(bRows).get(target) };
     check(!!inA && byId(inA).get(target).dim, 'corpus-cx-list: with one terminal holding it again, the first window shows it dimmed with no process count', seen.askedHere.a);
-    check(!!bRows && !/processes/.test(byId(bRows).get(target).marks),
+    check(!!bRows && !byId(bRows).get(target).procs,
       'corpus-cx-list: the second window, whose Agent Tower page waits for the terminal to let it go, counts no second process either', seen.askedHere.b);
     await t.shot('corpus-cx-list-03-asked-here', { on: b.page, features: ['corpus-cx-list'],
       expect: 'The second window: an Agent Tower Codex page in the editor saying the conversation is open in a terminal, and the conversation list in the side bar with that conversation\'s row. Not: "2 processes" on that row.' });
