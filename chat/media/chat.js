@@ -8721,7 +8721,6 @@
         const label = problems && problems.label ? (problems.none ? problems.label : '') : item.display && typeof item.display.summary === 'string' ? item.display.summary : '';
         const change = RX ? RX.rowContext(item.change || null) : item.change || null;
         const todos = Array.isArray(item.todos) ? item.todos : null;
-        /* As in Claude Code, nothing follows a failed call's name; its red dot and its output show the failure. */
         /* A command that printed nothing says No output at the right of its row, with no output box, as the Claude Code
            panel's new look has it; each agent's result for it is a sentence of its own. One that failed shows only its
            command when that sentence is all that is left without its exit code (exitAtEnd). */
@@ -8744,7 +8743,8 @@
            or not, as the Claude Code panel's row of a Write's text does (WF.linesWord, claude-write-lines.css). */
         const lines = WF && item.state === 'running' && !declined ? WF.linesWord(item.change) : '';
         entry.state.classList.toggle('write-lines', !!lines);
-        /* A failed edit's or write's row says Failed at its right, as the Claude Code panel's new look does. */
+        /* A failed call's row says Failed at its right, as the Claude Code panel's new look does (claude-edit-failure.js
+           failedWord): on a Claude Code page any call but those whose row says how it ended in its own words. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
         /* A Read's lines at its row's right (claude-read-lines.js). */
@@ -9071,7 +9071,8 @@
         if (CLR && NEW_LOOK) { CLR.paintBg(entry, item); paintAgentRow(entry, item); }
         /* A call that ends, fails or is stopped changes what its turn's line in Focus view says. */
         if (view.focus && prev && prev.state !== item.state) scheduleSide();
-        /* A failed edit's or write's words go above its change (claude-edit-failure.js), before the line below may fold them. */
+        /* A failed edit's or write's words go above its change, and a failed search's or fetch's show without its input
+           (claude-edit-failure.js), before the line below may fold them. */
         if (EF) EF.paint(entry, item, AGENT);
         /* A failed call whose words are for the model folds them under the Claude Code panel's line (claude-tool-notes.js). */
         if (AGENT === 'Claude Code' && window.ClaudeToolNotes) window.ClaudeToolNotes.paint(entry, item, { refill: () => fill(entry, entry.item) });
