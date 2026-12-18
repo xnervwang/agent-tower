@@ -292,6 +292,6 @@ test('the styles: Run in background framed at the right with no dot, the right e
   assert.match(end, /font-size: 11px;/);
   assert.match(end, /color: var\(--vscode-descriptionForeground, var\(--muted\)\);/);
   assert.match(rule('.focus-state.failed'), /color: var\(--vscode-errorForeground\);/);
-  assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before'), /background: var\(--cc-orange\);/,
+  assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before'), /background: var\(--cc-mark\);/,
     "on a Claude Code page a running line's dot is a running call's");
 });

@@ -51,7 +51,7 @@ test('the room around your message\'s words is the panel\'s', () => {
   assert.equal(7 + 19.5 + 7, 33.5);
 });
 
-test('the blue and the bar come from the box\'s base rule, which every page uses', () => {
-  assert.match(CSS, /\.msg\.user, #pinned \{\n\s*--own: var\(--vscode-charts-blue, #3794ff\);\n\s*--own-bar: var\(--vscode-focusBorder, /);
+test('the tint and the bar come from the box\'s base rule, which every page uses: the page\'s icon colour and its mark', () => {
+  assert.match(CSS, /\.msg\.user, #pinned \{\n\s*--own: var\(--at-page-logo, var\(--vscode-charts-blue, #3794ff\)\);\n\s*--own-bar: var\(--at-page-mark, var\(--vscode-focusBorder, /);
   assert.ok(CSS.indexOf('.msg.user, #pinned {\n  --own:') < fillAt(), 'before the panel\'s fill');
 });

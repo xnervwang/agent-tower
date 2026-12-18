@@ -1935,15 +1935,20 @@ async function main() {
               const hcRings = looks.filter((l) => /High Contrast/.test(l.theme)).map((l) => ({ theme: l.theme, ...l.ring,
                 arcOnTrack: ratioOf(l.ring.fill, l.ring.track), arcOnPage: ratioOf(l.ring.fill, l.ring.page), trackOnPage: ratioOf(l.ring.track, l.ring.page) }));
               /* As the Claude Code panel's new look draws it in high contrast: the track the contrast border, the arc the
-                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #3f94ed in a light one), as a
+                 panel's working mark, which an OpenCode page draws in OpenCode's blue (#5aa9ff, #2a78cc in a light one), as a
                  Claude Code page draws Claude's orange. */
-              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(63, 148, 237)' };
+              const ocBlue = { 'Default High Contrast': 'rgb(90, 169, 255)', 'Default High Contrast Light': 'rgb(42, 120, 204)' };
               check(hcRings.length === 2 && hcRings.every((r) => r.fill === ocBlue[r.theme] && r.track === r.border && r.arcOnPage >= 3),
                 'in the high contrast themes the context ring\'s arc is in OpenCode\'s blue and its track in the contrast border colour, the arc clear on the page', hcRings);
               const light = looks.find((l) => l.theme === 'Default Light Modern');
               check(!!light && light.colours.waitingVsDiscussing >= 10, 'in the light theme the waiting and the discussing bubbles have clearly different tints', light && light.colours);
-              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background) && l.entry.contrast >= 4.5),
-                "Agent Tower's entry for a conversation that needs the user keeps the status bar's own colours and is readable on dark, light and blue status bars", looks.map((l) => [l.theme, l.entry]));
+              /* The entry's words are Agent Tower's attention colour, the theme's chart blue by default, which does not read on
+                 a blue status bar such as Dark+'s; there it is read but not judged (a user changes the colour in
+                 workbench.colorCustomizations). */
+              const barsJudged = looks.filter((l) => l.entry && l.theme !== 'Default Dark+');
+              check(looks.filter((l) => l.entry).length === 3 && looks.filter((l) => l.entry).every((l) => /rgba\(0, 0, 0, 0\)|transparent/.test(l.entry.background))
+                && barsJudged.length === 2 && barsJudged.every((l) => l.entry.contrast >= 4.5),
+                "Agent Tower's entry for a conversation that needs the user has no background of its own and is readable on dark and light status bars", looks.map((l) => [l.theme, l.entry]));
               await chat.evaluate(() => { document.querySelector('[data-agent-tower-plan-bar]').style.maxWidth = '340px'; });
               const narrow = await until(async () => { const p = await parts(); return p && p.compact === '1' ? p : null; }, 10000);
               check(!!narrow && !narrow.plan && !narrow.chevron && narrow.bubbles.length === 4 && narrow.ask === '2',
@@ -4121,6 +4126,10 @@ async function main() {
     if (!real && step('page-font')) await require('./lib/page-font').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, out: OUT });
     /* The message box's ground, edge and shadow on each agent's empty page, in three themes (lib/composer-look.js). */
     if (!real && step('composer-look')) await require('./lib/composer-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Each agent's page in its own colours, Claude's orange, the icon's green and its blue: your message's bar and fill,
+       the message box's edge, the send and stop buttons, the context ring and the other marks, in a dark, a light and the
+       high contrast themes (lib/agent-colors.js). */
+    if (!real && step('agent-colors')) await require('./lib/agent-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

@@ -261,6 +261,78 @@ body.vscode-light[data-agent="Codex"] {
 body.vscode-high-contrast[data-agent="Codex"] {
   --at-ink-quiet: var(--vscode-descriptionForeground);
 }
+/* Each agent's page has colours of its own, those of the three parts of the extension's icon (images/icon.png): its
+   orange on a Claude Code page, its green on a Codex page and its blue on an OpenCode page.
+   --at-page-mark  an edge or a mark: the icon's colour in a dark theme, a deeper one that reads on a pale page in a
+                   light theme (#c35422, #147f4e, #2a78cc, each at least 4.5 to 1 on white), in a high contrast theme too
+   --at-page-logo  the icon's own colour, which tints your message's fill
+   --at-page-fill  the fill of a part drawn in the colour with no words on it, outside a high contrast theme; a main
+                   button with words on it is filled in a colour its white words read on at 4.5 to 1 or more (#c35422
+                   4.57, #2a78cc 4.51), and a Codex page's keeps its green (its accent, at the end of this sheet)
+   --at-theme-focus the theme's own focus colour, worked out on the root, where a Codex page has not yet pointed the
+                   theme's colours at its green (a Codex page's accent, at the end of this sheet), and --at-theme-accent the accent the
+                   keyboard's focus ring takes from it on every page, as --at-accent is worked out on a Claude Code page */
+:root {
+  --at-theme-focus: var(--vscode-focusBorder);
+  --at-theme-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.64, l, 0.8) a b / var(--at-accent-alpha));
+}
+:root:has(> body.vscode-light) {
+  --at-theme-accent: oklab(from var(--vscode-focusBorder, var(--vscode-button-background)) clamp(0.4, l, 0.56) a b / var(--at-accent-alpha));
+}
+:root:has(> body.vscode-high-contrast) {
+  --at-theme-accent: var(--vscode-focusBorder);
+}
+/* A Codex page's keyboard focus ring is the theme's, as the other pages' are, not its green. */
+body[data-agent="Codex"] {
+  --at-focus-outline: 1px solid var(--at-theme-accent);
+}
+body[data-agent="Claude Code"] {
+  --at-page-mark: #ff8a5b;
+  --at-page-logo: #ff8a5b;
+}
+body[data-agent="Codex"] {
+  --at-page-mark: #3dd68c;
+  --at-page-logo: #3dd68c;
+}
+body[data-agent="OpenCode"] {
+  --at-page-mark: #5aa9ff;
+  --at-page-logo: #5aa9ff;
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Claude Code"] {
+  --at-page-mark: #c35422;
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="Codex"] {
+  --at-page-mark: #147f4e;
+}
+body:is(.vscode-light, .vscode-high-contrast-light)[data-agent="OpenCode"] {
+  --at-page-mark: #2a78cc;
+}
+body[data-agent="Claude Code"]:is(.vscode-dark, .vscode-light) {
+  --at-page-fill: #c35422;
+  --at-main-button-fill: #c35422;
+  --at-main-button-text: #ffffff;
+  --at-main-button-hover: color-mix(in srgb, #c35422 88%, black);
+}
+body[data-agent="Codex"]:is(.vscode-dark, .vscode-light) {
+  --at-page-fill: #3dd68c;
+}
+body[data-agent="Codex"].vscode-light {
+  --at-page-fill: #147f4e;
+}
+body[data-agent="OpenCode"]:is(.vscode-dark, .vscode-light) {
+  --at-page-fill: #3f94ed;
+  --at-main-button-fill: #2a78cc;
+  --at-main-button-text: #ffffff;
+  --at-main-button-hover: color-mix(in srgb, #2a78cc 88%, black);
+}
+body[data-agent="OpenCode"].vscode-light {
+  --at-page-fill: #2a78cc;
+}
+/* The effort's steps are filled in it, and the slider's fill is worked out again on the body, where a Codex page's
+   button colour is its green. */
+body[data-agent]:is(.vscode-dark, .vscode-light) {
+  --at-slider-fill: var(--at-page-fill);
+}
 
 html, body {
   height: 100%;
@@ -636,8 +708,9 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
   mask: url("data:image/svg+xml,%3Csvg width='14' height='7' viewBox='0 0 14 7' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 3.5 Q 3.5 0, 7 3.5 T 14 3.5' fill='none' stroke='black' stroke-width='1'/%3E%3C/svg%3E") left center / 14px 7px repeat-x;
 }
 
-/* The user's messages: boxed, with a bar down the left edge in the theme's focus colour and the time before the text,
-   on a fill of the theme's blue over the input background. */
+/* The user's messages: boxed, with a bar down the left edge and the time before the text, on a light fill; the bar is
+   the page's mark and the fill is tinted with the icon's colour (--at-page-mark, --at-page-logo), so a Claude Code
+   page's messages are orange, a Codex page's green and an OpenCode page's blue. */
 .msg.user {
   position: relative;
   margin: 18px 0 14px;
@@ -651,12 +724,12 @@ body.vscode-high-contrast .earlier-btn:not(:disabled):hover {
   margin-bottom: 11.5px;
 }
 .msg.user, #pinned {
-  --own: var(--vscode-charts-blue, #3794ff);
-  --own-bar: var(--vscode-focusBorder, var(--vscode-textLink-foreground, var(--own)));
+  --own: var(--at-page-logo, var(--vscode-charts-blue, #3794ff));
+  --own-bar: var(--at-page-mark, var(--vscode-focusBorder, var(--vscode-textLink-foreground, var(--own))));
   --own-bg: color-mix(in srgb, var(--own) 18%, var(--vscode-input-background, var(--page-bg)));
 }
 body.vscode-light .msg.user, body.vscode-light #pinned {
-  --own: var(--vscode-charts-blue, #1a85ff);
+  --own: var(--at-page-logo, var(--vscode-charts-blue, #1a85ff));
   --own-bg: color-mix(in srgb, var(--own) 12%, var(--vscode-input-background, var(--page-bg)));
 }
 body.vscode-high-contrast .msg.user, body.vscode-high-contrast #pinned {
@@ -1089,7 +1162,7 @@ body #log .tool.tl.bg-runs::before {
   animation: none;
 }
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) #log .tool.tl.bg-runs::before {
-  --bg-ring: var(--cc-orange);
+  --bg-ring: var(--cc-mark);
 }
 body.vscode-light[data-agent="Claude Code"] #log .tool.tl.bg-runs::before {
   --bg-ring: var(--cc-clay);
@@ -1116,10 +1189,11 @@ body #log .tool.tl.state-done.bg-stopped:not(.bg-runs)::before {
   box-shadow: none;
   animation: none;
 }
-/* In a Codex conversation, a call that waits for your answer has a blue ringed dot, after Claude Code's panel. */
+/* In a Codex conversation, a call that waits for your answer has a blue ringed dot, after Claude Code's panel: the
+   theme's own focus colour, not the page's green of a running call. */
 body[data-agent="Codex"] .tl.state-running.waiting::before, body[data-agent="Codex"] .tool.asking::before {
-  background: var(--vscode-focusBorder);
-  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--vscode-focusBorder);
+  background: var(--at-theme-focus, var(--vscode-focusBorder));
+  box-shadow: 0 0 0 2px var(--vscode-editor-background), 0 0 0 3px var(--at-theme-focus, var(--vscode-focusBorder));
 }
 /* In a Claude Code or an OpenCode conversation it has the dot the Claude Code panel's new look gives a call that needs
    input: the panel's waiting mark (claude-look.css --cc-waiting-mark), with a ring of the same blue 1px wide, 1.5px off
@@ -2177,9 +2251,9 @@ body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
   border-color: var(--vscode-focusBorder);
 }
 .perm-actions button.primary {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  border-color: var(--vscode-button-background);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+  border-color: var(--at-main-button-fill);
   font-weight: 700;
 }
 .perm-actions button[data-key]::before {
@@ -2714,11 +2788,11 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   border-radius: 4px;
 }
 .q-option input:checked {
-  border-color: var(--vscode-focusBorder);
-  background: radial-gradient(circle, var(--vscode-focusBorder) 0 4px, transparent 4.5px);
+  border-color: var(--at-page-mark, var(--vscode-focusBorder));
+  background: radial-gradient(circle, var(--at-page-mark, var(--vscode-focusBorder)) 0 4px, transparent 4.5px);
 }
 .q-option input[type="checkbox"]:checked {
-  background: var(--vscode-focusBorder);
+  background: var(--at-page-mark, var(--vscode-focusBorder));
   box-shadow: inset 0 0 0 3px var(--vscode-editorWidget-background, var(--vscode-input-background));
 }
 .q-other, .q-text {
@@ -2752,7 +2826,7 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   font-weight: 400;
 }
 .question .perm-actions button.q-submit:hover {
-  background: var(--vscode-button-hoverBackground);
+  background: var(--at-main-button-hover);
 }
 .question .perm-actions button.q-submit.idle {
   background: var(--vscode-button-secondaryBackground, var(--pill));
@@ -2784,7 +2858,7 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   font-weight: 400;
 }
 .question .perm-actions button.q-send:hover {
-  background: var(--vscode-button-hoverBackground);
+  background: var(--at-main-button-hover);
 }
 .question .perm-actions button.q-send.idle {
   background: var(--vscode-button-secondaryBackground, var(--pill));
@@ -3062,7 +3136,7 @@ body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
   border-top: 1px solid var(--rule);
 }
 .compaction.status-running .compaction-label {
-  color: var(--vscode-progressBar-background);
+  color: var(--at-page-mark, var(--vscode-progressBar-background));
 }
 .compaction.status-failed .compaction-label {
   color: var(--vscode-errorForeground);
@@ -3236,8 +3310,8 @@ body:not([data-agent="Codex"]) .compaction-summary .md {
   padding: 1px 8px;
   font-size: var(--small);
   border-radius: 6px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
 }
 .plan-note-form {
   padding: 0 16px 12px;
@@ -4131,7 +4205,7 @@ body:not([data-agent="Codex"]) .image-view-img {
 }
 
 .flash, .msg.user.flash .user-box {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-page-mark, var(--vscode-focusBorder));
   outline-offset: 2px;
 }
 /* The first user message of a day has the date line above its box; only the box is outlined. */
@@ -5144,6 +5218,8 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
 #composer {
   --box-raised: oklab(from var(--page-bg) max(calc(l + .05), .195) a b);
   --box-mode: var(--cc-edge, var(--at-accent));
+  /* At rest its edge is the page's mark 30% into its raised surface; a high contrast theme's is its contrast border. */
+  --box-at-rest: color-mix(in srgb, var(--at-page-mark, var(--at-fg)) 30%, var(--box-raised));
   margin: 0;
   border: 1px solid var(--box-at-rest, var(--at-hairline-strong));
   border-radius: 12px;
@@ -5151,6 +5227,11 @@ body.vscode-high-contrast .next-notice-btn:hover:not(:focus-visible) {
 }
 #composer:focus-within {
   border-color: var(--box-mode);
+}
+/* The line over the box on a Claude Code or OpenCode page (claude-trust-line.css) keeps the box's edge at rest, worked
+   out from the page's raised surface, which is the box's ground. */
+body[data-agent]:not(.vscode-high-contrast) #dock > .trust-line {
+  --cc-trust-at-rest: color-mix(in srgb, var(--at-page-mark) 30%, var(--at-raised));
 }
 body:not([data-agent="Codex"]) #composer:has(#mode :is(option[value="acceptEdits"], option[value="build:auto"]):checked) {
   --box-mode: var(--cc-primary);
@@ -5185,6 +5266,7 @@ body.vscode-light[data-agent="Claude Code"]:not(.vscode-high-contrast) #composer
 }
 body.vscode-high-contrast #composer {
   --box-raised: var(--page-bg);
+  --box-at-rest: var(--at-hairline-strong);
   --box-error: oklch(from oklch(from var(--vscode-errorForeground) calc(l + .01) max(c, .17) max(h - max(0, h - 20) * clamp(round(up, .07 - c, 1), 61 - h, 1), 17 * round(up, .07 - c, 1)) / 1) clamp(.7, l, .78) max(c, .14) h / 1);
 }
 body.vscode-high-contrast-light #composer {
@@ -5404,6 +5486,10 @@ button.pill:hover, .pill:hover {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, inherit);
 }
+body[data-agent]:not(.vscode-high-contrast) #subBtn.filtered {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+  color: var(--vscode-foreground);
+}
 #addSelection::before {
   content: '\eb85';
   font-family: codicon;
@@ -5510,6 +5596,10 @@ button.pill:hover, .pill:hover {
 .switch-track.on {
   background: var(--vscode-button-background);
 }
+/* On an OpenCode page a switch that is on is filled in its blue, over claude-look.css's fill of a Claude Code page's. */
+html body[data-agent="OpenCode"]:not(.vscode-high-contrast) .switch-track.on:not(.ultracode) {
+  background: var(--at-page-fill);
+}
 .switch-track.on.ultracode {
   background: var(--vscode-charts-purple, #a855f7);
 }
@@ -5574,7 +5664,7 @@ button.pill:hover, .pill:hover {
 }
 .effort-step.current {
   color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  background: var(--at-page-fill, var(--vscode-button-background));
 }
 .mode-pick {
   flex: none;
@@ -5828,19 +5918,21 @@ body.vscode-high-contrast:not([data-agent="Codex"]) #send.empty {
   border-color: var(--vscode-contrastBorder, transparent);
   color: color-mix(in srgb, var(--vscode-disabledForeground) 60%, var(--page-bg));
 }
-/* On a Claude Code page the send and stop buttons and the message box's edge while it has the focus are in Claude's
-   orange, as on the Claude Code panel: the buttons filled in its clay with ivory marks, the send button with nothing
-   to send a faint orange with a dimmed mark. A high contrast theme keeps the theme's colours. */
+/* On a Claude Code page the send and stop buttons and the message box's edge while it has the focus are in the orange
+   of the extension's icon (--cc-mark): the buttons filled in a deeper orange (--cc-clay) with ivory marks, the send
+   button with nothing to send a faint orange with a dimmed mark. Claude's own orange (--cc-orange) stays for what the
+   Claude Code panel draws in it (claude-perch.css). A high contrast theme keeps the theme's colours. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) {
   --cc-orange: #d97757;
-  --cc-clay: #c6613f;
+  --cc-mark: #ff8a5b;
+  --cc-clay: #c35422;
   --cc-ivory: #faf9f5;
-  --cc-edge: var(--cc-orange);
-  --cc-tint: color-mix(in srgb, var(--cc-orange) 18%, transparent);
+  --cc-edge: var(--cc-mark);
+  --cc-tint: color-mix(in srgb, var(--cc-mark) 18%, transparent);
 }
 body.vscode-light[data-agent="Claude Code"] {
   --cc-edge: var(--cc-clay);
-  --cc-tint: color-mix(in srgb, var(--cc-orange) 16%, transparent);
+  --cc-tint: color-mix(in srgb, var(--cc-mark) 16%, transparent);
 }
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn {
   background: var(--cc-clay);
@@ -5852,12 +5944,12 @@ body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn:hover {
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) #send.empty {
   opacity: 1;
   background: var(--cc-tint);
-  color: color-mix(in srgb, var(--cc-orange) 64%, transparent);
+  color: color-mix(in srgb, var(--cc-mark) 64%, transparent);
 }
 /* In a high contrast theme, dark or light, the Claude Code panel's stop button stays in Claude's clay with an ivory
    mark, edge included. */
 body.vscode-high-contrast[data-agent="Claude Code"] #stop {
-  --cc-clay: #c6613f;
+  --cc-clay: #c35422;
   background: var(--cc-clay);
   border-color: var(--cc-clay);
   color: #faf9f5;
@@ -5874,6 +5966,7 @@ body[data-agent="OpenCode"]:not(.vscode-high-contrast) {
   --cc-tint: color-mix(in srgb, var(--oc-blue) 18%, transparent);
 }
 body.vscode-light[data-agent="OpenCode"] {
+  --oc-deep: #2a78cc;
   --cc-edge: var(--oc-deep);
   --cc-tint: color-mix(in srgb, var(--oc-blue) 16%, transparent);
 }
@@ -5894,6 +5987,25 @@ body.vscode-high-contrast[data-agent="OpenCode"] #stop {
   background: var(--oc-deep);
   border-color: var(--oc-deep);
   color: #ffffff;
+}
+body.vscode-high-contrast-light[data-agent="OpenCode"] #stop {
+  --oc-deep: #2a78cc;
+}
+/* An OpenCode page's MCP form card has its Send in the page's main button colours, over claude-mcp-form-card.css's
+   theme button colours. */
+html body[data-agent="OpenCode"]:not(.vscode-high-contrast) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary {
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
+  border-color: var(--at-main-button-fill);
+}
+html body[data-agent="OpenCode"]:not(.vscode-high-contrast) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary:hover:not(:disabled) {
+  background: var(--at-main-button-hover);
+  border-color: var(--at-main-button-hover);
+}
+/* An OpenCode page's context ring in a high contrast light theme takes that deeper blue too, over
+   claude-composer-footer.css's. */
+html body.vscode-high-contrast-light[data-agent="OpenCode"] #ring {
+  --ring-mark: var(--at-page-mark);
 }
 /* A Codex page's send button with nothing to send looks as on the other pages, in the green of the extension's icon
    (its accent at the end of this sheet): a faint green fill with a dimmed green mark. */
@@ -5972,7 +6084,7 @@ body.vscode-high-contrast .ring .fill {
 /* An outline when the context runs low: 15% of the window or less left, or less than that before the point where the
    agent compacts (chat.js applyHead). */
 .ring.low {
-  outline: 1px solid var(--vscode-editorWarning-foreground);
+  outline: 1px solid var(--at-page-mark, var(--vscode-editorWarning-foreground));
   outline-offset: -2px;
   border-radius: 50%;
 }
@@ -7517,7 +7629,7 @@ body:not([data-agent="Codex"]) .diff-sign:first-child {
   font-weight: 600;
 }
 .todo-in_progress .codicon {
-  color: var(--vscode-progressBar-background);
+  color: var(--at-page-mark, var(--vscode-progressBar-background));
 }
 .todo-completed .codicon {
   color: var(--ok);
@@ -7672,8 +7784,8 @@ body #status.working .tool-clock.focus-clock {
 }
 /* On a Claude Code page the line of a call that runs has a running call's dot: Claude's orange with a faint ring. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.state-running:not(.waiting)::before {
-  background: var(--cc-orange);
-  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-orange) 35%, transparent);
+  background: var(--cc-mark);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--cc-mark) 35%, transparent);
   animation: none;
 }
 body.vscode-light[data-agent="Claude Code"] .focus-line.state-running:not(.waiting)::before {
@@ -7699,7 +7811,7 @@ body.vscode-light[data-agent="OpenCode"] .focus-line.state-running:not(.waiting)
   animation: none;
 }
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .focus-line.tl.goes-on::before {
-  border-color: var(--cc-orange);
+  border-color: var(--cc-mark);
 }
 body.vscode-light[data-agent="Claude Code"] .focus-line.tl.goes-on::before {
   border-color: var(--cc-clay);
@@ -7859,7 +7971,7 @@ body.outline-open .user-actions {
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  border: 1px solid var(--vscode-focusBorder);
+  border: 1px solid var(--at-page-mark, var(--vscode-focusBorder));
   border-radius: 12px;
   background: var(--vscode-input-background);
 }
@@ -8036,6 +8148,10 @@ button.fork.msg-actions.open {
 .ctx-pill.on {
   background: var(--vscode-inputOption-activeBackground, var(--pill-hover));
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
+}
+body[data-agent="Codex"]:not(.vscode-high-contrast) .ctx-pill.on {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+  color: var(--vscode-foreground);
 }
 .ctx-pill.dropped #addSelection {
   text-decoration: line-through;
@@ -8486,11 +8602,14 @@ body #toBottom.has-new::after {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #d97757;
+  background: #ff8a5b;
   box-shadow: 0 0 0 2px var(--page-bg);
 }
 body[data-agent="OpenCode"] #toBottom.has-new::after {
   background: #5aa9ff;
+}
+body[data-agent="Codex"] #toBottom.has-new::after {
+  background: #3dd68c;
 }
 /* The channel picker, hidden when the agent has only one channel. */
 .mode-pick.channel-pick:has(#channel[hidden]) {
@@ -8912,13 +9031,13 @@ body.vscode-high-contrast #log .msg.user.line-msg .user-box, body.vscode-high-co
 }
 .held-bar.held-error .held-retry {
   padding: 4px 12px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
   border: 1px solid var(--vscode-button-border, transparent);
   border-radius: 4px;
 }
 .held-bar.held-error .held-retry:hover:not(:disabled) {
-  background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
+  background: var(--at-main-button-hover);
 }
 body.read-only #composer {
   opacity: 0.5;
@@ -9134,6 +9253,11 @@ body.vscode-dark .exit-detail {
   color: var(--vscode-inputOption-activeForeground, var(--vscode-foreground));
   box-shadow: inset 0 0 0 1px var(--vscode-inputOption-activeBorder, transparent);
 }
+body[data-agent]:not(.vscode-high-contrast) #tools .turn-toggle.on {
+  background: color-mix(in srgb, var(--at-page-mark) 25%, transparent);
+  color: var(--vscode-foreground);
+  box-shadow: inset 0 0 0 1px var(--at-page-mark);
+}
 /* Codex's own Plan, which shows only while plan mode is on, is plain grey words, not a lit switch. */
 body[data-agent="Codex"] #tools #planToggle.turn-toggle.on {
   background: transparent;
@@ -9346,13 +9470,13 @@ body .tool-head .tool-act.tool-bg:hover, body .tool-head .tool-act.tool-bg:focus
   background: var(--at-fill-hover);
 }
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before {
-  background: #d97757;
-  box-shadow: 0 0 0 2.5px rgb(217 119 87 / 0.35);
+  background: #ff8a5b;
+  box-shadow: 0 0 0 2.5px rgb(255 138 91 / 0.35);
   animation: none;
 }
 body.vscode-light[data-agent="Claude Code"] .tool.tl.state-running:not(.waiting, .asking)::before {
-  background: #c6613f;
-  box-shadow: 0 0 0 2.5px rgb(198 97 63 / 0.3);
+  background: #c35422;
+  box-shadow: 0 0 0 2.5px rgb(195 84 34 / 0.3);
 }
 body[data-agent="OpenCode"]:not(.vscode-high-contrast) .tool.tl.state-running:not(.waiting, .asking)::before {
   background: #5aa9ff;
@@ -9360,8 +9484,8 @@ body[data-agent="OpenCode"]:not(.vscode-high-contrast) .tool.tl.state-running:no
   animation: none;
 }
 body.vscode-light[data-agent="OpenCode"] .tool.tl.state-running:not(.waiting, .asking)::before {
-  background: #3f94ed;
-  box-shadow: 0 0 0 2.5px rgb(63 148 237 / 0.3);
+  background: #2a78cc;
+  box-shadow: 0 0 0 2.5px rgb(42 120 204 / 0.3);
 }
 
 /* agentTower.chat.contextUsageThreshold (chat.js applyHead). */
@@ -9406,11 +9530,11 @@ body #log > #status {
 body #status.working {
   gap: 0;
   color: var(--vscode-foreground);
-  --st-dots: #d97757;
+  --st-dots: #ff8a5b;
 }
 body.vscode-light #status.working,
 body.vscode-high-contrast-light #status.working {
-  --st-dots: #c6613f;
+  --st-dots: #c35422;
 }
 /* On an OpenCode page the dots are OpenCode's blue, a deeper blue in a light theme. */
 body[data-agent="OpenCode"] #status.working {
@@ -9418,7 +9542,11 @@ body[data-agent="OpenCode"] #status.working {
 }
 body.vscode-light[data-agent="OpenCode"] #status.working,
 body.vscode-high-contrast-light[data-agent="OpenCode"] #status.working {
-  --st-dots: #3f94ed;
+  --st-dots: #2a78cc;
+}
+/* On a Codex page they are the page's green, a deep green in a light theme. */
+body[data-agent="Codex"] #status.working {
+  --st-dots: var(--at-page-mark);
 }
 body #status.working::before {
   content: none;
@@ -10759,7 +10887,7 @@ body .question.settled .q-option input[type="radio"]:checked {
   box-shadow: none;
 }
 body .question.settled .q-option input[type="checkbox"]:checked {
-  background: var(--vscode-focusBorder);
+  background: var(--at-page-mark, var(--vscode-focusBorder));
   box-shadow: none;
 }
 body .question.settled .q-box > .q-show-all {
@@ -11349,4 +11477,7 @@ body.vscode-high-contrast-light[data-agent="Codex"] #stop {
    the text colour above. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) .ring .fill {
   stroke: var(--cx-accent);
+}
+body.vscode-high-contrast[data-agent="Codex"] .ring .fill {
+  stroke: var(--at-page-mark);
 }

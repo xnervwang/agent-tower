@@ -73,15 +73,16 @@ for (const agent of ['Codex', 'Claude Code']) {
 test("the jump button's look is the panel's on every agent's page: 28px round, 8px over the message box, its dot ringed in the page's background", () => {
   assert.ok(!/CX_TO_BOTTOM|tb-dots?/.test(PAGE), 'chat.js gives no page a button of its own');
   const selectors = [...CSS.matchAll(/(^|\n)([^{}\n/][^{}]*)\{/g)].map((m) => m[2].trim());
-  assert.deepEqual(selectors.filter((s) => s.includes('#toBottom') && s.includes('data-agent')), ['body[data-agent="OpenCode"] #toBottom.has-new::after'],
-    'no rule of one agent\'s page but the OpenCode page\'s blue dot');
+  assert.deepEqual(selectors.filter((s) => s.includes('#toBottom') && s.includes('data-agent')), ['body[data-agent="OpenCode"] #toBottom.has-new::after', 'body[data-agent="Codex"] #toBottom.has-new::after'],
+    'no rule of one agent\'s page but the OpenCode page\'s blue dot and the Codex page\'s green one');
+  assert.match(CSS, /\nbody\[data-agent="Codex"\] #toBottom\.has-new::after \{\n\s*background: #3dd68c;\n\}/);
   assert.match(CSS, /\nbody\[data-agent="OpenCode"\] #toBottom\.has-new::after \{\n\s*background: #5aa9ff;\n\}/);
   assert.ok(!selectors.some((s) => /\.tb-dot/.test(s)));
   const rule = (sel) => { const at = CSS.indexOf(`\n${sel} {\n`); assert.ok(at >= 0, sel); return CSS.slice(at, CSS.indexOf('\n}', at)); };
   const b = rule('body #toBottom');
   for (const decl of ['left: 50%;', 'bottom: calc(var(--float-h, var(--fade)) - var(--fade) + 8px);', 'width: 28px;', 'height: 28px;', 'transform: translateX(-50%);']) assert.ok(b.includes(decl), decl);
   const dot = rule('body #toBottom.has-new::after');
-  for (const decl of ['width: 7px;', 'height: 7px;', 'top: -1px;', 'right: -1px;', 'background: #d97757;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
+  for (const decl of ['width: 7px;', 'height: 7px;', 'top: -1px;', 'right: -1px;', 'background: #ff8a5b;', 'box-shadow: 0 0 0 2px var(--page-bg);']) assert.ok(dot.includes(decl), decl);
   for (const f of fs.readdirSync(path.join(ROOT, 'media')).filter((n) => /^codex-.*\.css$/.test(n))) {
     assert.ok(!read('media', f).includes('#toBottom'), `${f} leaves it as it is`);
   }

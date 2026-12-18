@@ -10,8 +10,8 @@
  * untrusted; the side bar's page asks, Cancel docks the line, and each mode is then picked in the mode menu, Manual,
  * Accept edits, Plan and Bypass permissions, in Dark Modern, Light Modern, Default High Contrast and Default High
  * Contrast Light:
- *   at rest     the line's edge at its top and sides is the box's: the strong hairline, a third of the way to the
- *               theme's accent in plan mode
+ *   at rest     the line's edge at its top and sides is the box's: Claude's orange (its clay in a light theme) 30%
+ *               into the raised surface, the theme's accent 30% into it in plan mode
  *   the focus   with the focus in the box the two take the mode's colour together: Claude's orange in Manual, the text
  *               colour with edits accepted, the theme's accent in plan mode, the panel's error red with permissions
  *               bypassed; the box's top under the line stays the hairline
@@ -62,6 +62,7 @@ function readEdges() {
   const raised = 'var(--at-raised)';
   out.want = {
     hairline: ink('var(--at-hairline-strong)'),
+    rest: ink(`color-mix(in srgb, var(--at-page-mark) 30%, ${raised})`),
     mark: ink('var(--cc-warning-mark)'),
     planRest: ink(`color-mix(in srgb, var(--at-accent) 30%, ${raised})`),
     default: ink('var(--cc-edge)'),
@@ -154,7 +155,7 @@ async function run(t) {
         if (!check(await pick(mode), `${label} is picked in the mode menu (${name})`, await f.evaluate(readEdges))) continue;
         /* At rest: the focus out of the box, the box's edge eased into its colour at rest. */
         await f.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
-        const restOk = (y) => y.line && !y.focused && y.box.left === (mode === 'plan' && !y.hc ? y.want.planRest : y.want.hairline);
+        const restOk = (y) => y.line && !y.focused && y.box.left === (y.hc ? y.want.hairline : mode === 'plan' ? y.want.planRest : y.want.rest);
         const rest = await until(async () => { const y = await f.evaluate(readEdges); return restOk(y) ? y : null; }, 3000, 100) || await f.evaluate(readEdges);
         const l = rest.line;
         if (!check(!!l, `the line shows (${name}, ${label})`, rest)) continue;
@@ -164,9 +165,9 @@ async function run(t) {
           check(l.top === rest.want.mark && l.left === rest.want.mark && l.right === rest.want.mark,
             `at rest the line's edge is the warning colour in a high contrast theme, whatever the mode (${name}, ${label})`, { edge: l, mark: rest.want.mark });
         } else {
-          const want = mode === 'plan' ? rest.want.planRest : rest.want.hairline;
+          const want = mode === 'plan' ? rest.want.planRest : rest.want.rest;
           check(l.top === want && l.left === want && l.right === want && rest.box.left === want && l.bottom === 0,
-            `at rest the line's edge is the box's, ${mode === 'plan' ? "the theme's accent 30% into the raised surface" : 'the strong hairline'} (${name}, ${label})`,
+            `at rest the line's edge is the box's, ${mode === 'plan' ? "the theme's accent 30% into the raised surface" : "the page's orange 30% into the raised surface"} (${name}, ${label})`,
             { edge: l, box: rest.box, want, hairline: rest.want.hairline });
         }
         if (rest.light && !rest.hc && mode === 'default') {
@@ -194,7 +195,7 @@ async function run(t) {
            to their edge at rest. The field matches :focus-visible, so the focus moved on from it does too. */
         if (!lit.hc) {
           await f.evaluate(() => { const b = [...document.querySelectorAll('#composer button')].find((x) => x.getClientRects().length > 0 && x.tabIndex >= 0 && !x.disabled); if (b) b.focus(); });
-          const restWant = mode === 'plan' ? rest.want.planRest : rest.want.hairline;
+          const restWant = mode === 'plan' ? rest.want.planRest : rest.want.rest;
           const onBtn = await until(async () => { const y = await f.evaluate(readEdges); return y.button && y.line && y.box.left === restWant ? y : null; }, 3000, 100) || await f.evaluate(readEdges);
           check(!!onBtn.button && onBtn.button.visible && onBtn.box.left === restWant && !!onBtn.line && onBtn.line.top === restWant && onBtn.line.left === restWant,
             `with a button in the box focused from the keyboard the box's edge and the line's are their edge at rest again (${name}, ${label})`,
