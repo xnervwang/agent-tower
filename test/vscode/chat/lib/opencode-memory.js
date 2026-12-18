@@ -32,7 +32,8 @@
  *   LM11 a reply's bookmark, after the tab is closed and the conversation opened again, and after a reload of the window
  *   LM12 after a reload of the window a chat tab behind another has no page until it is shown, as there is no setting to
  *        load such tabs at once
- *   LM13 New session in the page's header pressed twice quickly starts one conversation; New Conversation run once
+ *   LM13 /new sent twice from the page before the first new conversation has started starts one conversation (the
+ *        page's header has no New session of its own any more); New Conversation run once
  *        starts one, run twice two
  * The settings changed and the tabs opened are put back as they were.
  */
@@ -520,19 +521,24 @@ async function run(t) {
       check(!!y.f, 'shown, it builds its page', { id: y.id });
     });
 
-    // LM13. New session twice, New Conversation once and twice.
+    // LM13. /new twice from the page, New Conversation once and twice.
     await part('LM13', async () => {
       await show(X);
       await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
       x.f = await pageOf(X);
       const ids = async () => ((await tabs()) || []).map((z) => z.id);
       const before = await ids();
-      await x.f.evaluate(() => { const b = document.getElementById('headNew'); b.click(); b.click(); });
+      /* Two /new from the page in one go, before the first has started its conversation. */
+      await x.f.evaluate(() => {
+        const box = document.getElementById('input');
+        const form = document.getElementById('composer');
+        for (let i = 0; i < 2; i++) { box.value = '/new'; box.dispatchEvent(new Event('input', { bubbles: true })); form.requestSubmit(); }
+      });
       await until(async () => ((await ids()).length > before.length ? true : null), 20000);
       await sleep(4000);
       const twice = (await ids()).filter((z) => !before.includes(z));
-      console.log(`  note  opencode-memory: New session pressed twice opened ${twice.length} conversations`);
-      check(twice.length === 1, "New session in the page's header pressed twice quickly starts one conversation", { opened: twice });
+      console.log(`  note  opencode-memory: /new sent twice opened ${twice.length} conversations`);
+      check(twice.length === 1, 'two /new sent from the page before the first new conversation has started start one conversation', { opened: twice });
       for (const z of twice) await closeTab(z);
       const b2 = await ids();
       await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
