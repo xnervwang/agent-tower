@@ -239,6 +239,28 @@ function newestRecordAt(file) {
   } catch (_) { return 0; } finally { if (fd !== null) fs.closeSync(fd); }
 }
 
+/* The ids of the conversations of folder `cwd` under `home`, other than RECENT, that are later than the oldest of
+   RECENT as `recent` (writeRecent's answer) wrote it, by either of their times (those of the last hour read): ones a
+   step earlier in the run made after RECENT was written. */
+function newerThanRecent(home, cwd, recent, now = Date.now()) {
+  if (!recent || !Array.isArray(recent.at) || !recent.at.length) return [];
+  const ids = RECENT.map((r) => r.id);
+  const oldest = recent.at[recent.at.length - 1];
+  const dir = projectDir(home, cwd);
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const n of fs.readdirSync(dir)) {
+    if (!n.endsWith('.jsonl') || ids.includes(n.slice(0, -6))) continue;
+    const file = path.join(dir, n);
+    let st = null;
+    try { st = fs.statSync(file); } catch (_) { continue; }
+    if (!st.isFile()) continue;
+    const at = st.mtimeMs > now - 3600000 ? Math.max(st.mtimeMs, newestRecordAt(file)) : st.mtimeMs;
+    if (at >= oldest) out.push(n.slice(0, -6));
+  }
+  return out;
+}
+
 /* Writes RECENT in folder `cwd` under `home`, newest first, later than every other conversation of the folder by both
    of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart,
    or closer when the latest other conversation leaves less room between it and the newest (never under RECENT_LEAST
@@ -319,4 +341,4 @@ function shapeOf(file) {
   return { first: words(typed[0]), middle: words(typed[Math.floor(typed.length / 2)]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
 }
 
-module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION, RECENT, RECENT_APART, writeRecent };
+module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION, RECENT, RECENT_APART, writeRecent, newerThanRecent };

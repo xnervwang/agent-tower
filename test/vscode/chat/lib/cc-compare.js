@@ -645,7 +645,14 @@ async function run(t, step) {
       for (const state of p.states) {
         const dir = path.join(out, 'cc-compare', placeKey, state);
         const cell = { step, place: placeKey, state, from: prep.from[state] || 'live', official: {}, tower: {}, joined: {}, widths: {}, ms: {}, missing: [], scroll: { official: {}, tower: {} }, off: [] };
-        if (state === 'empty') cell.recent = { waited: await minuteStart(prep) };
+        /* The made-up latest conversations were written before the window started, which Claude Code's side bar needs;
+           a step earlier in the run may have made conversations in the folder since, later than them, which both pages
+           would list first. They are written again, later than those (data.newerThanRecent). */
+        if (state === 'empty') {
+          const newer = data.newerThanRecent(prep.home, prep.folder, prep.recent);
+          if (newer.length) prep.recent = data.writeRecent(prep.home, prep.folder, Date.now());
+          cell.recent = { waited: await minuteStart(prep), ...(newer.length ? { rewrittenAfter: newer } : {}) };
+        }
         for (const side of ['official', 'tower']) {
           for (const g of ['running', 'calls', 'retrying', 'steer', 'steer-end']) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
           const t0 = Date.now();
