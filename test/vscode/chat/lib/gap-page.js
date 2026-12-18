@@ -519,8 +519,8 @@ async function run(t) {
   }
   await setting('agentTower.chat.foldedMessageLines', undefined);
 
-  // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show only your messages and the
-  //     last reply of each turn.
+  // G8. Focus view: Ctrl+Alt+F in the chat tab, and the button under the message box, show your messages and every
+  //     reply, each run of tool calls folded into one line.
   const focusOf = () => chat.evaluate(() => {
     const seen = (e) => !!e && e.getClientRects().length > 0;
     const b = document.getElementById('focusBtn');
@@ -536,11 +536,11 @@ async function run(t) {
   const on = await until(async () => { const f = await focusOf(); return f.on ? f : null; }, 10000);
   const set = await read('focusView');
   check(!!on && set === true && on.users === on.allUsers && on.tools === 0 && on.thinking === 0 && on.replies >= 1 && on.pressed === 'true'
-    && (real || (before.early.join() === 'true' && on.early.join() === 'false')),
-  'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and the last reply of each turn and hides tool rows, thinking and the earlier replies of a turn', { before, on, set });
+    && (real || (before.early.join() === 'true' && on.early.join() === 'true')),
+  'Ctrl+Alt+F in the chat tab turns Focus view on, which keeps your messages and every reply, a turn\'s earlier reply too, and hides tool rows and thinking', { before, on, set });
   await toUser(3);
   await picture('g07-focus-view-dark', { features: ['focus view'], part: EDITOR,
-    expect: 'Focus view is on: the conversation shows only your messages (boxes with a bar down the left) and one reply row under each, the last of its turn, with its time (followed by the turn\'s figures, if any); a turn that called tools has one folded row above that reply instead of them, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; no thinking rows, open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
+    expect: 'Focus view is on: the conversation shows your messages (boxes with a bar down the left) and every reply row, each with its time (the last of a turn followed by the turn\'s figures, if any), a reply written between two calls too; each run of a turn\'s tool calls has one folded row in their place, a dot then what the calls did in the Claude Code panel\'s words (such as "Read a file" or "Edited 3 files +306 −1"), or "1 tool call" for a todo list alone, and a chevron pointing right; no thinking rows, open tool rows or todo list. The Focus view button under the message box shows as pressed; its icon is a line with two arrows pointing at it. A message of yours may be pinned over the top row.' });
   await chat.click('#focusBtn');
   await chat.hover('#log').catch(() => {});
   const off = await until(async () => { const f = await focusOf(); return !f.on && (await read('focusView')) === false ? f : null; }, 10000);

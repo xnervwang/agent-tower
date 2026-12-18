@@ -219,7 +219,7 @@ test('a failed subagent\'s words are a failure\'s pill; a call without a subagen
   const r = row();
   CR.paintAgent(r, { name: 'Agent', state: 'done', child: child({ status: 'failed', ended: 5000 }) }, {});
   const end = r.head.querySelector('.agent-end');
-  assert.ok(end.classes.has('pill') && end.classes.has('failed'));
+  assert.ok(end.classes.has('outcome-pill') && !end.classes.has('pill') && end.classes.has('failed'));
   assert.equal(end.textContent, 'Failed');
   assert.equal(r.el.childNodes.find((c) => c.classes.has('agent-times')).hidden, true, 'no times, no line');
   CR.paintAgent(r, { name: 'Agent', state: 'done', child: null }, {});
