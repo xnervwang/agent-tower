@@ -78,6 +78,7 @@ const { claudeSettings, onDidChangeSettings: onDidChangeClaudeSettings, noteChoi
 const { createSignIn } = require('./src/host/sign-in');
 const { createClaudeTerminal } = require('./src/host/claude-terminal');
 const { createModels, visibleModels, KEPT_KEY: OPENCODE_KEPT } = require('./src/host/models');
+const { START_KEY: TOKEN_MODE_START } = require('../src/token-choice');
 const { openCodeWanted, noteOpenCodeWanted } = require('./src/host/opencode-wanted');
 const { withModelChoice, hadTurn, allowExtras } = require('./src/host/model-choice');
 const { gateTurns, createTrustReload, createTrustWait } = require('./src/host/codex-turn-gate');
@@ -1329,6 +1330,9 @@ function start(context, log, gate, channel, core) {
       panel.onDidDispose(codexTrustWait.page(conv, { post: (m) => chat.post(m), webview: panel.webview }));
       panel.onDidDispose(require('./src/host/codex-trust-ask').page(codexPlan, { post: (m) => chat.post(m), webview: panel.webview }));
     }
+    /* Every chat page asks over its message box which features may add to the agent's context, once the first message
+       a chat page of the window sends puts the ask up (src/host/token-ask.js, src/token-choice.js pageAsk). */
+    panel.onDidDispose(require('./src/host/token-ask').page(core && core.tokenAsk, { post: (m) => chat.post(m), webview: panel.webview, raises: () => tokenAskOn }));
     /* What a rewind can take back, which the page's offers follow (Rewind code to here and the like). */
     if (backend.canRewind(entry.id)) backend.rewindModes(entry.id).then((modes) => { if (!chat.disposed) chat.setRewindModes(modes); }, () => {});
     /* A Codex page has the rows while its list is closed too: its header's Recent chats counts the conversations in
@@ -2149,6 +2153,15 @@ function start(context, log, gate, channel, core) {
    * where they check it, since it replaces the page the other steps hold.
    */
   let retitling = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
+  /* The same for the ask for a token mode that a page's first message puts up (src/host/token-ask.js): it would sit
+     over the message box in every picture after the first message of a window, so the window tests turn it on only
+     where they check it (api.test.tokenAsk). */
+  let tokenAskOn = !process.env.AGENT_TOWER_CHAT_TEST_CONTROL;
+  /* A message with words in it, from the sidebar's home page, puts the ask up as a chat page's does. */
+  const raiseTokenAsk = (text) => {
+    if (typeof text !== 'string' || !text.trim() || !tokenAskOn || !core || !core.tokenAsk) return;
+    try { core.tokenAsk.raise(); } catch (_) { /* the core says what failed */ }
+  };
   const READY_WAIT_MS = 5000;
   const renaming = new Set();
   const tabsShowPanelTitles = () => {
@@ -2771,7 +2784,9 @@ function start(context, log, gate, channel, core) {
   /* The chat page in the side bar opens its conversations through the same editor. Its page without a conversation has
      the history list too. */
   const sidebar = chatSidebar.createChatSidebar({ vscode, editor, uriOf: (id) => ap.uriOf(id, titleOf(id)), tabOf: (id) => manager.panelOf(id),
-    memo: context.workspaceState, start: (o) => codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }), home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
+    memo: context.workspaceState,
+    /* A message from the sidebar's home page is a chat page's first message as well, for the ask for a token mode. */
+    start: (o) => { raiseTokenAsk(o && o.text); return codexCmds.startInSidebar({ ...(o || {}), text: (o && o.text) || '' }); }, home: () => codexCmds.home(), ask: (m) => codexCmds.homeAsk(m), log,
     standby: sidebarStandby,
     history: { parts: (webview) => historyList.pageParts(vscode, webview, context.extensionUri), attach: (webview, o) => history.attach(webview, { where: () => 'sidebar', always: !!(o && o.always) }) } });
   subs.push(sidebar);
@@ -4037,6 +4052,15 @@ function start(context, log, gate, channel, core) {
       /* Resolves true once what this window does to its chat tabs a moment after it starts is done: the tabs VS Code did
          not restore are open again, and the messages closed windows kept for the conversations of its tabs went. */
       startTabs: () => Promise.all([reopenedAtStart, unsentAtStart]).then(() => true),
+      /* The ask for a token mode on the chat pages: { on } turns its raising by a page's message on or off, { start }
+         writes the first-install record of the core's token mode (src/token-choice.js START_KEY), such as 'new' to have
+         it owed again; resolves to { on, start, ask }, ask being what the pages are told. */
+      tokenAsk: async (o = {}) => {
+        if (o && typeof o.on === 'boolean') tokenAskOn = o.on;
+        if (o && typeof o.start === 'string') await context.globalState.update(TOKEN_MODE_START, o.start || undefined);
+        const ask = core && core.tokenAsk ? core.tokenAsk : null;
+        return { on: tokenAskOn, start: context.globalState.get(TOKEN_MODE_START) || '', ask: ask ? ask.now() : null };
+      },
       engineSources: { dispose: () => stopEngineSources(), start: () => startEngineSources() },
       /* The same for the OpenCode source: Agent Tower's own window tests give its id to a stand-in OpenCode
          source. The plan bar, the links and the rest attached at the first registration stay attached. */

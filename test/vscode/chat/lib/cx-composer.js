@@ -27,7 +27,8 @@
  *                      button back to the end of a long log, round and over the middle of the box, marked with a dot
  *                      that stands out once rows come in below.
  *   cx-composer-turn   a turn that asks to run three commands: Enter in the empty box answers the first request with its
- *                      first answer, Enter after a click on the second's card answers that one, a click the third; then
+ *                      first answer; a click on the second's card leaves the focus in the box, where Enter answers that
+ *                      one; a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
  *                      Keep manual approvals putting the box back; the Status dialog with the conversation's id; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
@@ -68,15 +69,20 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const NEW_TITLE = 'Parser fix plan';
 const DRAFT = 'A draft kept in the box.';
 
-/* The folder of the stand-in's Codex home and of its log of requests, made once for the run. */
+/* The folder of the stand-in's Codex home, of its log of requests and of the files that let its "four" go on
+   (test/fake-codex/approvals.js), made once for the run. */
 let stand = null;
 function standDir() {
   if (stand) return stand;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-composer-'));
   const home = path.join(dir, 'codex-home');
   fs.mkdirSync(home);
-  stand = { home, log: path.join(dir, 'requests.jsonl') };
+  stand = { home, log: path.join(dir, 'requests.jsonl'), go: path.join(dir, 'ask') };
   return stand;
+}
+/* Lets the stand-in's "four" ask for its `n`th approval, which it holds until then. */
+function letAsk(n) {
+  fs.writeFileSync(`${standDir().go}.${n}`, '');
 }
 /* The requests the stand-in was sent, { method, params } each. */
 function requests() {
@@ -85,7 +91,7 @@ function requests() {
 /* Codex for the window is the stand-in, from now until leave(). */
 async function standIn(t) {
   const s = standDir();
-  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter) } };
+  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go } };
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global); return true;', [channel]);
 }
 /* Closes the `tabs` chat tabs in front and gives the window its own Codex back. */
@@ -795,14 +801,16 @@ async function turn(t) {
   check(!!two && two.users === one.users && two.input === '', 'Enter in the empty message box answers the waiting request with its first answer, and sends nothing', two || await cards());
   await shot('cx-composer-enter-card', { features: ['codex enter answers'], part: EDITOR,
     expect: 'A Codex conversation with the message "three". Above the message box one request card, "Allow this command?" for "$ echo 2", with its numbered answers Allow once (highlighted), Deny and Deny and stop the turn. There is no card for "echo 1" any more, and the message box is empty.' });
-  /* A click on the second card's words puts the focus on the card; Enter answers it. */
+  /* A click on the second card's words leaves the focus in the message box, as a click on the official panels' card does;
+     Enter in the empty box answers it. */
+  await chat.focus('#input');
   const marked = await chat.evaluate(markCardWords, 'echo 2');
   if (marked) await chat.click('[data-cx-words]');
   const focused = await cards();
-  check(marked && focused.focus === 'card', 'a click on the words of a request\'s card puts the focus on the card', focused);
+  check(marked && focused.focus === 'input', 'a click on the words of a request\'s card leaves the focus in the message box', focused);
   await page.keyboard.press('Enter');
   const three = await waitFor(3);
-  check(!!three && three.users === one.users, 'Enter with the focus on the card answers it with its first answer', three || await cards());
+  check(!!three && three.users === one.users && three.input === '', 'Enter in the empty box then answers that request with its first answer, and sends nothing', three || await cards());
   /* A draft in the box, then the third answered by its button. */
   await chat.fill('#input', DRAFT);
   const pressed = await chat.evaluate(pressFirst, 'echo 3');
@@ -882,4 +890,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave };
+module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave, requests, letAsk };

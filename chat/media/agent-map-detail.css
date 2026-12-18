@@ -333,6 +333,24 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .map-section.map-tasks {
 body.vscode-high-contrast:not([data-agent="Codex"]) .map-tasks > .map-item {
   margin-left: 0;
 }
+/* An OpenCode page's background tasks, under its heading Work left running, keep the place of the rows above: as wide
+   as this conversation's row, from 8px out to the left of the dialog's words to the right edge of the dialog's inside,
+   past the section's own room at its right, so that their times and chevrons stand in the column of its chevron; in a
+   high contrast theme in line with the dialog's words, as the background tasks are there. The other cards of the
+   section keep their place. */
+body:not([data-agent="Codex"]) .map-work:not(.map-tasks) > .map-item:has(> .map-card.map-row) {
+  align-self: stretch;
+  align-items: stretch;
+  max-width: none;
+  margin: 0 -8px;
+}
+body:not([data-agent="Codex"]) .map-work:not(.map-tasks) > .map-item > .map-card.map-row {
+  width: auto;
+  max-width: none;
+}
+body.vscode-high-contrast:not([data-agent="Codex"]) .map-work:not(.map-tasks) > .map-item:has(> .map-card.map-row) {
+  margin: 0;
+}
 
 /* A row in the tree or among the background tasks: as wide as its place, 5px over and under its lines on lines 1.4
    high with no room between them, 8px in at its left and the mark's size and 10px at its right, where its chevron is

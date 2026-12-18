@@ -54,7 +54,7 @@ async function run(t) {
     await shot('claude-subagent-only-rows-01-focus', { features: ['claude-subagent-only-rows'], part: common.EDITOR,
       expect: `A Claude Code chat tab in Focus view, filtered to one subagent: the filter's pill in the message box's bottom row reads "${AGENT.description}", and the log shows that subagent's rows, its reply "${AGENT.reply}" among them. Not: a folded line of the turn's calls (such as "1 tool call" or "Ran an agent"), the last answer "${CLOSING}", or the message box covered. No red error card.` });
 
-    const back = await pick('All', (x) => /^All\b/.test(x.pill || '') && x.lines.length > 0);
+    const back = await pick('All', (x) => /^Agents\b/.test(x.pill || '') && x.lines.length > 0);
     check(!!back && back.words.includes(CLOSING), 'back to All, the turn\'s line and the last answer show again', back || await rows());
     common.drewCleanly(check, await c.state(), 'the conversation filtered to its subagent in Focus view');
   } finally {

@@ -8,11 +8,11 @@
  * on the stand-in claude program (lib/t3-replies-common.js), as the Claude Code panel's new look draws them: the add
  * button's plus, the commands button's slash in its box and the send button's arrow are lines cut out of the button's
  * ink in a mark's size, the font's glyphs gone; with nothing to send the arrow is the mode colour 70% over the box's
- * raised ground, (215,144,121) in Light 2026. In a light theme the box is white 40% into the editor's background
- * whatever the page's ground. Tab from the typing goes to the row, whose button rings its focus 2px inside itself, and
- * the box's edge is then its edge at rest, the mode's colour coming back once the typing has the focus again. In Dark
- * 2026 and Light 2026; sizes within half a pixel, the ring's width and offset as a zoomed-out window draws them in whole
- * screen pixels. The theme is put back as it was.
+ * raised ground, (213,135,100) in Light 2026, the page's clay (#c35422, from Agent Tower's icon) over white. In a light
+ * theme the box is white 40% into the editor's background whatever the page's ground. Tab from the typing goes to the
+ * row, whose button rings its focus 2px inside itself, and the box's edge is then its edge at rest, the mode's colour
+ * coming back once the typing has the focus again. In Dark 2026 and Light 2026; sizes within half a pixel, the ring's
+ * width and offset as a zoomed-out window draws them in whole screen pixels. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
 const SP = require('./screen-px');
@@ -116,7 +116,7 @@ async function run(t) {
       check(!!got.plus || !!got.slash, `${name}: the add or the commands button is in the row`, got);
       check(got.empty && got.sendOpacity === '1', `${name}: with nothing to send the send button is whole, not dimmed`, got);
       if (tag === 'light') {
-        check(close(rgb(got.arrow.ink), [215, 144, 121]), `${name}: the empty send arrow is Claude's clay 70% over the white box, (215,144,121)`, got.arrow.ink);
+        check(close(rgb(got.arrow.ink), [213, 135, 100]), `${name}: the empty send arrow is the page's clay 70% over the white box, (213,135,100)`, got.arrow.ink);
         check(close(rgb(got.ground), [255, 255, 255]), `${name}: the message box is white`, got.ground);
         const side = await c.f.evaluate(groundOnSideBar);
         check(close(rgb(side), [255, 255, 255]), `${name}: on the side bar's ground (250,250,253) the box is still white 40% into the editor's white`, side);

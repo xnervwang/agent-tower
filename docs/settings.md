@@ -164,7 +164,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Open in New Window** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open in Primary Editor** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open the Chat Sidebar** | yes, in a trusted workspace | The button with the Work plan view's icon in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
-| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation, in a trusted workspace | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
+| **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation, in a trusted workspace | The close button in the title bar of the Agent Tower Chat view, while the view is at least 400 pixels wide | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes, in a trusted workspace | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
 | **Fork Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; the chat page's right-click menu | [Chat pages](chat.md#commands) |

@@ -196,6 +196,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
      'codex'. With the chat pages' test handle (run.js sets
      AGENT_TOWER_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
+  /* The ask for a token mode on the chat pages, as their test handle tells it (chat/index.js api.test.tokenAsk):
+     { on, start, ask }, start being the first-install record of src/token-choice.js; null without the handle. */
+  const tokenAskNow = () => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
+    + ' return t && t.tokenAsk ? t.tokenAsk() : null;').catch(() => null);
   const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
     + ' return !!t && [t.openCodeSource, t.engineSources].every((s) => !s || s[arg]());', what);
   const conversations = (list) => src('return src.set(arg);', list);
@@ -471,24 +475,19 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   putBackLimit(appRoot, note, 'from an earlier run');
   await step('alone', async () => {
-    /* Both notices would come a few seconds after the start, and VS Code takes an information notification off the
-       screen 10 seconds after it shows, buttons or not. So the token mode notice is looked for while the 15 seconds in
-       which no notice about being alone may come are still running. */
+    /* A notice would come a few seconds after the start, and VS Code takes an information notification off the screen 10
+       seconds after it shows, buttons or not. So both are watched for from the start, the one about being alone for 15
+       seconds and the token mode's for 30. */
     const quiet = noToast(ALONE, 15000).catch((e) => e);
-    /* Its chat pages put the work plan plugin in their agents, so a first install asks for a token mode, once. The main
-       window below has the same profile, and does not ask again. */
-    const ask = await toastWith(ASK_TOKEN, 30000);
-    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']) && /Choose which Agent Tower features run/.test(ask.text),
-      'on a first install, with its chat pages alone, a notice asks for a token mode for Agent Tower\'s features, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Agent Tower features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
-      toastLoc(ASK_TOKEN));
-    await press(ASK_TOKEN, 'Choose a Mode...');
-    const rows = await pickRows();
-    check(!!rows && sameList(rows.map((x) => x.label), ['Interface features', 'Essential features', 'All features', 'Custom']),
-      'its button opens the list of the four modes', rows);
-    check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
-    await pick('All features');
-    check(await until(async () => (await userValue('agentTower.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentTower.tokenMode'));
+    /* Its chat pages put the work plan plugin in their agents, so a first install owes a token mode. It is asked for on
+       the chat pages, once one sends its first message (the chat window test's token-ask), and never in a notification:
+       not as the window opens on the extension just installed, nor after a reload. The main window below has the same
+       profile, and does not ask either. */
+    const noAsk = await noToast(ASK_TOKEN, 30000).catch((e) => e);
+    check(noAsk === true, 'on a first install, with its chat pages alone, no notice asks for a token mode as the window opens', await toasts());
+    const owed = await tokenAskNow();
+    check(!!owed && owed.start === 'new' && owed.ask === null, 'the mode is still owed, left for the chat pages to ask about at their first message', owed);
+    await look('token-mode-no-notice', { toasts: true, expect: 'The whole window of a first install with only Agent Tower installed, some 30 seconds after it opened. No notification at the bottom right says that some features add text to the agent\'s context and use tokens, and none asks to choose a mode; the status bar\'s right end may show the token mode entry with a dashboard icon and All.' });
     check((await quiet) === true, 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
     const bar = await until(() => page.evaluate(() => {
       const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Tower/.test(t));
@@ -496,6 +495,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }), 15000, 300);
     check(!!bar && bar.some((t) => /^Agent Tower - Conversations/.test(t)) && bar.some((t) => /^Agent Tower(?! - )/.test(t)), 'and its two entries are in the activity bar', bar);
     await look('alone-window', { expect: 'The whole window with only Agent Tower installed. The activity bar on the left has the icon of Agent Tower - Conversations (a box over two boxes) and the list icon of Agent Tower. No notification says that Agent Tower does nothing on its own.' });
+    /* Reloaded, the window asks nothing either. */
+    const before = Date.now();
+    await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+    await sleep(2000);
+    await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+    check(!!await w.hostUp(before), 'the window reloads');
+    check((await noToast(ASK_TOKEN, 20000).catch((e) => e)) === true, 'and after the reload no notice asks for a token mode', await toasts());
+    const still = await tokenAskNow();
+    check(!!still && still.start === 'new' && still.ask === null, 'the mode still owed', still);
   });
   await shut();
 
@@ -518,7 +526,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const lim = await toastWith(ASK_LIMIT, 30000);
     /* The token mode was asked for in the alone window, on the same profile. With that step left out, it may or may not
        have been asked there before the window closed, so this window may ask. */
-    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'the token mode is asked for once: this window, on the same profile as the alone one, does not ask again', await toasts());
+    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'this window, on the same profile as the alone one, does not ask for a token mode in a notice either', await toasts());
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
     check(!!lim && sameList(lim.buttons, want), `with agentTower.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);

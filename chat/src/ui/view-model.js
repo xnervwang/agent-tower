@@ -1113,7 +1113,8 @@ function questionReplyOf(ev) {
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
-   itself, when known. An ordinary question carries none. */
+   itself, when known; `grant`, from Claude Code, for one whose card offers a second answer under Submit answer, as a
+   request offers it ({ allowSession?, places? }). An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -1129,6 +1130,13 @@ function questionWait(ev) {
   /* `source`: the request of Codex's program the question came from, 'requestUserInput' or 'elicitation' (an MCP
      server's form), which picks its chime (chimeOf). */
   if (ev.source === 'requestUserInput' || ev.source === 'elicitation') out.source = ev.source;
+  const g = ev.grant && typeof ev.grant === 'object' && !Array.isArray(ev.grant) && !ev.settled ? ev.grant : null;
+  if (g) {
+    out.grant = {
+      ...(g.allowSession && typeof g.allowSession === 'object' && !Array.isArray(g.allowSession) ? { allowSession: g.allowSession } : {}),
+      ...(Array.isArray(g.places) ? { places: g.places.filter((x) => x && typeof x === 'object') } : {}),
+    };
+  }
   return out;
 }
 
@@ -1487,7 +1495,7 @@ function leftRunning(s, id, status, at, outcome) {
    kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
    agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
-   itself. */
+   itself; a Pasted text's words and the text that went for a selection, as `text`. */
 const ATTACHMENT_DATA_MAX = 12e6;
 const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
@@ -1507,8 +1515,9 @@ function attachmentsOf(list) {
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
       ...(a.opened === true ? { opened: true } : {}),
-      /* A Pasted text's words, which the engine gives with it (src/engines/contract.js Attachment), for its card to open. */
-      ...(a.kind === 'document' && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
+      /* A Pasted text's words, and the text that went for a selection, which the engine gives with them
+         (src/engines/contract.js Attachment), for its card to open. */
+      ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
@@ -1528,24 +1537,28 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-function childStep(c, e) {
+/* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
+   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of one that
+   came read back are not run on by words that come live. */
+function childStep(c, e, replayed = false) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
+  const mark = replayed ? { replayed: true } : {};
   if ((e.type === 'text' || e.type === 'reasoning') && e.delta) {
     const kind = e.type;
-    if (last && last.kind === kind) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
-    else entries.push({ kind, text: clip(e.delta, CHILD_TEXT) });
+    if (last && last.kind === kind && (last.replayed === true) === replayed) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
+    else entries.push({ kind, text: clip(e.delta, CHILD_TEXT), ...mark });
   } else if (e.type === 'toolCall') {
     /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
-    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}) });
+    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
     /* `end`: how the call ended when it is not Done, in the engine's words (Claude Code's). */
     const patch = { state: e.isError ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
     if (i >= 0) entries[i] = { ...entries[i], ...patch };
-    else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch });
+    else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch, ...mark });
   } else {
     return c;
   }
@@ -1625,7 +1638,7 @@ function onSubagent(s, ev, at) {
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true);
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
@@ -2684,6 +2697,9 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
+        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+           that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
+        ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };
@@ -3372,9 +3388,16 @@ function head(s) {
   /* Such a message sent while a request waits with no turn running: the conversation still waits for the request's
      answer, and runs from the moment the message goes (runs()). */
   const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
-  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
+  /* A Codex conversation gives the user's message back before the turn that answers it starts (its userMessage, then
+     turnStart), and the message belongs to that turn (loose): its page is busy from the message given back on, as a
+     Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
+     update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
+     given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
+  const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'
+    ? s.loose.ids.map((id) => s.items[indexOf(id)]).find((it) => it && it.kind === 'user' && !it.hidden && !it.sending && !it.goal) || null : null;
+  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : next ? next.at || null : null;
   return {
-    status: sendingNow ? 'working' : s.status,
+    status: sendingNow || next ? 'working' : s.status,
     sending: sendingNow,
     /* Whether the conversation runs (runs()): what makes its page busy, its message box queue and Esc stop the turn. */
     runs: runs(s),

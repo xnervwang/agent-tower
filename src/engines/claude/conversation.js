@@ -249,7 +249,7 @@ const STALE = 'another process added to its transcript';
 const RELAUNCH_SETTLE_MS = 5000;
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
-const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
+const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, selectionSaid, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
@@ -471,11 +471,15 @@ function contentOf(text, extra, { cwd = '' } = {}) {
   const files = all.filter((f) => f.opened !== true);
   const images = (Array.isArray(ex.images) ? ex.images : []).filter((i) => i && typeof i.data === 'string' && typeof i.mediaType === 'string');
   const parts = [String(text || '')];
+  /* What went to the program for each selection, for its card's Show the text that was sent. */
+  const said = new Map();
   for (const f of files) {
     if (readFromText(text, f, cwd)) continue;
     if (typeof f.text === 'string') {
       const lines = f.startLine ? `:${f.startLine}${f.endLine && f.endLine !== f.startLine ? `-${f.endLine}` : ''}` : '';
-      parts.push(`\n\n${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``);
+      const part = `${f.path}${lines}:\n\`\`\`\n${f.text}\n\`\`\``;
+      said.set(f, part);
+      parts.push(`\n\n${part}`);
     } else parts.push(`\n\n${mentionOf(f.path) || f.path}`);
   }
   const imageBlocks = images.map((img) => ({ type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.data } }));
@@ -488,12 +492,12 @@ function contentOf(text, extra, { cwd = '' } = {}) {
   const nameOf = (f) => f.name || f.path.split(/[\\/]/).pop();
   const attachments = [
     ...opened.map((f) => (typeof f.text === 'string'
-      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true }
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), opened: true, text: selectionSaid(ideBlockOf(f).text) }
       : { kind: 'file', name: nameOf(f), path: f.path, opened: true })),
     ...imageAttachmentsOf(imageBlocks, images.map((i) => i.name)),
     ...documents.map((x) => documentAttachmentOf(x.d, x.block)),
     ...files.filter((f) => !mentions(text, f.path, linesOf(f))).map((f) => (typeof f.text === 'string'
-      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}) }
+      ? { kind: 'selection', name: nameOf(f), path: f.path, ...(f.startLine ? { startLine: f.startLine, endLine: f.endLine || f.startLine } : {}), ...(said.has(f) ? { text: said.get(f) } : {}) }
       : { kind: 'file', name: nameOf(f), path: f.path })),
   ];
   return { blocks, attachments, shown: withoutNamedFiles(userText(blocks)) };
@@ -1480,7 +1484,11 @@ function createConversation(opts) {
     const toolId = req.tool_use_id ? String(req.tool_use_id) : undefined;
     if (isQuestion) {
       const form = questionForm(req.input);
-      emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId });
+      /* The second answer the panel's question card offers under Submit answer, on the same terms as a request's
+         (grantOffer()). The program suggests nothing to keep for this tool, so a card has it only for a request that
+         brings suggestions. */
+      const grant = grantOffer(req);
+      emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId, ...(grant ? { grant } : {}) });
       return;
     }
     /* The program's ExitPlanMode call carries no input of its own; the plan is in this request's, so its card is put
@@ -2203,8 +2211,9 @@ function createConversation(opts) {
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
-       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it, marked
-       `bypassRefused` while the program that runs has refused it. */
+       `unavailable` where its menu gives a reason (none where no model runs auto mode, which its menu leaves out
+       then), and Bypass permissions while the settings allow it, marked `bypassRefused` while the program that runs
+       has refused it. */
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
@@ -2215,7 +2224,7 @@ function createConversation(opts) {
        the value meanwhile, but the program may run in another (auto mode where the model cannot run it). */
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
       ...(named && !modeHeld ? {} : { pending: true }),
-      ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}),
+      ...(autoOff && auto.unavailable ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable }] } : {}),
       ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
@@ -2489,11 +2498,12 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    /* A question the user cancels on its card stops the turn, as on the Claude Code panel: the program is told so
-       (interrupt), and the turn is marked stopped, so that its end says Interrupted. */
+    /* A question the user cancels or declines on its card is answered as Claude Code's panel answers one cancelled with
+       Esc or its close button: no, in the words of a denied call the user gave no reason for, asking the program to
+       interrupt, as the user's rejection. How the turn then ends is the program's to say: one it stops ends with its
+       stopped mark, one it goes on with ends as any other, without an Interrupted row of the conversation's own. */
     if (!answer || answer.action !== 'accept') {
-      mapper.interrupted();
-      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED, interrupt: true });
+      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: DENIED, interrupt: true, ...USER_REJECT });
     }
     const input = ask.req.input || {};
     const answers = {};
@@ -2510,7 +2520,14 @@ function createConversation(opts) {
        conversation host keeps shows the form as it was filled in. */
     const given = answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
     ask.settled = ((was) => (d, c) => ({ ...was(d, c), answer: { ...given } }))(ask.settled);
-    return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
+    /* The card's second answer (`answer.always`, offered as the question's `grant`) allows with the answers given so
+       far, none needed, and keeps what the request suggests, where `answer.destination` says when it is one of the
+       places, as Claude Code's card does: with no answer the call's input goes unchanged. */
+    const always = answer.always === true && !!grantOffer(ask.req);
+    const updatedInput = always && !Object.keys(answers).length ? input : { ...input, answers };
+    if (!always) return settle(requestId, 'accept', { behavior: 'allow', updatedInput });
+    const at = typeof answer.destination === 'string' ? answer.destination : '';
+    return settle(requestId, 'accept', { behavior: 'allow', updatedInput, updatedPermissions: grantOf(ask.req.permission_suggestions, at) });
   };
 
   /* The conversation's transcript, '' while it has none: a new conversation no message has reached yet. A copy has one

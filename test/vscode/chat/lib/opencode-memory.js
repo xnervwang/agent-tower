@@ -43,6 +43,7 @@ const path = require('path');
 const oc = require('./opencode-turns');
 const common = require('./t3-replies-common');
 const { modelChoices, pickModel } = require('./window');
+const { storageOf } = require('../../lib/cc-earlier');
 
 const EDITOR = oc.EDITOR;
 const ID = 'xnervwang.agent-tower';
@@ -55,6 +56,12 @@ const asking = (n) => [
   { type: 'toolResult', id: `mm-e${n}`, content: `Edited memo-${n}.js (1 replacement).`, isError: false },
 ];
 const OPEN_ASK = '#log .permission:not(.settled)';
+/* Whether `x` names the folder `y`: a conversation runs in the folder VS Code gives (chat/src/host/new-folder.js), on
+   Windows with its drive letter in lower case (c:\a\ws), and the step has the folder as the runner made it (C:\a\ws). */
+const samePath = (x, y) => {
+  const n = (v) => path.resolve(v).replace(/^[a-z]:/, (d) => d.toUpperCase());
+  return typeof x === 'string' && x !== '' && n(x) === n(y);
+};
 /* The commands the fake backend's OpenCode has (chat/test/vscode/fake-backend.js COMMANDS). */
 const OPENCODE_COMMANDS = Object.freeze([
   { name: 'compact', description: 'Summarize the conversation to make room in the context window' },
@@ -85,16 +92,13 @@ async function run(t) {
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
   /* The records of the commands each agent listed, in this workspace's state as VS Code keeps it on disk
      (<user data>/User/workspaceStorage/<workspace>/state.vscdb, the extension's state one JSON value under its id):
-     { records } with each chat.knownCommands.<agent> key, or { error }. */
+     { records } with each chat.knownCommands.<agent> key, or { error }. The workspace's folder there is the one whose
+     workspace.json names this folder, which on Windows VS Code writes with the drive letter in lower case
+     (file:///c%3A/...): storageOf reads it as the folder it names, whatever the case and the separators. */
   const knownRecords = async () => {
-    const stores = path.join(user, 'User', 'workspaceStorage');
-    let file = null;
-    for (const d of (() => { try { return fs.readdirSync(stores); } catch (_) { return []; } })()) {
-      let w = '';
-      try { w = fs.readFileSync(path.join(stores, d, 'workspace.json'), 'utf8'); } catch (_) { continue; }
-      if (decodeURIComponent(w).includes(folder.split(path.sep).join('/'))) file = path.join(stores, d, 'state.vscdb');
-    }
-    if (!file) return { error: 'no state.vscdb for the workspace' };
+    const dir = storageOf(user, folder);
+    if (!dir) return { error: 'no state.vscdb for the workspace' };
+    const file = path.join(dir, 'state.vscdb');
     const r = await call(`let sqlite; try { sqlite = require("node:sqlite"); } catch (e) { return { error: "node:sqlite: " + e.message }; }
       const d = new sqlite.DatabaseSync(arg.file, { readOnly: true });
       try { const r = d.prepare("SELECT value FROM ItemTable WHERE key = ?").get(arg.id); return r ? { value: String(r.value) } : { error: "no row" }; } finally { d.close(); }`, { file, id: ID }).catch((e) => ({ error: e.message }));
@@ -305,7 +309,7 @@ async function run(t) {
       const kept = await until(async () => { const v = await knownRecords(); return v && v.records['chat.knownCommands.opencode'] ? v : null; }, 20000);
       const rec = kept ? kept.records['chat.knownCommands.opencode'] : null;
       const names = rec && Array.isArray(rec.commands) ? rec.commands.map((c) => c && c.name) : [];
-      check(given === true && !!listed && OPENCODE_COMMANDS.every((c) => names.includes(c.name)) && !!rec && rec.folder === folder && Date.now() - Number(rec.savedAt) < 3600000,
+      check(given === true && !!listed && OPENCODE_COMMANDS.every((c) => names.includes(c.name)) && !!rec && samePath(rec.folder, folder) && Date.now() - Number(rec.savedAt) < 3600000,
         "the commands OpenCode lists for the / list are kept in the workspace's state, in a record for OpenCode with the folder it ran in", { given, listed: listed && listed.slice(0, 200), rec, read: kept ? null : await knownRecords() });
     });
 

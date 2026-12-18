@@ -54,11 +54,12 @@
 .hl-tag.hl-wait { background: color-mix(in srgb, #ef4444 24%, transparent); }
 .hl-tag.hl-run { background: color-mix(in srgb, #22c55e 22%, transparent); }
 .vscode-high-contrast .hl-tag, .vscode-high-contrast-light .hl-tag { border: 1px solid var(--vscode-contrastBorder); }
-/* Archived on an archived row of Codex's Recent chats, which has no heading over them: the theme's text, faint. */
+/* The Archived tag on an archived row of Codex's Recent chats, where no heading marks those rows: a faint tint of the
+   theme's text colour. */
 .hl-tag.hl-archived { background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent); }
 
-/* Archived sessions, the heading over the archived rows (history-list.js): its chevron, its name and their count, in
-   the size of the line of counts. It folds them with a click while nothing is typed; while something is, it does not. */
+/* The Archived sessions heading over the archived rows (history-list.js), at the size of the counts line. A click folds
+   or unfolds them, except while a search is typed. */
 .hl-arch {
   flex: none; display: flex; align-items: center; gap: 4px; width: 100%; box-sizing: border-box; margin: 4px 0 0; padding: 4px 8px; border: none;
   border-radius: 6px; background: none; color: inherit; font-family: inherit; font-size: .85em; text-align: left; cursor: pointer;

@@ -46,7 +46,7 @@ async function run(t) {
       const row = [...document.querySelectorAll('#subMenu .menu-item.sub-view')].find((r) => (r.querySelector('.menu-name') || r).textContent.trim() === n);
       if (row) row.click();
     }, name);
-    return until(async () => { const x = await filter(); return x.pill === name || (name === 'All' && /^All\b/.test(x.pill || '')) ? x : null; }, 5000);
+    return until(async () => { const x = await filter(); return x.pill === name || (name === 'All' && /^Agents\b/.test(x.pill || '')) ? x : null; }, 5000);
   };
   try {
     // S1. The turn, and its subagent picked while the conversation runs.
