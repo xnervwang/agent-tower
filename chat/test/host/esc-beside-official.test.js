@@ -67,7 +67,7 @@ test('each chat page and the sidebar\'s home page say when they take the keyboar
   assert.match(CHAT_JS, /window\.addEventListener\('focus', \(\) => api\.postMessage\(\{ type: 'pageFocused' \}\)\);\n\s*window\.addEventListener\('blur', \(\) => api\.postMessage\(\{ type: 'pageBlurred' \}\)\);/);
   assert.match(SIDEBAR, /window\.addEventListener\('focus', \(\) => vscode\.postMessage\(\{ type: 'pageFocused' \}\)\);\nwindow\.addEventListener\('blur', \(\) => vscode\.postMessage\(\{ type: 'pageBlurred' \}\)\);/);
   assert.match(SIDEBAR, /else if \(m\.type === 'pageFocused'\) \{ setAhead\(true\); if \(keys\) keys\.took\(HOME\); \}\n\s*else if \(m\.type === 'pageBlurred'\) \{ if \(keys\) keys\.left\(HOME\); \}/);
-  assert.match(INDEX, /if \(m\.type === 'pageBlurred'\) \{ pageKeys\.left\(chat\); return; \}\n\s*pageKeys\.took\(chat\);\n\s*otherChatLast\(false\);\n\s*if \(conv\.engine === 'claude'\) \{ frontId = entry\.id; noteAddTarget\(\); \}/);
+  assert.match(INDEX, /if \(m\.type === 'pageBlurred'\) \{ pageKeys\.left\(chat\); return; \}\n\s*pageKeys\.took\(chat\);\n\s*otherChatLast\(false\);\n\s*frontId = entry\.id;\n\s*noteAddTarget\(\);\n\s*\}\);/);
   assert.match(INDEX, /panel\.onDidDispose\(\(\) => \{ offKeys\.dispose\(\); pageKeys\.left\(chat\); \}\);/);
 });
 
