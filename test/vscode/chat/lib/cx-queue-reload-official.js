@@ -92,9 +92,12 @@ const configOf = (url) => [
   '[model_providers.local]', 'name = "Local"', `base_url = "${url}"`, 'wire_api = "responses"', 'requires_openai_auth = false', '',
   '[analytics]', 'enabled = false', '', '[otel]', 'metrics_exporter = "none"', '', '[features]', 'plugins = false', ''].join('\n');
 
-/* The text of a frame and its buttons. */
+/* The text of a frame, what its composer holds, the text outside the composer, and its buttons. */
 function readFrame() {
-  return { url: location.href, text: (document.body ? document.body.innerText : '').slice(0, 20000),
+  const box = document.querySelector('[contenteditable="true"], textarea');
+  const inBox = box ? (box.tagName === 'TEXTAREA' ? box.value : box.innerText) : '';
+  const text = (document.body ? document.body.innerText : '').slice(0, 20000);
+  return { url: location.href, text, box: inBox, outside: inBox ? text.split(inBox).join('') : text,
     buttons: [...document.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.innerText || '').trim()).filter(Boolean).slice(0, 200) };
 }
 
@@ -173,7 +176,9 @@ async function run(t) {
       const firstAsked = typedFirst && await until(() => model.seen.find((x) => x.part === 'official' && x.user === FIRST) || null, 40000);
       await sleep(1500);
       const typedFollow = firstAsked && await typeInto(FOLLOW);
-      const shownQueued = typedFollow && await withText(new RegExp(FOLLOW.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), 15000);
+      /* Taken once the composer no longer holds it. */
+      const shownQueued = typedFollow && await until(async () => { const x = (await frames()).find((y) => COMPOSER.test(y.r.text)); return x && !x.r.box.includes(FOLLOW) ? x : null; }, 15000);
+      await sleep(1500);
       const before = await keep('01-official-queued');
       await v.page.screenshot({ path: path.join(dir, '01-official-queued.png') }).catch(() => {});
       result.official.queued = { asked: !!firstAsked, shown: !!shownQueued, sentBeforeReload: sent('official', FOLLOW), key: firstAsked ? firstAsked.key : '', tabs: await tabs() };
@@ -182,22 +187,26 @@ async function run(t) {
       await sleep(1500);
       const reloadedAt = Date.now();
       await v.reload();
-      /* The chat's tab comes back with the window; where it does not, the chat is opened by its id. */
-      let back = await withText(/Queue check/, 40000);
+      /* The tab comes back on the new chat's route, its composer holding the first message's words; the chat is opened by
+         its id, the prompt_cache_key of its requests. */
+      await withText(COMPOSER, 40000);
       result.official.tabsAfter = await tabs();
-      if (!back) {
-        const id = result.official.queued.key || ((result.official.tabsAfter.find((u) => /\/local\//.test(u)) || '').match(/\/local\/([^/?]+)/) || [])[1] || '';
-        if (id) { await openRoute(`/local/${id}`); back = await withText(/Queue check/, 30000); }
-        result.official.openedById = id;
-      }
+      result.official.tabFirst = await keep('02a-official-tab-after-reload');
+      await v.page.screenshot({ path: path.join(dir, '02a-official-tab-after-reload.png') }).catch(() => {});
+      const id = result.official.queued.key;
+      if (id) await openRoute(`/local/${id}`);
+      const back = id && await until(async () => (await frames()).find((x) => x.r.outside.includes(FIRST)) || null, 40000);
+      result.official.openedById = id;
       await sleep(Math.max(0, WAIT_MS - (Date.now() - reloadedAt)));
       const after = await keep('02-official-after-reload');
       await shot('cx-queue-reload-official-01-official', { on: v.page, features: ['cx-queue-reload-official'],
         expect: 'Codex\'s own page in a VS Code with only the Codex extension, 30 seconds after a window reload: the chat whose first message was cut by the reload, and the follow-up queued before it, as Codex shows it then (queued, paused, or sent with its reply).' });
       await v.page.screenshot({ path: path.join(dir, '02-official-after-reload.png') }).catch(() => {});
-      const page2 = after.find((r) => /Queue check/.test(r.text));
+      const page2 = after.find((r) => r.outside.includes(FIRST));
+      const firstSend = model.seen.find((x) => x.part === 'official' && x.user === FOLLOW && x.at >= reloadedAt);
       result.official.after = { reopened: !!back, sentAfterReload: sent('official', FOLLOW, reloadedAt), sentInAll: sent('official', FOLLOW),
-        text: page2 ? page2.text.slice(0, 3000) : '', buttons: page2 ? page2.buttons : [] };
+        secondsAfterReload: firstSend ? Math.round((firstSend.at - reloadedAt) / 100) / 10 : null, firstSentAgain: sent('official', FIRST, reloadedAt),
+        text: page2 ? page2.outside.slice(0, 3000) : '', buttons: page2 ? page2.buttons : [] };
       note(`cx-queue-reload-official: Codex's own page sent the follow-up ${result.official.after.sentAfterReload} time(s) in the ${WAIT_MS / 1000} s after the reload`);
       check(!!back, 'cx-queue-reload-official: Codex\'s own page shows the chat again after the reload', result.official.after);
     } catch (e) {
@@ -213,7 +222,8 @@ async function run(t) {
     if (!check(!!program, 'cx-queue-reload-official: the codex of Codex\'s extension is there for Agent Tower\'s channel', program)) return;
     const background = await call('return vscode.workspace.getConfiguration("agentTower.chat").get("runInBackground");');
     if (!check(background === false, 'cx-queue-reload-official: agentTower.chat.runInBackground is off, so the window runs its own app-server', background)) return;
-    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program, args: ['app-server'],
+    /* Agent Tower starts the program with app-server after the channel's arguments. */
+    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program, args: [],
       env: { CODEX_HOME: towerHome, CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED: '1' } }]);
     const pageOf = (id = '') => until(async () => {
       for (const f of page.frames()) {
