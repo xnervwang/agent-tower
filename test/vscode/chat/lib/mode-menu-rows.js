@@ -17,8 +17,10 @@
  * On a Claude Code page with its four modes the menu is 211px high at 13px, as the panel's. In a window zoomed out (one
  * screen pixel more than a page pixel, as on the macOS runners) a key's and the menu's 1px edges are drawn one screen
  * pixel wide each, and their heights are compared with those edges, within a screen pixel (screen-px.js); at one page
- * pixel to a screen pixel the comparisons are the plain ones. The Claude Code page runs the stand-in claude program; the
- * OpenCode page is a new conversation with the OpenCode the run starts.
+ * pixel to a screen pixel the comparisons are the plain ones. The Claude Code page runs the stand-in claude program,
+ * whose profile (helper/stand-in-profiles/claude-look-sizes-auto.js) lists its models as ones that run auto mode, so
+ * that the menu has the four modes Claude Code's panel lists then; the OpenCode page is a new conversation with the
+ * OpenCode the run starts.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
@@ -133,7 +135,7 @@ async function run(t) {
   try {
     await theme('Default Dark Modern');
     // The Claude Code page.
-    await k.standIn('Stand-in mode rows', 'claude-look-sizes', path.join(root, 'mode-menu-rows.jsonl'));
+    await k.standIn('Stand-in mode rows', 'claude-look-sizes-auto', path.join(root, 'mode-menu-rows.jsonl'));
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'the workspace folder is trusted for Claude Code', trust);
     const c = await k.open();
