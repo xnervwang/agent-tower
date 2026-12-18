@@ -82,7 +82,7 @@ test('a copy whose marketplace is in the global storage of an uninstalled extens
   assert.deepEqual(cw.copiesLoaded(config).length, 6, 'this copy is not among them');
 });
 
-test('a copy one of the extensions Agent Tower replaces keeps is a stray even while that extension is installed', () => {
+test('a copy whose marketplace is in the global storage of an extension Agent Tower replaces is a stray, even while that extension is installed', () => {
   const config = tmp(), root = tmp();
   const storage = (id) => path.join(root, 'User', 'globalStorage', id, 'work-plan-plugin');
   for (const id of ['xnervwang.claude-code-plus', 'pub.kept']) fs.mkdirSync(storage(id), { recursive: true });
@@ -131,7 +131,7 @@ test('dropStrays disables each stray and leaves the kept copies and the plans al
   assert.deepEqual(claude.calls().filter((c) => c.includes('gone-market')), ['plugin disable agent-work-plan@gone-market'], 'disabled once');
 });
 
-test('follow loads again a copy an earlier build disabled beside another, and takes its mark away', async () => {
+test('follow re-enables a copy an earlier build turned off in favour of another copy, and deletes the marker that build left', async () => {
   const config = tmp(), bin = tmp();
   write(path.join(config, 'plugins', 'installed_plugins.json'), JSON.stringify({ plugins: { [cw.REF]: [] } }));
   write(path.join(config, 'settings.json'), JSON.stringify({ enabledPlugins: { [cw.REF]: false } }));

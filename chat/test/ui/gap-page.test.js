@@ -390,12 +390,11 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
     assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true }]);
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
-    assert.deepEqual(set, [[true, conversation.id, true]], 'for this page\'s conversation, from this page');
-    /* The first ask is while the page is built, before this test gives the conversation its id. */
+    assert.deepEqual(set, [[true, conversation.id, true]], 'set for this page\'s conversation, by this page');
     assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
-  /* A page opening on a conversation with its own Focus view on, the setting off, holds its log back until the page has
-     it on, as it does when the setting is on (data-opening 'view'). */
+  /* With the setting off and the conversation's own Focus view on, a page opening on it holds its log back until Focus
+     view is on, as it does when the setting is on (data-opening 'view'). */
   const opened = (on) => {
     const conv = createFakeConversation({ turns: [] });
     conv.id = 'ses_focusview00000000000002';
@@ -413,7 +412,7 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   } finally { bare.panel.dispose(); }
 });
 
-test('Focus view keeps your messages, every text and what waits for you; it hides the rest', () => {
+test('Focus view shows your messages, every text and anything waiting for you, and hides the rest', () => {
   const items = [
     { id: 'i1', kind: 'user', turn: 't1' }, { id: 'i2', kind: 'reasoning', turn: 't1' }, { id: 'i3', kind: 'text', turn: 't1' },
     { id: 'i4', kind: 'tool', turn: 't1' }, { id: 'i5', kind: 'permission', turn: 't1', decision: 'allowOnce' }, { id: 'i6', kind: 'text', turn: 't1' },
@@ -914,7 +913,7 @@ test("a permission request carries the change its card can show: the whole file'
   assert.equal('change' in shell.perm, false);
 });
 
-test('a jump keeps its row where it put it for about a second, until the user scrolls', () => {
+test('after a jump, the row stays where the jump put it for about a second, until the user scrolls', () => {
   const from = PAGE.indexOf('  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;');
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el, at, after = null) {')) + 4;
   assert.ok(from > 0 && to > from, 'the page has the hold');

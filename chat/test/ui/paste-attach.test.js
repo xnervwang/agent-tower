@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A long paste on a Claude Code or OpenCode page goes with the message as a Pasted text attachment, as on Claude Code's
- * panel: when (media/composer.js pasteAttaches), the limit of a message (pasteTooLarge), the card in the box, which
- * opens the words in an editor tab named Attachment and goes with its ×, what a screen reader hears, and what goes to
- * the agent: a text file named Pasted text, marked pasted (media/chat.js pasteText, ChatPanel extraOf, openPasted).
+ * panel. The tests cover when a paste becomes one (media/composer.js pasteAttaches), the limit of a message
+ * (pasteTooLarge), the card in the box, which opens the text in an editor tab named Attachment and is removed with its
+ * ×, what a screen reader hears, and what goes to the agent: a text file named Pasted text, marked pasted (media/chat.js pasteText, ChatPanel extraOf, openPasted).
  * A Codex page's box takes every paste, as Codex's own does. On every agent's page an image in the box opens in the
- * page's viewer from its card, as an image in the conversation does, and its × takes it away without opening it.
+ * page's viewer from its card, as an image in the conversation does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -151,13 +151,13 @@ for (const agent of ['Claude Code', 'OpenCode']) {
 }
 
 for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
-  test(`${agent}: an image in the box opens in the page's viewer from its card, by a click or Enter or Space, and its × takes it away without opening it`, () => {
+  test(`${agent}: an image card in the box opens the page's viewer on a click, Enter or Space; its × removes the image without opening it`, () => {
     const p = page(agent);
     p.images.push({ id: 7, mediaType: 'image/png', data: 'iVBORw0K', name: 'image.png', url: 'data:image/png;base64,iVBORw0K' });
     p.renderAttachments();
     const chip = p.attachEl.children.find((c) => /\batt-image\b/.test(c.className));
     assert.ok(chip, 'a card in the box');
-    assert.match(chip.className, /\batt-chip att-image zoomable\b/, 'marked as opening larger, as an image in the conversation is');
+    assert.match(chip.className, /\batt-chip att-image zoomable\b/, 'marked zoomable, like an image in the conversation');
     assert.deepEqual([chip.getAttribute('role'), chip.getAttribute('aria-label'), chip.tabIndex], ['button', 'image.png', 0], 'a button in the Tab order, named for a screen reader');
     const thumb = chip.children.find((c) => c.tagName === 'IMG');
     const name = chip.children.find((c) => /att-name/.test(c.className));
@@ -167,7 +167,7 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
 
     assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 0 }).prevented, true, 'a press on it leaves the focus in the box');
     assert.equal(fire(p.attachEl, 'mousedown', { target: x, button: 0 }).prevented, false, 'a press on its × does not');
-    assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 2 }).prevented, false, 'nor does a press of another button');
+    assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 2 }).prevented, false, 'a press with another mouse button does not either');
 
     assert.equal(fire(p.attachEl, 'click', { target: thumb }).prevented, true);
     fire(p.attachEl, 'click', { target: name });
@@ -176,18 +176,18 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
     fire(p.attachEl, 'keydown', { target: chip, key: ' ' });
     fire(p.attachEl, 'keydown', { target: chip, key: 'a' });
     fire(p.attachEl, 'keydown', { target: x, key: 'Enter' });
-    assert.equal(p.opened.length, 4, 'Enter and Space on the card open it; another key does not, nor Enter on its ×');
+    assert.equal(p.opened.length, 4, 'Enter and Space on the card open it; other keys, and Enter on its ×, do not');
 
     fire(p.attachEl, 'click', { target: x });
     assert.equal(p.opened.length, 4, 'its × opens nothing');
-    assert.equal(p.images.length, 0, 'and takes the image away');
+    assert.equal(p.images.length, 0, 'its × removes the image');
     assert.equal(p.attachEl.children.length, 0);
   });
 }
 
 test('an image\'s card in the box shows the zoom-in pointer, its × a button\'s, and has the Pasted text card\'s focus ring', () => {
   assert.match(CSS, /\.att-chip\.att-image\.zoomable \{\n {2}cursor: zoom-in;\n\}/);
-  assert.match(CSS, /\nbutton \{[^}]*\n {2}cursor: pointer;/, 'the × is a button with the pointer of one');
+  assert.match(CSS, /\nbutton \{[^}]*\n {2}cursor: pointer;/, 'the × has a button\'s pointer cursor');
   assert.match(CSS, /\.att-chip\.att-image:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);
   assert.doesNotMatch(PAGE, /AGENT === 'Codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
 });
