@@ -7,12 +7,12 @@
  * The agent map's pill of a Codex conversation whose goal is paused, then blocked, for test/vscode/chat/run.js, against
  * the stand-in app-server (test/fake-codex-app-server.js, with test/fake-codex/goals.js answering for goals) as the
  * first Codex channel. At each width of the page (262 to 786px) the row under the message box is laid out with its
- * pill: on pages 440 to 541 pixels wide, where every part does not fit on one line even with Codex's own buttons
- * showing their icons alone, the row keeps +, /, the model's name, IDE context, the approval mode and the send button,
- * and a line under it holds the information, Focus view and sound buttons at its left and the pill then the context
- * ring at its right end; 566 pixels wide every part is on one line once IDE context and the approval mode show their
- * icons alone, as the row gives up those words before it takes a line under it (media/codex-chrome.js rowLayout); 786
- * pixels wide every part is on one line with every word; on one line the pill is at the end of its left part, right
+ * pill: on pages 440 to 566 pixels wide every part is on one line where it fits once IDE context and the approval mode
+ * show their icons alone, as the row gives up those words before it takes a line under it (media/codex-chrome.js
+ * rowLayout), and where it does not, at widths the system's font decides, the row keeps +, /, the model's name, IDE
+ * context, the approval mode and the send button, and a line under it
+ * holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right
+ * end; 786 pixels wide every part is on one line with every word; on one line the pill is at the end of its left part, right
  * before the information button, so that no part moves aside as it comes and goes; in the narrow box (262 to 393) the model's name has a line of
  * its own over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and
  * 393 pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
@@ -41,7 +41,9 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const QUIET = 'agentTower.notifications.waiting';
 const WIDTHS = [262, 346, 393, 440, 500, 541, 566, 786];
 /* The layout the official footer uses at width `w`, with the pill (see the head of this file). */
-const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 541 ? 'line' : 'row');
+const LAYOUT_AT = (w) => (w <= 393 ? 'narrow' : w <= 566 ? 'line' : 'row');
+/* The layouts the row may take at width `w`: from 440 to 566 one line or the line under it, as the font gives room. */
+const LAYOUTS_AT = (w) => (LAYOUT_AT(w) === 'line' ? ['line', 'row'] : [LAYOUT_AT(w)]);
 /* The widest page, on whose one line every word has room. */
 const WIDEST = WIDTHS[WIDTHS.length - 1];
 /* The narrow-box widths at which the model's line has room for the pill, so the official footer has two lines there;
@@ -123,7 +125,7 @@ const whereAsOfficial = (r, w) => !!r && r.there && r.icon && (w <= 348 ? r.word
 
 /* Whether the row `m` has the official footer's layout at its width, the pill included and inside the row. */
 function placed(m) {
-  if (!m || m.layout !== LAYOUT_AT(m.w)) return false;
+  if (!m || !LAYOUTS_AT(m.w).includes(m.layout)) return false;
   const last = m.lines[m.lines.length - 1] || [];
   const at = (what) => m.lines.findIndex((l) => l.includes(what));
   const atEnd = m.pillInside;
@@ -220,9 +222,9 @@ async function run(t) {
           || await chat.evaluate(measure, w);
         const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of the model\'s line'
           : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line over the model\'s, at the right end, the buttons\' line last',
-          line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right end',
+          line: 'every part on one line, the pill right before the information button, or, where that does not fit even with Codex\'s own buttons as their icons, the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right end',
           row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
-        const asOfficial = LAYOUT_AT(w) === 'row' && w < WIDEST ? 'each of IDE context and the approval mode its words whole or its icon alone, as the row gives up their words to stay on one line'
+        const asOfficial = m && m.layout === 'row' && w < WIDEST ? 'each of IDE context and the approval mode its words whole or its icon alone, as the row gives up their words to stay on one line'
           : `the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, as the official footer`;
         check(placed(m), `${w}px, ${word}: ${where}`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
