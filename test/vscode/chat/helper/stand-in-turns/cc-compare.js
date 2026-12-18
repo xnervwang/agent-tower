@@ -12,6 +12,9 @@
  *              lines; its result comes once the step opens gate `running` (t7-bg-kit.js gate())
  *   calls      the model calls Read, Grep, Glob, WebFetch, WebSearch and an MCP tool at once (LIVE.calls); their
  *              results come once the step opens gate `calls`
+ *   steer      the model calls Bash; once the step opens gate `steer` the call's result comes and the turn takes up
+ *              the messages typed meanwhile (the stand-in's takeWaiting()), says LIVE.steer.after and calls Bash again,
+ *              whose result comes once gate `steer-end` opens
  *   approval   the same call of LIVE.approval.command, for which the program asks the page for permission; the turn
  *              ends once the page answers or the program's input closes
  *   question   an AskUserQuestion call with the one question of LIVE.question, waiting for its answer the same way
@@ -41,6 +44,9 @@ const LIVE = Object.freeze({
     ['Read', { file_path: 'src/read.js' }], ['Grep', { pattern: 'readFileSync', path: 'src', output_mode: 'files_with_matches' }], ['Glob', { pattern: 'test/**/*.spec.js' }],
     ['WebFetch', { url: 'https://nodejs.org/api/readline.html', prompt: 'What does createInterface take?' }], ['WebSearch', { query: 'node stream large file line by line' }],
     ['mcp__tracker__get_issue', { id: 'PARSE-15' }]]), done: 'All six came back.' }),
+  steer: Object.freeze({ opening: 'I will run the unit tests first.', command: 'npm test -- --reporter dot', description: 'Run the unit tests',
+    output: '412 passing', after: 'Noted, I will update the changelog too.', next: 'git diff --stat CHANGELOG.md', nextDescription: 'Check the changelog',
+    done: 'Tests pass and the changelog is updated.' }),
   plan: Object.freeze({ opening: 'Here is the plan.', plan: '## Plan\n\n1. Split each file once.\n2. Stream files over 5 MB.\n3. Update the docs and the changelog.',
     done: 'Starting on the plan.', refused: 'Kept planning.' }),
   error: 'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}',
@@ -70,6 +76,17 @@ async function play(ctx, words) {
     ids.forEach((call) => ctx.result(call, 'Done.', {}));
     ctx.answer([{ type: 'text', text: LIVE.calls.done }], 'end_turn');
     ctx.end(LIVE.calls.done);
+  } else if (state === 'steer') {
+    const call = bash(ctx, 'steer');
+    await kit.gate('steer');
+    ctx.result(call, LIVE.steer.output, { stdout: LIVE.steer.output, stderr: '', interrupted: false, isImage: false });
+    ctx.takeWaiting();
+    const next = ctx.id('toolu');
+    ctx.answer([{ type: 'text', text: LIVE.steer.after }, { type: 'tool_use', id: next, name: 'Bash', input: { command: LIVE.steer.next, description: LIVE.steer.nextDescription } }], 'tool_use');
+    await kit.gate('steer-end');
+    ctx.result(next, ' CHANGELOG.md | 2 ++', { stdout: ' CHANGELOG.md | 2 ++', stderr: '', interrupted: false, isImage: false });
+    ctx.answer([{ type: 'text', text: LIVE.steer.done }], 'end_turn');
+    ctx.end(LIVE.steer.done);
   } else if (state === 'approval') {
     const call = bash(ctx, 'approval');
     const input = { command: LIVE.approval.command, description: LIVE.approval.description };

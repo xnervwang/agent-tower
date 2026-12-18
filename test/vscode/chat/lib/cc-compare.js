@@ -32,8 +32,9 @@
  * conversation of every entry); entries (that made-up conversation); tools (a made-up conversation where each tool's
  * call ends well, fails and is refused); long (of the corpus's long shape the one in the folder written last; with
  * none, of its twenty largest transcripts the one written last with 2000 records or more, else a made-up one of 120
- * turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls, approval, question, plan, retrying and error (live turns); and queued (the
- * running turn with QUEUED sent while it runs).
+ * turns; pictured at its end and scrolled to the message the user typed in its middle); running, calls, approval,
+ * question, plan, retrying and error (live turns); queued (the running turn with QUEUED sent while it runs); and steer
+ * (QUEUED sent while a turn runs, then taken up into the turn, which runs on).
  * A subagent state is pictured once its subagent's row has been clicked open.
  *
  * The made-up conversations of every entry and of every tool are pictured too scrolled to each entry and each tool,
@@ -56,6 +57,9 @@ const { LIVE } = require('../helper/stand-in-turns/cc-compare');
 const { widthTo } = require('./editor-room');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
+/* The stand-in's profile on both pages: it reports what becomes of each message (queued, started, completed), as the
+   program does, so that a message sent while a turn runs waits as queued until the turn takes it up. */
+const PROFILE = 'claude-midturn';
 /* Claude Code's extension the comparisons run against; AGENT_TOWER_CHAT_CLAUDE_OFFICIAL names another (id@version, or
    a .vsix). */
 const OFFICIAL = 'anthropic.claude-code';
@@ -74,7 +78,7 @@ const PLACES = Object.freeze({
   mid: { label: 'editor tab, about 700px', where: 'tab', width: 700 },
   wide: { label: 'editor tab, 1200px or more', where: 'tab', width: 0 },
 });
-const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running', 'calls', 'queued', 'approval', 'question', 'plan', 'long', 'compacted', 'subagent', 'retrying', 'error'];
+const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running', 'calls', 'queued', 'steer', 'approval', 'question', 'plan', 'long', 'compacted', 'subagent', 'retrying', 'error'];
 /* The heading of the latest conversations on a new conversation's page, and how long it may take to come. */
 const RECENT = 'Recent sessions';
 const RECENT_MS = 30000;
@@ -139,12 +143,12 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const calls = path.join(dir, 'wrapper-calls.txt');
   if (process.platform === 'win32') {
     fs.writeFileSync(wrapper, ['@echo off', `echo %* >> "${calls}"`, 'set "BUNDLED=%~1"', 'shift', 'echo %* | findstr /c:"--input-format" >nul',
-      'if errorlevel 1 goto bundled', `set "T7_BG_GATES=${gates.official}"`, `set "CLAUDE_STAND_IN_LOG=${logs.official}"`,
+      'if errorlevel 1 goto bundled', `set "T7_BG_GATES=${gates.official}"`, `set "CLAUDE_STAND_IN_LOG=${logs.official}"`, `set "CLAUDE_STAND_IN_PROFILE=${PROFILE}"`,
       `"${process.execPath}" "${STAND_IN}" %*`, 'goto :eof', ':bundled', '"%BUNDLED%" %*', ''].join('\r\n'));
   } else {
     const q = (x) => `'${String(x).replace(/'/g, "'\\''")}'`;
     fs.writeFileSync(wrapper, ['#!/bin/sh', `printf '%s\\n' "$*" >> ${q(calls)}`, 'bundled=$1', 'shift', 'case " $* " in',
-      `  *" --input-format "*) export T7_BG_GATES=${q(gates.official)} CLAUDE_STAND_IN_LOG=${q(logs.official)}; exec ${q(process.execPath)} ${q(STAND_IN)} "$@" ;;`,
+      `  *" --input-format "*) export T7_BG_GATES=${q(gates.official)} CLAUDE_STAND_IN_LOG=${q(logs.official)} CLAUDE_STAND_IN_PROFILE=${q(PROFILE)}; exec ${q(process.execPath)} ${q(STAND_IN)} "$@" ;;`,
       'esac', 'exec "$bundled" "$@"', ''].join('\n'));
     fs.chmodSync(wrapper, 0o755);
   }
@@ -376,13 +380,20 @@ async function open(t, prep, side, place, state) {
     const sent = await send(t, frame, side, `[turn:cc-compare] ${turn}`);
     if (!sent) return { frame, region, ready, why: 'no message box to send the turn from' };
     /* The model's first words, which both pages draw whatever they make of the call after them. */
-    let wait = { running: LIVE.running.opening, calls: LIVE.calls.opening, approval: LIVE.approval.opening, question: LIVE.question.opening, plan: LIVE.plan.opening,
+    let wait = { running: LIVE.running.opening, steer: LIVE.steer.opening, calls: LIVE.calls.opening, approval: LIVE.approval.opening, question: LIVE.question.opening, plan: LIVE.plan.opening,
       retrying: '[turn:cc-compare] retrying', error: 'Overloaded' }[turn];
-    if (state === 'queued') {
+    if (state === 'queued' || state === 'steer') {
       frame = await shown(t, side, region, wait, 30000) || frame;
       await cx.settled(frame);
       if (!(await send(t, frame, side, QUEUED))) return { frame, region, ready, why: 'no message box to send the queued message from' };
       wait = QUEUED;
+    }
+    /* steer: once the message waits as queued, gate `steer` lets the turn take it up and run on. */
+    if (state === 'steer') {
+      frame = await shown(t, side, region, wait, 30000) || frame;
+      await cx.settled(frame);
+      fs.writeFileSync(path.join(prep.gates[side], 'steer'), 'go');
+      wait = LIVE.steer.after;
     }
     frame = await shown(t, side, region, wait, 30000) || frame;
     if (!(await frame.evaluate((x) => document.body.innerText.includes(x), wait).catch(() => false))) return { frame, region, ready, why: `the live turn did not show ${JSON.stringify(wait)} within 30 s` };
@@ -502,12 +513,13 @@ async function inTheme(t, frame, key) {
 /* Ends what a live state left running: its gate opened, a card waiting for an answer declined with Escape. */
 async function finish(t, prep, side, place, state, frame) {
   if (state === 'running' || state === 'calls' || state === 'queued' || state === 'retrying') fs.writeFileSync(path.join(prep.gates[side], state === 'queued' ? 'running' : state), 'go');
+  if (state === 'steer') fs.writeFileSync(path.join(prep.gates[side], 'steer-end'), 'go');
   if ((state === 'approval' || state === 'question' || state === 'plan') && frame) {
     await frame.evaluate(() => { const e = document.activeElement; if (e && e.blur) e.blur(); }).catch(() => {});
     await frame.click('body', { position: { x: 5, y: 5 } }).catch(() => {});
     await t.page.keyboard.press('Escape').catch(() => {});
   }
-  if (LIVE[state] || state === 'queued' || state === 'retrying') await sleep(1500);
+  if (LIVE[state] || state === 'queued' || state === 'steer' || state === 'retrying') await sleep(1500);
   if (side === 'tower' && place.where === 'sidebar') await exec(t, 'agentTower.chat.closeSidebarConversation').catch(() => {});
   /* Claude Code's side bar lets go of the conversation for a new one: a conversation its side bar holds opens there
      wherever it is asked for, a tab of a later step's included. */
@@ -550,7 +562,7 @@ async function run(t, step) {
     mode: await ext(t, 'return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null),
   };
   await setting(t, 'agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
-    env: { CLAUDE_STAND_IN_LOG: prep.logs.tower, T7_BG_GATES: prep.gates.tower } }]);
+    env: { CLAUDE_STAND_IN_LOG: prep.logs.tower, T7_BG_GATES: prep.gates.tower, CLAUDE_STAND_IN_PROFILE: PROFILE } }]);
   if (was.mode !== null) await ext(t, 'return api.test.claudeLastMode(arg);', 'default').catch(() => {});
   const indexFile = path.join(out, 'cc-compare', 'index.json');
   let index = { official: installed, cells: [] };
@@ -563,7 +575,7 @@ async function run(t, step) {
         const dir = path.join(out, 'cc-compare', placeKey, state);
         const cell = { step, place: placeKey, state, from: prep.from[state] || 'live', official: {}, tower: {}, joined: {}, widths: {}, ms: {}, missing: [] };
         for (const side of ['official', 'tower']) {
-          for (const g of ['running', 'calls', 'retrying']) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
+          for (const g of ['running', 'calls', 'retrying', 'steer', 'steer-end']) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
           const t0 = Date.now();
           await layout(t, place);
           const o = await open(t, prep, side, place, state);
