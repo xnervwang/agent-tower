@@ -80,24 +80,11 @@ test("Copy's icon is the panel's two squares, drawn in the button's ink", () => 
   assert.equal(value(sel, 'height'), '16px');
 });
 
-test("the time line starts the reply's first line at every width, its wrapped lines 1.5 of its type apart", () => {
-  const sel = `${CC} > .meta:not(.with-figures), ${CC} > .meta.with-figures`;
-  assert.equal(value(sel, 'float'), 'left');
-  assert.equal(value(sel, 'height'), 'auto');
-  /* The box's line height is 1.5 of the font size it keeps, which is the words' size, so the stamp sits on their
-     baseline with no space added above it; the space after it comes from the stamp's own margin. */
-  assert.equal(value(sel, 'line-height'), '1.5');
-  assert.equal(value(sel, 'margin'), 'var(--meta-drop, 0px) 0 0 0');
-  /* Not inside a container query: the narrow log's rule that put it on a line of its own is replaced. */
+test("the time line is no longer laid out here: it is a line under the words, the row of Copy and Bookmark", () => {
   const text = TAIL.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.ok(!/> \.meta\b/.test(text), 'no rule for the reply\'s time line, which chat.css and claude-reply-room.css lay out');
+  assert.ok(!/--meta-drop/.test(text), 'nor its drop onto a heading\'s baseline');
   assert.ok(!/@container/.test(text));
-});
-
-test('on a reply starting with a heading the time line has the strong ink and the heading letter spacing', () => {
-  assert.equal(value(`${CC}:has(> .md > :is(h1, h2, h3):first-child) > .meta > :is(.time, .elapsed, .call-figures, .figures)`, 'color'),
-    'var(--at-ink-strong)');
-  assert.equal(value(`${CC}:has(> .md > h1:first-child) > .meta`, 'letter-spacing'), '-0.18px');
-  assert.equal(value(`${CC}:has(> .md > h2:first-child) > .meta`, 'letter-spacing'), '-0.08px');
 });
 
 test("a reply right after your message starts 4.5px lower than chat.css's room above a reply, as on the panel", () => {

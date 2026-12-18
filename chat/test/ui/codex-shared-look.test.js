@@ -54,9 +54,9 @@ test('the working line has the new look\'s dots and word at the log\'s end, and 
   assert.ok(!TL.includes('cx-think-line'), 'no Thinking line');
 });
 
-test('a turn\'s work stays in the log under no Worked for line, its time on its reply\'s first line', () => {
+test('a turn\'s work stays in the log under no Worked for line, its time on a line under its reply\'s words', () => {
   assert.ok(!TL.includes('cx-work-line') && !TL.includes('workFolds'), 'no Worked for line, nor the folds it held');
-  assert.match(CSS, /\nbody \.msg\.reply\.tl > \.meta \{\n\s*float: left;/);
+  assert.match(CSS, /\nbody \.msg\.reply\.tl:not\(\.remark\) > \.meta \{\n\s*float: none;\n\s*display: block;/);
   assert.ok(!TL.includes("el('div', 'cx-day')"), 'no separator of Codex\'s between messages far apart');
   assert.match(PAGE, /if \(day !== last && last\) \{/, 'the date line where the day changes');
 });

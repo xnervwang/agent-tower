@@ -588,6 +588,7 @@
   /* Whether `it` is a thought with words. */
   const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
   function focusHidden(items) {
+    const also = focusKept(items);
     const narration = new Map();
     const answered = new Set();
     for (const it of items || []) {
@@ -605,6 +606,7 @@
          Tower passes on (a group chat's) and a scheduled wake-up's stay. */
       if (it.kind === 'user' && !(it.sender && !it.supervisor && FROM_PROGRAM.has(it.origin))) continue;
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
+      if (also.has(it.id)) continue;
       /* A turn's change card stays, as the plan does: it is what the turn did. */
       if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
       if (it.kind === 'text' && (it.phase !== 'commentary' || kept.has(it.id))) continue;
@@ -619,6 +621,22 @@
       if (it.kind === 'notice' && it.level === 'error') continue;
       out.add(it.id);
     }
+    return out;
+  }
+  /* The rows of `items` Focus view keeps besides those focusHidden names, as the Claude Code panel keeps them: what a
+     command the program ran itself said (/cost's figures, the model /model set, a note), which is no call of the
+     agent's; the line that a hook blocked a message, without which the message would look sent and unanswered; and the
+     conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
+     own, not a subagent's), out of its run's line, after it. */
+  function focusKept(items) {
+    const out = new Set();
+    let todos = null;
+    for (const it of items || []) {
+      if (!it) continue;
+      if (it.kind === 'other' && (it.otherKind === 'localCommand' || it.otherKind === 'promptBlocked')) out.add(it.id);
+      if (it.kind === 'tool' && it.name === 'TodoWrite' && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
+    }
+    if (todos != null) out.add(todos);
     return out;
   }
   /* Focus view's line for each run of rows it hides, as the Claude Code panel folds each run of a turn's calls between
@@ -636,6 +654,8 @@
     let line = null;
     for (const it of items || []) {
       if (!it || it.hidden === true || it.quiet === true || it.quietTurn === true || it.kind === 'figures') continue;
+      /* The todo list Focus view keeps (focusKept) stays after the line of the run it is in, as the panel keeps it. */
+      if (it.kind === 'tool' && it.name === 'TodoWrite' && !hidden.has(it.id)) continue;
       if (!hidden.has(it.id)) { line = null; continue; }
       if (it.turn == null) continue;
       if (!line || line.turn !== it.turn) {
@@ -2761,7 +2781,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -3333,6 +3353,9 @@
   const HD = AGENT !== 'Codex' && window.ClaudeCallHeads ? window.ClaudeCallHeads : null;
   /* The width of the names in an MCP call's input (HD.nameWidth), measured the first time one is listed. */
   let nameWidth = null;
+  /* What a wake-up's, a scheduled job's and a todo list's row says, and an MCP call's result in JSON listed field by
+     field, as the Claude Code panel's new look draws them on a Claude Code page (claude-call-says.js). */
+  const CSAY = AGENT === 'Claude Code' && window.ClaudeCallSays ? window.ClaudeCallSays : null;
   /* A shell call's command as the Claude Code panel's new look writes it, on every page: its odd characters boxed, the
      programs of a command of several parts marked, its hyphenated words kept on one row (claude-shell-words.js). */
   const SW = window.ClaudeShellWords || null;
@@ -4013,6 +4036,11 @@
       else close();
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
+      /* A remark keeps its time line before its words, as over each row of a turn's work;
+         a reply has it under its words, on the line of its Copy and Bookmark. */
+      const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
+      const stampLine = words && n.querySelector(':scope > .meta');
+      if (stampLine && (stampLine.nextElementSibling === words) !== remark) { if (remark) words.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
@@ -5186,8 +5214,8 @@
     if (began && MST) MST.paint(entry.outPre, began, monitorLinks(entry));
     else if (MR && MST && entry.outPre) MST.clear(entry.outPre);
     /* On every page a failed command's output is drawn a line at a time (window.ClaudeShellFailure) where
-       ClaudeFailedOut does not draw it. */
-    if (!OL && !FO && shell && it.state === 'error' && !fold && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
+       ClaudeFailedOut does not draw it; not why auto mode refused one, which is no failing line (blockedLead). */
+    if (!OL && !FO && shell && it.state === 'error' && !fold && !(CL && CL.blockOf(it)) && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
@@ -5310,6 +5338,13 @@
     target.textContent = text;
   }
 
+  /* Sets "Auto mode:" at the start of `pre`, a refused call's output, in a span of its own, unless it is there. */
+  function blockedLead(pre) {
+    const first = pre.firstChild;
+    if (!first || first.nodeType !== 3 || !first.nodeValue.startsWith('Auto mode: ') || (first.previousSibling && first.previousSibling.classList)) return;
+    first.nodeValue = first.nodeValue.slice('Auto mode:'.length);
+    pre.insertBefore(el('span', 'auto-lead', 'Auto mode:'), first);
+  }
   /* An edit's change: a row per line, red for removed and green for added, with line numbers when the whole file was
      compared; folded unchanged runs and the rows past the view model's limit are counted. `split` puts it side by side,
      as the Claude Code panel's new look draws a call's change: the removed lines on the left and the added ones on the
@@ -5339,9 +5374,25 @@
     /* A NotebookEdit is named for what it does to the cell, its words the notebook's path and the cell's id, split as a
        file's are into its name and folder (NBR). */
     if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.words, notebook: h }; }
+    /* A wake-up, a scheduled job and a todo list are named in the panel's words, with when the call set it to come, or
+       how many todos are done, at the row's right (claude-call-says.js). */
+    const says = CSAY ? CSAY.rowOf(item, { taskTitle }) : null;
+    if (says) return { name: says.name, summary: says.summary, says };
     const mcp = mcpRow(item);
     if (mcp) return mcp;
     return CLOUD ? CLOUD.ownRow(item) : null;
+  }
+  /* The words of the call that started background task `id`, which a TaskStop's row names: a command's or a monitor's
+     whose result gave that id; '' for none on the page. */
+  function taskTitle(id) {
+    const name = String(id || '').replace(/[^\w-]/g, '');
+    if (!name) return '';
+    const said = new RegExp(`(?:with ID: |\\(task )${name}(?:[.,)\\s]|$)`);
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (it && it.kind === 'tool' && /^(Bash|PowerShell|Monitor)$/.test(String(it.name || '')) && said.test(String(it.result || ''))) return String(it.summary || '');
+    }
+    return '';
   }
   /* A call of an MCP tool named as the Claude Code panel names its row, "Importer MCP" and "import details" (O.mcpHead),
      marked `mcp`; null for any other call, and for the editor's problems, which have a row of their own
@@ -5752,6 +5803,17 @@
       entry.lineLabel = el('span', 'switch-label');
       if (AGENT !== 'Codex') openableSwitch(entry);
       entry.el.append(el('span', 'switch-wave'), entry.lineLabel, el('span', 'switch-wave'));
+      /* A line of what a command typed in a message printed (O.otherStyle) has its own words, and no short ones. */
+      if (!item.switchedTo) entry.lineLabel.dataset.said = '';
+      return;
+    }
+    /* What such a command printed over more lines, or as an error: a box of its lines as printed, under the command, as
+       the Claude Code panel draws a command's result (claude-command-note.css .command-result). */
+    if (style === 'result') {
+      entry.line = style;
+      entry.el = el('div', 'command-result');
+      entry.lineBody = el('span', 'command-result-box');
+      entry.el.append(entry.lineBody);
       return;
     }
     /* What a command the program ran itself said (/model, /cost), a grey line as in Claude Code's panel; a message a
@@ -5832,7 +5894,8 @@
     words.selectNodeContents(label);
     if (words.getBoundingClientRect().width <= label.getBoundingClientRect().width + 0.05) return;
     switchCut.unobserve(label);
-    label.append(el('span', 'switch-short', 'Switched model'), el('span', 'switch-chevron'));
+    if (!('said' in label.dataset)) label.append(el('span', 'switch-short', 'Switched model'));
+    label.append(el('span', 'switch-chevron'));
     label.classList.add('openable');
     label.setAttribute('role', 'button');
     label.tabIndex = 0;
@@ -5860,6 +5923,12 @@
     if (entry.forked) { fillForked(entry, item); return; }
     if (entry.cwd) { fillCwd(entry, item); return; }
     if (entry.problems) { fillProblems(entry, item); return; }
+    if (entry.line === 'result') {
+      put(entry.lineBody, String(item.text || item.title || '').replace(/^(?:[ \t]*\n)+/, '').trimEnd());
+      entry.el.classList.toggle('failed', item.state === 'error');
+      return;
+    }
+    if (entry.line === 'switch' && !item.switchedTo) { put(entry.lineFull || entry.lineLabel, String(item.text || item.title || '').trim()); return; }
     if (entry.line === 'switch') {
       const id = String(item.switchedTo || '');
       const known = models.list.find((x) => x && (x.id === id || String(x.id).endsWith(`/${id}`)));
@@ -6124,8 +6193,9 @@
   const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it
      stays where Codex first sent it. On a Codex page a reply's card goes into the reply, after its words and before its
-     Copy and the buttons after it (replyActions, which adds them later, puts them after the card), as Codex's page puts
-     a turn's card right under the reply's words and the turn's actions under the card. */
+     time line, which its Copy and the buttons after it share (replyActions, which adds them later, puts them after the
+     line; codex-timeline.css), as Codex's page puts a turn's card right under the reply's words and the turn's actions
+     under the card. */
   const endedTurns = new Set();
   function placeChanges() {
     if (CX) CX.undoTurns(endedTurns);
@@ -6138,7 +6208,8 @@
       if (!host || !host.el || !host.el.parentNode) continue;
       if (AGENT === 'Codex' && host.el.classList.contains('reply')) {
         const acts = host.acts && host.acts.parentNode === host.el ? host.acts : null;
-        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== acts) host.el.insertBefore(c.el, acts);
+        const line = host.meta && host.meta.parentNode === host.el && !host.el.classList.contains('remark') ? host.meta : acts;
+        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== line) host.el.insertBefore(c.el, line);
       } else if (host.el.nextElementSibling !== c.el) host.el.after(c.el);
     }
   }
@@ -7171,7 +7242,9 @@
         entry.time = time;
         entry.stamp = stamp || null;
         entry.body = el('div', 'md');
-        entry.el.append(meta, entry.body);
+        /* The time line goes under the words, so that they start at the column's edge; Copy and Bookmark share its
+           line (replyActions, claude-reply-room.css). */
+        entry.el.append(entry.body, meta);
         break;
       }
       case 'reasoning': {
@@ -7589,17 +7662,17 @@
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
-     compaction, or a hook that blocked the message. The Claude Code panel's new look draws no figures for such a turn. */
+     compaction, or a hook that blocked the message; or nothing but your message, as a /compact reopened from its
+     record has it, its compaction drawn after the turn. The Claude Code panel's new look draws no figures for a turn
+     with no reply. */
   function notesOnly(turn) {
     if (turn == null) return false;
-    let said = false;
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
       if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true))))) return false;
-      said = true;
     }
-    return said;
+    return true;
   }
   /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
      look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. Nor
@@ -8555,13 +8628,20 @@
            which is undeclared where a check runs this on its own). */
         const listed = typeof SCT !== 'undefined' && !!SCT && SCT.folds(entry.countEnd);
         entry.el.classList.toggle('search-listed', listed);
+        const bgStopped = AGENT !== 'Codex' && P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'stopped';
+        entry.state.classList.toggle('bg-stop-word', bgStopped);
         if (declined) entry.state.textContent = declined.label;
+        /* One auto mode refused says Blocked there, its dot in the warning mark (claude-call-says.css). */
+        else if (blocked) entry.state.textContent = 'Blocked';
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
            the panel's button that shows the command does; not on the row the card folded to its title opened (heldShut),
            as the panel's has no word then. */
         else if (shut && (!entry.open || (EFOLD && heldShut)) && (waiting || item.state === 'running')) entry.state.textContent = 'Command';
         else if (lines) entry.state.textContent = lines;
         else if (failedWord) entry.state.textContent = failedWord;
+        else if (own && own.says && own.says.end) entry.state.textContent = own.says.end;
+        /* A command that ran on in the background until a TaskStop stopped it says Stopped, as on the panel. */
+        else if (bgStopped) entry.state.textContent = 'Stopped';
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
            its lines as the panel's does then (HR.freed, HR.answered). */
         else if ((freed || unasked) && change) changeLabel(entry.state, change);
@@ -8656,6 +8736,9 @@
         /* An MCP call on a Claude Code page shows its result under its row once the call has ended, as the Claude Code
            panel's new look shows one; closed by the user, it stays closed. */
         if (mcp && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
+        /* So does a scheduled job's row, and a wake-up's whose result does not say when it comes, as the panel shows their
+           fields and result under the row (claude-call-says.js). */
+        if (own && own.says && own.says.opens && item.state !== 'running' && !entry.shownOnce && prompt == null) { entry.shownOnce = true; setOpen(entry, true); }
         /* An MCP call on a Codex page shows its result under its row once it has one, as the Claude Code panel's new look
            shows an MCP call's. */
         if (AGENT === 'Codex' && item.mcp && item.state !== 'running' && !entry.shownOnce && prompt == null && !asking) { entry.shownOnce = true; setOpen(entry, true); }
@@ -8678,6 +8761,12 @@
         if (!paintRequest(entry, item, mcp)) entry.inBox.hidden = true;
         /* Nor under a search's count that folds its list of files (SCT). */
         if (listed) entry.inBox.hidden = true;
+        /* Nor a wake-up's or a job's input with no field left once its row's words say them (claude-call-says.js). */
+        if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
+        /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
+           OUT, as on the panel (claude-call-heads.css call-fields). */
+        const fieldsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined ? CSAY.jsonFields(result) : '';
+        entry.el.classList.toggle('call-fields', !!fieldsOut || !!(own && own.says && (own.says.fields || own.says.opens)));
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
            Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).
@@ -8757,6 +8846,7 @@
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
         entry.state.classList.toggle('declined', !!declined);
+        entry.el.classList.toggle('auto-blocked', !!blocked);
         const opensPage = item.fetched === true && item.state === 'done' && !declined;
         entry.state.classList.toggle('fetched-open', opensPage);
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
@@ -8768,6 +8858,8 @@
           if (problems && problems.rows.length) showProblems(entry, problems);
           else if (feedback) showPlanFeedback(entry, feedback);
           else showOutput(entry, result);
+          /* "Auto mode:" stands out before why auto mode refused the call, as on the panel (claude-call-says.css). */
+          if (blocked) blockedLead(entry.outPre);
           /* A search's count that folds its list of files has the list in the OUT box in place of that output
              (SCT.paintList), and the output back once it has none (SCT.clearList); SCT is undeclared where a check runs
              this on its own. */
@@ -8789,6 +8881,12 @@
             if (!nameWidth) nameWidth = HD.nameWidth(document);
             HD.fields(entry.inPre, item.input, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
+          if (HD && (fieldsOut || (own && own.says && own.says.fields))) { if (!nameWidth) nameWidth = HD.nameWidth(document); }
+          if (HD && own && own.says && own.says.fields && prompt == null) {
+            HD.fields(entry.inPre, own.says.fields, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
+          }
+          if (fieldsOut) HD.fields(entry.outPre, fieldsOut, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'output' }) });
+          else if (entry.outPre.dataset.fields) { delete entry.outPre.dataset.fields; entry.outShown = null; showOutput(entry, result); }
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
@@ -10299,6 +10397,8 @@
     },
     post: (m) => api.postMessage(m),
     declined: (it) => { const o = P.outcomeOf(AGENT, it); return !!o && o.label === 'Declined'; },
+    /* A call auto mode refused is blocked on the line, as the panel counts it. */
+    blocked: (it) => !!CL && !!CL.blockOf(it),
     exitCode: (it) => O.failedCode(it.display) != null || P.exitCode(it.name, it.result) != null,
     /* The turn in progress thinks on the line of its last run. */
     thinking: (key) => { const turn = focusThinkingTurn(); return turn != null && focusLastRun.get(turn) === key; },
@@ -16730,6 +16830,23 @@
 
   /* ---------- messages from the extension ---------- */
 
+  /* The agent map `m` the host sent, alone ('agentMap') or with the head it changed with ('update'): kept, and drawn
+     unless `draw` is false. */
+  function takeMap(m, draw = true) {
+    agentMap = m.shown === true ? m : null;
+    const keys = new Set(entriesOf(agentMap).map((x) => x.key));
+    for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
+    if (!draw) return;
+    drawMap();
+    /* A subagent's call row follows the map: its icon while the map lists it, and Waiting while it is parked on work
+       of its own. */
+    if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
+    /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
+    const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
+    if (sids !== mapSids) { mapSids = sids; paintSenders(); }
+    applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+  }
+
   /* While a reset's rows are made a slice at a time (makeRows), the messages that come meanwhile wait for it and are
      then taken in their order, as they would have been after a reset drawn at once. */
   const gate = P.messageGate(takeMessage, (err) => setTimeout(() => { throw err; }));
@@ -16801,7 +16918,13 @@
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
       for (const item of m.items || []) upsert(item);
+      /* The agent map that changed with the head comes with it (chat-panel.js flush), and is kept before the head is
+         drawn, so that the pill is drawn from both: as a turn ends, the head no longer counts the turn's commands and the
+         map has those it left running. */
+      const map = m.agentMap && typeof m.agentMap === 'object' ? m.agentMap : null;
+      if (map) takeMap(map, false);
       if (m.head) applyHead(m.head);
+      if (map) takeMap(map);
       if (wasAtBottom) scheduleEnd();
       else if ((m.items || []).length) noteBelow();
       if ((m.items || []).some((it) => it && (it.kind === 'permission' || it.kind === 'question'))) noteAsks();
@@ -16972,17 +17095,7 @@
       const last = P.lastMessage(ordered.filter((e) => log.contains(e.el)));
       if (last) { last.el.tabIndex = -1; last.el.focus(); }
     } else if (m.type === 'agentMap') {
-      agentMap = m.shown === true ? m : null;
-      const keys = new Set(entriesOf(agentMap).map((x) => x.key));
-      for (const k of [...stopping]) if (!keys.has(k)) stopping.delete(k);
-      drawMap();
-      /* A subagent's call row follows the map: its icon while the map lists it, and Waiting while it is parked on work
-         of its own. */
-      if (CLR && NEW_LOOK) for (const n of nodes.values()) if (n.item && n.item.kind === 'tool' && n.item.child && n.head) paintAgentRow(n, n.item);
-      /* A message of a `claude --bg` session goes by its name on the map once the map has the session (speakerOf). */
-      const sids = listOf(agentMap && agentMap.sessions).map((x) => (x && x.sessionId) || '').join(' ');
-      if (sids !== mapSids) { mapSids = sids; paintSenders(); }
-      applyGoal(agentMap && agentMap.goal ? agentMap.goal : null);
+      takeMap(m);
     } else if (m.type === 'stopWork') {
       if (m.ok !== true) {
         stopping.delete(String(m.key || ''));

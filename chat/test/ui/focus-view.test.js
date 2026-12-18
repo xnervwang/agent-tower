@@ -110,7 +110,7 @@ test('failures, declines and stops follow the words; a call that did not get thr
   assert.equal(words([call('Edit', { state: 'error', outcome: 'declined', file: { path: 'a' } })]), 'Tried to edit a file · declined');
   assert.equal(words([call('Edit', { state: 'error', file: { path: 'a' }, result: 'no' })], { declined: () => true }), 'Tried to edit a file · declined', 'as the page reads a decline');
   assert.equal(words([call('ExitPlanMode', { state: 'error', outcome: 'declined' })]), 'Proposed a plan · declined', 'a plan you turned down was proposed');
-  assert.equal(words([call('Bash', { state: 'aborted' })]), '1 tool call · 1 stopped', 'a command you stopped is no phrase');
+  assert.equal(words([call('Bash', { state: 'aborted' })]), 'Tried to run a command · stopped', 'a command you stopped is a try');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).state, 'error');
   assert.equal(FV.lineWords([call('Edit', { state: 'error', outcome: 'declined' })]).state, 'done', 'a decline is not a failure');
   assert.equal(FV.lineWords([call('Bash', { state: 'error', result: 'Exit code 2' })], { exitCode }).collapse, 'Collapse ran a command · failed');

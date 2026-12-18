@@ -14,7 +14,7 @@ Yes, if `agentTower.chat.runInBackground` is on, as it is by default. The **Conv
 
 ### A conversation is missing from the Conversations sidebar. Where is it?
 
-The **Conversations** sidebar leaves out temporary conversations. By default it also leaves out background runs, sub-agents and empty conversations. Check the filter menu (the funnel button below the **New** bar), the search box and the agent filter. Expand **Archived**, which starts collapsed. The sidebar also shows only [the conversations that started in this window's folders](conversations.md#what-the-list-shows), so the one you want may be in another workspace.
+The **Conversations** sidebar leaves out temporary conversations. By default it also leaves out background runs, sub-agents and empty conversations. Check the filter menu (the funnel button below the **New** bar), the search box and the agent filter. Expand **Archived sessions**, which starts collapsed. The sidebar also shows only [the conversations that started in this window's folders](conversations.md#what-the-list-shows), so the one you want may be in another workspace.
 
 ### Why did I get no notification?
 
@@ -42,7 +42,7 @@ Yes. Install Agent Tower on the remote machine, where it also starts the agent p
 
 ### What happens to an archived conversation?
 
-You can still open it from **Archived**. Agent Tower deletes the conversation 90 days after you archive it or 90 days after its last message, whichever is later. It keeps the conversation if it is pinned, open, running or waiting for you. You can [delete it yourself](archive-and-delete.md) before then.
+You can still open it from **Archived sessions**. Agent Tower deletes the conversation 90 days after you archive it or 90 days after its last message, whichever is later. It keeps the conversation if it is pinned, open, running or waiting for you. You can [delete it yourself](archive-and-delete.md) before then.
 
 ### How do I get back a conversation I just closed?
 

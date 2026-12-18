@@ -78,7 +78,7 @@ test('while a call runs the line says what it does, as the panel words its folde
   assert.equal(FV.lineWords(calls).text, 'Running a command… 2 tool calls');
   assert.equal(FV.lineWords([{ ...items[1], permissionItem: 'i9' }]).text, 'Waiting for permission…', 'a call that waits on a request');
   assert.equal(FV.lineWords([{ ...items[1], state: 'done', doneAt: 13000 }, items[2]]).text, 'Read a file, ran a command');
-  assert.equal(FV.lineWords([{ ...items[1], state: 'aborted', doneAt: 15000 }]).text, '1 tool call · 1 stopped', 'a command you stopped is no phrase');
+  assert.equal(FV.lineWords([{ ...items[1], state: 'aborted', doneAt: 15000 }]).text, 'Tried to run a command · stopped', 'a command you stopped is a try');
   assert.equal(FV.lineWords([{ id: 'x', kind: 'tool', state: 'done' }]).text, 'Used a tool', 'a call without a name is a tool used');
 });
 
