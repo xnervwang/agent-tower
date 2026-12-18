@@ -5472,6 +5472,12 @@
     /* A NotebookEdit is named for what it does to the cell, its words the notebook's path and the cell's id, split as a
        file's are into its name and folder (NBR). */
     if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.words, notebook: h }; }
+    /* A subagent of a kind of its own is named for that kind, "Explore agent", a dot then before its description
+       (CLR.kindName, claude-running-rows.css). */
+    if ((item.name === 'Agent' || item.name === 'Task') && CLR && NEW_LOOK) {
+      const kind = CLR.kindName(item);
+      if (kind) return { name: kind, summary: String(item.summary || ''), agentKind: true };
+    }
     /* A wake-up, a scheduled job and a todo list are named in the panel's words, with when the call set it to come, or
        how many todos are done, at the row's right (claude-call-says.js). */
     const says = CSAY ? CSAY.rowOf(item, { taskTitle }) : null;
@@ -8708,6 +8714,8 @@
         /* That code is not written again in the output (showOutput). */
         entry.exitAtEnd = code != null;
         fromSubagent(entry.from, item.subagent);
+        /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
+        entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
@@ -8785,6 +8793,8 @@
         /* A card of findings says how many, or No findings. */
         else if (review && review.view) entry.state.textContent = review.view.label;
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
+        /* A NotebookEdit with no cell's lines to count says what it did (NBR.head). */
+        else if (own && own.notebook && own.notebook.end && item.state === 'done') entry.state.textContent = own.notebook.end;
         /* What a done Grep or Glob found (SCT). */
         else if (entry.countEnd) entry.state.textContent = entry.countEnd.words;
         /* A call that runs has no word on any agent's page, as the Claude Code panel's new look draws one: its dot says
@@ -8896,6 +8906,8 @@
         if (listed) entry.inBox.hidden = true;
         /* Nor a wake-up's or a job's input with no field left once its row's words say them (claude-call-says.js). */
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
+        /* Nor a NotebookEdit's: its input is the cell its row shows, as the panel's has no box of it. */
+        if (own && own.notebook) entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
         const listsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined;
@@ -8943,6 +8955,9 @@
         entry.outBox.hidden = !(output || feedback) || (!!todos && item.state !== 'error') || silent || quiet || (!!change && item.state === 'done')
           || (!!problems && problems.none) || (!!own && !!own.entered && item.state === 'done') || (reviewed && !review.view.output);
         entry.el.classList.toggle('bare-row', !!own && !!own.entered && item.state === 'done');
+        /* A NotebookEdit that went through has no box of the program's sentence either, with a cell's lines to show or
+           none. */
+        if (own && own.notebook && item.state === 'done') entry.outBox.hidden = true;
         /* On a Claude Code or OpenCode page the words you gave when you declined the call are a box of their own under
            its command, in the text's type, as the panel's new look draws them (claude-log-gaps.css), not its output. */
         const yours = AGENT !== 'Codex' && declined && declined.label === 'Declined' && !feedback ? declined.reason : '';

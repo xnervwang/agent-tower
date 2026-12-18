@@ -113,6 +113,19 @@ body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary {
   border-radius: 4px;
   outline-offset: -2px;
 }
+/* A subagent of a kind of its own is named for it, "Explore agent" (claude-running-rows.js kindName), and a dot in the
+   quiet ink stands between that name and the title, as the panel's new look writes "Explore agent · Find the readers";
+   a screen reader passes over the dot. A long kind's name wraps where the line has no room for it, as the panel
+   breaks one. */
+body[data-agent="Claude Code"] .tool.agent-row.agent-kind > .tool-head:has(> .tool-lead > .tool-summary:not(:empty)) .tool-name::after {
+  content: '\00a0\00b7' / '';
+  color: var(--cc-quiet, var(--at-ink-quiet));
+  font-weight: 400;
+}
+body[data-agent="Claude Code"] .tool.agent-row.agent-kind > .tool-head .tool-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end {
   flex: 1 1 auto;
   min-width: 0;

@@ -1862,6 +1862,7 @@ const PATH_KEYS = ['filePath', 'file_path', 'filepath', 'path'];
  */
 function changeOf(name, input, engine = '') {
   if (!input || typeof input !== 'object') return null;
+  if (engine === 'claude' && name === 'NotebookEdit') return cellChange(input, engine);
   const where = pick(input, PATH_KEYS) || '';
   const before = pick(input, ['oldString', 'old_string', 'old_str']);
   const after = pick(input, ['newString', 'new_string', 'new_str']);
@@ -1892,6 +1893,25 @@ function changeOf(name, input, engine = '') {
   const content = pick(input, ['content']);
   if (content !== undefined && /write|create/i.test(String(name || ''))) return changeView('write', where, textLines(content).map((t) => ({ k: '+', t })), false, engine);
   return null;
+}
+
+/* The file name a cell's lines are coloured as, by the cell's kind: its code's, a markdown cell's, or plain text. */
+const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
+/*
+ * The cell a Claude Code NotebookEdit writes, as the Claude Code panel's new look draws it under the call's row: the
+ * cell's new source, its lines numbered from 1 and counted as lines ("1 line": `whole`, `lines` and `uncounted`, as
+ * claude-count-lead.js writes them), or for a cell the call inserts its lines added; `colorPath` the file name its lines
+ * are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes, and for an
+ * empty source, which have no lines.
+ */
+function cellChange(input, engine) {
+  const where = typeof input.notebook_path === 'string' ? input.notebook_path : '';
+  const lines = input.edit_mode !== 'delete' && typeof input.new_source === 'string' ? textLines(input.new_source) : [];
+  if (!lines.length) return null;
+  const colorPath = CELL_COLOR_PATHS[input.cell_type] || 'cell.py';
+  if (input.edit_mode === 'insert') return { ...changeView('cell', where, lines.map((t, i) => ({ k: '+', t, n: i + 1 })), false, engine), colorPath };
+  const view = changeView('cell', where, lines.map((t, i) => ({ k: ' ', t, o: i + 1, n: i + 1 })), false, engine);
+  return { ...view, whole: true, lines: lines.length, uncounted: true, added: 0, removed: 0, colorPath };
 }
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
