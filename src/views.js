@@ -303,7 +303,7 @@ function create(host, opts = {}) {
   /* This runs on every refresh of the notifications, once a second. VS Code passes each assignment to a status bar
      item's text, tooltip and command, its show(), and a tree view's title on to the renderer even when nothing changed,
      so each goes out only when it differs from the last one given. A badge VS Code compares itself. */
-  const given = { title: undefined, command: undefined, text: undefined, tooltip: undefined, label: undefined, shown: null };
+  const given = { title: undefined, command: undefined, text: undefined, tooltip: undefined, label: undefined, background: undefined, shown: null };
   const give = (key, value, set) => { if (given[key] === value) return; given[key] = value; set(value); };
   const paintConversations = () => {
     const t = conversationsText.textFor(conversationsTree.lang);
@@ -341,8 +341,10 @@ function create(host, opts = {}) {
       : mdText(t.statusTip), (v) => { statusEntry.tooltip = new vscode.MarkdownString(v); });
     give('label', `${said}, ${count ? [t.statusWho(count), ...groups.flat()].join('\n') : t.statusTip}`,
       (v) => { statusEntry.accessibilityInformation = { label: v }; });
-    /* The entry keeps the status bar's own colours; its text says when conversations need the user. A warning
-       background shouts, and the amber of the plan bar's "to decide" is hard to read on a light or a blue status bar. */
+    /* While a conversation needs the user the entry has the theme's warning background, which VS Code pairs with the
+       theme's warning foreground; otherwise it keeps the status bar's own colours. A status bar item takes no other
+       background than the theme's warning and error ones. */
+    give('background', count ? 'warning' : '', (v) => { statusEntry.backgroundColor = v ? new vscode.ThemeColor('statusBarItem.warningBackground') : undefined; });
     give('shown', true, () => statusEntry.show());
   };
 

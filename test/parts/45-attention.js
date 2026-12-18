@@ -275,7 +275,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const bell = () => {
       const it = control.state.status.find((s) => s.id === 'agentTower.conversations');
       const m = it && it.shown && /(\d+) conversations? needs? you/.exec(it.text);
-      return m ? [Number(m[1]), (it.color || {}).id, it.backgroundColor] : [0, (it && it.color || {}).id, it && it.backgroundColor];
+      return m ? [Number(m[1]), (it.color || {}).id, (it.backgroundColor || {}).id] : [0, (it && it.color || {}).id, it && (it.backgroundColor || {}).id];
     };
     const turn = async (on) => { control.state.config['agentTower.notifications.enabled'] = on; control.changeConfig(['agentTower.notifications.enabled']); await wait(300); };
     const seen = [bell()];
@@ -290,9 +290,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     seen.push(bell());
     await turn(true);
     seen.push(bell());
-    const W = undefined;
-    eq(seen, [[1, W, undefined], [1, W, undefined], [1, W, undefined], [2, W, undefined], [2, W, undefined]],
-      'turning the notifications off leaves the count as it was, and a conversation that starts to wait while they are off is counted');
+    const W = undefined, BG = 'statusBarItem.warningBackground';
+    eq(seen, [[1, W, BG], [1, W, BG], [1, W, BG], [2, W, BG], [2, W, BG]],
+      'turning the notifications off leaves the count as it was, on the theme\'s warning background, and a conversation that starts to wait while they are off is counted');
     b.close();
   }
 
