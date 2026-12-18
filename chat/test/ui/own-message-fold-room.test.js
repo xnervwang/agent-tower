@@ -6,7 +6,7 @@
 /*
  * Show more and Show less of a long message of yours take no row of their own on any agent's page
  * (media/claude-own-message.css, chat.js foldButton): folded, Show more lies over the right end of the last line that
- * shows, which fades out, clear of the line above however much of that line the fold cuts; opened, Show less lies at
+ * shows, which fades out, clear of the line above even when the fold cuts part of that line; opened, Show less lies at
  * the end of the message's last line, which keeps room for it, so that the box ends where the words end. Where no line
  * fades under it (a high contrast theme, a fold that hides only blank lines) Show more keeps a row of its own. The
  * window step own-message-fold-room measures the same on each page.
@@ -33,8 +33,8 @@ const plusLine = (v) => {
   const m = /^calc\(var\(--fold-line\) \+ ([\d.]+)px\)$/.exec(v) || /^calc\((-?[\d.]+)px - var\(--fold-line\)\)$/.exec(v);
   return m ? Number(m[1]) : NaN;
 };
-/* The line height of a message at the chat's 13px, and how much taller the time's box makes its first line at most,
-   which is what a fold to whole lines cuts off its last one. */
+/* The line height of a message at the chat's 13px, and the most the time's box adds to its first line; a fold to whole
+   lines cuts that much off the last line. */
 const LINE = 19.5;
 const CUT = 2;
 
@@ -60,7 +60,6 @@ test('folded, Show more lies over the end of the last line that shows, clear of 
   const top = bottom - height;
   assert.ok(top >= -(LINE - CUT) + 0.5, `its top ${-top}px above the fold's bottom, below the top of a last line cut by ${CUT}px`);
   assert.ok((top + bottom) / 2 < 0 && (top + bottom) / 2 > -LINE, 'its middle on that line');
-  /* It is positioned against the fold it sits in. */
   assert.equal(of(CHAT, '.msg.user .fold').position, 'relative');
   assert.match(PAGE, /fold\.append\(entry\.clip, entry\.more\);/, 'Show more is in the fold, after the words it lies over');
 });
@@ -87,14 +86,15 @@ test('opened, the last line keeps room for Show less and its fade, so that it co
   const sel = `${P} .user-box:has(> .fold-less:not([hidden])) .bubble::after`;
   const room = of(OWN, sel);
   assert.equal(room.content, '"Show less" / ""', 'its words, with nothing for a screen reader to read');
-  assert.match(PAGE, /entry\.less = foldButton\(entry, 'fold-less', 'Show less'\);/, 'the words of the button it keeps room for');
+  assert.match(PAGE, /entry\.less = foldButton\(entry, 'fold-less', 'Show less'\);/, 'the label of the button it keeps room for');
   for (const [k, v] of [['display', 'inline-block'], ['height', '0'], ['overflow', 'hidden'], ['visibility', 'hidden'], ['white-space', 'nowrap'], ['vertical-align', 'baseline']]) {
     assert.equal(room[k], v, `${k}: ${v}`);
   }
   const less = of(OWN, `${P} .fold-less`);
   assert.equal(room['font-size'], of(OWN, `${P} .fold-more`)['font-size'], 'its words in the button\'s size');
   assert.equal(room['font-weight'], of(OWN, `${P} .fold-more`)['font-weight']);
-  /* The rest of the button: its padding, the gap and the caret with its 1px either side, less the 3px it sits out. */
+  /* The rest of the button's width: its padding, the gap, and the caret with 1px on each side, minus the 3px it
+     overhangs. */
   const caret = of(OWN, `${P} .fold-less > .fold-caret`);
   const m = /^calc\((.+) \+ ([\d.]+)px\)$/.exec(room['padding-left']);
   assert.ok(m, room['padding-left']);

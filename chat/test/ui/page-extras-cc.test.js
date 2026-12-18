@@ -54,7 +54,7 @@ test("Focus view puts a line in front of each run of hidden rows, counting the r
   const lines = P.focusLines(TURN, P.focusHidden(TURN));
   assert.deepEqual([...lines.keys()], ['i2', 'i5'], 'a text between two runs of calls splits them; a run of nothing but a thought gets no line');
   const [a, b] = [lines.get('i2'), lines.get('i5')];
-  assert.deepEqual([a.before, a.last, a.turn, a.rows], ['i2', 'i3', 't1', ['i2', 'i3']], 'in front of the first row Focus view hides, under your message, its Collapse row after the last');
+  assert.deepEqual([a.before, a.last, a.turn, a.rows], ['i2', 'i3', 't1', ['i2', 'i3']], 'the line goes in front of the first hidden row, under your message, and the Collapse row after the last');
   assert.deepEqual([b.before, b.last, b.rows], ['i5', 'i6', ['i5', 'i6']], 'the run after the text, under the text');
   assert.deepEqual([a.calls, a.running, a.failed, b.calls, b.failed], [1, 0, 1, 1, 0], "a subagent's own call is not counted, as the panel counts it under the call that started it");
   assert.deepEqual([a.ids, b.ids], [['i3'], ['i5']], "each run's own calls, in order");
@@ -88,7 +88,7 @@ test('the page places the line in Focus view and opens the turn on a click', () 
   assert.match(PAGE, /const out = focusing \? P\.focusHidden\(entries\.map\(\(e\) => e\.item\)\) : null;\n\s*focusOut = out;\n\s*placeFocusLines\(out\);/);
   assert.match(PAGE, /out\.has\(e\.item\.id\) && !focusOpen\.has\(focusRunOf\.get\(e\.item\.id\)\)/, "an opened run's rows show");
   assert.match(FOCUS, /if \(r\.bg\.nextElementSibling !== anchor\.el\) anchor\.el\.before\(r\.bg\);\n\s*if \(r\.bg\.previousElementSibling !== r\.el\) r\.bg\.before\(r\.el\);/);
-  assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'the runs opened are forgotten when Focus view goes off');
+  assert.match(PAGE, /if \(!out\) focusOpen\.clear\(\);/, 'turning Focus view off clears the list of opened runs');
   assert.doesNotMatch(PAGE, /tickFocusLines/, 'the line has no time to count up');
   assert.match(PAGE, /if \(view\.focus && prev && prev\.state !== item\.state\) scheduleSide\(\);/, 'a call that ends changes its line');
   assert.match(PAGE, /focusLineOf\.clear\(\);\n\s*scheduleSide\(\);/, 'a reset drops the lines with the rows');

@@ -21,7 +21,7 @@ test('the draft saves the words of its Pasted text cards, and no image or file',
   assert.doesNotMatch(save, /images|selections/, 'images and the lines picked are not kept');
 });
 
-test('a paste that becomes a card, and a card taken off, save the draft', () => {
+test('the draft is saved when a paste becomes a card and when a card is removed', () => {
   assert.match(PAGE, /sayToReader\(`Attached \$\{C\.PASTE_NAME\}`\);\n\s*saveDraftSoon\(\);\n\s*return true;/);
   assert.match(PAGE, /attachEl\.addEventListener\('click', \(e\) => \{ if \(e\.target && e\.target\.closest && e\.target\.closest\('button\[data-remove\^="doc:"\]'\)\) saveDraftSoon\(\); \}\);/);
 });

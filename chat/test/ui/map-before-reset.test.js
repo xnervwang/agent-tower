@@ -6,8 +6,8 @@
 /*
  * The panel sends the agent map before a reset of the view (src/ui/chat-panel.js sendReset): the page draws a reset's
  * rows, the subagent filter among them, in the same frame as the reset, and each message after it in a task of its
- * own, so the map's pill, which on a narrow box takes the filter up to its line, comes in the same frame as the filter
- * or before it, not frames after.
+ * own, so the map's pill comes in the same frame as the filter or before it, not frames later; on a narrow box the pill
+ * pulls the filter up onto its line.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

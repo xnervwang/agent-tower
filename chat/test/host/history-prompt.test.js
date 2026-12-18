@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A conversation's first message from the user, which an engine's row gives when its title is another (`prompt`,
+ * A conversation's first user message, which an engine's row gives when it differs from the title (`prompt`,
  * src/engines/contract.js listSessions): the window's backend keeps it (backend.js normInfo) and the chat pages' source
  * passes it to the session list (engine-source.js toSession), for the history list's search; not when it is the title.
  */

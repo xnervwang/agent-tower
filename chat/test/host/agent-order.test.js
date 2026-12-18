@@ -15,7 +15,7 @@ const { createModels } = require('../../src/host/models');
 const PKG = require(path.join(__dirname, '..', '..', '..', 'package.json'));
 const props = PKG.contributes.configuration.properties;
 
-test('agentTower.chat.engine lists Claude Code, Codex and OpenCode in that order, and so do the descriptions of the settings that name them', () => {
+test('agentTower.chat.engine lists Claude Code, Codex and OpenCode in that order', () => {
   const engine = props['agentTower.chat.engine'];
   assert.deepStrictEqual(engine.enum, ['auto', 'claude', 'codex', 'opencode']);
   assert.deepStrictEqual(engine.enumDescriptions.slice(1).map((d) => d.split(/[:,]/)[0]), ['Claude Code', 'Codex', 'OpenCode'], 'each description beside its value');

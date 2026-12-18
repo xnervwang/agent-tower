@@ -142,7 +142,7 @@ test('for the same width and parts the tighter of two fits is kept, so that text
   assert.equal(F.tighter({ stage: 0, squeeze: [] }, { stage: 1, squeeze: [] }), false, 'a looser fit is not kept');
   assert.equal(F.tighter({ stage: 1, squeeze: ['clock'] }, { stage: 1, squeeze: ['clock'] }), false, 'nor the same one');
   assert.equal(F.tighter(null, { stage: 0, squeeze: [] }), false, 'nor none');
-  /* Kept for the box's width, the parts the row shows and the cache's state; the narrow box forgets it. */
+  /* The fit is cached by the box's width, the parts the row shows and the cache's state; the narrow box clears it. */
   assert.match(SCRIPT, /const parts = \[\.\.\.tools\.children\]\.filter\(shown\)\.map\(\(e\) => e\.id \|\| e\.classList\[0\] \|\| e\.tagName\);/);
   assert.match(SCRIPT, /return `\$\{composer\.clientWidth\}\|\$\{parts\.join\(','\)\}\|\$\{cache \? cache\.dataset\.cacheWindow \|\| '' : ''\}`;/);
 });

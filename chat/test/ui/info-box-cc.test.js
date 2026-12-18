@@ -39,7 +39,7 @@ test("the chime button's hover text names the agent", () => {
   assert.match(PAGE, /soundBtn\.title = C\.chimeTitle\(sound\.on, AGENT\);/, 'the page names the chime button so');
 });
 
-test('a muted chime button is 0.4 opaque and struck through', () => {
+test('a muted chime button has opacity 0.4 and a line through it', () => {
   assert.match(CSS, /\n#sound\.muted \{\n\s*opacity: 0\.4;\n\s*text-decoration: line-through;\n\}/);
   const home = require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(home, /#homeSound\.muted \{ opacity: 0\.4; text-decoration: line-through; \}/, "and on Codex's home page");
@@ -141,7 +141,7 @@ test("a click on a value copies it and the value says 'copied' for 900 ms; a cli
   assert.doesNotMatch(PAGE, /CH \? CH\.infoRows/, "a Codex page's box has the rows it is given too");
 });
 
-test("the box's look: 400px of 11px text, labels 72px wide, a copied value dimmed", () => {
+test("the information box is 400px wide with 11px text, its labels are 72px wide, and a copied value is dimmed", () => {
   const rule = (sel) => {
     const m = new RegExp(`\\n${sel.replace(/[.#]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`).exec(CSS);
     assert.ok(m, sel);

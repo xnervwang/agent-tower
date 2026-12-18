@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How a message that is not the user's own words folds to one line (media/line-msg.js), what chat.js does with it, and
- * the rows the view-model gives a supervisor's notice another conversation passed on and an event from outside the
+ * the rows the view-model gives a supervisor notice relayed from another conversation and an event from outside the
  * conversation (src/ui/view-model.js).
  */
 const test = require('node:test');
@@ -67,7 +67,7 @@ test('the line goes in front of the message\'s box and opens and folds it with a
   assert.doesNotMatch(entry.el.className, /\bline-open\b/);
   fire(head, 'keydown', { key: ' ' });
   assert.match(entry.el.className, /\bline-open\b/);
-  assert.equal(LM.paint(entry, { kind: 'user', text: 'mine' }, { doc }), false, 'a message of yours has its box alone');
+  assert.equal(LM.paint(entry, { kind: 'user', text: 'mine' }, { doc }), false, 'your own message is not folded to a line');
   assert.equal(entry.lineHead, null);
   assert.doesNotMatch(entry.el.className, /line-msg|line-open/);
 });
@@ -94,7 +94,7 @@ test("in Focus view messages from another conversation or a subagent fold away; 
 
 const reduceAll = (events) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...events], null, () => 1000);
 
-test("a supervisor's notice another conversation passed on is the notice, not that conversation's message", () => {
+test("a supervisor notice relayed from another conversation shows as the notice, not as that conversation's message", () => {
   const notice = 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n- "Release notes" (claude:00000000-0000-4000-8000-0000000000aa) finished its turn.';
   const env = `Another Claude session sent a message:\n<cross-session-message from="uds:/run/x.sock" from-name="Agent Tower" from-mode="prompting">\n${notice}\n</cross-session-message>`;
   const s = reduceAll([{ type: 'userMessage', text: env, at: 1000, synthetic: true, origin: 'peer', from: 'Agent Tower' }]);

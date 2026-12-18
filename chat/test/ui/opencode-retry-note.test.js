@@ -17,7 +17,7 @@ const RN = require('../../media/retry-note.js');
 
 const AT = Date.parse('2026-12-01T10:00:00.000Z');
 const due = new Date(AT + 4000).toISOString();
-/* The retry state the page gets for OpenCode's retry of attempt 2 after `error`. */
+/* The retry state the page gets when OpenCode makes its second attempt after `error`. */
 function retryState(error, engine = 'opencode') {
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: AT }, AT);
@@ -25,7 +25,7 @@ function retryState(error, engine = 'opencode') {
   return vm.head(s).retry;
 }
 
-test('a rate limit or a server\'s failure is named on the row, and the note gives no words of the error', () => {
+test('a rate limit or a server\'s failure is named on the row, and the note leaves out the error text', () => {
   const limited = retryState({ type: 'provider.rate-limit', message: 'Too many requests', status: 429 });
   assert.equal(limited.reason, 'overloaded');
   assert.equal('cause' in limited, false);
@@ -56,7 +56,7 @@ test('long words are cut to a line with an ellipsis', () => {
   assert.equal(RN.noteWords(r, AT), `Retrying in 4s · attempt 2 · ${shown}`);
 });
 
-test('a named reason replaces the error text, and a Claude Code retry, which carries none, keeps its note', () => {
+test('a named reason replaces the error text, and a Claude Code retry keeps its note', () => {
   assert.equal(RN.noteWords({ at: 0, waitMs: 4000, attempt: 2, reason: 'serverError', cause: 'Internal error' }, 0), 'Retrying in 4s · attempt 2');
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'claude' });
   s = vm.reduce(s, { type: 'turnStart', turnId: 't1', at: AT }, AT);

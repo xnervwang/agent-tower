@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * How the chat page draws an image a reply gives (media/chat.js, media/chat.css): the
- * image itself once the extension has read it; while it loads, and when it cannot be shown, a box in its place that
- * says which, above the image's path; a box saying it did not load when the extension does not answer; a web image as a link.
+ * How the chat page draws an image a reply gives (media/chat.js, media/chat.css): the image itself once the extension
+ * has read it; while it loads, and when it cannot be shown, a box in its place that says which, above the image's path;
+ * a box saying the image did not load when the extension does not answer; and a web image shown as a link.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

@@ -279,7 +279,7 @@ test('the page draws questions left in a reply as a question card, sends a pick 
   assert.match(CSS, /\.question \.perm-actions button\.q-send\.idle \{/);
 });
 
-test('a Codex conversation chimes only for its new requests, each by the kind of request it came from', () => {
+test('a Codex conversation chimes only for its new requests', () => {
   const codex = [{ type: 'ui.agent', engine: 'codex' }, ...begin];
   const form = { type: 'question', requestId: 'f1', message: 'docs: Fill in the form', schema: PICK, server: 'docs', source: 'elicitation', at: 50 };
   const asksApproval = { ...mcpApproval, requestId: 'u1', source: 'requestUserInput', at: 60 };

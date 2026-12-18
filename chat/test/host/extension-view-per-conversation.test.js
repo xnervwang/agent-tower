@@ -77,7 +77,7 @@ test('each conversation keeps its own Focus view and subagent filter across reop
   const a = await make();
   const b = await make();
   assert.notStrictEqual(a.id, b.id);
-  assert.deepStrictEqual([last(a.panel), last(b.panel)], [false, false], 'both start as the setting says, off');
+  assert.deepStrictEqual([last(a.panel), last(b.panel)], [false, false], 'both start off, following the setting');
 
   // The Focus button on A's page: A alone.
   const bSeen = views(b.panel).length;
@@ -98,7 +98,7 @@ test('each conversation keeps its own Focus view and subagent filter across reop
 
   // Toggle Focus View (Ctrl+Alt+F) with B in front: B alone; then with A in front: A alone.
   front(a, b);
-  assert.strictEqual(await run('toggleFocusView'), true, 'it answers that Focus view is on in B now');
+  assert.strictEqual(await run('toggleFocusView'), true, 'the command returns true: Focus view is now on in B');
   assert.deepStrictEqual([last(a.panel), last(b.panel)], [true, true]);
   front(b, a);
   assert.strictEqual(await run('toggleFocusView'), false);
@@ -140,7 +140,7 @@ test('each conversation keeps its own Focus view and subagent filter across reop
   await settle();
   assert.deepStrictEqual([last(a.panel), last(b.panel)], [false, true], 'A and B keep their own');
   const c = await make();
-  assert.strictEqual(last(c.panel), true, 'a new conversation starts as the setting says, on');
+  assert.strictEqual(last(c.panel), true, 'a new conversation starts on, following the setting');
   control.setConfig('agentTower.chat.focusView', false);
   await settle();
   assert.deepStrictEqual([last(a.panel), last(b.panel), last(c.panel)], [false, true, false], 'C follows the setting back, A and B do not');
@@ -152,10 +152,10 @@ test('each conversation keeps its own Focus view and subagent filter across reop
   await api.test.registered;
   control.state.handlers['vscode.openWith'] = (uri) => { opened.push(uri); return true; };
   for (const x of [a, b, c]) x.panel = await tabOf(x.uri);
-  assert.deepStrictEqual([last(a.panel), last(b.panel), last(c.panel)], [false, true, false], 'A off, B on, C as the setting says');
+  assert.deepStrictEqual([last(a.panel), last(b.panel), last(c.panel)], [false, true, false], 'A off, B on, C following the setting');
   assert.deepStrictEqual([subOf(a.panel), subOf(b.panel)], ['all', 'main'], 'B\'s filter too');
 
-  // A deleted: what was kept for it goes; B's stays.
+  // A deleted: its record is removed; B's stays.
   a.panel.dispose();
   await until(() => !api.test.snapshot(a.id));
   assert.deepStrictEqual((await api.test.source.runSessionAction('delete', [a.id], {})).results, [{ sessionId: a.id, outcome: 'done' }]);

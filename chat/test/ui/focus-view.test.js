@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Tests for Focus view's rows and words (media/focus-view.js) and their wiring in the page: a turn's folded row worded
- * as the Claude Code panel words it while a call runs and once none does, for each kind of call and for all three
- * agents' tool names; the Collapse row and Run in background under the row; the working line's right end and the Focus
+ * Tests for Focus view's rows and words (media/focus-view.js) and their wiring in the page: the words of a turn's
+ * folded row, matching the Claude Code panel both while a call runs and after the last one ends, for each kind of call
+ * and for all three agents' tool names; the Collapse row and Run in background under the row; the working line's right end and the Focus
  * button's name; and a call's row staying hidden while it runs.
  */
 const test = require('node:test');
@@ -257,7 +257,7 @@ test("the working line's right end takes the long words where they fit, else the
 
 test("a call's row stays hidden in Focus view when it is drawn again while it runs", () => {
   assert.match(PAGE, /markSubOut\(entry\);\n\s*markFocusOut\(entry\);/, 'every drawing of a row, which sets its class names again');
-  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| \(e\.item\.kind === 'reasoning' && !P\.thoughtSaid\(e\.item\)\) \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from its first drawing');
+  assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;\n\s*const hides = e\.item\.kind === 'tool' \|\| \(e\.item\.kind === 'reasoning' && !P\.thoughtSaid\(e\.item\)\) \|\| \(!!focusOut && focusOut\.has\(e\.item\.id\)\);\n\s*const out = hides && !focusOpen\.has\(focusRunKey\(e\)\);/, 'a new call is hidden from the first time it is drawn');
   assert.match(PAGE, /function focusRunKey\(e\) \{\n\s*const key = focusRunOf\.get\(e\.item\.id\);\n\s*if \(key !== undefined\) return key;\n\s*const prev = ordered\[ordered\.length - 1\] === e \? ordered\[ordered\.length - 2\] : null;\n\s*return prev && prev\.item && prev\.item\.turn === e\.item\.turn \? focusRunOf\.get\(prev\.item\.id\) : undefined;/, 'in the run of the row drawn just before it');
   const P = require('../../media/chat.js');
   const items = [{ id: 'u', kind: 'user', turn: 't' }, { id: 'k', kind: 'reasoning', turn: 't' }, { id: 'c', kind: 'tool', turn: 't', state: 'running' }, { id: 'x', kind: 'text', turn: 't' }];

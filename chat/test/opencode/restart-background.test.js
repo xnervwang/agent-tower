@@ -94,7 +94,7 @@ test('a restart for new settings waits for a subagent still working after its tu
   const restarted = oc.restart({});
   await sleep(200);
   assert.equal(agents[0].child.exitCode, null, 'OpenCode is not stopped while the subagent works');
-  assert.ok(logs.some((l) => /once no conversation has a turn running or work in the background/.test(l)), 'and the log says it waits for that');
+  assert.ok(logs.some((l) => /once no conversation has a turn running or work in the background/.test(l)), 'the log says the restart waits for that');
   agents[0].childStatus(s.id, 'completed');
   await restarted;
   await until(() => agents[0].child.exitCode !== null, 'OpenCode to stop once the subagent has finished');
@@ -103,7 +103,7 @@ test('a restart for new settings waits for a subagent still working after its tu
   assert.equal(agents.length, 2, 'the next message starts OpenCode again');
 });
 
-test('a subagent of an OpenCode process that exited ended with it: its card says stopped, and a later restart does not wait for it', async (t) => {
+test('a subagent of an OpenCode process that exited: its card says stopped, and a later restart does not wait for it', async (t) => {
   const { oc, agents } = setup(t);
   const s = await oc.createSession('/w');
   const evs = [];

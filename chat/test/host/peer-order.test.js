@@ -29,7 +29,7 @@ test('a sender keeps its place once it has one, and a sender first seen later go
   assert.deepEqual(b.get('c2'), [], 'each conversation its own');
 });
 
-test('only the conversations written last are kept, and nothing is kept with no conversation id or no global state', () => {
+test('only the conversations written last are kept', () => {
   const store = memo();
   let t = 0;
   const p = createPeerOrder({ memo: store, max: 2, now: () => ++t });

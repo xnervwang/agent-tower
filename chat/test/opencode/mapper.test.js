@@ -328,7 +328,7 @@ test("a shell command that OpenCode reports as completed but whose metadata has 
   assert.equal('exitCode' in other.display, false);
 });
 
-test('a retry names why as the Claude Code panel does, a rate limit or a server\'s failure, or else carries the error\'s words', () => {
+test('a retry gives the reason as the Claude Code panel does, a rate limit or a server failure, or else carries the error\'s text', () => {
   const r = (error) => retryEvent({ attempt: 2, nextRetryAt: '1970-01-01T00:00:05.000Z', error }, 1000);
   const why = (error) => { const ev = r(error); return 'reason' in ev ? ['reason', ev.reason] : ['cause', ev.cause]; };
   assert.equal(r({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }).waitMs, 4000);

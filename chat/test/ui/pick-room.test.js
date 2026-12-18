@@ -29,7 +29,8 @@ test('the room is how much wider the widest choice is than the picker as drawn',
   assert.equal(R.room([30, 41], 0), 0, 'a picker with no width gets none');
 });
 
-/* A row of one picker with `texts` for its choices, `shown` the one shown, each drawn as wide as its text. */
+/* A row of one picker whose choices are `texts`, with the choice at index `shown` selected, each drawn as wide as its
+   text. */
 function row(texts, shown, agent = 'Claude Code') {
   const listeners = {};
   const style = new Map();

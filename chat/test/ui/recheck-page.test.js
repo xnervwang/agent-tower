@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Small things of the Claude Code page: the editor whose
- * file and selection go with a message, a folded message from another conversation, and a supervisor's own sentences
+ * file and selection go with a message, a folded message from another conversation, and a supervisor's own words
  * in a high contrast theme.
  */
 const test = require('node:test');
@@ -75,7 +75,7 @@ test("another conversation's message is not cut to its first line: its lines sho
   assert.doesNotMatch(CSS, /\.peer-rest|\.peer-first/);
 });
 
-test("the background and text colour of a supervisor's own sentences in a dark and a light theme", () => {
+test("the background and text colour of a supervisor's own words in a dark and a light theme", () => {
   /* Its highlight over its message's purple fill over the page: one fill of the page with this much of the purple. */
   const over = (row, highlight) => Math.round((1 - (1 - row) * (1 - highlight)) * 1000) / 10;
   const dark = rule('.msg.user.supervisor, .chip.chip-sup, #pinned.supervisor');
@@ -86,7 +86,7 @@ test("the background and text colour of a supervisor's own sentences in a dark a
   assert.match(light, /--sup-own-fg: #4c1d95;/);
 });
 
-test("in a high contrast theme a supervisor's own sentences have a purple fill, and no dashed line", () => {
+test("in a high contrast theme a supervisor's own words have a purple fill, and no dashed line", () => {
   const SUP = (theme) => `body.${theme} .msg.user.supervisor, body.${theme} .chip.chip-sup, body.${theme} #pinned.supervisor`;
   const dark = rule(SUP('vscode-high-contrast'));
   assert.match(dark, /--sup-own-bg: rgba\(192, 132, 252, \.24\);/, 'the fill they have in a dark theme');
@@ -107,7 +107,7 @@ test("a Claude Code conversation's map pill says, as the Claude Code panel does,
   assert.equal(C.claudePillTip(map({ background: [task()] })), 'A background task is running · Click to open the agent map');
   assert.equal(C.claudePillTip(map({ background: [task(), task()], subagents: [sub({ ended: true, status: 'done', summary: 'R' })] })),
     'Background tasks are running · Click to open the agent map', 'a subagent that ended is not working');
-  assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "detached work alone gives no hover of its own, so the page's usual one stays");
+  assert.equal(C.claudePillTip(map({ detached: [task({ kind: 'detached' })] })), '', "detached work alone gives no hover of its own");
   assert.match(PAGE, /const tip = AGENT === 'Claude Code' \? C\.claudePillTip\(m, failures\) \|\| \(MS && dot === 'idle' \? MS\.idleTip\(m\) : PILL_TITLE\[dot\]\) : PILL_TITLE\[dot\];\n\s*bgSum\.title = `\$\{bgSum\.textContent\}\\n\$\{tip\}`;/);
 });
 

@@ -71,7 +71,6 @@ test("OpenCode Agent Plus's model is carried over for new OpenCode conversations
   assert.deepStrictEqual([title, control.state.context['agentTower.chat.newEngine']], ['Starting a new Claude Code conversation', 'claude'],
     'New Conversation starts Claude Code, not OpenCode');
 
-  /* New OpenCode Conversation starts on the carried model. */
   control.state.pickAnswer = () => { throw new Error('must not ask'); };
   const before = opened.length;
   await control.state.handlers['agentTower.chat.newOpenCodeConversation']();
@@ -83,7 +82,7 @@ test("OpenCode Agent Plus's model is carried over for new OpenCode conversations
   panel.fromPage({ type: 'ready' });
   panel.fromPage({ type: 'send', text: 'Say: carried' });
   assert.ok(await until(() => sent(id, 'Say: carried')), 'the message was sent');
-  assert.strictEqual(control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length, 0, 'no model is asked for');
+  assert.strictEqual(control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length, 0, 'the Choose a model picker is not shown');
   assert.strictEqual(readDb().sessions[id].model, 'fake/fake-large', 'the conversation runs on the carried model');
   assert.deepStrictEqual(control.state.configWrites.filter((w) => w[0] === 'agentTower.chat.model'), []);
 });

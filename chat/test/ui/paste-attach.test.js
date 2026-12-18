@@ -151,13 +151,13 @@ for (const agent of ['Claude Code', 'OpenCode']) {
 }
 
 for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
-  test(`${agent}: an image in the box opens in the page's viewer from its card, by a click or Enter or Space, and its × takes it away without opening it`, () => {
+  test(`${agent}: an image card in the box opens the page's viewer on a click, Enter or Space; its × removes the image without opening it`, () => {
     const p = page(agent);
     p.images.push({ id: 7, mediaType: 'image/png', data: 'iVBORw0K', name: 'image.png', url: 'data:image/png;base64,iVBORw0K' });
     p.renderAttachments();
     const chip = p.attachEl.children.find((c) => /\batt-image\b/.test(c.className));
     assert.ok(chip, 'a card in the box');
-    assert.match(chip.className, /\batt-chip att-image zoomable\b/, 'marked as opening larger, as an image in the conversation is');
+    assert.match(chip.className, /\batt-chip att-image zoomable\b/, 'marked zoomable, like an image in the conversation');
     assert.deepEqual([chip.getAttribute('role'), chip.getAttribute('aria-label'), chip.tabIndex], ['button', 'image.png', 0], 'a button in the Tab order, named for a screen reader');
     const thumb = chip.children.find((c) => c.tagName === 'IMG');
     const name = chip.children.find((c) => /att-name/.test(c.className));
@@ -167,7 +167,7 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
 
     assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 0 }).prevented, true, 'a press on it leaves the focus in the box');
     assert.equal(fire(p.attachEl, 'mousedown', { target: x, button: 0 }).prevented, false, 'a press on its × does not');
-    assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 2 }).prevented, false, 'nor does a press of another button');
+    assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 2 }).prevented, false, 'a press with another mouse button does not either');
 
     assert.equal(fire(p.attachEl, 'click', { target: thumb }).prevented, true);
     fire(p.attachEl, 'click', { target: name });
@@ -180,7 +180,7 @@ for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
 
     fire(p.attachEl, 'click', { target: x });
     assert.equal(p.opened.length, 4, 'its × opens nothing');
-    assert.equal(p.images.length, 0, 'and takes the image away');
+    assert.equal(p.images.length, 0, 'its × removes the image');
     assert.equal(p.attachEl.children.length, 0);
   });
 }

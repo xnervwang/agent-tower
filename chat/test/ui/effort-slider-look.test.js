@@ -132,7 +132,7 @@ test("the knob, the fill and the marks are at the level's share of the knob's tr
 });
 
 test("its colours: the fill is the page's fill colour, the marks are the menu's quiet ink or, under the fill, the button's text colour, and the knob has a ring of the page's colour", () => {
-  assert.equal(TRACK['--effort-fill'], 'var(--at-page-fill)', "the page's fill (chat.css), as a switch that is on beside it, in a dark and a light theme alike");
+  assert.equal(TRACK['--effort-fill'], 'var(--at-page-fill)', "the page's fill (chat.css), the same as a switch that is on next to it, in both dark and light themes");
   assert.equal(of(`${S} > .effort-fill`).background, 'var(--effort-fill)');
   assert.equal(of(LIGHT)['--effort-fill'], undefined, 'no fill of its own in a light theme');
   assert.equal(of(`${S} > .effort-step`).background, 'color-mix(in srgb, var(--cc-menu-quiet) 40%, transparent)');

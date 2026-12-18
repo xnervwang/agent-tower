@@ -26,7 +26,7 @@ const lum = (hex) => {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 };
 
-test('the palette has a colour for each slot, each dark enough for the white letter on it, none of them the supervisor purple', () => {
+test('the palette has a colour for each slot; each is dark enough for a white letter, and none is the supervisor purple', () => {
   const p = palette();
   assert.equal(p.length, 8);
   assert.ok(p.every(Boolean), p.join());
@@ -45,7 +45,7 @@ test('a sender is identified by its conversation, or, without one, by its kind a
 test('senders keep the order the panel gives; the page puts a new one last and tells the panel; a supervisor gets no place in it', () => {
   assert.match(PAGE, /if \(sup\) delete node\.dataset\.peerSlot; else node\.dataset\.peerSlot = String\(slotOf\(s\)\);/);
   assert.match(PAGE, /let i = peerOrder\.indexOf\(key\);\n\s*if \(i < 0\) \{\n\s*peerOrder\.push\(key\);\n\s*i = peerOrder\.length - 1;\n\s*api\.postMessage\(\{ type: 'peerOrder', keys: \[key\] \}\);\n\s*\}\n\s*return i % P\.PEER_SLOTS;/);
-  assert.match(PAGE, /const next = \[\.\.\.kept, \.\.\.\(peerFor === conv \? peerOrder\.filter\(\(k\) => !kept\.includes\(k\)\) : \[\]\)\];/, "the panel's order first, then the senders drawn here it has not had yet");
+  assert.match(PAGE, /const next = \[\.\.\.kept, \.\.\.\(peerFor === conv \? peerOrder\.filter\(\(k\) => !kept\.includes\(k\)\) : \[\]\)\];/, "the panel's order first, then the senders drawn on this page that the panel does not have yet");
   assert.match(PAGE, /if \(changed\) paintSenders\(\);/);
   assert.ok(!VS.KEYS.includes('peerOrder'), 'not kept with the tab: the machine keeps it');
 });

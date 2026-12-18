@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Focus view keeps every text and folds each run of calls between two of the rows it keeps into a line of its own, as
+ * Focus view keeps every text in view and folds each run of calls between two kept rows into a single line, as
  * the Claude Code panel does (chat.js focusHidden, focusLines, focusRuns; media/focus-view.js rows()): a long reply
  * between two runs stays in view with a line over each run, a line goes only in front of its own run, never over a
  * message, and a click opens that run alone.
@@ -70,7 +70,7 @@ test('a hidden row before your message does not join the run of calls after it, 
   assert.equal(lines.get('c6').before, 'c6', 'the line goes in front of the call, under the message');
 });
 
-test('a row the page never shows neither splits a run nor ends one; a text, a message or a turn that changes does', () => {
+test('a row the page never shows does not split or end a run; a text, a message or a change of turn does', () => {
   const items = [
     { id: 'u', kind: 'user', turn: 't' },
     { id: 'a', kind: 'tool', turn: 't', state: 'done' },
@@ -120,7 +120,7 @@ test('a notice sent into the conversation while a turn runs stays in view, betwe
     { id: 'x', kind: 'text', turn: 't', text: 'Done.' },
   ];
   const hidden = P.focusHidden(items);
-  assert.ok(!hidden.has('m') && !hidden.has('n'), 'your message and the notice the program took up stay');
+  assert.ok(!hidden.has('m') && !hidden.has('n'), 'your message stays, and so does the notice the program took up');
   assert.ok(hidden.has('h'), "a hook's feedback folds away with the work");
   assert.deepEqual([...P.focusLines(items, hidden).keys()], ['a', 'h']);
 });

@@ -662,7 +662,7 @@ test('while a reply streams, the code block it is still writing stays plain unti
     const open = '```js\nlet a = 1;\n```\n\n```js\nlet b = 2;';
     const streaming = P.markdownHtml(md, open, true);
     assert.equal((streaming.match(/hljs-keyword/g) || []).length, 1, 'the closed block is coloured, the open one is not');
-    /* Uncoloured, it still names its fence's language, which its head is named by before it closes. */
+    /* Uncoloured, it still has its fence's language, taken from the fence's first line before the block closes. */
     assert.match(streaming, /<pre><code data-lang="js">let b = 2;\n?<\/code><\/pre>/);
     assert.match(P.markdownHtml(md, '```\nplain', true), /<pre><code>plain\n?<\/code><\/pre>/, 'a fence with no language gets no data-lang');
     assert.equal((P.markdownHtml(md, open, false).match(/hljs-keyword/g) || []).length, 2, 'drawn after the turn, both blocks are coloured');

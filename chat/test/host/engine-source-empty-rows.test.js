@@ -40,5 +40,5 @@ test('a Claude Code conversation with no message is listed as New conversation i
   engineRows = [];
   assert.deepStrictEqual((await claude.listSessions({ folders: ['/w'] })).sessions.map((r) => r.sessionId), [],
     'once no page here shows it and it has no transcript, it drops out of the list');
-  assert.ok(!rows.some((r) => r.sessionId === CLOSED), 'one closed before its first message, which no list gives, is not listed');
+  assert.ok(!rows.some((r) => r.sessionId === CLOSED), 'one closed before its first message is not listed: no engine list gives it');
 });

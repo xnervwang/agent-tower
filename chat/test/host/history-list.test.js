@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The host's side of the history list (src/host/history-list.js): which rows a pick opens as the chat pages do and
- * which the session list opens, a show asked for before the page or its script is there, the rows sent while the list
- * is open and again when they change, archiving, and the archived rows with their Unarchive.
+ * which the session list opens, a request to show the list made before the page or its script has loaded, the rows
+ * sent while the list is open and again when they change, archiving, and the archived rows with their Unarchive.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -151,7 +151,7 @@ test('a pick in a tab opens it in a tab and one in the sidebar in the sidebar; t
   h.dispose();
 });
 
-test('the archived rows go to the page apart from the others; a pick of one opens it as any row, and Unarchive unarchives', async () => {
+test('the archived rows go to the page apart from the others; picking one opens it like any other row, and Unarchive asks the core to unarchive it', async () => {
   const f = fakeCore([row({ id: 'a' })], [row({ id: 'old', archived: true }), row({ id: 'far', s: 'acme', chatOpen: false, archived: true })]);
   const opened = [];
   const h = H.createHistoryList({ core: f.core, ownId: () => 'opencode-plus', openChat: (id, where) => { opened.push([id, where]); } });

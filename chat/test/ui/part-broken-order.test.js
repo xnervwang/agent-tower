@@ -8,7 +8,7 @@
  * conversation brings them: the remark comes first, its words throw a frame later, and the call it remarks on comes in a
  * later update. On every agent's page, whose replies' texts are not steps (media/chat.js markLines), the card that
  * takes the remark's place stays a box at the column's edge, off the call's line, whichever comes first; a call that
- * cannot be drawn is still the step it is (.tl.part-broken-step). The test runs media/chat.js's own code: streaming,
+ * cannot be drawn is still a step (.tl.part-broken-step). The test runs media/chat.js's own code: streaming,
  * drawEntry, scheduleRender, remarkRows, markLines, showStaged and the rows from upsert to redrawRow, with the page's
  * update handler's upsert-then-markLines, the waiting rows drawFrame draws, and the reset handler's staging of a
  * conversation's rows before showStaged puts them on the page.

@@ -5,7 +5,8 @@
 'use strict';
 /*
  * src/host/view-record.js: how each conversation is looked at, its Focus view and its subagent filter, kept by its id
- * in a Memento; nothing kept for one never set in, the newest MAX kept, and a deleted conversation's dropped.
+ * in a Memento: nothing is stored for a conversation where neither was ever set, only the newest MAX are kept, and a
+ * deleted conversation's record is dropped.
  */
 const test = require('node:test');
 const assert = require('node:assert');

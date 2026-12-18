@@ -117,7 +117,7 @@ test("asked is refused when a supervisor's message is the latest in the rollout 
   assert.deepEqual((await run([[TYPED, 31 * MIN], [PEER, 10 * MIN]])).slice(0, 2), ['refused', []], 'the user typed 31 minutes before the call');
 });
 
-test("a refusal gives its reason, and a title the user gave is refused with no suggestion added", async () => {
+test("a refusal states its reason, and a title the user wrote is refused without an added suggestion", async () => {
   const t = setup();
   try {
     t.ask();

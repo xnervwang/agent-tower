@@ -421,7 +421,7 @@ test('the agent map takes the background commands and subagents from the session
   conv.fire({ type: 'text', text: 'more' });
   await settle();
   assert.equal(maps(panel).pop().shown, false, 'once nothing runs');
-  assert.equal(posted(panel, 'update').pop().agentMap.shown, false, 'in the update that the change came with');
+  assert.equal(posted(panel, 'update').pop().agentMap.shown, false, 'in the same update as the change');
   snap = null;
   panel.fromPage({ type: 'ready' });
   await settle();

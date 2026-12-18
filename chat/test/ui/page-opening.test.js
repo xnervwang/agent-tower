@@ -56,7 +56,7 @@ test("the row of buttons is held on every page; the log too where a worktree bar
   assert.match(CSS, /body:is\(\[data-opening~="worktree"\], \[data-opening~="held"\]\) #middle \{\s*visibility: hidden;\s*\}/);
 });
 
-test("a new conversation's empty page holds its hint back until its latest conversations come, which may take its place", () => {
+test("on a new conversation's empty page the hint waits until the latest conversations arrive, since they may replace it", () => {
   const recent = async () => [];
   assert.deepEqual(opening(htmlOf('opencode', { recent })), ['tools', 'recent'], 'a new conversation with the latest ones to show');
   const said = (role, text, at) => ({ kind: 'message', at, message: { role, content: [{ type: 'text', text }] } });
@@ -107,7 +107,7 @@ test('the row of buttons shows after the first frame in which no fitting of the 
   p.opened('tools');
   assert.equal(frames.length, 1, 'asked again meanwhile, it waits for the same frame');
   frame();
-  assert.equal(p.body.dataset.opening, 'held', 'a frame with no fitting asked for shows it');
+  assert.equal(p.body.dataset.opening, 'held', 'a frame in which no fitting was asked for shows the row');
   const q = openingBlock('tools', win);
   q.opened('tools');
   fit.fits += 1;
@@ -143,7 +143,7 @@ test('each held part shows once its message is drawn, and all of them after a wh
   assert.equal(w.timers.length, 2, 'the worktree bar has a timer of its own');
   const [bar, rest] = w.timers[0].ms > w.timers[1].ms ? w.timers : [w.timers[1], w.timers[0]];
   rest.f();
-  assert.equal(w.body.dataset.opening, 'worktree', 'the log waits longer for the bar than the rest for theirs');
+  assert.equal(w.body.dataset.opening, 'worktree', 'the log waits longer for the worktree bar than the other parts wait for theirs');
   assert.ok(bar.ms <= 10000, 'and shows within a few seconds even so');
   bar.f();
   assert.equal('opening' in w.body.dataset, false);

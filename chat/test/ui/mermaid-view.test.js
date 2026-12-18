@@ -536,7 +536,7 @@ test('the build needs no eval, so the page\'s policy stays as it is, and it puts
   assert.equal(JSON.parse(fs.readFileSync(path.join(TOP, 'node_modules', '@mermaid-js', 'tiny', 'package.json'), 'utf8')).version, '12.4.1');
 });
 
-test('while its diagram is being drawn, a Mermaid block keeps the space of its hidden code, under the message that the diagram is being drawn', () => {
+test('while its diagram is being drawn, a Mermaid block keeps the space of its hidden code', () => {
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'mermaid-view.css'), 'utf8');
   assert.doesNotMatch(CSS, /\.code\[data-diagram="waiting"\] > pre,/, 'its code is not taken out of the block');
   assert.match(CSS, /\.code\[data-diagram="waiting"\] > pre \{\s*visibility: hidden;\s*\}/);

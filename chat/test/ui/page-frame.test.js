@@ -84,7 +84,7 @@ test('the header shows the conversation\'s title, and Bookmarks opens the Bookma
   assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/,
     'a click on it is a click elsewhere that closes the list');
   assert.doesNotMatch(PAGE, /headHistory|headNew/, 'no Session history or New session in the header to wire');
-  assert.match(HISTORY, /e\.target\.closest\('#historyBtn'\)\)\) return;/, 'a press on the button that opened the list is left to the button, which closes it');
+  assert.match(HISTORY, /e\.target\.closest\('#historyBtn'\)\)\) return;/, 'a press on the button that opened the list is left to the button');
   assert.match(HISTORY, /box\.style\.top = top > 0 && \(recent \|\| where !== 'bottom'\) \? `\$\{top\}px` : '';/);
   assert.match(HISTORY, /where !== 'bottom' \? edgeAt : 0;/);
 });

@@ -393,8 +393,8 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
     assert.deepEqual(set, [[true, conversation.id, true]], 'for this page\'s conversation, from this page');
     assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
-  /* A page opening on a conversation with its own Focus view on, the setting off, holds its log back until the page has
-     it on, as it does when the setting is on (data-opening 'view'). */
+  /* With the setting off and the conversation's own Focus view on, a page opening on it holds its log back until Focus
+     view is on, as it does when the setting is on (data-opening 'view'). */
   const opened = (on) => {
     const conv = createFakeConversation({ turns: [] });
     conv.id = 'ses_focusview00000000000002';
@@ -850,7 +850,7 @@ test("a permission request carries the change its card can show: the whole file'
   assert.equal('change' in shell.perm, false);
 });
 
-test('a jump keeps its row where it put it for about a second, until the user scrolls', () => {
+test('after a jump, the row stays where the jump put it for about a second, until the user scrolls', () => {
   const from = PAGE.indexOf('  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;');
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el, at) {')) + 4;
   assert.ok(from > 0 && to > from, 'the page has the hold');

@@ -41,7 +41,7 @@ const context = {
 const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { const v = await f(); if (v || Date.now() > end) return v; await new Promise((r) => setTimeout(r, 20)); } };
 const sessions = () => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')).sessions); } catch (_) { return []; } };
 
-test("a page's New session clicked again while its new conversation is starting does not start a second one; once that one has started, it starts another", async () => {
+test("a page's New session clicked again while its new conversation is starting does not start a second one", async () => {
   control.state.config['agentTower.chat.model'] = 'fake/fake-large';
   extension.activate(context);
   const opened = [];
@@ -60,7 +60,7 @@ test("a page's New session clicked again while its new conversation is starting 
   panel.fromPage({ type: 'pageCommand', name: 'new' });
   panel.fromPage({ type: 'pageCommand', name: 'new' });
   assert.ok(await until(() => opened.length > 1), 'the new conversation opens');
-  assert.deepStrictEqual([opened.length, sessions().length], [2, before + 1], 'one conversation is started for the two');
+  assert.deepStrictEqual([opened.length, sessions().length], [2, before + 1], 'the two clicks start one conversation');
 
   /* A click once it has started: another. */
   panel.fromPage({ type: 'pageCommand', name: 'new' });

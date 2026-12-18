@@ -90,24 +90,24 @@ test('once the watcher reports a file made or deleted outside VS Code, the next 
 
   fs.unlinkSync(path.join(root, 'a.txt'));
   control.fileEvent('delete', vscode.Uri.file(path.join(root, 'a.txt')));
-  assert.deepEqual(await search(), ['notes.md', 'src/main.js'], 'a file deleted is gone at the next search');
+  assert.deepEqual(await search(), ['notes.md', 'src/main.js'], 'a deleted file is gone at the next search');
 
   fs.renameSync(path.join(root, 'notes.md'), path.join(root, 'kept.md'));
   control.fileEvent('delete', vscode.Uri.file(path.join(root, 'notes.md')));
   control.fileEvent('create', vscode.Uri.file(path.join(root, 'kept.md')));
-  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'a rename, a delete and a create to the watcher, lists the new name alone');
+  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'a rename, which the watcher reports as a delete and a create, lists only the new name');
 
   const other = folderWith(t, ['other.txt']);
   control.setFolders([root, other]);
-  assert.deepEqual(await search(), ['kept.md', 'other.txt', 'src/main.js'], 'a workspace folder added is read at the next search');
+  assert.deepEqual(await search(), ['kept.md', 'other.txt', 'src/main.js'], 'an added workspace folder is read at the next search');
   control.setFolders([root]);
-  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'and one taken away is gone from it');
+  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'a removed workspace folder is gone from it');
 
   watching.dispose();
   assert.equal(w.disposed, true, 'disposing it lets the watcher go');
   fs.writeFileSync(path.join(root, 'late.txt'), 'l');
   control.fileEvent('create', vscode.Uri.file(path.join(root, 'late.txt')));
-  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'after which the list is kept for its 30 seconds again');
+  assert.deepEqual(await search(), ['kept.md', 'src/main.js'], 'the list is kept for its 30 seconds again');
 });
 
 test('a read under way when the list is cleared is not kept, and the next read starts only after it ends', async (t) => {
@@ -134,7 +134,7 @@ test('a read under way when the list is cleared is not kept, and the next read s
   assert.deepEqual(filesOf(await second), ['a.txt', 'b.txt'], 'a search after the clear gets a new read, with b.txt');
   assert.deepEqual(filesOf(await third), ['a.txt', 'b.txt']);
   assert.equal(disk.reads, 2, 'read once more for both of them');
-  assert.deepEqual(filesOf(await files.search('', 100)), ['a.txt', 'b.txt'], 'and that list is the one kept');
+  assert.deepEqual(filesOf(await files.search('', 100)), ['a.txt', 'b.txt'], 'the list from that read is the one kept');
   assert.equal(disk.reads, 2);
 });
 

@@ -72,7 +72,7 @@ test('a switch another window changed reaches this window\'s pages when it comes
   assert.deepEqual(told, [false], 'and only once, while it stays as it is');
   await here.set(true);
   onState({ focused: true });
-  assert.deepEqual(told, [false, true], 'a change made here is told at once, and not again on the focus');
+  assert.deepEqual(told, [false, true], 'a change made here reaches the pages at once, and not again on the focus');
   /* The other window's change reaches this window's copy of the state after its focus event: read again while it has
      the focus. */
   vscode.window.state.focused = true;

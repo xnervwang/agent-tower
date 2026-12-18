@@ -22,7 +22,7 @@ const keptMarks = require('../../src/ui/kept-marks');
 const ROOT = path.join(__dirname, '..', '..');
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'at-bookmarks-'));
 
-test('the store keeps each conversation\'s bookmarks in a file of its own; none kept is null, all taken off is []', () => {
+test('the store saves each conversation\'s bookmarks in a file of its own: null when none were saved, [] when all were removed', () => {
   const dir = path.join(HOME, 'store-a');
   const s = createBookmarkStore({ dir });
   assert.strictEqual(s.get('ses_bookmarks00000000000001'), null);
@@ -63,7 +63,7 @@ const turn = (c) => {
 const settle = () => new Promise((r) => setTimeout(r, 30));
 const SAID = keptMarks.digest('What does the importer do?');
 
-test('a panel saves its page\'s bookmarks with the conversation; a page opened again gets all of them; another page of the same conversation is told of a change, a page of another conversation is not', async () => {
+test('a panel saves its page\'s bookmarks with the conversation; a page opened again gets all of them; another page of the same conversation is told of a change', async () => {
   const store = createBookmarkStore({ dir: path.join(HOME, 'store-b') });
   const chats = new Set();
   const marks = { get: (id) => store.get(id), set: (id, list, from) => { store.set(id, list); for (const c of chats) if (c !== from && c.conversation.id === id) c.postKeptMarks(store.get(id)); return true; } };
@@ -89,7 +89,7 @@ test('a panel saves its page\'s bookmarks with the conversation; a page opened a
     assert.strictEqual(store.get(A.id), null, 'nothing kept before a bookmark is set');
 
     a1.panel.fromPage({ type: 'bookmarks', ids: [reply.id] });
-    assert.deepStrictEqual(store.get(A.id), [{ messageId: 'msg_u1', nth: 0, said: SAID }], 'kept by the record and the words of the message its reply follows');
+    assert.deepStrictEqual(store.get(A.id), [{ messageId: 'msg_u1', nth: 0, said: SAID }], 'saved by the record and the text of the message the reply answers');
     assert.deepStrictEqual(marksOf(other), [], 'a page of another conversation hears nothing');
 
     /* A's second page loads: its own saved state kept none. */
@@ -102,7 +102,7 @@ test('a panel saves its page\'s bookmarks with the conversation; a page opened a
     /* Taken off on the second page: the first hears of it. */
     const before = a1.panel.posted.length;
     a2.panel.fromPage({ type: 'bookmarks', ids: [] });
-    assert.deepStrictEqual(store.get(A.id), [], 'all taken off is kept as well');
+    assert.deepStrictEqual(store.get(A.id), [], 'an empty list is saved too');
     assert.deepStrictEqual(a1.panel.posted.slice(before).filter((m) => m.type === 'marks').map(({ now, ...m }) => m), [{ type: 'marks', all: [] }]);
     const again = a2.panel.posted.length;
     a2.panel.fromPage({ type: 'bookmarks', ids: [] });
@@ -110,7 +110,7 @@ test('a panel saves its page\'s bookmarks with the conversation; a page opened a
   } finally { a1.chat.dispose(); a2.chat.dispose(); other.chat.dispose(); }
 });
 
-test('a page whose saved state has bookmarks and whose conversation has none kept gives them to the conversation', async () => {
+test('a page with saved bookmarks gives them to its conversation when the conversation has none saved', async () => {
   const store = createBookmarkStore({ dir: path.join(HOME, 'store-c') });
   const A = conversation('ses_bookmarks0000000000000c');
   const panel = createFakePanel();

@@ -12,7 +12,7 @@
  * read: on a Claude Code page, as the panel's new look draws one, an image file is a link that opens it, "[Image: <alt
  * or file name>]" with no hover, and any other path is no link, "[Image: <alt>]" or "[Image]" with the hover "Image
  * blocked: <path>"; on the other pages it is a link that opens the file, with the path as its hover.
- * Only an image at a web address says web images are not loaded here.
+ * Only an image at a web address gets the note that web images are not loaded here.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

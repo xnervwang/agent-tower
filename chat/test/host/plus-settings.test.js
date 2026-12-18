@@ -289,7 +289,7 @@ function remoteFake({ local = {}, remote = {}, opencodeHere = false, noSplit = f
 
 const triples = (done) => done.map(([from, to, v]) => [from, to, v]);
 
-test('OpenCode Agent Plus\'s settings each go to Agent Tower\'s of the same name, but the one Agent Tower has no setting for and the model', () => {
+test('each OpenCode Agent Plus setting goes to the Agent Tower setting of the same name, except the model and the one Agent Tower has no setting for', () => {
   const names = Object.keys(OPENCODE_DECLARED);
   assert.equal(names.length, 23);
   assert.deepEqual(names.filter((n) => !(n in OPENCODE_TAKEN)), ['model', 'loadRestoredTabs'],
@@ -329,7 +329,7 @@ test('in a local window OpenCode Agent Plus\'s settings are carried over from th
     ['opencodeAgentPlus.pinPrompt', 'agentTower.chat.pinPrompt', false],
     ['opencodeAgentPlus.tellOpenCodeYourTimeZone', 'agentTower.chat.tellOpenCodeYourTimeZone', false],
     ['opencodeAgentPlus.model', OPENCODE_MODEL_KEY, 'amazon-bedrock/us.xai.grok-4.7'],
-  ], 'one the user set here is left, loadRestoredTabs is not carried, and the model goes to the global state');
+  ], 'a setting the user set here is left as it is, and loadRestoredTabs is not carried');
   assert.equal('agentTower.chat.model' in f.user, false, 'the model setting is not written');
   assert.equal(f.memo.get(OPENCODE_MODEL_KEY), 'amazon-bedrock/us.xai.grok-4.7');
   assert.equal(f.user['agentTower.chat.autosave'], false);
@@ -474,7 +474,7 @@ test('where VS Code does not tell the local and the remote value apart, a machin
 
 /* ── Agent Plus, differing values, a workspace's values ── */
 
-test('Agent Plus\'s settings each go to Agent Tower\'s of the same name, before the older Claude Code Plus names of two of them', async () => {
+test('each Agent Plus setting goes to the Agent Tower setting of the same name, ahead of the older Claude Code Plus names of two of them', async () => {
   for (const to of Object.values(AGENTPLUS_TAKEN)) assert.ok(PROPS[to], `${to} is a setting of Agent Tower`);
   assert.equal(Object.keys(AGENTPLUS_TAKEN).length, 15, 'all fifteen of Agent Plus 1.27.0');
   const f = fake({ 'agentPlus.tokenMode': 'custom', 'agentPlus.sessions.deleteAfterDays': 30, 'agentPlus.messages.maxInARow': 3,

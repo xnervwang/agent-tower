@@ -74,7 +74,7 @@ test('the page writes a call\'s figures at the end of its time line, in a span t
   assert.match(PAGE, /for \(const e of nodes\.values\(\)\) if \(e\.callFigures\) callFiguresInto\(e, e\.figuresFrom \|\| e\.item\);/, 'written again when a setting changes');
 });
 
-test("every page styles a call's line of times, with its figures after the delay, and turnFigures hides them; no page draws that line over the call", () => {
+test("every page styles a call's line of times, with its figures after the delay, and turnFigures hides them", () => {
   assert.match(CSS, /\n\.call-figures \{\n\s*font-family: var\(--mono\);\n\s*font-size: var\(--at-stamp-size\);\n\s*opacity: var\(--at-stamp-opacity\);/, "drawn as the times are");
   assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) \.elapsed \+ \.call-figures::before \{\n\s*content: ' \\00b7  ';/, '"3s · ctx 2%", a Codex page\'s as well');
   assert.ok(!CSS.includes('body:not(.cx-tl):not([data-off~="timestamps"]) .elapsed + .call-figures::before'), 'no page is left out');

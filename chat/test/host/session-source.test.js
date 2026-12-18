@@ -931,7 +931,7 @@ test('rows: OpenCode\'s record of a reply in a turn that ended with quiet replie
   assert.deepEqual([by.ses_loud.lastReplyAt, 'quietAt' in by.ses_loud], [3010, false], 'a turn that said something is a reply as before');
 });
 
-test('a conversation with no message yet that this window shows is listed as a new one, titled New conversation; one no window shows here stays empty', async () => {
+test('a conversation with no message yet that this window shows is listed as a new one, titled New conversation; one that no window here shows stays empty', async () => {
   const records = [rec('ses_shown', { title: '', lastReplyAt: 0, lastActiveAt: 100 }), rec('ses_gone', { title: '', lastReplyAt: 0, lastActiveAt: 100 })];
   const here = { ses_shown: { sessionId: 'ses_shown', title: 'New conversation', named: false, cwd: '/w/p', activity: 'stopped', lastUserAt: 0, lastActiveAt: 100 } };
   const { source } = setup({ records, here });

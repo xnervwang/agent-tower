@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Two things the Claude Code and Codex sources (src/host/engine-source.js) tell the session list of a row: a Codex
+ * Two things the Claude Code and Codex sources (src/host/engine-source.js) tell the session list about a row: a Codex
  * conversation the conversation host keeps with no tab of it open is `live`, as Claude Code's and OpenCode's rows are,
  * so that the list does not draw it closed while a turn still runs there; and only a conversation that has had no
  * message is titled New conversation; one with messages but no title yet gets an empty title, which the list draws
@@ -43,14 +43,14 @@ test('a Codex row the conversation host keeps is live; a Claude Code one is live
   const cc = await listed('claude-code');
   const live = (list, id) => (list.find((s) => s.sessionId === id) || {}).live === true;
   assert.deepStrictEqual([live(cx, 'cx-kept'), live(cx, 'cx-free')], [true, false], 'only the Codex conversation the host keeps is live');
-  assert.strictEqual((cx.find((s) => s.sessionId === 'cx-kept') || {}).activity, 'working', 'and it keeps the activity the host reports');
+  assert.strictEqual((cx.find((s) => s.sessionId === 'cx-kept') || {}).activity, 'working', 'the row keeps the activity the host reports');
   assert.deepStrictEqual([live(cc, 'cc-kept'), live(cc, 'cc-live')], [false, true], 'a Claude Code row is live as its engine says, whether the host keeps it or not');
 });
 
 test('only a conversation with no message yet is titled New conversation', () => {
   const { toSession } = require('../../src/host/engine-source');
   const spoken = toSession({ id: 'cc-old', title: '', cwd: '/w', createdAt: 1000, lastActiveAt: 2000 }, null, { untitled: 'New conversation' });
-  assert.strictEqual(spoken.title, '', 'a conversation with messages and no title has none, for the list to draw as (untitled)');
+  assert.strictEqual(spoken.title, '', 'a conversation with messages but no title gets an empty title, which the list draws as (untitled)');
   const fresh = toSession({ id: 'cc-new', title: '', cwd: '/w', createdAt: 1000 }, { lastUserAt: 0, lastReplyAt: 0, lastActiveAt: 1000, activity: 'stopped' }, { untitled: 'New conversation' });
   assert.strictEqual(fresh.title, 'New conversation', 'one open here with no message yet is a new conversation');
   assert.strictEqual(fresh.blank, true, 'and is marked blank');

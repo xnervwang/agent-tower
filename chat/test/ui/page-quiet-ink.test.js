@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The grey of a page's quieter words (--at-ink-quiet, media/chat.css): the Claude Code panel's quiet foreground, worked
- * out of the theme's text colour and the page's ground by the formulas of the panel's new look, in a dark, a light
- * and a high contrast theme, on the pages of all three agents (on a Codex page, from the colour the page is drawn on); the grey
- * words of a getDiagnostics box and of a folded output in it; and the rows' times.
+ * out from the theme's text colour and the page background with the formulas of the panel's new look, in a dark, a
+ * light and a high contrast theme, on the pages of all three agents (on a Codex page, from the colour the page is drawn
+ * on); the grey words of a getDiagnostics box and of a folded output in it; and the rows' times.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -125,7 +125,7 @@ test('under a folded output the count and Open in editor are in the quiet ink; a
 
 /* A row's time is stamped in the editor's font at .8 of the chat's font size, in the
    colour of the row's words at .6 of its opacity, and at full opacity in a high contrast theme; the panel's new look draws
-   a reply's words in its reading ink and your message's in its strong ink. */
+   a reply's text in its reading ink and your message in its strong ink. */
 test("a row's time and figures: the row's own ink at .6, at .8 of the chat's font size", () => {
   const root = declsOf(CSS, ':root');
   assert.equal(root['--at-stamp-size'], 'calc(var(--vscode-chat-font-size, 13px) * 0.8)');
