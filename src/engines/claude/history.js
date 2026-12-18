@@ -129,6 +129,7 @@ const { splitEnd } = require('../../../chat/src/notices');
 const { ASK_TOOL, settledQuestion } = require('./question-answer');
 const { withEnding, TASK_OUTCOMES, TASK_TOOLS, MAX_LABEL } = require('./background');
 const { callReport, handedReport } = require('./subagent-report');
+const { agentStopped } = require('./call-end');
 
 const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
@@ -1219,7 +1220,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
           if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
           else {
-            const status = b.is_error === true ? 'failed' : c.meta && c.meta.finished === false ? 'stopped' : 'done';
+            /* One whose call the user declined or that did not get to its end ends stopped, not failed, as the Claude
+               Code panel's agent map counts it (call-end.js agentStopped()). */
+            const status = b.is_error === true ? (agentStopped(ev.content) ? 'stopped' : 'failed') : c.meta && c.meta.finished === false ? 'stopped' : 'done';
             const done = { type: 'subagent', childId: id, title: c.title, status, toolId: id, ...when(at) };
             /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
             const report = status === 'done' ? callReport(single ? r.toolUseResult : null, ev.content) || reports.get(agentId) || '' : '';

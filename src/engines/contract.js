@@ -948,7 +948,9 @@
  *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
  *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
  *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
- *                    parent when `title` is ''), which leaves its state as it was. Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
+ *                    parent when `title` is ''), which leaves its state as it was. A Claude Code subagent whose call the user declined,
+ *                    or that did not get to its end, ends 'stopped', not 'failed' (src/engines/claude/call-end.js agentStopped()).
+ *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
  *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
  *                    task runs in the background once the program has said, `replayed` (replayed only) on a step read
  *                    back from its own transcript,

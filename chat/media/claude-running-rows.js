@@ -15,11 +15,13 @@
  *                         button, with an arrow after it; at
  *                         the line's right what the subagent is at (agentEnd(): its last call while it works, Waiting
  *                         while it waits on work of its own, Needs input while one of its requests waits, how long it
- *                         took once it finished, a pill for one that failed or was stopped), then the icon that opens
- *                         its details on the agent map when the map lists it. Its start and end times are kept in a
+ *                         took once it finished, a pill for one that failed or was stopped, nothing where the call's
+ *                         own row says how it ended: Declined, Interrupted or Stopped), then the icon that opens its
+ *                         details on the agent map when the map lists it. Its start and end times are kept in a
  *                         box under the line that the page does not draw (claude-running-rows.css), as the panel's new
  *                         look draws none.
- *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()).
+ *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and
+ *                         not for a call the user declined, whose subagent never ran; nor has that call's row the icon.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeRunningRows before chat.js.
  */
@@ -35,6 +37,8 @@
   /* The classes this file puts on a row and the parts it adds to it. */
   const ROW = 'agent-row';
   const RUNS = 'agent-runs';
+  const DECLINED = 'agent-declined';
+  const SAID = 'agent-said';
   const BG_WORD = 'bg-word';
   const parts = new WeakMap();
 
@@ -92,9 +96,10 @@
   /* The words at the right of the call row that started subagent `child`: { words, pill, failed, tip }, `pill` for
      words the panel draws as a pill there, `tip` the hover text for its current activity; null for none. `waits` is
      whether a request of the subagent's waits for an answer, `parked` whether it handed back and waits on work of its
-     own. */
-  function agentEnd(child, waits, parked) {
-    if (!child || typeof child !== 'object') return null;
+     own, `said` the row's own word for how the call ended (Declined, Interrupted, Stopped), after which there is none
+     of the subagent's, as the Claude Code panel writes no Failed beside a declined Agent call. */
+  function agentEnd(child, waits, parked, said = '') {
+    if (!child || typeof child !== 'object' || said) return null;
     const status = child.status;
     if (status === 'running') {
       if (waits) return { words: 'Needs input', pill: true, failed: false, tip: '' };
@@ -170,13 +175,17 @@
    * Draws call row `entry` of `item` as a subagent's call when the call started a subagent (`item.child`): `waits`
    * whether one of the subagent's requests waits for an answer, `parked` whether it waits on work of its own, `times`
    * its start and end times as the row writes them, `show` what its icon does, null where the agent map does not list
-   * it. The title takes over the row's button from its head, along with whether the row is open.
+   * it, `said` the row's own word for how the call ended (agentEnd()). The title takes over the row's button from its
+   * head, along with whether the row is open.
    */
-  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null } = {}) {
+  function paintAgent(entry, item, { waits = false, parked = false, times = '', show = null, said = '' } = {}) {
     if (!entry || !entry.el || !entry.head || !entry.summary) return false;
     const on = !!item && !!item.child && SUBAGENT_CALL.test(String(item.name || ''));
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
+    entry.el.classList.toggle(DECLINED, on && said === 'Declined');
+    /* The row's own word then ends its line, before the icon (claude-running-rows.css). */
+    entry.el.classList.toggle(SAID, on && !!said);
     if (!on) {
       entry.el.classList.remove(RUNS);
       if (had) { had.end.hidden = true; had.link.hidden = true; had.times.hidden = true; }
@@ -185,7 +194,7 @@
     const p = partsOf(entry);
     const child = item.child;
     entry.el.classList.toggle(RUNS, child.status === 'running' || (item.state === 'running' && !child.status));
-    const end = agentEnd(child, waits, parked);
+    const end = agentEnd(child, waits, parked, said);
     const words = end ? end.words : '';
     if (p.words.textContent !== words) p.words.textContent = words;
     p.end.hidden = !words;
@@ -195,7 +204,8 @@
     p.end.classList.toggle('failed', !!end && end.failed);
     if (end && end.tip) p.end.title = end.tip; else p.end.removeAttribute('title');
     p.show = show;
-    p.link.hidden = !show;
+    /* A declined call's subagent never ran, so there is no transcript for the icon to open. */
+    p.link.hidden = !show || said === 'Declined';
     const title = String(child.title || item.summary || '').trim();
     p.link.setAttribute('aria-label', title ? `Open transcript: ${cut(title, 200)}` : 'Open transcript');
     if (p.end.parentNode !== entry.head || p.end.previousSibling !== entry.state) entry.state.after(p.end);
@@ -216,5 +226,5 @@
     return true;
   }
 
-  return { activity, took, agentEnd, kindName, paintBg, paintAgent, ROW, RUNS, BG_WORD, ACTIVITY_MOST };
+  return { activity, took, agentEnd, kindName, paintBg, paintAgent, ROW, RUNS, DECLINED, SAID, BG_WORD, ACTIVITY_MOST };
 }));
