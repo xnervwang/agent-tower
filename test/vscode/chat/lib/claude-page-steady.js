@@ -178,13 +178,13 @@ function phaseIs(name) {
   if (window.__jw && window.__jw.on) window.__jw.markAt(name);
   return st.samples.length;
 }
-/* Stops reading and returns every reading, the readings kept together with what reached past the frame, and the
-   tolerance. */
+/* Stops reading and returns every reading, the readings kept together with what reached past the frame, the
+   tolerance, and the page's performance.timeOrigin, which the readings' times count from. */
 function stopSteady() {
   const st = window.__pageSteady;
   if (!st) return null;
   st.on = false;
-  return { samples: st.samples, kept: st.kept, tol: st.tol };
+  return { samples: st.samples, kept: st.kept, tol: st.tol, origin: performance.timeOrigin };
 }
 /* Sends `words` through the page's own form, as Enter in the box sends them, without moving the focus or the pointer. */
 function sendThroughForm(words) {
@@ -284,11 +284,42 @@ function judge(check, label, got, keep) {
     { scrolled: sc, past: sm.past, kept: sm.kept.slice(0, 4) });
   return sm;
 }
+/* The readings of `got` (stopSteady()) taken while jump `j` of watch `jw` lasted, from `pad` ms before it to `pad` ms
+   after, one line each where the log's end differs from the line before: the time on the watch's clock, the phase,
+   whether the working line shows, how far the log is scrolled, how high it is and how high its view, and its last rows
+   by id and top. */
+function endsDuring(got, jw, j, pad = 50) {
+  if (!got || !jw || !jw.t0 || !Number.isFinite(got.origin)) return [];
+  const from = j.at - pad, to = j.at + (j.ms || 0) + pad;
+  const out = [];
+  let was = '';
+  for (const s of got.samples) {
+    const ms = Math.round(got.origin + s.at - jw.t0);
+    if (ms < from || ms > to) continue;
+    const now = `${s.phase} stat=${s.stat} lsc=${s.lsc} lsh=${s.lsh} lch=${s.lch} tail=${(s.tail || []).map(([id, top]) => `${id}@${top}`).join(',')}`;
+    if (now !== was && out.length < 40) out.push(`${ms}ms ${now}`);
+    was = now;
+  }
+  return out;
+}
 /* Checks what the jump watch `jw` read of a turn on page `label`: in the turn's phases the log's last row against the bar
-   under it neither moves and comes back nor one way and then the other within JW.BACK_MS, and prints each such move. */
-function lastRowStill(check, label, jw) {
+   under it neither moves and comes back nor one way and then the other within JW.BACK_MS, and prints each such move.
+   For the first two it also prints the frames around it (JW.trace) and the log's end on them from the readings `got`,
+   and where `out` names the run's folder, keeps both records whole in page-steady/ there. */
+function lastRowStill(check, label, jw, got = null, out = '') {
   const js = jw ? JW.jumps(jw, { only: ['log.lastGap'], marks: [...TURN_PHASES] }).filter((j) => j.kind === 'back' || j.kind === 'flicker') : [];
   for (const j of js.slice(0, 12)) console.log(`  note  ${label}: ${j.kind} ${JW.say(j)}`);
+  for (const j of js.slice(0, 2)) {
+    for (const line of JW.trace(jw, j, { only: ['log.', 'foot.', 'over>', 'box.top', 'box.bottom', 'head>', 'float>'] })) console.log(`  note  ${label}: around ${j.at}ms: ${line}`);
+    for (const line of endsDuring(got, jw, j)) console.log(`  note  ${label}: log's end around ${j.at}ms: ${line}`);
+  }
+  if (js.length && out) {
+    try {
+      const dir = path.join(out, 'page-steady');
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, `${label.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}.json`), JSON.stringify({ label, jumps: js, watch: jw, readings: got }));
+    } catch (e) { console.log(`  note  ${label}: the records were not kept: ${e.message}`); }
+  }
   check(!!jw && !js.length, `${label}: the log's last row keeps its place against the bar under it from the message sent to a while after its turn, never moving and coming back, or one way and then the other, within ${JW.BACK_MS}ms`,
     { read: !!jw, count: js.length, jumps: js.slice(0, 8).map(JW.say) });
 }
@@ -412,7 +443,7 @@ async function eachPage(t, d, name) {
       check(played && phases.every(([, ok]) => ok), `${label}: the turn goes through all its phases`, phases);
       if (!check(!!got && got.samples.length > 0, `${label}: the page was read on every frame`)) continue;
       judge(check, label, got, (s) => !PAST.includes(s.phase));
-      lastRowStill(check, label, jw);
+      lastRowStill(check, label, jw, got, t.out);
       const end = turnEnd(got, (s) => !PAST.includes(s.phase));
       console.log(`  note  ${label}: as the turn ended: ${JSON.stringify(end)}`);
       if (check(end.seen, `${label}: the working line is read showing in the log while the turn runs and going as it ends`, end) && end.pinned) {
