@@ -67,8 +67,8 @@
  *                              way), and
  *                              `elsewhere` while other programs have it open: [{ kind, label, detail, running }] as a
  *                              session's `elsewhere` in docs/protocol.md, `kind` 'vscode' for a program in another VS
- *                              Code window (Claude Code's only for one another window of this extension drives, Codex's
- *                              also for Codex's panel there), 'terminal', 'desktop', 'exec' (a background run) or
+ *                              Code window (one another window of this extension drives, and the agent's own panel
+ *                              there), 'terminal', 'desktop', 'exec' (a background run) or
  *                              'other' (such as the agent's own panel), `label` a few words that read after "open in",
  *                              `detail` lines for the hover and `running` true while a turn runs there. An entry for
  *                              the agent's own official panel may also carry `official`, the agent whose panel it is

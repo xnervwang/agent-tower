@@ -946,10 +946,10 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
     const places = (id) => (open.get(id) || []).map((p) => S.placeOf(p, { tty: (pid) => (pid === 101 ? 'pts/3' : ''), drivenElsewhere: (pid) => pid === 107, home }));
     eq([places(A), places(B), places(C)], [
       [{ kind: 'terminal', label: 'terminal pts/3', detail: ['pid 101', `in ~${path.sep}proj`], running: true },
-        { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 102', `in ${path.join(path.sep, 'srv', 'x')}`], running: false, official: 'claude' }],
+        { kind: 'vscode', label: `another VS Code window in ${path.join(path.sep, 'srv', 'x')}`, detail: ['pid 102'], running: false, pid: 102, official: 'claude' }],
       [{ kind: 'exec', label: 'a claude --bg session', detail: ['pid 103'], running: false }, { kind: 'desktop', label: 'Claude Desktop', detail: ['pid 104'], running: false }],
       [{ kind: 'vscode', label: 'another VS Code window', detail: ['pid 107'], running: false }]],
-      'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
+      'each live process that names a conversation is a place it is open: a terminal by its tty and folder, Claude Code\'s panel of another window by its folder, a claude --bg session, Claude Desktop, and a process another window of the extension drives; a dead one and a later process with the same pid are none, and a busy one runs a turn');
     eq([[...S.openProcesses({ env, alive, start, ids: new Set([B]) }).keys()], ['sdk-cli', 'sdk-ts', 'mystery'].map((e) => S.placeOf({ pid: 9, entrypoint: e }).label),
       S.placeOf({ pid: 9, entrypoint: 'cli' }, { tty: () => '' }).label],
       [[B], ['a claude -p run', 'an Agent SDK program', 'another Claude Code process'], 'a terminal'],

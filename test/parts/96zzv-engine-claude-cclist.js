@@ -1,0 +1,32 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * What the Claude Code engine gives the session list (src/engines/claude/index.js listSessions, sessions.js), as the
+ * other agents give it: where Claude Code's panel of another window has a conversation open. Against made-up
+ * transcripts and session records, with made-up ids, in Claude Code folders of the check's own.
+ */
+const path = require('path');
+
+module.exports = async ({ eq, root }) => {
+  const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
+
+  /* ---------- Claude Code's panel of another window ---------- */
+  {
+    const home = path.join(path.sep, 'h');
+    const folder = path.join(path.sep, 'srv', 'p');
+    const panel = { pid: 7202, kind: 'interactive', entrypoint: 'claude-vscode', cwd: folder };
+    const parents = { 7101: 7000, 7000: 500, 7202: 7200, 7200: 600 };
+    const descends = (pid, pids) => { for (let p = pid, i = 0; p > 1 && i < 9; p = parents[p] || 0, i++) if (pids.includes(p)) return true; return false; };
+    eq(S.placeOf(panel, { home, hostPids: [500], descends }),
+      { kind: 'vscode', label: `another VS Code window in ${folder}`, detail: ['pid 7202'], running: false, pid: 7202, official: 'claude' },
+      'a conversation in Claude Code\'s panel of another window is open in that VS Code window, named by its folder, with the panel\'s pid, as Codex\'s panel there');
+    const deep = path.join(path.sep, 'srv', 'a'.repeat(80));
+    eq(S.placeOf({ ...panel, cwd: deep }, { home, hostPids: [500], descends }),
+      { kind: 'vscode', label: 'another VS Code window', detail: ['pid 7202', `in ${deep}`], running: false, pid: 7202, official: 'claude' },
+      'a folder too long for the label is named in the hover instead');
+    eq(S.placeOf({ ...panel, pid: 7101 }, { home, hostPids: [500], descends }).kind, 'other', 'the panel of the window the list is for is still Claude Code\'s panel in this window');
+  }
+};

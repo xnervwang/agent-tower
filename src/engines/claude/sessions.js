@@ -1297,16 +1297,20 @@ function jobNameOf(root, jobId) {
 /* The words for a process the Agent Tower background process (the conversation host) runs with no window of it
    showing the conversation, for placeOf(). */
 const TOWER_HOST_PLACE = 'the Agent Tower background process';
+/* The words for a process in another VS Code window, and how long a place's label may be (docs/protocol.md, Limits). */
+const OTHER_WINDOW = 'another VS Code window';
+const LABEL_MAX = 80;
 /*
  * Where a process of openProcesses() has the conversation open, as a session list row's `elsewhere` entry: { kind,
  * label, detail, running }, `label` a few words that read after "open in". A process the conversation host of this
  * extension runs while no window that uses it shows the conversation (`background(pid)`) is 'other', TOWER_HOST_PLACE,
  * since no window has it to bring forward. `kind` is 'vscode' for a process that another window of this extension
  * drives (`drivenElsewhere(pid)`), whose window the session list can bring forward;
- * Claude Code's own panel is 'other', since that window's session list does not show it, with `official: 'claude'`; a
- * panel process under one of `hostPids` (the extension host of the window the list is for: its claude descends from it,
- * `descends(pid, hostPids)`, processes.js descendsFrom) is the panel of this window, and its entry also carries
- * `thisWindow: true` and the process's `pid`, so that the window can offer to move the conversation over. Then
+ * Claude Code's own panel carries `official: 'claude'` and the process's `pid`: a panel process under one of `hostPids`
+ * (the extension host of the window the list is for: its claude descends from it, `descends(pid, hostPids)`,
+ * processes.js descendsFrom) is 'other', the panel of this window, with `thisWindow: true`, so that the window can
+ * offer to move the conversation over; another one is 'vscode', the panel of another window, which the list asks to
+ * bring the conversation forward, named "another VS Code window in <folder>" by the folder its process runs in. Then
  * 'desktop' for Claude Desktop, 'exec' for a `claude --bg` session (named by its job's name where `root`, the Claude Code
  * folder, has its record), a daemon, a `claude -p` run or another Agent SDK program, and 'terminal' for claude run in a
  * terminal: named by its tmux or screen session, as VS Code's terminal, else by its device where `tty(pid)` reads one,
@@ -1328,7 +1332,12 @@ function placeOf(p, { drivenElsewhere = () => false, background = () => false, t
   if (e === 'claude-vscode') {
     const pids = Array.isArray(hostPids) ? hostPids.filter((x) => Number.isInteger(x) && x > 1) : [];
     if (pids.length && descends(p.pid, pids)) return { ...at('other', 'Claude Code\'s panel in this window'), pid: p.pid, official: 'claude', thisWindow: true };
-    return { ...at('other', 'Claude Code\'s panel'), official: 'claude' };
+    /* The panel of another window is that window's, which the session list asks to bring the conversation forward, as
+       for Codex's panel there (src/engines/codex/holders.js placeOf): named by the folder its process runs in. */
+    const named = folder && `${OTHER_WINDOW} in ${folder}`.length <= LABEL_MAX ? `${OTHER_WINDOW} in ${folder}` : OTHER_WINDOW;
+    const place = at('vscode', named);
+    if (named !== OTHER_WINDOW) place.detail = place.detail.filter((d) => d !== `in ${folder}`);
+    return { ...place, pid: p.pid, official: 'claude' };
   }
   if (e.startsWith('claude-desktop') || e === 'local-agent') return at('desktop', 'Claude Desktop');
   if (k === 'bg') { const name = jobNameOf(root, p.jobId); return at('exec', name ? `claude --bg job "${name}"` : 'a claude --bg session', [], p.jobId ? [`Job ${p.jobId}`] : []); }
