@@ -175,7 +175,7 @@ const MAX_OVER = 200;
 const CHECK_MS = 30000;
 const HANDOVER_WAIT_MS = 10000;
 /* How long after a message was handed to a conversation the listings wait for the conversation to give it back; each
-   listing waits so for at most listings.js HOLD_MAX_MS after it was asked. */
+   listing waits this way for at most listings.js HOLD_MAX_MS from when it was asked. */
 const LISTING_HOLD_MS = 10000;
 /* How long a host handing over waits, once its engines let go of their conversations, for the answers to windows' sends
    that they ended to be written, before it closes its connections. */
@@ -482,7 +482,8 @@ function createHost(deps) {
      that to the next host, a turn with its prompts open too (Claude Code's and OpenCode's take the running program on
      there): what goes on is its suspend()'s to say, as when the restart command restarts the host. */
   function holdsHandover(rec) {
-    /* An engine that leaves the program but not the messages held back behind its turn (keepsAll()) waits for those. */
+    /* An engine that would hand over its program but lose the messages held back behind its turn (keepsAll()) holds
+       the hand-over until they have gone. */
     if (keepsPrograms(rec.engine) && !keepsAll(rec)) return true;
     if (!turnOver(rec.conv) && !keepsPrograms(rec.engine)) return true;
     return !keepsPrograms(rec.engine) && stateOf(rec) !== 'stopped';
@@ -492,9 +493,9 @@ function createHost(deps) {
      host lists it nowhere it lists its conversations (conversations, the state file's `standby`, module-api.js
      sessions()). The one that message starts is listed. */
   const standsBy = (rec) => { try { return !!rec && !!rec.conv && typeof rec.conv.standsBy === 'function' && rec.conv.standsBy() === true; } catch (_) { return false; } };
-  /* Whether `rec` has had no message yet (SPOKE). While no window shows it, it is no conversation the user has, and the
-     host leaves it out of every list of its conversations (the state file's `empty` with `attached` 0, module-api.js
-     sessions()); while a window shows it, it is listed as a new conversation (`empty`). */
+  /* Whether `rec` has had no message yet (SPOKE). While no window shows it, it is not one of the user's conversations,
+     and the host leaves it out of every list of its conversations (the state file's `empty` with `attached` 0,
+     module-api.js sessions()); while a window shows it, it is listed as a new conversation (`empty`). */
   const unspoken = (rec) => !!rec && rec.spoke !== true;
   function noteState(rec) {
     if (records.get(rec.key) !== rec) return;

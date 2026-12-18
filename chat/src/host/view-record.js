@@ -7,11 +7,11 @@
  * How each conversation is shown: whether it shows Focus view, and which line its subagent filter shows ('all', 'main'
  * or a subagent's id). Once set, this is kept per conversation in VS Code's global storage, so it stays the same across
  * a reload, in another tab, editor group or the sidebar, and in another window. A conversation with
- * no Focus view kept takes agentTower.chat.focusView, which is how a new conversation starts; changing that setting
- * leaves the ones kept here as they are. One with no filter kept shows all. The newest MAX conversations are kept, and
- * a deleted conversation's goes with it (chat/index.js).
+ * no Focus view stored takes agentTower.chat.focusView, which is how a new conversation starts; changing that setting
+ * does not change the ones stored here. One with no filter stored shows all. Only the newest MAX conversations are
+ * stored, and a deleted conversation's entry goes with it (chat/index.js).
  *
- *   createViewRecord({ memo, key, max })   memo is a vscode.Memento (globalState), or nothing to keep none
+ *   createViewRecord({ memo, key, max })   memo is a vscode.Memento (globalState); without one nothing is stored
  *     focus(id)          true or false as last set in it, or undefined when nothing is kept for it
  *     setFocus(id, on)   keeps `on` for it; false when there is no id to keep it under
  *     sub(id)            its subagent filter, 'all' when none is kept
@@ -20,7 +20,6 @@
  */
 
 const KEY = 'agentTower.chat.conversationViews';
-/* How many conversations are kept; older ones are dropped. */
 const MAX = 500;
 /* A subagent filter: all, main, or the id of a subagent. */
 const SUB = /^[A-Za-z0-9_.:-]{1,200}$/;

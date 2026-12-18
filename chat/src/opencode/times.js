@@ -66,8 +66,7 @@ function usedOf(tokens) {
  *   { outcome, error }> } from an export, or null when it is not one. `thoughts`
  * holds the reasoning parts that say when they started and ended, under the id their chunks name (2.x
  * `<message>:reasoning:<n>`, or the part's own id). `after` lists the assistant messages between a user message and
- * the next, `ends` the last idle message between them (2.x), and an assistant's `error` is its error as errorOf()
- * reads it, null when it has none.
+ * the next, and `ends` the last idle message between them (2.x).
  */
 function lookupOf(exported) {
   const list = exported && Array.isArray(exported.messages) ? exported.messages : null;
@@ -216,7 +215,7 @@ function fillTimes(events, metas, lookup) {
     if (at) { ev.at = Math.max(at, cur); cur = ev.at; } else if (cur && 'at' in ev) ev.at = cur;
   };
   const thoughts = lookup.thoughts || new Map();
-  /* When the thinking row the reasoning events so far belong to began, and the reply it is of; null for none. */
+  /* The start time and reply of the thinking row the reasoning events so far belong to; null when there is none. */
   let row = null;
   for (let i = 0; i < out.length; i++) {
     const ev = out[i];

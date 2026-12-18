@@ -286,12 +286,13 @@ function attachmentOf(content) {
 }
 
 /*
- * Why OpenCode retries, in the reasons the Claude Code panel names on its working line (media/retry-note.js REASONS),
- * from the ProviderError `pe` of the retry's error `e` ({ type, message, status }): 'overloaded' for a rate limit or a
- * status of 429 or 529, as the panel names Anthropic's overloaded status; 'serverError' for any other status of 500 or
- * above, or an error of no particular kind and no status; '' for any other, such as a failed sign-in, a model not
- * enabled or another status under 500, which the retry then tells in its own words. A provider OpenCode could not
- * reach (2.x's provider.transport) is no server's error, so it is told in its words too.
+ * The reason for an OpenCode retry, as one of those the Claude Code panel shows on its working line
+ * (media/retry-note.js REASONS), from the ProviderError `pe` of the retry's error `e` ({ type, message, status }):
+ * 'overloaded' for a rate limit or a status of 429 or 529, as the panel calls Anthropic's overloaded status;
+ * 'serverError' for any other status of 500 or above, or an error of no particular kind and no status; '' for any
+ * other, such as a failed sign-in, a model not enabled or another status under 500, whose retry then shows the error's
+ * own message. A provider OpenCode could not reach (2.x's provider.transport) is not a server error, so its message is
+ * shown too.
  */
 function retryReason(pe, e) {
   const status = e && typeof e === 'object' ? Number(e.status) || 0 : 0;
@@ -414,9 +415,8 @@ function createMapper({ now = Date.now } = {}) {
   const tools = new Map();
   const summaries = new Map();
 
-  /* `out`, with the event that times the open thought put before the event that ends it; live only. A chunk of
-     thinking ends the thought when the two name different replies, as a page then starts a new thinking row
-     (view-model.js addDelta). */
+  /* `out`, with the open thought timed as the top of this file says; live only. A chunk of thinking ends the thought
+     when the two name different replies, as a page then starts a new thinking row (view-model.js addDelta). */
   function timeThoughts(out) {
     if (replaying || (!thought && !out.some((e) => e.type === 'reasoning'))) return out;
     const timed = [];

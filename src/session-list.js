@@ -82,9 +82,8 @@ const CLOSED_KEEP = 50;
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
    start conversations, then any other source that can, in the registry's order. The ids are the agents'
-   source ids. The New bar's menu, the title bar's filter, Account & usage, the problems and notices above the list and
-   Show Status's lines of the sources (src/views.js) name the agents in this order too, any other source after them in
-   the registry's order. */
+   source ids. Every list of the agents in a window uses this order too (byAgent), any other source after them in the
+   registry's order. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
 /* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
@@ -356,8 +355,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const rekey = (k) => { try { const [s, id] = JSON.parse(k); return keyOf(localId(s), id); } catch (_) { return k; } };
   /* The machine's history, newest first, with each conversation keyed as this window's list keys it. */
   const closedList = () => history.list().map((c) => Object.assign({}, c, { k: rekey(c.k) }));
-  /* Once the window may write to the shared folder, moves the closings this window kept before the machine's history
-     held them (CLOSED_KEY) into that history, and empties the old record. */
+  /* Once the window may write to the shared folder, moves what CLOSED_KEY holds into the machine's history and empties
+     it. */
   let keptMoved = false;
   function moveKept() {
     if (keptMoved || !host.memento || (host.trusted && !host.trusted())) return;
@@ -371,9 +370,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     Promise.resolve(host.memento.update(CLOSED_KEY, undefined)).catch(() => {});
   }
   /*
-   * Once for this workspace, the closings that the extensions Agent Tower replaces kept here (src/earlier-closed.js), put
-   * in the machine's history as closed in this window at the times they were: a conversation the history has a later
-   * closing for keeps that one. A database that is there and cannot be read is tried again at the next start.
+   * Once for this workspace, puts the closings that the replaced extensions recorded here (src/earlier-closed.js) into
+   * the machine's history, as closed in this window at their own times; where the history has a later closing for a
+   * conversation, that one stays. A database that is there and cannot be read is tried again at the next start.
    */
   let carrying = false;
   function carryEarlier() {
@@ -1103,7 +1102,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* With `temporary`, a source that cannot tell the new id yet answers '' and registers the conversation itself once
      it knows it (addTemporary), so the list does not guess which new conversation it was. The same create asked for
      again while it still runs, as by a double click on the New bar (actions on a source run one after another, so the
-     second would start once the first had its tab), starts no other: it answers as the first does. */
+     second would start once the first had its tab), starts no second conversation: it gets the first one's answer. */
   const creating = new Map();
   function create(sourceId, where, groupId, { temporary = false } = {}) {
     const k = JSON.stringify([String(sourceId || ''), String(where || ''), String(groupId || ''), temporary === true]);

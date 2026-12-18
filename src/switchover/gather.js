@@ -1506,8 +1506,8 @@ function gatherEngines(run) {
   run.expects.push({ kind: 'files', what: 'the engines\' folders', target: to, items: r.expect });
 }
 
-/* The entries an entry file (ENTRY_FILES) or list file (LIST_FILES) holds: an object or an array; undefined when the
-   file is not there, null when it does not hold that. */
+/* What an entry file (ENTRY_FILES) or list file (LIST_FILES) holds, as an object or an array; undefined when the file
+   is not there, null when it holds something else. */
 function entriesOf(file, list) {
   if (!lstatOr(file)) return undefined;
   const d = readJson(file);
@@ -1519,12 +1519,12 @@ const entryAt = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : v && t
 
 /*
  * Brings into `target`, one of the engines' machine-wide folders (ENGINES, or one engine's in it), what `sources` hold
- * that it lacks, and replaces nothing it holds: an engine reads and writes these files as it runs, from every window
- * and the conversation host, so what is there is the newest. A file of ENTRY_FILES that the target holds gets the
- * entries for the keys it lacks, and where `sources` have several for one key, the one written last (entryAt, else the
- * later file); one of LIST_FILES gets the entries it lacks, each once; any other file comes in only where the target
- * has none. A file of the target that does not parse as its kind is left as it is, and named. `skip(rel, isDir)`
- * leaves entries of `sources` out, as walk() takes it; the engines' own merge records (MERGE_MARK) are left out too.
+ * that it lacks, and replaces nothing it holds: these files are in use as the engines run (see ENGINES), so what is
+ * there is the newest. A file of ENTRY_FILES that the target holds gets the entries for the keys it lacks, and where
+ * `sources` have several for one key, the one written last (entryAt, else the later file); one of LIST_FILES gets the
+ * entries it lacks, each once; any other file comes in only where the target has none. A target file that does not
+ * parse as its kind is left alone and reported. `skip(rel, isDir)` leaves entries of `sources` out, as walk() takes it;
+ * the engines' own merge records (MERGE_MARK) are left out too.
  * Returns { copied: [rel], merged: [rel], entries, expect }: the files copied, the files merged into and the entries
  * they take, and every file the target holds of `sources`.
  */
@@ -1627,13 +1627,12 @@ function plusChoices(folder) {
 
 /*
  * Step 7, for the model and effort kept for each conversation, into the Claude engine's machine-wide folder (CHOICES
- * under ENGINES), conversation by conversation: every window and the conversation host read and write that file as they
- * run, so a conversation it has an entry for keeps that entry as it is. Of the others, Agent Plus's entry of the global
- * storage folders `pairs` is taken, the one written last (`at`) where two profiles have one; then each conversation's
- * model and effort that Claude Code Plus kept beside them goes in where the entry has none (a string, '' included,
- * counts as one), and only the newest CHOICES_MAX are kept. Finish runs it again after the uninstalls, when Claude Code
- * Plus's folders may be gone (VS Code removes an uninstalled extension's storage when it next starts), and what came
- * from them is in the file by then.
+ * under ENGINES), conversation by conversation: that file is in use as the engine runs, so an entry already there stays
+ * as it is. Of the others, Agent Plus's entry of the global storage folders `pairs` is taken, the one written last
+ * (`at`) where two profiles have one; then each conversation's model and effort that Claude Code Plus kept beside them
+ * goes in where the entry has none (a string, '' included, counts as one), and only the newest CHOICES_MAX are kept.
+ * Finish runs it again after the uninstalls, when Claude Code Plus's folders may be gone (VS Code removes an
+ * uninstalled extension's storage when it next starts), and what came from them is in the file by then.
  */
 function gatherChoices(run, pairs) {
   const target = join(path.join(run.c.tower, ENGINES), CHOICES);

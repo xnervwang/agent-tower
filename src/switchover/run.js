@@ -61,7 +61,8 @@ function oldHostRunning(c) {
 /*
  * The key bindings step alone, for a machine whose record was done before it existed: under the migration's lock, the
  * files it would change copied into a backup of their own, then renamed; the record notes that it ran and adds a
- * gather of the bindings it renamed, so that the window says so. Resolves to `out` filled in.
+ * gather of the bindings it renamed, so that the window says so. Resolves to `out` with its outcome, counts, problems
+ * and stamp set.
  */
 async function keysAlone(c, out) {
   const dry = gather.makeRun(c, 'key bindings (Agent Tower, read only)', false);

@@ -7,8 +7,7 @@
  * Once the switchover is done on this machine (state.js `done`, after a gather that copied something), one notice in
  * each VS Code profile says how to hide what the Claude Code and Codex extensions show beside Agent Tower: Claude Code's
  * icon in the activity bar, and the button each of them puts at the top right of an editor. It names only those of the
- * two that run in this window; while neither runs here, it is neither shown nor marked as shown. What is hidden is kept
- * per profile, as the notice is (in `memento`, the globalState).
+ * two that run in this window. What is hidden is kept per profile, as the notice is (in `memento`, the globalState).
  *
  * VS Code gives an extension no way to hide these for the user. The Hide items of the activity bar's and the editor
  * title's right-click menus are actions of those menus, not commands, and what they change is the workbench's own state

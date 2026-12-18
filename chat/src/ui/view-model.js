@@ -339,8 +339,8 @@ function taskLineOf(task) {
   if (c[2] && task.status === 'failed') return { kind: 'Command', name: c[1], end: `Exit code ${c[2]}`, failed: true };
   return !c[2] && task.status === 'completed' ? { kind: 'Command', name: c[1], end: 'Finished', failed: false } : null;
 }
-/* The words of an event that came from outside the conversation, as `<channel source="…">…</channel>`: its source, a
-   colon and what it says, for each channel it names; the text as it is when it names none. */
+/* The words of an event from outside the conversation, as `<channel source="…">…</channel>`: for each channel, its
+   source, a colon and what it says; text with no channel tags is returned as it is. */
 const CHANNEL = /<channel\b([^>]*)>([\s\S]*?)<\/channel>/g;
 function channelText(text) {
   const t = String(text || '');
@@ -378,8 +378,8 @@ function addTaskRows(s, task, line, at, by, raw) {
   return s;
 }
 const taskNoticeText = (t) => t.summary || (/^[a-z]+$/i.test(t.status) ? `A background task ${t.status.toLowerCase()}.` : 'A background task ended.');
-/* A background task the previous session left running, which Claude Code tells of once the conversation is taken up
-   again, ended with that session: its line has the time of the last row before the turn in progress, not the time the
+/* A background task the previous session left running, which Claude Code reports once the conversation is resumed,
+   ended with that session: its line takes the time of the last row before the turn in progress, not the time the
    notice came. */
 const LEFT_RUNNING = /\bdidn['\u2019]t finish before the previous session ended$/;
 function endedWithSession(s, task, at) {
@@ -2311,8 +2311,9 @@ function onOther(s, ev, at) {
   if (otherKind === 'localCommand' && !s.turn && run && run.command === 'model' && typeof run.args === 'string' && oneLine(run.args.trim(), 200)) {
     patch.switchedTo = oneLine(run.args.trim(), 200);
   }
-  /* The output a command typed in a message left in the transcript after it (Claude Code's `commandResult`), which the
-     panel draws under the command as its result; for /model, a line across the log naming the model it set. */
+  /* What a command typed in a message printed, which the transcript keeps after the message (Claude Code's
+     `commandResult`) and the panel draws under the command as its result; for /model, a line across the log naming
+     the model it set. */
   if (otherKind === 'localCommand' && ev.commandResult === true) {
     patch.commandResult = true;
     const set = state !== 'error' && !text.trim().includes('\n') ? /^Set model to `?([^\s`()]+)/.exec(text.trim()) : null;
@@ -2379,8 +2380,8 @@ function originMessage(s, ev, at) {
     return addTaskRows(s, task, line, at, keptBy, raw);
   }
   if (own) s = replace(s, own.id, { hidden: true, own: false });
-  /* An event from outside the conversation: its words fold under a line that says what it is, a line of the program's,
-     without the <channel> tags it came in, its source in front of them. */
+  /* An event from outside the conversation: its words, without the <channel> tags they came in and with their source
+     in front, fold under a line of the program's that says what it is. */
   if (ev.origin === 'event') {
     const r = append({ ...s, lastAt: at }, { kind: 'aside', turn, at, label: 'Event from outside the conversation', text: clip(channelText(text)), origin: ev.origin,
       system: true, raw: clip(channelText(text)) });

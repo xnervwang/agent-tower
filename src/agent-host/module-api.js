@@ -196,8 +196,7 @@ function createModuleApi(inner) {
       seen.add(rec.id);
       /* One made for a page that waits for its first message is no conversation yet (host.js standsBy). */
       if (typeof inner.standsBy === 'function' && inner.standsBy(rec)) continue;
-      /* Nor is an unspoken one that no window shows, such as a New Conversation tab closed before its first message;
-         one a window shows is listed as a new conversation. */
+      /* Nor an unspoken one that no window shows, such as a New Conversation tab closed before its first message. */
       const empty = typeof inner.unspoken === 'function' && inner.unspoken(rec);
       if (empty && !rec.clients.size) continue;
       const c = rec.conv;

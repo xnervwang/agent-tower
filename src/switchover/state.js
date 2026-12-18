@@ -22,9 +22,9 @@
  * meanwhile does not ask too. `told` is when a window first said what came over, in that question or, with none of the
  * old extensions left to ask about, in a notice of its own, so that the notice is shown only once on this machine.
  * `keys` is when Agent Plus's commands in the key bindings were last looked for and renamed (gather.js gatherKeys, or
- * run.js on its own for a record done before that step existed). `localKeys` is when a remote window said that the key
- * bindings of the computer it is shown on are out of reach (index.js tellLocalKeys). It is written whole to a temporary
- * name and renamed into place, so a reader sees one or the other.
+ * run.js). `localKeys` is when a remote window said that the key bindings of the computer it is shown on are out of
+ * reach (index.js tellLocalKeys). It is written whole to a temporary name and renamed into place, so a reader sees one
+ * or the other.
  */
 const crypto = require('crypto');
 const fs = require('fs');

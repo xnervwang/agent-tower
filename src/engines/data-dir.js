@@ -15,18 +15,17 @@
  *                                 (<User>/globalStorage/<extension>/<engine>): the default profile's, then each of
  *                                 <User>/profiles/<name>/globalStorage/<extension>/<engine> that exists
  *   mergeOnce({ to, from, log })  copies into `to` the files of each folder of `from` it has not merged before, keeping
- *                                 every file `to` already has and, where two of `from` hold the same file, the newer;
- *                                 nothing is deleted. The folders already merged are listed in `to`/MARK, so each is
- *                                 merged only once: an engine calls it as it starts keeping its files in `to`, after
- *                                 which the old folders are left as they were. Resolves { copied, merged } (merged: the
- *                                 folders merged this time); never rejects.
+ *                                 every file `to` already has and, where two folders of `from` hold the same file, the
+ *                                 newer; nothing is deleted. The folders already merged are listed in `to`/MARK, so
+ *                                 each is merged only once: an engine calls it as it starts keeping its files in `to`,
+ *                                 after which the old folders are left as they were. Resolves { copied, merged }
+ *                                 (merged: the folders merged this time); never rejects.
  */
 const fs = require('fs');
 const path = require('path');
 const { home } = require('../agent-host/dirs');
 
 const MARK = '.merged-from.json';
-/* The most profiles looked at besides the default one. */
 const MAX_PROFILES = 50;
 
 const dataDirOf = (id, env = process.env) => path.join(home(env), 'engines', String(id));

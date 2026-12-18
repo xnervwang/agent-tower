@@ -873,7 +873,6 @@ function createOpenCode(opts = {}) {
       running: null,
       /* A turn OpenCode began on its own: { turnId, timer, afterText, tools, retrying }. */
       own: null,
-      /* Whether any of its background commands or subagents still run (pendingNow()). */
       worksNow: () => pendingNow().length > 0,
       /* The shown config options as OpenCode last reported them, and values chosen here not yet sent. */
       config: [],
@@ -987,7 +986,7 @@ function createOpenCode(opts = {}) {
       pendingKey = key;
       const ev = { type: 'pending', items };
       for (const fn of [...subs]) { try { fn(ev); } catch (e) { log(`a listener of ${id} failed: ${(e && e.stack) || e}`); } }
-      /* A restart that waited for this work may go now. */
+      /* A restart that was waiting for this work can go ahead now. */
       if (!items.length) restartIfIdle();
     }
     function setStatus(status, tool, kind) {

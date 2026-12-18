@@ -12,7 +12,7 @@
  *
  *   - A lane is the engines a listing names (host.js laneOf): Claude Code's listings and Codex's go in lanes of their
  *     own, so that one engine's listing, which may spend seconds waiting for its program's answers with the thread free,
- *     does not hold back the other's. In a lane the listings run one at a time.
+ *     does not hold back the other's.
  *   - A listing asked for again under the same key (the same connection and options) while the earlier ask still waits
  *     to run is answered by that one run.
  *   - Each listing starts in a turn of the event loop of its own, after what came in meanwhile (setImmediate), and no
@@ -57,7 +57,7 @@ function createListings({ holding = () => false, now = Date.now, setTimer = setT
     if (!l) { l = { queue: [], running: false, starting: false, timer: null, nextAt: 0 }; lanes.set(name, l); }
     return l;
   };
-  /* Whether the first listing of lane `l` still waits for a message handed lately. */
+  /* Whether the first listing in lane `l` is still held for a message just handed to a conversation. */
   const holds = (l) => !!l.queue.length && now() - l.queue[0].askedAt < holdMaxMs && held();
   const busyNow = () => { try { const b = Number(busy()); return Number.isFinite(b) ? b : NaN; } catch (_) { return NaN; } };
 

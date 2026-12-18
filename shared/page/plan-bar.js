@@ -38,7 +38,7 @@ var agentTowerPlanBar = (function () {
   /* In CSS pixels of the bar's measured width; four bubbles and "to decide" still fit below it. */
   var COMPACT_BELOW = 400;
   var HYSTERESIS = 24;
-  /* The bar's padding at its left, in CSS pixels. The list icon's part takes it in, so that the part starts at the
+  /* The bar's padding at its left, in CSS pixels. The list icon's part covers it, so that the part starts at the
      bar's edge. */
   var LEFT = 10;
   /* A hover list shows at most this many rows, the same limit as the summary's. */
@@ -453,8 +453,7 @@ var agentTowerPlanBar = (function () {
       if (list && list.getAttribute(MARK + '-links') === '1') linger = setTimeout(done, LINGER_MS);
       else done();
     }
-    /* The pointer is still on the bar, but on no part with a list: a pending list is not shown and a shown one goes
-       as if the pointer had left the bar, but the bar stays warm. */
+    /* The pointer is still on the bar, but on no part with a list; the bar stays warm. */
     function off() {
       if (timer) { clearTimeout(timer); timer = 0; }
       if (!list) { hovering = false; key = ''; return; }

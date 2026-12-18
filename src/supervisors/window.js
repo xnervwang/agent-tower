@@ -192,8 +192,8 @@ function create(deps) {
         if (Number(h.attached) > 0) c.onPanel = true;
         continue;
       }
-      /* One that has had no message yet, which no window shows, is no conversation of the user's: a New Conversation
-         tab closed before its first message, kept by the host for a while as any conversation no window shows. */
+      /* A conversation with no message yet that no window shows, such as a New Conversation tab closed before its first
+         message, is left out; the host keeps it for a while like any conversation no window shows. */
       if (h.empty === true && !(Number(h.attached) > 0)) continue;
       add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '', empty: h.empty === true },
         { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
