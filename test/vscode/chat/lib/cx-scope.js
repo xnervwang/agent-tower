@@ -60,7 +60,7 @@ const SIDE = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agent
 const RECENT_WAIT_MS = 90000;
 /* The text attached over a page's box (step 1c''). */
 const ATTACHED = Object.freeze({ name: 'Notes for the scope check', text: 'Kept over this box alone.\n' });
-/* A usage banner as Codex's rateLimitUpsell has it, for step 1c'''. */
+/* A usage banner in the shape of Codex's rateLimitUpsell, for step 1c'''. */
 const UPSELL = Object.freeze({ title: 'Usage limit almost reached', markdown: '', dismissible: true, dismissal: { key: 'cx-scope-usage', resetAt: null },
   ctas: [{ label: 'Upgrade', url: 'https://example.com/upgrade' }] });
 /* The stand-in's models (the first has a speed) and its ChatGPT sign-in, which offers speeds
@@ -179,10 +179,10 @@ async function run(t) {
     const ranY = asked('turn/start').filter((p) => p.threadId === y.id).pop() || {};
     check(textOf(ranY) === 'Again in window B' && ranY.model !== 'gpt-other', "cx-scope: the other window's open conversation keeps its own model", ranY);
     const writes = [...asked('config/batchWrite'), ...asked('config/value/write')];
-    check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model writes no model to Codex's configuration", writes);
+    check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model does not write it to Codex's configuration", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
-    /* Low: an effort GPT Other, the model picked above, takes, and the default Codex lists for it. */
+    /* GPT Other, the model picked above, takes Low, and Codex lists Low as its default. */
     const settingsBefore = asked('thread/settings/update').length;
     await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); api.postMessage({ type: 'setOption', id: 'effort', value: 'low' }); api.postMessage({ type: 'setOption', id: 'collaborationMode', value: 'plan' }); });
     await sleep(800);
