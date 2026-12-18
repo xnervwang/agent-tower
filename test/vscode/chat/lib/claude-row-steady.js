@@ -14,8 +14,9 @@
  *              stay put, and the picker's own width changes, so that the check means something (chat/media/
  *              pick-room.js); the mode the page started in is picked again at the end
  *   timer      on the Claude Code page, a turn the step holds 12.5 seconds (helper/stand-in-turns/claude-page-steady.js),
- *              read on every frame: the working line's time keeps its left edge while the verb before it changes, which
- *              it does at least twice (chat/media/working-room.js)
+ *              read on every frame: the verb is as wide as the room the line keeps for Claude Code's widest verb on
+ *              every frame, whichever verb it shows (chat/media/working-room.js; the verb is picked at random, so which
+ *              ones came is noted, not checked), and the time after it keeps its left edge
  *   channel    on the Claude Code page, a second channel set and then taken away again: the channel picker comes and
  *              goes, and every other part of the row keeps its edges
  *   selection  on the Claude Code page beside an editor, the editor's selection a file's name, then 2 lines, then 121
@@ -82,13 +83,13 @@ async function modes(t, f, what) {
   };
   const ready = await until(async () => { const m = await f.evaluate(modeState).catch(() => null); return m && m.values.length > 1 && m.pick ? m : null; }, 30000);
   if (!check(!!ready, `${what}: the mode picker shows, with more than one mode`, ready)) return;
-  const was = ready.value;
-  const first = await read(was);
+  const startedIn = ready.value;
+  const first = await read(startedIn);
   if (!check(!!first, `${what}: the row is read with the mode "${ready.words}"`)) return;
   const tol = Math.max(1, first.m.px) + 0.01;
   const widths = [];
   const others = (row) => ({ ...row, parts: row.parts.filter((p) => p.name !== 'send-group') });
-  for (const v of [...ready.values.filter((x) => x !== was && x !== 'bypassPermissions' && x !== 'build:bypass'), was]) {
+  for (const v of [...ready.values.filter((x) => x !== startedIn && x !== 'bypassPermissions' && x !== 'build:bypass'), startedIn]) {
     await f.evaluate(pickMode, v);
     const now = await read(v);
     if (!check(!!now, `${what}: picking the mode ${v} shows it`, await f.evaluate(modeState).catch(() => null))) return;
@@ -113,7 +114,8 @@ function startStatus() {
     const word = s && s.querySelector(':scope > .st-word');
     const time = s && s.querySelector(':scope > .st-time');
     if (s && !s.hidden && word && time && !time.hidden && !s.hasAttribute('data-retry') && time.getClientRects().length) {
-      st.frames.push({ word: word.textContent, left: Math.round(time.getBoundingClientRect().left * 100) / 100, wordW: Math.round(word.getBoundingClientRect().width * 100) / 100 });
+      st.frames.push({ word: word.textContent, left: Math.round(time.getBoundingClientRect().left * 100) / 100, wordW: Math.round(word.getBoundingClientRect().width * 100) / 100,
+        room: parseFloat(word.style.getPropertyValue('--st-word-room')) || 0 });
     }
     requestAnimationFrame(tick);
   };
@@ -144,7 +146,9 @@ async function timer(t, c, say) {
   const lefts = frames.map((x) => x.left);
   const span = lefts.length ? Math.round((Math.max(...lefts) - Math.min(...lefts)) * 100) / 100 : null;
   console.log(`  note  Claude Code: the working line read in ${frames.length} frames; its verbs ${JSON.stringify(words)}; the time's left edge ${JSON.stringify(lefts.length ? [Math.min(...lefts), Math.max(...lefts)] : null)}; the verb's width ${JSON.stringify([...new Set(frames.map((x) => x.wordW))])}`);
-  check(words.length >= 2, `Claude Code: the working line's verb changes during the held turn (${words.length} verbs)`, words);
+  const rooms = [...new Set(frames.map((x) => x.room))];
+  check(frames.length > 0 && rooms.length === 1 && rooms[0] > 0 && frames.every((x) => Math.abs(x.wordW - x.room) <= 0.5),
+    `Claude Code: the working line's verb is as wide as the room kept for the widest verb on every frame (${rooms.join(', ')}px), whichever verb it shows`, { rooms, widths: [...new Set(frames.map((x) => x.wordW))], words });
   check(frames.length > 0 && span <= tol, `Claude Code: and the time after it keeps its left edge as it does (it moved ${span}px)`, { words, span, first: frames[0], last: frames[frames.length - 1] });
 }
 
