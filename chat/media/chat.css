@@ -2245,9 +2245,9 @@ body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
   border-color: var(--vscode-focusBorder);
 }
 .perm-actions button.primary {
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-  border-color: var(--vscode-button-background);
+  background: var(--at-main-button-fill);
+  color: var(--at-main-button-text);
+  border-color: var(--at-main-button-fill);
   font-weight: 700;
 }
 .perm-actions button[data-key]::before {
@@ -2820,7 +2820,7 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   font-weight: 400;
 }
 .question .perm-actions button.q-submit:hover {
-  background: var(--vscode-button-hoverBackground);
+  background: var(--at-main-button-hover);
 }
 .question .perm-actions button.q-submit.idle {
   background: var(--vscode-button-secondaryBackground, var(--pill));
@@ -2852,7 +2852,7 @@ body.vscode-high-contrast .question.cc-ask.cc-tabs .perm-actions button.q-submit
   font-weight: 400;
 }
 .question .perm-actions button.q-send:hover {
-  background: var(--vscode-button-hoverBackground);
+  background: var(--at-main-button-hover);
 }
 .question .perm-actions button.q-send.idle {
   background: var(--vscode-button-secondaryBackground, var(--pill));
@@ -3304,8 +3304,8 @@ body:not([data-agent="Codex"]) .compaction-summary .md {
   padding: 1px 8px;
   font-size: var(--small);
   border-radius: 6px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
 }
 .plan-note-form {
   padding: 0 16px 12px;
@@ -8861,13 +8861,13 @@ details.reasoning.aside > summary .label {
 }
 .held-bar.held-error .held-retry {
   padding: 4px 12px;
-  color: var(--vscode-button-foreground);
-  background: var(--vscode-button-background);
+  color: var(--at-main-button-text);
+  background: var(--at-main-button-fill);
   border: 1px solid var(--vscode-button-border, transparent);
   border-radius: 4px;
 }
 .held-bar.held-error .held-retry:hover:not(:disabled) {
-  background: var(--vscode-button-hoverBackground, var(--vscode-button-background));
+  background: var(--at-main-button-hover);
 }
 body.read-only #composer {
   opacity: 0.5;
