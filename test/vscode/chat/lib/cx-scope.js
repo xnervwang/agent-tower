@@ -10,8 +10,16 @@
  * have it (agentTower.chat.runInBackground off), each window runs its own engine and its own app-server; the global
  * state, the engine's storage folder and the stand-in's request log are the same for both.
  *
+ *   window       agentTower.chat.codex.contextWindow goes with the request that starts a conversation, config.toml
+ *                left as it is
  *   model        a model picked on a page of window A goes with that conversation's next turn; a conversation started
  *                in window B afterwards starts on Codex's default, and Codex's configuration is not written
+ *   focus        Focus view turned on in a conversation of window A is that conversation's alone: off in window B's
+ *                conversation and in a new one, and on again when window B opens the first one
+ *   speed        a speed picked in one conversation of window A is that conversation's and config.toml's: another
+ *                conversation open beside it keeps its own, as each page shows
+ *   meter        Codex pages follow agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and
+ *                then that one
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in
@@ -34,6 +42,16 @@ const OWN_IDS = path.join(ROOT, 'test', 'fake-codex', 'scope.js');
 const CHANNEL = 'Codex scope';
 const DRAFT = 'Words left for the other window';
 const SIDE = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
+/* The stand-in's models, the first with a speed, and its ChatGPT sign-in, which has speeds (test/fake-codex/chatgpt.js). */
+const CHATGPT = path.join(ROOT, 'test', 'fake-codex', 'chatgpt.js');
+const efforts = (...names) => names.map((reasoningEffort) => ({ reasoningEffort, description: '' }));
+const MODELS = [
+  { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT Test', description: '', hidden: false, isDefault: true, inputModalities: ['text', 'image'], defaultReasoningEffort: 'medium',
+    supportedReasoningEfforts: efforts('low', 'medium', 'high'), defaultServiceTier: null, serviceTiers: [{ id: 'fast', name: 'Fast', description: '1.5x speed, increased usage' }] },
+  { id: 'gpt-other', model: 'gpt-other', displayName: 'GPT Other', description: '', hidden: false, isDefault: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
+    supportedReasoningEfforts: efforts('low', 'medium'), defaultServiceTier: null, serviceTiers: [] },
+];
+const SIGNED_IN = { models: MODELS, config: {}, account: { account: { type: 'chatgpt', email: 'pat@example.com', planType: 'plus' }, requiresOpenaiAuth: true } };
 const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate(); const api = ex && ex.chat;';
 
 /* What a Codex page shows: its conversation, whether its scripts have run and it is idle, its messages, the IDE context
@@ -52,6 +70,8 @@ function readPage() {
   }
   const input = document.getElementById('input');
   return { agent: document.body.dataset.agent || '', conversation: document.body.dataset.conversation || '', ready: !!document.body.dataset.status, idle: !status || status.hidden,
+    focus: document.body.classList.contains('focus-view'), off: (document.body.dataset.off || '').split(' ').filter(Boolean),
+    speeds: window.__cxScopeSpeeds || null,
     users: document.querySelectorAll('#log .msg.user').length, replies: document.querySelectorAll('#log .msg.reply').length,
     ide: !!ide && !ide.hidden && ide.getClientRects().length > 0, box: input ? input.value : '',
     reading, end: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40, tall: log ? log.scrollHeight / Math.max(1, log.clientHeight) : 0 };
@@ -111,7 +131,9 @@ async function run(t) {
     return { f: done.f, id: done.conversation };
   };
   try {
-    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: log, FAKE_CODEX_EXTRA: OWN_IDS, FAKE_SCOPE_STATE: path.join(dir, 'threads.json') } }]);
+    await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program: process.execPath, args: [FAKE], env: { CODEX_HOME: home, FAKE_CODEX_LOG: log,
+      FAKE_CODEX_EXTRA: [OWN_IDS, CHATGPT].join(path.delimiter), FAKE_CODEX_CHATGPT_STATE: JSON.stringify(SIGNED_IN), FAKE_SCOPE_STATE: path.join(dir, 'threads.json') } }]);
+    await setting('agentTower.chat.codex.contextWindow', { 'gpt-test': '512K' });
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
     b = await win.openWindow({ name: 'cx-scope-b' });
     const upB = await until(() => b.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
@@ -121,6 +143,10 @@ async function run(t) {
     const x = await startIn({ page, call }, 'a', 'First in window A');
     const y = x && await startIn(b, 'b', 'First in window B');
     if (!check(!!x && !!y, 'cx-scope: a Codex conversation runs a turn in each window', { x: x && x.id, y: y && y.id })) { await keepB('start'); return; }
+    const startedX = asked('thread/start').find((q) => q && q.config && q.config.model_context_window) || null;
+    const windowWrites = [...asked('config/batchWrite'), ...asked('config/value/write')].filter((w) => JSON.stringify(w).includes('model_context_window'));
+    check(!!startedX && Number(startedX.config.model_context_window) > 0 && !windowWrites.length,
+      'cx-scope: agentTower.chat.codex.contextWindow goes with the request that starts a conversation, and config.toml is not written', { start: startedX && startedX.config, writes: windowWrites });
     await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-other', 'gpt-other']) api.postMessage({ type: 'setModel', id }); });
     await sleep(800);
     await say(page, x.f, 'After the pick in window A', 'a');
@@ -131,6 +157,39 @@ async function run(t) {
     check(textOf(ranY) === 'Again in window B' && ranY.model !== 'gpt-other', "cx-scope: the other window's open conversation keeps its own model", ranY);
     const writes = [...asked('config/batchWrite'), ...asked('config/value/write')];
     check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model writes no model to Codex's configuration", writes);
+
+    // 1b. Focus view, kept for the conversation it was turned on in.
+    await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setFocusView', on: true }));
+    const focusX = await until(async () => { const r = await look(x.f); return r && r.focus ? r : null; }, 10000);
+    await sleep(800);
+    const focusY = await look(y.f);
+    check(!!focusX && !!focusY && !focusY.focus, "cx-scope: Focus view turned on in window A's conversation is that conversation's alone: window B's stays as it was", { x: focusX, y: focusY && focusY.focus });
+
+    // 1c. A speed picked in one conversation, with another open beside it.
+    const x2 = await startIn({ page, call }, 'a', 'Second in window A');
+    if (check(!!x2, 'cx-scope: a second Codex conversation runs a turn in window A')) {
+      for (const f of [x.f, x2.f]) await f.evaluate(() => { window.__cxScopeSpeeds = null; window.addEventListener('message', (e) => { if (e.data && e.data.type === 'codexSpeeds') window.__cxScopeSpeeds = e.data; }); });
+      const before = asked('thread/settings/update').length;
+      await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'codexSpeed', tier: 'fast' }));
+      const own = await until(async () => { const r = await look(x.f); return r && r.speeds && r.speeds.selected === 'fast' ? r : null; }, 15000);
+      await sleep(1500);
+      const beside = await look(x2.f);
+      const updates = asked('thread/settings/update').slice(before).filter((q) => 'serviceTier' in q);
+      const written = asked('config/batchWrite').some((w) => JSON.stringify(w).includes('"service_tier"') && JSON.stringify(w).includes('fast'));
+      check(!!own && written && updates.length === 1 && updates[0].threadId === x.id && !!beside && (!beside.speeds || !beside.speeds.selected),
+        'cx-scope: a speed picked in one conversation is its own and config.toml\'s; the conversation open beside it keeps its own speed, as its page shows',
+        { picked: own && own.speeds, beside: beside && beside.speeds, updates, written });
+    }
+
+    // 1d. The context meter of Codex pages.
+    await setting('agentTower.chat.contextMeter', false);
+    const sharedOff = await until(async () => { const r = await look(x.f); return r && r.off.includes('contextMeter') ? r : null; }, 10000);
+    await setting('agentTower.chat.codex.contextMeter', true);
+    const ownOn = await until(async () => { const r = await look(x.f); return r && !r.off.includes('contextMeter') ? r : null; }, 10000);
+    check(!!sharedOff && !!ownOn, 'cx-scope: a Codex page follows agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and then that one',
+      { sharedOff: !!sharedOff, ownOn: !!ownOn, now: await look(x.f) });
+    await setting('agentTower.chat.codex.contextMeter', undefined);
+    await setting('agentTower.chat.contextMeter', undefined);
 
     // 2. The IDE context switch.
     const ideA = await until(async () => { const r = await look(x.f); return r && r.ide ? r : null; }, 10000);
@@ -154,6 +213,8 @@ async function run(t) {
     const z = await startIn(b, 'b', 'Second in window B');
     const startZ = z ? asked('thread/start').pop() || {} : {};
     check(!!z && startZ.approvalsReviewer === 'auto_review', "cx-scope: Approve for me picked in window A is the mode window B's next new conversation starts in", startZ);
+    const focusZ = z ? await look(z.f) : null;
+    check(!!focusZ && !focusZ.focus, 'cx-scope: a new conversation starts with Focus view as agentTower.chat.focusView says, not as another conversation has it', focusZ && focusZ.focus);
     await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'mode', value: 'ask' }));
     await sleep(500);
 
@@ -168,6 +229,7 @@ async function run(t) {
     const xB = await pageIn(b.page, new Set(), x.id);
     const draftB = xB && await until(async () => { const r = await look(xB); return r && r.box === DRAFT ? r : null; }, 15000);
     if (!check(!!draftB, 'cx-scope: the words left in the box of a conversation window A closed are in its box when window B opens it', xB ? await look(xB) : null)) await keepB('draft');
+    check(!!draftB && draftB.focus, 'cx-scope: opened in window B, that conversation still has the Focus view turned on for it in window A', draftB && draftB.focus);
     if (xB) await xB.fill('#input', '').catch(() => {});
 
     // 5. The place a conversation the sidebar shows again was read at.
@@ -212,6 +274,7 @@ async function run(t) {
     if (b) await b.close().catch(() => {});
     await page.bringToFront().catch(() => {});
     await setting('agentTower.chat.codex.channels', was).catch(() => {});
+    await setting('agentTower.chat.codex.contextWindow', undefined).catch(() => {});
   }
 }
 
