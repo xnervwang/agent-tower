@@ -49,9 +49,10 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.contextWindow` | `{}` | User | [Codex](codex.md#context-window) |
 | `agentTower.chat.codex.skillsListBudget` | `0` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
 | `agentTower.chat.codex.disabledSkills` | `[]` | User | [Codex](codex.md#skills-plugins-and-agentsmd) |
-| `agentTower.chat.codex.followUpQueueMode` | `queue` | User | [Codex](codex.md#settings) |
+| `agentTower.chat.codex.contextMeter` | `true` | User or Workspace | [Codex](codex.md#codex-settings) |
+| `agentTower.chat.codex.followUpQueueMode` | `queue` | User or Workspace | [Codex](codex.md#settings) |
 | `agentTower.chat.codex.conversationDetailMode` | `STEPS_COMMANDS` | User | [Codex](codex.md#how-much-of-each-turn-the-log-shows) |
-| `agentTower.chat.codex.reviewDelivery` | `inline` | User | [Codex](codex.md#review-changes) |
+| `agentTower.chat.codex.reviewDelivery` | `inline` | User or Workspace | [Codex](codex.md#review-changes) |
 | `agentTower.chat.codex.wakeUps` | `true` | User | [Codex](codex.md#wake-ups), [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.codex.detachedEndNotices` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
 | `agentTower.chat.claude.detachedEndNotices` | `true` | User | [Claude Code](claude.md#when-the-work-ends), [Token costs](token-costs.md#what-each-feature-adds) |
@@ -102,6 +103,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.commentCodeLens` | `true` | User or Workspace | [Codex](codex.md#start-a-codex-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |

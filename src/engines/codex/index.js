@@ -18,7 +18,7 @@
  *
  * Codex writes a conversation down with its first turn, so one started here and never sent a message is gone once its
  * app-server stops, unless it moved to another channel, which writes it down to resume it there. Such a conversation is
- * kept in the engine's storage folder (src/engines/unsent-ids.js): its tab,
+ * kept in the engine's own folder (src/engines/unsent-ids.js): its tab,
  * restored after a reload, is still this engine's, and session() refuses it with a `notKept` error that says so, for
  * the chat pages to start a new one in its place. It is not looked for in other processes: the
  * window's app-server before the reload may hold it for a moment yet, and nothing can drive it again anyway. One
@@ -47,6 +47,7 @@ const { commandProcesses } = require('./background');
 const { EngineError } = require('../contract');
 const { launchOf, pick: pickChannel } = require('../channels');
 const { createUnsentIds } = require('../unsent-ids');
+const { mergeOnce, profileStorageDirs } = require('../data-dir');
 const { createMissingCwd, gone: folderGone } = require('./missing-cwd');
 const { realPath } = require('../../folders');
 const noFolder = require('./no-folder');
@@ -93,7 +94,7 @@ const ARCHIVED = /\bis archived\b/i;
 const NO_METADATA = /does not support metadata updates/i;
 /* The warning for conversations Codex would not take out of its archive, whose details the window's log has. */
 const unarchiveWarning = (n) => `${n} conversation${n === 1 ? '' : 's'} could not be unarchived; the output "${brand.displayName} Chat" lists them.`;
-/* The approval mode picked for a new conversation, kept in the engine's storage folder for the next one. */
+/* The approval mode picked for a new conversation, kept in the engine's own folder for the next one. */
 const MODE_FILE = 'codex-mode.json';
 /* The memory switches picked for a new conversation, kept beside it for the next one. */
 const MEMORY_FILE = 'codex-memories.json';
@@ -121,6 +122,13 @@ function listFilesStamp(home) {
   try { names = fs.readdirSync(home).filter((n) => LIST_FILES.test(n)).sort(); } catch (_) { return ''; }
   if (!names.length) return '';
   return names.map((n) => { try { const st = fs.statSync(path.join(home, n)); return `${n}:${st.mtimeMs}:${st.size}`; } catch (_) { return `${n}:gone`; } }).join('|');
+}
+/* The folder the engine keeps its own files in: ctx.dataDir, else (as in the checks) ctx.storageDir. */
+const ownDir = (ctx) => String((ctx && (ctx.dataDir || ctx.storageDir)) || '');
+/* The modification time and size of file `f`, as one string; '' when there is none. */
+function stampOf(f) {
+  if (!f) return '';
+  try { const st = fs.statSync(f); return `${st.mtimeMs}:${st.size}`; } catch (_) { return ''; }
 }
 /* A channel's app-server is stopped once no conversation of that channel is open and nothing but background reads
    (listSessions with opts.background, the conversation host's own parts, and the engine's own scans) has used it for
@@ -282,6 +290,12 @@ function modelInfoOf(m) {
 function createEngine(ctx = {}) {
   /* The window and the conversation host both name the engine at the start of each line it logs. */
   const log = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
+  /* What the engine keeps for every window goes into its own folder for the whole machine (ctx.dataDir), with what the
+     VS Code profiles' storage folders held brought in once, before anything here reads it (the merge is done when the
+     call returns); ctx.storageDir stays where VS Code's own storage is read beside it (earlier-colors.js) and where an
+     earlier build may have downloaded a Python (plugin.js). */
+  const dataDir = ownDir(ctx);
+  if (ctx.dataDir) mergeOnce({ to: ctx.dataDir, from: profileStorageDirs(ctx.storageDir), log });
   const baseEnv = ctx.env || process.env;
   const hostPid = Number(ctx.hostPid) || process.pid;
   const channelsOf = () => {
@@ -354,7 +368,7 @@ function createEngine(ctx = {}) {
   }
   const open = new Map();
   const sessionListeners = new Set();
-  const unsent = createUnsentIds({ dir: ctx.storageDir, log });
+  const unsent = createUnsentIds({ dir: dataDir, log });
   /* The models each channel's Codex lists (modelList), by channel name, { list, at }: channels can run Codexes with
      models of their own (another account, provider or profile). `serverChannel` is the channel of each app-server. */
   const modelsBy = new Map();
@@ -667,11 +681,16 @@ function createEngine(ctx = {}) {
   const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null, approvalsReviewer: r.approvalsReviewer || 'user',
     ...(r.activePermissionProfile && r.activePermissionProfile.id ? { profile: String(r.activePermissionProfile.id) } : {}) } : null);
   /* The approval mode picked last on this machine, in any conversation, or '': Codex's composer starts new conversations
-     in it and shows it in place of an open conversation's own (conversation.js keptOver). */
-  const modeFile = ctx.storageDir ? path.join(ctx.storageDir, MODE_FILE) : '';
+     in it and shows it in place of an open conversation's own (conversation.js keptOver). A window that runs its own
+     engine (agentTower.chat.runInBackground off) shares the file with the others, so what it read is read again once
+     the file is not as it was then (stampOf). */
+  const modeFile = dataDir ? path.join(dataDir, MODE_FILE) : '';
   let keptMode = null;
+  let modeStamp = '';
   const readMode = () => {
-    if (keptMode !== null) return keptMode;
+    const stamp = stampOf(modeFile);
+    if (keptMode !== null && stamp === modeStamp) return keptMode;
+    modeStamp = stamp;
     keptMode = '';
     try { const d = JSON.parse(fs.readFileSync(modeFile, 'utf8')); if (d && MODE_SETTINGS[d.mode]) keptMode = d.mode; } catch (_) { /* none kept */ }
     return keptMode;
@@ -682,6 +701,7 @@ function createEngine(ctx = {}) {
     for (const c of open.values()) if (c && typeof c._keptModeChanged === 'function') { try { c._keptModeChanged(); } catch (e) { log(`the mode of ${c.id}: ${e.message}`); } }
     if (!modeFile) return;
     try { fs.mkdirSync(path.dirname(modeFile), { recursive: true }); fs.writeFileSync(modeFile, JSON.stringify({ mode: m })); } catch (e) { log(`the mode for new conversations could not be kept: ${e.message}`); }
+    modeStamp = stampOf(modeFile);
   };
   /*
    * The approval settings a new conversation in `cwd` starts with, as Codex's panel picks them: the mode picked last;
@@ -708,10 +728,14 @@ function createEngine(ctx = {}) {
     return s._approvalConfig.get(cwd);
   }
   /* The memory switches picked last for a new conversation ({ useMemories, generateMemories }), or null. */
-  const memoryFile = ctx.storageDir ? path.join(ctx.storageDir, MEMORY_FILE) : '';
+  const memoryFile = dataDir ? path.join(dataDir, MEMORY_FILE) : '';
   let keptMemories;
+  let memoryStamp = '';
+  /* Read again once the file is not as it was, as the approval mode is. */
   const readMemories = () => {
-    if (keptMemories !== undefined) return keptMemories;
+    const stamp = stampOf(memoryFile);
+    if (keptMemories !== undefined && stamp === memoryStamp) return keptMemories;
+    memoryStamp = stamp;
     keptMemories = null;
     try {
       const d = JSON.parse(fs.readFileSync(memoryFile, 'utf8'));
@@ -724,6 +748,7 @@ function createEngine(ctx = {}) {
     keptMemories = { useMemories: m.useMemories, generateMemories: m.generateMemories };
     if (!memoryFile) return;
     try { fs.mkdirSync(path.dirname(memoryFile), { recursive: true }); fs.writeFileSync(memoryFile, JSON.stringify(keptMemories)); } catch (e) { log(`the memory switches for new conversations could not be kept: ${e.message}`); }
+    memoryStamp = stampOf(memoryFile);
   };
   /* config.toml's memories table, as Codex's page reads it: each switch on unless set off. */
   const memoriesOfConfig = (config) => {
@@ -1230,7 +1255,7 @@ function createEngine(ctx = {}) {
   function holderInfo(id, s) {
     const records = features.find((f) => f && typeof f.waking === 'function');
     return holderOfThread(id, { codexHome: codexHomeOf(s), proc: ctx.proc || '/proc', exclude: ownServers().map((o) => o.pid).concat(s ? [s.pid] : []),
-      hostPid, hosts: ctx.storageDir ? path.join(ctx.storageDir, HOSTS_DIR) : '', home: ctx.home || os.homedir(), alive: ctx.alive || pidAlive,
+      hostPid, hosts: dataDir ? path.join(dataDir, HOSTS_DIR) : '', home: ctx.home || os.homedir(), alive: ctx.alive || pidAlive,
       now: typeof ctx.now === 'function' ? ctx.now() : Date.now(), waking: !!records && records.waking() });
   }
   /* The unsent entry of `id` (unsent-ids.js), or null when it has none or Codex has kept the conversation since: an
@@ -1379,6 +1404,7 @@ function createEngine(ctx = {}) {
         ...(opts.threadSource ? { threadSource: String(opts.threadSource) } : {}) });
       noteModel(r.thread && r.thread.id, r.model || model);
       const conv = wrap(s, channel.name, r.thread, { model: r.model || model, effort: opts.effort || r.reasoningEffort || '', policy: policyOf(r), config, memories });
+      if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
       unsent.add(conv.id, { cwd, channel: channel.name, model, effort: opts.effort, temporary: opts.temporary === true });
       fireSessions({ sessionId: conv.id });
       return conv;
@@ -1461,6 +1487,7 @@ function createEngine(ctx = {}) {
       if (thread && thread.cwd && thread.cwd !== recorded) { folderNow.delete(String(id)); fireSessions({ sessionId: id }); }
       const conv = wrap(s, channel.name, thread, { existing: true, model: r.model, effort: r.reasoningEffort || '', policy: policyOf(r), config, collaborationMode: r.collaborationMode || null,
         memories: memoriesOfConfig(await folderRead) });
+      if (r && 'serviceTier' in r) each('tierOpened', conv.id, r.serviceTier);
       /* Its last activity is when its last turn read ended, as its row of the session list has it (session-list.js), or
          that of its record when none is read, until a message is sent or answered: opening it again is no activity of
          its own. */
