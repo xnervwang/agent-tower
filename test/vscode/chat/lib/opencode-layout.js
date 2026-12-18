@@ -12,7 +12,8 @@
  * frame a change lands can be one frame behind it, so only two frames in a row off the end, or with its last row under
  * the foot, count), and what floats over the log stays inside the page.
  *   LA1  a new conversation's empty page in a folder with conversations: from its first frame seen the wordmark stays
- *        where it is and the page does not swap its hint for the list of the latest conversations; the header keeps
+ *        where it is and the page does not swap its hint for the list of the latest conversations (the hint is never
+ *        seen, and the list is missing only while the page holds it back as it opens); the header keeps
  *        its height and its buttons their place as the title comes late
  *   LA2  a reply streamed into a log at its end, its markdown laid out again as it grows: the log follows its end; the
  *        working line shows at the log's end while the turn runs and goes after it; as the turn ends with the reply's
@@ -355,10 +356,13 @@ async function run(t) {
       const seen = rec.samples.filter((s) => s && !s.error && s.seen);
       const last = lastOf(seen);
       const shows = (s) => [s.welcome, s.hint, s.recent];
-      const swapped = seen.filter((s) => !same(shows(s), shows(last)));
+      /* The list is held back while the page opens (body data-opening "recent"); from then on the page may only gain
+         it, never show the hint first or lose the list again. */
+      const listed = seen.findIndex((s) => s.recent);
+      const swapped = seen.filter((s, i) => s.hint || (listed >= 0 && i > listed && !s.recent) || (!s.recent && !/\brecent\b/.test(s.opening || '')));
       check(!!last && last.welcome && last.recent, 'a new conversation in a folder with conversations shows its empty page with the list of the latest ones', last);
       check(seen.length > 0 && !swapped.length, "from the first frame it is seen, the empty page does not swap its hint for the list of the latest conversations",
-        { frames: seen.length, swaps: [...new Set(seen.map((s) => JSON.stringify(shows(s))))], first: seen[0] && { t: seen[0].t, shows: shows(seen[0]) }, lastChange: swapped.pop() });
+        { frames: seen.length, swaps: [...new Set(seen.map((s) => JSON.stringify(shows(s))))], first: seen[0] && { t: seen[0].t, shows: shows(seen[0]), opening: seen[0].opening }, lastChange: swapped.pop() });
       const marks = seen.filter((s) => s.mark && last.mark && !near(s.mark, last.mark));
       check(!marks.length, 'and its wordmark stays where it is', { moved: marks.slice(0, 2).map((s) => ({ t: s.t, mark: s.mark })), last: last && last.mark });
       check(!flowOf(seen).length, 'nothing on it overlaps or leaves the page', flowOf(seen).slice(0, 3));
@@ -725,9 +729,10 @@ async function run(t) {
   });
 
   /* A conversation of the fake backend's record (chat/test/vscode/fake-backend.js) copied under a new id in folder `cwd`
-     with `more` added: the new id. */
+     with `more` added: the new id. The record is in the window's AGENT_TOWER_CHAT_HOME, which a run on a corpus leaves
+     unset, and then in /tmp, the fake backend's own default. */
   const copyRecord = (from, cwd, more = {}) => {
-    const file = path.join(chatHome, 'fake-backend.json');
+    const file = [path.join(chatHome, 'fake-backend.json'), path.join('/tmp', 'fake-backend.json')].find((f) => fs.existsSync(f)) || path.join(chatHome, 'fake-backend.json');
     const db = JSON.parse(fs.readFileSync(file, 'utf8'));
     const s = db.sessions[from];
     if (!s) return '';

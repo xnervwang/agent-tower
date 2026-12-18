@@ -528,17 +528,28 @@ async function run(t) {
       x.f = await pageOf(X);
       const ids = async () => ((await tabs()) || []).map((z) => z.id);
       const before = await ids();
-      /* Two /new from the page in one go, before the first has started its conversation. */
-      await x.f.evaluate(() => {
+      /* Two /new from the page in one go, before the first has started its conversation: typed, and taken from the /
+         menu with Enter, as the user does it (a bare /new submitted past the menu goes to the agent as words). */
+      const typed = await x.f.evaluate(() => {
         const box = document.getElementById('input');
-        const form = document.getElementById('composer');
-        for (let i = 0; i < 2; i++) { box.value = '/new'; box.dispatchEvent(new Event('input', { bubbles: true })); form.requestSubmit(); }
+        const said = [];
+        for (let i = 0; i < 2; i++) {
+          box.focus();
+          box.value = '/new';
+          box.setSelectionRange(4, 4);
+          box.dispatchEvent(new Event('input', { bubbles: true }));
+          const menu = document.getElementById('menu');
+          const lit = menu && !menu.hidden ? ((menu.querySelector('.active, [aria-selected="true"]') || {}).textContent || '').trim().slice(0, 40) : null;
+          box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+          said.push({ lit, left: box.value });
+        }
+        return said;
       });
       await until(async () => ((await ids()).length > before.length ? true : null), 20000);
       await sleep(4000);
       const twice = (await ids()).filter((z) => !before.includes(z));
       console.log(`  note  opencode-memory: /new sent twice opened ${twice.length} conversations`);
-      check(twice.length === 1, 'two /new sent from the page before the first new conversation has started start one conversation', { opened: twice });
+      check(twice.length === 1, 'two /new sent from the page before the first new conversation has started start one conversation', { opened: twice, typed });
       for (const z of twice) await closeTab(z);
       const b2 = await ids();
       await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
