@@ -42,7 +42,7 @@
     const report = item.origin === 'subagent-report';
     const label = `${report ? 'Report from' : 'Message from'} ${name}`;
     const what = sub ? (report ? 'The report a subagent of this conversation handed back' : 'A message a subagent of this conversation sent while it ran')
-      : 'A message from another session';
+      : 'A message from another conversation';
     return { kind: sub ? 'subagent' : 'message', icon: sub ? 'hubot' : 'comment', label, preview: oneLine(item.text), tip: `${what}, not one you typed` };
   }
 
