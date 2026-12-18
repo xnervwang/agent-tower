@@ -273,7 +273,6 @@ function callRowEvents(at) {
     ...run('cr-fail', FAILED, null, "ls: cannot access 'missing-report-folder': No such file or directory\nExit code: 2", true),
   ];
 }
-/* Points at the head of the row showing `words` and waits for its Copy command to show. */
 async function pointAtRow(chat, until, words) {
   const i = await chat.evaluate((w) => [...document.querySelectorAll('#log .tool.tl > .tool-head')].findIndex((h) => { const s = h.querySelector(':scope > .tool-summary'); return !!s && s.textContent.trim() === w; }), words).catch(() => -1);
   if (i < 0) return null;
