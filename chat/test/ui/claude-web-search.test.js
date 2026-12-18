@@ -54,7 +54,7 @@ test('the engine gives the pages a search found, with their count, from the prog
   assert.deepEqual(searchCountOf('WebSearch', TEXT, account([{ tool_use_id: 's', content: PAGES.slice(1, 2) }]), false),
     { words: '1 result', opens: false, hits: HITS.slice(1, 2) }, 'one page');
   assert.equal(searchCountOf('WebSearch', TEXT, account([]), false), null, 'an account with no page lists none, though the text has a Links line');
-  assert.equal(searchCountOf('WebSearch', TEXT, account(['Web search error: unavailable']), false), null, 'nor one whose search failed');
+  assert.equal(searchCountOf('WebSearch', TEXT, account(['Web search error: unavailable']), false), null, 'not one whose search failed');
   assert.equal(searchCountOf('WebSearch', TEXT, account([{ content: PAGES }, 'Web search error: too_many_requests']), false), null);
   assert.equal(searchCountOf('WebSearch', TEXT, null, false), null, 'no account');
   assert.equal(searchCountOf('WebSearch', 'Web search failed', ACCOUNT, true), null, 'a failed call');
@@ -88,7 +88,7 @@ test('while the conversation runs, the row gets the pages, and its count folds t
   assert.equal(SCT.folds(end), true);
   assert.deepEqual(SCT.foldOf(end), { name: '6 results' }, 'the button is named by its words alone');
   assert.equal(SCT.endOf({ ...row, display: { search: { words: '6 results', opens: false, hits: [{ title: 'x', url: 7 }] } } }), null, 'pages not in the engine\'s shape are not listed');
-  assert.equal(SCT.endOf({ ...row, state: 'running' }), null, 'nor before the call ends');
+  assert.equal(SCT.endOf({ ...row, state: 'running' }), null, 'not before the call ends');
   assert.equal(SCT.endOf({ ...row, name: 'WebFetch' }), null, 'only a WebSearch lists pages');
 });
 
@@ -190,7 +190,7 @@ test('the list shows a row for each page: its title, a link to it, and the site 
   assert.equal(entry.outPre.querySelectorAll('.search-file').length, 2);
 });
 
-test('what a search that lists no page gave the model, without its first line, its reminder or its empty lines', () => {
+test('the text a search that lists no page shows in its box', () => {
   const said = 'Links: [{"title":"A","url":"https://a.example"}]\n\n\nRounding there is half-even.';
   const reminder = 'REMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks.';
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n\n${said}\n\n${reminder}`, QUERY),
@@ -198,8 +198,8 @@ test('what a search that lists no page gave the model, without its first line, i
   assert.equal(WS.bodyText(`Results for "${QUERY}":\n${said}`, QUERY, QUERY), 'Links: [{"title":"A","url":"https://a.example"}]\nRounding there is half-even.',
     'a first line in other words that ends soon after the query');
   assert.equal(WS.bodyText(`${'w'.repeat(70)} ${QUERY} ${'w'.repeat(70)}\n${said}`, QUERY, QUERY), '', 'not a first line that runs on far past it');
-  assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY, QUERY), '', 'nor a query after the first line');
-  assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY, QUERY), '', 'nor a text in angle brackets but for the program\'s own first line');
+  assert.equal(WS.bodyText(`Some words first\n${QUERY}\n${said}`, QUERY, QUERY), '', 'not a query after the first line');
+  assert.equal(WS.bodyText(`<results "${QUERY}">\n${said}`, QUERY, QUERY), '', 'not a text in angle brackets but for the program\'s own first line');
   assert.equal(WS.bodyText(`Web search results for query: "${QUERY}"\n${reminder}`, QUERY), '', 'nothing left but the reminder');
   assert.equal(WS.queryOf(JSON.stringify({ query: QUERY })), QUERY);
   assert.equal(WS.queryOf('not json'), '');

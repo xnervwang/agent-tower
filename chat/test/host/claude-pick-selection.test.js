@@ -63,7 +63,7 @@ test('a list given while a pick is being set checks the pick, and once it is set
   c.emit({ type: 'modelsChanged' });
   await drained();
   assert.equal(lists().length > before, true, 'the page is given the list again');
-  assert.equal(lists().slice(-1)[0].selection, SONNET, 'and it checks the pick, not the earlier model');
+  assert.equal(lists().slice(-1)[0].selection, SONNET, 'it checks the pick, not the earlier model');
   s.set.resolve();
   await drained();
   assert.equal(chat.state.model.id, SONNET, 'once the pick is set the conversation is on it');

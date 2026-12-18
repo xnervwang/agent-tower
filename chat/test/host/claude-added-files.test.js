@@ -56,7 +56,7 @@ test('a file the user mentions with @ gets no card, nor does a fence they typed'
   assert.deepEqual(r.attachments, []);
   assert.deepEqual(A.addedFilesOf('What does @b.js#L3-4 do?\n\n/w/b.js:3-4:\n```\nx = 1\n```'), { words: 'What does @b.js#L3-4 do?', added: [] },
     'no card for the lines a #L mention names, which earlier releases of this extension wrote out');
-  assert.deepEqual(A.addedFilesOf('Run it:\n\n```\nnpm test\n```'), { words: 'Run it:\n\n```\nnpm test\n```', added: [] }, 'a fence the user typed, under no path');
+  assert.deepEqual(A.addedFilesOf('Run it:\n\n```\nnpm test\n```'), { words: 'Run it:\n\n```\nnpm test\n```', added: [] }, 'a fence the user typed, with no path above it');
   assert.deepEqual(A.addedFilesOf('See notes:3:\n```\nx\n```'), { words: 'See notes:3:\n```\nx\n```', added: [] }, 'a fence under a path that is not absolute');
   assert.deepEqual(A.addedFilesOf('Why?\n\n/w/a.txt:\n```\nwhole\n```'),
     { words: 'Why?', added: [{ kind: 'selection', name: 'a.txt', path: '/w/a.txt', text: '/w/a.txt:\n```\nwhole\n```' }] }, 'a selection that names no lines');

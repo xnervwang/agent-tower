@@ -142,7 +142,7 @@ test('in a block, backquotes are code as typed and a file named with an @ is its
   assert.deepEqual(draw(words, 'a `b` c'), ['"a "', 'code("b")', '" c"'], 'outside a block, code in backquotes as before');
 });
 
-test("drawn as typed: a command's words, a message that starts with a command and one read by a screen reader; a Codex page's message keeps its marks", () => {
+test("drawn as typed: a command's words, a message that starts with a command and one read by a screen reader", () => {
   const plain = (n) => !/user-bullet|user-code/.test(shape(n));
   const text = '- a\n```py\nx\n```';
   assert.deepEqual(page('Codex')(text).map(shape), page('Claude Code')(text).map(shape), 'a Codex page draws them the same way, as Codex\'s panel draws markdown in a message');

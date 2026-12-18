@@ -4,15 +4,16 @@
 
 'use strict';
 /*
- * Tests for two call rows of a Claude Code page, as the panel's new look draws them:
+ * Tests for two call rows of a Claude Code page, as the Claude Code panel's new look draws them:
  *
  *   - a NotebookEdit's card: the cell's new source under the row, numbered from 1, with its line count at the row's
  *     right ("1 line"). The notebook's name is a link even before the extension finds the file, a failed call keeps
  *     the source under its error, and the call's raw input gets no box (src/ui/view-model.js changeOf,
  *     media/claude-notebook-row.js, media/claude-file-name-link.js, media/claude-edit-failure.js,
  *     media/claude-card-diff.js);
- *   - a subagent's call of a kind other than the default, named for its kind ("Explore agent"), with a dot before its
- *     description (media/claude-running-rows.js kindName, media/claude-running-rows.css).
+ *   - a subagent's call of a kind other than the default ones such as general-purpose, named for its kind
+ *     ("Explore agent"), with a dot before its description (media/claude-running-rows.js kindName,
+ *     media/claude-running-rows.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -50,7 +51,7 @@ test('a NotebookEdit shows the cell\'s new source under its row, numbered, and c
   assert.deepEqual(row.change.rows, [{ k: ' ', t: 'plot(times)', o: 1, n: 1 }]);
   assert.deepEqual(CLEAD.labelOf(row.change, () => []), { lead: '1 line', parts: [] }, '"1 line" at the row\'s right');
   assert.ok(WF.wholeFile(row.change), 'drawn as a whole text, its lines numbered');
-  assert.equal(WF.linesWord(row.change), '1 line', 'and so while the call runs');
+  assert.equal(WF.linesWord(row.change), '1 line', 'the row says "1 line" while the call runs too');
   const two = notebookRow({ notebook_path: '/w/bench/parse.ipynb', cell_id: 'cell-3', new_source: 'import time\nplot(sizes)\n' });
   assert.deepEqual(two.change.rows.map((r) => [r.t, r.n]), [['import time', 1], ['plot(sizes)', 2]]);
   assert.equal(CLEAD.labelOf(two.change, () => []).lead, '2 lines');
@@ -93,7 +94,7 @@ test('the notebook\'s name is a link before the extension has checked that the n
   assert.equal(FL.tipOf('Claude Code', 'NotebookEdit', { path: '/w/a.ipynb' }, false), '', 'with no hover, as the panel\'s');
 });
 
-test('the row shows no box of the call\'s raw input, nor the program\'s sentence once it went through', () => {
+test('the row shows no box of the call\'s raw input, nor the program\'s result message once the call went through', () => {
   assert.match(PAGE, /\n\s*if \(own && own\.notebook\) entry\.inBox\.hidden = true;\n/, 'no IN box under a NotebookEdit\'s row');
   assert.match(PAGE, /\n\s*if \(own && own\.notebook && item\.state === 'done'\) entry\.outBox\.hidden = true;\n/, 'no OUT box once it went through');
 });
@@ -188,5 +189,5 @@ test('a NotebookEdit\'s row has Open in editor, which opens the cell\'s new sour
   const write = { kind: 'tool', name: 'Edit', state: 'done', change: { kind: 'edit', rows: [{ k: '-', t: 'a' }, { k: '+', t: 'b' }] } };
   const other = fakeButton();
   WO.paint(other, write, { agent: 'Claude Code', wf: WF });
-  assert.equal(other.hidden, true, 'any other row\'s button left to Open diff\'s rule');
+  assert.equal(other.hidden, true, 'any other row\'s button is left for Open diff\'s rule to show');
 });

@@ -242,7 +242,7 @@ test("on an OpenCode page, the background tasks under Work left running line up 
   assert.deepEqual(rule(`${NOT_CODEX} ${ITEM}`), { 'align-self': 'stretch', 'align-items': 'stretch', 'max-width': 'none', margin: '0 -8px' });
   assert.deepEqual(rule(`${NOT_CODEX} .map-work:not(.map-tasks) > .map-item > .map-card.map-row`), { width: 'auto', 'max-width': 'none' },
     'not the 440px of a row elsewhere, which would end its chevron 46px short of this conversation\'s');
-  assert.deepEqual(rule(`${HC} ${ITEM}`), { margin: '0' }, 'in line with the words in a high contrast theme, as the background tasks are in that theme');
+  assert.deepEqual(rule(`${HC} ${ITEM}`), { margin: '0' }, 'in line with the words in a high contrast theme');
   /* Both ends against this conversation's row, from the dialog's inside W wide: its row runs from -8 to W (the tree
      8px out to the left, no room of its own); a section keeps 8px of room at its right (chat.css), which the rows' -8px
      at both sides take back. In a high contrast theme the tree is in line with the words and the background tasks end

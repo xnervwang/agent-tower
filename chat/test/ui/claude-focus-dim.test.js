@@ -31,7 +31,7 @@ test("the Focus view button's glyph is at 0.6 opacity while Focus view is off an
   assert.ok(Math.abs(Math.round(0.6 * 191 + 0.4 * 29) - 127) <= 1);
 });
 
-test('the Focus view button itself is not dimmed, so that its focus ring and hover fill keep their full strength', () => {
+test('the Focus view button itself is not dimmed', () => {
   const MEDIA = path.join(ROOT, 'media');
   for (const f of fs.readdirSync(MEDIA).filter((x) => x.endsWith('.css'))) {
     for (const r of css.rulesOf(fs.readFileSync(path.join(MEDIA, f), 'utf8'))) {

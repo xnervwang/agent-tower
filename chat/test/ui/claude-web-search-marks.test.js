@@ -7,8 +7,7 @@
  * Tests for what a Claude Code WebSearch call's row reads from the program besides the result text, as the Claude Code
  * panel 2.1.352 reads it (src/engines/claude/web-search-hits.js, media/claude-web-search.js):
  *   - a result not marked an error whose text ends on "Web search error: <code>" with no Links line is a failed call:
- *     its row is drawn as failed and says Failed, and a subagent's call that made it ends Failed, both live and from
- *     the transcript;
+ *     its row says Failed, and a subagent's call that made it ends Failed, both live and from the transcript;
  *   - the row lists no page where a plugin rewrote the result, where the call ran a query other than its input's, or
  *     where a plugin may have screened the result and its text does not carry the pages, both live and from the
  *     transcript;
@@ -178,11 +177,11 @@ test('the query in the first line is the one the account says ran, for the conve
   assert.equal(queryOf(live({ account: accountOf('harbour cranes') })), 'harbour cranes', 'the account\'s, not the input\'s');
   assert.equal(queryOf(live({ parent: 'toolu_agent1' })), undefined, 'not a subagent\'s');
   assert.equal(queryOf(live({ meta: [{ id: 'toolu_m1', rewritten_by_plugin: true }] })), undefined, 'not where a plugin rewrote the result');
-  assert.equal(queryOf(live({ account: { ...accountOf(), mayBeRewritten: true } })), undefined, 'nor where the account may have been rewritten');
-  assert.equal(queryOf(live({ input: { query: 'q'.repeat(501) }, account: accountOf('q'.repeat(501)) })), undefined, 'nor a query over 500 characters');
+  assert.equal(queryOf(live({ account: { ...accountOf(), mayBeRewritten: true } })), undefined, 'not where the account may have been rewritten');
+  assert.equal(queryOf(live({ input: { query: 'q'.repeat(501) }, account: accountOf('q'.repeat(501)) })), undefined, 'not a query over 500 characters');
   assert.equal(queryOf(await replayed({ extra: NEW })), QUERY, 'opened again');
   assert.equal(queryOf(await replayed({ extra: { version: '2.1.331' } })), undefined, 'not from an older program');
-  assert.equal(queryOf(await replayed({ extra: {} })), undefined, 'nor a record with no version');
+  assert.equal(queryOf(await replayed({ extra: {} })), undefined, 'not a record with no version');
   assert.equal(queryOf(await replayed({ extra: { version: '2.1.332-dev.20261124.t000100' } })), QUERY, 'a build after the first that keeps it');
   assert.equal(queryOf(await replayed({ extra: { version: '2.1.332-dev.20261101.t000100' } })), undefined, 'not one before it');
   assert.equal(queryOf(await replayed({ extra: { version: '2.1.332' } })), QUERY, 'its release');
