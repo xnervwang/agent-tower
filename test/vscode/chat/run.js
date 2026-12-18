@@ -96,9 +96,10 @@
  * window's home folder, with Claude Code's, Codex's and Agent Tower's folders in it, and the window opens the first
  * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
  * in one and one working with no tab (lib/corpus-windows.js), every conversation listed in time (lib/corpus-list-time.js),
- * no conversation without a message listed (lib/corpus-empty-rows.js), the switch from the extensions Agent Tower
- * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js), and the Codex rows of
- * the conversation list (lib/corpus-cx-list.js).
+ * no conversation without a message listed (lib/corpus-empty-rows.js), the sidebar's Session History finding a renamed
+ * Codex conversation with a sub-agent, archived on its own, by its name and its first message (lib/corpus-history.js),
+ * the switch from the extensions Agent Tower replaces (lib/corpus-switch.js) and their Recently closed after it
+ * (lib/corpus-closed-carry.js), and the Codex rows of the conversation list (lib/corpus-cx-list.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -232,6 +233,8 @@ const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
+const compare = require('./lib/cx-compare');
+const ccCompare = require('./lib/cc-compare');
 
 /*
  * The real backend's AWS profile in the window's own home: <home>/.aws/config holds the profile of --aws-profile with
@@ -363,9 +366,12 @@ async function main() {
   for (const d of Object.values(p)) fs.mkdirSync(d, { recursive: true });
   /* With a corpus, its copy is the home folder, Claude Code's, Codex's and Agent Tower's folders in it, and the window
      opens the first folder its conversations were started in. */
-  const corpus = CORPUS ? corpusHome.install(CORPUS, p.home) : null;
+  /* The cc-compare steps run on a corpus: given none, they make one with the test corpus's generator
+     (lib/cc-compare.js makeCorpus()). */
+  const corpusDir = CORPUS || (ccCompare.wanted(picked) ? ccCompare.makeCorpus(root) : '');
+  const corpus = corpusDir ? corpusHome.install(corpusDir, p.home) : null;
   if (corpus) {
-    console.log(`  note  ${corpusHome.said(CORPUS, corpus)}`);
+    console.log(`  note  ${corpusHome.said(corpusDir, corpus)}`);
     Object.assign(p, { agentHome: path.join(p.home, '.agent-tower-chat'), codexHome: path.join(p.home, '.codex') });
     if (corpus.folders.length) p.folder = corpus.folders[0];
     for (const d of [p.agentHome, p.codexHome, p.folder]) fs.mkdirSync(d, { recursive: true });
@@ -435,13 +441,18 @@ async function main() {
   if (process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
+  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js). */
+  if (compare.wanted(picked)) neighbours.push(compare.official());
+  /* The cc-compare steps picture each state in Claude Code's own panel too (lib/cc-compare.js). */
+  if (ccCompare.wanted(picked)) neighbours.push(ccCompare.official());
   for (const ext of [vsix, ...neighbours]) {
     const r = code(['--install-extension', ext, `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${ext} failed: ${r.out}`);
   }
   console.log(code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
   /* The steps run with the engines in the window; lib/agent-host.js turns the conversation host on for its own. */
-  writeSettings(p.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...(OPENCODE ? { 'agentTower.chat.opencode.path': OPENCODE } : {}),
+  const ccPrepared = ccCompare.wanted(picked) ? ccCompare.prepare({ root, home: p.home, folder: p.folder, corpus }) : null;
+  writeSettings(p.user, { ...(ccPrepared ? ccPrepared.settings : {}), 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...(OPENCODE ? { 'agentTower.chat.opencode.path': OPENCODE } : {}),
     ...(real ? { 'agentTower.chat.bedrock.profile': AWS.profile, 'agentTower.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}) });
 
   const steps = [];
@@ -485,6 +496,7 @@ async function main() {
     return false;
   };
 
+  const compared = compare.wanted(picked) ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;
   const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
@@ -4036,6 +4048,9 @@ async function main() {
     if (!real && step('cx-tl-commands')) await require('./lib/cx-timeline-rows').commands({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-requests')) await require('./lib/cx-timeline-rows').requests({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('cx-tl-thinking')) await require('./lib/cx-timeline-rows').thinking({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    /* A question Codex's model asks with request_user_input, on codex itself with a model stand-in on 127.0.0.1 that
+       config.toml names (lib/cx-ask-live.js): a card to answer, in a tab and in the side bar, and the turn going on. */
+    if (!real && step('cx-ask-live')) await require('./lib/cx-ask-live').run({ page, call, ext, check, shot, until, frameWith, folder: p.folder, root });
     if (!real && step('claude-quiet-closed')) await require('./lib/claude-quiet-closed').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('claude-stopped-timers')) await require('./lib/claude-stopped-timers').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, home: p.home, folder: p.folder, root });
     if (!real && step('host-autostop')) {
@@ -5733,13 +5748,25 @@ async function main() {
     /* The row under a narrow message box is drawn fitted from the first frame of a new width and of a part that comes
        into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
     if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
+       <out>/compare (lib/cx-compare.js). */
+    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    /* Each state of a Claude Code conversation pictured in Claude Code's own panel and in Agent Tower's page, joined side
+       by side in <out>/cc-compare (lib/cc-compare.js): cc-compare every state once, the others the grid of one place. */
+    const ccT = { page, call, check, shot, out: OUT, prepared: ccPrepared };
+    if (!real && step('cc-compare')) await ccCompare.run(ccT, 'cc-compare');
+    if (!real && step('cc-compare-side')) await ccCompare.run(ccT, 'cc-compare-side');
+    if (!real && step('cc-compare-mid')) await ccCompare.run(ccT, 'cc-compare-mid');
+    if (!real && step('cc-compare-wide')) await ccCompare.run(ccT, 'cc-compare-wide');
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
      * Tower's settings as a user has them (the conversation host on), as a user's VS Code with several windows:
      * corpus-windows opens three windows on the corpus home, two on the same folder and one on another, with a
      * conversation open in one and one working in the conversation host with no tab (lib/corpus-windows.js); the steps
-     * after it look at those windows. corpus-switch goes from the replaced extensions, installed from the marketplaces
+     * after it look at those windows. corpus-history opens Session History in the sidebar of a VS Code with Codex's
+     * extension, on a copy of the corpus of its own without the record of its session lists, and searches it
+     * (lib/corpus-history.js). corpus-switch goes from the replaced extensions, installed from the marketplaces
      * at their last full releases with their data written by themselves, to Agent Tower, on a copy of the corpus of its
      * own (lib/corpus-switch.js), and corpus-closed-carry looks at what came over; corpus-switch-shells goes the same
      * way with the old extensions updated to their newest releases, the shells, before Agent Tower starts, and looks at
@@ -5777,6 +5804,7 @@ async function main() {
       if (!real && step('corpus-list-time')) await require('./lib/corpus-list-time').run({ ...corpusT, side });
       if (!real && step('corpus-empty-rows')) await require('./lib/corpus-empty-rows').run({ ...corpusT, side });
     } finally { if (side) await side.close().catch(() => {}); }
+    if (!real && step('corpus-history')) await require('./lib/corpus-history').run(corpusT);
     try {
       if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
       if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
@@ -5804,6 +5832,7 @@ async function main() {
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
   } finally {
     await closeWindow();
+    if (compared) compared.stop();
     if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
     /* Each run's folders, VS Code's profile among them, take tens of megabytes; a failed run's stay for its logs. */
     if (failed) console.log(`  note  the temporary root is kept for its logs: ${root}`);
