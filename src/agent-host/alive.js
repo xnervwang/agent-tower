@@ -17,12 +17,14 @@
  *                                the host began to hold it
  *     engineOf(sessionId)        the engine of the conversation the host has open under that id, or ''
  *     list()                     [{ sourceId, sessionId, engine, state, attached, title, cwd, lastActiveAt, lastReplyAt?,
- *                                quietAt?, waitingFor?, endedWork? }], `state` 'working', 'waiting', 'background' or
+ *                                quietAt?, waitingFor?, endedWork?, empty? }], `state` 'working', 'waiting', 'background' or
  *                                'stopped', `attached` the number of windows that show it, `quietAt` when its latest turn
  *                                ended, when that turn answered with quiet replies only, and `endedWork` the background
  *                                work it started that ended without finishing (state.js); not one made for a page
  *                                that waits for its first message (state.js `standby`), which is no conversation yet,
- *                                though has() and engineOf() still name it
+ *                                though has() and engineOf() still name it. `empty` is true for one that has had no
+ *                                message yet (state.js `empty`): a list of the user's conversations leaves it out while
+ *                                `attached` is 0, and names it a new conversation while a window shows it
  *   The file is read again at most every `everyMs`.
  *
  *   sourceIdOf(engine)           the source id of an engine's conversations: 'claude-code', 'codex', or OpenCode's id
@@ -64,6 +66,7 @@ function createAlive({ instancesDir, readStates = require('./state').readStates,
         const ended = mergeEnded(c.endedWork);
         if (ended.length) r.endedWork = ended;
         if (c.standby === true) r.standby = true;
+        if (c.empty === true) r.empty = true;
         return r;
       });
     return rows;

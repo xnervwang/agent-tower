@@ -251,6 +251,45 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
+  /* ── One that has had no message yet (state.json `empty`): left out while no window shows it; while one does, a new
+     conversation in the group of the window of its folder; also when this window's own source lists it, untitled ── */
+  for (const listedHere of [false, true]) {
+    const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
+    const viewModule = require(path.join(root, 'src', 'supervisors', 'view.js'));
+    const keys = require(path.join(root, 'src', 'supervisors', 'keys.js'));
+    let views = null;
+    const SUP = '01a20000-0000-7000-8000-0000aaaa0030';
+    const UNSHOWN = 'c1a0d000-1111-4222-8333-4444aaaa0031', SHOWN = 'c1a0d000-1111-4222-8333-4444aaaa0032';
+    const h = withHost({ ...row('claude', CC, 'working'), ...row('claude', UNSHOWN, 'stopped', { title: '', empty: true }),
+      ...row('claude', SHOWN, 'stopped', { title: '', empty: true, attached: 1, cwd: '/proj' }) },
+    { 'agentTower.notifications.enabled': false },
+    { views: (host, o) => { views = require(path.join(root, 'src', 'views.js')).create(host, o); return views; },
+      viewOptions: { listWaitMs: 40, refreshMs: 1e9, attentionWarmupMs: 0, attentionBatchMs: 10 } });
+    h.b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [{ sessionId: SUP, title: 'Codex supervisor', cwd: '/w', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' }],
+      shows: (x) => x === SUP, canDeliver: () => true, deliverAnswer: async () => ({ outcome: 'submitted' }), madeRequest: () => true });
+    if (listedHere) {
+      h.b.api.registerSource({ protocol: 1, id: 'claude-code', label: 'Claude Code', features: ['shows'],
+        listConversations: async () => [{ sessionId: SHOWN, title: 'New conversation', cwd: '/proj', lastActiveAt: 1000, running: true, state: 'idle', activity: 'stopped' }],
+        shows: (x) => x === SHOWN });
+    }
+    const listen = h.b.api.onDidChangeAllConversations(() => {});
+    await until(() => views && views._parts.supervisors().service() && views._parts.supervisors().service().sessions().length === 3);
+    const svc = views._parts.supervisors().service();
+    const got = svc.sessions().filter((c) => c.sessionId !== SUP).map((c) => [c.sessionId, c.empty === true]).sort();
+    eq(got, [[CC, false], [SHOWN, true]].sort(),
+      `${listedHere ? 'listed here: ' : ''}a window's session table leaves out a conversation that has had no message while no window shows it, and marks one a window shows empty`);
+    const shownBy = { pid: 4242, name: 'proj', folders: ['/proj'], sessions: [] };
+    const m = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP }, { windows: [shownBy] });
+    eq(m.groups.map((g) => [g.name, g.rows.map((r) => r.title)]).sort(), [['Claude Code', ['T 0001']], ['proj', ['New conversation']]],
+      `${listedHere ? 'listed here: ' : ''}the Supervisor panel names the one a window shows New conversation, not its session id, in the group of the window of its folder`);
+    const named = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP }, { windows: [{ ...shownBy, name: 'other', folders: ['/elsewhere'], sessions: [keys.keyOf('claude-code', SHOWN)] }] });
+    eq(named.groups.map((g) => [g.name, g.rows.map((r) => r.title)]).sort(), [['Claude Code', ['T 0001']], ['other', ['New conversation']]],
+      `${listedHere ? 'listed here: ' : ''}and in the group of the window whose entry names it, where one does`);
+    listen.dispose();
+    h.close();
+  }
+
   /* ── A supervisor's message to one whose agent goes on in the host with no window opens its tab here first, also
      right after this window let go of it, its own entry still listing it ── */
   for (const stale of [false, true]) {
