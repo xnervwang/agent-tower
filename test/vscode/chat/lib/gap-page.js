@@ -551,18 +551,20 @@ async function run(t) {
   const resetOff = await until(async () => { const f = await focusOf(); return !f.on && f.pressed === 'false' ? f : null; }, 10000);
   check(!!bySetting && !!resetOff, 'agentTower.chat.focusView set to true turns Focus view on in the open chat page, and reset it is off again', { bySetting, resetOff });
 
-  // G8b. With an editor beside it the log is narrow, and the time of each reply takes a line of its own, so that the
-  //      text keeps one left edge; your message's time stays at the start of its first line, as Claude Code Plus writes
-  //      it in any width; in a wide log a reply's time comes first on its first line (chat/media/chat.css).
+  // G8b. A reply's time is on a line of its own under its words at any width, the log wide or narrowed by an editor
+  //      beside it, so that the words keep one left edge; your message's time stays at the start of its first line, as
+  //      Claude Code Plus writes it in any width (chat/media/chat.css).
   const metaOf = () => chat.evaluate(() => { const r = document.querySelector('#log .msg.reply .meta'); const u = document.querySelector('#log .msg.user .meta');
-    const l = document.getElementById('log'); return { width: l.clientWidth, reply: r && getComputedStyle(r).float, user: u && getComputedStyle(u).float }; });
+    const w = r && r.parentElement.querySelector(':scope > .md');
+    const l = document.getElementById('log'); return { width: l.clientWidth, reply: r && getComputedStyle(r).float, under: !!r && !!w && r.getBoundingClientRect().top >= w.getBoundingClientRect().bottom - 1,
+      user: u && getComputedStyle(u).float }; });
   const wide = await metaOf();
   await call(`const d = await vscode.workspace.openTextDocument(vscode.Uri.joinPath(vscode.workspace.workspaceFolders[0].uri, "README.md"));
     await vscode.window.showTextDocument(d, { viewColumn: vscode.ViewColumn.Beside, preview: false }); return true;`);
   chat = await frameWith(page, '#input', 20000);
   const narrow = chat ? await until(async () => { const m = await metaOf(); return m.width <= 600 && m.reply === 'none' ? m : null; }, 10000) : null;
-  check(wide.reply === 'left' && wide.user === 'left' && !!narrow && narrow.user === 'left',
-    "in a wide log your message's time and a reply's sit before their text; with an editor beside the chat the log is narrow, a reply's time takes a line of its own and yours stays before its words", { wide, narrow });
+  check(wide.reply === 'none' && wide.under && wide.user === 'left' && !!narrow && narrow.under && narrow.user === 'left',
+    "a reply's time is on a line of its own under its words, in a wide log and in one an editor beside the chat narrows, and your message's time stays before its words", { wide, narrow });
   if (chat) {
     await toUser(3);
     await picture('g08-narrow-dark', { features: ['narrow log'], part: EDITOR,
