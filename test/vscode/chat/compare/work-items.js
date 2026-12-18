@@ -45,7 +45,7 @@ const MARKDOWN = [
   '| Case | Before | After |', '| --- | --- | --- |', '| plain | ok | ok |', '| quoted | split | whole |', '',
   '```js', 'function parse(input) {', '  return input.match(/("[^"]*"|[^,]+)/g) || [];', '}', '```', '',
   'See [the parser](src/parser.js#L12), [the notes](notes.md) and [the CSV rules](https://www.rfc-editor.org/rfc/rfc4180).', '',
-  '![the screenshot](shot.png)', '', '![a picture from the web](https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png)', '',
+  '![the screenshot](shot.png)', '', '![the blue picture by its whole path](CWD/two.png)', '', '![a picture from the web](https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png)', '',
   '> A quoted note about the change.', '', '---', '', '**Bold**, *italic*, ~~struck~~ and a line with `inline code`.',
 ].join('\n');
 
@@ -60,6 +60,13 @@ function cases({ cwd, now }) {
     const extra = build(c) || [];
     out.push({ name, rollouts: [{ id: c.id, lines: c.lines }, ...extra], ...more });
   };
+  /* Codex's page folds the work of a finished turn under "Worked for …": each fold of the page opened, last first, and
+     the page pictured again (worked-open), so that its rows show beside Agent Tower's. */
+  const opened = (...at) => [{ clickAll: { official: 'Worked for' } }, { picture: 'worked-open' }, ...at.flatMap((text, i) => [{ scroll: text }, { picture: `worked-open-${i + 1}` }])];
+
+  /* Opened first and not looked at: the first conversation a window opens in Codex's page can be pictured before that
+     page has drawn it (a dialog the window shows once comes and goes as it opens). */
+  add('warm-up', 99, (c) => { c.turn({ user: 'Warm up the window.', steps: [{ say: 'Warm.', phase: 'final_answer' }] }); }, { ready: 'Warm.' });
 
   add('reasoning', 1, (c) => {
     c.turn({ user: 'Think it through before you answer.', steps: [
@@ -71,10 +78,10 @@ function cases({ cwd, now }) {
       { raw: ['Raw reasoning text with no summary at all.'] },
       { say: 'It needs a regex that keeps quoted fields whole.', phase: 'final_answer' },
     ] });
-  }, { marks: [{ name: 'title-only', text: 'Planning the fix' }, { name: 'long', text: 'Paragraph 1 of a long chain' }] });
+  }, { ready: 'Think it through before you answer.', live: opened('The parser splits on every comma', 'Paragraph 1 of a long chain', 'It needs a regex') });
 
   add('replies', 2, (c) => {
-    c.turn({ user: 'Summarise the change with examples.', steps: [{ say: MARKDOWN, phase: 'final_answer' }] });
+    c.turn({ user: 'Summarise the change with examples.', steps: [{ say: MARKDOWN.replace('CWD/', `${cwd.replace(/\\/g, '/')}/`), phase: 'final_answer' }] });
     c.turn({ user: 'Explain every detail.', steps: [{ say: Array.from({ length: 50 }, (_, i) => `Point ${i + 1}: one more detail of the change and why it is safe to ship.`).join('\n\n'), phase: 'final_answer' }] });
   }, { ready: 'What changed', marks: [{ name: 'table', text: 'quoted' }, { name: 'images', text: 'A quoted note' }, { name: 'long', text: 'Point 50:' }] });
 
@@ -86,7 +93,7 @@ function cases({ cwd, now }) {
       { say: 'The plan is nearly done.', phase: 'final_answer' },
     ] });
     c.turn({ user: 'Finish it.', steps: [{ plan: [{ step: 'Read the parser', status: 'completed' }, { step: 'Handle quoted commas', status: 'completed' }, { step: 'Run the tests', status: 'completed' }] }, { say: 'All three steps are done.', phase: 'final_answer' }] });
-  }, { ready: 'Fix the parser step by step.' });
+  }, { ready: 'Fix the parser step by step.', live: opened('Fix the parser step by step.', 'Finish it.') });
 
   add('proposal', 4, (c) => {
     c.turn({ user: 'Plan the migration first.', steps: [{ proposal: '# Migrate the parser\n\n1. Add the new split.\n2. Port the callers.\n3. Remove the old code.\n' }, { say: 'Here is the plan.', phase: 'final_answer' }] });
@@ -107,7 +114,7 @@ function cases({ cwd, now }) {
       { say: 'The checks ran; one file is missing.', phase: 'final_answer' },
     ] });
     c.turn({ user: 'Run the long test and stop it.', end: 'aborted', steps: [{ command: 'for i in $(seq 1 100); do echo test $i; sleep 0.2; done', output: 'test 1\ntest 2\n', exit: 130, status: 'failed' }] });
-  }, { ready: 'Run the checks.', marks: [{ name: 'colour', text: 'red error' }, { name: 'long', text: 'npm test' }, { name: 'end', text: 'Run the long test' }] });
+  }, { ready: 'Run the checks.', live: opened('Run the checks.', 'red error', 'npm test', 'head -c 64', 'rm -rf build', 'Run the long test') });
 
   add('files', 6, (c) => {
     c.turn({ user: 'Make the changes.', steps: [
@@ -119,7 +126,7 @@ function cases({ cwd, now }) {
       { patch: [{ path: 'secret.txt', add: 'do not write\n' }], status: 'declined' },
       { say: 'Four changes landed; one write failed and one you declined.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Make the changes.', marks: [{ name: 'big', text: 'generated.js' }, { name: 'end', text: 'Four changes landed' }] });
+  }, { ready: 'Make the changes.', live: opened('Make the changes.', 'generated.js', 'locked', 'secret.txt', 'Four changes landed') });
 
   add('mcp', 7, (c) => {
     c.turn({ user: 'Use the demo tools.', steps: [
@@ -131,7 +138,7 @@ function cases({ cwd, now }) {
       { mcp: { server: 'demo', tool: 'delete_rows', args: { table: 'users', where: 'true' }, content: [{ type: 'text', text: 'user rejected MCP tool call' }], isError: true, readOnly: false } },
       { say: 'All the demo tools ran.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Use the demo tools.' });
+  }, { ready: 'Use the demo tools.', live: opened('Use the demo tools.', 'table', 'All the demo tools ran.') });
 
   add('web-images', 8, (c) => {
     c.turn({ user: 'Look it up and show me.', steps: [
@@ -143,7 +150,7 @@ function cases({ cwd, now }) {
       { image: { prompt: 'A small red square icon for the parser', result: RED.toString('base64') } },
       { say: 'I looked it up, looked at two pictures and made an icon.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Look it up and show me.' });
+  }, { ready: 'Look it up and show me.', live: opened('Look it up and show me.', 'I looked it up') });
 
   const child = conversation({ id: idOf(91), cwd, start: start + 120000 });
   add('agents', 9, (c) => {
@@ -165,7 +172,7 @@ function cases({ cwd, now }) {
     child.turn({ user: 'Count the lines in src and report the total.', steps: [{ command: 'wc -l src/*.js', output: ' 20 src/a.js\n 22 src/b.js\n 42 total\n' }, { say: 'There are 42 lines in total.', phase: 'final_answer' }] });
     child.turn({ user: 'Also say which file is longer.', steps: [{ say: 'b.js is longer, with 22 lines.', phase: 'final_answer' }] });
     return [{ id: child.id, lines: child.lines }];
-  }, { ready: 'Count the lines with a helper agent.' });
+  }, { ready: 'Count the lines with a helper agent.', live: opened('Count the lines with a helper agent.', 'The helper counted') });
   /* The sub-agent's own conversation, opened by itself, as a click on its row opens it. */
   out.push({ name: 'agent-transcript', rollouts: [{ id: child.id, lines: child.lines }, out[out.length - 1].rollouts[0]], ready: 'There are 42 lines in total.' });
 
@@ -179,11 +186,11 @@ function cases({ cwd, now }) {
       { asyncAsk: [{ title: 'Which colour should the badge be?', options: ['Green', 'Blue'] }, { title: 'Round corners?', options: ['Yes', 'No'] }] },
       { say: 'Built the release target; I asked about the badge.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Build it.' });
+  }, { ready: 'Build it.', live: opened('Build it.', 'Built the release target') });
 
   add('context', 11, (c) => {
     c.turn({ user: 'Read the whole log.', steps: [{ command: 'cat build.log', output: LONG_LINES + '\n' }, { tokens: 236000 }, { say: 'The log is long; the context is nearly full.', phase: 'final_answer' }], input: 236000 });
-  }, { ready: 'Read the whole log.' });
+  }, { ready: 'Read the whole log.', live: opened('Read the whole log.', 'The log is long') });
 
   /* ---- a running turn: the model stand-in answers the message each case sends with its calls ---- */
   let callN = 0;
@@ -218,7 +225,7 @@ function cases({ cwd, now }) {
     'Which target should the build use?');
   liveCase('live-command-running', 27, 'Run the slow tests.',
     [{ items: [exec('for i in $(seq 1 60); do echo "slow test $i passed"; sleep 0.5; done', { yield_time_ms: 40000 })] }, reply('The slow tests passed.')],
-    'slow test 6 passed');
+    { official: 'Running command', tower: 'slow test 6 passed' });
   liveCase('live-background', 28, 'Start the dev server.',
     [{ items: [exec('echo "server listening on 4173"; sleep 900', { yield_time_ms: 800 })] }, reply('The dev server is running in the background.')],
     'running in the background');
@@ -226,18 +233,18 @@ function cases({ cwd, now }) {
     [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
     'Sentence 3 of');
   liveCase('live-thinking', 30, 'Think about it first.',
-    [{ gapMs: 400, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null }] }, reply('The regex it is.')],
-    'Weighing the options');
+    [{ gapMs: 1500, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null }] }, reply('The regex it is.')],
+    { official: 'Think about it first.', tower: 'Think about it first.' });
   liveCase('live-mcp-running', 31, 'Wait for the slow tool.',
     [{ items: [search('demo slow')] }, { items: [call('slow', { ms: 25000 }, 'mcp__demo')] }, reply('The slow tool finished.')],
-    'slow');
+    { official: 'Thinking', tower: 'Slow' });
   liveCase('live-subagent-running', 32, 'Ask a helper to check the totals.',
     [{ items: [search('spawn agent wait')] }, { items: [call('spawn_agent', { message: 'Check the totals slowly.' }, 'multi_agent_v1')] }, { items: (body) => [call('wait_agent', { targets: [spawned(body)], timeout_ms: 60000 }, 'multi_agent_v1')] }, reply('The helper is done.'),
       { child: true, gapMs: 3000, items: [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Checking the totals one row at a time, which takes a while to finish, so the helper is still running when the page is pictured.' }] }] }],
-    'Check the totals slowly');
+    { official: 'background agent', tower: 'Check the totals slowly' });
   liveCase('live-plan', 33, 'Fix it step by step.',
     [{ items: [call('update_plan', { explanation: 'Three steps.', plan: [{ step: 'Read the parser', status: 'completed' }, { step: 'Handle quoted commas', status: 'in_progress' }, { step: 'Run the tests', status: 'pending' }] })] }, reply('Working through the plan.')],
-    'Handle quoted commas');
+    'Working through the plan.');
 
   return out;
 }

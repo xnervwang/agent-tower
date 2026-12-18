@@ -415,6 +415,19 @@ async function picture(t, file, frame) {
   const cut = el ? await shotPlace.cutPart(page, el, file, { full }) : { image: null };
   if (!cut.image) fs.copyFileSync(full, file);
   if (frame) fs.writeFileSync(file.replace(/\.png$/, '.txt'), String(await frame.evaluate(() => document.body.innerText).catch((e) => `not read: ${e.message}`)));
+  /* And the page's elements, three levels of tag, id and classes, which says where a part of it went. */
+  if (frame) fs.writeFileSync(file.replace(/\.png$/, '.dom.txt'), String(await frame.evaluate(() => {
+    const out = [];
+    const walk = (n, depth) => {
+      if (depth > 6 || out.length > 3000) return;
+      for (const c of n.children) {
+        out.push(`${'  '.repeat(depth)}${c.tagName.toLowerCase()}${c.id ? `#${c.id}` : ''}${c.classList.length ? `.${[...c.classList].join('.')}` : ''}${c.hidden ? ' [hidden]' : ''}`);
+        walk(c, depth + 1);
+      }
+    };
+    walk(document.body, 0);
+    return out.join('\n');
+  }).catch((e) => `not read: ${e.message}`)));
   return file;
 }
 
@@ -438,9 +451,12 @@ async function boxOf(frame, side) {
  *   { press: key }         presses a key with the focus in the message box (Escape stops a turn)
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
- *   { wait: text }         waits until the page shows `text`
+ *   { wait: text }         waits until the page shows `text`; { wait: { official, tower } } names it on each page
  *   { click: text }        clicks the button (or the element with the role of one) whose words begin with `text`, the
- *                          last such on the page; { click: { official, tower } } names its words on each page
+ *                          last such on the page; { click: { official, tower } } names its words on each page, and
+ *                          a page it names none for is left alone; { clickAll: … } clicks every such button, first
+ *                          to last, once each (the folds of a page, say)
+ *   { scroll: text }       scrolls the page to `text`, as a mark does
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
  */
@@ -459,8 +475,19 @@ async function live(t, frame, side, steps, dir, got) {
       if (s.send !== undefined) await t.page.keyboard.type(String(s.send), { delay: 5 });
       for (const k of s.press ? [s.press] : (s.keys || ['Enter'])) await t.page.keyboard.press(k);
     }
-    if (s.wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), s.wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(s.wait)} on the page`);
-    if (s.click) {
+    const waitFor = s.wait && (typeof s.wait === 'string' ? s.wait : s.wait[side]);
+    if (waitFor && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), waitFor), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(waitFor)} on the page`);
+    const every = s.clickAll && (typeof s.clickAll === 'string' ? s.clickAll : s.clickAll[side]);
+    if (every) {
+      await frame.evaluate((w) => {
+        const all = [...document.querySelectorAll('button, [role="button"]')].filter((b) => b.offsetParent !== null && String(b.innerText || b.getAttribute('aria-label') || '').trim().startsWith(w));
+        for (const b of all) b.click();
+        return all.length;
+      }, every).catch(() => 0);
+      await settled(frame, 8000);
+    }
+    if (s.scroll && !(await scrollToText(t, frame, s.scroll))) missing.push(`${side}: no ${JSON.stringify(s.scroll)} to scroll to`);
+    if (s.click && (typeof s.click === 'string' || s.click[side])) {
       const words = typeof s.click === 'string' ? s.click : s.click[side];
       const done = words && await until(() => frame.evaluate((w) => {
         const all = [...document.querySelectorAll('button, [role="button"], [role="menuitem"], [role="radio"], [role="option"]')]
