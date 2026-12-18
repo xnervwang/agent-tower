@@ -446,6 +446,7 @@ const NEEDS = {
   'claude-monitor-started': [],
   'cx-goalpill': [],
   'cx-bgstop': [],
+  'cx-frame': [],
   'cx-bedrocklogout': [],
   'claude-switch-cut': [],
   'claude-open-diff-wide': [],

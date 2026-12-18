@@ -82,7 +82,21 @@ test("the message box's words are the idle box's from the start", () => {
   const words = (html) => (/<textarea id="input"[^>]* placeholder="([^"]*)"/.exec(html) || [])[1];
   assert.equal(words(htmlOf('claude')), 'Ask Claude');
   assert.equal(words(htmlOf('opencode')), 'Ask OpenCode');
-  assert.equal(words(htmlOf('codex')), 'Ask Codex');
+  /* A Codex page's are Codex's composer's: a new conversation's, Codex's home page's in the sidebar, and a follow-up's
+     on a page that opens on messages. */
+  assert.equal(words(htmlOf('codex')), 'Ask Codex anything. @ to use plugins or mention files');
+  const sidePanel = () => Object.assign(createFakePanel(), { inSidebar: true });
+  const sideHtml = (extra = {}) => {
+    const panel = sidePanel();
+    const conversation = Object.assign(createFakeConversation({ turns: [] }), { engine: 'codex' });
+    const chat = new ChatPanel({ vscode: createFakeVscode(), panel, extensionUri: Uri.file(ROOT), conversation, listModels: async () => [], respond: () => {}, ...extra });
+    try { return panel.webview.html; } finally { chat.dispose(); }
+  };
+  assert.equal(words(sideHtml()), 'Do anything');
+  const said = (role, text, at) => ({ kind: 'message', at, message: { role, content: [{ type: 'text', text }] } });
+  const history = [said('user', 'Hi', 1), said('assistant', 'Hello', 2)];
+  assert.equal(words(htmlOf('codex', { history })), 'Ask for follow-up changes');
+  assert.equal(words(sideHtml({ history })), 'Ask for follow-up changes');
 });
 
 /* chat.js's `opening` block, run on a body with `parts` held, with a clock the test moves. */

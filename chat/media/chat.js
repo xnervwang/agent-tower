@@ -13373,6 +13373,7 @@
     for (const e of nodes.values()) {
       if (e.item && (e.item.kind === 'permission' || e.item.kind === 'question' || e.item.kind === 'dialog') && !e.item.decision && !e.sent) asksWaiting++;
     }
+    if (CH) focusComingAsk(0);
     if (!was || asksWaiting) return;
     clearTimeout(refocusTimer);
     refocusTimer = setTimeout(() => {
@@ -13380,6 +13381,25 @@
       if (asksWaiting || menu || bgEl.open || !infoBox.hidden || !document.hasFocus() || P.inTextField(document.activeElement)) return;
       input.focus();
     }, 100);
+  }
+
+  /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, as Codex's approval does
+     in the message box's place (codex-chrome.js askTakesFocus), so that Enter allows it: once for each request, when
+     its card can first take the focus, and not while the page has not got the focus or a dialog of the page's is open,
+     which keeps its own. Until the card shows it is looked for again a frame later, ASK_FOCUS_FRAMES times. */
+  const ASK_FOCUS_FRAMES = 10;
+  const askFocused = new WeakSet();
+  function focusComingAsk(tries) {
+    const entry = openPermission();
+    if (!entry || askFocused.has(entry)) return;
+    const first = (entry.decide || []).find((b) => b.classList.contains('primary') && canFocus(b)) || (entry.decide || []).find(canFocus);
+    if (!first) {
+      if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingAsk(tries + 1));
+      return;
+    }
+    askFocused.add(entry);
+    if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
+    if (window.CodexChrome.askTakesFocus(document.activeElement, input)) first.focus({ preventScroll: true });
   }
 
   /* Whether the page's Find in session bar is open. */
@@ -14700,10 +14720,13 @@
        and the page does not have the keyboard, the box says the keys that bring them in instead (C.suggestionShows). */
     if (C.suggestionShows({ suggestion, busy, selection: !!editorCtx.selection, pageFocused: document.hasFocus() })) input.placeholder = suggestion;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
-    /* A Codex page keeps Codex's own words where they say what is Codex's own: plan mode's, and, while its background
-       agents show over the box, how to tag one (codex-chrome.js placeholderOf). */
-    if (CH && !busy && (T.planOn(lastOptions) || window.CodexChrome.agentsShown(ordered.map((e) => e.item)))) {
-      input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 });
+    /* A Codex page's box reads as Codex's composer has it (codex-chrome.js placeholderOf), while a turn works too: plan
+       mode's words, a follow-up's once the conversation has begun (a page that opens on messages has, before they are
+       drawn), with how to tag a background agent while they show, and a new conversation's, Codex's home page's in the
+       sidebar. */
+    if (CH) {
+      input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 || welcomeHeld,
+        home: document.documentElement.dataset.place === 'sidebar' });
     }
     if (goalMode) input.placeholder = T.GOAL_PLACEHOLDER;
     if (childNote) input.placeholder = childNote;
@@ -16740,6 +16763,8 @@
     const mid = $('middle');
     const midTop = mid ? `${mid.offsetTop}px` : '';
     if (log.style.paddingBottom !== h) { log.style.paddingBottom = h; log.style.scrollPaddingBottom = h; }
+    /* A Codex page's scrollbar ends over the bar, as Codex's ends over its message box (codex-chrome.js trackFoot). */
+    if (CH) CH.trackFoot(bottom.offsetHeight);
     for (const e of floatParts) {
       putVar(e, '--float-h', h);
       if (b.height && f.height) putVar(e, '--box-h', `${Math.round(b.bottom - f.top)}px`);

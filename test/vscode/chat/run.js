@@ -5385,6 +5385,11 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
+    /* What a Codex conversation's page has round its log and message box, as Codex's own page has it: the message box's
+       placeholder in a new conversation's tab, during a turn and in a new one in the side bar; an approval that comes in
+       taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
+       ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
+    if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
        says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
     if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
