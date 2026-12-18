@@ -10,7 +10,9 @@
  *   a background command  a shell call that keeps running after its turn (chat.js bgRows marks its row bg-runs)
  *                         says Running at the right of its row, a pill (paintBg()); the line in its OUT box is
  *                         claude-bg-started.js's (chat.js backgroundLine).
- *   a subagent's call     one line: Agent and the task's title, which is the row's button, with an arrow after it; at
+ *   a subagent's call     one line: Agent, or for a subagent of a kind of its own that kind and "agent" ("Explore
+ *                         agent", kindName(), a dot then before the title), and the task's title, which is the row's
+ *                         button, with an arrow after it; at
  *                         the line's right what the subagent is at (agentEnd(): its last call while it works, Waiting
  *                         while it waits on work of its own, Needs input while one of its requests waits, how long it
  *                         took once it finished, a pill for one that failed or was stopped), then the icon that opens
@@ -52,6 +54,31 @@
       return cut(summary ? `${s.name} · ${summary}` : String(s.name || ''), ACTIVITY_MOST);
     }
     return '';
+  }
+
+  /* The kinds of subagent the panel names "Agent", compared as kindKey() makes them. */
+  const DEFAULT_KINDS = new Set(['generalpurpose', 'webfetch', 'worker', 'fork']);
+  /* A kind's name the panel shows: up to 64 letters and digits, in words joined by ":", ".", "_" or "-". */
+  const KIND_NAME = /^(?=.{1,64}$)[a-z\d]+(?:[:._-][a-z\d]+)*$/i;
+  /* A kind's name in lower case without its spaces, dashes and underscores, as the panel compares two. */
+  const kindKey = (name) => String(name).toLowerCase().replace(/[\p{White_Space}\p{Pd}_]+/gu, '');
+  /* The call's input, an object, from the JSON its row keeps; null for any other. */
+  function inputOf(raw) {
+    let v = raw;
+    if (typeof raw === 'string') { try { v = JSON.parse(raw); } catch (_) { return null; } }
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : null;
+  }
+
+  /* What the row of subagent call `item` is named, as the panel's new look names it: for a subagent of a kind of its
+     own its kind, then " agent" but where the kind ends in that word ("Explore agent", "code-review-agent"); '' for
+     the row's own name, Agent: a call of a default kind (DEFAULT_KINDS), of none or of a name the panel does not
+     show (KIND_NAME), one that failed, and one that ran with input other than its own (`inputChanged`). */
+  function kindName(item) {
+    if (!item || !SUBAGENT_CALL.test(String(item.name || '')) || item.state === 'error' || item.inputChanged === true) return '';
+    const input = inputOf(item.input);
+    const kind = input ? input.subagent_type : undefined;
+    if (typeof kind !== 'string' || !KIND_NAME.test(kind) || DEFAULT_KINDS.has(kindKey(kind))) return '';
+    return /(?:^|[:._-])agent$/i.test(kind) ? kind : `${kind}\u00a0agent`;
   }
 
   /* A span of time as the panel writes how long a subagent took: "45s", "2m 5s", "1h 12m". */
@@ -189,5 +216,5 @@
     return true;
   }
 
-  return { activity, took, agentEnd, paintBg, paintAgent, ROW, RUNS, BG_WORD, ACTIVITY_MOST };
+  return { activity, took, agentEnd, kindName, paintBg, paintAgent, ROW, RUNS, BG_WORD, ACTIVITY_MOST };
 }));
