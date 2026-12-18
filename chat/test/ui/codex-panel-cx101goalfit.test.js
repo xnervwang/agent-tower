@@ -61,7 +61,7 @@ test('the pill goes up only where the model\'s line has room for all of it', () 
 
 test('composer-fit.js marks the pill up only on a Codex page, after the row is fitted without the mark', () => {
   assert.match(FIT, /const map = squeezes \? null : document\.getElementById\('background'\);/, 'the pill read on a Codex page only');
-  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) \{ mapOff\(false\); turnOff\(false\); \}\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*\}/,
+  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) \{ mapOff\(false\); turnOff\(false\); \}\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*menuAfterFit\(\);\n\s*\}/,
     'the marks cleared before the row is fitted and the pill put up after it, in the narrow box only');
   assert.match(FIT, /\(window\.requestAnimationFrame \|\| \(\(f\) => setTimeout\(f, 16\)\)\)\(fitRow\);/, 'each fitting goes through it');
   assert.match(FIT, /const m = look\(\(tools\.dataset\.lowered \|\| ''\)\.split\(' '\)\.filter\(Boolean\)\);/, 'the model\'s line read with the steps fit() took');
@@ -89,9 +89,10 @@ test('codex-chrome.css: the pill gone up sits at the right end of the model\'s l
   /* Not lowered: the model's line is ordered before the break (chat.css gives it -1). */
   const parts = Number(decl(ruleOf(narrow, 'body.cx-chrome #tools[data-map-up]:not([data-lowered]) :is(.model-pill, .ctx-pill, #ideCtx)'), 'order'));
   assert.ok(parts < Number(decl(up, 'order')) && Number(decl(up, 'order')) < -1, 'the model\'s name and IDE context first, the pill after them, all before the break');
-  /* Lowered: the model's line is ordered after the break (chat.css gives it 1), the ring 3 and IDE context 4. */
+  /* Lowered: the model's line is ordered after the break (chat.css gives it 1), IDE context 2 with the model's name, and
+     the ring 3. */
   const lowered = Number(decl(ruleOf(narrow, `body.cx-chrome #tools[data-map-up][data-lowered] > ${PILL}`), 'order'));
   const ide = Number(decl(ruleOf(CHROME, 'body.cx-chrome #tools[data-lowered] #ideCtx'), 'order'));
   const ring = Number(decl(ruleOf(CSS, '  body[data-agent] #tools[data-lowered~="readings"] :is(#ring, .cl-cache),\n  body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound)'), 'order'));
-  assert.ok(lowered > ide && ide > ring && ring > 1, `lowered, the pill (${lowered}) after IDE context (${ide}) and the ring (${ring})`);
+  assert.ok(lowered > ring && ring > ide && ide > 1, `lowered, the pill (${lowered}) after the ring (${ring}) and IDE context (${ide})`);
 });

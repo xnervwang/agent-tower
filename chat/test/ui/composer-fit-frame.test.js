@@ -23,13 +23,26 @@ const vm = require('vm');
 const SCRIPT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'composer-fit.js'), 'utf8');
 
 /* A page with the box, its row and the agent map's pill, and observers and animation frames the test runs itself. A
-   fitting takes data-fit off the box (composer-fit.js fit()), which the test puts on to tell one has run. */
-function page(agent) {
-  const el = (id) => ({ id, dataset: {}, hidden: false, open: false, children: [], clientWidth: 380, classList: { contains: () => false },
-    getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 0, right: 380, top: 0, bottom: 26, width: 380, height: 26 }),
-    querySelector: () => null, querySelectorAll: () => [], contains: () => false, hasAttribute: () => false });
-  const tools = el('tools'), composer = el('composer'), background = el('background');
-  const byId = { tools, composer, background };
+   fitting takes data-fit off the box (composer-fit.js fit()), which the test puts on to tell one has run. The script
+   adds the … button to the row and its menu to the page, which take attributes and listeners here and do nothing. */
+function page(agent, { parts = [], narrow = false } = {}) {
+  const made = [];
+  const el = (id) => {
+    const attrs = new Map();
+    const on = {};
+    const e = { id, dataset: {}, hidden: false, open: false, children: [], clientWidth: 380, classList: { contains: () => false, toggle: () => {} }, style: {},
+      textContent: '', title: '', on,
+      getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 0, right: 380, top: 0, bottom: 26, width: 380, height: 26 }),
+      querySelector: () => null, querySelectorAll: () => [], contains: () => false, hasAttribute: (n) => attrs.has(n),
+      setAttribute: (n, v) => attrs.set(n, String(v)), removeAttribute: (n) => attrs.delete(n), getAttribute: (n) => (attrs.has(n) ? attrs.get(n) : null),
+      append: () => {}, after: () => {}, insertBefore: () => {}, replaceChildren: (...c) => { e.children = c; },
+      addEventListener: (type, fn) => { on[type] = fn; }, focus: () => {}, click: () => {}, getContext: () => null };
+    made.push(e);
+    return e;
+  };
+  const tools = el('tools'), composer = el('composer'), background = el('background'), dock = el('dock');
+  tools.children = parts.map((p) => { const e = el(p.id); e.parentElement = tools; for (const a of p.attrs || []) e.setAttribute(a, ''); return e; });
+  const byId = { tools, composer, background, dock, ...Object.fromEntries(tools.children.map((e) => [e.id, e])) };
   const frames = [], resized = [], resizes = [], mutations = [];
   const window = {
     requestAnimationFrame: (f) => { frames.push(f); return frames.length; },
@@ -41,18 +54,18 @@ function page(agent) {
   class ResizeObserver { constructor(cb) { this.cb = cb; resizes.push(this); } observe() {} }
   class MutationObserver { constructor(cb) { this.cb = cb; mutations.push(this); } observe() {} }
   const document = { getElementById: (id) => byId[id] || null, body: { dataset: { agent } }, documentElement: {}, fonts: null, activeElement: null,
-    createElement: () => ({ getContext: () => null }) };
+    createElement: () => el('') };
   /* The box is wider than the narrow box (no break before the buttons' line), so fitting the row only removes its marks. */
-  const getComputedStyle = () => ({ content: 'none', columnGap: '0px', paddingRight: '0px', borderRightWidth: '0px', fontSize: '12px', order: '0',
-    position: 'static', display: 'block', maxWidth: 'none', marginLeft: '0px', marginRight: '0px' });
-  Object.assign(window, { document, getComputedStyle, ResizeObserver, MutationObserver });
+  const getComputedStyle = () => ({ content: narrow ? '""' : 'none', columnGap: '0px', paddingRight: '0px', borderRightWidth: '0px', fontSize: '12px', order: '0',
+    position: 'static', display: 'block', maxWidth: 'none', marginLeft: '0px', marginRight: '0px', getPropertyValue: () => '' });
+  Object.assign(window, { document, getComputedStyle, ResizeObserver, MutationObserver, HTMLElement: class HTMLElement {} });
   vm.runInNewContext(SCRIPT, window);
   const run = () => { for (const f of frames.splice(0)) f(performanceNow()); };
   let clock = 0;
   const performanceNow = () => (clock += 16);
   run();
   return { tools, composer, frames, run, resize: () => resized.forEach((fn) => fn()), sized: () => resizes[0].cb([]), changed: () => mutations[0].cb([]),
-    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, resized, mutations };
+    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, resized, mutations, made, F: window.ComposerFit };
 }
 
 test('a change to the row\'s parts is fitted at once, with no animation frame asked for', () => {
@@ -88,4 +101,27 @@ test('a new width is fitted in the resize event\'s frame, and the box\'s observe
   p.sized();
   assert.equal(p.frames.length, 1, 'a width the observer reports first is fitted on the next frame');
   p.run();
+});
+
+test('the … button\'s open menu stays open as the row is fitted again while it lists a button, and closes once it lists none', () => {
+  /* A narrow box whose fitting puts the information button into the menu (the steps are given here). Each fitting
+     starts from none of the steps, the button back in the row, before it takes them (composer-fit.js fit()). */
+  const p = page('OpenCode', { parts: [{ id: 'infoBtn' }], narrow: true });
+  let steps = ['fold'];
+  p.F.lower = () => steps;
+  p.changed();
+  const info = p.tools.children[0];
+  assert.ok(info.hasAttribute('data-folded'), 'the button in the menu');
+  const more = p.made.find((e) => e.id === 'toolsMore'), menu = p.made.find((e) => e.id === 'toolsMenu');
+  assert.ok(more && menu, 'the page has the button and its menu');
+  more.on.click({ stopPropagation: () => {} });
+  assert.equal(menu.hidden, false, 'a click opens it');
+  assert.equal(menu.children.length, 1, 'with a row for the button in it');
+  p.changed();
+  assert.equal(menu.hidden, false, 'fitted again, it stays open');
+  assert.equal(menu.children.length, 1);
+  steps = [];
+  p.changed();
+  assert.ok(!info.hasAttribute('data-folded'), 'the button back in the row');
+  assert.equal(menu.hidden, true, 'with nothing left in it, the fitting closes it');
 });

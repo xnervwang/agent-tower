@@ -8,8 +8,8 @@
  * model's name has a line of its own over the buttons, the pill sits at the right end of a further line above the
  * model's, so that the buttons keep their room and their line stays at the box's foot as the pill comes and goes. In
  * a wider box it ends the row's left part, right before its spacer, when the row has room for it; otherwise it goes on
- * the line under the row, just left of the context ring at that line's right end. Either way, neither the parts before
- * it in the row nor the ring moves aside as it comes and goes (media/codex-chrome.js, media/codex-chrome.css,
+ * the line under the row, right after the context ring there. Either way, neither the parts before it in the row nor
+ * the ring moves aside as it comes and goes (media/codex-chrome.js, media/codex-chrome.css,
  * codex-panel-cx101bar.test.js). The pill's dot is grey when the map holds only a goal, as on the official panel.
  */
 const test = require('node:test');
@@ -51,10 +51,11 @@ test('in the narrow box a shown pill leaves the buttons\' line for a line over t
   assert.equal(decl(row, 'padding-bottom'), null, 'and nothing under the buttons');
   assert.equal(decl(ruleOf(narrow, 'body.cx-chrome #tools[data-map-up]:has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '0', 'none of that line once the pill is on the model\'s line');
   const ring = ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] #ring');
-  assert.ok(Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] > #background'), 'order')) < Number(decl(ring, 'order')), 'wider, just before the ring on the line under the row');
-  assert.equal(decl(ring, 'margin-left'), 'auto', 'the ring at that line\'s right end');
-  assert.equal(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line]:not([data-map-off]) > #background:not([hidden]):not(.solo)'), 'margin-left'), 'auto', 'a shown pill takes the line\'s room before it');
-  assert.equal(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line]:not([data-map-off]):has(> #background:not([hidden]):not(.solo)) #ring'), 'margin-left'), '0', 'the ring stays at the line\'s right end, after the pill');
+  const own = Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] :is(#infoBtn, #focusBtn, #sound)'), 'order'));
+  assert.ok(own < Number(decl(ring, 'order')) && Number(decl(ring, 'order')) < Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] > #background'), 'order')),
+    'wider, on the line under the row after the information, Focus view and sound buttons and the ring, so that the ring keeps its place as it comes and goes');
+  assert.equal(decl(ring, 'margin-left'), null, 'the ring right after those buttons, no gap in the line\'s middle');
+  assert.doesNotMatch(CSS, /#tools\[data-cx-line\][^{]*#background[^{]*\{[^}]*margin-left: auto/, 'nor before the pill');
 });
 
 test('in a wider box\'s row the pill ends the left part, right before the spacer, so the parts before it stay put', () => {

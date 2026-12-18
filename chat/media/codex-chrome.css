@@ -799,9 +799,10 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
 }
 /* When the composer is wider than 400px and the row does not fit on one line even with Codex's own buttons showing
    their icons alone (codex-chrome.js rowLayout sets #tools data-cx-line), the information, Focus view and sound buttons
-   move to a second line at its left end, with the agent map's pill ("1 timer") and then the context ring (#ring) at its
-   right end. The ring stays at the line's right end as the pill comes and goes with what runs in the background. The
-   model's name is cut short only after Codex's own buttons have given up their labels. */
+   move to a second line at its left end, the context ring (#ring) after them and then the agent map's pill ("1 timer"),
+   each the row's gap after the one before as on the first line, so that the line has no gap in its middle. The ring
+   keeps its place as the pill comes and goes after it with what runs in the background. The model's name is cut short
+   only after Codex's own buttons have given up their labels. */
 body.cx-chrome #tools[data-cx-line] {
   flex-wrap: wrap;
 }
@@ -815,40 +816,26 @@ body.cx-chrome #tools[data-cx-line] :is(#infoBtn, #focusBtn, #sound) {
   order: 2;
 }
 body.cx-chrome #tools[data-cx-line] #ring {
-  order: 4;
-  margin-left: auto;
-}
-body.cx-chrome #tools[data-cx-line] > #background {
   order: 3;
 }
-body.cx-chrome #tools[data-cx-line]:not([data-map-off]) > #background:not([hidden]):not(.solo) {
-  margin-left: auto;
-}
-body.cx-chrome #tools[data-cx-line]:not([data-map-off]):has(> #background:not([hidden]):not(.solo)) #ring {
-  margin-left: 0;
+body.cx-chrome #tools[data-cx-line] > #background {
+  order: 4;
 }
 body.cx-chrome #tools[data-cx-line] .model-pill {
   flex: 9999 1 40px;
   max-width: max-content;
 }
-/* In the narrow box IDE context moves to the model's own line above the buttons, after the model's name, where the
-   Claude Code panel puts its selection chip (chat.css). When the context ring has moved up there too (composer-fit.js),
-   IDE context comes after it. */
+/* In the narrow box IDE context moves to the model's own line above the buttons, right after the model's name, where
+   the Claude Code panel puts its selection chip (chat.css), and stays there whatever goes up after the name
+   (composer-fit.js): the context ring, the / button and the … button come after it. In a narrow side bar the
+   information, Focus view and sound buttons go into the … button's menu where the buttons' line has no room for them
+   (composer-fit.js), so that the buttons stay on one line under the model's name. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools #ideCtx {
     order: -2;
   }
   body.cx-chrome #tools[data-lowered] #ideCtx {
-    order: 4;
-  }
-}
-/* In a narrow side bar, where the buttons' line has no room for the information, Focus view and sound buttons beside
-   the others even once the context ring has gone up after the model's name (composer-fit.js), those three give way, so
-   that the buttons stay on one line under the model's name rather than some taking a line of their own over it: +, /,
-   those three, the approval mode as its 30px icon and the send button take 202px. */
-@container tools (width < 202px) {
-  body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound) {
-    display: none;
+    order: 2;
   }
 }
 .cx-mode.warn {
@@ -1706,9 +1693,11 @@ body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-mode
 
 /* ---- The row under the box ---- */
 /* The row under the box has no button for the folder's other conversations, as Codex's composer footer has none; the
-   page lists them under its header's history button. */
+   page lists them under its header's history button. It has not given way to a narrow row, so the … button's menu
+   does not list it (composer-fit.js; chat.css sets --given-way in a narrow row). */
 body.cx-chrome #tools #historyBtn {
   display: none;
+  --given-way: 0;
 }
 /* The agent map's pill ("goal paused", "1 timer") ends the row's left part, right before its spacer (codex-chrome.js
    puts it there), so that it takes only the spacer's room. In a wider box it stays in the row while every part fits,

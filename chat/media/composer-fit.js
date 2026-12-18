@@ -12,14 +12,22 @@
  *   countdown  the prompt cache's minutes, while it is warm, are left out; the model's tooltip still has them
  *   readings   the context ring, and the cache's watch, go after the model's name
  *   word       the selection's pill says "3 lines" for "3 lines selected"
- *   menu       the / button goes up too, the information, history, Focus view, sound and sub-agent buttons with it
+ *   menu       the / button goes up too, the sub-agent filter and this extension's buttons still on the buttons'
+ *              line with it
  *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
  *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
  *   pills      on a Claude Code page, as agents-up, where the model's line has room for the pill though not for 8em
  *   icon1..4   on a Claude Code or OpenCode page, the first one, two, three or four of this extension's own buttons on
  *              the buttons' line (history, information, Focus view, sound, which the panel's footer has not) go up
  *              after what went up before them, the leftmost first, as OpenCode Agent Plus puts its information button
- *              on the line above
+ *              on the line above, each where that line has room for it
+ *   fold       this extension's own buttons left on the buttons' line go into the … button's menu, the … button in
+ *              their place (data-folded, data-more)
+ *   more-up    the … button goes up after what went up before it, where that line has room for it
+ *   more-swap  where it has not, the … button takes the place of the last of this extension's buttons that went up,
+ *              which goes into the menu too
+ *   more-swap2..4  where the / button has no room on that line, the next of those buttons, from the last that went up,
+ *              goes into the menu too, one at a time, to give it theirs
  *
  * After each step the row is measured again and the next step is picked from that measurement, as the panel does: the
  * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
@@ -29,14 +37,20 @@
  * words after its count where that alone makes the room; then the ring and the watch where the model's line has room
  * for them, or the pill's last word where leaving it out would make that room (not while the agent map's pill is on the
  * buttons' line); else the agent map's pill gives up the words after its count, or goes up where the model's line has
- * room for it and the mode would not lose too much of its words with it there; the ring and the watch, or the agent
- * map's pill, go up even so where the mode would lose too much of its words. Where none of that applies and the send
- * button is off its line or the mode's words are cut at all, on a Claude Code or OpenCode page this extension's own
- * buttons go up one at a time, the leftmost first, so that the buttons keep their order and the mode its words whole;
- * once they are all up, or on a Codex page where the mode is cut by more than it shows, the / button and its
- * neighbours go up; else the pill's last word goes where the pill is cut, or where, on a line of its own, it would fit
- * after the model's name without it. What has no room on the model's line goes on a line over it (chat.css
- * draws the lines from the bottom). On a Claude Code or OpenCode page the subagent filter's pill is on the model's line
+ * room for it and the mode would not lose too much of its words with it there. Where none of that applies and the send
+ * button is off its line or the mode's words are cut at all (on a Codex page, cut by more than they show), on a Claude
+ * Code or OpenCode page this extension's own buttons go up one at a time, the leftmost first, each where the line it
+ * goes to has room for it, so that the buttons keep their order and the mode its words whole; the ones left, on every
+ * page, go into the … button's menu, and the … button goes up where that line has room for it, or else takes the place
+ * of the last of them that went up; then the / button and its neighbours go up, where that line has room for them,
+ * the buttons that went up going into the menu one at a time, the last first, where it has not.
+ * Only once none of those is left do the ring and the watch, or the agent map's pill, go up where the model's line has
+ * no room for them, as they do where the mode would lose too much of its words; they then take a line over the model's
+ * (chat.css draws the lines from the bottom), and the … button can still go up after them. Else the pill's last word
+ * goes where the pill is cut, or where, on a line of its own, it would fit after the model's name without it. The room
+ * a part needs is its width, its margins and the gap before it, and the line it goes to is the topmost over the
+ * buttons', past its last part. So no part goes up to a line it does not fit on, and no button is left out of the row
+ * without a place in the … menu. On a Claude Code or OpenCode page the subagent filter's pill is on the model's line
  * in the narrow box, last there (chat.css), and is not counted in that line's room: its words change with what it shows,
  * and coming or going it moves nothing else. It stops at the first pick already taken. #tools's data-lowered lists the steps
  * taken, which chat.css draws; they are worked out again from none whenever the box's width or the row's parts change.
@@ -78,7 +92,9 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   /* This extension's own buttons going up one at a time (look() marks the first of them data-up, chat.css). */
   const ICONS = Object.freeze(['icon1', 'icon2', 'icon3', 'icon4']);
-  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills', ...ICONS]);
+  /* The buttons gone up that go into the menu again, the last first: the … button in the first one's place. */
+  const SWAPS = Object.freeze(['more-swap', 'more-swap2', 'more-swap3', 'more-swap4']);
+  const STEPS = Object.freeze(['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', ...SWAPS, 'agents-up', 'agents', 'pills', ...ICONS]);
 
   /*
    * The step to take next in the row `m`, as look() reads it, with `taken` taken; null where there is none, or where
@@ -93,6 +109,10 @@
    * count, and `restWidth` the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
    * `whole` where the mode keeps its words whole (a Claude Code or OpenCode page): there its words cut at all take
    * those buttons up and then the / button, where elsewhere only the mode cut by more than it shows takes the / button.
+   * `spare` the room left on the line a part going up ends, the topmost over the buttons', the selection pill's, the
+   * subagent filter's and the agent map pill's not counted (`room` where it is not read); `ownNext` the room the next of
+   * this extension's own buttons on the buttons' line takes, `more` the … button's, `slash` the / button's, each with
+   * its margins and the gap before it, or 0 where it is not shown. A part goes up only where `spare` holds it.
    */
   function next(m, taken) {
     const has = (s) => taken.includes(s);
@@ -105,7 +125,12 @@
     /* The mode loses too much of its words to stay as it is, once it is given `w` more pixels: (cut - w + font size) x
        3 > shown + w - font size. */
     const losesMuch = (w = 0) => m.off || (m.modeCut > w && (m.modeCut - w + m.font) * 3 > m.modeShown + w - m.font);
+    const spare = typeof m.spare === 'number' ? m.spare : m.room;
+    const goes = (w) => w > 0 && w <= spare;
     let pick = null;
+    /* The ring and the watch, or the agent map's pill, with no room for them on the model's line: taken only once
+       nothing else can make room (below). */
+    let over = null;
     if (cut > 0) {
       const readings = has('readings') ? 0 : m.readings;
       /* The agent map's pill while it is on the buttons' line, and the room the words after its count take there. */
@@ -117,13 +142,35 @@
       else if (pill === 0 && readings > 0 && readings >= cut && !has('word') && fits(Math.max(1, readings + m.room - m.roomNoWord))) pick = 'word';
       else if (pill > 0 && m.rest) pick = readings > 0 && losesMuch(rest) && !fits(pill - rest) ? 'readings' : 'agents';
       else if (pill > 0 && fits(pill) && !losesMuch(pill)) pick = 'pills';
-      else if (losesMuch()) pick = readings > 0 ? 'readings' : pill > 0 ? 'pills' : null;
+      else if (losesMuch()) over = readings > 0 ? 'readings' : pill > 0 ? 'pills' : null;
     }
     const short = m.off || (m.whole ? m.modeCut > 0 : m.modeCut > m.modeShown);
+    /* Room is made with this extension's own buttons, as they go up or into the menu, wherever the mode is cut short or
+       would otherwise have the ring go up with no room for it. */
+    const tight = short || !!over;
     const lifted = taken.filter((s) => ICONS.includes(s)).length;
-    if (!pick && short && m.whole && (m.icons || 0) > 0 && lifted < ICONS.length && !has('menu')) pick = ICONS[lifted];
-    if (!pick) pick = short && !has('menu') ? 'menu' : m.wordCut && !has('word') ? 'word' : null;
+    const swaps = taken.filter((s) => SWAPS.includes(s)).length;
+    if (!pick && tight && (m.icons || 0) > 0 && !has('fold') && !has('menu')) pick = m.whole && lifted < ICONS.length && goes(m.ownNext) ? ICONS[lifted] : 'fold';
+    if (!pick && tight && has('fold') && !has('more-up') && !swaps) pick = goes(m.more) ? 'more-up' : lifted > 0 ? 'more-swap' : null;
+    if (!pick && short && !has('menu') && goes(m.slash)) pick = 'menu';
+    /* The / button with no room on that line, where buttons went up there: they go into the menu, the last first, each
+       giving it its room, the … button coming first if it has not, and taking the first one's place. */
+    if (!pick && short && !has('menu') && (m.slash || 0) > 0 && lifted - swaps > 0 && swaps < SWAPS.length) {
+      pick = !has('fold') ? 'fold' : !has('more-up') && !swaps ? 'more-swap' : SWAPS[swaps];
+    }
+    if (!pick && over && !has(over)) pick = over;
+    if (!pick) pick = m.wordCut && !has('word') ? 'word' : null;
     return pick && !has(pick) ? pick : null;
+  }
+
+  /* How many pixels of words `need` pixels wide a box `width` pixels wide inside cuts short, as the page draws them: any
+     overflow past half of the 64ths of a pixel the page is laid out in, since a select draws its ellipsis as soon as
+     its words do not fit. The box's width is its drawn width, not a whole number of pixels: Ask before edits 0.2px
+     short of its room shows "Ask before e…". */
+  const CUT_SLACK = 1 / 128;
+  function cutOf(need, width) {
+    const d = need - width;
+    return d > CUT_SLACK ? d : 0;
   }
 
   /* The steps to take. `look(steps)` lays the row out with `steps` taken and reads it (next()). */
@@ -191,7 +238,7 @@
     return need > 0 && need <= free;
   }
 
-  return { STEPS, ICONS, SQUEEZES, LINES_SLACK, next, lower, wide, tighter, stays, mapFits };
+  return { STEPS, ICONS, SWAPS, SQUEEZES, LINES_SLACK, next, lower, wide, tighter, stays, mapFits, cutOf };
 }));
 
 (function () {
@@ -206,17 +253,128 @@
   const whole = document.body.dataset.agent !== 'Codex';
   /* This extension's own buttons on the buttons' line, the panel's footer having none of them, in the row's order. */
   const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
-  const own = () => (whole ? OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools) : []);
+  const own = () => OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools);
+  const mark = (e, name, on) => { if (on) { if (!e.hasAttribute(name)) e.setAttribute(name, ''); } else if (e.hasAttribute(name)) e.removeAttribute(name); };
+
+  /*
+   * The … button and its menu: this extension's own buttons the row has no room for (the fold step, data-folded) and the
+   * ones it gives up where it is narrow (the history and changes buttons, chat.css's --given-way), by name, in the row's
+   * order; a click on one, or Enter on it, clicks the button. The button shows while the menu has any (#tools
+   * data-more), after this extension's own buttons, or up on the model's line (the more-up and more-swap steps). The
+   * menu opens over it as the subagent filter's opens over its pill, and closes on Esc, a click elsewhere or a resize
+   * (below, with the fitting's resize).
+   */
+  /* The names are short enough for the menu in a box 200px wide, its check after them. */
+  const MORE_WORDS = 'More actions';
+  const NAMES = Object.freeze({ historyBtn: 'Open another conversation', infoBtn: 'About this conversation', focusBtn: 'Focus view', sound: 'Chime when done' });
+  const more = document.createElement('button');
+  more.id = 'toolsMore';
+  more.className = 'tool-btn';
+  more.type = 'button';
+  more.title = MORE_WORDS;
+  more.setAttribute('aria-label', MORE_WORDS);
+  more.setAttribute('aria-haspopup', 'menu');
+  more.setAttribute('aria-expanded', 'false');
+  const dots = document.createElement('i');
+  dots.className = 'codicon codicon-ellipsis';
+  dots.setAttribute('aria-hidden', 'true');
+  more.append(dots);
+  const lastOwn = [...own()].pop();
+  if (lastOwn) lastOwn.after(more);
+  else tools.insertBefore(more, tools.querySelector(':scope > .send-group'));
+  const menu = document.createElement('div');
+  menu.id = 'toolsMenu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', MORE_WORDS);
+  menu.tabIndex = -1;
+  menu.hidden = true;
+  const dock = document.getElementById('dock') || composer.parentElement || document.body;
+  dock.append(menu);
+  const givenWay = (e) => !e.hidden && !e.hasAttribute('data-folded') && getComputedStyle(e).getPropertyValue('--given-way').trim() === '1';
+  const listed = () => [...tools.children].filter((e) => e !== more && (e.hasAttribute('data-folded') || ((e.id === 'historyBtn' || e.classList.contains('cl-review')) && givenWay(e))));
+  let rows = [];
+  let at = 0;
+  const pickRow = (i) => { at = Math.max(0, Math.min(i, rows.length - 1)); rows.forEach((r, k) => r.classList.toggle('active', k === at)); };
+  function closeMenu(refocus) {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    more.setAttribute('aria-expanded', 'false');
+    if (refocus) more.focus();
+  }
+  /* Draws the menu's rows from what it lists now; false where it lists nothing. */
+  function paintMenu() {
+    const items = listed();
+    rows = items.map((b, i) => {
+      const r = document.createElement('div');
+      const pressed = b.getAttribute('aria-pressed');
+      r.className = 'menu-item';
+      r.setAttribute('role', pressed === null ? 'menuitem' : 'menuitemcheckbox');
+      if (pressed !== null) r.setAttribute('aria-checked', pressed === 'true' ? 'true' : 'false');
+      r.dataset.i = String(i);
+      const name = document.createElement('span');
+      name.className = 'menu-name';
+      name.textContent = NAMES[b.id] || b.getAttribute('aria-label') || b.title || b.textContent.trim();
+      r.append(name);
+      if (pressed === 'true') { const tick = document.createElement('i'); tick.className = 'codicon codicon-check'; tick.setAttribute('aria-hidden', 'true'); r.append(tick); }
+      r._button = b;
+      return r;
+    });
+    if (!rows.length) return false;
+    menu.replaceChildren(...rows);
+    pickRow(Math.min(at, rows.length - 1));
+    return true;
+  }
+  function openMenu() {
+    at = 0;
+    if (!paintMenu()) return;
+    menu.hidden = false;
+    more.setAttribute('aria-expanded', 'true');
+    /* Over the button, inside the dock, its left edge at the button's where the dock has room for it. */
+    const d = dock.getBoundingClientRect(), b = more.getBoundingClientRect();
+    menu.style.left = `${Math.round(Math.max(0, Math.min(b.left - d.left, d.width - menu.offsetWidth)))}px`;
+    menu.style.bottom = `${Math.round(d.bottom - b.top + 4)}px`;
+    menu.focus();
+  }
+  const choose = (r) => { const b = r && r._button; closeMenu(true); if (b) b.click(); };
+  more.addEventListener('click', (e) => { e.stopPropagation(); if (menu.hidden) openMenu(); else closeMenu(false); });
+  more.addEventListener('keydown', (e) => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (menu.hidden) openMenu(); } });
+  menu.addEventListener('click', (e) => { e.stopPropagation(); choose(e.target.closest('.menu-item')); });
+  menu.addEventListener('mousemove', (e) => { const r = e.target.closest('.menu-item'); if (r) pickRow(Number(r.dataset.i)); });
+  menu.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (rows.length) pickRow((at + (e.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length); }
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(rows[at]); }
+    else if (e.key === 'Tab') closeMenu(false);
+  });
+  /* Esc closes the menu before the page's own Esc (chat.js) can stop the turn. */
+  if (typeof document.addEventListener === 'function') document.addEventListener('keydown', (e) => { if (!menu.hidden && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(true); } }, true);
+  if (typeof document.addEventListener === 'function') document.addEventListener('mousedown', (e) => { if (!menu.hidden && !menu.contains(e.target) && !more.contains(e.target)) closeMenu(false); });
+
   const set = (steps) => {
     const v = steps.join(' ');
     if (v) { if (tools.dataset.lowered !== v) tools.dataset.lowered = v; } else if (tools.dataset.lowered !== undefined) delete tools.dataset.lowered;
-    /* The first of the shown ones up, as many as the icon steps taken. */
-    let up = steps.filter((s) => F.ICONS.includes(s)).length;
-    for (const e of own()) {
-      const on = up > 0 && shown(e);
+    /* The first of the shown ones up, as many as the icon steps taken, less the one whose place the … button takes;
+       with the fold step, the others go into the menu. Read with none of them in it. */
+    const fold = steps.includes('fold');
+    const swaps = steps.filter((s) => F.SWAPS.includes(s)).length;
+    let up = steps.filter((s) => F.ICONS.includes(s)).length - swaps;
+    const mine = own();
+    for (const e of mine) mark(e, 'data-folded', false);
+    for (const e of mine) {
+      const showing = shown(e);
+      const on = up > 0 && showing;
       if (on) up--;
-      if (on) { if (!e.hasAttribute('data-up')) e.setAttribute('data-up', ''); } else if (e.hasAttribute('data-up')) e.removeAttribute('data-up');
+      mark(e, 'data-up', on);
+      mark(e, 'data-folded', fold && showing && !on);
     }
+    const menuHas = fold || listed().length > 0;
+    if (menuHas) { if (tools.dataset.more === undefined) tools.dataset.more = ''; } else if (tools.dataset.more !== undefined) delete tools.dataset.more;
+    mark(more, 'data-up', steps.includes('more-up') || swaps > 0);
+  };
+  /* Once a fitting is done, an open menu shows what the row now lists, or closes where it lists nothing. Not on each
+     set(): a fitting starts from none of the steps, and the menu would close as the fitting began. */
+  const menuAfterFit = () => {
+    if (menu.hidden) return;
+    if (tools.dataset.more === undefined || !paintMenu()) closeMenu(false);
   };
   const px = (v) => parseFloat(v) || 0;
   /* The width of the words `text` in the font of `e`. */
@@ -310,9 +468,10 @@
       const hold = document.body.dataset.agent === 'Claude Code' && document.body.dataset.clMode === 'plan' && window.ClaudeModeHold
         ? wordsWidth(select, window.ClaudeModeHold.HOLD) : 0;
       const need = Math.max(wordsWidth(select, select.options[select.selectedIndex].text), hold);
-      modeShown = select.clientWidth;
-      modeCut = Math.max(0, need - modeShown - 1);
-      font = px(getComputedStyle(select).fontSize);
+      const c = getComputedStyle(select);
+      modeShown = select.getBoundingClientRect().width - px(c.paddingLeft) - px(c.paddingRight) - px(c.borderLeftWidth) - px(c.borderRightWidth);
+      modeCut = F.cutOf(need, modeShown);
+      font = px(c.fontSize);
     }
     const clock = tools.querySelector('.cl-cache');
     const warm = shown(clock) && clock.dataset.cacheWindow === 'warm';
@@ -324,7 +483,7 @@
     const label = document.getElementById('addSelection');
     const word = label && label.querySelector('.sel-word');
     const model = tools.querySelector('.model-pill');
-    let room = 0, roomNoWord = 0, free = 0;
+    let room = 0, roomNoWord = 0, free = 0, spare = 0;
     if (shown(model)) {
       const mb = model.getBoundingClientRect();
       const t = tools.getBoundingClientRect();
@@ -343,6 +502,14 @@
       room = edge - end + give;
       roomNoWord = edge - end + giveNoWord;
       free = edge - end;
+      /* The topmost of the lines over the buttons', where the next part to go up ends: the parts there, the model's
+         name's line's (order -2) before any step and the lines from the model's up (order 2 and over) after, but the
+         selection pill, the subagent filter and the agent map's pill, which go after what goes up. */
+      const upper = [...tools.children].filter((e) => shown(e) && e !== pill && e.id !== 'subBtn' && e.id !== 'background' && !e.classList.contains('spacer')
+        && Math.abs(Number(getComputedStyle(e).order) || 0) >= 2).map((e) => e.getBoundingClientRect());
+      const top = upper.reduce((a, b) => (!a || b.top < a.top ? b : a), null);
+      const last = top ? Math.max(...upper.filter((b) => b.top < top.bottom && b.bottom > top.top).map((b) => b.right)) : end;
+      spare = edge - last;
     }
     /* On a Claude Code or OpenCode page, a selection's pill that has a line of its own (chat.css keeps its words whole
        there) and would sit after the model's name without its last word, its margins and the gap before it counted. */
@@ -364,9 +531,12 @@
     /* The room the words after the count take, counted as the panel counts its pill's: their width and margins plus
        2px. */
     const restWidth = rest ? restWords.reduce((n, e) => { const c = getComputedStyle(e); return n + e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + 2; }, 0) : 0;
-    /* This extension's own buttons still on the buttons' line. */
-    const icons = steps.includes('menu') ? 0 : own().filter((e) => shown(e) && !e.hasAttribute('data-up')).length;
-    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && (overflow(label) > 0 || wordUp), agents, em8, rest, restWidth, icons, whole };
+    /* This extension's own buttons still on the buttons' line, the room the next of them takes on the line it would go
+       up to, and the … and / buttons' there. */
+    const down = steps.includes('menu') ? [] : own().filter((e) => shown(e) && !e.hasAttribute('data-up'));
+    const slashBtn = document.getElementById('slashBtn');
+    return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && (overflow(label) > 0 || wordUp), agents, em8, rest, restWidth,
+      icons: down.length, whole, spare, ownNext: down.length ? takes(down[0]) : 0, more: more.hasAttribute('data-up') ? 0 : takes(more), slash: steps.includes('menu') ? 0 : takes(slashBtn) };
   }
 
   /* A Codex page's agent map pill, which goes up to the model's line last (data-map-up); none on another page. */
@@ -468,6 +638,7 @@
     if (box) { mapOff(false); turnOff(false); }
     fit();
     if (box) raiseMap();
+    menuAfterFit();
   }
   /* Each of the row's parts as it comes: a style can make one wider or narrower while the box keeps its width and the
      row's DOM stays as it was, as a theme or the editor's font does. Each is watched by its border box, its padding
@@ -509,7 +680,7 @@
      and the row would be drawn so for that frame (a line too many, or a part squeezed). The fitting goes to the frame's
      animation frame callbacks rather than here, so that it reads the row as every listener of the resize left it, as
      codex-chrome.js lays out a Codex page's wider row. */
-  if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } });
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { closeMenu(false); if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } });
   /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. */
   if (typeof MutationObserver === 'function') {
     new MutationObserver(now).observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-cache-window', 'style'] });
