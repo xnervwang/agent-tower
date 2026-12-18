@@ -26,8 +26,15 @@ body.vscode-high-contrast-light { --sl-here: #1e40af; }
 .sl-stripe { flex: none; width: 4px; height: 16px; border-radius: 2px; box-sizing: border-box; margin-right: 2px; }
 .sl-stripe.s-here { background: var(--sl-here); }
 .sl-stripe.s-elsewhere { border: 1.5px solid var(--sl-here); }
-/* Its agent still runs it with no tab open: halfway between the blue of an open row and the grey of a closed one. */
-.sl-stripe.s-live { background: color-mix(in srgb, var(--sl-here) 50%, color-mix(in srgb, var(--vscode-foreground) 45%, transparent)); }
+/* Its agent still runs it with no tab open: a bar half as tall as the others, in a blue halfway between the blue of an
+   open row and the grey of a closed one. In a dark theme that blue is about as light as an open row's, so its height is
+   what tells the two apart at a glance. The bar is drawn in the middle of the stripe's whole box, which keeps its hover
+   as easy to reach as the others'. */
+.sl-stripe.s-live { padding: 4px 0; }
+.sl-stripe.s-live::before {
+  content: ''; display: block; height: 100%; border-radius: 2px;
+  background: color-mix(in srgb, var(--sl-here) 50%, color-mix(in srgb, var(--vscode-foreground) 45%, transparent));
+}
 .sl-stripe.s-closed { background: color-mix(in srgb, var(--vscode-foreground) 45%, transparent); }
 /* Clicking a row that a terminal or another program has open only says where it is. */
 .sl-row[data-away="terminal"] { cursor: not-allowed; }

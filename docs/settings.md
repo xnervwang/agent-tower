@@ -103,9 +103,9 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
+| `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
 
 | Set in | Where you can set it |
 | --- | --- |
@@ -145,12 +145,12 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Agent Tower: New Temporary Conversation** | yes |  | [Temporary conversations](temporary-conversations.md#start-a-temporary-conversation) |
 | **New Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
-| **Agent Tower: Open** | no | The button with Agent Tower's icon in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
+| **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
-| **New OpenCode Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes, in a trusted workspace |  | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | yes, in a trusted workspace | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
 | **New Chat in ChatGPT Sidebar** | yes, in a trusted workspace | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
+| **New OpenCode Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes, in a trusted workspace |  | [Codex](codex.md#start-a-codex-conversation) |
 | **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |
 | **Agent Tower: Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found, with `agentTower.chat.tabBarButton` set to `sidebar`; it does what **Open Codex Sidebar** does | [Codex](codex.md#start-a-codex-conversation) |
@@ -161,7 +161,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **New Conversation in the Sidebar** | yes, in a trusted workspace | The plus button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open in New Window** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open in Primary Editor** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
-| **Open the Chat Sidebar** | yes, in a trusted workspace | The button in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
+| **Open the Chat Sidebar** | yes, in a trusted workspace | The button with the Work plan view's icon in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar` | [Chat pages](chat.md#commands) |
 | **Close the Sidebar's Conversation** | yes, while the sidebar shows a conversation, in a trusted workspace | The close button in the title bar of the Agent Tower Chat view | [Chat pages](chat.md#commands) |
 | **Open Conversation** | yes, in a trusted workspace | `Open in Agent Tower Chat` in the menu of a Claude Code or Codex row in the Conversations sidebar | [Chat pages](chat.md#commands) |
 | **Rename Conversation** | yes, with a chat tab in front, in a trusted workspace | A chat tab's right-click menu; the `...` menu of the editor title; a Codex chat page's right-click menu | [Chat pages](chat.md#commands) |
@@ -197,6 +197,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Show Logs** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Stop Background Conversations** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
 | **Restart Background Host** | yes, in a trusted workspace |  | [Conversations in the background](background.md#commands) |
+| **Move Conversations from Claude Code's Panel and Codex's Page** | yes, in a trusted workspace |  | [Coming from another extension](migrate.md#coming-from-the-claude-code-and-codex-extensions) |
 | **Toggle Focus View** | yes, with a chat tab in front, in a trusted workspace | Ctrl+Alt+F in a chat tab or the Agent Tower Chat view; the **Focus** button under the message box | [Chat pages](chat.md#commands), [Claude Code](claude.md#focus-view) |
 | **Connect a Model Provider** | yes, in a trusted workspace | `Connect a provider…` in a chat tab's model list | [OpenCode](opencode.md#commands) |
 | **Sign In to Claude Code or Codex** | yes, in a trusted workspace | **Sign in** in Claude Code's or Codex's part of Account & usage, while it needs a sign-in and has none | [Claude Code](claude.md#sign-in), [Codex](codex.md#sign-in) |

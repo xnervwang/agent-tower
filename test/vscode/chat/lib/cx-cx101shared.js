@@ -9,16 +9,16 @@
  * (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
  *   cx-cx101shared   the header has the new look of a Claude Code or OpenCode page: Codex's More and Settings,
- *                    then Bookmarks, Session history and New session, square buttons all of one size in one row with
- *                    even gaps, the header as far in at the left as at the right; a new conversation's page has no
- *                    heading to see or hear; of two turns only the last reply shows Copy and the others at rest, the
- *                    first's under the pointer; a review's Worked line folded has no line running on under it; a patch
- *                    of three files names each file under the folder with its lines added and removed, the two counts
- *                    on one line and apart, and a deleted file's row with no counts; "/goo" and "/gooal" title the Goal
- *                    row Gooal and "/go" Goal; and a conversation open in another app has its notice, a box with round
- *                    corners, a hairline that shows and Retry, in the message box's place, as far in at the left as at
- *                    the right, its words whole and Retry clear of them, the box and Work locally out of sight until it
- *                    opens here
+ *                    then Bookmarks, and no Recent chats, Session history or New session, square buttons all of one
+ *                    size in one row with even gaps, the header as far in at the left as at the right; a new
+ *                    conversation's page has no heading to see or hear; of two turns only the last reply shows Copy and
+ *                    the others at rest, the first's under the pointer; a review's Worked line folded has no line
+ *                    running on under it; a patch of three files names each file under the folder with its lines added
+ *                    and removed, the two counts on one line and apart, and a deleted file's row with no counts;
+ *                    "/goo" and "/gooal" title the Goal row Gooal and "/go" Goal; and a conversation open in another
+ *                    app has its notice, a box with round corners, a hairline that shows and Retry, in the message
+ *                    box's place, as far in at the left as at the right, its words whole and Retry clear of them, the
+ *                    box and Work locally out of sight until it opens here
  */
 const fs = require('fs');
 const os = require('os');
@@ -130,10 +130,10 @@ async function run(t) {
     const chat = opened.chat;
 
     /* The header, and no heading on the new conversation's page. */
-    const head = await until(async () => { const h = await chat.evaluate(readHead); return h.buttons.length >= 5 ? h : null; }, 15000) || await chat.evaluate(readHead);
+    const head = await until(async () => { const h = await chat.evaluate(readHead); return h.buttons.length >= 3 ? h : null; }, 15000) || await chat.evaluate(readHead);
     check(/\bcc-head\b/.test(head.cls || ''), "the header has the new look, as on a Claude Code or OpenCode page", head.cls);
-    check(JSON.stringify(head.buttons.map((b) => b.title || b.label)) === JSON.stringify(['Chat actions', 'Settings', 'Bookmarks', 'Session history', 'New session']),
-      "Codex's More and Settings, then Bookmarks, Session history and New session", head.buttons);
+    check(JSON.stringify(head.buttons.map((b) => b.title || b.label)) === JSON.stringify(['Chat actions', 'Settings', 'Bookmarks']),
+      "Codex's More and Settings, then Bookmarks: no Session history or New session, the conversation list and the tab's title bar have those", head.buttons);
     const d = Math.max(1, head.px || 1);
     const gaps = head.buttons.slice(1).map((b, i) => Math.round((b.left - head.buttons[i].right) * 10) / 10);
     check(head.buttons.length > 1 && head.buttons.every((b) => Math.abs(b.w - b.h) <= d && Math.abs(b.w - head.buttons[0].w) <= d && Math.abs(b.mid - head.buttons[0].mid) <= d)
@@ -145,7 +145,7 @@ async function run(t) {
     check(head.headings === 0, 'a new conversation\'s page has no heading, empty or over the log, as Codex\'s', head.headings);
     await cx.pointerAway(chat);
     await shot('cxs1-head', { features: ['codex page header'], part: EDITOR,
-      expect: 'A new Codex conversation in an editor tab. Along the top a header with no title and, at its right, five square buttons of one size in one row: three dots, a gear, a bookmark, a clock with an arrow turning back and a plus, the last three drawn in thin lines. Under it Codex\'s empty page and the message box "Ask Codex".' });
+      expect: 'A new Codex conversation in an editor tab. Along the top a header with no title and, at its right, three square buttons of one size in one row: three dots, a gear and a bookmark, the bookmark drawn in thin lines, with no clock or plus after it and no gap where they were. Under it Codex\'s empty page and the message box "Ask Codex".' });
 
     /* Two turns: at rest, Copy and the other buttons show under the last reply only. */
     const now = Date.now();

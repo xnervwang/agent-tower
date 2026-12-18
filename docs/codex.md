@@ -106,7 +106,7 @@ Codex lets one program at a time continue a conversation. If the conversation is
 
 ### The header and reply menu
 
-In a chat tab, you see the shared header described in [Chat pages](chat.md#finding-your-way-in-a-conversation), with **Chat actions** and **Settings** before **Bookmarks**. Click the title button (`Untitled` until the conversation has a title) to rename the conversation: a box with the whole title selected takes its place. Press Enter or click outside the box to save the new title, or press Esc to keep the old one. The history button opens the list of recent Codex conversations. The button shows a spinner whenever a turn is in progress in any Codex conversation.
+In a chat tab, you see the shared header described in [Chat pages](chat.md#finding-your-way-in-a-conversation), with **Chat actions** and **Settings** before **Bookmarks**. Click the title button (`Untitled` until the conversation has a title) to rename the conversation: a box with the whole title selected takes its place. Press Enter or click outside the box to save the new title, or press Esc to keep the old one. To open another Codex conversation, use the **Conversations** sidebar, which also shows the ones running a turn.
 
 In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. The **Recent chats** icon spins while any Codex conversation is running a turn. A new conversation has no sidebar header until it has a message.
 
@@ -487,11 +487,11 @@ Agent Tower draws the chat page itself and leaves the Codex extension's files un
 
 ### Conversations open in Codex's page
 
-The first time Agent Tower starts in a window where VS Code has reopened conversations in Codex's own page or in Claude Code's panel, it asks whether you want to move them. The prompt shows how many conversations are open and how many are running a turn. Agent Tower asks once per workspace and moves conversations only if you agree.
-
-For one Codex conversation, the prompt reads: `"<title>" is open in Codex's page, where Agent Tower cannot continue it. Move it to Agent Tower's chat page?` If a turn is running, the prompt adds: `Moving it stops the turn it is running.`
+Agent Tower offers to move the conversations VS Code reopened in Codex's page to Agent Tower's chat page. For one Codex conversation, the prompt reads: `"<title>" is open in Codex's page, where Agent Tower cannot continue it. Move it to Agent Tower's chat page?` If a turn is running, the prompt adds: `Moving it stops the turn it is running.`
 
 Choose **Move to Agent Tower** to close those tabs and open the same conversations on the chat page. Codex releases each conversation about a minute after its tab closes. The chat page then opens it in the same editor group.
+
+See [Coming from the Claude Code and Codex extensions](migrate.md#coming-from-the-claude-code-and-codex-extensions) for when Agent Tower asks and how to move open conversations from the Command Palette.
 
 ### Settings from Codex Plus
 
@@ -568,7 +568,7 @@ In the Command Palette, each title starts with `Agent Tower: `. Commands all thr
 
 ## Limits
 
-- The Codex extension's sign-in page offers **Sign in with GitHub Copilot** when GitHub Copilot makes it available in VS Code. Agent Tower's [sign-in page](#sign-in) doesn't have this option yet, so Codex conversations in Agent Tower can't use your Copilot plan.
+- **Sign in with GitHub Copilot** works only in the Codex extension's own panel. The Codex extension reaches Copilot through a VS Code API that VS Code lets only that extension use, so Agent Tower's [sign-in page](#sign-in) doesn't offer it and Codex conversations in Agent Tower can't use your Copilot plan.
 - On macOS and Windows, Agent Tower does not look for commands that left Codex (`nohup`, `setsid`, `codex exec`); you cannot see or stop them on the chat page, and no notification appears in the conversation when they end. **Agent Tower: Show Status** reports `Commands that left Codex: not looked for on this system (it has no /proc)`; see [Only on Linux](known-limits.md#only-on-linux).
 - [Wake-ups](#wake-ups) go only to conversations you have open in a VS Code window.
 - You cannot continue a conversation with `codex` in a terminal while Agent Tower has it open.

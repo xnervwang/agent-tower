@@ -96,7 +96,7 @@ function page() {
   const icon = (name) => el('i', `codicon codicon-${name}`);
   const headActs = el('div', 'page-acts');
   const bookmark = el('button', 'head-btn');
-  headActs.append(bookmark, el('button', 'head-btn'), el('button', 'head-btn'));
+  headActs.append(bookmark);
   const tools = el('div');
   const spacer = el('span', 'spacer');
   tools.append(spacer, el('button', 'tool-btn'));
