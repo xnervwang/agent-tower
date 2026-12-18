@@ -63,12 +63,14 @@
  *                   notifications cleared, waits, a line in the output
  *   t.ask           the first Claude Code conversation's newest question for the user, as agentTower.answerQuestionOf
  *                   takes it
- *   t.unpin(frame, on = true)   scrolls the log of chat page `frame` to its end and, when a line, picture or button
- *                   shows half under the pinned copy of your message and the fade below it, moves the log the least it
- *                   takes for none to: back up, as far as the room between the last of them and the fade over the
- *                   message box allows, or else up to PAST_END px past its end, as if the log ended that much lower;
- *                   says in the output when neither will do. With on false it puts the log back as the page has it, at
- *                   its end. Resolves with the pixels it moved the log by, down (> 0) or up (< 0).
+ *   t.unpin(frame, on = true, { past, into } = {})   scrolls the log of chat page `frame` to its end and, when a line,
+ *                   picture or button shows half under the pinned copy of your message and the fade below it, moves the
+ *                   log the least it takes for none to: back up, as far as the room between the last of them and the fade
+ *                   over the message box allows; or else up to `past` px (PAST_END unless given) past its end, as if the
+ *                   log ended that much lower; or else back up by as much as `into` px more than that room, which takes
+ *                   the foot of the log into the fade over the message box; says in the output when none will do. With
+ *                   on false it puts the log back as the page has it, at its end. Resolves with the pixels it moved the
+ *                   log by, down (> 0) or up (< 0).
  *   t.statusBar(shown)   hides the status bar (false), which makes the editor area as much taller, or shows it again
  *                   (true)
  *   t.edgeClear(frame, y, dir = 'up')   resolves with window y `y`, an edge of a box to take, moved off every line of
@@ -460,7 +462,7 @@ async function main() {
       await call('await vscode.workspace.getConfiguration().update("workbench.statusBar.visible", arg ? undefined : false, vscode.ConfigurationTarget.Global); return true;', shown);
       await sleep(1000);
     };
-    t.unpin = async (f, on = true) => {
+    t.unpin = async (f, on = true, { past = PAST_END, into = 0 } = {}) => {
       if (!f) return 0;
       /* The log at its end, `more` px further down than the page has it: as much room under its last row that shows.
          The page sets the log's own padding to the bar's height whenever that changes, so the room is the row's. */
@@ -482,11 +484,14 @@ async function main() {
       if (c.down <= c.room) {
         await f.evaluate((px) => { document.getElementById('log').scrollTop -= px; }, c.down);
         moved = c.down;
-      } else if (c.up <= PAST_END) {
+      } else if (c.up <= past) {
         await toEnd(c.up);
         moved = -c.up;
+      } else if (c.down <= c.room + into) {
+        await f.evaluate((px) => { document.getElementById('log').scrollTop -= px; }, c.down);
+        moved = c.down;
       } else {
-        log(`unpin: ${JSON.stringify(c.cut)} show cut; the log would have to move ${c.down} px down, with ${c.room} px of room, or ${c.up} px past its end; by the band: ${JSON.stringify(c.near)}`);
+        log(`unpin: ${JSON.stringify(c.cut)} show cut; the log would have to move ${c.down} px down, with ${c.room} px of room and ${into} more into the fade, or ${c.up} px past its end, at most ${past}; by the band: ${JSON.stringify(c.near)}`);
         return 0;
       }
       await sleep(700);

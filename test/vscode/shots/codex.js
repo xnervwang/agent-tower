@@ -416,7 +416,12 @@ const shots = [
       const p = await pageBox(t);
       const b = await t.box(f, '[data-shot="card"]');
       if (!b) return null;
-      const y = Math.min(b.y, Math.max(p.y, await t.edgeClear(f, Math.max(p.y, b.y - 150), 'down')));
+      /* Below the pinned copy of the message and the fade under it, and off a line the edge would cut. */
+      const o = await t.box(f, 'body');
+      const pin = await f.evaluate(() => { const e = document.getElementById('pinned'); if (!e || !e.checkVisibility()) return 0;
+        return e.getBoundingClientRect().bottom + (parseFloat(getComputedStyle(e, '::after').height) || 0); });
+      const floor = pin && o ? o.y + pin : p.y;
+      const y = Math.min(b.y, Math.max(p.y, floor, await t.edgeClear(f, Math.max(p.y, floor, b.y - 150), 'down')));
       return { x: p.x, y, width: p.width, height: Math.min(p.y + p.height, b.y + b.height + 10) - y };
     },
   },
@@ -666,6 +671,8 @@ const shots = [
       await t.sleep(1500);
       await f.evaluate(() => { const d = document.getElementById('background'); if (d && !d.hidden) d.open = true; });
       await t.sleep(900);
+      /* The open map makes the box taller: nothing half under the pinned copy of the message. */
+      await t.unpin(f, true, { past: 40, into: 30 });
     },
     area: (t) => pageBox(t),
     async restore(t) {
