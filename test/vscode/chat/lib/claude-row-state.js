@@ -48,6 +48,7 @@ function readRows() {
     read: probe('color: var(--cc-ink-read)').color,
     strong: probe('color: var(--cc-ink-strong)').color,
     border: probe('color: var(--vscode-contrastBorder)').color,
+    error: probe('color: var(--cc-error-text)').color,
     fill17: probe('background: color-mix(in srgb, var(--cc-ink-read) 17%, transparent)').bg,
     fill15: probe('background: color-mix(in srgb, var(--cc-ink-strong) 15%, transparent)').bg,
     /* The height of words of the state's size in a line of their own, the box the panel's pill draws round them. */
@@ -61,7 +62,10 @@ function readRows() {
     const outShown = !!out && !out.hidden && out.getClientRects().length > 0 && out.getBoundingClientRect().height > 0;
     const outPre = out && out.querySelector('pre');
     return { tool: (head.querySelector('.tool-name') || {}).textContent || '', summary: (head.querySelector('.tool-summary') || {}).textContent || '',
-      state: state ? look(state) : null, classes: [...row.classList], out: outShown && outPre ? outPre.textContent.trim() : '' };
+      state: state ? look(state) : null, classes: [...row.classList], out: outShown && outPre ? outPre.textContent.trim() : '',
+      /* Whether any of those words is drawn as a failure's, in the error ink (claude-shell-failure.js, claude-failed-out.js). */
+      outFails: !!outPre && !!outPre.querySelector('.fail-last, .out-error'),
+      outInk: outShown && outPre ? getComputedStyle(outPre.querySelector('span') || outPre).color : '' };
   });
   const cls = document.body.classList;
   return { theme: cls.contains('vscode-high-contrast-light') ? 'high-contrast-light' : cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark',
@@ -134,6 +138,7 @@ async function run(t) {
         check(!!declined && declined.out === '', 'nothing shows under the declined command: its result is the program\'s own sentence for that', declined && declined.out);
         check(!!ran && ran.out === '', 'nor under the command stopped while it ran whose result is the program\'s own sentence for that', ran && ran.out);
         check(!!stopped && stopped.out === STOPPED, 'under the command stopped in other words, its OUT box shows the result as it is', stopped && stopped.out);
+        check(!!stopped && !stopped.outFails && stopped.outInk !== got.ink.error, 'in the box\'s own ink, not as a failure\'s in the error ink: the call did not fail', stopped && { fails: stopped.outFails, ink: stopped.outInk, error: got.ink.error });
       }
 
       /* Pointed at, Fetched takes the text colour; the window's picture does not follow the pointer inside the page, so this
@@ -148,7 +153,7 @@ async function run(t) {
       }
 
       const opts = { features: ['claude-row-state'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. In the log, six call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}, and nothing under its command; "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill and under its command a box beginning "The user doesn't want to proceed with this tool use"; "Bash ${ROWS.ran.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill and nothing under the command; then the reply "${ROWS.done}". Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
+        expect: `A Claude Code conversation in ${name}. In the log, six call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}, and nothing under its command; "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill and under its command a box beginning "The user doesn't want to proceed with this tool use", in the box's usual text colour, not red; "Bash ${ROWS.ran.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill and nothing under the command; then the reply "${ROWS.done}". Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
       if (tag === 'dark') await shot('claude-row-state-01-dark', opts);
       else if (tag === 'light') await shot('claude-row-state-02-light', opts);
       else if (tag === 'high-contrast') await shot('claude-row-state-03-high-contrast', opts);

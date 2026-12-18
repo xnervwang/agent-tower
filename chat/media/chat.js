@@ -5563,8 +5563,10 @@
     entry.outSteps = !!CF;
     if (fold && CF && entry.outPresses && (!fold.tail || fold.diff)) { fold = fold.hints || fold.diff ? null : CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
-       ink (window.ClaudeFailedOut). */
-    const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
+       ink (window.ClaudeFailedOut). Not the result of one you declined or stopped, which did not fail and whose words,
+       where they show (P.endedOut), are in the box's own ink, as the panel draws them. */
+    const ended = !!P.outcomeOf(AGENT, it);
+    const FO = AGENT !== 'Codex' && it.state === 'error' && !ended && window.ClaudeFailedOut
       && window.ClaudeFailedOut.takes(it.name, shell && entry.exitAtEnd, result) ? window.ClaudeFailedOut : null;
     if (!FO && window.ClaudeFailedOut) window.ClaudeFailedOut.clear(entry);
     if (!OL) {
@@ -5576,7 +5578,7 @@
     else if (MR && MST && entry.outPre) MST.clear(entry.outPre);
     /* On every page a failed command's output is drawn a line at a time (window.ClaudeShellFailure) where
        ClaudeFailedOut does not draw it; not why auto mode refused one, which is no failing line (blockedLead). */
-    if (!OL && !FO && shell && it.state === 'error' && !fold && !(CL && CL.blockOf(it)) && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
+    if (!OL && !FO && shell && it.state === 'error' && !ended && !fold && !(CL && CL.blockOf(it)) && window.ClaudeShellFailure) window.ClaudeShellFailure.paint(entry, result);
     entry.outMore.hidden = !fold;
     entry.outOpen.hidden = !(shell && (fold || (entry.outAll && foldOf(result))));
     if (fold) {
