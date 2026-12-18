@@ -300,7 +300,8 @@
     more.setAttribute('aria-expanded', 'false');
     if (refocus) more.focus();
   }
-  function openMenu() {
+  /* Draws the menu's rows from what it lists now; false where it lists nothing. */
+  function paintMenu() {
     const items = listed();
     rows = items.map((b, i) => {
       const r = document.createElement('div');
@@ -317,11 +318,16 @@
       r._button = b;
       return r;
     });
-    if (!rows.length) return;
+    if (!rows.length) return false;
     menu.replaceChildren(...rows);
+    pickRow(Math.min(at, rows.length - 1));
+    return true;
+  }
+  function openMenu() {
+    at = 0;
+    if (!paintMenu()) return;
     menu.hidden = false;
     more.setAttribute('aria-expanded', 'true');
-    pickRow(0);
     /* Over the button, inside the dock, its left edge at the button's where the dock has room for it. */
     const d = dock.getBoundingClientRect(), b = more.getBoundingClientRect();
     menu.style.left = `${Math.round(Math.max(0, Math.min(b.left - d.left, d.width - menu.offsetWidth)))}px`;
@@ -362,7 +368,12 @@
     const menuHas = fold || listed().length > 0;
     if (menuHas) { if (tools.dataset.more === undefined) tools.dataset.more = ''; } else if (tools.dataset.more !== undefined) delete tools.dataset.more;
     mark(more, 'data-up', steps.includes('more-up') || swaps > 0);
-    if (!menuHas) closeMenu(false);
+  };
+  /* Once a fitting is done, an open menu shows what the row now lists, or closes where it lists nothing. Not on each
+     set(): a fitting starts from none of the steps, and the menu would close as the fitting began. */
+  const menuAfterFit = () => {
+    if (menu.hidden) return;
+    if (tools.dataset.more === undefined || !paintMenu()) closeMenu(false);
   };
   const px = (v) => parseFloat(v) || 0;
   /* The width of the words `text` in the font of `e`. */
@@ -626,6 +637,7 @@
     if (box) { mapOff(false); turnOff(false); }
     fit();
     if (box) raiseMap();
+    menuAfterFit();
   }
   /* Each of the row's parts as it comes: a style can make one wider or narrower while the box keeps its width and the
      row's DOM stays as it was, as a theme or the editor's font does. Each is watched by its border box, its padding

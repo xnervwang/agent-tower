@@ -491,11 +491,13 @@ async function run(t) {
   const inRowOrMenu = (r) => MENU_PARTS.every((n) => r.lines.some((l) => l.includes(n)) || (r.folded.includes(n) && r.moreLine >= 0));
   const smooth = (r, withPill) => !!r && !!r.rough && !r.rough.problems.length && !r.rough.cut.length && PARTS.every((n) => r.lines.some((l) => l.includes(n)))
     && inRowOrMenu(r) && !r.modelCut && r.modeCut === 0 && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut && r.count <= 3 : r.pillLine < 0 && r.count === 2);
-  /* Opens the … button's menu where it shows and reads it: the names it lists, then closes it with Esc. */
+  /* Opens the … button's menu where it shows and reads it 300ms later: the names it lists, then closes it with Esc. */
   const menuRead = () => f.evaluate(async () => {
     const more = document.getElementById('toolsMore'), menu = document.getElementById('toolsMenu');
     if (!more || !more.getClientRects().length) return { shown: false };
     more.click();
+    /* Still open a moment later: the row fitted again as the focus moved into the menu does not close it. */
+    await new Promise((d) => setTimeout(d, 300));
     await new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)));
     const rows = menu && !menu.hidden ? [...menu.querySelectorAll('.menu-item .menu-name')].map((e) => e.textContent) : null;
     const m = menu ? menu.getBoundingClientRect() : null, b = more.getBoundingClientRect();
