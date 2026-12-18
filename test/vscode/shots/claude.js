@@ -168,7 +168,11 @@ const shots = [
       const f = await t.open('claude');
       const menu = f && await t.box(f, '.mode-menu');
       const pill = f && await t.box(f, '.mode-pick:has(#mode)');
-      return menu ? t.around(t.union(menu, pill), 12) : null;
+      if (!menu) return null;
+      const box = t.around(t.union(menu, pill), 12);
+      /* The top edge clear of a line of the page over the menu that it would cut in half. */
+      const top = Math.min(menu.y - 2, await t.edgeClear(f, box.y, 'down'));
+      return { ...box, y: top, height: box.y + box.height - top };
     },
   },
   {
