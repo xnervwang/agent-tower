@@ -48,6 +48,8 @@ test('the way on from an error is Switch model for a model the provider does not
   assert.deepEqual(P.errorWays({ cause: 'modelNotEnabled', text: 'Model not enabled: x' }), ['model']);
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'API Error: 500 Internal server error' }), ['again']);
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'x', errorKind: 'serverBusy' }), ['again']);
+  assert.deepEqual(P.errorWays({ text: 'Codex is experiencing high demand. Please try again.', errorKind: 'serverBusy' }), [],
+    'a Codex turn the busy server failed offers no Try again: Codex\'s own Retry under it is the one way on');
   assert.deepEqual(P.errorWays({ cause: 'auth', text: 'API Error: 401' }), [], 'signing in is not a way on from here');
   assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error: 400 max_tokens too large' }), []);
   assert.deepEqual(P.errorWays(null), []);

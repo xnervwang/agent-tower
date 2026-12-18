@@ -10,8 +10,8 @@
  * and its details; when the user last wrote, past the turns a goal, a notice, a wake-up or another conversation
  * started; the last call's whole token count; an MCP result's content blocks; the line a file change opens at; a
  * paste on a message; how long a command ran and its process; an MCP tool with no title named in words; a sub-agent
- * card's thread name; and a sub-agent that took over its parent's turns, which replays without them and with a
- * "Parent chat" chip on its first message.
+ * card's thread name; a sub-agent that took over its parent's turns, which replays without them and with a
+ * "Parent chat" chip on its first message; and a turn's error, a provider's JSON answer shown by its sentence.
  */
 const fs = require('fs');
 const path = require('path');
@@ -21,6 +21,17 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const mapper = require(path.join(dir, 'mapper.js'));
   const items = require(path.join(dir, 'items.js'));
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
+
+  await section('a turn\'s error as Codex\'s page words it', async () => {
+    const json = '{"error":{"message":"Invalid value for \'reasoning.effort\'.","type":"invalid_request_error","code":"invalid_value"}}';
+    eq(mapper.errorOf({ message: json, codexErrorInfo: 'badRequest' }), { kind: 'badRequest', message: 'Invalid value for \'reasoning.effort\'.' },
+      'a provider\'s answer that Codex passes on whole is shown by the sentence in it, as Codex\'s page shows it');
+    eq(mapper.errorOf({ message: 'unexpected status 400 Bad Request: {"message":"Nope."}', codexErrorInfo: 'badRequest' }).message, 'unexpected status 400 Bad Request: Nope.',
+      'with the words before it kept');
+    eq(mapper.errorOf({ message: 'stream disconnected: {not json}', codexErrorInfo: 'other' }).message, 'stream disconnected: {not json}', 'and any other message as it is');
+    eq(mapper.errorOf({ message: 'The gateway\'s spend limit is reached.', codexErrorInfo: 'gatewaySpendLimitExceeded' }).kind, 'throttled',
+      'a gateway\'s spend limit is a limit, as the other spend limits are');
+  });
 
   await section('a sub-agent\'s states and a message sent to it', async () => {
     const call = mapper.subagentEventsOf({ type: 'collabAgentToolCall', id: 'w1', tool: 'wait', receiverThreadIds: [],

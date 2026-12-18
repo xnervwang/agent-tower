@@ -33,6 +33,7 @@ const ERROR_KIND = {
   apiKeySpendLimitExceeded: 'throttled',
   projectSpendLimitExceeded: 'throttled',
   organizationSpendLimitExceeded: 'throttled',
+  gatewaySpendLimitExceeded: 'throttled',
   rateLimitExceeded: 'throttled',
   serverOverloaded: 'unavailable',
   flexUnavailable: 'unavailable',
@@ -59,6 +60,18 @@ function errorCode(info) {
   return '';
 }
 
+/* What a provider said, from an error message that is the body of its answer, as Codex passes on a status it does not
+   know: the `error.message` (or `message`) of a JSON body, after any words before it, as Codex's page shows it; any
+   other message as it is. */
+function saidOf(message) {
+  const m = /^([\s\S]*?)(\{[\s\S]*\})\s*$/.exec(message);
+  if (!m) return message;
+  let body;
+  try { body = JSON.parse(m[2]); } catch (_) { return message; }
+  const said = body && typeof body === 'object' ? (body.error && typeof body.error === 'object' ? body.error.message : body.message) : null;
+  return typeof said === 'string' && said.trim() ? `${m[1]}${said.trim()}` : message;
+}
+
 /* A turn stopped at the account's usage limit ends with Codex's page's own sentence, not Codex's message
    (usage-limit.js); the conversation words it for the account it knows of (opts.usageLimitText). */
 function errorOf(err) {
@@ -68,7 +81,7 @@ function errorOf(err) {
   const code = errorCode(err.codexErrorInfo);
   const kind = bio ? 'refused' : ERROR_KIND[code] || 'unavailable';
   if (kind === 'usageLimit') return { kind, message: USAGE_LIMIT_TEXT };
-  const message = clip(String(err.message || err), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
+  const message = clip(saidOf(String(err.message || err)), 4000) + (err.additionalDetails ? `\n${clip(String(err.additionalDetails), 2000)}` : '');
   /* An overloaded server, or one out of capacity, is busy: Codex's page offers to retry the turn it failed. A stop for
      biology, for cybersecurity or for an agent Codex could not confirm was following your instructions is told by the
      banner over the message box (approvals.js stopOf), and Codex's page draws no error row for it. */

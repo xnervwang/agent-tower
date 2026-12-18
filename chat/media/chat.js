@@ -2681,13 +2681,15 @@
   /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
      provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
-     answering). None for an error the user has to change something else for. */
+     answering). None for an error the user has to change something else for. A Codex turn's error has no `cause`: the
+     Codex page offers Codex's own Retry under a busy server's error (codex-timeline.js paintRetry), and no second
+     button for the same thing here. */
   const MODEL_GONE = /model identifier is invalid|\bmodel\b[^.\n]*\bnot (?:found|available|supported|exist)|\b(?:invalid|unknown) model\b|model_not_found/i;
   function errorWays(item) {
     const it = item && typeof item === 'object' ? item : {};
     const words = String(it.text || '');
     if (it.cause === 'modelNotEnabled' || ((it.cause === 'badRequest' || it.cause === 'unavailable') && MODEL_GONE.test(words))) return ['model'];
-    if (it.cause === 'unavailable' || it.errorKind === 'serverBusy') return ['again'];
+    if (it.cause === 'unavailable') return ['again'];
     return [];
   }
   /* The words of the box over the log once the agent's program quit while a turn ran (the head's `exited`), as the
