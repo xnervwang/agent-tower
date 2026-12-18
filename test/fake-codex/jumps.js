@@ -26,6 +26,8 @@
  *   usage <tokens>        the thread's tokens in use, of a 400000-token window
  *   slowstart <ms>        the next turn to start says so (turn/started) `ms` milliseconds after it was asked for, as an
  *                         app-server on a slow machine can, its message given back meanwhile
+ *   slowlist <ms>         the next thread/backgroundTerminals/list is answered `ms` milliseconds late, as on a slow
+ *                         machine
  *   end                   the turn ends
  * turn/interrupt ends such a turn at once, as interrupted, and stops reading its lines. Each such turn, once it has
  * counted the lines already in the file, adds its id as a line to the file of the same name with ".started" after it,
@@ -139,8 +141,10 @@ const agents = new Map();
 const live = new Map();
 /* The commands kept running after their turn (keep), by the line's id: { threadId, turnId, item }. */
 const kept = new Map();
-/* How late the next turn to start says it started (slowstart), in milliseconds. */
+/* How late the next turn to start says it started (slowstart), and how late the next list of background terminals is
+   answered (slowlist), in milliseconds. */
 let startLag = 0;
+let listLag = 0;
 /* The stand-in's models with the names Codex lists its own by: a model's id written in capitals, as GPT-5.6-Sol for
    gpt-5.6-sol, from which the page tells the name a conversation's model will have before the list comes
    (chat/media/codex-chrome.js guessWidth). The stand-in's own list names them otherwise (GPT Test for gpt-test). */
@@ -163,8 +167,11 @@ function handle(method, params, fake) {
     return true;
   }
   if (method === 'thread/backgroundTerminals/list') {
-    fake.reply({ data: [...kept.values()].filter((c) => c.threadId === params.threadId)
-      .map((c) => ({ itemId: c.item.id, processId: c.item.processId, command: c.item.command, cwd: '/w', osPid: null, cpuPercent: null, rssKb: null })), nextCursor: null });
+    const data = [...kept.values()].filter((c) => c.threadId === params.threadId)
+      .map((c) => ({ itemId: c.item.id, processId: c.item.processId, command: c.item.command, cwd: '/w', osPid: null, cpuPercent: null, rssKb: null }));
+    const lag = listLag;
+    listLag = 0;
+    if (lag) setTimeout(() => fake.reply({ data, nextCursor: null }), lag); else fake.reply({ data, nextCursor: null });
     return true;
   }
   if (method === 'thread/list' && params.ancestorThreadId) {
@@ -281,6 +288,8 @@ function handle(method, params, fake) {
       n('thread/tokenUsage/updated', { tokenUsage: { total: u, last: u, modelContextWindow: 400000 } });
     } else if (what === 'slowstart') {
       startLag = Math.max(0, Number(a) || 0);
+    } else if (what === 'slowlist') {
+      listLag = Math.max(0, Number(a) || 0);
     } else if (what === 'end') {
       n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
     }

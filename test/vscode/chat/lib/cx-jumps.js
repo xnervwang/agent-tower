@@ -66,6 +66,9 @@ const LOG = ['log.lastGap'];
 /* How late the turn of a message held for the end of a turn says it started (test/fake-codex/jumps.js slowstart): long
    enough that the page draws frames between the message given back and the turn's start on every machine. */
 const QUEUE_LAG_MS = 150;
+/* How late the list of background terminals asked for as a stopped turn ends is answered (test/fake-codex/jumps.js
+   slowlist): long enough to span several frames. */
+const STOP_LIST_LAG_MS = 400;
 
 /* ---- in the page ---- */
 
@@ -788,6 +791,10 @@ async function run(t) {
         await watchOn();
         await chat.evaluate(JW.mark, 'typing');
         const ok = [['start', await sendWait(`${WORD}, stop ${k}`)]];
+        /* Codex's list of the commands it runs on after a turn answers late, as on a slow machine (STOP_LIST_LAG_MS):
+           were the turn's command, which is not of Codex's unified exec, taken for one until it answers, the pill
+           would count it as a terminal for that long. */
+        say(`slowlist ${STOP_LIST_LAG_MS}`);
         say(`cmd c${k}`);
         ok.push(['running', await phase('running', { shows: `npm test -- c${k}` })]);
         await chat.evaluate(JW.mark, 'esc once');
