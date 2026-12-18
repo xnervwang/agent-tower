@@ -76,11 +76,11 @@ test('the first way in on a Claude Code page is the clay of its send button a sh
   assert.equal(value(OWN, main, '--signin-ink-strong'), 'white');
   assert.equal(value(OWN, main, '--signin-quiet'), 'white');
   const clay = value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)', '--cc-clay');
-  assert.equal(clay, '#c6613f', 'the clay the page\'s send button is filled with, the same as the fallback');
+  assert.equal(clay, '#c35422', 'the deeper orange the page\'s send button is filled with');
   assert.equal(value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast) .send-btn', 'background'), 'var(--cc-clay)');
-  /* 92% of the clay and 8% black, as the panel's main card: about RGB 182, 89, 58. */
+  /* 92% of the deeper orange and 8% black, as the panel's main card: about RGB 179, 77, 31. */
   const rgb = [1, 3, 5].map((i) => Math.round(parseInt(clay.slice(i, i + 2), 16) * 0.92));
-  assert.deepEqual(rgb, [182, 89, 58]);
+  assert.deepEqual(rgb, [179, 77, 31]);
   /* No theme puts the clay back to the shared card's button colour; a high contrast theme frames it in its contrast
      border, and in its focus colour while the pointer is on it. */
   assert.doesNotMatch(OWN, /vscode-button-background/);
@@ -413,7 +413,7 @@ test('the ring before "Signing in…" on a Claude Code page is the panel\'s work
   /* The edge: Claude's orange, its clay in a light theme, as the panel's brand edge. */
   const cc = 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)';
   assert.equal(value(PAGE, cc, '--cc-orange'), '#d97757');
-  assert.equal(value(PAGE, cc, '--cc-edge'), 'var(--cc-orange)');
+  assert.equal(value(PAGE, cc, '--cc-edge'), 'var(--cc-mark)');
   assert.equal(value(PAGE, 'body.vscode-light[data-agent="Claude Code"]', '--cc-edge'), 'var(--cc-clay)');
   /* The shared ring keeps the quiet ink, for Codex's page. */
   assert.match(rule(SHARED, '.signin-busy::before'), /border:\s*1\.5px solid var\(--signin-quiet\)/);

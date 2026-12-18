@@ -162,6 +162,7 @@ const NEEDS = {
   'claude-row-diff': [],
   'page-font': [],
   'composer-look': [],
+  'agent-colors': [],
   'claude-command-room': [],
   'code-block-ink': [],
   'claude-row-look': [],
