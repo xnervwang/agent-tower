@@ -5191,6 +5191,9 @@ async function main() {
        OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
        (lib/own-message-fold-room.js). */
     if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The buttons shown on pointing at your message, over none of its words and each on one line, on a Claude Code, a
+       Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
+    if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
