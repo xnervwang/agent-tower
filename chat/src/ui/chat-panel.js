@@ -4030,8 +4030,10 @@ ${files.scripts}
   /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
      conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
      request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is
-     made the active one again, once. A request answered in the diff's title bar no longer waits there: closing its tab
-     makes the conversation the active editor, and that is left as it is. */
+     made the active one again, once. VS Code may have done so already, before the open answered: that is checked at
+     once too, as Claude Code's panel checks its diff's place once it opened and again as the conversation's view state
+     changes. A request answered in the diff's title bar no longer waits there: closing its tab makes the conversation
+     the active editor, and that is left as it is. */
   keepDiffAhead(right) {
     if (this.aheadWatch) this.aheadWatch();
     if (typeof this.panel.onDidChangeViewState !== 'function') return;
@@ -4042,15 +4044,23 @@ ${files.scripts}
       if (timer) { this.clearTimer(timer); timer = null; }
       if (this.aheadWatch === stop) this.aheadWatch = null;
     };
-    this.aheadWatch = stop;
-    timer = this.setTimer(stop, KEEP_AHEAD_MS);
-    sub = this.panel.onDidChangeViewState(() => {
+    /* `now` for the check as the watch starts: only once the diff's group is known not to be the active one, so that
+       the once is kept for a hand back still to come. */
+    const check = (now) => {
       if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
       if (answeredInDiff.has(right.path)) { stop(); return; }
       if (this.panel.active !== true) return;
+      if (now) {
+        const tab = diffTabOf(this.vscode, right);
+        if (!tab || !tab.group || tab.group.isActive !== false) return;
+      }
       stop();
       this.reactivateDiff(right);
-    });
+    };
+    this.aheadWatch = stop;
+    timer = this.setTimer(stop, KEEP_AHEAD_MS);
+    sub = this.panel.onDidChangeViewState(() => check(false));
+    check(true);
   }
 
   /* The diff whose right side is `right`, in front of its group in another group than the conversation's while the
