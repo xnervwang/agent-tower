@@ -149,7 +149,7 @@ function askPage(focus) {
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
-    performance: { now: () => clock.at } };
+    performance: { now: () => clock.at }, dockedAsk: () => null, cxFirstAnswers: () => [] };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
 return { noteAsks, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);

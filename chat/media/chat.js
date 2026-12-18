@@ -13790,9 +13790,10 @@
     if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
   }
 
-  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst), as
-     an approval does (focusComingAsk): only from what takes no typed text (askTakesFocus), never from the message box,
-     where the user may be typing. Once for each question, a frame later while its card is not drawn yet. */
+  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst), by
+     the rule an approval's takes it by (focusComingAsk, askTakesFocus): from what takes no typed text, and from the
+     message box only while it is empty with the focus the page put back there after the request before. Once for each
+     question, a frame later while its card is not drawn yet. */
   function focusComingQuestion(tries) {
     const ask = dockedAsk();
     if (!ask || askFocused.has(ask) || ask.askFolded) return;
@@ -13805,8 +13806,7 @@
     }
     askFocused.add(ask);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
-    const active = document.activeElement;
-    if (active !== input && window.CodexChrome.askTakesFocus(active, input)) first.focus({ preventScroll: true });
+    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
   }
 
   /* Whether the page's Find in session bar is open. */

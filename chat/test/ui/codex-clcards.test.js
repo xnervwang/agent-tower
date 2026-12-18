@@ -7,8 +7,9 @@
  * The cards and dialogs of a Codex conversation's page, as Codex's own page has them:
  *   a question       Codex's question (request_user_input) with nothing picked answers with its first answer on Enter,
  *                    from its card, the log, the page or the empty message box, as Codex's card starts on that answer;
- *                    one that comes in takes the focus on its first answer from what takes no typed text, never from
- *                    the message box; it counts down to Codex's own answer only when Codex gives the time
+ *                    one that comes in takes the focus on its first answer by an approval's rule: from what takes no
+ *                    typed text, and from the message box only while it is empty with the focus the page put back
+ *                    there; it counts down to Codex's own answer only when Codex gives the time
  *   a subagent's     request is asked in Codex's words that name it (codex-request-cards.test.js has the words)
  *   the plan card    its box to say what to do instead is cut with an ellipsis, and names Codex
  *   a file's row     the file's name stays whole before its folder, which gives up its room first
@@ -39,7 +40,7 @@ test("a question Codex answers itself counts down only when Codex gives the time
 
 /* chat.js's cxFirstAnswers, cxPickFirst and focusComingQuestion run on stand-ins for the page: `focus` is where the
    keyboard starts ('box', 'log' or 'nothing'); the card is one question of `answers` answers, Other last. */
-function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex' } = {}) {
+function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex', putBack = false } = {}) {
   const a = PAGE.indexOf('  function cxFirstAnswers(ask) {');
   const b = PAGE.indexOf('  /* Answers question `entry` with what its form holds', a);
   const i = PAGE.indexOf('  function focusComingQuestion(tries) {');
@@ -52,10 +53,12 @@ function questionPage({ focus = 'log', answers = 2, one = true, agent = 'Codex' 
   const radios = [...Array.from({ length: answers }, (_, n) => radio(n, false)), radio(answers, true)];
   const field = { querySelectorAll: (sel) => (sel === '.q-option input' ? radios : []) };
   const ask = { askFolded: false, el: { classList: { contains: (c) => c === 'q-one' && one } }, form: { querySelector: (sel) => (sel === '.q-field' ? field : null) } };
-  const box = node('textarea');
+  const box = node('textarea', { value: '' });
   const log = node('div');
   const frames = [];
+  /* The page put the focus back in the empty box after the request before (`putBack`), nothing typed since. */
   const env = { AGENT: agent, document: doc, input: box, dockedAsk: () => ask, askFocused: new WeakSet(), ASK_FOCUS_FRAMES: 10,
+    refocusedAt: putBack ? 2 : -Infinity, typedAt: putBack ? 1 : 3,
     canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH }, requestAnimationFrame: (f) => frames.push(f) };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}\nreturn { cxFirstAnswers, cxPickFirst, focusComingQuestion };`);
@@ -85,7 +88,7 @@ test("chat.js answers a Codex question with its first answer on Enter from the c
     'the empty box\'s Enter, after an approval\'s');
 });
 
-test('a Codex question that comes in takes the focus on its first answer from the log or nowhere, never from the message box', () => {
+test('a Codex question that comes in takes the focus on its first answer from the log or nowhere, and from the message box only as an approval does', () => {
   for (const at of ['log', 'nothing']) {
     const p = questionPage({ focus: at });
     p.focusComingQuestion(0);
@@ -94,6 +97,10 @@ test('a Codex question that comes in takes the focus on its first answer from th
   const typing = questionPage({ focus: 'box' });
   typing.focusComingQuestion(0);
   assert.equal(typing.doc.activeElement, typing.box, 'the message box keeps it: the user may be typing there');
+  /* By the approvals' rule: from the empty box the page put the focus back in, so that Enter answers one after another. */
+  const run = questionPage({ focus: 'box', putBack: true });
+  run.focusComingQuestion(0);
+  assert.equal(run.doc.activeElement, run.radios[0], 'from the empty box the page put the focus back in after the request before');
   /* Its one chance taken, the focus on the log after it stays there. */
   typing.log.focus();
   typing.focusComingQuestion(0);
