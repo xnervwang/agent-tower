@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Tests for what the chat page draws on a Codex conversation's page, where the shared page's
- * code decides it: the frame of the user's messages, the line of a folded notice and how it opens, a wake-up's badge,
- * a long message's fold, the buttons on the user's messages and a subagent's rows.
+ * Tests for what the chat page draws on a Codex conversation's page, where the shared page's code decides it: the
+ * frame of the user's messages, the line of a folded notice and how it opens, a wake-up's badge, a long message's fold,
+ * the buttons on the user's messages and a subagent's rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -102,7 +102,7 @@ test("a Codex sub-agent interrupted or not found has ended, and a message one se
   assert.match(PAGE, /if \(!it \|\| \(it\.kind !== 'tool' && it\.kind !== 'subagent'\) \|\| it\.said === 'message'\) continue;/, 'a name links to its card, not to the line');
 });
 
-test("what an audit asked of these messages the group chat already does on a Codex page too", () => {
+test("the group chat draws another conversation's message, a hand-off and a supervisor's message on a Codex page too", () => {
   const vm = require('../../src/ui/view-model');
   const P = require('../../media/chat.js');
   const codex = (events) => vm.toView(vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 10)).items;
@@ -113,7 +113,7 @@ test("what an audit asked of these messages the group chat already does on a Cod
   const handoff = 'Handoff from "Night desk" (opencode:ses_2), passed on by Agent Tower. It is not a message from the user. What it wrote:\nLook at the build.';
   const [h] = codex([{ type: 'userMessage', text: handoff, at: 1 }]);
   assert.deepEqual([h.kind, h.text, h.sender && h.sender.title, h.system], ['user', 'Look at the build.', 'Night desk', undefined]);
-  /* The supervisor's badge and its link are gone: a supervisor's message is drawn in the user's box, with Sent by <name> under it. */
+  /* A supervisor's message has no badge or link of its own: it is drawn in the user's box, with Sent by <name> under it. */
   assert.doesNotMatch(PAGE, /打开主管对话|Open the supervisor ↗|Instruction from supervisor/);
   /* The supervisor goes by its title in the list now, the line's only while the list has none, drawn again as the list changes. */
   assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
@@ -121,7 +121,7 @@ test("what an audit asked of these messages the group chat already does on a Cod
   assert.equal(P.senderName({ sourceId: 'codex', sessionId: 'S1', title: 'Old name' }, new Map([['codex:s1', 'New name']])), 'New name');
 });
 
-test("userMessageColor takes a theme colour, var(--vscode-…), as Agent Tower's setting says: kept on purpose", () => {
+test("userMessageColor takes a theme colour, var(--vscode-…), as Agent Tower's setting says", () => {
   const { ownColor } = require('../../src/ui/chat-panel');
   assert.equal(ownColor('var(--vscode-charts-green)'), 'var(--vscode-charts-green)');
   const P = require('../../media/chat.js');

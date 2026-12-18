@@ -6,14 +6,14 @@
 /*
  * The stand-in app-server's answers for test/vscode/chat/lib/cx-scope.js, loaded through FAKE_CODEX_EXTRA:
  *
- *   thread/start    numbers its threads after the process's own id, so that the stand-ins of two windows, each started
- *                   with the same settings, never give two conversations one id, as two Codex app-servers do not
- *   turn/start      notes the message's words for its thread in the JSON file FAKE_SCOPE_STATE, and leaves the turn to
+ *   thread/start    numbers its threads after the process's own id, so that the stand-ins of two windows started with
+ *                   the same settings never give two conversations the same id
+ *   turn/start      saves the message's words for its thread in the JSON file FAKE_SCOPE_STATE, and leaves the turn to
  *                   the stand-in
- *   collaborationMode/list   Codex's two presets, Plan and Default, so that a conversation has plan mode
- *   thread/resume   of a thread noted there: the thread with one turn for each message noted, each answered with a reply
- *                   of REPLY_LINES lines, the same every time it is read, so that a page drawn again after a reload has
- *                   the same rows
+ *   collaborationMode/list   Codex's two presets, Plan and Default, which give a conversation plan mode
+ *   thread/resume   for a thread saved there, one turn per saved message, each answered with a reply of REPLY_LINES
+ *                   lines that is the same every time it is read, so that a page drawn again after a reload has the same
+ *                   rows
  */
 const fs = require('fs');
 

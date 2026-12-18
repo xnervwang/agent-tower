@@ -4,22 +4,23 @@
 
 'use strict';
 /*
- * Codex conversations of the shapes the conversation list's Codex rows depend on, written as rollouts (Codex's own
- * transcript format: a session_meta line, then a user message and a reply) into a Codex home, for the window step
- * corpus-cx-list (test/vscode/chat/lib/corpus-cx-list.js). All made up, and the same for the same arguments:
+ * Codex conversations in the shapes that the Codex rows of the conversation list depend on, written as rollouts
+ * (Codex's own transcript format: a session_meta line, then a user message and a reply) into a Codex home, for the
+ * window step corpus-cx-list (test/vscode/chat/lib/corpus-cx-list.js). All made up, and the same for the same arguments:
  *
- *   many      `many` conversations of the first folder, newer than the rest, so that the list reads the newest
+ *   many      `many` conversations of the first folder, newer than the sub-agents, so that the list reads the newest
  *             SYNC_READS of them before it answers and the others after it (src/engines/codex/session-list.js)
- *   held      the oldest of `many` past SYNC_READS: the ones the list reads after it answers
+ *   held      the oldest of `many` past SYNC_READS, which the list reads after it answers
  *   other     `other` conversations of the second folder, the newest of all, so that Codex gives them with the newest
  *             conversations of the machine to a window of the first folder
  *   parent, kid      a conversation of the first folder and a sub-agent it spawned
  *   orphan    a sub-agent of the first folder whose conversation is not there
  *
- * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt }) writes them and returns their ids,
- * the first folder's from `start` and the second folder's from `otherAt` (by default after the first folder's);
- * orphan({ codexHome, folder, at }) writes one sub-agent whose conversation is not there, for generate.js, the shape
- * subagent-orphan of its manifest.
+ * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt }) returns the ids of what it writes,
+ * the first folder's conversations dated from `start` and the second folder's from `otherAt` (by default after the
+ * first folder's last);
+ * orphan({ codexHome, folder, at }) writes one such orphan in `folder` for generate.js (the shape subagent-orphan of its
+ * manifest).
  * Each file's modification time is the time of its last line, as Codex leaves it.
  */
 const fs = require('fs');
@@ -27,7 +28,7 @@ const path = require('path');
 
 const MINUTE = 60000;
 /* Ids as Codex makes them (version 7 UUIDs), numbered: `kind` 1 for the first folder's, 2 for the second's, 3 for the
-   sub-agents and their conversation. */
+   sub-agents and their conversation, 4 for the orphan of generate.js. */
 const idOf = (kind, n) => `019c${String(kind).padStart(4, '0')}-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 function rollout(codexHome, { id, cwd, at, source, words }) {
@@ -59,14 +60,12 @@ function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, star
   rollout(codexHome, { id: out.parent, cwd: first, at: start, source: 'vscode', words: 'Split the parser into two passes.' });
   rollout(codexHome, { id: out.kid, cwd: first, at: start + MINUTE, source: spawned(out.parent, 'Kepler'), words: 'Write the first pass.' });
   rollout(codexHome, { id: out.orphan, cwd: first, at: start + 2 * MINUTE, source: spawned(out.missingParent, 'Hubble'), words: 'Write the tests of the lexer.' });
-  /* `many` of the first folder, the newest last. */
   for (let n = 1; n <= many; n++) {
     const id = idOf(1, n);
     rollout(codexHome, { id, cwd: first, at: start + (10 + n) * MINUTE, source: 'vscode', words: `Look into issue ${n} of the first folder.` });
     out.many.push(id);
   }
   out.held = out.many.slice(0, Math.max(0, many - syncReads));
-  /* `other` of the second folder, newer than all of them: the first at `otherAt`, a minute apart. */
   for (let n = 1; n <= other; n++) {
     const id = idOf(2, n);
     rollout(codexHome, { id, cwd: second, at: otherAt + (n - 1) * MINUTE, source: 'vscode', words: `Look into issue ${n} of the second folder.` });
@@ -75,8 +74,6 @@ function write({ codexHome, folders, many = 60, other = 30, syncReads = 50, star
   return out;
 }
 
-/* For the corpus generator (generate.js): a sub-agent of `folder` whose conversation is not there, last written at
-   `at`; its id. */
 function orphan({ codexHome, folder, at }) {
   const id = idOf(4, 1);
   rollout(codexHome, { id, cwd: folder, at, source: spawned(idOf(4, 9), 'Galileo'), words: 'Measure how long the parser takes.' });
