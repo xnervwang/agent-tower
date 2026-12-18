@@ -11,9 +11,11 @@
  * claude of lib/t3-replies-common.js) and an OpenCode page alike, nothing of them runs past the log's column or under
  * the rail, and the log does not scroll sideways, so no scrollbar under it takes its height: the notice wraps on the
  * Claude Code and OpenCode pages and is cut with an ellipsis on a Codex page, whose notice is one folded line; the
- * thinking row wraps after its parts, its words with their arrow; the command's time line wraps between its parts, each
- * whole. A second thinking row after the command has no time, as a conversation opened from history has none: it keeps
- * no room for one, its model starting at the row's left edge and each of its lines at that edge. The time line under
+ * thinking row wraps after its parts, its words with their arrow, on the Claude Code and OpenCode pages, and on a Codex
+ * page leaves out its model, as the time line under the reply does, and keeps to one line, its time and its words with
+ * their arrow; the command's time line wraps between its parts, each whole. A second thinking row after the command has
+ * no time, as a conversation opened from history has none: it keeps no room for one, its first part starting at the
+ * row's left edge and each of its lines at that edge. The time line under
  * the reply, one line, keeps the time, the turn's duration and the context share, each whole
  * and with no ellipsis: the cost and the model are left out of it in so narrow a log, and the hover of its figures
  * names them. The reply's Copy and Bookmark, which lie on the time line's row, get the pointer at their centres, the
@@ -113,7 +115,7 @@ function narrowLog() {
     const starts = new Map();
     for (const x of rects(parts)) { const k = Math.round(x.top + x.height / 2); starts.set(k, Math.min(starts.has(k) ? starts.get(k) : Infinity, x.left)); }
     return { ...reach(rects(parts)), lines: lines(rects(parts)), label: label ? label.textContent : '', elapsed: shown(sm.querySelector('.elapsed')),
-      model: (sm.querySelector('.call-figures') || {}).textContent || '', together: !caret || Math.abs(mid(caret) - mid(label)) < 6,
+      model: (sm.querySelector('.call-figures') || {}).textContent || '', modelShown: shown(sm.querySelector('.call-figures')), together: !caret || Math.abs(mid(caret) - mid(label)) < 6,
       time: time && time.textContent ? time.textContent : '', timeShown: shown(time), edge: Math.round(edge * 10) / 10,
       starts: [...starts.entries()].sort((a, b) => a[0] - b[0]).map((e) => Math.round(e[1] * 10) / 10) };
   });
@@ -168,7 +170,7 @@ async function run(t) {
         const id = ((await chatTabs()).find((x) => !known.includes(x.id)) || {}).id || '';
         return got ? { id, done: async () => { if (id) await closeChat(id); await cx.dropStandIn(call); } } : null;
       },
-      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row whose grey time, "·" and model (gpt-5.5-codex-max medium), with no delay, wrap only between those parts, each part whole and a "·" ending its line, with Thought for 3s and its arrow starting a line of its own, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time, its model (gpt-5.5-codex-max medium) starting at the row\'s left edge with no gap before it, and Thought for 2s with its arrow after it or on the line under it, starting at that same left edge, then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
+      expect: 'The editor area: on the left a Codex conversation, about 400 pixels wide; on the right narrow-log-notes.txt. In the conversation: your message "Start the build watch and tell me when it settles.", then a thinking row on one line: its grey time, then Thought for 3s and its arrow, with no delay, no model and no "·" after the time, then the command row "exec_command npm run watch" whose grey time line (its times, 14s, ctx 6%, cost $0.03 and the model) wraps between those parts onto a second line, each part whole, over the command "$ npm run watch" and its output "watching", then a second thinking row with no time and no model, Thought for 2s with its arrow starting at the row\'s left edge with no gap before it, then the reply "Started it; it is watching the build now." with its dim time line under it showing the time, the duration and ctx 6% and nothing after them, no ellipsis, and, under that, one dim line "Agent Tower notice: 2 commands this conversation left running detached are no longer…" that ends with an ellipsis before the right edge of the conversation. Nothing runs under the buttons at the conversation\'s right edge, and no line is cut off without an ellipsis.' },
     { engine: 'claude', agent: 'Claude Code', take: (o) => shot('nl2-claude-narrow-log', o),
       open: async () => {
         const c = await t3.open(t, 'narrow-log');
@@ -215,13 +217,17 @@ async function run(t) {
     check(!!row && inside(row) && delayed && !!row.model,
       p.engine === 'codex' ? 'on the Codex page the thinking row with its time and its model, and no delay, stays inside the log\'s column'
         : `on the ${p.agent} page the thinking row with its time, its delay and its model stays inside the log's column`, s && { column: [s.left, s.right], row });
-    check(!!row && row.lines >= 2 && row.together && /^Thought for 3s$/.test(row.label), `on the ${p.agent} page the thinking row wraps after its parts, Thought for 3s with its arrow`, row);
+    /* A Codex page's row leaves out its model in so narrow a log, as the time line under its reply does: no "·" is left to
+       end a line, and the row keeps to one line. */
+    if (p.engine === 'codex') check(!!row && row.lines === 1 && !row.modelShown && row.timeShown && row.together && /^Thought for 3s$/.test(row.label),
+      'on the Codex page the thinking row leaves out its model, as the time line under the reply does, and keeps to one line: its time, then Thought for 3s with its arrow', row);
+    else check(!!row && row.lines >= 2 && row.together && /^Thought for 3s$/.test(row.label), `on the ${p.agent} page the thinking row wraps after its parts, Thought for 3s with its arrow`, row);
     /* The row with no time: its first part is its model, at the row's left edge, where the words of a row that wraps
        start; with room kept for a time, the model would start that room in and its words under it at the edge. */
     const bare = s && s.think.find((x) => !x.time);
     check(!!bare && !bare.timeShown && !bare.elapsed && !!bare.model && inside(bare) && /^Thought for 2s$/.test(bare.label) && bare.together
       && bare.starts.length >= 1 && bare.starts.every((x) => Math.abs(x - bare.edge) <= 1),
-    `on the ${p.agent} page a thinking row with no time, as one opened from history, keeps no room for it: its model starts at the row's left edge and each of its lines starts at that edge`, s && { column: [s.left, s.right], bare });
+    `on the ${p.agent} page a thinking row with no time, as one opened from history, keeps no room for it: its first part starts at the row's left edge and each of its lines starts at that edge`, s && { column: [s.left, s.right], bare });
     const call1 = s && s.calls[0];
     check(!!call1 && inside(call1) && /ctx \d+%/.test(call1.figures) && /cost /.test(call1.figures),
       `on the ${p.agent} page the command's time line with its time, its delay and the turn's figures stays inside the log's column`, s && { column: [s.left, s.right], call: call1 });
