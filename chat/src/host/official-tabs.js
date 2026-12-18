@@ -26,7 +26,8 @@
  *
  * A Claude Code panel tab names no conversation, so the conversations are those of the processes Claude Code's panel
  * started in this extension host (entrypoint claude-vscode, a descendant of this process), matched to the tabs by
- * title and then in order. A Codex tab's resource names its conversation (openai-codex://route/.../<id>).
+ * title and then in order. On Windows a process's parent comes from a PowerShell run, which `ready()` waits for before
+ * they are read. A Codex tab's resource names its conversation (openai-codex://route/.../<id>).
  */
 
 const ASKED = 'officialTabs.offered';
@@ -187,6 +188,7 @@ async function resume(deps) {
   const left = pendingOf(state);
   if (!left.length) return { resumed: 0, missed: [] };
   log(`official tabs: opening the ${plural(left.length, 'conversation')} a move left when the window reloaded: ${left.map((p) => p.session).join(', ')}`);
+  if (typeof deps.ready === 'function') await deps.ready();
   const tabs = left.map((p) => {
     const t = tabOf(vscode, p.session, deps);
     return t ? { ...t, session: p.session, viewColumn: p.viewColumn || t.viewColumn } : { tab: null, engine: p.engine, label: p.label, viewColumn: p.viewColumn, session: p.session, busy: false };
@@ -243,6 +245,7 @@ function moveText(t, title) {
  * offer()'s. Resolves whether it opened.
  */
 async function moveOne(id, deps) {
+  if (typeof deps.ready === 'function') await deps.ready();
   const t = tabOf(deps.vscode, id, deps);
   if (!t) { await deps.open(id, 0); return true; }
   const procs = t.engine === 'claude' ? deps.panelProcesses().filter((p) => p.sessionId === id) : [];
@@ -253,6 +256,7 @@ async function moveOne(id, deps) {
  * Offers the move once, and once more at the first start after the extensions Agent Tower replaces have gone. deps:
  *   vscode, state (the workspace's Memento), log(line)
  *   panelProcesses()        [{ sessionId, pid, busy }]: Claude Code's panel processes in this extension host
+ *   ready()                 resolves once panelProcesses() can tell them (on Windows, once their parents are known)
  *   alive(pid)              whether a process still runs
  *   end(pid)                ends a process a closed tab left running
  *   titleOf(id)             a conversation's title in Agent Tower's list
@@ -270,10 +274,10 @@ async function moveOne(id, deps) {
  * conversations of a move a reload cut short it opened first (resume()).
  */
 async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end = () => {}, titleOf, titled = () => [], chatTabs, open, oldInstalled = () => false,
-  oldBefore = () => false, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs, hasRecord = () => true, openNew = null }) {
+  oldBefore = () => false, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs, hasRecord = () => true, openNew = null, ready = async () => {} }) {
   /* A move a reload cut short is finished first. */
   let resumed = 0;
-  try { resumed = (await resume({ vscode, state, log, panelProcesses, alive, end, titleOf, titled, chatTabs, open, wait, hasRecord, openNew })).resumed; } catch (e) {
+  try { resumed = (await resume({ vscode, state, log, panelProcesses, alive, end, titleOf, titled, chatTabs, open, wait, hasRecord, openNew, ready })).resumed; } catch (e) {
     log(`official tabs: the move a reload cut short was not finished: ${(e && e.message) || e}`);
   }
   const old = !!oldInstalled();
@@ -304,6 +308,7 @@ async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end
   /* Until each Claude Code tab has a conversation, or the wait is over. */
   let tabs = [], procs = [];
   for (let waited = 0; ; waited += 1000) {
+    await ready();
     tabs = officialTabs(vscode);
     procs = panelProcesses();
     matchClaude(tabs, procs, titleOf, titled);

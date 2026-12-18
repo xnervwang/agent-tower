@@ -1294,7 +1294,10 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
  * the parent exits and Windows may give that id to a later process, so a parent created after its child is none. The
  * table is kept for WIN_TABLE_MS, and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at
  * once: the names from the process up from a fresh table, else null, having started a run without waiting for it;
- * onTable(fn) hears when a run brought a table, so that a list that said only "a terminal" is read again.
+ * onTable(fn) hears when a run brought a table, so that a list that said only "a terminal" is read again. parentOf(pid)
+ * answers at once too: its parent from a fresh table that has it (0 for none), else undefined while a run it started or
+ * one under way may bring it, or 0 when no run starts (one failed less than WIN_TABLE_MS ago): a process started since
+ * the table was read is not in it.
  */
 const WIN_TABLE_MS = 60000;
 const MAX_ANCESTORS = 32;
@@ -1351,6 +1354,11 @@ function createWindowsAncestry({ run = (script) => require('./winprocs').runPowe
       const out = [];
       for (let q = pid, n = 0; q && n < MAX_ANCESTORS && table.has(q); n++) { out.push(table.get(q).name); q = windowsParent(table, q); }
       return out;
+    },
+    parentOf(pid) {
+      if (table && now() - at < tableMs && table.has(pid)) return windowsParent(table, pid);
+      read();
+      return running ? undefined : 0;
     },
     onTable(fn) { listeners.add(fn); return { dispose() { listeners.delete(fn); } }; },
   };

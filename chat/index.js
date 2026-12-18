@@ -97,6 +97,8 @@ const officialTabs = require('./src/host/official-tabs');
    Agent Tower's conversation list are in; and how many half seconds opening one waits for the list to know it. */
 const OFFICIAL_TABS_MS = 4000;
 const OFFICIAL_TABS_KNOWN_TRIES = 40;
+/* How long the move waits on Windows for the table that gives the parents of Claude Code's panel processes. */
+const OFFICIAL_TABS_PARENTS_MS = 12000;
 const ownId = require('./src/host/source-id');
 const temporary = require('./src/host/temporary');
 const { createWorkPlan } = require('./src/host/work-plan');
@@ -2440,14 +2442,20 @@ function start(context, log, gate, channel, core) {
     const claudeSessions = require('../src/engines/claude/sessions');
     const oldExtensions = require('../src/old-extensions');
     const claudeProcs = require('../src/engines/claude/processes');
-    const panelProcesses = () => {
-      const out = [];
-      for (const [sessionId, list] of claudeSessions.openProcesses()) {
-        for (const p of list) {
-          if (p.entrypoint === 'claude-vscode' && !p.machine && claudeProcs.descendsFrom(p.pid, [process.pid])) out.push({ sessionId, pid: p.pid, busy: p.status === 'busy' });
-        }
-      }
-      return out;
+    /* Windows gives a process's parent only from a PowerShell run (sessions.js windowsAncestry), so there the panel's
+       processes are read once a table that has them is in (ready()). */
+    const winAncestry = process.platform === 'win32' ? claudeSessions.windowsAncestry() : null;
+    const fromHere = (pid) => claudeProcs.descendsFrom(pid, [process.pid], winAncestry ? { parent: (q) => winAncestry.parentOf(q) || 0 } : {});
+    const panelOnes = () => [...claudeSessions.openProcesses()].flatMap(([sessionId, list]) => list.filter((p) => p.entrypoint === 'claude-vscode' && !p.machine)
+      .map((p) => ({ sessionId, pid: p.pid, busy: p.status === 'busy' })));
+    const panelProcesses = () => panelOnes().filter((p) => fromHere(p.pid));
+    const ready = async () => {
+      if (!winAncestry || !panelOnes().some((p) => winAncestry.parentOf(p.pid) === undefined)) return;
+      await new Promise((resolve) => {
+        let sub = null;
+        const timer = setTimeout(() => { if (sub) sub.dispose(); resolve(); }, OFFICIAL_TABS_PARENTS_MS);
+        sub = winAncestry.onTable(() => { clearTimeout(timer); sub.dispose(); resolve(); });
+      });
     };
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
@@ -2456,7 +2464,7 @@ function start(context, log, gate, channel, core) {
     const hasRecord = (engine, id) => engine !== 'claude' || !!backend.engineOf(id) || !!claudeSessions.transcriptOf(id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
       chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState,
-      hasRecord, openNew: async (engine, viewColumn) => !!(await newConversationId({ engine, waits: true, viewColumn })) };
+      hasRecord, openNew: async (engine, viewColumn) => !!(await newConversationId({ engine, waits: true, viewColumn })), ready };
     const oldInstalled = () => oldExtensions.found(vscode.extensions.all).length > 0;
     /* Whether Agent Tower's first gather on this machine ran while they were installed (src/switchover/state.js). */
     const oldBefore = () => { try { return require('../src/switchover/state').read().gathers.some((g) => g && g.final === false); } catch (_) { return false; } };
@@ -2470,6 +2478,7 @@ function start(context, log, gate, channel, core) {
     /* A conversation an official tab of this window holds, as one VS Code restored from before Agent Tower: that tab
        comes to the front, and a notification offers to move the conversation here. Resolves whether there was one. */
     officialHere = async (id) => {
+      await ready();
       const t = officialTabs.tabOf(vscode, id, moving);
       if (!t) return false;
       const front = await officialTabs.bringForward(vscode, t).catch((e) => { log(`bringing the tab of ${id} forward failed: ${(e && e.message) || e}`); return false; });
