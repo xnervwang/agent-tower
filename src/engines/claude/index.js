@@ -1564,9 +1564,13 @@ function createEngine(ctx = {}) {
     keepFromCleanup: async (ids, { folders = [], marginDays } = {}) => {
       const mine = sent.all();
       const entries = [];
+      /* The folders are read once for the pass: homes() reads the channels, and with them the user's Claude Code
+         settings, each time, and a pass may keep thousands of conversations. */
+      let dirs = null;
       for (const id of new Set(ids)) {
         if (!SESSION_ID.test(String(id || ''))) continue;
-        for (const h of homes()) entries.push({ id, configDir: h.dir });
+        if (!dirs) dirs = homes().map((h) => h.dir);
+        for (const configDir of dirs) entries.push({ id, configDir });
       }
       const r = await retention.keep({ entries, folders, margin: marginDays, ours: (id) => open.has(id) || mine.has(id) });
       if (r.moved || r.errors) log(`${r.moved} file(s) given a later modification time to stay ahead of the transcript cleanup, ${r.errors} error(s)`);
