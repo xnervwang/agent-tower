@@ -315,7 +315,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
   const speedsOf = () => { try { const t = tiers(); return t && typeof t === 'object' ? t : null; } catch (_) { return null; } };
-  /* The messages sent in any Codex conversation, which Up brings back in a conversation with none of its own yet. */
+  /* The messages the user sent in any Codex conversation, for the Up key in the message box of a conversation that has
+     none of its own yet. */
   const prompts = createPromptHistory({ memo });
   const sendPrompts = () => say({ type: 'cxChromePrompts', texts: prompts.list() });
   const recent = createRecentModels({ memo, conversation, engine: codex, tier: () => { const t = speedsOf(); return t && t.selected ? t.selected : null; }, log });
@@ -387,7 +388,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
           }
         }
         if (ev && ev.type === 'turnStart') recent.record();
-        /* Kept by the window as the conversation is made (chat/index.js); this page is given the list again. */
+        /* The window records the user's message (chat/index.js, as it makes the conversation); this page then gets the
+           prompts again (sendPrompts). */
         if (typedPrompt(ev)) Promise.resolve().then(sendPrompts);
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;

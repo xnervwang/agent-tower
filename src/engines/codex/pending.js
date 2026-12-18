@@ -8,12 +8,12 @@
  * "In the conversation host"): its wake-up (wakeup.js) while a window shows it, the only time one is sent, so that a
  * conversation no window shows is not kept open for its wake-up alone; an active goal, which Codex goes on working
  * toward by itself while the conversation is loaded (goals.js); the commands still running in Codex's background
- * terminals; and its sub-agents that still run, whose turns end with its app-server (subagentsOf()). The
+ * terminals; and the conversation's sub-agents that still run, whose turns end with its app-server (subagentsOf()). The
  * list is sent after each turn and again whenever it changes; the host closes an idle conversation only once it is
  * empty. A change of the goal (paused, cleared, achieved, stopped by Codex) or of the conversation's wake-up (set,
  * cleared, sent, or a window coming to show it or no longer showing it) reads the list again at once, so that an idle
- * conversation does not go on showing work left for it. Another part of the engine may add items of its own by
- * giving pending(id), an array of PendingItems.
+ * conversation does not go on showing work left for it. Another part of the engine may add items of its own by giving
+ * pending(id), an array of PendingItems.
  */
 
 const { unstarted, notLoaded } = require('./unstarted');
@@ -42,9 +42,8 @@ async function commandsOf(conv, log) {
   }
 }
 
-/* The sub-agents of `conv` that still run, as its events say (conversation.js _subagentsRunning), each checked against
-   what Codex lists of them: one Codex lists as no longer active is dropped (_subagentEnded); one it does not list, or a
-   list that cannot be read, is kept. Their turns run in the conversation's app-server, which the host must not stop. */
+/* The sub-agents of `conv` that its events show running (conversation.js _subagentsRunning), less those Codex lists as
+   no longer active (_subagentEnded). Their turns run in the conversation's app-server, which the host must not stop. */
 async function subagentsOf(conv, api) {
   const running = typeof conv._subagentsRunning === 'function' ? conv._subagentsRunning() : [];
   if (!running.length) return [];

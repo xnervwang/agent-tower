@@ -4,71 +4,78 @@
 
 'use strict';
 /*
- * Keeps the codex programs the tests start from reaching anything but this machine. What a codex reaches (Codex 0.179):
- * its model requests go where the model provider of its config.toml points (the built-in openai provider reads
- * openai_base_url there and not OPENAI_BASE_URL, so without one they go to api.openai.com or chatgpt.com); its
- * app-server, at every start, fetches the curated plugins from GitHub (git ls-remote, then api.github.com, then
- * chatgpt.com's backend) while features.plugins is on, as it is by default; where analytics is on, as Codex's own
- * extension starts it (--analytics-default-enabled), it sends its metrics to OpenAI's Statsig endpoint; a sign-in adds
- * ChatGPT's backend and the token refreshes. Codex's HTTP client (reqwest's default) and its WebSocket dialer
- * (tokio-tungstenite with its proxy feature) both take their proxy from HTTPS_PROXY, HTTP_PROXY, ALL_PROXY and NO_PROXY,
- * and git, which the plugin sync runs, takes the same through curl.
+ * This module keeps the codex programs the tests start from connecting anywhere but this machine. Codex 0.179 sends
+ * model requests to the address of the model provider selected in config.toml. The built-in openai provider reads
+ * openai_base_url from that file and ignores the OPENAI_BASE_URL environment variable. Without openai_base_url, it
+ * sends requests to api.openai.com or chatgpt.com. When features.plugins is on (the default), the app-server fetches
+ * the curated plugins from GitHub at each start. It runs git ls-remote, then contacts api.github.com and then
+ * chatgpt.com's backend. When analytics is on, codex sends metrics to OpenAI's Statsig endpoint. Codex's own extension
+ * enables analytics with --analytics-default-enabled. Signing in adds connections to ChatGPT's backend and token
+ * refreshes. Codex's HTTP client (reqwest's default) and its WebSocket dialer (tokio-tungstenite with its proxy
+ * feature) use HTTPS_PROXY, HTTP_PROXY, ALL_PROXY and NO_PROXY for their proxy settings. The plugin sync runs git,
+ * which reads the same variables through curl.
  *
  *   start({ dir })          the guard: a proxy, in a process of its own, on 127.0.0.1 that answers a connection to any
  *                           other host with 403 and records it in <dir>/events.jsonl (one JSON object a line, kind
  *                           'connect' or 'http', with the host and port asked for), and passes one to 127.0.0.1,
- *                           localhost or ::1 on (kind 'local'), and one VS Code itself makes (kind 'window': Chromium's
- *                           user agent with VS Code's in it, which reaches the proxy on Windows, see below). Resolves with { dir, port, url, env(), events(), stop() };
- *                           env() is the variables that send a program's connections to it, with the one that keeps
- *                           codex's remote control from starting (proxyEnv()).
- *   watch(guard, onEvent)   calls onEvent with each event but 'local' as soon as it is recorded (it reads every 200 ms),
- *                           a refused start (kind 'refused') among them. Returns a function that stops it after reading
- *                           once more.
+ *                           localhost or ::1 on (kind 'local'), and one VS Code itself makes (kind 'window'). VS Code's
+ *                           own requests reach the proxy only on Windows. The proxy recognizes them by the VS Code name
+ *                           in Chromium's user agent. Resolves with { dir, port, url, env(), events(), stop() }; env()
+ *                           gives the variables that point a program's connections at the proxy, plus the one that
+ *                           keeps codex's remote control from starting (proxyEnv()).
+ *   watch(guard, onEvent)   reads the events file every 200 ms and calls onEvent for each new event except 'local' and
+ *                           'window'. This includes starts a check refused (kind 'refused', from wrap() and
+ *                           refuseIfFar()). Returns a function that reads the file once more before it stops watching.
  *   describe(event)         one line on an event, naming what was asked for.
  *   checkConfig({ codexHome, cwd, args, env })
  *                           { ok, problems, providers }: whether each model provider the configuration selects has its
- *                           address on 127.0.0.1, localhost or ::1: the top level's model_provider (openai when none),
- *                           the profile in use and every profile, read from /etc/codex/config.toml, CODEX_HOME's and
- *                           each .codex/config.toml from the project's root (its .git) down to `cwd`, and the -c and
- *                           --profile of `args`.
- *                           A problem names the key and its file.
+ *                           address on 127.0.0.1, localhost or ::1: the model_provider of the profile in use, else the
+ *                           top level's (openai when none), and every profile's, read from /etc/codex/config.toml (not
+ *                           on Windows), CODEX_HOME's and each .codex/config.toml from the project's root (its .git)
+ *                           down to `cwd`, and the -c overrides and --profile of `args`. A problem names the key and
+ *                           the files read.
  *   writeLocalConfig(codexHome, { baseUrl })
- *                           adds to CODEX_HOME's config.toml, keeping all it holds, what keeps a codex on this machine:
- *                           a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing answers) when it names
- *                           none, and, where they are not set, openai_base_url at 127.0.0.1:9 (for conversations whose
- *                           rollout recorded the built-in openai provider, which they go on with), analytics off, the
- *                           metrics exporter none and the plugins feature off. Returns the file.
- *   wrap(real, at, guard)   writes at `at` a program (bash) that runs checkConfig as codex would see it (its CODEX_HOME,
- *                           its folder, its arguments) and then `real` under the name it was started by, with env()'s
- *                           variables; a refused start is recorded and exits 1, and its reason goes to stderr.
+ *                           preserves existing settings in CODEX_HOME's config.toml and adds the settings that keep
+ *                           codex on this machine: a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing
+ *                           answers) when config.toml sets neither model_provider nor profile, the provider's table
+ *                           kept as it is when the file already has that table; and openai_base_url at 127.0.0.1:9 (for
+ *                           conversations whose rollout recorded the built-in openai provider: they keep using it when
+ *                           resumed), analytics turned off, no metrics exporter and the plugins feature turned off,
+ *                           each only where the file does not set it, and not in a table the file writes inline or with
+ *                           dotted keys. Returns the file's path.
+ *   wrap(real, at, guard)   writes a bash script at `at`. The script runs checkConfig with the CODEX_HOME, working
+ *                           directory and arguments codex would use. If the check fails, the script records the
+ *                           refusal, prints the reason to stderr and exits with status 1. Otherwise it runs `real` with
+ *                           env()'s variables under the name used to start the script.
  *   guardExtensions(dir, guard)
  *                           puts such a program in place of the codex that each openai.chatgpt folder in extensions
  *                           folder `dir` ships, which Codex's own panel runs and Agent Tower runs for a channel that
  *                           names no program. The codex moves to bin/<platform>/.codex-net-guard/, beside links to the
- *                           files it finds next to itself. Returns { wrapped, skipped }. On Windows a codex.exe cannot be
- *                           stood in for by a script, so each is skipped with the reason (see "On Windows" below).
+ *                           files it finds next to itself. Returns { wrapped, skipped }. On Windows, a script cannot
+ *                           replace codex.exe, so guardExtensions skips each codex.exe and gives the reason.
  *   guardPath(env, guard)   the same for the first codex on env's PATH: a folder holding the program is put first on
- *                           env.PATH. Returns the codex stood in for, or ''. On Windows it only finds the codex.exe or
- *                           codex.cmd there and returns it, leaving PATH as it is.
+ *                           env.PATH. Returns the path to the codex that the wrapper takes precedence over, or '' if
+ *                           there is none. On Windows it only finds the codex.exe or codex.cmd there and returns it,
+ *                           leaving PATH as it is.
  *   guardProgram(real, guard, { codexHome, cwd, env })
- *                           the program to start in place of codex program `real` that a test names itself (a channel's
- *                           program, say): a wrapper of wrap() in <guard dir>/programs/; on Windows `real` itself, whose
- *                           configuration is checked now when `codexHome` is given, and whose starter (the channel's
- *                           env, or the window) must then give it env()'s variables.
+ *                           what to start instead of a codex program `real` that a test names itself (a channel's
+ *                           program, say): a wrapper of wrap() in <guard dir>/programs/; on Windows `real` itself,
+ *                           whose configuration is checked now when `codexHome` is given, and whose starter (the
+ *                           channel's env, or the window) must then give it env()'s variables.
  *   refuseIfFar({ codexHome, cwd, env }, guard)
  *                           checkConfig() once, now, recording a refusal (kind 'refused') when it fails: the check a
- *                           window gets before it starts where its codex cannot be stood in for.
+ *                           window gets before it starts when its codex cannot be wrapped (on Windows).
  *
- * On Windows: the window that may start such a codex is started with env()'s variables in its environment, which the
- * codex programs it starts inherit (Codex's extension and Agent Tower pass their extension host's environment on), and
- * with http.proxySupport off, so that the extension host's own requests do not go to the proxy. VS Code's own requests
- * (the marketplace, its CDN) then come to the proxy as well, with Chromium's user agent, and are passed on as 'window';
- * the extensions are installed before, by its command line, which does not get the variables. The configuration is checked once before the window starts
- * (refuseIfFar), not at each start of codex; a refusal there fails the step under way, and the window still starts,
- * with the proxy in its environment.
+ * On Windows, the window starts with env()'s variables. Codex's extension and Agent Tower pass the extension host's
+ * environment to the codex programs they start. The window starts with http.proxySupport off so the extension host's
+ * own requests bypass the proxy. VS Code's own requests (the marketplace, its CDN) then come to the proxy as well, with
+ * Chromium's user agent, and are passed on as 'window'; before the window starts, VS Code's command line installs the
+ * extensions without the proxy variables. refuseIfFar checks the configuration once before the window starts. If
+ * refuseIfFar refuses the configuration, the current test step fails, but the window still starts with the proxy in its
+ * environment.
  *
- * As a program: `node codex-net-guard.js --serve <dir>` is the proxy, which ends when its stdin does, and
- * `node codex-net-guard.js --check <dir> [codex's arguments]` is the check a wrapper runs.
+ * As a program: `node codex-net-guard.js --serve <dir>` is the proxy, which ends when its stdin does, and a wrapper
+ * runs `node codex-net-guard.js --check <dir> [codex's arguments]` to check the configuration.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -84,7 +91,7 @@ const EVENTS = 'events.jsonl';
 const PORT_FILE = 'port';
 /* The folder beside a wrapper that holds the codex it runs. */
 const HIDDEN = '.codex-net-guard';
-/* The first lines of a wrapper say this, so that it is not wrapped again. */
+/* A wrapper's first lines carry this mark, so a wrapper is never wrapped again. */
 const MARK = 'codex-net-guard wrapper';
 const PROVIDER = 'local-test';
 /* Port 9 (discard): no test listens there, so a turn sent to it fails on this machine. */
@@ -108,7 +115,7 @@ function isLocalUrl(u) {
 /* ---------- config.toml ---------- */
 
 /* TOML as far as Codex's configuration uses it: tables, arrays of tables, dotted and quoted keys, strings of the four
-   kinds, numbers, booleans, arrays and inline tables; a date is kept as its text. Throws with the line of an error. */
+   kinds, numbers, booleans, arrays and inline tables; a date is kept as its text. An error names the file and line. */
 function parseToml(text, file = 'config.toml') {
   const root = {};
   let cur = root;
@@ -249,7 +256,7 @@ function parseToml(text, file = 'config.toml') {
     const s = i;
     while (i < n && !/[,\]}\s#]/.test(text[i])) i++;
     let raw = text.slice(s, i);
-    /* A date and a time with a space between them. */
+    /* TOML allows a space in place of the T between a date and a time. */
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw) && text[i] === ' ' && /^\d{2}:/.test(text.slice(i + 1, i + 4))) {
       const s2 = ++i;
       while (i < n && !/[,\]}\s#]/.test(text[i])) i++;
@@ -306,7 +313,7 @@ function parseToml(text, file = 'config.toml') {
   return root;
 }
 
-/* `b` laid over `a`: tables merge, anything else of `b` stands. */
+/* `b` on top of `a`: tables are merged key by key, and any other value in `b` replaces the one in `a`. */
 function merge(a, b) {
   const out = { ...a };
   for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(out[k]) ? merge(out[k], v) : v;
@@ -314,9 +321,10 @@ function merge(a, b) {
 }
 
 /* The configuration files Codex reads for a start in `cwd`, lowest first: the system's, CODEX_HOME's, and the
-   .codex/config.toml of each folder from the project's root down to `cwd`, the root being the nearest folder above with
-   a .git (one with a HEAD, or a file), or `cwd` itself where there is none, and CODEX_HOME's own .codex left out.
-   Codex takes the project's ones from a trusted project only; all are read here, which is the stricter. */
+   .codex/config.toml of each folder from the project's root down to `cwd`. The root is the nearest folder above with a
+   .git (a folder with a HEAD, or a file), or `cwd` itself when there is none; CODEX_HOME's own .codex folder is
+   skipped. Codex reads a project's files only when the project is trusted; this reads them all, which can only add
+   problems. */
 function configFiles(codexHome, cwd, platform = process.platform) {
   const out = [];
   const real = (f) => { try { return fs.realpathSync(f); } catch (_) { return path.resolve(f); } };
@@ -338,7 +346,8 @@ function configFiles(codexHome, cwd, platform = process.platform) {
   return out;
 }
 
-/* The -c key=value overrides and the --profile of codex's arguments `args`: { overrides: [[parts, value]], profile }. */
+/* Reads the -c key=value overrides and the --profile from codex's arguments `args`: { overrides: [[parts, value]],
+   profile }. */
 function cliOverrides(args) {
   const overrides = [];
   let profile = '';
@@ -361,8 +370,8 @@ function cliOverrides(args) {
   return { overrides, profile };
 }
 
-/** Whether the model providers a codex started with `args` in `cwd` on CODEX_HOME `codexHome` selects all have their
-    address on this machine: { ok, problems, providers: [{ id, where, url, from }] }. */
+/** Checks that each model provider a codex would select has its address on this machine, given the codex's arguments
+    `args`, its folder `cwd` and CODEX_HOME `codexHome`: { ok, problems, providers: [{ id, where, url, from }] }. */
 function checkConfig({ codexHome, cwd = process.cwd(), args = [], env = process.env } = {}) {
   const problems = [];
   let cfg = {};
@@ -401,16 +410,17 @@ function checkConfig({ codexHome, cwd = process.cwd(), args = [], env = process.
     } else if (LOCAL_BUILT_IN[id]) {
       url = env.CODEX_OSS_BASE_URL || LOCAL_BUILT_IN[id];
       from = env.CODEX_OSS_BASE_URL ? 'CODEX_OSS_BASE_URL' : `the built-in ${id} provider`;
-    } else from = t ? `model_providers.${id}, which has no base_url` : `"${id}", which no [model_providers.${id}] of ${where} defines`;
+    } else from = t ? `model_providers.${id}, which has no base_url` : `"${id}", which no [model_providers.${id}] table in ${where} defines`;
     providers.push({ id, where: key, url, from });
     if (!isLocalUrl(url)) {
-      problems.push(`${key} selects the model provider "${id}", whose address ${url ? `${url} (${from})` : `is not known (${from})`} is not on this machine (${LOCAL_HOSTS.join(', ')}); in ${where}`);
+      problems.push(`${key} selects the model provider "${id}", whose address ${url ? `${url} (${from})` : `is not known (${from})`} is not on this machine (${LOCAL_HOSTS.join(', ')}); files read: ${where}`);
     }
   }
   return { ok: !problems.length, problems, providers };
 }
 
-/** Adds to CODEX_HOME `codexHome`'s config.toml what keeps a codex on this machine, keeping what it holds. */
+/** Adds the settings that keep a codex on this machine to CODEX_HOME `codexHome`'s config.toml, leaving its other
+    settings as they are. */
 function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
   fs.mkdirSync(codexHome, { recursive: true });
   const file = path.join(codexHome, 'config.toml');
@@ -421,9 +431,9 @@ function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
   if (text && !text.endsWith('\n')) text += '\n';
   let head = '';
   const tail = [];
-  /* A conversation goes on with the provider its rollout recorded, not the one config.toml selects: one written by the
-     built-in openai provider, as a real conversation and the test corpus's are, has its Responses WebSocket opened as
-     soon as it is resumed. That provider takes openai_base_url, so it is pointed at this machine too. */
+  /* A conversation goes on with the provider its rollout recorded, not the one config.toml selects. Real conversations
+     and the test corpus's were written by the built-in openai provider, so Codex opens their Responses WebSocket as
+     soon as they are resumed. That provider takes openai_base_url, so it is pointed at this machine too. */
   if (cfg.openai_base_url === undefined) head += `openai_base_url = ${JSON.stringify(NOWHERE)}\n`;
   if (cfg.model_provider === undefined && cfg.profile === undefined) {
     head += `model_provider = "${PROVIDER}"\n`;
@@ -453,9 +463,9 @@ function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
 
 /* ---------- the proxy ---------- */
 
-/* VS Code's own requests, which on Windows come to the proxy too when the window has its variables (the extension
-   marketplace, its CDN): Chromium's user agent with VS Code's name in it. Codex's clients send no user agent on a
-   CONNECT, and git sends its own. */
+/* VS Code's own requests, which on Windows come to the proxy too when the window has the guard's variables (the
+   extension marketplace, its CDN): Chromium's user agent with VS Code's name in it. Codex's clients send no user agent
+   on a CONNECT, and git sends its own. */
 const isWindowOwn = (agent) => /\bCode\/\d/.test(agent) && /\bElectron\/\d/.test(agent);
 
 function record(dir, e) {
@@ -529,7 +539,7 @@ function proxyEnv(url) {
     CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED: '1' };
 }
 
-/** Starts the guard of folder `dir`: its proxy in a process of its own, which ends with this one. */
+/** Starts the guard for folder `dir`: its proxy runs in a child process that exits when this process does. */
 async function start({ dir, timeoutMs = 15000 } = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const portFile = path.join(dir, PORT_FILE);
@@ -557,7 +567,8 @@ async function start({ dir, timeoutMs = 15000 } = {}) {
   };
 }
 
-/** Calls onEvent with each event of `guard` but 'local' and 'window', as soon as it is recorded; returns stop(). */
+/** Calls onEvent with each event of `guard` but 'local' and 'window', as soon as it is recorded; returns a function
+    that stops watching. */
 function watch(guard, onEvent, every = 200) {
   let seen = 0;
   const read = () => {
@@ -572,10 +583,10 @@ function watch(guard, onEvent, every = 200) {
 
 function describe(e) {
   if (e.kind === 'refused') {
-    return `${e.before ? 'the configuration the codex of a window would start with, checked before the window started, reaches beyond this machine' : 'a codex was not started, as it could reach beyond this machine'}: `
+    return `${e.before ? 'checked before the window started, the configuration a window\'s codex would start with reaches beyond this machine' : 'a codex was not started, as it could reach beyond this machine'}: `
       + `${(e.problems || []).join('; ')} (CODEX_HOME ${e.codexHome}, folder ${e.cwd})`;
   }
-  if (e.kind === 'garbled') return `the guard's proxy got what is not an HTTP request (${e.error})`;
+  if (e.kind === 'garbled') return `the guard's proxy got a connection that did not speak HTTP (${e.error})`;
   const what = e.kind === 'http' ? `${e.method} http://${e.host}${e.port === 80 ? '' : `:${e.port}`}${e.path || ''}` : `${e.host}:${e.port}`;
   return `a codex tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''}; the tests' codex programs may connect only to this machine`;
 }
@@ -591,14 +602,14 @@ function isWrapper(file) {
   } catch (_) { return false; }
 }
 
-/** Writes at `at` the program that checks codex's configuration and runs `real` with `guard`'s proxy. */
+/** Writes a script at `at` that checks codex's configuration and then runs `real` through `guard`'s proxy. */
 function wrap(real, at, guard) {
   if (process.platform === 'win32') throw new Error('codex-net-guard: the program in place of codex is a bash script, which Windows does not start for codex.exe');
   const vars = Object.entries(guard.env()).map(([k, v]) => `${k}=${quote(v)}`).join(' ');
   fs.writeFileSync(at, [
     '#!/bin/bash',
     `# ${MARK} (test/vscode/lib/codex-net-guard.js): checks the configuration codex would run with, then runs it with`,
-    '# its connections sent to the guard\'s proxy, under the name it was started by.',
+    '# its connections sent to the guard\'s proxy, under the name this script was started by.',
     `${quote(process.execPath)} ${quote(__filename)} --check ${quote(guard.dir)} "$@" || exit 1`,
     `export ${vars}`,
     `exec -a "$0" ${quote(real)} "$@"`,
@@ -607,7 +618,7 @@ function wrap(real, at, guard) {
   return at;
 }
 
-/** Puts the program of wrap() in place of the codex of each openai.chatgpt folder in extensions folder `dir`. */
+/** Replaces the codex in each openai.chatgpt folder under extensions folder `dir` with the script wrap() writes. */
 function guardExtensions(dir, guard, platform = process.platform) {
   const wrapped = [], skipped = [];
   let names = [];
@@ -621,7 +632,7 @@ function guardExtensions(dir, guard, platform = process.platform) {
       const exe = path.join(folder, platform === 'win32' ? 'codex.exe' : 'codex');
       if (!fs.existsSync(exe)) continue;
       if (platform === 'win32') {
-        skipped.push({ program: exe, why: `${exe} is not stood in for, as Windows starts no script for it: its config.toml is checked before the window starts, and the window gets the proxy's variables` });
+        skipped.push({ program: exe, why: `${exe} is left in place, as Windows cannot run a script in its stead: its config.toml is checked before the window starts, and the window gets the proxy's variables` });
         continue;
       }
       /* One already in place is left as it is: bash reads a script as it runs it, so a wrapper being started must not
@@ -643,8 +654,8 @@ function guardExtensions(dir, guard, platform = process.platform) {
   return { wrapped, skipped };
 }
 
-/** Puts the program of wrap() first on env.PATH in place of the first codex there; returns that codex or ''. On Windows
-    it returns the first codex.exe or codex.cmd there and changes nothing. */
+/** Puts a wrap() wrapper for the first codex on env.PATH ahead of it on the PATH and returns that codex, or ''. On
+    Windows it returns the first codex.exe or codex.cmd on the PATH and changes nothing. */
 function guardPath(env, guard, platform = process.platform) {
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
   if (platform === 'win32') {
@@ -668,7 +679,7 @@ function guardPath(env, guard, platform = process.platform) {
   return real;
 }
 
-/** The program to start in place of codex program `real`: a wrapper of wrap(), or on Windows `real` itself. */
+/** What to start instead of codex program `real`: a wrapper script from wrap(), or on Windows `real` itself. */
 function guardProgram(real, guard, { codexHome = '', cwd = process.cwd(), env = process.env, platform = process.platform } = {}) {
   if (platform === 'win32') {
     if (codexHome) refuseIfFar({ codexHome, cwd, env }, guard);

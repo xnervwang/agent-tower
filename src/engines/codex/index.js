@@ -96,7 +96,7 @@ const ARCHIVED = /\bis archived\b/i;
 const NO_METADATA = /does not support metadata updates/i;
 /* The warning for conversations Codex would not take out of its archive, whose details the window's log has. */
 const unarchiveWarning = (n) => `${n} conversation${n === 1 ? '' : 's'} could not be unarchived; the output "${brand.displayName} Chat" lists them.`;
-/* The approval mode picked for a new conversation, kept in the engine's own folder for the next one. */
+/* The approval mode picked for a new conversation, kept in the engine's own folder (ownDir, below) for the next one. */
 const MODE_FILE = 'codex-mode.json';
 /* The memory switches picked for a new conversation, kept beside it for the next one. */
 const MEMORY_FILE = 'codex-memories.json';
@@ -125,7 +125,7 @@ function listFilesStamp(home) {
   if (!names.length) return '';
   return names.map((n) => { try { const st = fs.statSync(path.join(home, n)); return `${n}:${st.mtimeMs}:${st.size}`; } catch (_) { return `${n}:gone`; } }).join('|');
 }
-/* The folder the engine keeps its own files in: ctx.dataDir, else (as in the checks) ctx.storageDir. */
+/* The folder the engine keeps its own files in: ctx.dataDir, or ctx.storageDir in the unit checks that give none. */
 const ownDir = (ctx) => String((ctx && (ctx.dataDir || ctx.storageDir)) || '');
 /* The modification time and size of file `f`, as one string; '' when there is none. */
 function stampOf(f) {
@@ -277,25 +277,25 @@ function modelInfoOf(m) {
 /*
  * ctx (src/engines/contract.js): this engine reads log, channels() and env, and codexSettings() when given: the
  * contextWindow setting (src/engines/codex/codex-config.js), applied to each conversation it starts, resumes or forks,
- * and skillsListBudget and disabledSkills, written into Codex's config.toml (skill-settings.js); followUpQueueMode, what
- * a message sent while a turn runs does, and reviewDelivery, where /review runs (conversation.js); and timeZone, the
- * reader's time zone, which each message tells Codex (tellTimeZone is for the work plan plugin's own sentence,
- * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this
- * extension host's pid), home, version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of
- * LEAVING_WAIT_MS), moveWaitMs (in place of MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of QUIET_LIST_MS), initTimeoutMs (how long
- * an app-server has to answer initialize: app-server.js), outputSchedule(fn, ms) (in place of setTimeout for the waits
- * after which what a running command printed is passed on, returning a function that calls one off: live-output.js), relaunchLookMs (in place of
- * conversation.js RELAUNCH_LOOK_MS), alive(pid) (whether a process runs, where there is no /proc to read), platform and arch (in place of
- * process.platform and process.arch, for finding the program; platform also for whether /proc is read for commands
- * left running, src/engines/codex/background.js).
+ * and skillsListBudget and disabledSkills, written into Codex's config.toml (skill-settings.js); followUpQueueMode,
+ * what a message sent while a turn runs does, and reviewDelivery, where /review runs (conversation.js); and timeZone,
+ * the reader's time zone, which each message tells Codex (tellTimeZone is for the work plan plugin's own sentence,
+ * plugin.js). For tests also spawn, proc (the /proc folder), hostPid (in place of this extension host's pid), home,
+ * version, openWaitMs (in place of OPEN_WAIT_MS), leavingWaitMs (in place of LEAVING_WAIT_MS), moveWaitMs (in place of
+ * MOVE_WAIT_MS), serverIdleMs (in place of SERVER_IDLE_MS), quietListMs (in place of QUIET_LIST_MS), initTimeoutMs
+ * (how long an app-server has to answer initialize: app-server.js), outputSchedule(fn, ms) (in place of setTimeout for
+ * the waits after which what a running command printed is passed on, returning a function that calls one off:
+ * live-output.js), relaunchLookMs (in place of conversation.js RELAUNCH_LOOK_MS), alive(pid) (whether a process runs,
+ * where there is no /proc to read), platform and arch (in place of process.platform and process.arch, for finding the
+ * program; platform also for whether /proc is read for commands left running, src/engines/codex/background.js).
  */
 function createEngine(ctx = {}) {
   /* The window and the conversation host both name the engine at the start of each line it logs. */
   const log = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
-  /* What the engine keeps for every window goes into its own folder for the whole machine (ctx.dataDir), with what the
-     VS Code profiles' storage folders held brought in once, before anything here reads it (the merge is done when the
-     call returns); ctx.storageDir stays where VS Code's own storage is read beside it (earlier-colors.js) and where an
-     earlier build may have downloaded a Python (plugin.js). */
+  /* What the engine keeps for every window goes into its own folder for the whole machine (ctx.dataDir). What the VS
+     Code profiles' storage folders held is brought in once, before anything here reads it (the merge is done when
+     mergeOnce returns). earlier-colors.js reads VS Code's own storage beside ctx.storageDir, and an earlier build may
+     have downloaded a Python into ctx.storageDir (plugin.js). */
   const dataDir = ownDir(ctx);
   if (ctx.dataDir) mergeOnce({ to: ctx.dataDir, from: profileStorageDirs(ctx.storageDir), log });
   const baseEnv = ctx.env || process.env;
@@ -308,9 +308,10 @@ function createEngine(ctx = {}) {
   const version = ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })();
   const servers = new Map();
   /* How a channel starts Codex: its program, arguments and variables. An app-server started otherwise than its channel
-     now says takes no new turn (channelsChanged). A path is taken with its folder as the folder it is, so one folder
-     reached by two paths (as /home and /local/home can be) is no change; the file's own name is kept, since a toolbox's
-     shims are links to one program that does what it is named after. */
+     now says takes no new turn (channelsChanged). Each absolute path among the program and its arguments is compared
+     with its folder resolved (fs.realpathSync), so one folder reached by two paths (through a symbolic link, say) is no
+     change; the file name itself is kept, since a toolbox's shims are links to one program that acts on the name it was
+     called by. */
   const realFile = (p) => {
     if (typeof p !== 'string' || !p || !path.isAbsolute(p)) return p;
     try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (_) { return p; }
@@ -371,7 +372,8 @@ function createEngine(ctx = {}) {
   const open = new Map();
   const sessionListeners = new Set();
   const unsent = createUnsentIds({ dir: dataDir, log });
-  /* The conversations whose queue the user's stop left waiting, which opening one again keeps paused (paused-queues.js). */
+  /* The conversations the user stopped with follow-ups still queued; their queues stay paused when they are opened
+     again (paused-queues.js). */
   const pausedQueues = createPausedQueues({ dir: dataDir, log });
   /* The models each channel's Codex lists (modelList), by channel name, { list, at }: channels can run Codexes with
      models of their own (another account, provider or profile). `serverChannel` is the channel of each app-server. */
@@ -466,8 +468,8 @@ function createEngine(ctx = {}) {
       }
       return reads;
     };
-    /* Whether a row belongs to the window whose folders opts.folders are (session-list.js inWindow): the parts read
-       nothing for the rows of other folders, such as the newest conversations of the machine the list asks Codex for,
+    /* Whether a row belongs to the window with folders opts.folders (session-list.js inWindow). The engine's parts read
+       nothing more for rows of other folders, such as the machine's newest conversations that the list asks Codex for,
        and the listing leaves them out. */
     const inWindow = typeof part.listing.inWindow === 'function' ? (cwd) => part.listing.inWindow(cwd, opts) : () => true;
     for (const { info, thread: t } of rows) {
@@ -493,7 +495,7 @@ function createEngine(ctx = {}) {
         if (reading) later.push(reading);
         later.push(...fieldsOf(info, t));
       } else if (reading) {
-        /* Its folder now may be the window's: read for it once that is known. */
+        /* The reading may move the row into one of the window's folders; its fields are read once it has. */
         later.push(reading.then(() => (inWindow(info.cwd) ? Promise.all(fieldsOf(info, t)) : null)));
       }
     }
@@ -684,10 +686,10 @@ function createEngine(ctx = {}) {
      approvalsReviewer, profile? }. */
   const policyOf = (r) => (r && r.approvalPolicy ? { approvalPolicy: r.approvalPolicy, sandbox: r.sandbox || null, approvalsReviewer: r.approvalsReviewer || 'user',
     ...(r.activePermissionProfile && r.activePermissionProfile.id ? { profile: String(r.activePermissionProfile.id) } : {}) } : null);
-  /* The approval mode picked last on this machine, in any conversation, or '': Codex's composer starts new conversations
-     in it and shows it in place of an open conversation's own (conversation.js keptOver). A window that runs its own
-     engine (agentTower.chat.runInBackground off) shares the file with the others, so what it read is read again once
-     the file is not as it was then (stampOf). */
+  /* The approval mode picked last on this machine, in any conversation, or '': Codex's composer starts new
+     conversations in it and shows it in place of an open conversation's own (conversation.js keptOver). A window that
+     runs its own engine (agentTower.chat.runInBackground off) shares the file with the others, so it reads the file
+     again whenever its time or size has changed (stampOf). */
   const modeFile = dataDir ? path.join(dataDir, MODE_FILE) : '';
   let keptMode = null;
   let modeStamp = '';
@@ -798,7 +800,7 @@ function createEngine(ctx = {}) {
   const memoryFile = dataDir ? path.join(dataDir, MEMORY_FILE) : '';
   let keptMemories;
   let memoryStamp = '';
-  /* Read again once the file is not as it was, as the approval mode is. */
+  /* Read again when the file's time or size changes, like the approval mode. */
   const readMemories = () => {
     const stamp = stampOf(memoryFile);
     if (keptMemories !== undefined && stamp === memoryStamp) return keptMemories;
@@ -1716,8 +1718,8 @@ function createEngine(ctx = {}) {
       await Promise.all([...all.map((e) => e.ready.then((h) => h.stop(), () => {})), ...old.map((h) => Promise.resolve(h.stop()).catch(() => {}))]);
     },
   };
-  /* The folder conversation `id`, listed in `from`, which is gone, goes on in as the engine knows it now (listWith): the
-     open conversation's, else the one thread/read gave for that listed folder; '' when not known yet. */
+  /* Where conversation `id` goes on now that its listed folder `from` is gone, as the engine knows it (listWith): the
+     open conversation's folder, else the one thread/read gave for that listed folder; '' when not known yet. */
   const folderOf = (id, from) => {
     const live = open.get(String(id));
     if (live && live.cwd) return realPath(live.cwd);

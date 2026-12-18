@@ -20,9 +20,10 @@
  * (otherCopies). This copy is installed and loaded whatever else Codex loads; status() names the others, so that the
  * window can say a conversation runs both copies' hooks. A copy no installed extension keeps any more, which an
  * uninstalled extension left registered, has its registration taken out (plugin-strays.js, the engine's
- * dropStrayPlugins), as has one of an extension Agent Tower replaces, installed or not. The plans of such a copy move into this copy's
- * data directory, then and, for one set not to be loaded, at each install (plugin-strays.js takeOverPlans); the first
- * install keeps this copy from loading when the user had Codex stop loading another copy.
+ * dropStrayPlugins), as has one of an extension Agent Tower replaces (src/old-extensions.js), whether or not that
+ * extension is still installed. The plans of such a copy move into this copy's data directory, then and, for one set
+ * not to be loaded, at each install (plugin-strays.js takeOverPlans); the first install keeps this copy from loading
+ * when the user had Codex stop loading another copy.
  *
  * Plans can also be left where no registration points to them: an uninstall copies them into
  * <CODEX_HOME>/agent-work-plan-plans-<time>/ before it removes its plugin, this extension's own as well as that of the
@@ -467,9 +468,9 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * to be loaded keeps this one from loading too: the user turned the work plan off in that copy, and this one takes its
  * place. Before staging, the plans of the other copies config.toml sets not to be loaded and no installed extension
  * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), the links
- * left by earlier moves go once they are old (dropOldLinks), and Codex's cache of the copies the extensions Agent Tower
- * replaces installed goes once no codex program can run them (dropOldCaches, not waited for; a window's pass looks too,
- * chat/src/host/codex-work-plan.js, since it may not start Codex at all).
+ * left by earlier moves go once they are old (dropOldLinks), and Codex's cache of the plugin copies that the extensions
+ * Agent Tower replaces had installed goes once no codex program can run them (dropOldCaches, not waited for; the
+ * window's work-plan pass looks too, chat/src/host/codex-work-plan.js, since it may not start Codex at all).
  * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key, and then
  * those other copies' registration is taken out of config.toml (plugin-strays.js dropOffStrays). Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and
@@ -529,13 +530,12 @@ async function setLoaded({ server, enabled } = {}) {
 }
 
 /*
- * The plugin follows the token mode. With `unload` (Interface features) Codex is told not to load it and UNLOADED_MARKER
- * is left beside the plans; any other mode that finds the marker calls `load` (by default: load it, installing it from
- * `source` fitted to `python` when Codex does not hold this copy as it would be staged for `python` now, so that a
- * Python installed or removed while the mode had the plugin unloaded is the one its hooks start with) and removes the
- * marker. The marker tells a plugin the mode stopped from one the user stopped, which is left as it is. It is written
- * first, so a failed write to Codex leaves a marker
- * rather than a plugin nothing will load.
+ * The plugin follows the token mode. With `unload` (Interface features) Codex is told not to load it and
+ * UNLOADED_MARKER is left beside the plans; any other mode that finds the marker calls `load` (by default: load it,
+ * installing it from `source` fitted to `python` when Codex does not hold this copy as it would be staged for `python`
+ * now, so that a Python installed or removed while the mode had the plugin unloaded is the one its hooks start with)
+ * and removes the marker. The marker tells a plugin the mode stopped from one the user stopped, which is left as it
+ * is. It is written first, so a failed write to Codex leaves a marker rather than a plugin nothing will load.
  * Resolves to 'unloaded', 'loaded', 'failed' (`load` resolved to false; the marker stays) or 'left'.
  */
 async function followTokenMode({ server, home, unload, load, agentTowerHome, source = SOURCE, python = SHIPPED_PYTHON, platform = process.platform,

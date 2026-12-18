@@ -69,12 +69,12 @@ function changedFields(previous, value) {
 /* Where Browse directory goes: Codex's directory of plugins on ChatGPT. */
 const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
-/* Whether Codex pages show the context meter, `c` the agentTower.chat settings: agentTower.chat.codex.contextMeter,
-   which Codex Settings' Show context usage sets for Codex pages alone, once it has a value of its own; until then the
-   setting every agent's pages share, agentTower.chat.contextMeter, where the user has set that one; else none, as
-   Codex's own page has Show context usage off in a new setup. */
-/* Here rather than in codex-settings.js, which the conversation host's copy leaves out (src/agent-host/install.js COPIED):
-   this file is in it. */
+/* Whether Codex pages show the context meter, from the agentTower.chat settings `c`:
+   agentTower.chat.codex.contextMeter, which Codex Settings' Show context usage sets, once it has a value of its own;
+   until then agentTower.chat.contextMeter, which every agent's pages share, where the user has set that one; else off,
+   as Codex's own page has Show context usage off in a new setup. */
+/* Here rather than in codex-settings.js, because the conversation host's copy leaves that file out and keeps this one
+   (src/agent-host/install.js COPIED). */
 function codexContextMeter(c) {
   const setIn = (key) => {
     let v = null;
@@ -90,7 +90,8 @@ function codexContextMeter(c) {
 const GENERAL = Object.freeze({
   reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
   followUp: { key: 'codex.followUpQueueMode', values: ['queue', 'steer'], fallback: 'queue' },
-  /* Codex pages' own, which falls back on the setting every agent's pages share until it is set (codexContextMeter). */
+  /* Codex pages' own; until it is set, codexContextMeter falls back on the setting every agent's pages share where the
+     user has set that one. */
   contextMeter: { key: 'codex.contextMeter', values: [true, false], fallback: false },
 });
 /* Send message's setting, and the older switch it falls back on while that setting is not there. */

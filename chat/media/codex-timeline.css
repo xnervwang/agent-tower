@@ -279,16 +279,13 @@ body.cx-tl #log .cx-unshown {
 }
 
 /* The row under a turn's reply, as the other agents' pages draw it (claude-reply-room.css): its buttons, then its time
-   line with the turn's figures, on one line. A Codex page has no room marks (chat.js markLines gives those to the other
-   pages alone), so the row is kept under each reply that has the buttons, the last of its turn, and under the log's
-   last reply while it still comes in, so that neither its words nor its time line move when the buttons and the
-   figures come in at the turn's end. The row is 24px high, or 1.2 of the reply's type where that is more (a length
-   worked out on the reply, so that the line in the stamp's smaller type is exactly as high), 3px under the words. Its
-   buttons are 24px wide with a 16px icon, side by side with no gap, the first 5px out of the words' left edge; the
-   time line starts 6px after room for four of them, Copy, Bookmark, Auto-review stats where the turn's review
-   rejected a command (codex-chrome.js) and the …, so that a button that comes or goes does not move it. Branch in new
-   chat is in the … menu on this page (codex-chrome.css), and takes no room in the row. In a page no wider than 380px
-   the buttons are 20px wide and the row starts 3px out, as on the other pages. */
+   line with the turn's figures (time, context, model), on one line. A Codex page has no room marks (chat.js markLines
+   gives those to the other pages alone), so the row is kept under each reply that has the buttons (the last of its
+   turn) and under the log's last reply while it still comes in: its words and its time line then stay put when the
+   buttons and the figures come in at the turn's end. The row's height is computed on the reply (1.2em, at least 24px),
+   so that the time line in its smaller type is exactly as high. The time line starts after room for four buttons, Copy,
+   Bookmark, Auto-review stats where the turn's review rejected a command (codex-chrome.js) and the …, so that a button
+   that comes or goes does not move it. Pages no wider than 380px take the other pages' narrower buttons. */
 body[data-agent="Codex"] .msg.reply.tl:is(.last-reply, :has(> .reply-acts)):not(.remark) {
   --acts-height: max(24px, 1.2em);
   --act-width: 24px;
@@ -322,10 +319,9 @@ body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act {
 body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .reply-act .codicon {
   font-size: 16px;
 }
-/* Goal achieved under the reply of the turn that achieved the goal (chat.js paintAchieved, goal-bar.js) has a line of
-   its own under the row, from the row's start and as high, since the time line takes the row after the buttons; with
-   nothing before it on that line it has no rule before it. The row's box then reaches over the time line, and lets
-   the pointer through to it. */
+/* Goal achieved (chat.js paintAchieved, goal-bar.js) has a line of its own under the row, from the row's start and as
+   high, since the time line takes the row after the buttons; with nothing before it on that line it has no rule before
+   it. The buttons' box then reaches over the time line, and lets the pointer through to it. */
 body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts:has(> .goal-achieved) {
   flex-wrap: wrap;
   max-width: calc(100% + var(--acts-out));
@@ -346,8 +342,8 @@ body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achiev
 body[data-agent="Codex"] .msg.reply.tl:not(.remark) > .reply-acts > .goal-achieved > .goal-achieved-rule {
   display: none;
 }
-/* The time of a turn's reply while the pointer is over the reply: at the end of the reply's time line
-   (codex-timeline.js), after the figures, in their type and ink, as the buttons leave it no room after them. */
+/* The reply's time, at the end of its time line after the figures (codex-timeline.js): the buttons leave no room for it
+   after them. */
 .cx-reply-time {
   margin-left: 6px;
   font-size: var(--small);
@@ -363,8 +359,8 @@ body[data-agent="Codex"] .msg.reply > .meta > .cx-reply-time {
 .msg.reply:focus-within .cx-reply-time {
   opacity: 1;
 }
-/* Where the page's own times are on (agentTower.chat.timestamps), the time line says it, and this one is not drawn, as
-   your message then has only the time over it. */
+/* When the page's own times are on (agentTower.chat.timestamps), the time line already shows the reply's time, so this
+   one is hidden. */
 body:not([data-off~="timestamps"]) .cx-reply-time {
   display: none;
 }

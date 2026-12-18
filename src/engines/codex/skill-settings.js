@@ -16,9 +16,10 @@
  *                     [[skills.config]] entry; a name taken out of the setting gets { name, enabled: true }, which
  *                     takes that entry out again
  *
- * Only what this engine wrote is undone: what it wrote in each CODEX_HOME is kept in STATE_FILE in the engine's own folder (ctx.dataDir, else ctx.storageDir)
- * ({ [CODEX_HOME]: { maxTokens, disabled } }; in memory when there is none), so a value or an entry the user wrote into
- * config.toml by hand is left as it is. A write Codex refuses is left out of that record and tried again next time.
+ * Only what this engine wrote is undone: what it wrote in each CODEX_HOME is kept in STATE_FILE in the engine's own
+ * folder (ctx.dataDir, else ctx.storageDir) ({ [CODEX_HOME]: { maxTokens, disabled } }; in memory when there is none),
+ * so a value or an entry the user wrote into config.toml by hand is left as it is. A write Codex refuses is left out
+ * of that record and tried again next time.
  *
  * The settings are applied on an app-server before it opens a conversation (index.js openConfig waits for apply()), and
  * again on every running app-server when the settings change (ctx.onDidChangeSettings). The part gives
