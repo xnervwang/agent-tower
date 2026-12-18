@@ -936,7 +936,11 @@ body.cx-chrome #ring > .cx-ring-share {
 .cx-meter-fill {
   display: block;
   height: 100%;
-  background: var(--cx-accent, var(--vscode-charts-blue));
+  background: var(--vscode-charts-blue);
+}
+/* On a Codex page the meter's bar is in the page's green, as the rest of the page is (media/chat.css). */
+body[data-agent="Codex"] .cx-meter-fill {
+  background: var(--cx-accent);
 }
 .cx-meter-mark {
   position: absolute;

@@ -117,6 +117,21 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       fs.appendFileSync(file, line({ type: 'custom-title', customTitle: 'My build', sessionId: a }));
       eq([s.titleFrom, named.title, named.titleFrom, S.summarize(file).title, S.summarize(file).titleFrom], ['prompt', 'Build check', 'ai', 'My build', 'custom'],
         'a summary says whether its title is the first prompt, the title Claude Code gave it, or a rename');
+      eq([s.prompt, named.prompt, S.summarize(file).prompt], ['', 'Please look at the build.', 'Please look at the build.'],
+        'and gives the first prompt beside a title that is not it, for the history list\'s search');
+    }
+    {
+      const t = setup('prompt');
+      engines.push(t.engine);
+      const renamed = ID(25), plain = ID(26);
+      const file = write(t.pdir, renamed, '2026-12-05T11:00:00.000Z', t.cwd, {}, 'Check the quarterly budget numbers');
+      fs.appendFileSync(file, line({ type: 'custom-title', customTitle: 'Budget', sessionId: renamed }));
+      write(t.pdir, plain, '2026-12-05T11:05:00.000Z', t.cwd, {}, 'Fix the flaky test');
+      const rows = await t.engine.listSessions({ folders: [t.cwd] });
+      const by = Object.fromEntries(rows.map((r) => [r.id, r]));
+      eq([by[renamed] && by[renamed].title, by[renamed] && by[renamed].prompt, by[plain] && by[plain].title, by[plain] && 'prompt' in by[plain]],
+        ['Budget', 'Check the quarterly budget numbers', 'Fix the flaky test', false],
+        'a renamed conversation\'s row has its first prompt; one titled by its first prompt has none beside it');
     }
     {
       const t = setup('live');
