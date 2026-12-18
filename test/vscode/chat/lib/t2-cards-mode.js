@@ -9,9 +9,9 @@
  * auto mode. With no mode named by the settings, the conversation starts in auto mode, and at the top of the message
  * box a line says "Auto mode is now the default · Runs what it judges lower-risk, blocks the rest, rarely asks", with
  * Learn more and a close button. Learn more puts the longer description and a Permission modes link in its place and
- * becomes Show less. The mode pill under the box opens the Mode menu, each mode with its line and auto mode checked,
- * the focus left on the pill; Esc closes it without picking a mode and gives the keys back to the message box. The
- * close button takes the line away, and the extension keeps it closed for the pages opened later.
+ * becomes Show less. The mode pill under the box opens the Mode menu, which lists each mode with its line and checks
+ * auto mode, leaving the focus on the pill; Esc closes it without picking a mode and gives the keys back to the message
+ * box. The close button takes the line away, and the extension keeps it closed on pages opened afterwards.
  *
  * A closed line stays closed on this computer (lib/claude-mode-line-closed.js), so this step puts the pages' storage of
  * it and the extension's file back as it found them, for the later steps that look at the line.
@@ -70,9 +70,9 @@ async function run(t) {
       'the mode pill opens the Mode menu, auto mode checked as the mode in use', menu || await f.evaluate(readMode));
     await shot('cards-mode-03-menu', { features: ['claude-mode-line'],
       expect: 'Over the message box a menu headed "Mode" with "Shift Tab to switch" on its right; one row per mode, each with its icon, its name and a grey line under the name: "Manual", "Accept edits", "Plan" and "Auto"; "Auto" has a check at its right end. The line about auto mode is still at the top of the box under the menu.' });
-    /* The keys stay on the mode button while the menu is open, as on the panel. */
+    /* Keyboard focus stays on the mode button while the menu is open, as on the panel. */
     const focusKept = await f.evaluate(() => ({ on: document.activeElement && document.activeElement.id, row: !!(document.activeElement && document.activeElement.closest('.mode-menu')) }));
-    check(focusKept.on === 'mode' && !focusKept.row, 'the Mode menu opens with the focus left on the mode pill, not on a row', focusKept);
+    check(focusKept.on === 'mode' && !focusKept.row, 'the Mode menu opens with the focus still on the mode pill', focusKept);
     await C.key(f, '#mode', 'Escape');
     const shut = await until(async () => { const m = await f.evaluate(readMode); return !m.menu && m.mode === 'auto' ? m : null; }, 5000, 200);
     const back = await f.evaluate(() => document.activeElement && document.activeElement.id);

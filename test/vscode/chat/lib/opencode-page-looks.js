@@ -181,7 +181,8 @@ async function run(t) {
       expect: 'The OpenCode page with "/compact" as the last message and under it only the working line "Compacting…" with its three dots. Not: a line across the log saying "Compacting conversation".' });
     await post('compacted');
     const c1 = await when((x) => !!x.compaction && x.compaction.shown);
-    /* 7px high, within the 1/64 of a screen pixel a zoomed-out window keeps a length to (6.9975px at level -2). */
+    /* 7px high to within 1/64 of a screen pixel, since a zoomed-out window rounds lengths to that (6.9975px at
+       level -2). */
     const wave = (p) => !!p && /svg/.test(p.mask) && Math.abs(parseFloat(p.height) - 7) <= 0.05 && p.border === 'none';
     check(!!c1.compaction && c1.compaction.shown && /^Conversation compacted/.test(c1.compaction.label) && wave(c1.compaction.before) && wave(c1.compaction.after),
       'once done, "Conversation compacted" between two wavy lines 7px high', c1.compaction);

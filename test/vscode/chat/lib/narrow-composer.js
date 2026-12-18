@@ -42,31 +42,32 @@ const chipLook = (look) => !!look && look.height === 26 && look.radius === '6px'
 function px(v, n) { return Math.abs(parseFloat(v) - n) < 0.05; }
 
 /* The model list the host sends a Claude Code page once a program of its channel has listed its models (chat-panel.js
-   postModels, src/engines/claude/index.js listModels): its Default resolving to Opus 5.5 with the 1M context window,
-   which the model button names "Opus 5.5 (1M)", as the panel's button names the model it runs, and the models after
-   it. These steps run no Claude Code program, and until one has listed its models the button reads "Model"
-   (media/claude-start-pills.js); the steps that lay out the row by width give the page this list, so that its model
-   button is as wide as once its conversation has run. */
+   postModels, src/engines/claude/index.js listModels). Its Default resolves to Opus 5.5 with the 1M context window,
+   which the model button shows as "Opus 5.5 (1M)", as the panel's button does; the other models follow. These steps
+   run no Claude Code program, and until one has listed its models the button reads "Model"
+   (media/claude-start-pills.js). The steps that lay out the row by width give the page this list, so that the model
+   button has the width it has after a conversation has run. */
 const CLAUDE_MODELS = Object.freeze({ type: 'models', current: '', selection: 'claude/default', error: '', models: [
   { id: 'claude/default', name: 'Default (recommended)', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 1000000, resolvedModel: 'claude-opus-5-5[1m]' },
   { id: 'claude/opus', name: 'Opus', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 200000 },
   { id: 'claude/sonnet', name: 'Sonnet', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 200000 },
   { id: 'claude/haiku', name: 'Haiku', vendor: 'Anthropic', group: 'Anthropic', contextWindow: 200000 }] });
 const CLAUDE_MODEL_NAME = 'Opus 5.5 (1M)';
-/* Gives the Claude Code page in frame `f` that list, and resolves with the model button's name once it reads
-   CLAUDE_MODEL_NAME ('' where it does not within 10 seconds). */
+/* Posts that list to the Claude Code page in frame `f` and resolves with CLAUDE_MODEL_NAME once the model button shows
+   it, or with '' if it does not within 10 seconds. */
 async function nameClaudeModel(f, until) {
   await f.evaluate((m) => window.postMessage(m, '*'), CLAUDE_MODELS);
   const name = () => f.evaluate(() => { const n = document.querySelector('#model .model-name'); return n ? n.textContent : ''; });
   return (await until(async () => ((await name()) === CLAUDE_MODEL_NAME ? CLAUDE_MODEL_NAME : null), 10000)) || '';
 }
 
-/* In the page: what would make the row under the message box rough, read from its parts as they are laid out: a part's
-   words cut short (in it or in anything in it, as composer-fit.js counts them, the mode's words by their width in their
-   font), two parts over each other, a part out of the row's inner edges, the parts of a line off one centre line, and a
-   line that does not start where the row starts (a part's own margin before it counted). Each problem as { what,
-   part, by }; `cut` the parts cut short, each with whether it is alone on its line, as a pill longer than a line of
-   its own has to be; `lines` the parts by line, top to bottom. Half a pixel is allowed throughout. */
+/* Runs in the page; reads, from the laid-out parts of the row under the message box, what would make that row rough:
+   words cut short in a part or anywhere inside it (as composer-fit.js counts them, the mode's words by their width in
+   their font); two parts overlapping; a part outside the row's inner edges; parts of one line off a common centre
+   line; and a line that does not start where the row starts (counting a part's own left margin). Each problem is
+   { what, part, by }. `cut` lists the parts cut short, each marked with whether it is alone on its line, since a pill
+   too long even for a line of its own has to be cut; `lines` lists the parts line by line, top to bottom. Half a pixel
+   is allowed throughout. */
 function roughNow() {
   const tools = document.getElementById('tools');
   if (!tools) return null;
@@ -89,8 +90,8 @@ function roughNow() {
   for (const r of rows) r.parts.sort((a, b) => box(a).left - box(b).left);
   const r2 = (v) => Math.round(v * 100) / 100;
   const problems = [];
-  /* Cut short as composer-fit.js counts it: not what is placed out of the flow, set inline or hidden, nor what is held
-     to a width in pixels of its own. */
+  /* Counts what is cut short as composer-fit.js does, leaving out anything placed out of the flow, set inline or
+     hidden, and anything held to a pixel max-width of its own. */
   const cutIn = (e) => {
     const held = (x) => {
       for (let y = x; y; y = y === e ? null : y.parentElement) {

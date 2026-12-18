@@ -17,10 +17,10 @@
  * click on its tab does, and VS Code puts the chat tabs' group back once it is the active group again. The step starts
  * from the window's layout with the secondary side bar closed, as a step before it may leave it open: in the test's
  * window, 1440 pixels wide, the editor area is narrower than the 950 pixels the picture needs with both side bars
- * open, which no group size changes. The secondary side bar is opened again at the end if it was open. With no chat
- * tab in the window, as steps before it may close them all and leave the chat tabs' group empty and still locked, the
- * step first opens a new OpenCode conversation in a tab, so that the walkthrough is opened from a chat tab as the user
- * opens it, and closes that tab at the end.
+ * open, which no group size changes. If the secondary side bar was open, it is opened again at the end. Steps before
+ * this one may close every chat tab and leave the chat tabs' group empty and still locked; when no chat tab is left,
+ * the step first opens a new OpenCode conversation in a tab, so that the walkthrough is opened from a chat tab as a
+ * user opens it, and closes that tab at the end.
  */
 const EDITOR = '#workbench\\.parts\\.editor';
 const TITLES = ['Your AI coding partners', 'Start a conversation', 'Chat with the agent', 'Find your conversations'];
@@ -64,7 +64,7 @@ async function run(t) {
   const closeIt = () => call(`const tabs = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.label === "Welcome" && !(x.input instanceof vscode.TabInputCustom));
     await vscode.window.tabGroups.close(tabs); return tabs.length;`).catch(() => 0);
 
-  /* The chat tabs in the window, by the session id their resource names. */
+  /* The session ids of the chat tabs in the window, read from their resources. */
   const chatTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat").map((x) => x.input.uri.path.split("/")[1]);').catch(() => []);
   let ownChat = '';
   if (!(await chatTabs()).length) {

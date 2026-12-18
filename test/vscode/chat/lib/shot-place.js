@@ -11,11 +11,11 @@
  * retried while something covered the page can leave it scrolled, and from then on every picture of that window has
  * the page moved up by that much. It returns what it found scrolled ([] when nothing was) and puts each back at 0.
  *
- * cutPart(pg, el, image, { full }): the picture of one part of the window, written to `image`. When drawnScale() finds
- * the scale the window's picture `full` (a PNG file) holds its drawing at, the part is cut out of it at that scale.
- * Otherwise it is the element's own screenshot; when that throws (on a macOS window drawn at a scale, the element's box can fall
- * outside the image the screenshot is cut from), it is a clip of the window at the element's box, kept inside the
- * window, first at device scale and then at CSS scale; when those throw too, nothing is written. It returns
+ * cutPart(pg, el, image, { full }): writes a picture of one part of the window to `image`. When drawnScale() finds the
+ * scale at which the window's picture `full` (a PNG file) holds its drawing, the part is cut out of that picture at
+ * that scale. Otherwise it takes the element's own screenshot; if that throws (on a macOS window drawn at a scale, the
+ * element's box can fall outside the image the screenshot is cut from), it clips the window at the element's box, kept
+ * inside the window, first at device scale and then at CSS scale; if those throw too, nothing is written. It returns
  * { image, note }: `image` is null when nothing was written, and `note` says why the element's own screenshot was not
  * used.
  */
@@ -31,11 +31,12 @@ const pixels = require('../../lib/pixels');
  * at the screen's pixels whose content is laid out at CSS pixels; a part's own screenshot, cut at the screen's pixels,
  * then lands beside the part.
  *
- * drawnScale(img, view, ratio): how many picture pixels the window's picture gives a CSS pixel where its drawing fills
- * only its top left, or 0 where it does not: 1 where drawnAtOne() holds, and `ratio`, the window's devicePixelRatio,
- * where that is under 1 and the drawing fills the window's CSS size at that ratio. A window zoomed out, as on a macOS
- * virtual machine (ratio 0.694 at level -2), can give a picture of its CSS size whose drawing is at the screen's
- * pixels in its top left; a part's own screenshot, cut at CSS pixels, then lands right of and below the part.
+ * drawnScale(img, view, ratio): the number of picture pixels per CSS pixel in the window's picture when its drawing
+ * fills only its top left, and 0 otherwise. It is 1 when drawnAtOne() holds, and `ratio`, the window's
+ * devicePixelRatio, when that is under 1 and the drawing fills the window's CSS size at that ratio. A window zoomed
+ * out, as on a macOS virtual machine (ratio 0.694 at level -2), can give a picture of its CSS size with its drawing at
+ * the screen's pixels in its top left. A screenshot of a part taken there is cut at CSS pixels and comes out shifted
+ * right of and below the part.
  */
 function drawnAt(img, size) {
   if (!img || !size || !(img.width > size.width + 1 || img.height > size.height + 1)) return false;
@@ -48,7 +49,7 @@ function drawnAt(img, size) {
   return false;
 }
 const drawnAtOne = (img, view) => drawnAt(img, view);
-/* `size` ({ width, height }) at `scale` picture pixels per CSS pixel, whole picture pixels that hold all of it. */
+/* `size` ({ width, height }) scaled to `scale` picture pixels per CSS pixel, rounded up to whole picture pixels. */
 const scaled = (size, scale) => ({ width: Math.ceil(size.width * scale), height: Math.ceil(size.height * scale) });
 function drawnScale(img, view, ratio) {
   if (drawnAtOne(img, view)) return 1;

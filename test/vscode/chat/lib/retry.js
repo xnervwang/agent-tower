@@ -122,7 +122,8 @@ async function run(t) {
       detail: b.querySelector('.exit-detail').hidden ? null : b.querySelector('.exit-detail').textContent, logs: !!logs && !logs.hidden && logs.textContent,
       help: !!b.querySelector('.exit-help'), close: !!b.querySelector('.exit-close'), overLog: b.nextElementSibling === document.getElementById('middle'), border: getComputedStyle(b).borderTopColor,
       boxTop: Math.round(b.getBoundingClientRect().bottom), logTop: Math.round(document.getElementById('log').getBoundingClientRect().top),
-      /* The sizes claude-exit-look.css gives a Claude Code or OpenCode page's box, as the Claude Code panel's banner. */
+      /* The sizes that claude-exit-look.css gives the box on a Claude Code or OpenCode page, the same as the Claude
+         Code panel's banner. */
       chat: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
       logsSize: logs ? parseFloat(getComputedStyle(logs).fontSize) : null, foldSize: parseFloat(getComputedStyle(b.querySelector('.exit-fold')).fontSize),
       markLeft: (() => { const m = b.querySelector(':scope > .codicon-error'); return m ? m.getBoundingClientRect().left - b.getBoundingClientRect().left : null; })() };
@@ -134,7 +135,7 @@ async function run(t) {
     && quit.logs === 'Show logs' && !quit.help && quit.close && quit.overLog && quit.boxTop <= quit.logTop + 1 && reddish(quit.border),
   'a program that quit while its turn ran is a red box over the log, naming the signal, with Show logs (no Troubleshooting, which is Claude Code\'s page) and ×', quit);
   check(!!quit && Math.abs(quit.logsSize - quit.chat * 12 / 13) < 0.1 && Math.abs(quit.foldSize - quit.chat * 12 / 13) < 0.1 && Math.abs(quit.markLeft - 12) <= 0.5,
-    'its Show logs and Details at 12/13 of the chat\'s size and its error mark 11px in from the box\'s 1px edge, as the Claude Code panel draws its banner (claude-exit-look.css)', quit);
+    'its Show logs and Details are 12/13 of the chat\'s size and its error mark is 11px in from the box\'s 1px edge, as in the Claude Code panel\'s banner (claude-exit-look.css)', quit);
   const notices = await chat.evaluate(() => document.querySelectorAll('#log .notice.level-error').length);
   check(notices === before, 'and no error in the log', { before, notices });
   check(!(await figuresShown()) && !(await chat.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return !!r && !!r.querySelector('.figures'); })),

@@ -3,14 +3,15 @@
 // All rights reserved.
 
 'use strict';
-/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/t1-menu-mcp.js:
-   mcp_status answers with the MCP servers of SERVERS, as Claude Code reports them: one of each of the project, local
-   and user scopes, two claude.ai connectors that never connected, and the editor's server the engine gives the
-   program itself (in process, named claude-vscode). For Customize's dialogs, shaped as Claude Code answers them:
-   get_hooks_listing a hook before Bash runs, the events PreToolUse and Stop and no policy in the way;
-   list_permission_rules the two allow rules of RULES from the user's settings, the MCP tool's with the program's words for it, and the folder the session started in;
-   get_memory_dialog the project's instructions, the auto-memory folder and auto-memory on. Every other request is
-   that of t1-menu-picks.js. */
+/* A profile of the stand-in claude program (../claude-stand-in.js) for test/vscode/chat/lib/t1-menu-mcp.js.
+   mcp_status answers with the servers in SERVERS, as Claude Code reports them: one in each of the project, local and
+   user scopes, two claude.ai connectors that never connected, and the editor's own server, which the engine gives the
+   program (in process, named claude-vscode). The requests behind Customize's dialogs get answers shaped as Claude
+   Code's: get_hooks_listing lists one hook that runs before Bash, the events PreToolUse and Stop, and no policy in the
+   way; list_permission_rules gives the two allow rules in RULES from the user's settings, the MCP tool's rule with the
+   description the program gives it, and the folder the session started in; get_memory_dialog gives the project's
+   instructions and the auto-memory folder, with auto-memory on. Every other request is answered as in
+   t1-menu-picks.js. */
 const picks = require('./t1-menu-picks');
 
 const SERVERS = Object.freeze([

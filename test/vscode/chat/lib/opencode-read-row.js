@@ -71,8 +71,8 @@ function readBash() {
 /* t: { page, call, check, shot, until, folder } */
 async function run(t) {
   const { page, call, check, shot, until, folder } = t;
-  /* One screen pixel in the page's pixels: a zoomed-out window, as on a macOS runner, draws the ring's 1px offset as one
-     screen pixel, -1.44px at level -2 (lib/screen-px.js). */
+  /* The size of one screen pixel in page pixels. A zoomed-out window, as on a macOS runner, draws the ring's 1px
+     offset as one screen pixel, -1.44px at level -2 (lib/screen-px.js). */
   const PX = await SP.screenPx(page);
   const dir = path.join(folder, FOLDER);
   fs.mkdirSync(dir, { recursive: true });

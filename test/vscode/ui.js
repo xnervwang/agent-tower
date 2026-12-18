@@ -3830,7 +3830,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await src('return src.addThird(arg[0], arg[1]);', [[...slOpenCode(slAt), fresh, folded],
       { archived: [], groups: [{ name: 'Old list', sessionIds: ['oc-1', 'oc-term', 'oc-imp'] }, { name: 'Folded list', collapsed: true, sessionIds: ['oc-fold'] }],
         pinned: ['oc-imp'], colors: { 'oc-1': 'red', 'oc-imp': 'green' }, unread: ['oc-imp'] }]);
-    /* A conversation's row in its own section: one whose tab an earlier step closed also shows in Recently closed. */
+    /* A conversation's row in its own section, not in Recently closed, where a conversation whose tab an earlier step
+       closed shows as well. */
     const listed = (r, title) => (r || []).find((x) => x.title === title && x.section !== 'closed');
     const rows = await slWait((r) => listed(r, IMP) && listed(r, IMP).label === 'Old list' && listed(r, SLT.oc) && listed(r, SLT.oc).label === 'Kept by Agent Plus'
       && listed(r, FOLD) && listed(r, FOLD).label === 'Folded list', 20000);
