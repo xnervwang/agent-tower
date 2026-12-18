@@ -9,7 +9,8 @@ require('../../../test/lib/real-home').isolate();
  * The parts of the VS Code API that src/host/ touches, enough to run it in Node: events, URIs, tab inputs, a tab model
  * the test drives, commands, settings, secrets, messages, quick picks (also one made with createQuickPick, which the
  * test answers through state.quickPick), webview panels, webview views (control.view(), the providers in state.views)
- * and workspace trust (control.grantTrust()). install() makes
+ * workspace trust (control.grantTrust()), file watchers (control.fileEvent()) and workspace folders
+ * (control.setFolders()). install() makes
  * require('vscode') return it. With state.strictCommands set, registering a command id that is still registered throws,
  * as VS Code does.
  */
@@ -89,13 +90,14 @@ function create() {
   const configChanged = new EventEmitter();
   const secretsChanged = new EventEmitter();
   const trustGranted = new EventEmitter();
-  const groups = [{ viewColumn: 1, tabs: [], activeTab: null, isActive: true }];
+  const foldersChanged = new EventEmitter();
+  const groups =[{ viewColumn: 1, tabs: [], activeTab: null, isActive: true }];
   /* The chat checks drive the engines in this process; the conversation host has checks of its own
      (test/parts/98-agent-host.js). New conversations are OpenCode's, the fake backend's, rather than whichever agent's
      program auto would find on the machine running the checks. */
   const state = { commands: [], handlers: {}, registered: [], said: [], answers: [], config: { 'agentTower.chat.runInBackground': false, 'agentTower.chat.engine': 'opencode' }, configWrites: [], secrets: new Map(),
     picks: [], pickAnswer: null, inputs: [], inputAnswer: undefined, extensions: new Map(), context: {}, progress: [],
-    editors: {}, views: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0 };
+    editors: {}, views: {}, trees: {}, log: [], closedTabs: [], treeProviders: {}, live: new Map(), unregistered: [], strictCommands: false, saves: 0, watchers: [] };
   /* Records each notification without the time src/shared/notice-time.js puts before it; the time goes in `stamp`. */
   const say = (kind) => async (raw, ...rest) => {
     const buttons = rest.filter((b) => typeof b === 'string');
@@ -193,7 +195,16 @@ function create() {
       onDidGrantWorkspaceTrust: trustGranted.event,
       saveAll: async () => { state.saves++; return true; },
       registerTextDocumentContentProvider: () => ({ dispose() {} }),
-      createFileSystemWatcher: () => ({ onDidCreate: () => ({ dispose() {} }), onDidChange: () => ({ dispose() {} }), onDidDelete: () => ({ dispose() {} }), dispose() {} }),
+      onDidChangeWorkspaceFolders: foldersChanged.event,
+      /* Kept in state.watchers; control.fileEvent() fires them. */
+      createFileSystemWatcher: (pattern, ignoreCreate = false, ignoreChange = false, ignoreDelete = false) => {
+        const heard = { create: new EventEmitter(), change: new EventEmitter(), delete: new EventEmitter() };
+        const w = { pattern, ignores: { create: !!ignoreCreate, change: !!ignoreChange, delete: !!ignoreDelete }, disposed: false, heard,
+          onDidCreate: heard.create.event, onDidChange: heard.change.event, onDidDelete: heard.delete.event,
+          dispose() { w.disposed = true; } };
+        state.watchers.push(w);
+        return w;
+      },
     },
     env: { clipboard: { writeText: async () => {} }, openExternal: async () => true },
   };
@@ -241,6 +252,18 @@ function create() {
     setConfig(full, v) {
       state.config[full] = v;
       configChanged.fire({ affectsConfiguration: (s) => full === s || full.startsWith(s + '.') });
+    },
+    /* VS Code's file watcher reports `uri` ('create', 'change' or 'delete') to each watcher not disposed that does not
+       ignore that kind; the watchers' globs are not matched. */
+    fileEvent(kind, uri) {
+      for (const w of [...state.watchers]) if (!w.disposed && !w.ignores[kind]) w.heard[kind].fire(uri);
+    },
+    /* Makes these paths the workspace folders and says so. */
+    setFolders(paths) {
+      const was = vscode.workspace.workspaceFolders || [];
+      const now = paths.map((p, index) => ({ uri: Uri.file(p), name: path.basename(p), index }));
+      vscode.workspace.workspaceFolders = now;
+      foldersChanged.fire({ added: now.filter((f) => !was.some((w) => w.uri.fsPath === f.uri.fsPath)), removed: was.filter((w) => !paths.includes(w.uri.fsPath)) });
     },
   };
   return { vscode, control };
