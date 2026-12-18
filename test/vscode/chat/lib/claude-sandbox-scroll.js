@@ -20,6 +20,7 @@
  *   the fades      at its foot 16px high, clear for 3px and then to the raised surface, over the lines still under
  *                  it; at its top from the raised surface to clear, shown once it is scrolled and not before; in high
  *                  contrast none at the foot and a hairline at the top once it is scrolled
+ *   the opening    Enter on Sandbox in the command menu opens the dialog at once, leaving the box as before the slash
  *   the keys       with the focus on the box or on ×, ↓ scrolls what is in it 40px, Page Down 7/8 of what shows, Home
  *                  and End to either end, as the panel's dialog does; with the focus in its box for a pattern, ↓
  *                  scrolls nothing; the same keys scroll the Status dialog
@@ -28,7 +29,7 @@
  */
 const path = require('path');
 const pixels = require('../../lib/pixels');
-const { kit } = require('./t1-menu');
+const { kit, litRow } = require('./t1-menu');
 const { inks, EXPECT } = require('./claude-styleset');
 const { readStatus } = require('./claude-status-scroll');
 const SP = require('./screen-px');
@@ -110,12 +111,14 @@ async function run(t) {
     id = c.id;
     const f = c.f;
     if (!check(!!f && (await f.evaluate(() => document.body.dataset.agent)) === 'Claude Code', 'New Claude Code Conversation opens a Claude Code chat page in a tab of its own', c.id)) return;
-    /* /sandbox takes words after it: Enter on its row of the command menu puts "/sandbox " in the box, and Enter again
-       runs it. */
-    await f.fill('#input', '/sandbox');
+    /* Enter on Sandbox, lit in the command menu for /sandbox, opens the dialog at once, as the panel runs its action,
+       though /sandbox exclude <pattern> takes words; the box is left as it was before the slash. */
+    const lit = await k.menuFor(f, '/sandbox', (m) => m.open && (litRow(m) || {}).name === 'Sandbox');
+    check(!!lit, '/sandbox lights Customize\'s Sandbox in the command menu', lit);
     await f.press('#input', 'Enter');
-    const picked = await until(() => f.evaluate((s) => !!document.querySelector(s) || document.querySelector('#input').value === '/sandbox ' || null, BOX), 10000, 100);
-    if (picked && !(await f.evaluate((s) => !!document.querySelector(s), BOX))) await f.press('#input', 'Enter');
+    const picked = await until(() => f.evaluate((s) => !!document.querySelector(s) || null, BOX), 10000, 100);
+    const box = await f.evaluate(() => document.querySelector('#input').value);
+    check(!!picked && box === '', 'Enter on it opens the Sandbox dialog at once, and the box no longer holds /sandbox', { picked: !!picked, box });
     const first = await until(() => f.evaluate(readStatus, SEL), 15000, 300);
     if (!check(!!first && (await f.evaluate((s) => document.querySelectorAll(`${s} .cl-option`).length, CONTENT)) === 3,
       '/sandbox opens the Sandbox dialog with the program\'s three modes and its restrictions', first)) return;

@@ -159,7 +159,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | What you see | What it is |
 | --- | --- |
 | `/status` | Claude Code's Status dialog, read from `claude`: its version, session, provider, model, MCP servers and settings errors |
-| `/sandbox` | Claude Code's Sandbox dialog: the sandbox's mode, fallback, excluded commands and restrictions. Pick the mode, allow or refuse the unsandboxed fallback, and exclude a command |
+| `/sandbox`, **Sandbox** in the `/` menu | Claude Code's Sandbox dialog: the sandbox's mode, fallback, excluded commands and restrictions. Pick the mode, allow or refuse the unsandboxed fallback, and exclude a command |
 | `/skills` | Claude Code's Skills dialog: each skill's source, size and state. Set a skill to On, Name only, User only or Off |
 | `/plugin` | Claude Code's Plugins dialog: the installed, built-in and available plugins and the marketplaces. Install a plugin for you, for everyone in this project or for you in this project only, turn it on or off, or uninstall it; add, refresh or remove a marketplace |
 | Agent Tower's work plan plugin in `/plugin` | It can be turned off but not uninstalled, and its marketplace cannot be removed, as either would delete your [work plans](work-plan.md) |
@@ -170,7 +170,8 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/permissions` | Claude Code's Permission rules dialog: the Allow, Ask and Deny rules by the settings file each comes from, and the folders Claude can work in. Add or remove a rule there |
 | `/memory` | Claude Code's Memory dialog: turns auto-memory on or off and lists what Claude remembers about this project; a memory can be read, edited or deleted |
 | `/instructions` | The Memory dialog's **Instructions** page, which opens a `CLAUDE.md` file in the editor; **Restart Claude** in the note that follows saves the file and restarts Claude, so the session reads what you wrote |
-| `/tags`, `/output-style` | Claude Code's Tags and Output styles dialogs. Tags picks this session's spend tags, when Claude Code offers them. Output styles picks a style, or builds a custom one and saves it for this project or for you |
+| `/tags` | Claude Code's Tags dialog, which picks this session's spend tags, when Claude Code offers them |
+| `/output-style`, **Output styles** in the `/` menu | Claude Code's Output styles menu above the message box. Pick a style, or choose **Build a custom style** to save a new one for this project or for you |
 | `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits or this session's cost, time, changed lines and usage by model. See [Sign in](#sign-in) |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
 | `/help` | Claude Code's Slash commands dialog |
