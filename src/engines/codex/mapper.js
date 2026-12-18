@@ -1069,7 +1069,8 @@ function originOf(t) {
 /*
  * A thread of thread/list as a row of the session list. `lastUserAt` is when its last turn started, which Codex keeps as
  * recencyAt; when the user last wrote and when the last reply landed take a request of their own
- * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` for the rows it reads them for). `branch` is
+ * (src/engines/codex/session-list.js fills `lastUserAt` and `lastReplyAt` for the rows it reads them for, and gives a
+ * row it is to read them for and has not yet `detail: false` with no `lastUserAt`). `branch` is
  * the one Codex recorded when the conversation started. A thread whose status is 'notLoaded' (Codex keeps it on disk only)
  * is idle, as is every status but active.
  */

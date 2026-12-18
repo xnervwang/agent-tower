@@ -39,7 +39,9 @@
  *                      shows while Codex refuses the conversation runs where this machine cannot see, as on another
  *                      machine sharing CODEX_HOME, and its letting go cannot be seen either.
  *   listed rows        each listed conversation another process holds gets `elsewhere`, one place: { kind, label,
- *                      detail, running } (docs/protocol.md Session). A holder letting go is left out. `running` is
+ *                      detail, running } (docs/protocol.md Session), one for each process that holds it, PLACES_MAX at most, with
+ *                      `processes` and `procs` as Claude Code's engine gives them (processesOf). A holder letting go is
+ *                      left out. `running` is
  *                      whether a turn runs there: always for `codex exec`, which holds a conversation only while it runs
  *                      one; for another holder, whether the conversation's newest turn has no end yet, as Codex reads
  *                      it from the rollout the holder writes (it reports the conversation itself as notLoaded). While
@@ -62,6 +64,7 @@
  *                      conversation host stopped, and no engine runs to give them (below).
  *
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
+ * snapshotMs (in place of SNAPSHOT_MS, how long the lock list read for a listing serves the next ones),
  * goneRecordMs (in place of LET_GO_MS for the records kept after a reload), recordBeatMs (in place of RECORD_BEAT_MS),
  * now() (in place of Date.now() for the host records and for when this window woke).
  */
@@ -91,8 +94,30 @@ const WATCH_RETRY_MS = 10000;
 const BEAT_LATE_MS = 5000;
 /* What thread/read answers for a conversation Codex has no record of: one of its own app-server's, or of another. */
 const NOT_KEPT = /no rollout found|thread not loaded/i;
+/* The protocol's limit on the places of one row (docs/protocol.md, Limits). */
+const PLACES_MAX = 8;
 /* The states Codex gives the newest turn of a conversation another process runs while that turn has not ended. */
 const UNENDED = Object.freeze(['inProgress', 'interrupted']);
+
+/*
+ * A listed row's `processes` and `procs` for holders `hs` (holders.js holdersOfThread, each with a place), as Claude
+ * Code's engine gives them: how many processes have the conversation open, when that is more than one, and each of them,
+ * the oldest first, with its pid, its start, its place and, for another VS Code window's, that window's extension host.
+ * No app-server of this window has a conversation open while another process holds it, Codex's writer lock being
+ * exclusive, so only the holders count. A holder only a host record names has no Codex process to name, and is counted
+ * but not listed. A process of Codex's panel keeps `extensionHost`, for forWindow() to tell its window's own.
+ */
+function processesOf(hs) {
+  const procs = hs.filter((h) => !h.record && h.pid > 0).slice(0, PLACES_MAX).map((h) => ({
+    pid: h.pid, startedAt: h.startedAt > 0 ? h.startedAt : 0, kind: h.place.kind, label: h.place.label,
+    ...(h.place.kind === 'vscode' && h.host > 0 ? { host: h.host } : {}),
+    ...('extensionHost' in h.place ? { extensionHost: h.place.extensionHost } : {}),
+  })).sort((a, b) => (a.startedAt || Infinity) - (b.startedAt || Infinity) || a.pid - b.pid);
+  return { ...(hs.length > 1 ? { processes: Math.min(hs.length, 99) } : {}), ...(procs.length ? { procs } : {}) };
+}
+/* What the list shows of a row's places, as one string to compare: each one's process, label and whether a turn runs
+   there. */
+const signOf = (hs, runs) => hs.map((h) => `${h.pid}:${h.place.label}|${h.kind === 'exec' || runs}`).join('\n');
 
 /* A no-break space before the unit: VS Code's confirmation wraps its detail at spaces. */
 const sizeText = (bytes) => (bytes < 1024 ? `${bytes}\u00a0B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 102.4) / 10}\u00a0KB` : `${Math.round(bytes / 104857.6) / 10}\u00a0MB`);
@@ -220,7 +245,8 @@ function create(api) {
      only when /proc/locks cannot be read. */
   function snapshot() {
     const quietNow = typeof api.isQuiet === 'function' && api.isQuiet() === true;
-    if (snap && Date.now() - snap.at < SNAPSHOT_MS && (quietNow || !snap.shared)) return snap;
+    const keepMs = Number.isFinite(ctx.snapshotMs) ? ctx.snapshotMs : SNAPSHOT_MS;
+    if (snap && Date.now() - snap.at < keepMs && (quietNow || !snap.shared)) return snap;
     const opts = optsFor(null);
     let files = new Set();
     try { files = new Set(fs.readdirSync(path.join(opts.codexHome || process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), H.LOCK_DIR)).map((n) => n.replace(/\.lock$/i, '').toLowerCase())); } catch (_) { files = new Set(); }
@@ -239,12 +265,13 @@ function create(api) {
     snap = { at: Date.now(), files, text, shared, opts: text === null ? opts : { ...opts, text, locks: H.heldLocks(text) } };
     return snap;
   }
-  /* The holder of `id` that keeps it open, or null. */
-  const holderNow = (id, sn) => {
-    if (sn.text !== null && !sn.files.has(String(id).toLowerCase())) return null;
-    const h = H.holderOfThread(id, sn.opts);
-    return h && !h.leaving && h.place ? h : null;
+  /* The holders of `id` that keep it open, [] for none. */
+  const holdersNow = (id, sn) => {
+    if (sn.text !== null && !sn.files.has(String(id).toLowerCase())) return [];
+    return H.holdersOfThread(id, sn.opts).filter((h) => !h.leaving && h.place);
   };
+  /* A row's fields for holders `hs`, a turn running there as `runs` says (always for `codex exec`). */
+  const fieldsOf = (hs, runs) => ({ elsewhere: hs.slice(0, PLACES_MAX).map((h) => ({ ...h.place, running: h.kind === 'exec' || runs })), ...processesOf(hs) });
   /* Whether the newest turn of `id` has not ended, kept by Codex's updatedAt of the conversation: id → { updatedAt,
      running }. `fresh` reads it again whatever was kept. */
   const turns = new Map();
@@ -261,12 +288,12 @@ function create(api) {
     turns.set(id, { updatedAt: k && fresh ? k.updatedAt : updatedAt, running: runs });
     return runs;
   }
-  /* What the list shows of `id` elsewhere now, as one string to compare: '' when nothing else keeps it open. */
+  /* What the list shows of `id` elsewhere now, as one string to compare (signOf): '' when nothing else keeps it open. */
   async function stateNow(id, sn) {
     if (api.open.has(id)) return '';
-    const h = holderNow(id, sn);
-    if (!h) return '';
-    return `${h.place.label}|${h.kind === 'exec' ? true : await turnRuns(id, undefined, true)}`;
+    const hs = holdersNow(id, sn);
+    if (!hs.length) return '';
+    return signOf(hs, hs.every((h) => h.kind === 'exec') ? true : await turnRuns(id, undefined, true));
   }
   const listed = new Map();
   let listedAt = 0;
@@ -363,17 +390,16 @@ function create(api) {
       watchLocks();
       const id = String((t && t.id) || '');
       if (!THREAD_ID.test(id)) return {};
-      const h = api.open.has(id) ? null : holderNow(id, snapshot());
-      if (!h) { listed.set(id, ''); scanAgain(); return {}; }
-      const place = { ...h.place };
+      const hs = api.open.has(id) ? [] : holdersNow(id, snapshot());
+      if (!hs.length) { listed.set(id, ''); scanAgain(); return {}; }
       /* Read once the listing's other parts have answered: a row waiting for an approval asked there stays waiting. */
       const fields = (runs) => {
-        place.running = runs;
-        listed.set(id, `${place.label}|${runs}`);
+        const got = fieldsOf(hs, runs);
+        listed.set(id, signOf(hs, runs));
         scanAgain();
-        return { elsewhere: [place], ...(runs && info.status !== 'waiting' ? { status: 'working' } : {}) };
+        return { ...got, ...(got.elsewhere.some((e) => e.running) && info.status !== 'waiting' ? { status: 'working' } : {}) };
       };
-      return h.kind === 'exec' ? fields(true) : turnRuns(id, t && t.updatedAt).then(fields);
+      return hs.every((h) => h.kind === 'exec') ? fields(true) : turnRuns(id, t && t.updatedAt).then(fields);
     },
     /* The rows a listing gives again with no app-server read (index.js quietRows, lastListed), changed in place: each
        one's place from the lock list now, with a turn running there as `codex exec` always has one and as the last
@@ -385,13 +411,16 @@ function create(api) {
       for (const info of Array.isArray(rows) ? rows : []) {
         const id = String((info && info.id) || '');
         if (!THREAD_ID.test(id)) continue;
-        const h = api.open.has(id) ? null : holderNow(id, sn);
-        if (!h) { delete info.elsewhere; listed.set(id, ''); continue; }
+        const hs = api.open.has(id) ? [] : holdersNow(id, sn);
+        delete info.elsewhere;
+        delete info.processes;
+        delete info.procs;
+        if (!hs.length) { listed.set(id, ''); continue; }
         const was = turns.get(id);
-        const runs = h.kind === 'exec' || !!(was && was.running);
-        info.elsewhere = [{ ...h.place, running: runs }];
-        if (runs && info.status !== 'waiting') info.status = 'working';
-        listed.set(id, `${h.place.label}|${runs}`);
+        const runs = !!(was && was.running);
+        Object.assign(info, fieldsOf(hs, runs));
+        if (info.elsewhere.some((e) => e.running) && info.status !== 'waiting') info.status = 'working';
+        listed.set(id, signOf(hs, runs));
       }
       scanAgain();
     },
@@ -485,24 +514,26 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
     return (c && c.env && c.env.CODEX_HOME) || env.CODEX_HOME || path.join(ctx.home || os.homedir(), '.codex');
   };
   const lockText = () => { try { return fs.readFileSync(path.join(proc, 'locks'), 'utf8'); } catch (_) { return null; } };
-  /* The holder that keeps `id` open now, or null; `text` the lock list read for all of them, null where there is none. */
-  const holderAt = (id, codexHome, asker, text, locks) => {
-    const h = H.holderOfThread(id, { codexHome, proc, hostPid: asker, hosts, home: ctx.home, alive: ctx.alive || H.pidAlive, exclude: [],
-      now: Date.now(), ...(text === null ? {} : { text, locks }) });
-    return h && !h.leaving && h.place ? h : null;
-  };
-  /* id -> { codexHome, asker, label, runs } of the rows last given: label '' for one with no place. */
+  /* The holders that keep `id` open now, [] for none; `text` the lock list read for all of them, null where there is
+     none. */
+  const holdersAt = (id, codexHome, asker, text, locks) => H.holdersOfThread(id, { codexHome, proc, hostPid: asker, hosts, home: ctx.home,
+    alive: ctx.alive || H.pidAlive, exclude: [], now: Date.now(), ...(text === null ? {} : { text, locks }) }).filter((h) => !h.leaving && h.place);
+  /* id -> { codexHome, asker, places, sign } of the rows last given: `places` [{ label, running }], [] for one with no
+     place, and `sign` what the list showed of them (signOf). */
   const listed = new Map();
   let listedAt = 0;
   let stopped = false;
-  /* The place of `id` now, as keptRows() gives it, `was` the place the row had. */
-  const placeNow = (id, codexHome, asker, was, text, locks) => {
-    const h = holderAt(id, codexHome, asker, text, locks);
-    if (!h) return null;
-    const runs = h.kind === 'exec' || !!(was && was.label === h.place.label && was.running === true);
-    return { ...h.place, running: runs };
+  /* The fields of `id` now, as keptRows() gives them, or null: a turn runs at a place that is not `codex exec` as it ran
+     at the place of the same label the row had (`was`, its places). */
+  const placesNow = (id, codexHome, asker, was, text, locks) => {
+    const hs = holdersAt(id, codexHome, asker, text, locks);
+    if (!hs.length) return null;
+    const runs = hs.map((h) => h.kind === 'exec' || (Array.isArray(was) ? was : []).some((w) => w && w.label === h.place.label && w.running === true));
+    const fields = { elsewhere: hs.slice(0, PLACES_MAX).map((h, i) => ({ ...h.place, running: runs[i] })), ...processesOf(hs) };
+    return { fields, sign: hs.map((h, i) => `${h.pid}:${h.place.label}|${runs[i]}`).join('\n') };
   };
-  const note = (id, codexHome, asker, place) => listed.set(id, { codexHome, asker, label: place ? place.label : '', runs: !!(place && place.running) });
+  const note = (id, codexHome, asker, got) => listed.set(id, { codexHome, asker, sign: got ? got.sign : '',
+    places: got ? got.fields.elsewhere.map((e) => ({ label: e.label, running: e.running })) : [] });
 
   const watchers = new Map();
   const changed = new Set();
@@ -545,10 +576,10 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
       const text = lockText();
       const locks = text === null ? null : H.heldLocks(text);
       for (const [id, was] of [...listed]) {
-        let place = null;
-        try { place = placeNow(id, was.codexHome, was.asker, { label: was.label, running: was.runs }, text, locks); } catch (e) { log(`reading where ${id} is open: ${e.message}`); continue; }
-        if ((place ? place.label : '') === was.label && !!(place && place.running) === was.runs) continue;
-        note(id, was.codexHome, was.asker, place);
+        let got = null;
+        try { got = placesNow(id, was.codexHome, was.asker, was.places, text, locks); } catch (e) { log(`reading where ${id} is open: ${e.message}`); continue; }
+        if ((got ? got.sign : '') === was.sign) continue;
+        note(id, was.codexHome, was.asker, got);
         fire({ sessionId: id });
       }
       scanAgain();
@@ -569,14 +600,16 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
         const codexHome = homeOf(r.channel);
         watchHome(codexHome);
         const row = { ...r };
-        let place = null;
-        try { place = placeNow(id, codexHome, asker, Array.isArray(r.elsewhere) ? r.elsewhere[0] : null, text, locks); } catch (e) { log(`reading where ${id} is open: ${e.message}`); }
+        let got = null;
+        try { got = placesNow(id, codexHome, asker, Array.isArray(r.elsewhere) ? r.elsewhere : null, text, locks); } catch (e) { log(`reading where ${id} is open: ${e.message}`); }
         delete row.elsewhere;
-        if (place) {
-          row.elsewhere = [place];
-          if (place.running && row.status !== 'waiting') row.status = 'working';
+        delete row.processes;
+        delete row.procs;
+        if (got) {
+          Object.assign(row, got.fields);
+          if (row.elsewhere.some((e) => e.running) && row.status !== 'waiting') row.status = 'working';
         }
-        note(id, codexHome, asker, place);
+        note(id, codexHome, asker, got);
         return row;
       });
       scanAgain();

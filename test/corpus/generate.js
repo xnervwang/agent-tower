@@ -72,6 +72,8 @@
  *   print-run         Claude Code: a `claude -p` run (a background row)
  *   exec              Codex: a `codex exec` run (a background row)
  *   commands-only     Claude Code: slash commands only, no prompt, so no title
+ *   long              Claude Code: 150 to 260 turns never compacted, thousands of lines on a page; none by default
+ *                     (--mix claude:long=<share>)
  *   archived          Codex, OpenCode: archived by the agent
  *   empty             never sent a message (Claude Code: no transcript, only the engine's unsent.json; Codex: a named
  *                     rollout with no turn; OpenCode: a session with no message)
@@ -274,6 +276,8 @@ function main(argv) {
   const byShape = {};
   const put = (shape, agent, id) => { if (!id) return; const s = byShape[shape] || (byShape[shape] = {}); (s[agent] || (s[agent] = [])).push(id); };
   for (const r of rows) put(r.shape, r.agent, r.id);
+  /* A Codex sub-agent whose conversation is gone (codex-list-shapes.js), which the conversation list lists all the same. */
+  put('subagent-orphan', 'codex', require('./codex-list-shapes').orphan({ codexHome: path.join(o.out, '.codex'), folder: folders[0], at: now - 2 * 86400e3 }));
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const marked = new Set();
   for (const st of (listInfo && listInfo.written.towerStores) || []) {
