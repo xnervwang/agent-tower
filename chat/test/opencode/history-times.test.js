@@ -240,7 +240,7 @@ test('after reload() the next turn reports the session\'s whole cost, as a conve
 });
 
 
-test('2.x: each replayed turn gets its usage from the export: the cost of its replies, the context of the last', async (t) => {
+test('2.x: each replayed reply gets its usage from the export after its last event; a turn\'s cost is its replies\', its context the last one\'s', async (t) => {
   const exp = JSON.parse(fixture('v2-bg-export.json'));
   const { oc } = setup(t, 'v2-bgshell.jsonl', { exported: { [BG]: fixture('v2-bg-export.json') } });
   const s = await oc.openSession(BG, { cwd: CWD });
@@ -250,18 +250,22 @@ test('2.x: each replayed turn gets its usage from the export: the cost of its re
   const turnOf = (m) => users.filter((u) => u <= m.time.created).length - 1;
   const used = (m) => m.tokens.input + m.tokens.output + m.tokens.reasoning + m.tokens.cache.read + m.tokens.cache.write;
   const usage = events.filter((e) => e.type === 'usage');
-  assert.equal(usage.length, users.length);
+  assert.deepEqual(usage.map((u) => u.contextUsed), replies.map(used), 'one for each reply, in their order');
+  usage.forEach((u, i) => assert.ok(Math.abs(u.costUsd - replies[i].cost) < 1e-9, `reply ${i} cost`));
+  /* Each comes after the last event of its reply: the events before it, back to the usage before, name that reply. */
   usage.forEach((u, i) => {
-    const mine = replies.filter((m) => turnOf(m) === i);
-    assert.ok(Math.abs(u.costUsd - mine.reduce((n, m) => n + m.cost, 0)) < 1e-9, `turn ${i} cost`);
-    assert.equal(u.contextUsed, used(mine[mine.length - 1]), `turn ${i} context`);
+    const before = events[events.indexOf(u) - 1];
+    assert.ok(before.replyId === replies[i].id || (before.type === 'toolResult' && events.find((e) => e.type === 'toolCall' && e.id === before.id).replyId === replies[i].id), `reply ${i}`);
   });
-  /* Each usage event comes right before its turn's turnEnd, with the same time. */
-  for (const u of usage) {
-    const next = events[events.indexOf(u) + 1];
-    assert.equal(next.type, 'turnEnd');
-    assert.equal(u.at, next.at);
-  }
+  /* A turn's last usage comes right before its turnEnd, with the same time. */
+  const ends = events.filter((e) => e.type === 'turnEnd');
+  ends.forEach((end, n) => {
+    const last = events[events.indexOf(end) - 1];
+    const mine = replies.filter((m) => turnOf(m) === n);
+    assert.equal(last.type, 'usage');
+    assert.equal(last.at, end.at);
+    assert.equal(last.contextUsed, used(mine[mine.length - 1]), `turn ${n} context`);
+  });
 });
 
 test('a replay without an export, or an export without usage, gets no usage events', () => {
