@@ -5536,6 +5536,10 @@ async function main() {
     /* A Grep's and a Glob's count that opens the whole result, a NotebookEdit's link to its notebook and a background
        command's Show output, on the stand-in claude program (lib/claude-call-entries.js). */
     if (!real && step('claude-call-entries')) await require('./lib/claude-call-entries').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A thinking row that comes with its turn's start says Thinking… while the model thinks, on a Claude Code page (a
+       turn the stand-in claude program begins on its own) and an OpenCode page; a call's and an answered question's
+       time line, a span from its start to its end, has no seconds after it (lib/live-rows.js). */
+    if (!real && step('live-rows')) await require('./lib/live-rows').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A long shell command of one line folded to four rows of its box with Show more and Open in editor under it, the
        command that ran and the same one declined, in a dark, a light and a high contrast theme; Show more and Show less,
        Open in editor opening the command alone; and a subagent's report formatted under Show as written in its details,
