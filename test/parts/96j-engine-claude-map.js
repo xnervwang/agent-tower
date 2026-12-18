@@ -357,8 +357,8 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(sent, [], 'a conversation no chat tab has is not told');
     conv.letGo = false;
     n.follow(conv);
-    await run(1000);
-    eq(sent.map((t) => /\(4b4b4b4b\) stopped running before it finished/.test(t)), [true], 'it is told once a tab takes it up again');
+    await run(70000);
+    eq(sent, [], 'nor once a tab takes it up again: opening a conversation starts no turn');
   }
 
   /* The nudge after a tool result */
