@@ -283,7 +283,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.chat.engine` | `auto` | The agent of new conversations: `auto`, `opencode`, `claude` or `codex`. See [Start a conversation](#start-a-conversation) |
+| `agentTower.chat.engine` | `auto` | The agent of new conversations: `auto`, `claude`, `codex` or `opencode`. See [Start a conversation](#start-a-conversation) |
 | `agentTower.chat.model` | empty | The model of new conversations, as `provider/model`: `claude/<model>` for Claude Code, `codex/<model>` for Codex, any other for OpenCode. Empty, OpenCode asks for a model at the first message and Claude Code and Codex use their default |
 | `agentTower.chat.autosave` | `true` | Saves edited files before a message is sent or a request is allowed, so the agent works with the text you see |
 | `agentTower.chat.attachOpenFile` | `true` | Sends a reference to the file open in the editor with your messages. In a Codex conversation this is its IDE context: off, neither the file nor your open tabs are sent |
@@ -342,7 +342,7 @@ In the **Command Palette**, look for titles starting with `Agent Tower: `, such 
 | --- | --- |
 | **New Conversation** | Starts a conversation; [Start a conversation](#start-a-conversation) says which agent |
 | **Open** (the Agent Tower button in an editor's title bar, and **Agent Tower** at the right of the status bar) | With `agentTower.chat.preferredLocation` set to `sidebar`, shows the [chat sidebar](#open-a-conversation-in-the-sidebar). Otherwise brings the chat tab you used last to the front, or starts a conversation when no chat tab is open |
-| **New OpenCode Conversation**, **New Claude Code Conversation**, **New Codex Conversation in a Tab** | Starts a conversation with that agent. Once Codex's program is found, the button with Codex's logo in an editor's title bar runs the last one, while `agentTower.chat.tabBarButton` is `tab` and **New Conversation** does not already start Codex |
+| **New Claude Code Conversation**, **New Codex Conversation in a Tab**, **New OpenCode Conversation** | Starts a conversation with that agent. Once Codex's program is found, the button with Codex's logo in an editor's title bar runs the last one, while `agentTower.chat.tabBarButton` is `tab` and **New Conversation** does not already start Codex |
 | **New Conversation with the Agent Shown** (Ctrl+N, Cmd+N on macOS, in a chat tab or the Agent Tower Chat view other than a Codex one, while `agentTower.chat.enableNewConversationShortcut` is on; Ctrl+Shift+Esc, Cmd+Shift+Esc on macOS, Shift+Alt+Y on Windows) | Starts a conversation with the agent of the conversation in front. With a chat tab in front, Ctrl+N opens a new tab, also while the keyboard is in the Explorer or the bottom panel, as in Claude Code's panel; from the Agent Tower Chat view, it starts the conversation in the view. Ctrl+Shift+Esc always opens a new tab. With no chat tab in front it starts the agent **New Conversation** would |
 | **Open in New Window** | Starts a conversation as **New Conversation** does, in a tab moved into a VS Code window of its own |
 | **Open in Primary Editor** | Starts a conversation as **New Conversation** does, in the editor group of chat tabs or else the active one, without adding or locking a group |

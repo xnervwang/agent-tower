@@ -1731,7 +1731,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, amazon-bedrock/us.xai.grok-4.7 for OpenCode. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, Claude Code and Codex use their default, and OpenCode asks for a model at a conversation's first message."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1756,16 +1756,19 @@
         "agentTower.chat.attachOpenFile": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Send a reference to the file open in the editor with your messages, and show it in the message box. When off, only the lines you select in the file are sent automatically, if the Attach Selection setting is on. In a Codex conversation this is its IDE context: when off, neither the file nor your open tabs are sent."
         },
         "agentTower.chat.attachSelection": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it. In a Codex conversation the selection is part of its IDE context, and with Attach Open File also off no IDE context is sent and its button shows off; add a selection with Alt+K or the editor's Add to Codex Chat."
         },
         "agentTower.chat.contextUsageThreshold": {
           "type": "number",
           "default": 0,
+          "scope": "application",
           "minimum": 0,
           "maximum": 100,
           "description": "Show the context meter under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
@@ -1773,6 +1776,7 @@
         "agentTower.chat.escapeStops": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Press Esc to stop the agent while it works. When off, use the Stop button. Either way, Esc closes menus and boxes, and declines permission requests and questions."
         },
         "agentTower.chat.hideOnboarding": {
@@ -1800,6 +1804,7 @@
         "agentTower.chat.showFixActions": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Show \"Fix with Agent Tower\" among the quick fixes where the editor reports an error or a warning."
         },
         "agentTower.chat.opencode.path": {
@@ -1844,18 +1849,18 @@
           "type": "string",
           "enum": [
             "auto",
-            "opencode",
             "claude",
-            "codex"
+            "codex",
+            "opencode"
           ],
           "enumDescriptions": [
             "The first of Claude Code, Codex and OpenCode whose program is found on this machine, or OpenCode when none is.",
-            "OpenCode, with the models of its connected providers.",
             "Claude Code: the claude program and its own harness.",
-            "Codex: codex app-server and its own harness."
+            "Codex: codex app-server and its own harness.",
+            "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation in a Tab** start the agent they name, whatever this says."
+          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** start the agent they name, whatever this says."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
@@ -2237,19 +2242,16 @@
         "agentTower.chat.lockEditorGroups": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "Open a new chat tab in an editor group of its own: one that holds only chat tabs, else an empty one, else a new group beside the one you are in, which is then locked so that files open in the others. Off, a chat tab opens in a group that has chat tabs, else in the first group, and no group is locked."
         },
         "agentTower.chat.openSessionsInActiveGroup": {
           "type": "boolean",
           "default": false,
-          "scope": "application",
           "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab. If a group already has chat tabs, the conversation opens there."
         },
         "agentTower.chat.spinnerVerbs": {
           "type": "object",
           "default": { "mode": "append", "verbs": [] },
-          "scope": "application",
           "properties": {
             "mode": { "type": "string", "enum": ["append", "replace"], "default": "append" },
             "verbs": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 40 }, "maxItems": 100, "default": [] }
@@ -2304,7 +2306,7 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), OpenCode, Claude Code and Codex conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window stops OpenCode and Codex turns while a Claude Code turn finishes. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window lets a Claude Code turn finish and stops Codex and OpenCode turns. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
@@ -2314,6 +2316,7 @@
         "agentTower.chat.promptSuggestions": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "markdownDescription": "In a Claude Code conversation, suggest your next message in the message box after Claude replies; Tab takes it. Suggestions add a little to your usage, and Claude Code makes none with some providers."
         },
         "agentTower.chat.enableNewConversationShortcut": {
