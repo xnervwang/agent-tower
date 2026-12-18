@@ -29,7 +29,8 @@
  *   LM10 the log's scroll: kept across the tab shown again; after a reload of the window the log opens at its end;
  *        agentTower.chat.scrollToBottomOnSend and agentTower.chat.pinPrompt are of application scope, and with the first
  *        off a message sent while the log is scrolled up leaves it there
- *   LM11 a reply's bookmark, after the tab is closed and the conversation opened again, and after a reload of the window
+ *   LM11 a reply's bookmark, after the tab is closed and the conversation opened again (once, as the conversation keeps
+ *        it: chat/src/host/bookmark-store.js), and after a reload of the window
  *   LM12 after a reload of the window a chat tab behind another has no page until it is shown, as there is no setting to
  *        load such tabs at once
  *   LM13 /new sent twice from the page before the first new conversation has started starts one conversation (the
@@ -484,8 +485,11 @@ async function run(t) {
       await until(() => x.f.evaluate(() => document.querySelectorAll('#log .msg.reply .reply-mark').length > 0 || null).catch(() => null), 10000);
       await sleep(500);
       const reopened = await mark(x.f);
+      const pressed = await x.f.evaluate(() => [...document.querySelectorAll('#log .reply-mark')].filter((b) => b.getAttribute('aria-pressed') === 'true').length).catch(() => null);
+      const kept = await ext('return api.test.keptBookmarks(arg);', X).catch(() => null);
       console.log(`  note  opencode-memory: the bookmark after the tab was closed and the conversation opened again: ${reopened}`);
       check(on === true && reopened === 'true', "a reply's bookmark is still there after the conversation's tab is closed and the conversation opened again", { on, reopened });
+      check(pressed === 1 && Array.isArray(kept) && kept.length === 1, 'and it is there once: one reply shows it, and the conversation keeps one bookmark', { pressed, kept });
       if (reopened !== 'true') await x.f.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply .reply-mark')].pop(); if (b) b.click(); });
       await until(async () => ((await mark(x.f)) === 'true' ? true : null), 5000);
       await sleep(500);

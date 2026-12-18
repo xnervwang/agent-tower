@@ -12,13 +12,14 @@
  * staying on. A's reply is bookmarked, and A's message box left with words and a Pasted text card. After a reload of
  * the window A is off, showing All, with its bookmark and its draft, card and all, and B on and showing Main. A new conversation C starts as agentTower.chat.focusView says and follows it as it changes, while A
  * and B keep their own. Last, A's and B's tabs are closed and the conversations opened again: each as it was, A's
- * bookmark still there (chat/src/host/bookmark-store.js).
+ * bookmark still there once, A keeping one bookmark and B none (chat/src/host/bookmark-store.js).
  *
  * A page that was not told anything looks the same as one whose message has not come yet. So before a check that a page
  * did not change, the step changes agentTower.chat.userMessageColor and waits until each page shows the new colour: the
  * extension sends it after anything it sent the page before, so by then the page has had all of that.
  */
 const path = require('path');
+const { CHAT } = require('./window');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -219,6 +220,9 @@ async function pass(t, engine, marks) {
     const p7 = await caughtUp([a, b]);
     check(!!p7 && !p7[0].on && !p7[0].main && p7[0].marks === 1 && p7[1].on && p7[1].main,
       `focus per conversation (${label}): opened again, A is off, at All and has its bookmark, and B is on and at Main`, p7);
+    const kept = await call(`${CHAT} return [api.test.keptBookmarks(arg[0]), api.test.keptBookmarks(arg[1])];`, [a.id, b.id]).catch((e) => String(e.message));
+    check(Array.isArray(kept) && Array.isArray(kept[0]) && kept[0].length === 1 && !(kept[1] || []).length,
+      `focus per conversation (${label}): and A's bookmark is there once: the conversation keeps one, B none`, kept);
   } finally {
     await closeAll(made);
     await sleep(500);

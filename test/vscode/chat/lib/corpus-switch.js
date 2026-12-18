@@ -12,7 +12,8 @@
  *   1  install   Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus at their last full release
  *                (lib/old-extensions.js full(); AGENT_TOWER_OLD_VERSIONS gives others), with the official Claude Code
  *                and Codex they depend on; no Agent Tower. Both windows open and are reloaded once, as after the Plus
- *                extensions patch the official ones.
+ *                extensions patch the official ones, once Codex has built its state database from the corpus, as it
+ *                has on the machine of a user who ran Codex before.
  *   2  old data  each writes its own: Agent Plus's session store, through its own module in S-A's extension host, gets
  *                a group with conversations in it, a pinned one and coloured ones (src/session-store.js of Agent Plus);
  *                Recently closed gets conversations opened in the official Claude Code and Codex panels and closed
@@ -76,7 +77,8 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); }
 const writeJson = (f, d) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(d)); };
 
 /* The session list of extension `extId` in window `page` (Agent Plus's and Agent Tower's draw the same rows):
-   { sections: { <key>: [[source, id]] }, rows } or null when it is not drawn. */
+   { sections: { <key>: [[source, id]] }, rows, labels, warnings } or null when it is not drawn; `warnings` the lines the
+   list shows over its rows, as "<agent> did not list its conversations in time". */
 async function listOf(page, extId) {
   for (const f of page.frames()) {
     const owner = [f.url(), f.parentFrame() ? f.parentFrame().url() : ''].join(' ');
@@ -88,7 +90,8 @@ async function listOf(page, extId) {
         for (const s of document.querySelectorAll('.sl-section')) {
           sections[s.dataset.key] = [...s.querySelectorAll('.sl-row')].map((r) => { try { return JSON.parse(r.dataset.key); } catch (_) { return null; } }).filter(Boolean);
         }
-        return { sections, rows: document.querySelectorAll('.sl-row').length, labels: [...document.querySelectorAll('.sl-section')].map((s) => [s.dataset.key, (s.querySelector('.sl-head-label') || {}).textContent || '']) };
+        return { sections, rows: document.querySelectorAll('.sl-row').length, labels: [...document.querySelectorAll('.sl-section')].map((s) => [s.dataset.key, (s.querySelector('.sl-head-label') || {}).textContent || '']),
+          warnings: [...document.querySelectorAll('.sl-note.sl-warn')].map((n) => n.textContent.trim()) };
       });
       if (got) return got;
     } catch (_) { /* not that frame */ }
@@ -202,6 +205,14 @@ async function run(t, { shells = false } = {}) {
   const ids = [...oldExt.IDS, ...oldExt.OFFICIAL];
   await until(async () => { const x = await extsOf(a.call, ids); return ids.every((id) => x[id] && x[id].active) ? x : null; }, 60000);
   keep('active-first', await extsOf(a.call, ids));
+  /* The official Codex extension's codex, started as it became active, builds Codex's state database from the corpus's
+     rollouts; a reload before it is done leaves the build marked running, and no codex program on this home lists
+     anything for minutes after (corpus.js codexBuild). So the windows are reloaded once it is built, or once a while
+     has gone by with no database begun, when there is no build to cut short. */
+  const buildFrom = Date.now();
+  const built = await until(async () => { const st = await corpusHome.codexBuild(home); return st === 'complete' || (!st && Date.now() - buildFrom > 20000) ? st || 'none' : null; }, 120000);
+  keep('codex-build', { status: built || await corpusHome.codexBuild(home), ms: Date.now() - buildFrom });
+  check(!!built, 'corpus-switch: Codex has built its state database from the corpus before the windows are reloaded', record['codex-build']);
   await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
   const active = await until(async () => { const x = await extsOf(a.call, ids); return ids.every((id) => x[id] && x[id].active) ? x : null; }, 90000);
   keep('active', active || await extsOf(a.call, ids));
