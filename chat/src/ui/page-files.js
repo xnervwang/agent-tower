@@ -241,6 +241,9 @@ const STYLES = Object.freeze([
      under them, after chat.css, claude-look.css and claude-folded-ask.css, whose height and spacing of the card and its
      questions it replaces there. */
   ['media', 'claude-ask-room.css'],
+  /* The second answer under a Claude Code question card's main button, after chat.css and claude-look.css, whose rules
+     for the card's answers it replaces for it. */
+  ['media', 'claude-ask-always.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
   ['media', 'claude-menu-hover.css'],
@@ -313,8 +316,8 @@ const STYLES = Object.freeze([
      after its tool's words, after tool-file-row.css, claude-row-look.css, claude-call-box.css and
      claude-call-marks.css, whose rules for these rows' words it replaces. */
   ['media', 'claude-call-heads.css'],
-  /* A call auto mode refused, its dot, Blocked and "Auto mode:" (chat.js fill), after chat.css and
-     claude-call-heads.css, whose rules for a failed call's dot and output it replaces for these. */
+  /* A call auto mode refused: its dot, Blocked and "Auto mode:" (chat.js fill). After chat.css and
+     claude-call-heads.css, because for these calls it replaces their rules for a failed call's dot and output. */
   ['media', 'claude-call-says.css'],
   /* The line a git command's warnings about line endings fold into over its output, after chat.css and
      claude-call-marks.css, whose .out-more and .out-open it takes. */
@@ -453,6 +456,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'goal-bar.js'],
   /* Where a message you typed has a list and fenced code (claude-user-marks.css), before chat.js, which draws them. */
   ['media', 'claude-user-marks.js'],
+  /* The rail kept off an open request on every agent's page, before codex-timeline.js and chat.js, which use it. */
+  ['media', 'rail-over.js'],
   ['media', 'codex-timeline.js'],
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
      claude-chrome.js, claude-export.js and context-usage.js. */
@@ -468,8 +473,8 @@ const SCRIPTS = Object.freeze([
   /* Splits out what an MCP call works on and sizes the room a row's first line keeps (claude-call-heads.css), before
      chat.js, which wires it to its rows as window.ClaudeCallHeads. */
   ['media', 'claude-call-heads.js'],
-  /* What a wake-up's, a scheduled job's and a todo list's row says, and an MCP result in JSON as fields, before chat.js,
-     which reads it as window.ClaudeCallSays. */
+  /* The text of the rows for wake-ups, scheduled jobs and todo lists, and MCP results in JSON shown as fields. Before
+     chat.js, which reads it as window.ClaudeCallSays. */
   ['media', 'claude-call-says.js'],
   /* A git command's warnings about line endings folded into one line and git status's advice left out of a folded
      output (claude-out-hints.css), before chat.js, which reads it as window.ClaudeOutHints. */
@@ -510,7 +515,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'retry-note.js'],
   ['media', 'view-state.js'],
   ['media', 'focus-view.js'],
-  /* The one line a message that is not the user's own words folds to (window.LineMsg), before chat.js. */
+  /* The one-line summary that a message not in the user's own words folds to (window.LineMsg), before chat.js. */
   ['media', 'line-msg.js'],
   ['media', 'slash-match.js'],
   ['media', 'claude-request-card.js'],
@@ -571,6 +576,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-perch.js'],
   /* After claude-command-cap.js, whose view of a card it uses; chat.js reads it as window.ClaudeAskRoom. */
   ['media', 'claude-ask-room.js'],
+  /* The second answer of a Claude Code question's card, which chat.js reads as window.ClaudeAskAlways. */
+  ['media', 'claude-ask-always.js'],
   ['media', 'claude-pointer-leads.js'],
   /* Tab through the row under the message box in the order it is seen; it listens on the page for itself. */
   ['media', 'claude-footer-tab.js'],

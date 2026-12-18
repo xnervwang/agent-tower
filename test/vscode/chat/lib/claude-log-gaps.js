@@ -230,7 +230,7 @@ function lgReply(words) {
   const timeRow = r.querySelector('.meta');
   const copy = r.querySelector('.reply-copy') || (r.nextElementSibling && r.nextElementSibling.querySelector ? r.nextElementSibling.querySelector('.reply-copy') : null);
   return { reply: true, line, color: getComputedStyle(text).color, ink: probe('var(--vscode-foreground)'), quiet: probe('var(--at-ink-quiet)'),
-    left: text.getBoundingClientRect().left - document.getElementById('log').getBoundingClientRect().left, timeFirst: !!timeRow && !!(timeRow.compareDocumentPosition(text) & Node.DOCUMENT_POSITION_FOLLOWING),
+    left: text.getBoundingClientRect().left - document.getElementById('log').getBoundingClientRect().left, timeShown: !!timeRow && timeRow.getClientRects().length > 0, timeUnder: !!timeRow && text !== r && !!(text.compareDocumentPosition(timeRow) & Node.DOCUMENT_POSITION_FOLLOWING),
     copy: !!copy, classes: r.className };
 }
 
@@ -319,8 +319,8 @@ async function run(t) {
     await c.send('[turn:claude-log-gaps-compact] Compact now.');
     check(!!(await c.ended(REFUSED)), 'the stand-in refuses the compaction', await c.state().catch(() => null));
     const no = await until(async () => { const x = await c.f.evaluate(lgReply, REFUSED).catch(() => null); return x && x.reply ? x : null; }, 15000, 200) || await c.f.evaluate(lgReply, REFUSED).catch(() => null);
-    check(!!no && no.reply && !no.line && no.color !== no.quiet && no.timeFirst && no.copy,
-      `"${REFUSED}" is a reply with its time row first and a copy button, in the reply's ink (${no && no.color}), not a grey line`, no);
+    check(!!no && no.reply && !no.line && no.color !== no.quiet && no.timeShown && no.timeUnder && no.copy,
+      `"${REFUSED}" is a reply with its time row under its words, as every reply's, and a copy button, in the reply's ink (${no && no.color}), not a grey line`, no);
 
     // LG9. An Artifact call's link is in its body, over its output, after what the call did.
     await c.send('[turn:claude-log-gaps-artifact] Make the totals page.');

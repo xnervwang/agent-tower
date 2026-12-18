@@ -88,8 +88,8 @@
   const STYLES = Object.freeze({ reasoning: 'raw', plan: 'plan', enteredReviewMode: 'review', exitedReviewMode: 'review', localCommand: 'line', codeRewind: 'line', promptBlocked: 'blocked' });
   /* A whole turn's diff that names its files is a card of them ('changes'), as Codex's own page closes a turn; the
      model the model box switched to between turns ('switch', `switchedTo`) a line across the log naming it. What a
-     command typed in a message printed (`commandResult`) is drawn as the Claude Code panel draws a command's result: a
-     line of one line across the log as the switch line is, more lines or an error a box of them ('result'). */
+     command typed in a message printed (`commandResult`) is drawn as the Claude Code panel draws a command's result:
+     one line goes across the log like the switch line, more lines or an error go in a box ('result'). */
   const saidOneLine = (item) => item.commandResult === true && item.state !== 'error' && !String(item.text || item.title || '').trim().includes('\n');
   const otherStyle = (item) => (item && item.otherKind === 'turn/diff/updated' && Array.isArray(item.files) && item.files.length ? 'changes'
     : item && item.otherKind === 'localCommand' && (item.switchedTo || saidOneLine(item)) ? 'switch'

@@ -33,7 +33,7 @@ Each row shows its number before its title, as in `2.1 Rewrite the parser`. The 
 
 In the `Plan` list, a question mark replaces the state icon on a row that needs your answer. A parked row has a faint grey pause icon, but its title keeps the normal text colour.
 
-Each part of the bar opens its list after you hover over it for 350 ms. Only the list icon and `Plan` open the list of open rows, and on a narrow bar only the list icon does. The space between the parts and the arrow open no list, so moving the pointer across the bar to the message box doesn't open one. Once a list is open, moving onto another part shows that part's list right away. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
+Each part of the bar opens its list after you hover over it for 350 ms. To see the list of open rows, hover over the list icon or, if the bar is wide enough, `Plan`. The gaps between the parts and the arrow don't open a list, so you can move the pointer across the bar to the message box. Once a list is open, moving onto another part shows that part's list right away. The list appears above the bar unless there's room only below it. To open the first question in plan order, click `to decide`.
 
 ### Use the keyboard
 

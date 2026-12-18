@@ -401,6 +401,46 @@ body[data-agent="Codex"] #attachments .att-card.att-paste:focus-within .att-remo
 
 /* ---------- your messages, a supervisor's and another conversation's ---------- */
 
+/* Copy message, Edit message, Fork from here and Rewind to here are a row of their own under your message's box, at
+   its right end, as Codex's panel has its Copy and Edit under the message, so that none of them lies over the words
+   at any width. The row keeps its height while the pointer is away, so nothing moves when they show. Each button
+   keeps its words on one line: where the row has no room for them, Fork from here and Rewind to here are cut short
+   with an ellipsis, and in a log narrower than 28em they show their icons alone, their names in their tooltips
+   (chat.js create). */
+body[data-agent="Codex"] .msg.user > .user-actions {
+  position: static;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 24px;
+  margin-top: 4px;
+}
+/* Under another conversation's message, whose box is only as wide as its words, and while the list of your messages
+   is open over the log's right side, the row starts at the message's left. */
+body[data-agent="Codex"] .msg.user.peer > .user-actions,
+body.outline-open[data-agent="Codex"] .msg.user > .user-actions {
+  justify-content: flex-start;
+}
+body[data-agent="Codex"] .msg.user > .user-actions > :is(button, .cx-user-time) {
+  flex: none;
+  white-space: nowrap;
+}
+body[data-agent="Codex"] .msg.user > .user-actions > button:has(> span) {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+body[data-agent="Codex"] .msg.user > .user-actions > button > .codicon {
+  flex: none;
+}
+body[data-agent="Codex"] .msg.user > .user-actions > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container (max-width: 28em) {
+  body[data-agent="Codex"] .msg.user > .user-actions > button > span {
+    display: none;
+  }
+}
 /* A message that carries out a changed plan (codex-messages.js implementsChangedPlan) offers no Edit message, as on
    Codex's panel. */
 body[data-agent="Codex"] .msg.user.cx-implement .edit-msg {

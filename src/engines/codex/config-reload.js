@@ -10,7 +10,7 @@
  * reloadUserConfig). A conversation it has loaded runs the hooks, and the trust in them, of what it read last: a
  * thread/resume of it while it is loaded, or a thread/settings/update, changes nothing, and nothing makes the
  * app-server look at the file again on its own (Codex 0.177 measured). A conversation started after the write reads the
- * file anew. So a trust written by another app-server, as the work plan's trust dialog writes it
+ * file anew. So a trust written by another app-server, as the work plan writes it
  * (chat/src/host/codex-work-plan.js), reaches only the conversations started after it, until the app-server of the
  * others reads the file again. Codex's own panel writes the trust on the app-server its conversations run in, with
  * reloadUserConfig, and they run the hooks from their next turn.

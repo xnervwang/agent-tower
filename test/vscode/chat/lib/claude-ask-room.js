@@ -53,7 +53,11 @@ function readRoom() {
   const em = fs * 1.1;
   const listCap = Math.max(view * 0.5, view - 25 * em, 17 * em);
   const text = card.hasAttribute('data-question-text');
-  const boxCap = (text ? Math.max(4 * em, room - 8.5 * em) : Math.min(Math.max(4 * em, room - 8.5 * em), Math.max(4 * em, listCap))) - countRow;
+  /* The row of the card's second answer, "Yes, and don't ask again", while the card has one: the room the box gives up
+     for it, as tall as the answer and the gap over it. */
+  const always = card.querySelector('.perm-actions button.q-always');
+  const alwaysRow = always && !always.hidden && always.getClientRects().length ? always.getBoundingClientRect().height + (parseFloat(getComputedStyle(always.parentElement).rowGap) || 0) : 0;
+  const boxCap = (text ? Math.max(4 * em, room - 8.5 * em) : Math.min(Math.max(4 * em, room - 8.5 * em), Math.max(4 * em, listCap))) - countRow - alwaysRow;
   const top = form.getBoundingClientRect().top + form.clientTop;
   const labels = [...field.querySelectorAll('.q-option > span:not(.q-num):not(.q-hint)')].map((s) => s.getBoundingClientRect());
   const answers = [...field.querySelectorAll('.q-option')].map((s) => s.getBoundingClientRect());
@@ -103,7 +107,7 @@ function readRoom() {
     return {
       pad: [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)], padWant: pad, hint: hs && { display: hs.display, top: hs.marginTop }, noHint,
       maxWant: (takes ? Math.max(view * 0.7, roomLow - unused) : roomLow) + 2 * (pad + 1),
-      boxWant: under.includes(330) ? Math.max(4 * em, roomLow - (noHint ? 5.8 : 7.5) * em) : null,
+      boxWant: under.includes(330) ? Math.max(4 * em, roomLow - (noHint ? 5.8 : 7.5) * em) - alwaysRow : null,
       gap: box ? box.getBoundingClientRect().top - card.getBoundingClientRect().bottom : null,
       wide, takes, width: card.offsetWidth, beside: card.hasAttribute('data-notes-beside'), takesMark: card.hasAttribute('data-takes-room'), answers,
       belowBox: innerHeight <= 350 ? 8 : 16,

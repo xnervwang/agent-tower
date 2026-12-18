@@ -249,7 +249,7 @@ const STALE = 'another process added to its transcript';
 const RELAUNCH_SETTLE_MS = 5000;
 const { versionOf, startFailure } = require('./program');
 const { userSetting } = require('./choices');
-const { createMapper, permissionOf, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
+const { createMapper, permissionOf, grantOffer, grantOf, commandsOf, errorOf, userText, syntheticOrigin, PROVIDER, PLAN_TOOL, planOf } = require('./mapper');
 const { withFileChange } = require('./edit-preview');
 const { createJobs } = require('./background');
 const { stopWork } = require('./stop');
@@ -1480,7 +1480,11 @@ function createConversation(opts) {
     const toolId = req.tool_use_id ? String(req.tool_use_id) : undefined;
     if (isQuestion) {
       const form = questionForm(req.input);
-      emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId });
+      /* The second answer the panel's question card offers under Submit answer, on the same terms as a request's
+         (grantOffer()). The program suggests nothing to keep for this tool, so a card has it only for a request that
+         brings suggestions. */
+      const grant = grantOffer(req);
+      emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId, ...(grant ? { grant } : {}) });
       return;
     }
     /* The program's ExitPlanMode call carries no input of its own; the plan is in this request's, so its card is put
@@ -2510,7 +2514,14 @@ function createConversation(opts) {
        conversation host keeps shows the form as it was filled in. */
     const given = answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
     ask.settled = ((was) => (d, c) => ({ ...was(d, c), answer: { ...given } }))(ask.settled);
-    return settle(requestId, 'accept', { behavior: 'allow', updatedInput: { ...input, answers } });
+    /* The card's second answer (`answer.always`, offered as the question's `grant`) allows with the answers given so
+       far, none needed, and keeps what the request suggests, where `answer.destination` says when it is one of the
+       places, as Claude Code's card does: with no answer the call's input goes unchanged. */
+    const always = answer.always === true && !!grantOffer(ask.req);
+    const updatedInput = always && !Object.keys(answers).length ? input : { ...input, answers };
+    if (!always) return settle(requestId, 'accept', { behavior: 'allow', updatedInput });
+    const at = typeof answer.destination === 'string' ? answer.destination : '';
+    return settle(requestId, 'accept', { behavior: 'allow', updatedInput, updatedPermissions: grantOf(ask.req.permission_suggestions, at) });
   };
 
   /* The conversation's transcript, '' while it has none: a new conversation no message has reached yet. A copy has one
