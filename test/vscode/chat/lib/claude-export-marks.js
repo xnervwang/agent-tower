@@ -55,7 +55,7 @@ function expected({ kind, success }) {
   const hover = kind === 'vscode-high-contrast'
     ? ink('color-mix(in srgb, oklab(from var(--vscode-editor-background) min(l, .2) a b / 1) 14%, oklab(from var(--vscode-foreground) max(l, .9) a b / 1))')
     : kind === 'vscode-high-contrast-light' ? ink('color-mix(in srgb, var(--vscode-button-foreground) 12%, var(--vscode-button-background))')
-      : ink('var(--vscode-button-hoverBackground)');
+      : ink('color-mix(in srgb, #c35422 88%, black)');
   probe.style.width = 'clamp(16px, round(down, var(--vscode-chat-font-size, 13px) + 3px, 2px), 20px)';
   const icon = probe.getBoundingClientRect().width;
   const green = ink(success);

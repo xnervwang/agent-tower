@@ -12,9 +12,8 @@
  *   links            in Monokai, whose editor ground is middling dark, a reply's link and the page's link colour lifted
  *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
- *   time line        a reply's first word where it is in the same reply with its time line put at the start of its
- *                    first paragraph as a box of the same lines: as far under the reply's
- *                    top with the time line on one line and wrapped, and 0.7 of the stamp's type after it on one line;
+ *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its
+ *                    words, one line high at every width, ending in an ellipsis where the log is too narrow for it;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
  *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
  *                    one's 20px high, 3px into the words' line and 3px over its Interrupted row, hidden at rest.
@@ -91,45 +90,27 @@ function readLinks() {
 }
 
 /* In the page, with the log `width` pixels wide (0: as it is): where the first word of the reply that starts with
-   FIRST sits under the reply's words' top, and where it sits in the same paragraph with a box of the time line's lines
-   at its start, its baseline on the time line's last one. */
+   FIRST sits from its paragraph's left edge, and where its time line is under its words and on how many lines. */
 function readTimeLine([first, width]) {
   const log = document.getElementById('log');
   const was = log.style.maxWidth;
   if (width) log.style.maxWidth = `${width}px`;
   const reply = [...log.querySelectorAll(':scope > .msg.reply.tl')].filter((r) => r.textContent.includes(first)).pop();
   const meta = reply && reply.querySelector(':scope > .meta');
-  const stamp = meta && meta.querySelector('.stamp');
-  const p = reply && reply.querySelector(':scope > .md > p');
-  if (!reply || !stamp || !p) { log.style.maxWidth = was; return null; }
+  const md = reply && reply.querySelector(':scope > .md');
+  const p = md && md.querySelector(':scope > p');
+  if (!reply || !meta || !p) { log.style.maxWidth = was; return null; }
   const text = [...p.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
-  const wordAt = (node) => { const r = document.createRange(); r.setStart(node, 0); r.setEnd(node, 1); return r.getBoundingClientRect(); };
-  const mark = document.createElement('span');
-  mark.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
-  stamp.append(mark);
-  const sb = stamp.getBoundingClientRect();
-  const base = mark.getBoundingClientRect().top;
-  mark.remove();
-  const ps = getComputedStyle(p);
-  const lineOf = parseFloat(getComputedStyle(stamp).lineHeight);
-  const out = { width: log.clientWidth, stampHeight: sb.height, stampLine: lineOf, wrapped: sb.height > lineOf * 1.5, actual: wordAt(text).top - p.getBoundingClientRect().top, actualX: wordAt(text).left - p.getBoundingClientRect().left };
-  /* The reference: a paragraph as wide as p in its type and line, starting with an inline box as high as the stamp, its
-     baseline where the stamp's last line has it, as wide as the stamp with the room after it. */
-  const ref = document.createElement('p');
-  ref.style.cssText = `position:absolute;visibility:hidden;margin:0;padding:0;width:${p.clientWidth}px;font:${ps.font};line-height:${ps.lineHeight};letter-spacing:${ps.letterSpacing}`;
-  const box = document.createElement('span');
-  box.style.cssText = `display:inline-block;vertical-align:baseline;width:${sb.width}px;margin-right:${getComputedStyle(stamp).marginInlineEnd};font-size:0;line-height:0;padding-bottom:${sb.bottom - base}px`;
-  const above = document.createElement('span');
-  above.style.cssText = `display:block;height:${base - sb.top}px`;
-  const foot = document.createElement('span');
-  foot.style.cssText = 'display:inline-block;width:0;height:0;vertical-align:baseline';
-  box.append(above, foot);
-  const word = document.createTextNode(text.textContent.trim());
-  ref.append(box, word);
-  reply.querySelector(':scope > .md').append(ref);
-  out.reference = wordAt(word).top - ref.getBoundingClientRect().top;
-  out.referenceX = wordAt(word).left - ref.getBoundingClientRect().left;
-  ref.remove();
+  const r = document.createRange();
+  r.setStart(text, 0);
+  r.setEnd(text, 1);
+  const mb = meta.getBoundingClientRect();
+  const all = document.createRange();
+  all.selectNodeContents(meta);
+  const out = { width: log.clientWidth, firstX: r.getBoundingClientRect().left - p.getBoundingClientRect().left,
+    under: mb.top - md.getBoundingClientRect().bottom, height: mb.height,
+    lines: new Set([...all.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top + x.height / 2))).size,
+    cut: meta.scrollWidth > meta.clientWidth + 1 && getComputedStyle(meta).textOverflow === 'ellipsis' };
   log.style.maxWidth = was;
   return out;
 }
@@ -148,7 +129,7 @@ function readStopped(words) {
     return {
       room: r.dataset.actsRoom || '', last: r.classList.contains('last-reply'), acts: !!acts, buttons: buttons.length,
       shown: buttons.map((b) => getComputedStyle(b).opacity), height: acts ? acts.getBoundingClientRect().height : null,
-      marginTop: s && s.marginTop, top: s && s.top, marginBottom: s && s.marginBottom,
+      under: acts && md ? acts.getBoundingClientRect().top - md.getBoundingClientRect().bottom : null, marginBottom: s && s.marginBottom,
       next: next ? next.className : '', nextUnder: next && md ? next.getBoundingClientRect().top - md.getBoundingClientRect().bottom : null,
     };
   });
@@ -218,19 +199,17 @@ async function run(t) {
       }
     }
 
-    // RB3. The time line: one line on the wide page, wrapped on a narrow one.
+    // RB3. The time line: a line under the words, one line high on the wide page and on narrow ones.
     await wear('Default Dark Modern');
-    let wrapped = null;
+    let cut = null;
     for (const width of [0, 280, 230, 190]) {
       const x = await c.f.evaluate(readTimeLine, [FIRST, width]);
       if (!check(!!x, `the reply ${FIRST} has its time line and first paragraph`, x)) break;
-      if (width === 0) check(!x.wrapped && near(x.actual, x.reference) && near(x.actualX, x.referenceX), "on the wide page the time line takes one line and the reply's first word sits as it does after the stamp at the start of its paragraph, 0.7 of the stamp's type after it", x);
-      else if (x.wrapped && !wrapped) {
-        wrapped = x;
-        check(near(x.actual, x.reference), `with the log ${x.width}px wide the time line wraps and the reply's first word sits as it does after the stamp at the start of its paragraph`, x);
-      }
+      check(near(x.firstX, 0) && x.under >= -4 && x.lines === 1,
+        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line under the words`, x);
+      if (x.cut && !cut) cut = x;
     }
-    check(!!wrapped, 'the time line wraps on a narrow log', wrapped);
+    check(!!cut, 'on a narrow log the time line ends in an ellipsis rather than wrap', cut);
 
     // RB4. Twice, a turn is stopped while its reply is being written.
     for (const round of [1, 2]) {
@@ -250,10 +229,10 @@ async function run(t) {
     const [early, late] = rows.length === 2 ? rows : [null, rows[0] || null];
     check(!!late && late.acts && late.buttons === 2, 'the last stopped turn\'s reply has Copy and Bookmark under it', late);
     check(!!late && late.room === 'last-later' && late.last && late.shown.every((o) => o === '1'), 'they show at rest under it, as under the resting turn\'s last reply that a row follows', late);
-    check(!!late && near(late.height, 24) && late.marginTop === '3px' && late.marginBottom === '5px' && /interrupted-row/.test(late.next) && near(late.nextUnder, 32),
+    check(!!late && near(late.height, 24) && near(late.under, 3) && late.marginBottom === '5px' && /interrupted-row/.test(late.next) && near(late.nextUnder, 32),
       'their row is 24px high, 3px under the words, and its Interrupted row 5px under it', late);
     check(!!early && early.acts && early.room === 'in-turn' && !early.last && early.shown.every((o) => o === '0'), 'an earlier stopped turn\'s reply has them too, hidden at rest', early);
-    check(!!early && near(early.height, 20) && early.top === '-3px' && /interrupted-row/.test(early.next) && near(early.nextUnder, 20),
+    check(!!early && near(early.height, 20) && near(early.under, -3) && /interrupted-row/.test(early.next) && near(early.nextUnder, 20),
       'there their row is 20px high, 3px into the words\' line, and its Interrupted row 3px under it', early);
     await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .interrupted-row')].pop(); if (r) r.scrollIntoView({ block: 'end' }); });
     await pointerAway(page, c.f, until);

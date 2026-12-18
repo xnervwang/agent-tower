@@ -12,10 +12,10 @@
  *                       the target icon ending before the goal's words and level with them, the words whole, Work
  *                       locally running on under the box's round top corners so that no notch shows there, the box
  *                       drawn over it
- *   Goal achieved       once the model marks the goal complete: its words and the rule before them in colours that
- *                       read on the page; on a 262px page, where the reply's row has no room for it after its
- *                       buttons, on a line of its own under them from the row's start, whole; on a 541px page on the
- *                       buttons' line, after them and clear of them
+ *   Goal achieved       once the model marks the goal complete: its words in a colour that reads on the page; on a
+ *                       262px and a 541px page alike on a line of its own under the reply's row, from the row's
+ *                       start, whole and with no rule before it, since the reply's time line takes the row after its
+ *                       buttons
  *   a new goal          set after it, the line is gone from the reply it was under
  * The channel setting goes back as it was, and the tab closes.
  */
@@ -83,8 +83,8 @@ function standsOut(a, b) {
   return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1);
 }
 
-/* In the page: the Goal achieved line under the reply, the row of buttons it sits in, the line's colours and the
-   background they are drawn on (the first visible fill of the line or of an element it is in). */
+/* In the page: the Goal achieved line under the reply, the row of buttons it sits in, the line's colours, whether its
+   rule is drawn, and the background they are drawn on (the first visible fill of the line or of an element it is in). */
 function readAchieved() {
   const line = document.querySelector('#log .goal-achieved');
   if (!line) return { there: false };
@@ -115,6 +115,7 @@ function readAchieved() {
     cut: line.scrollWidth > line.clientWidth + 1 || L.right > R.right + 0.5,
     colour: getComputedStyle(line).color, grey: probe('color', 'var(--vscode-descriptionForeground)'),
     rule: rule ? getComputedStyle(rule).borderLeftColor : '', ruleWidth: rule ? parseFloat(getComputedStyle(rule).borderLeftWidth) || 0 : 0,
+    ruleShown: !!rule && rule.getClientRects().length > 0 && rule.getBoundingClientRect().height > 0,
     colourRgb: rgba(getComputedStyle(line).color), ruleRgb: rule ? rgba(getComputedStyle(rule).borderLeftColor) : '',
     ground: rgba((() => {
       for (let e = line; e; e = e.parentElement) {
@@ -194,17 +195,16 @@ async function run(t) {
       console.log(`  note  ${w}px: ${JSON.stringify(at[w])}`);
     }
     const a = at[541];
-    check(a.there && a.text === 'Goal achieved in 23m 25s' && standsOut(a.colourRgb, a.ground) && a.ruleWidth > 0 && standsOut(a.ruleRgb, a.ground),
-      'Goal achieved and the rule before it stand out from the background they are drawn on', a);
-    check(a.there && near(a.mid, a.lastMid, 3) && a.left >= a.lastRight + 0.5 && !a.cut,
-      '541px: it is on the buttons\' line after them, clear of them and not cut off', a);
-    const n = at[262];
-    check(n.there && n.top >= n.lastBottom - 0.5 && near(n.left, n.rowLeft) && !n.cut,
-      '262px: where the row has no room for it after the buttons, it is on a line of its own under them, from the row\'s start, whole, as on Codex\'s page', n);
+    check(a.there && a.text === 'Goal achieved in 23m 25s' && standsOut(a.colourRgb, a.ground) && !a.ruleShown,
+      'Goal achieved stands out from the background it is drawn on, with no rule before it', a);
+    for (const [w, x] of [[541, a], [262, at[262]]]) {
+      check(x.there && x.top >= x.lastBottom - 0.5 && near(x.left, x.rowLeft) && !x.cut,
+        `${w}px: it is on a line of its own under the reply's row of buttons and time, from the row's start, whole`, x);
+    }
     await chat.evaluate(widen, 262);
     await page.mouse.move(2, 450);
     await shot('cxg2-1-achieved-262', { features: ['codex goal rail'], part: EDITOR,
-      expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is its row of small grey buttons (copy, bookmark, …, branch), and under that row, on a line of its own starting where the row starts, a faint thin rule, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right.' });
+      expect: 'A Codex conversation tab whose page is 262px wide at its left. Under the last reply, "Step 0 of the goal.", is one line with its small grey buttons (copy, bookmark, …) at the left and the time and figures in small grey type after them, and under that line, on a line of its own starting where the buttons start, a check in a ring and "Goal achieved in 23m 25s" in grey, whole, not cut off at the right, with no rule before it.' });
 
     /* ── a new goal takes it away ── */
     /* The achieved goal is cleared first, as Codex's panel does, so the new goal does not replace one. */

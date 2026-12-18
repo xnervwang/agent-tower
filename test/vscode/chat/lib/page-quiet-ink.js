@@ -162,11 +162,16 @@ function readQuiet() {
   log.append(sizer);
   const stampSize = parseFloat(getComputedStyle(sizer).fontSize);
   sizer.remove();
-  /* Each time: its colour, opacity and size as drawn, the ink the panel draws its row's words in, and how it shows. */
+  /* Each time: its colour, opacity and size as drawn, the ink the panel draws its row's words in, and how it shows. Its
+     opacity is the one it is drawn at, its own and that of the boxes it is in up to its row: a reply's time line fades
+     as a whole, so that its ellipsis fades with it. */
+  const faded = (e) => { let o = 1; for (let n = e; n && !n.matches('.tl, .msg, #log'); n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
   const stamp = (time, want) => {
     if (!time) return null;
     const cs = getComputedStyle(time);
-    return { words: time.textContent.trim(), colour: paint4(cs.color), opacity: Number(cs.opacity), size: parseFloat(cs.fontSize), want: want(time), shown: shownOf(time, cs) };
+    const o = faded(time);
+    return { words: time.textContent.trim(), colour: paint4(cs.color), opacity: Math.round(o * 1000) / 1000, size: parseFloat(cs.fontSize), want: want(time),
+      shown: shownOf(time, { color: cs.color, opacity: o }) };
   };
   const stamps = {
     call: stamp(first('.tool.tl > .meta .time'), (t) => paint4(getComputedStyle(t.closest('.tool')).color)),

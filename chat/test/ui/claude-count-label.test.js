@@ -107,12 +107,12 @@ test("a call's row reads its state as words again once they take the count's pla
   /* The page's choice of what a call's row shows in its state, from a declined call's words to its count. */
   const code = slice('        if (declined) entry.state.textContent = declined.label;', "        /* The editor's problems and a card of findings are open from the start");
   const run = new Function('entry', 'item', 'change', 'declined', 'shut', 'waiting', 'silent', 'review', 'own', 'result', 'todos', 'label', 'problems', 'lines',
-    'failedWord', 'freed', 'unasked', 'AGENT', 'TOOL_STATE_WORDS', 'changeLabel', 'countRole', code);
+    'failedWord', 'freed', 'unasked', 'AGENT', 'TOOL_STATE_WORDS', 'changeLabel', 'countRole', 'blocked', 'bgStopped', code);
   const p = PAGES['Claude Code'];
   const entry = { el: el('div', 'tool'), state: stateBox(), open: false };
   const show = (item, more = {}) => {
     const v = { change: null, declined: null, shut: false, waiting: false, silent: false, review: null, own: null, result: null, todos: null, label: '', problems: null, lines: '', failedWord: '', freed: false, unasked: false, ...more };
-    run(entry, item, v.change, v.declined, v.shut, v.waiting, v.silent, v.review, v.own, v.result, v.todos, v.label, v.problems, v.lines, v.failedWord, v.freed, v.unasked, 'Claude Code', TOOL_STATE_WORDS, p.changeLabel, p.countRole);
+    run(entry, item, v.change, v.declined, v.shut, v.waiting, v.silent, v.review, v.own, v.result, v.todos, v.label, v.problems, v.lines, v.failedWord, v.freed, v.unasked, 'Claude Code', TOOL_STATE_WORDS, p.changeLabel, p.countRole, null, false);
     return { text: entry.state.textContent, role: entry.state.getAttribute('role'), label: entry.state.getAttribute('aria-label') };
   };
   const change = { kind: 'edit', added: 1, removed: 1 };
