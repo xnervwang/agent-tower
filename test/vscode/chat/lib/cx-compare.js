@@ -472,6 +472,7 @@ async function boxOf(frame, side) {
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`; { official, tower } waits for each page's own words
+ *   { gone: text }         waits until the page no longer shows `text`; { official, tower } as for wait
  *   { picture: name }      a picture named <side>-<name>.png once the page is at rest
  * Returns what did not come, as lines.
  */
@@ -504,6 +505,8 @@ async function live(t, frame, side, steps, dir, got) {
     }
     const wait = s.wait && typeof s.wait === 'object' ? s.wait[side] : s.wait;
     if (wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(wait)} on the page`);
+    const gone = s.gone && typeof s.gone === 'object' ? s.gone[side] : s.gone;
+    if (gone && !(await until(() => frame.evaluate((x) => !document.body.innerText.includes(x), gone), 30000, 300))) missing.push(`${side}: ${JSON.stringify(gone)} still on the page`);
     if (s.requests && !(await until(() => model.turns() - base >= s.requests, 90000, 300))) missing.push(`${side}: the model stand-in had ${model.turns() - base} of ${s.requests} requests`);
     if (s.picture) {
       await settled(frame, 8000);

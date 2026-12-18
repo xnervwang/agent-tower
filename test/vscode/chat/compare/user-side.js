@@ -50,9 +50,9 @@ function cases({ cwd, now }) {
   /* What the user typed. */
   add('one-line', (t) => ask(t, 'Where is the retry delay of the inventory sync set?', 'In `src/sync/retry.ts`: it starts at 250 ms and doubles up to 8 s.'));
   add('multi-line', (t) => ask(t, 'Three things about the export:\nfirst, why it is slow;\nsecond, what the join reads;\nthird, what you would change first.'));
-  const showMore = [{ click: 'Show more' }, { picture: 'expanded' }];
+  const showMore = [{ click: 'Show more' }, { gone: 'Show more' }, { picture: 'expanded' }];
   /* Codex's own page folds a message from its 21st line: one shorter is folded on Agent Tower's page only. */
-  const showMoreHere = [{ click: { tower: 'Show more' } }, { picture: 'expanded' }];
+  const showMoreHere = [{ click: { tower: 'Show more' } }, { gone: { tower: 'Show more' } }, { picture: 'expanded' }];
   add('long-30-lines', (t) => ask(t, LINES30, 'All 30 checks are in order.'), { ready: 'Check 01:', marks: [{ name: 'end', text: 'All 30 checks are in order.' }], live: showMore });
   add('long-paragraph', (t) => ask(t, `${LONG_PARA}\n${LONG_TOKEN}`, 'I will start with the join.'), { ready: 'The nightly export reads', marks: [{ name: 'end', text: 'I will start with the join.' }], live: showMoreHere });
   add('markdown-code', (t) => ask(t, MARKDOWN, 'I will measure the join first.'), { ready: 'Plan for the export', live: showMoreHere });
@@ -88,10 +88,10 @@ function cases({ cwd, now }) {
   add('steer-legacy', steer, { ready: 'Find why the export is slow.' }, { dialect: 'legacy' });
   add('queue-and-steer-live', (t) => ask(t, 'Where is the retry delay set?', 'In `src/sync/retry.ts`.'), { live: [
     { hold: true }, { send: 'Look at the build.' }, { wait: 'Look at the build.' },
-    { send: 'Also check the tests.' }, { picture: 'queued' },
-    { click: { official: 'Steer', tower: { label: 'Submit without interrupting the model' } } }, { picture: 'steered' },
-    { send: 'One more, the other way.', keys: ['Control+Enter'] }, { picture: 'opposite-key' },
-    { release: true }, { requests: 2 }, { picture: 'after' }] });
+    { send: 'Also check the tests.' }, { wait: { official: 'Also check the tests.', tower: 'Queued' } }, { picture: 'queued' },
+    { click: { official: 'Steer', tower: { label: 'Submit without interrupting the model' } } }, { gone: { official: 'Steer', tower: 'Queued' } }, { picture: 'steered' },
+    { send: 'One more, the other way.', keys: ['Control+Enter'] }, { wait: 'One more, the other way.' }, { picture: 'opposite-key' },
+    { release: true }, { requests: 2 }, { wait: 'Done.' }, { picture: 'after' }] });
 
   /* Hooks. */
   const hookStop = (t) => t.turn({ parts: [['user', 'Fix the failing test.'], ['reply', 'Fixed `x.js`.'], ['hook', 'Run npm test before you finish.\nThe lint step must pass too.'],
