@@ -107,8 +107,6 @@ const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
-/* A window size in page pixels as page.setViewportSize takes it: a zoomed-out window takes it in screen pixels. */
-const dots = (v) => (PX > 1 ? Math.round(v / PX) : v);
 /* Whether a pixel of the picture ([r, g, b]) is in colour `c`, each channel within 24 of it. */
 const inRing = (p, c) => p.every((v, i) => Math.abs(v - c[i]) <= 24);
 
@@ -126,6 +124,10 @@ async function run(t) {
   const log = path.join(root, 'claude-bypass-ring.jsonl');
   let id = '';
   let sized = null;
+  /* The window sized with its scale kept, which page.setViewportSize would set to 1 (screen-px.js sizer); first its own
+     size and scale, which a step before this one may have left otherwise. */
+  const size = await SP.sizer(page, check);
+  await size.back();
   try {
     await k.setting(BYPASS, true);
     await k.standIn('Stand-in bypass ring', 'claude-bypass-ring', log);
@@ -238,7 +240,7 @@ async function run(t) {
     const exp = await f.evaluate(expected, { kind: 'vscode-dark', success: '#000' });
     const at = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
     sized = at;
-    await page.setViewportSize({ width: dots(at[0]), height: dots(330) });
+    await size.to(at[0], 330);
     await until(async () => near(await page.evaluate(() => window.innerHeight), 330) || null, 5000, 100);
     const x = await ask('low view');
     if (x) {
@@ -258,7 +260,7 @@ async function run(t) {
       }
       await close();
     }
-    await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) });
+    await size.back();
     await until(async () => near(await page.evaluate(() => window.innerHeight), sized[1]) || null, 5000, 100);
     sized = null;
 
@@ -298,7 +300,7 @@ async function run(t) {
     }
   } finally {
     await page.mouse.move(2, 2).catch(() => {});
-    if (sized) await page.setViewportSize({ width: dots(sized[0]), height: dots(sized[1]) }).catch(() => {});
+    await size.close();
     await theme(themeWas || 'Default Dark Modern').catch(() => {});
     if (id) await k.close(id);
     await k.putBack(was).catch(() => {});
