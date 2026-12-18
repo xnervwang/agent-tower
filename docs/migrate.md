@@ -1,6 +1,6 @@
 # Coming from another extension
 
-Agent Tower brings over your data and settings from the extensions it replaces: Claude Code Plus, Codex Plus, OpenCode Agent Plus and Agent Plus, which all three depend on. If you use the Claude Code or Codex extension, you can keep it installed alongside Agent Tower; for what changes for each agent, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#coming-from-opencode-agent-plus).
+Agent Tower brings over your data and settings from the extensions it replaces: Claude Code Plus, Codex Plus, OpenCode Agent Plus and Agent Plus, which all three depend on. If you use the Claude Code or Codex extension, you can keep it installed alongside Agent Tower; for what changes for each agent, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](#opencode-agent-plus).
 
 ## What Agent Tower copies
 
@@ -42,7 +42,7 @@ Agent Tower remembers your choice for this machine, so other windows do not ask 
 
 Agent Tower does not copy again while the old extensions are installed. For this check, it treats Claude Code Plus, Codex Plus or OpenCode Agent Plus as gone if the installed release lists Agent Tower as a dependency.
 
-When Agent Tower next starts, it makes a final copy of the data they wrote after the first copy. It also updates paths in files under `~/.agent-work-plan` that still point into the old extensions' folders. If OpenCode Agent Plus downloaded OpenCode for you, Agent Tower also copies the program (see [A copy downloaded with OpenCode Agent Plus](opencode.md#a-copy-downloaded-with-opencode-agent-plus)).
+When Agent Tower next starts, it makes a final copy of the data they wrote after the first copy. It also updates paths in files under `~/.agent-work-plan` that still point into the old extensions' folders. If OpenCode Agent Plus downloaded OpenCode for you, Agent Tower also copies the program (see [A copy downloaded with OpenCode Agent Plus](#a-copy-downloaded-with-opencode-agent-plus)).
 
 ## Old conversation links
 
@@ -70,7 +70,163 @@ Five OpenCode settings apply to the machine: `opencode.path`, `opencode.askPermi
 
 If more than one old extension set a value for a setting the chat pages share, such as the [plan bar](plan-bar.md) (`agentTower.chat.planBar`), Agent Tower uses the first value it finds. It checks Claude Code Plus first, then Codex Plus, then OpenCode Agent Plus.
 
-Each agent's chapter lists its old settings, what each became, and the ones that are not carried over.
+The sections below list each extension's old settings, what each became, and the ones that are not carried over.
+
+## Claude Code Plus
+
+Claude Code Plus changed files inside the Claude Code extension to add features to its panel. Agent Tower leaves those files alone and gives you the features on its own chat page for Claude Code conversations.
+
+### Settings from Claude Code Plus
+
+On first startup, Agent Tower copies the settings you changed in Claude Code Plus, skipping any whose counterparts you've already set in Agent Tower. These settings have names starting with `claudeCodePlus.*`, or `claudeCodeWorkPlan.*` and `claudeCodeExtras.*` in older versions. If you later restore a setting's previous value, Agent Tower leaves it alone. Your settings in Claude Code Plus stay as they are.
+
+| Claude Code Plus (`claudeCodePlus.*`) | Agent Tower |
+| --- | --- |
+| `show.timestamps` | `agentTower.chat.timestamps` |
+| `show.replyDuration` | `agentTower.chat.replyDuration` |
+| `show.contextShare` | `agentTower.chat.contextShare` |
+| `show.cost` | `agentTower.chat.cost` |
+| `show.modelName` | `agentTower.chat.modelName` |
+| `show.subAgentTags` | `agentTower.chat.subAgentTags` |
+| `show.toc` | `agentTower.chat.conversationNavigation` |
+| `show.chime` | `agentTower.chat.chime` |
+| `show.footerInfo` | `agentTower.chat.infoButton` |
+| `show.footerPlainView` | `agentTower.chat.focusViewButton` |
+| `show.footerViewFilter` | `agentTower.chat.viewFilter` |
+| `show.footerMute` | `agentTower.chat.chimeButton` |
+| `show.replyImages` | `agentTower.chat.replyImages` |
+| `show.conversationLinks` | `agentTower.chat.conversationLinks` |
+| `show.planBar` | `agentTower.chat.planBar` |
+| `userMessageColor` | `agentTower.chat.userMessageColor` |
+| `userMessageEdge` | `agentTower.chat.userMessageEdge` |
+| `foldedMessageLines` | `agentTower.chat.foldedMessageLines` |
+| `supervisorBadgeLanguage` | `agentTower.chat.supervisorBadgeLanguage` |
+| `reopenDroppedTabs` | `agentTower.chat.reopenDroppedTabs` |
+| `rememberModelPerConversation` | `agentTower.chat.rememberModelPerConversation` |
+| `rememberEffortPerConversation` | `agentTower.chat.rememberEffortPerConversation` |
+| `sessionPinsMarginDays` | `agentTower.sessions.claudeCleanupMarginDays` |
+| `workPlan` | `agentTower.chat.workPlan` |
+| `conversationBrief` | `agentTower.chat.conversationBrief` |
+| `workPlanOfferMinTurns` | `agentTower.chat.workPlanOfferMinTurns` |
+| `workPlanOfferMinToolCalls` | `agentTower.chat.workPlanOfferMinToolCalls` |
+| `workPlanQuietWhenReplyMatches` | `agentTower.chat.workPlanQuietWhenReplyMatches` |
+| `tellClaudeYourTimeZone` | `agentTower.chat.tellClaudeYourTimeZone` |
+| `detachedEndNotices` | `agentTower.chat.claude.detachedEndNotices` |
+
+Agent Tower skips `show.contextMeter` and `hideBackgroundSessions` because those names mean different things in the two extensions. There is no Agent Tower setting for `hideOfficialSessionList` or `loadRestoredTabs`; after a restart, Agent Tower builds a background tab's page when you first click that tab.
+
+### Where Claude Code Plus's features are
+
+| In Claude Code Plus | In Agent Tower |
+| --- | --- |
+| Work plan, plan bar | [Work plan](work-plan.md), [Plan bar](plan-bar.md) |
+| Timestamps, reply figures | `agentTower.chat.timestamps`, `agentTower.chat.turnFigures` and the settings beside them in [Chat pages](chat.md) |
+| Your time zone for Claude | `agentTower.chat.tellClaudeYourTimeZone` ([Token costs](token-costs.md)) |
+| Images in replies | [Chat pages](chat.md) |
+| Links to other conversations | `agentTower.chat.conversationLinks` |
+| Sub-agent tags and filters | `agentTower.chat.subAgentTags`, `agentTower.chat.viewFilter` |
+| Conversation navigation | `agentTower.chat.conversationNavigation` |
+| Focus view button | [Focus view](claude.md#focus-view) |
+| Context meter and its breakdown | The context ring and the [Context usage](claude.md#context-usage) dialog |
+| Chimes | `agentTower.chat.chime`, `agentTower.chat.chimeButton` |
+| Session information | The information button, whose box also names the transcript's folder under `~/.claude/projects` |
+| Token mode | [Token costs](token-costs.md) |
+| Agent Plus's session list, which Claude Code Plus used | The [Conversations sidebar](conversations.md) |
+| Kept from Claude Code's cleanup | `agentTower.sessions.claudeCleanupMarginDays` ([Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations)) |
+| Status dots on tabs, notices of waits, the unread envelope | The chat tab's icon, and [Notifications and the status bar](notifications.md) |
+| Tabs back after a restart | `agentTower.chat.reopenDroppedTabs` |
+| Agent map, detached commands, background sessions, scheduled prompts, workers | [Background work](claude.md#background-work) |
+| Steward | [Supervisor panel](supervisor.md) |
+
+## Codex Plus
+
+On its first start, Agent Tower backs up every file it is about to change to `~/.agent-tower-migration/<time>/`. It then copies Codex's work plans from each `CODEX_HOME` into Agent Tower's plugin data folder in that same `CODEX_HOME`. This includes the `agent-work-plan-plans-<time>` folder that Codex Plus leaves when you uninstall it.
+
+### What is different from Codex Plus
+
+You'll find the Codex Plus session list in the Conversations sidebar, where you see conversations from all agents in one list. To start a Codex conversation in the sidebar, use **New Chat in ChatGPT Sidebar**. This is the Codex extension's name for the command that Codex Plus calls **New Codex Conversation in the Sidebar**.
+
+Agent Tower draws the chat page itself and leaves the Codex extension's files unchanged, so it has no Codex Plus patch commands. It also has no **Check for Codex Updates** command and does not measure how long a Codex page takes to open.
+
+### Settings from Codex Plus
+
+Agent Tower copies the Codex Plus settings you changed into your Agent Tower settings. It reads and writes only your VS Code user settings. For each setting, it uses `codexPlus.*` if set, or the older `codexExtras.*` otherwise. It copies each setting once and does not sync later changes.
+
+| Codex Plus | Agent Tower |
+| --- | --- |
+| `codexPlus.contextWindow` | `agentTower.chat.codex.contextWindow` |
+| `codexPlus.skillsListBudget` | `agentTower.chat.codex.skillsListBudget` |
+| `codexPlus.disabledSkills` | `agentTower.chat.codex.disabledSkills` |
+| `codexPlus.wakeUps` | `agentTower.chat.codex.wakeUps` |
+| `codexPlus.detachedEndNotices` | `agentTower.chat.codex.detachedEndNotices` |
+| `codexPlus.tellCodexYourTimeZone` | `agentTower.chat.tellCodexYourTimeZone` |
+| `codexPlus.deleteArchivedAfterDays` | `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays`, as described below |
+| `codexPlus.workPlan`, `conversationBrief`, `workPlanOfferMinTurns`, `workPlanOfferMinToolCalls`, `workPlanQuietWhenReplyMatches`, `reopenDroppedTabs`, `replyImages`, `timestamps`, `replyDuration`, `turnFigures`, `conversationNavigation`, `userMessageColor`, `userMessageEdge`, `foldedMessageLines`, `supervisorBadgeLanguage`, `lowContextOutline`, `conversationLinks`, `planBar`, `chime`, `chimeButton`, `infoButton` | The setting of the same name under `agentTower.chat`, such as `agentTower.chat.timestamps` |
+
+Values are copied only into Agent Tower settings you have not set, and only when they fit the setting's type and range. If you later reset the Agent Tower setting to its default, Agent Tower does not copy the Codex Plus value again. Your Codex Plus settings stay as they are. When more than one Plus extension sets the same page setting, Agent Tower uses the first value it finds in this order: Claude Code Plus, Codex Plus, OpenCode Agent Plus.
+
+A `codexPlus.deleteArchivedAfterDays` value of `0` turns off `agentTower.sessions.deleteArchived`. A value above `90` sets `agentTower.sessions.deleteAfterDays` to the number of days, capped at `3650`. Agent Tower skips values from `1` to `90` because its two settings govern archived conversations for every agent. See [Archive and delete conversations](archive-and-delete.md#what-the-list-archives-and-deletes-on-its-own).
+
+After copying `skillsListBudget` and `disabledSkills`, Agent Tower writes their values to the same entries in `config.toml` that Codex Plus used. Agent Tower now manages those entries: if you reset either setting to its default in Agent Tower, it removes that setting's entry from `config.toml`. See [Skills, plugins and AGENTS.md](codex.md#skills-plugins-and-agentsmd).
+
+Agent Tower copies [`contextWindow`](codex.md#context-window) without writing it to `config.toml`. If Codex Plus wrote `model_context_window` there, the entry stays and the context ring shows it as a source of the window's size.
+
+Agent Tower skips `codexPlus.enabled`, `loadRestoredTabs` and `manageCodexUpdates` because they have no corresponding Agent Tower setting. It also skips `contextMeter`, which showed Codex's own meter when you turned the setting off. Agent Tower does not copy the older settings `sessionList`, `sessionsInWorkspaceOnly`, `hideBackgroundSessions`, `recentClosedSessions`, `openButtonTarget`, `newConversationGroup`, `waitingInStatusBar`, `sendAnswers`, `patchCodex`, `installWorkPlanPlugin` and `codexHome`.
+
+## OpenCode Agent Plus
+
+In Agent Tower, OpenCode and Claude Code conversations share a chat page. The controls and rows are laid out as in Claude Code's own panel, so some have moved from where OpenCode Agent Plus put them.
+
+| In OpenCode Agent Plus | In Agent Tower |
+| --- | --- |
+| The selection chip under the message box shows the file and lines, such as `extension.js:12-20` | It shows `N lines selected`; hover over it for the file and lines |
+| A sent message lists its attachments as `Image`, `Selection <file>:<lines>` or a file name | Each attachment is a card: an image with its thumbnail, a selection with the file's name and its lines beside it (`extension.js` `12-20`), a file you can click to open |
+| The effort is a drop-down of its own beside the model | The model pill shows the model and, in grey after it, the effort. Click it for the model list, whose bottom row sets the effort: click a level, or `Effort (<level>)` for the next one |
+| The model list is as wide as the message box | The list is titled `Model` and lines up with the model pill; its filter works the same |
+| The mode is a drop-down | The mode pill opens a menu titled `Mode`, with each mode's description and the current one checked. Shift+Tab in the message box moves to the next mode |
+| A permission request names the file to edit | An edit request shows the whole change in the card. A path shows as the file's name with its folder in grey, without the conversation's folder |
+| Each answered permission request leaves a line such as `Allowed once` | Answered requests leave no line: the tool's row shows what ran. A denied request keeps its line only when its call has no row of its own |
+| An answered question shows the whole form | When two or more choices were left unpicked, it shows only what you chose, with **Show all options** and **Show only the answer** to switch |
+| Hover over your message for **Rewind to here** and **Fork from here** | Hover over it for one **Fork or rewind** button: its menu has **Fork session from here**, and **Rewind to here** while no turn runs. While the conversation is idle, each reply also has **Fork from here**, which forks everything up to that reply |
+| A rewind asks for confirmation in a VS Code dialog | It asks at the top of the chat page and quotes the message; a VS Code dialog asks only when the page cannot |
+| Clicking a subagent's card in the Agent map scrolls to the call that started it | Clicking a subagent's or a background command's card opens its details in the [Agent map](chat.md#agent-map). A subagent's card shows its latest step (`Working` before its first), how long it has run and its tokens, updated every second; the conversation's own card reads `Main agent · <model> · <tokens> tokens in context` |
+| The copy of your current message pinned at the top folds to `agentTower.chat.foldedMessageLines` | It shows two lines; **Show more of the message** unfolds it to that height |
+| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot, except a short one-line remark just before a tool call, which has a grey dot; a line joins only the tool calls, requests and remarks that follow one another |
+| A date line sits above the first message of each day | There is none above the conversation's first message, only where the day changes |
+| A finished edit row is folded, and unfolds into red and green lines in one column | It starts unfolded, and a change that deletes lines shows the two versions side by side |
+| A compaction shows `Compacting the conversation…` | It shows `Compacting conversation` |
+| A `Summary` row under the compaction line shows the summary | Click the compaction line itself |
+
+### Your OpenCode Agent Plus settings
+
+Agent Tower copies each `opencodeAgentPlus.*` setting you changed to the setting with the same name under `agentTower.chat`, with two exceptions. For example, `opencodeAgentPlus.bedrock.profile` becomes `agentTower.chat.bedrock.profile`. Each setting is copied once, and only if you haven't set the Agent Tower setting yourself. If Claude Code Plus or Codex Plus also set a chat setting, [their value takes precedence](#your-settings).
+
+| Setting | In Agent Tower |
+| --- | --- |
+| `opencodeAgentPlus.loadRestoredTabs` | Not copied: Agent Tower has no such setting |
+| `opencodeAgentPlus.model` | Copied only when it names an OpenCode model, not a `claude/...` or `codex/...` one |
+
+With `agentTower.chat.engine` set to `auto` and an OpenCode model in `agentTower.chat.model`, **New Conversation** starts OpenCode.
+
+### A copy downloaded with OpenCode Agent Plus
+
+In the OpenCode Agent Plus folder, Agent Tower looks only for version 2.4.1. It uses that version without asking you to download it again.
+
+After you uninstall the old extensions, Agent Tower makes [one last copy of their data](#after-the-old-extensions-are-gone) the next time it starts. It copies each version folder from the OpenCode Agent Plus `opencode/` folder to `~/.agent-tower-chat/opencode/` unless Agent Tower already has that version. Agent Tower then runs the copy in its own folder.
+
+### OpenCode next to OpenCode Agent Plus
+
+Agent Tower waits until no OpenCode conversation is running a turn before it restarts OpenCode ([Restarting OpenCode](opencode.md#restarting-opencode)). OpenCode Agent Plus restarts OpenCode at once, so a running turn ends with an error.
+
+When `agentTower.chat.opencode.path` is empty, Agent Tower skips copies older than 1.19.6 on `PATH` or in an installer's folder and keeps looking, including for the copy installed by **Download OpenCode 2.4.1**. It uses an old copy only if it finds nothing else. OpenCode Agent Plus uses the first copy it finds and reports when it is too old, so an old copy on `PATH` can block the conversation list and keep you from starting conversations even if you have a working copy installed. When you set `agentTower.chat.opencode.path`, both extensions use that copy even if it is too old.
+
+## What the old conversation lists bring over
+
+Agent Plus and Agent Tower share the same conversation list record on this machine, so your Agent Plus pins, groups, title colours and archived state are already in the list. The first time Agent Tower lists a project's conversations, it also copies the pins and title colours that Claude Code Plus kept, and the title colours of earlier Codex Plus releases. The import keeps any change you've made to those settings or to title colours in the list. See [What comes over from other conversation lists](organize-conversations.md#what-comes-over-from-other-conversation-lists).
+
+Earlier Codex Plus releases had their own session list and stored your title colours in VS Code's global state under `codexPlus.titleColors`. The Conversations sidebar imports those colours from every VS Code profile. A remote window does not find them because VS Code keeps global state on the computer the window runs on, not on the remote machine where Agent Tower runs.
+
+Later Codex Plus releases passed your title colours to the session list they share with Agent Tower. Those colours come over with the list.
 
 ## Coming from the Claude Code and Codex extensions
 

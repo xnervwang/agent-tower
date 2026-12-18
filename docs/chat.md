@@ -54,7 +54,7 @@ Agent Tower skips [temporary conversations](temporary-conversations.md), the con
 
 You can open an Agent Tower conversation from any program that passes `vscode://` addresses to VS Code. Use `vscode://xnervwang.agent-tower/open?session=<session id>&source=<source id>`, where `session` is the conversation's session ID and `source` is `claude-code`, `codex` or `opencode`. If you omit `source`, the link opens a Claude Code conversation. A link with a malformed session ID or an unknown source does nothing.
 
-Older replies can contain links that use Claude Code Plus's ID (`vscode://xnervwang.claude-code-plus/open?...`); these also open from a chat page.
+Older replies can contain links in the form that the extensions Agent Tower replaces wrote; these also open from a chat page ([Old conversation links](migrate.md#old-conversation-links)).
 
 ## Open a conversation in the sidebar
 
@@ -279,7 +279,7 @@ The plugin gives this instruction once per conversation, and again after a compa
 
 ## Settings
 
-These settings apply to the chat pages of all three agents; for settings specific to one agent, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#settings). Settings you changed in Claude Code Plus, Codex Plus or OpenCode Agent Plus carry over as described in [Your settings](migrate.md#your-settings).
+These settings apply to the chat pages of all three agents; for settings specific to one agent, see [Claude Code](claude.md), [Codex](codex.md) and [OpenCode](opencode.md#settings). Settings you changed in the extensions Agent Tower replaces carry over as described in [Your settings](migrate.md#your-settings).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
