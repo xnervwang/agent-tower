@@ -26,7 +26,7 @@ body.cx-signing-in > :not(.cx-signin):not(.home-toast):not(.cx-toasts):not(scrip
   font-size: inherit;
 }
 body.vscode-light .cx-signin-input { background: none; }
-.cx-signin-input:focus { border-color: var(--vscode-focusBorder); outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.cx-signin-input:focus { border-color: var(--at-theme-accent, var(--vscode-focusBorder)); outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder)); outline-offset: -1px; }
 .cx-signin-input::placeholder { color: var(--vscode-input-placeholderForeground); }
 .signin-page .cx-signin-keynote { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; margin: 8px 0 0; }
 .cx-signin-getkey { display: inline-flex; align-items: center; gap: 4px; }
@@ -65,7 +65,7 @@ body.vscode-light .cx-signin-input { background: none; }
   cursor: pointer;
 }
 .cx-signin-btn:hover { background: var(--vscode-button-hoverBackground); }
-.cx-signin-btn:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.cx-signin-btn:focus-visible { outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder)); outline-offset: 2px; }
 .cx-signin-legal-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 24px; padding: 0 16px; }
 .cx-signin-legal { margin: 12px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
 .cx-signin-legal-row { display: flex; gap: 12px; align-items: flex-start; }
