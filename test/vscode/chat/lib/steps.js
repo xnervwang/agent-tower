@@ -473,6 +473,7 @@ const NEEDS = {
   'cx-rowtime': [],
   'cx-judge': [],
   'cx-elsewhere-idle': [],
+  'cx-elsewhere-window': [],
   'claude-exit-stderr': [],
   'claude-copy-nbsp': [],
   'claude-bars-flip': [],
