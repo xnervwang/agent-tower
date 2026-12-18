@@ -220,7 +220,8 @@ async function run(t) {
            that the turn goes on to its end on both pages. */
         const done = await until(() => f.evaluate((w) => {
           if (document.body.innerText.includes(w)) return true;
-          const allow = [...document.querySelectorAll('button')].find((b) => b.getClientRects().length && b.innerText.trim() === 'Allow once');
+          /* Codex's own button has its key's mark after the words. */
+          const allow = [...document.querySelectorAll('button')].find((b) => b.getClientRects().length && /^Allow once\b/.test(b.innerText.trim()));
           if (allow) allow.click();
           return null;
         }, END).catch(() => null), 90000, 300);
