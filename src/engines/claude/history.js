@@ -117,7 +117,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, inBlocksOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
 const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -1170,6 +1170,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         if (!b || b.type !== 'tool_result') continue;
         const id = String(b.tool_use_id || '');
         const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
+        /* A result that came as blocks of text, as while it ran (mapper.js inBlocksOf). */
+        Object.assign(ev, inBlocksOf(tools.get(id) || '', b.content));
         const single = content.filter((x) => x && x.type === 'tool_result').length === 1;
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: single ? r.toolUseResult : null, tool: tools.get(id) || '', entry: single ? transcriptResultMeta(r) : null });
         if (how) Object.assign(ev, how);

@@ -33,11 +33,16 @@
  *                     any other call; paintSent(node, row) writes its files' names after the row's name, a link to
  *                     each file the panel opens from there.
  *   worktreeRow(item) the row of an EnterWorktree or ExitWorktree call, as the panel draws it: { name, summary, fields,
- *                     said }, `summary` the words after the name (the first of the input's fields the panel looks in
- *                     that is one short line, SUMMARY_KEYS and oneLine), `fields` the input's other fields as JSON of
- *                     an object ('' for none), which the row's box lists, and `said` the result the box shows, without
- *                     the sentence the program adds after moving the session into the worktree, which the panel also
- *                     drops. Null for any other call.
+ *                     said, cut }, `summary` the words after the name (the first of the input's fields the panel looks
+ *                     in that is one short line, SUMMARY_KEYS and oneLine), `fields` the input's other fields as JSON of
+ *                     an object ('' for none), which the row's box lists, and `said` the result the box shows: without
+ *                     the sentence the program adds after moving the session into the worktree where the result came
+ *                     as one text, which the panel also drops then, `cut` true, the box then opening the whole result
+ *                     in an editor as the panel's does; whole where the result came as blocks of text (the engine's
+ *                     `resultInBlocks`), as the panel shows it. Null for any other call.
+ *   enteredOwn(text)  whether an EnterPlanMode's result is the program's own words for entering plan mode (PLAN_ENTERED:
+ *                     they start with its head and end with its tail), whose row's Entered opens nothing, as the panel's
+ *                     opens nothing then; any other result its Entered opens in an editor, as the panel's does.
  *
  * The functions read the item alone, so the tests can require this file; the page loads it as window.ClaudeToolNames
  * before chat.js.
@@ -192,10 +197,18 @@
     const key = SUMMARY_KEYS.find((k) => oneLine(input[k])) || '';
     const rest = Object.entries(input).filter(([k]) => k !== key);
     const result = typeof it.result === 'string' ? it.result : '';
-    const said = name === 'EnterWorktree' && it.state === 'done' && result.endsWith(ENTERED_TAIL) ? result.slice(0, -ENTERED_TAIL.length) : result;
-    return { name: words(name), summary: key ? input[key].trim() : '', fields: rest.length ? JSON.stringify(Object.fromEntries(rest)) : '', said };
+    const cut = name === 'EnterWorktree' && it.state === 'done' && it.resultInBlocks !== true && result.endsWith(ENTERED_TAIL);
+    const said = cut ? result.slice(0, -ENTERED_TAIL.length) : result;
+    return { name: words(name), summary: key ? input[key].trim() : '', fields: rest.length ? JSON.stringify(Object.fromEntries(rest)) : '', said, cut };
   }
 
-  return { rowName, panelName, toolName, stepName, words, worktreeRow, sentFiles, sentWords, sendName, sendRow, paintSent, TOOLS, CALLED, OWN_NAMES, OWN_ROWS, ALIASES,
+  /* How the program's words for entering plan mode start and end. */
+  const PLAN_ENTERED = Object.freeze({
+    head: 'Entered plan mode. You should now focus on exploring the codebase and designing an implementation approach.\n\n',
+    tail: 'Remember: DO NOT write or edit any files yet. This is a read-only exploration and planning phase.',
+  });
+  const enteredOwn = (text) => typeof text === 'string' && text.startsWith(PLAN_ENTERED.head) && text.endsWith(PLAN_ENTERED.tail);
+
+  return { rowName, panelName, toolName, stepName, words, worktreeRow, enteredOwn, PLAN_ENTERED, sentFiles, sentWords, sendName, sendRow, paintSent, TOOLS, CALLED, OWN_NAMES, OWN_ROWS, ALIASES,
     ENTERED_TAIL, SUMMARY_KEYS };
 }));

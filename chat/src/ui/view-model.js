@@ -177,6 +177,8 @@ const claudeToolNames = require('../../media/claude-tool-names');
 const MAX_SHOWN = 20000;
 /* The first line of a running call's output once its start was cut (case 'toolOutput'), as Codex's page writes it. */
 const OUTPUT_CUT = '[output truncated]\n';
+/* How many parts of a failed shell call's result written for the model alone a call keeps (forClaudeParts). */
+const FOR_CLAUDE_KEPT = 20;
 /* OpenCode's tools that start a subagent. */
 const SUBAGENT_CALLS = new Set(['task', 'subagent']);
 /* The calls that start a subagent and name its task in their `description`: Claude Code's Agent (Task before it),
@@ -2770,6 +2772,15 @@ function reduce(s, ev, now) {
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;
       if (ev.invalidInput === true) patch.invalidInput = true;
+      /* The parts of a failed shell call's result written for the model alone (Claude Code's `forClaudeParts`), which
+         its row leaves out of the output (media/claude-ended-words.js). */
+      /* A result that came as blocks of text, for the calls whose row is drawn by that (Claude Code's `resultInBlocks`:
+         media/claude-tool-names.js worktreeRow). */
+      if (ev.resultInBlocks === true) patch.resultInBlocks = true;
+      if (Array.isArray(ev.forClaudeParts)) {
+        const parts = ev.forClaudeParts.filter((p) => typeof p === 'string' && p).slice(0, FOR_CLAUDE_KEPT).map((p) => clip(p));
+        if (parts.length) patch.forClaudeParts = parts;
+      }
       /* Why a file tool turned the call down, and whether the call ran with input other than its own (Claude Code's
          `fileRefusal`, `inputChanged`), which its row says in a sentence (media/claude-edit-failure.js). */
       const refusal = ev.fileRefusal && typeof ev.fileRefusal === 'object' && typeof ev.fileRefusal.reason === 'string' ? ev.fileRefusal : null;
