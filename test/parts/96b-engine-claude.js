@@ -1316,7 +1316,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
 
     {
       await c.setModel('claude/claude-fake-2');
-      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode', 'switchModelsOnFlag']], 'a model is changed in the running program, and a model without effort levels gets no effort option');
+      eq([c.getModel(), c.options().map((o) => o.id)], ['claude/claude-fake-2', ['mode', 'thinking', 'switchModelsOnFlag']],
+        'a model is changed in the running program, and a model without effort levels gets no effort option; Thinking stays, its row not saying it cannot be turned off');
       const refused = await c.setModel('restricted').then(() => '', (e) => e.message);
       eq([refused.includes('restricted by your organization'), c.getModel()], [true, 'claude/claude-fake-2'], 'when the program refuses a model, the one in use stays and the error says why');
       const proj = path.join(config, 'projects', require(path.join(root, 'src', 'engines', 'claude', 'sessions.js')).projectName(cwd));
