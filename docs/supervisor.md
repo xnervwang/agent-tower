@@ -62,11 +62,13 @@ At the right of the row, you'll see how long it's been since the conversation wa
 
 ### Ticked rows
 
-A ticked row shows the titles of up to two [plan rows](work-plan.md#rows-and-states) in progress, joined with ` · `. With no plan row in progress, it shows `working`, `running background work`, `waiting for you`, `finished, not read yet` or `idle`. A ticked row also shows `N questions for you` when the plan is waiting on answers from you. A ticked row marked **Observer** also shows the **Lead it from here** command. A supervisor's own row shows `a supervisor` after the title. When the panel is 420 pixels wide or narrower, all of these go on a line of their own under the row's title.
+A ticked row shows the titles of up to two [plan rows](work-plan.md#rows-and-states) in progress, joined with ` · `. With no plan row in progress, it shows `working`, `running background work`, `waiting for you`, `finished, not read yet` or `idle`. A ticked row also shows `N questions for you` when the plan is waiting on answers from you.
 
 On each ticked row, **Lead** or **Observer** shows the current supervisor's role for that conversation. An eye after the time means other supervisors also manage the conversation, and the number beside it says how many.
 
 Hover over or focus the eye to see `Also managed by N other supervisors` and their names. The lead appears first, marked `lead`, with the others under `also observing`. Click a name in that list, or the name of a supervisor above the list, to open its conversation.
+
+When the panel is 420 pixels wide or narrower, a ticked row's words go on a line of their own under its title. So do **Lead it from here** (see [Take the lead](#take-the-lead)) and the `a supervisor` after the title of a conversation that is itself a supervisor.
 
 ## Make a conversation a supervisor
 

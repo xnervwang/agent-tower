@@ -839,10 +839,10 @@ task. Otherwise, nothing needs doing.
 In the list headed "Conversations you manage changed:", a line says two conversations "have sent each other <N> messages
 in the last 10 minutes" and that Agent Tower refused the next one, with the time they can message each other again. They
 reached `agentTower.messages.maxPerTenMinutes`, which usually means they keep answering each other. Read the latest
-reply of the one you lead (see "Reading a conversation"). If the exchange is going nowhere, send the conversation you
-lead one message. Tell it to stop messaging the other conversation and carry on with its own task. In that same message,
-tell it to put any question it still has for the other conversation in its work plan as a question for the user.
-Otherwise, nothing needs doing.
+reply of the first conversation the line names, the one you lead (see "Reading a conversation"). If the exchange is
+going nowhere, send that conversation one message. Tell it to stop messaging the other conversation and carry on with
+its own task. In that same message, tell it to put any question it still has for the other conversation in its work plan
+as a question for the user. Otherwise, nothing needs doing.
 
 ### A conversation idle while a row waits
 

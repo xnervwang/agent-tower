@@ -273,9 +273,9 @@ While the extensions Agent Tower replaces (Claude Code Plus, Codex Plus, OpenCod
 
 If Agent Tower started at least once in the workspace while one of those extensions was installed, it asks one more time at the first window start after you uninstall or disable those extensions. This includes a workspace where Agent Tower 1.1.0 asked while they were installed, if they were on the machine when Agent Tower first started there. After that second question, Agent Tower does not ask again on startup.
 
-Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. A Claude Code conversation opens once the process of its closed tab has ended, which can take some seconds. If you reload the window before then, for example right after uninstalling an extension, Agent Tower opens those conversations when the window starts again. **Cancel** leaves them where they are.
+Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. A Claude Code conversation opens once the Claude Code process of its closed tab has ended, which can take some seconds. If you reload the window before then, for example right after uninstalling an extension, Agent Tower opens the conversations still waiting when the window starts again. **Cancel** leaves them where they are.
 
-If you haven't sent a message in a Claude Code tab, that tab has no conversation Agent Tower can open. The prompt says the tab has no message yet. **Move to Agent Tower** opens a new Claude Code conversation in an Agent Tower chat page in that tab's editor group instead.
+If you haven't sent a message in a Claude Code tab, that tab has no conversation Agent Tower can open. **Move to Agent Tower** opens a new Claude Code conversation in that tab's editor group instead.
 
 If Agent Tower cannot tell which conversation a Claude Code tab holds, that tab stays where it is. A notification names the tab and tells you to close it there and open the conversation from Agent Tower's list.
 
