@@ -284,7 +284,7 @@ function create(deps) {
     try { watcher = fs.watch(path.join(dir, 'relay'), () => { if (svc && !hostKeeps) svc.take().catch(() => {}); }); watcher.on('error', () => { watcher = null; }); } catch (_) { watcher = null; }
     /* While the host keeps them, the host's changes to the table reach this window's chat pages (table-watch.js). */
     tableMoved = require('./table-watch').createTableWatch({ dir, stewardsOf: (k) => svc.stewardsOf(k) });
-    /* As Claude Code Plus does, an idle process whose window is gone is stopped by itself (process-stop.js autoStop),
+    /* An idle process whose window is gone is stopped by itself (process-stop.js autoStop),
        here while this window carries the requests out, by the way a chat page offers; while the host does, the host
        stops it. */
     const oldStop = processStop.autoStop({ dir, log: say, can: (c) => processStop.available(c.sourceId), stop: (c, p) => processStop.stop(c.sessionId, p, c.sourceId) });

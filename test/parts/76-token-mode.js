@@ -14,8 +14,8 @@ const { CLAUDE } = require('../boot');
 const MODES = ['interface', 'essential', 'all', 'custom'];
 /* The feature settings, all of them Agent Tower's own chat pages': a time-zone setting for each agent, wake-ups and
    detached-command notices for Codex conversations, and the notices about background work for Claude Code ones. */
-const CHAT_KEYS = ['agentTower.chat.workPlan', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.tellClaudeYourTimeZone',
-  'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
+const CHAT_KEYS = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
+  'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices'];
 
 /* A stand-in VS Code holding only settings, for the pure functions. */
@@ -453,9 +453,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }, 'each mode says what it adds and what it leaves out');
     a.control.state.config['agentTower.chat.tellClaudeYourTimeZone'] = false;
     a.control.changeConfig(['agentTower.chat.tellClaudeYourTimeZone']);
-    eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Tower for OpenCode, Agent Tower for Codex), conversation brief, wake-ups, '
+    eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Tower for Codex, Agent Tower for OpenCode), conversation brief, wake-ups, '
       + 'notices when a detached command stops, image note, supervisor note, skill search (auto)',
-    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named by agent');
+    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named by agent, Claude Code, Codex, OpenCode in that order');
     a.control.state.config['agentTower.tokenMode'] = 'all';
     a.control.changeConfig(['agentTower.tokenMode']);
     const lines2 = await a.control.state.handlers['agentTower.showStatus']();

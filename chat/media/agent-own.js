@@ -241,8 +241,7 @@
   }
 
   /* The line a folded aside shows: its label, then its first line cut at 200 characters, or the whole of it on one line
-     where the page has that (`line`, chat/src/notices.js noticeParts), which a Codex page cuts by its width, as Codex
-     Plus does. */
+     where the page has that (`line`, chat/src/notices.js noticeParts), which a Codex page cuts by its width. */
   function asideLine(item) {
     const whole = item && typeof item.line === 'string' && item.line ? item.line : '';
     const first = whole || line(item && item.text);

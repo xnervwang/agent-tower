@@ -31,16 +31,26 @@
  * writes them into config.toml, where that extension left the same values, and keeps them as its own
  * (src/engines/codex/skill-settings.js), so that putting them back from here takes them out again.
  *
- * Agent Plus, the core the three of them depend on, named its own settings agentPlus.*, and each of them is carried to
- * Agent Tower's of the same name under agentTower. (AGENT_PLUS_TAKEN), before the older prefixes' two of OLD_ONLY,
- * which name the same settings.
- *
  * OpenCode Agent Plus named its settings opencodeAgentPlus.*, and each it had but loadRestoredTabs, which Agent Tower has
  * no setting for, is carried to Agent Tower's of the same name under agentTower.chat (OPENCODE_TAKEN). A page setting
  * more than one of the three had is carried from the first of Claude Code Plus, Codex Plus and OpenCode Agent Plus that
  * set it: with OpenCode Agent Plus last, a user whose other settings were carried before its own were looked for ends
  * with the same values as one who starts now. Its model is carried only as an OpenCode model (ACCEPTS): a Claude Code or
  * Codex one there would start that agent.
+ *
+ * Agent Plus, which the other three depend on, named the core's settings agentPlus.*, and each is carried to Agent
+ * Tower's of the same name under agentTower (AGENTPLUS_TAKEN), before the others: two of them the older Claude Code
+ * Plus prefixes also had (OLD_ONLY), and Agent Plus's is the newer value.
+ *
+ * Where the extensions set one shared setting to different values, the first one's is taken, and `tell` says once which
+ * settings those were, whose value was taken and what the others had: the user need do nothing, but can see it.
+ *
+ * A value the old extensions' window settings held in this workspace's settings (a folder's .vscode/settings.json or the
+ * .code-workspace file) is carried too, once per workspace (KEPT_HERE, in the workspace state), into the same file as
+ * the setting of Agent Tower that is a window setting too, where this workspace has not set it: before the first such
+ * write the file is copied into ~/.agent-tower-migration/workspace-settings-<time>/, as the migration keeps everything
+ * it changes, and `tell` names the file and the copy. The old keys stay in the file. A folder's own value in a
+ * multi-root workspace is not carried.
  *
  * Agent Tower's machine settings (the OpenCode path, the permission switch, the environment, the Bedrock profile and
  * Region) are, in a remote window, read from the remote machine's settings and written there, never to or from the local
@@ -50,7 +60,9 @@
  * and declares the setting for the machine, as VS Code then reads it from the remote settings alone. Otherwise
  * globalValue may be the local machine's, and nothing is carried.
  */
+const fs = require('fs');
 const os = require('os');
+const path = require('path');
 const { engineOfModel } = require('../../../src/engines/index');
 
 const PREFIXES = Object.freeze(['claudeCodePlus.', 'claudeCodeWorkPlan.', 'claudeCodeExtras.']);
@@ -59,6 +71,7 @@ const CODEX_PREFIXES = Object.freeze(['codexPlus.', 'codexExtras.']);
 const CODEX_PREFIX = CODEX_PREFIXES[0];
 const SELF = 'xnervwang.agent-tower';
 const KEPT = 'agentTower.chat.plusSettingsTaken';
+const KEPT_HERE = 'agentTower.chat.plusSettingsTakenHere';
 
 /* The chat pages' setting for each of Claude Code Plus's, by the name after its prefix. */
 const TAKEN = Object.freeze({
@@ -125,13 +138,6 @@ const CODEX_TAKEN = Object.freeze({
   infoButton: 'agentTower.chat.infoButton',
 });
 
-const AGENT_PLUS_PREFIX = 'agentPlus.';
-const AGENT_PLUS_ID = 'xnervwang.agent-plus';
-/* Agent Tower's setting for each of Agent Plus's, by the name after its prefix: the same name under agentTower. */
-const AGENT_PLUS_TAKEN = Object.freeze(Object.fromEntries(['tokenMode', 'skillSearch', 'workPlanView', 'conversationsView', 'notifications.enabled',
-  'notifications.finished', 'notifications.waiting', 'webviewRequestLimit', 'sessions.archiveAfterDays', 'sessions.deleteArchived', 'sessions.deleteAfterDays',
-  'sessions.recentlyClosed', 'sessions.hideBackground', 'temporaryConversations.deleteAfterMinutes', 'messages.maxInARow'].map((name) => [name, `agentTower.${name}`])));
-
 const OPENCODE_PREFIX = 'opencodeAgentPlus.';
 const OPENCODE_ID = 'xnervwang.opencode-agent-plus';
 
@@ -141,10 +147,25 @@ const OPENCODE_TAKEN = Object.freeze(Object.fromEntries(['model', 'openCodeModel
   'bedrock.region', 'workPlan', 'planBar', 'conversationLinks', 'supervisorBadgeLanguage', 'foldedMessageLines', 'focusView', 'pinPrompt',
   'conversationBrief', 'tellOpenCodeYourTimeZone'].map((name) => [name, `agentTower.chat.${name}`])));
 
+const AGENTPLUS_PREFIX = 'agentPlus.';
+
+/* Agent Tower's setting for each of Agent Plus's, by the name after its prefix: the same name under agentTower. */
+const AGENTPLUS_TAKEN = Object.freeze(Object.fromEntries(['tokenMode', 'skillSearch', 'workPlanView', 'conversationsView', 'notifications.enabled',
+  'notifications.finished', 'notifications.waiting', 'webviewRequestLimit', 'sessions.archiveAfterDays', 'sessions.deleteArchived',
+  'sessions.deleteAfterDays', 'sessions.recentlyClosed', 'sessions.hideBackground', 'temporaryConversations.deleteAfterMinutes',
+  'messages.maxInARow'].map((name) => [name, `agentTower.${name}`])));
+
+/* The extension a prefix is of, as the notices name it. */
+const LABELS = Object.freeze({ claudeCodePlus: 'Claude Code Plus', claudeCodeWorkPlan: 'Claude Code Plus', claudeCodeExtras: 'Claude Code Plus',
+  codexPlus: 'Codex Plus', codexExtras: 'Codex Plus', opencodeAgentPlus: 'OpenCode Agent Plus', agentPlus: 'Agent Plus' });
+const labelOf = (key) => LABELS[String(key).split('.')[0]] || String(key).split('.')[0];
+
 /* Values a setting here takes by its type but would read otherwise, by the setting. */
 const ACCEPTS = Object.freeze({ 'agentTower.chat.model': (v) => engineOfModel(v) === 'opencode' });
 
 const MACHINE = new Set(['machine', 'machine-overridable']);
+/* The scopes of a setting a workspace can hold. */
+const WINDOWED = new Set(['', 'window', 'resource', 'language-overridable']);
 
 /*
  * codexPlus.deleteArchivedAfterDays, the days after which that extension deleted Codex's archived conversations, 0 for
@@ -189,11 +210,33 @@ function propsOf(vscode, id = SELF) {
   } catch (_) { return {}; }
 }
 
+/* The file VS Code writes a workspace setting to: the saved .code-workspace file, else the first folder's
+   .vscode/settings.json; '' for none, as with no folder or an untitled workspace. */
+function workspaceSettingsFile(vscode) {
+  const ws = vscode.workspace.workspaceFile;
+  if (ws) return ws.scheme === 'file' ? ws.fsPath : '';
+  const f = (vscode.workspace.workspaceFolders || [])[0];
+  return f && f.uri && f.uri.scheme === 'file' ? path.join(f.uri.fsPath, '.vscode', 'settings.json') : '';
+}
+
+/* Copies `file` into a new folder under `home`/.agent-tower-migration, under its own path there, and returns the copy's
+   path; '' when the file does not exist. Throws when the copy cannot be made. */
+function backUp(file, home) {
+  if (!fs.existsSync(file)) return '';
+  const base = path.join(home, '.agent-tower-migration', `workspace-settings-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  const to = path.join(base, path.resolve(file).replace(/^([A-Za-z]):/, '$1'));
+  fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+  fs.copyFileSync(file, to);
+  return to;
+}
+
 /**
- * Carries the settings over. `state` is the extension's global state (get, update). Resolves to the chat pages'
- * settings it set, as [[from, to, value]]; never rejects.
+ * Carries the settings over. `state` is the extension's global state (get, update), `workspaceState` the workspace's,
+ * without which no workspace value is carried; `tell(text)` shows a notice. Resolves to the settings it set, as
+ * [[from, to, value]], those it set in the workspace's settings with `workspace: true` added; never rejects.
  */
-async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf(vscode), host = os.hostname() }) {
+async function takePlusSettings({ vscode, state, workspaceState = null, log = () => {}, tell = () => {}, props = propsOf(vscode), host = os.hostname(),
+  home = os.homedir() }) {
   const done = [];
   try {
     const conf = vscode.workspace.getConfiguration();
@@ -210,16 +253,20 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
       if (i.globalValue !== undefined) log(`not carried over: ${key}, as VS Code does not tell here whether it is set on this machine`);
       return undefined;
     };
-    const all = [...Object.entries(AGENT_PLUS_TAKEN).map(([name, to]) => [name, to, [AGENT_PLUS_PREFIX], AGENT_PLUS_ID]),
+    const all = [...Object.entries(AGENTPLUS_TAKEN).map(([name, to]) => [name, to, [AGENTPLUS_PREFIX]]),
       ...Object.entries(TAKEN).map(([name, to]) => [name, to, PREFIXES]), ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, PREFIXES.slice(1)]),
       ...Object.entries(CODEX_TAKEN).map(([name, to]) => [name, to, CODEX_PREFIXES]),
       ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, CODEX_PREFIXES.slice(1)]),
       ...Object.entries(OPENCODE_TAKEN).map(([name, to]) => [name, to, [OPENCODE_PREFIX], OPENCODE_ID])];
+    /* The values each extension set for each setting not carried before, for the notice of those that differ. */
+    const offered = new Map();
+    const keptBefore = new Set(kept);
     for (const [name, to, prefixes, ext] of all) {
       const as = keptAs(to);
-      if (kept.has(as)) continue;
+      if (keptBefore.has(as)) continue;
       const found = prefixes.map((p) => ({ key: p + name, value: userValue(p + name, to, ext) })).find((o) => o.value !== undefined);
-      if (!found) continue;
+      if (found) { if (!offered.has(to)) offered.set(to, []); offered.get(to).push(found); }
+      if (kept.has(as) || !found) continue;
       const now = conf.inspect(to);
       kept.add(as);
       if (now && now.globalValue !== undefined) continue;
@@ -249,9 +296,57 @@ async function takePlusSettings({ vscode, state, log = () => {}, props = propsOf
     }
     if (kept.size !== before) await state.update(KEPT, [...kept].sort());
     if (done.length) log(`carried over from the extensions Agent Tower replaces: ${done.map(([from, to]) => `${from} -> ${to}`).join(', ')}`);
+    const differing = [];
+    for (const [from, to, value] of done) {
+      const others = (offered.get(to) || []).filter((o) => o.key !== from && JSON.stringify(o.value) !== JSON.stringify(value));
+      if (others.length) differing.push(`${to} from ${labelOf(from)} (${others.map((o) => `${labelOf(o.key)} had ${JSON.stringify(o.value)}`).join(', ')})`);
+    }
+    if (differing.length) {
+      tell(`Agent Tower: the extensions it replaces had different values for ${differing.length === 1 ? 'a setting' : 'some settings'} the chat pages share. It took the value of the first that set ${differing.length === 1 ? 'it' : 'each'}: ${differing.join('; ')}.`);
+    }
+    if (workspaceState) done.push(...await takeWorkspaceValues({ vscode, conf, workspaceState, all, props, log, tell, home }));
   } catch (e) { log(`carrying the replaced extensions' settings over failed: ${(e && e.message) || e}`); }
   return done;
 }
 
-module.exports = { takePlusSettings, fits, codexDeleteDays, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENT_PLUS_TAKEN, PREFIXES, CODEX_PREFIXES, CODEX_PREFIX,
-  OPENCODE_PREFIX, OPENCODE_ID, AGENT_PLUS_PREFIX, AGENT_PLUS_ID, KEPT };
+/* The workspace's values of the old extensions' settings, carried into the same settings file (see the top). */
+async function takeWorkspaceValues({ vscode, conf, workspaceState, all, props, log, tell, home }) {
+  const done = [];
+  const file = workspaceSettingsFile(vscode);
+  if (!file || !vscode.ConfigurationTarget || vscode.ConfigurationTarget.Workspace === undefined) return done;
+  const kept = new Set(Array.isArray(workspaceState.get(KEPT_HERE)) ? workspaceState.get(KEPT_HERE).filter((k) => typeof k === 'string') : []);
+  const before = kept.size;
+  const wanted = [];
+  for (const [name, to, prefixes] of all) {
+    if (kept.has(to) || wanted.some((w) => w.to === to) || !WINDOWED.has(String((props[to] || {}).scope || ''))) continue;
+    const found = prefixes.map((p) => { const i = conf.inspect(p + name); return { key: p + name, value: i ? i.workspaceValue : undefined }; }).find((o) => o.value !== undefined);
+    if (!found) continue;
+    kept.add(to);
+    const now = conf.inspect(to);
+    if (now && now.workspaceValue !== undefined) continue;
+    if (!fits(found.value, props[to]) || (ACCEPTS[to] && !ACCEPTS[to](found.value))) { log(`not carried over in this workspace: ${found.key} is ${JSON.stringify(found.value)}, which ${to} does not take`); continue; }
+    wanted.push({ ...found, to });
+  }
+  let copy = '';
+  if (wanted.length) {
+    try { copy = backUp(file, home); } catch (e) {
+      log(`not carrying this workspace's settings of the extensions Agent Tower replaces over: copying ${file} first failed: ${(e && e.message) || e}`);
+      return done;
+    }
+  }
+  for (const w of wanted) {
+    try {
+      await conf.update(w.to, w.value, vscode.ConfigurationTarget.Workspace);
+      done.push([w.key, w.to, w.value, { workspace: true }]);
+    } catch (e) { kept.delete(w.to); log(`carrying ${w.key} over to ${w.to} in this workspace failed: ${(e && e.message) || e}`); }
+  }
+  if (kept.size !== before) await workspaceState.update(KEPT_HERE, [...kept].sort());
+  if (done.length) {
+    log(`carried over in this workspace's settings (${file}): ${done.map(([from, to]) => `${from} -> ${to}`).join(', ')}`);
+    tell(`Agent Tower copied ${done.length === 1 ? 'a setting' : `${done.length} settings`} of the extensions it replaces into this workspace's settings, ${file}: ${done.map(([, to]) => to).join(', ')}. The old settings stay there.${copy ? ` The file as it was is in ${copy}.` : ''}`);
+  }
+  return done;
+}
+
+module.exports = { takePlusSettings, fits, codexDeleteDays, workspaceSettingsFile, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENTPLUS_TAKEN, PREFIXES,
+  CODEX_PREFIXES, CODEX_PREFIX, OPENCODE_PREFIX, OPENCODE_ID, AGENTPLUS_PREFIX, KEPT, KEPT_HERE };

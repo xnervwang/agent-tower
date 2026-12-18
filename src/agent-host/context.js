@@ -20,6 +20,12 @@
  * window's environment with the conversations that window created or opened, and runs what it does for a conversation
  * inside withEnv(): a program started from there gets that environment as ctx.env. Outside it, ctx.env is the
  * environment of the window that configured last.
+ *
+ * Claude Code's and Codex's own settings (claudeSettings, codexSettings) are kept for each window the same way: what a
+ * conversation does reads those of the window whose environment it runs with, so a workspace's value of a window
+ * setting, or the window's own name, stays that window's. A window that configures again carries its earlier
+ * environment along (update's `previous`), so a program started before reads that window's newer values. Outside a
+ * conversation's work, as for a wake-up, they are those of the window that configured last.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -125,6 +131,15 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
   };
   const settingsListeners = new Map();
   const SETTINGS = Object.freeze({ claude: 'claudeSettings', codex: 'codexSettings' });
+  /* Each window's own settings, by the environment of each of its configures: one record per window, which a later
+     configure of that window updates and links its new environment to. */
+  const windowOf = new WeakMap();
+  /* The settings `id` of the window whose environment the work in hand runs with, or null outside one. */
+  const ownSettings = (id) => {
+    const s = scope.getStore();
+    const w = s && s.env ? windowOf.get(s.env) : null;
+    return w && w.settings[id] ? w.settings[id] : null;
+  };
   const channelsOf = (id) => {
     const c = packed && packed[id] ? packed[id].channels : [];
     return normalizeChannels(c, LABELS[id]).channels;
@@ -147,11 +162,17 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
     /* Runs fn() with `given` (an environment lastEnv() gave, or null for the last one) as ctx.env for whatever it
        starts, including after its awaits. */
     withEnv: (given, fn) => (given ? scope.run({ env: given }, fn) : fn()),
-    /* Takes a configure's { engines, env }; returns the ids whose channels changed. */
-    update(params) {
+    /* Takes a configure's { engines, env }, and `previous`, the environment the same window configured with before, if
+       any; returns the ids whose channels changed. */
+    update(params, previous = null) {
       const p = params && typeof params === 'object' ? params : {};
       takeEnv(p.env);
       const next = p.engines && typeof p.engines === 'object' ? p.engines : {};
+      if (p.env && env) {
+        const w = (previous && windowOf.get(previous)) || { settings: {} };
+        for (const [id, key] of Object.entries(SETTINGS)) if (next[id]) w.settings[id] = next[id][key] || null;
+        windowOf.set(env, w);
+      }
       if (!packed) {
         packed = {};
         for (const id of Object.keys(LABELS)) if (next[id]) packed[id] = { channels: next[id].channels || [], storageDir: String(next[id].storageDir || '') };
@@ -198,8 +219,8 @@ function createContexts({ log = () => {}, spawn, d, scratchDir } = {}) {
         };
         if (typeof spawn === 'function') out[id].spawn = spawn;
         if (id === 'opencode') out[id].opencode = () => unpackOpenCode(openCode, { log: (l) => log(`OpenCode: ${l}`), scratchDir });
-        if (id === 'codex') out[id].codexSettings = () => (packed.codex && packed.codex.codexSettings) || {};
-        if (id === 'claude') out[id].claudeSettings = () => (packed.claude && packed.claude.claudeSettings) || {};
+        if (id === 'codex') out[id].codexSettings = () => ownSettings('codex') || (packed.codex && packed.codex.codexSettings) || {};
+        if (id === 'claude') out[id].claudeSettings = () => ownSettings('claude') || (packed.claude && packed.claude.claudeSettings) || {};
         if (SETTINGS[id]) out[id].onDidChangeSettings = listen(id, settingsListeners);
       }
       return out;

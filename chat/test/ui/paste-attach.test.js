@@ -8,7 +8,8 @@
  * panel: when (media/composer.js pasteAttaches), the limit of a message (pasteTooLarge), the card in the box, which
  * opens the words in an editor tab named Attachment and goes with its ×, what a screen reader hears, and what goes to
  * the agent: a text file named Pasted text, marked pasted (media/chat.js pasteText, ChatPanel extraOf, openPasted).
- * A Codex page's box takes every paste, as Codex's own does.
+ * A Codex page's box takes every paste, as Codex's own does. On every agent's page an image in the box opens in the
+ * page's viewer from its card, as an image in the conversation does, and its × takes it away without opening it.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -93,10 +94,11 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
   const documents = [];
   const images = [];
   const selections = [];
+  const opened = [];
   const deps = {
     AGENT: agent, caps: { text, pdf: true, images: true, files: true }, input, attachEl, documents, images, selections, C,
     head: contextWindow ? { contextWindow } : { status: 'idle' }, CM: null, el, icon, imageLabel: (i) => i.name,
-    renderCtx: () => {}, paintSend: () => {}, openImage: () => {}, addFiles: () => {},
+    renderCtx: () => {}, paintSend: () => {}, openImage: (img) => opened.push(img), addFiles: () => {},
     showLeftOut: (note) => { if (note) banners.push(note); }, sayToReader: (w) => said.push(w),
     heldDocuments: () => documents.map((d) => d.size), takes: () => ({ images: true, files: true, pdf: true, text }),
     api: { postMessage: (m) => posted.push(m) },
@@ -104,7 +106,7 @@ function page(agent = 'Claude Code', { text = true, contextWindow = 0 } = {}) {
   const names = Object.keys(deps);
   const made = new Function(...names, `let attSeq = 0;\n${parts()}\nreturn { renderAttachments };`)(...names.map((n) => deps[n]));
   const paste = (words) => fire(input, 'paste', { clipboardData: { items: [], getData: (t) => (t === 'text/plain' ? words : '') } });
-  return { input, attachEl, said, banners, posted, documents, paste, ...made };
+  return { input, attachEl, said, banners, posted, documents, images, opened, paste, ...made };
 }
 const chipOf = (p) => p.attachEl.children.find((c) => /\batt-pasted\b/.test(c.className));
 const decoded = (b64) => Buffer.from(b64, 'base64').toString('utf8');
@@ -147,6 +149,48 @@ for (const agent of ['Claude Code', 'OpenCode']) {
     assert.equal(p.posted.length, 3, 'its × opens nothing');
   });
 }
+
+for (const agent of ['Claude Code', 'OpenCode', 'Codex']) {
+  test(`${agent}: an image in the box opens in the page's viewer from its card, by a click or Enter or Space, and its × takes it away without opening it`, () => {
+    const p = page(agent);
+    p.images.push({ id: 7, mediaType: 'image/png', data: 'iVBORw0K', name: 'image.png', url: 'data:image/png;base64,iVBORw0K' });
+    p.renderAttachments();
+    const chip = p.attachEl.children.find((c) => /\batt-image\b/.test(c.className));
+    assert.ok(chip, 'a card in the box');
+    assert.match(chip.className, /\batt-chip att-image zoomable\b/, 'marked as opening larger, as an image in the conversation is');
+    assert.deepEqual([chip.getAttribute('role'), chip.getAttribute('aria-label'), chip.tabIndex], ['button', 'image.png', 0], 'a button in the Tab order, named for a screen reader');
+    const thumb = chip.children.find((c) => c.tagName === 'IMG');
+    const name = chip.children.find((c) => /att-name/.test(c.className));
+    const x = chip.children.find((c) => /att-remove/.test(c.className));
+    /* The page's img reflects its src into its attribute; the stand-in element does not. */
+    thumb.setAttribute('src', thumb.src);
+
+    assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 0 }).prevented, true, 'a press on it leaves the focus in the box');
+    assert.equal(fire(p.attachEl, 'mousedown', { target: x, button: 0 }).prevented, false, 'a press on its × does not');
+    assert.equal(fire(p.attachEl, 'mousedown', { target: thumb, button: 2 }).prevented, false, 'nor does a press of another button');
+
+    assert.equal(fire(p.attachEl, 'click', { target: thumb }).prevented, true);
+    fire(p.attachEl, 'click', { target: name });
+    assert.deepEqual(p.opened, [thumb, thumb], 'a click on the thumbnail or on the name opens that image');
+    fire(p.attachEl, 'keydown', { target: chip, key: 'Enter' });
+    fire(p.attachEl, 'keydown', { target: chip, key: ' ' });
+    fire(p.attachEl, 'keydown', { target: chip, key: 'a' });
+    fire(p.attachEl, 'keydown', { target: x, key: 'Enter' });
+    assert.equal(p.opened.length, 4, 'Enter and Space on the card open it; another key does not, nor Enter on its ×');
+
+    fire(p.attachEl, 'click', { target: x });
+    assert.equal(p.opened.length, 4, 'its × opens nothing');
+    assert.equal(p.images.length, 0, 'and takes the image away');
+    assert.equal(p.attachEl.children.length, 0);
+  });
+}
+
+test('an image\'s card in the box shows the zoom-in pointer, its × a button\'s, and has the Pasted text card\'s focus ring', () => {
+  assert.match(CSS, /\.att-chip\.att-image\.zoomable \{\n {2}cursor: zoom-in;\n\}/);
+  assert.match(CSS, /\nbutton \{[^}]*\n {2}cursor: pointer;/, 'the × is a button with the pointer of one');
+  assert.match(CSS, /\.att-chip\.att-image:focus-visible \{\n {2}outline: var\(--at-focus-outline, 1px solid var\(--vscode-focusBorder\)\);\n {2}outline-offset: -1px;\n\}/);
+  assert.doesNotMatch(PAGE, /AGENT === 'Codex' && e\.target\.closest\('\.att-image'\)/, 'on every agent\'s page, not only Codex\'s');
+});
 
 test('a long paste replaces the selection; one past the limit or with no room adds nothing and says why', () => {
   const p = page();

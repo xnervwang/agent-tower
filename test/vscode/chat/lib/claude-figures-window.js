@@ -7,8 +7,8 @@
  * The context share and the model named on the line over a Claude Code call and under its reply, for
  * test/vscode/chat/run.js, on the stand-in claude program (lib/t3-replies-common.js, the turn
  * helper/stand-in-turns/claude-figures-window.js and the profile of the same name, which answer as Claude Code does on
- * Amazon Bedrock for a model whose own window is a million, the settings naming it with the [1m] mark), as Claude Code
- * Plus writes them over the panel's calls and under its replies:
+ * Amazon Bedrock for a model whose own window is a million, the settings naming it with the [1m] mark), as the page
+ * writes them over its calls and under its replies:
  *   the share       of the model's whole window (chat/src/ui/view-model.js shareWindow), not of the 400,000 the
  *                   program counts in to compact sooner, which the ring shows: "ctx 2%" for 21,146 tokens, in the first
  *                   turn, whose call waits for the window the turn's result gives rather than take the 200,000 the

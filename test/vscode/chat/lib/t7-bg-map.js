@@ -97,8 +97,8 @@ async function run(t) {
       { head: work && work.head, intro: list.intro });
     check(!!bgs && /claude --bg/.test(bgs.head) && bgs.cards.length === 1 && bgs.cards[0].name === MAP.session.name,
       'and the claude --bg session under claude --bg sessions, by its name', bgs);
-    /* While the session runs, its card's dot has the green of the background task's row, the map's working mark, which
-       Claude Code Plus uses for everything that runs in its map, and not the page's other green. */
+    /* While the session runs, its card's dot has the green of the background task's row, the map's working mark for
+       everything that runs in it, and not the page's other green. */
     const dots = list.dots || {};
     check(!!dots.session && /\bdot-working\b/.test(dots.session.cls) && !!dots.task && dots.session.fill === dots.task.fill && dots.session.fill === list.mark,
       `while the claude --bg session runs, its card's dot has the green of the background task's row, the map's working mark ${list.mark}`, { dots, mark: list.mark });

@@ -11,7 +11,7 @@ import os
 import re
 
 AGENT = "Codex"
-SETTING_PREFIX = "codexPlus"
+SETTING_PREFIX = "agentTower.chat"
 # The id its VS Code extension registers its conversations under in Agent Tower (messaging.py names the sender with it).
 SOURCE_ID = "codex"
 
@@ -19,7 +19,7 @@ SOURCE_ID = "codex"
 # the hook's environment as PLUGIN_DATA. This is that same name spelled out, for a caller started outside a hook (the
 # MCP server, the row command run by hand). It is also the one directory the VS Code extension reads, so falling back to
 # it keeps the two halves looking at one place.
-PLUGIN_DIR_NAME = "agent-work-plan-codex-plus"
+PLUGIN_DIR_NAME = "agent-work-plan-agent-tower"
 DATA_ENV = ("PLUGIN_DATA", "CLAUDE_PLUGIN_DATA")
 
 
@@ -46,7 +46,7 @@ EXAMPLE_SESSION_ID = "5e000000-0000-0000-0000-000000000000"
 TURN_FIELD = "turn_id"
 
 # Codex names the thread running a shell command in this variable of the command's environment, which retitle.py
-# reads. The model itself renames through Codex Plus's set_title tool, because a shell command cannot write under
+# reads. The model itself renames through the plugin's set_title tool, because a shell command cannot write under
 # CODEX_HOME without asking the user.
 SELF_ENV = "CODEX_THREAD_ID"
 NO_GROUPING = "it is grouped by date, not by project"

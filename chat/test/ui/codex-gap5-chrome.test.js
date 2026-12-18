@@ -87,13 +87,13 @@ test('the home page\'s information and chime buttons, after the approval mode, a
   const html = sidebarMod.emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   const tag = `<button id="homeInfo" class="home-tool" type="button" title="${C.INFO_TITLE}" aria-label="${C.INFO_TITLE}" hidden>&#8505;</button>`;
   assert.ok(html.includes(`<button id="homeMode" class="home-tool" type="button" aria-haspopup="menu"></button>${tag}<button id="homeSound" class="home-tool" type="button" hidden>&#9834;</button>`),
-    "Claude Code Plus's words on the information button");
+    "the information button's words");
   assert.match(html, /<div id="homeInfoBox" role="dialog" hidden><\/div><\/form>/);
   assert.match(html, /#homeSound\.muted \{ opacity: 0\.4; text-decoration: line-through; \}/);
   const kit = fs.readFileSync(path.join(ROOT, 'media', 'kit.js'), 'utf8');
   assert.ok(html.includes(`<script nonce="n0nce">${kit}</script>`), 'the kit, whose chime the chime button plays as the chimes come back on');
   assert.match(html, /kit: \(\) => window\.agentTowerKit \}\)/);
-  assert.deepEqual(HOME.INFO_ROWS, [{ label: 'Session', value: 'no session id yet' }], "no conversation is started on the home page yet: Claude Code Plus's words for it");
+  assert.deepEqual(HOME.INFO_ROWS, [{ label: 'Session', value: 'no session id yet' }], "no conversation is started on the home page yet");
   assert.equal(HOME.INFO_TITLE, C.INFO_TITLE);
   assert.deepEqual([HOME.chimeTitle(true), HOME.chimeTitle(false)], [C.chimeTitle(true, 'Codex'), C.chimeTitle(false, 'Codex')]);
   for (const [b, f, w, v] of [[{ left: 100, top: 860 }, { left: 20, bottom: 900 }, 422, 1200], [{ left: 200, top: 700 }, { left: 10, bottom: 760 }, 422, 300]]) {

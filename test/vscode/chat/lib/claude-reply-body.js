@@ -13,7 +13,7 @@
  *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
  *   time line        a reply's first word where it is in the same reply with its time line put at the start of its
- *                    first paragraph as a box of the same lines, as Claude Code Plus puts it: as far under the reply's
+ *                    first paragraph as a box of the same lines: as far under the reply's
  *                    top with the time line on one line and wrapped, and 0.7 of the stamp's type after it on one line;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
  *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
@@ -92,7 +92,7 @@ function readLinks() {
 
 /* In the page, with the log `width` pixels wide (0: as it is): where the first word of the reply that starts with
    FIRST sits under the reply's words' top, and where it sits in the same paragraph with a box of the time line's lines
-   at its start, its baseline on the time line's last one, as Claude Code Plus puts its stamp there. */
+   at its start, its baseline on the time line's last one. */
 function readTimeLine([first, width]) {
   const log = document.getElementById('log');
   const was = log.style.maxWidth;

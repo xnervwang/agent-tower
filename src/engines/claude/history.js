@@ -26,10 +26,10 @@
  * its turnEnd, as a turn run here has them, for two kinds of turn only (settle()). A turn kept here (`figures`,
  * reply-figures.js), found by the uuid of any of its replies, has the figures it showed when it ended. The newest turn
  * that called the model has what is worked out now for what was not kept: the context of its last call, the context
- * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel and
- * Claude Code Plus show a reply from before anything was kept: in the transcript a terminal's turns look like this
+ * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel
+ * shows a reply from before anything was kept: in the transcript a terminal's turns look like this
  * engine's. A turn whose last model call a copy took from the conversation it copies (fork.js forkedFrom) is not the
- * newest: the copy made no such call, and Claude Code Plus shows such a reply in the copy with no figures. A copy's
+ * newest: the copy made no such call, so such a reply shows in the copy with no figures. A copy's
  * record that carries the time of the copy (fork.js) is replayed at the time it had in the original where one was kept
  * for it (`figures`' `at`), so that the reply it ends shows its own time and how long it took.
  *
@@ -290,8 +290,8 @@ function baseModel(m) {
   return String(m || '').toLowerCase().replace(/\[[^\]]*\]$/, '').replace(/^.*?(?=claude-)/, '').replace(/-v\d+(?::\d+)?$/, '').replace(/@.*$/, '');
 }
 
-/* Model `m` with the [1m] mark of `pick`, the model the conversation runs on, when `m` is that model, as Claude Code Plus
-   names a reply's model: the program writes no mark in the names it records or reports (on Bedrock the long context
+/* Model `m` with the [1m] mark of `pick`, the model the conversation runs on, when `m` is that model, which is how
+   a reply's model is named: the program writes no mark in the names it records or reports (on Bedrock the long context
    is a request header), so whether a reply came from the 1M model is a fact about the pick. Another model stays as it
    is. */
 function withMillionMark(m, pick) {
@@ -1292,8 +1292,8 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    /* `replayed`: the rows of a reopened turn show no figures of it, as Claude Code Plus writes only the delay and the
-       model over them there; its reply keeps them. */
+    /* `replayed`: the rows of a reopened turn show no figures of it, only the delay and the
+       model over them; its reply keeps them. */
     const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}), replayed: true };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
@@ -1425,7 +1425,7 @@ async function lastRecordOf(file) {
 }
 
 /*
- * The effort a reply's record `r` says its request was sent with, as Claude Code Plus reads it: its perTurnEffort, the
+ * The effort a reply's record `r` says its request was sent with: its perTurnEffort, the
  * level of that one request, when the record has one, else its effort; '' when it names none.
  */
 function effortOfRecord(r) {

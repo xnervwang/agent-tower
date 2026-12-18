@@ -8,14 +8,15 @@
  * three prefixes, only into settings the user has not set, and each once. Then the same for the Codex extension it
  * replaces, and the skills budget and the skills turned off that extension wrote into config.toml, which the Codex
  * engine's skill settings (src/engines/codex/skill-settings.js) take as their own once carried over. Then OpenCode Agent
- * Plus's, in a local window and in a remote one, where its machine settings are the remote machine's.
+ * Plus's, in a local window and in a remote one, where its machine settings are the remote machine's. Then Agent Plus's,
+ * the notice of the settings the extensions set to different values, and the values a workspace's settings held.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, OPENCODE_ID, KEPT } = require('../../src/host/plus-settings');
+const { takePlusSettings, fits, TAKEN, OLD_ONLY, CODEX_TAKEN, OPENCODE_TAKEN, AGENTPLUS_TAKEN, OPENCODE_ID, KEPT, KEPT_HERE } = require('../../src/host/plus-settings');
 const { codexSettings } = require('../../src/host/codex-settings');
 const skillSettings = require('../../../src/engines/codex/skill-settings');
 
@@ -99,7 +100,7 @@ test('the older prefixes in their order, the two only they had, and a value Agen
 });
 
 test('the chat pages carry them over at activation, and nothing it reads breaks it', async () => {
-  assert.match(INDEX, /takePlusSettings\(\{ vscode, state: context\.globalState, log \}\)\.catch\(\(\) => \{\}\);/);
+  assert.match(INDEX, /takePlusSettings\(\{ vscode, state: context\.globalState, workspaceState: context\.workspaceState, log, tell \}\)\.catch\(\(\) => \{\}\);/);
   const broken = { vscode: { workspace: { getConfiguration: () => { throw new Error('no settings'); } } }, state: { get: () => undefined, update: async () => {} } };
   assert.deepEqual(await takePlusSettings(broken), []);
 });
@@ -430,25 +431,109 @@ test('where VS Code does not tell the local and the remote value apart, a machin
     'and it is looked at again next time');
 });
 
-test('Agent Plus\'s own settings each go to Agent Tower\'s of the same name, once, unless the user set Agent Tower\'s; Agent Plus keeps its values', async () => {
-  const { AGENT_PLUS_TAKEN } = require('../../src/host/plus-settings');
-  /* Agent Plus 1.27.0's manifest, where the repository has its tag. */
-  let AP = {};
-  try { AP = JSON.parse(require('child_process').execFileSync('git', ['-C', ROOT, 'show', 'v1.27.0:package.json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })); } catch (_) { AP = {}; }
-  const old = Object.keys(Object.assign({}, ...[].concat((AP.contributes || {}).configuration || []).map((c) => c.properties || {})));
-  if (old.length) assert.deepEqual(old.map((k) => k.slice('agentPlus.'.length)).sort(), Object.keys(AGENT_PLUS_TAKEN).sort(), 'every setting of Agent Plus 1.27.0 is carried');
-  for (const [name, to] of Object.entries(AGENT_PLUS_TAKEN)) assert.ok(PROPS[to], `${name} -> ${to}`);
-  const f = fake({ 'agentPlus.tokenMode': 'custom', 'agentPlus.sessions.archiveAfterDays': 30, 'agentPlus.notifications.enabled': false,
-    'agentTower.sessions.recentlyClosed': 3, 'agentPlus.sessions.recentlyClosed': 20, 'agentPlus.messages.maxInARow': -5,
-    'agentPlus.conversationsView': false, 'claudeCodeWorkPlan.conversations': true });
-  const done = await takePlusSettings(f);
-  assert.deepEqual(done.map(([from, to, v]) => [from, to, v]), [
+/* ── Agent Plus, differing values, a workspace's values ── */
+
+test('Agent Plus\'s settings each go to Agent Tower\'s of the same name, before the older Claude Code Plus names of two of them', async () => {
+  for (const to of Object.values(AGENTPLUS_TAKEN)) assert.ok(PROPS[to], `${to} is a setting of Agent Tower`);
+  assert.equal(Object.keys(AGENTPLUS_TAKEN).length, 15, 'all fifteen of Agent Plus 1.27.0');
+  const f = fake({ 'agentPlus.tokenMode': 'custom', 'agentPlus.sessions.deleteAfterDays': 30, 'agentPlus.messages.maxInARow': 3,
+    'agentPlus.conversationsView': false, 'claudeCodeWorkPlan.conversations': true, 'agentPlus.notifications.waiting': 'no' });
+  const lines = [];
+  const done = await takePlusSettings({ ...f, log: (l) => lines.push(l) });
+  assert.deepEqual(triples(done), [
     ['agentPlus.tokenMode', 'agentTower.tokenMode', 'custom'],
     ['agentPlus.conversationsView', 'agentTower.conversationsView', false],
-    ['agentPlus.notifications.enabled', 'agentTower.notifications.enabled', false],
-    ['agentPlus.sessions.archiveAfterDays', 'agentTower.sessions.archiveAfterDays', 30],
-  ], 'each to the same name; one the user set in Agent Tower, and a value out of range, are left; Agent Plus\'s comes before an older extension\'s of the same effect');
-  assert.equal(f.user['agentPlus.tokenMode'], 'custom', 'Agent Plus\'s own value stays');
-  f.user['agentTower.tokenMode'] = undefined;
-  assert.deepEqual(await takePlusSettings(f), [], 'carried once: put back afterwards, it stays');
+    ['agentPlus.sessions.deleteAfterDays', 'agentTower.sessions.deleteAfterDays', 30],
+    ['agentPlus.messages.maxInARow', 'agentTower.messages.maxInARow', 3],
+  ]);
+  assert.ok(lines.some((l) => l.includes('agentPlus.notifications.waiting')), 'a value of the wrong type is logged, not carried');
+  assert.deepEqual(await takePlusSettings(f), [], 'each is carried once');
+});
+
+test('settings the extensions set to different values: the first one\'s is taken, and one notice names them, once', async () => {
+  const f = fake({ 'claudeCodePlus.show.planBar': true, 'codexPlus.planBar': false, 'opencodeAgentPlus.planBar': true,
+    'codexPlus.workPlan': false, 'claudeCodePlus.show.timestamps': false, 'codexPlus.timestamps': false });
+  const told = [];
+  await takePlusSettings({ ...f, tell: (t) => told.push(t) });
+  assert.equal(told.length, 1);
+  assert.match(told[0], /agentTower\.chat\.planBar from Claude Code Plus \(Codex Plus had false\)/);
+  assert.doesNotMatch(told[0], /OpenCode Agent Plus/, 'one that had the same value is not named');
+  assert.doesNotMatch(told[0], /timestamps|workPlan/, 'nor a setting they agreed on, or one only one of them set');
+  const again = [];
+  await takePlusSettings({ ...f, tell: (t) => again.push(t) });
+  assert.deepEqual(again, [], 'and it is said once');
+});
+
+/* A window with a folder: `user` and `workspace` the values of the user's and the workspace's settings. */
+function fakeWorkspace(user, workspace, folder) {
+  const f = fake(user);
+  const wmemo = new Map();
+  const conf = f.vscode.workspace.getConfiguration;
+  f.vscode.ConfigurationTarget = { Global: 1, Workspace: 2 };
+  f.vscode.workspace = {
+    workspaceFolders: [{ uri: { scheme: 'file', fsPath: folder } }],
+    getConfiguration: (section) => {
+      const c = conf(section);
+      const full = (k) => (section ? `${section}.${k}` : k);
+      return { ...c,
+        inspect: (k) => ({ key: full(k), globalValue: user[full(k)], workspaceValue: workspace[full(k)] }),
+        update: async (k, v, target) => { if (target === 2) { f.writes.push([full(k), v, target]); workspace[full(k)] = v; } else await c.update(k, v, target); } };
+    },
+  };
+  f.workspaceState = { get: (k) => wmemo.get(k), update: async (k, v) => { wmemo.set(k, v); } };
+  f.wmemo = wmemo;
+  return f;
+}
+
+test('a workspace\'s values of the old window settings go into the same file, after a copy of it; once, and only where the workspace did not set its own', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plus-ws-'));
+  try {
+    const folder = path.join(dir, 'project');
+    const home = path.join(dir, 'home');
+    fs.mkdirSync(path.join(folder, '.vscode'), { recursive: true });
+    const file = path.join(folder, '.vscode', 'settings.json');
+    fs.writeFileSync(file, '{ "claudeCodePlus.show.planBar": false }\n');
+    const workspace = { 'claudeCodePlus.show.planBar': false, 'codexPlus.foldedMessageLines': 3, 'claudeCodePlus.workPlan': false,
+      'opencodeAgentPlus.opencode.path': '/x/opencode', 'agentTower.chat.conversationLinks': true, 'codexPlus.conversationLinks': false };
+    const f = fakeWorkspace({}, workspace, folder);
+    const told = [];
+    const done = await takePlusSettings({ ...f, home, tell: (t) => told.push(t) });
+    assert.deepEqual(done.filter((d) => d[3] && d[3].workspace).map(([a, b, c]) => [a, b, c]), [
+      ['claudeCodePlus.show.planBar', 'agentTower.chat.planBar', false],
+      ['codexPlus.foldedMessageLines', 'agentTower.chat.foldedMessageLines', 3],
+    ], 'window settings only: an application or machine setting cannot be a workspace\'s, and one the workspace set stays');
+    assert.deepEqual(f.writes.filter((w) => w[2] === 2).map((w) => w[0]), ['agentTower.chat.planBar', 'agentTower.chat.foldedMessageLines']);
+    assert.equal(workspace['claudeCodePlus.show.planBar'], false, 'the old setting stays');
+    const copies = fs.readdirSync(path.join(home, '.agent-tower-migration')).filter((n) => n.startsWith('workspace-settings-'));
+    assert.equal(copies.length, 1, 'one copy of the file');
+    const copy = path.join(home, '.agent-tower-migration', copies[0], path.resolve(file).replace(/^([A-Za-z]):/, '$1'));
+    assert.equal(fs.readFileSync(copy, 'utf8'), '{ "claudeCodePlus.show.planBar": false }\n', 'as it was before the write');
+    const said = told.find((t) => t.includes("this workspace's settings"));
+    assert.ok(said && said.includes(file) && said.includes(copy), 'the notice names the file and the copy');
+    assert.deepEqual([...f.wmemo.get(KEPT_HERE)].sort(), ['agentTower.chat.conversationLinks', 'agentTower.chat.foldedMessageLines', 'agentTower.chat.planBar']);
+    const again = await takePlusSettings({ ...f, home, tell: () => {} });
+    assert.deepEqual(again.filter((d) => d[3]), [], 'once per workspace');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('with no folder, or a workspace whose settings file cannot be copied, no workspace value is carried', async () => {
+  const none = fake({});
+  none.vscode.ConfigurationTarget.Workspace = 2;
+  none.vscode.workspace.workspaceFolders = [];
+  const ws = new Map();
+  assert.deepEqual(await takePlusSettings({ ...none, workspaceState: { get: (k) => ws.get(k), update: async (k, v) => { ws.set(k, v); } } }), []);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'plus-ws-'));
+  try {
+    const folder = path.join(dir, 'project');
+    fs.mkdirSync(path.join(folder, '.vscode'), { recursive: true });
+    fs.writeFileSync(path.join(folder, '.vscode', 'settings.json'), '{}\n');
+    const f = fakeWorkspace({}, { 'codexPlus.planBar': false }, folder);
+    const home = path.join(dir, 'home');
+    fs.writeFileSync(home, 'a file where the home folder should be');
+    const lines = [];
+    const done = await takePlusSettings({ ...f, home, log: (l) => lines.push(l) });
+    assert.deepEqual(done.filter((d) => d[3]), []);
+    assert.deepEqual(f.writes.filter((w) => w[2] === 2), [], 'nothing is written without the copy');
+    assert.ok(lines.some((l) => l.includes('copying') && l.includes('failed')));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

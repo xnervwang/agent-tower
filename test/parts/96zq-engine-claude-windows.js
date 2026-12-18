@@ -140,7 +140,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await H.historyOf(file, { figures: full, onNewest: (f) => handed.push(f) });
     const shown = await H.historyOf(file, { figures: costOnly });
     eq([handed, shown.filter((e) => e.type === 'usage' && e.contextUsed > 0).map((e) => e.contextUsed)], [[], [1130]],
-      'the newest reply kept with its cost alone is not handed over again, as Claude Code Plus keeps a reply the file had when the page loaded, though it shows its context while it is the newest');
+      'the newest reply kept with its cost alone is not handed over again, though it shows its context while it is the newest');
   }
 
   /* ---------- a conversation a terminal ran, opened here ---------- */

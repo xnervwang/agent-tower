@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Which managed conversations a supervisor's own plan waits on, for the notice of a turn's end
- * (src/supervisors/notices.js waitedOn), as Claude Code Plus reads it: a row waiting on the conversation, and any open
+ * (src/supervisors/notices.js waitedOn): a row waiting on the conversation, and any open
  * row whose title or note names it by its key, the first eight characters of a Claude Code id that no other on the list
  * shares, another agent's session id, or its title; a closed row names none.
  */

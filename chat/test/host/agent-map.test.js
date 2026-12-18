@@ -61,7 +61,7 @@ test('the fields of each entry', () => {
   assert.equal(mapOf(snap({ asks: true, activity: 'working' }), found).me.dot, 'working', 'but not while a turn runs');
   assert.deepEqual(odd.background[0], { key: 'command:12:3', kind: 'command', id: '3', pid: 12, command: '', title: '', startMs: 0, stop: '' });
   const long = mapOf(snap(), [{ pid: 5, command: 'x'.repeat(1000), startedAt: T0 }]);
-  assert.equal(long.detached[0].command.length, 1000, 'whole, up to 1000 characters, as Codex Plus keeps it; the page cuts its hover to 500');
+  assert.equal(long.detached[0].command.length, 1000, 'whole, up to 1000 characters; the page cuts its hover to 500');
 });
 
 test('each list is oldest first, then by pid', () => {
@@ -271,7 +271,7 @@ test('a Codex conversation that lists its subagents shows them all, finished one
     'an engine that does not list them leaves the session manager\'s');
 });
 
-test("a Codex sub-agent says whether it has a reply nobody has read, and is Codex's to open in a tab, as Codex Plus has it", () => {
+test("a Codex sub-agent says whether it has a reply nobody has read, and is Codex's to open in a tab", () => {
   const list = [{ id: 'thr_a', title: 'Newton', dot: 'working', createdMs: T0 + 1, unseen: true }, { id: 'thr_b', title: 'Kepler', dot: 'stopped', createdMs: T0 + 2, unseen: 'yes' }];
   const m = mapOf(snap({ activity: 'stopped' }), null, { engine: true, subagents: list });
   assert.deepEqual(m.subagents.map((x) => [x.id, x.unseen, x.source]), [['thr_a', true, 'codex'], ['thr_b', false, 'codex']], 'only true is unseen');
