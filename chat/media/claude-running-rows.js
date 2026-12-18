@@ -19,7 +19,7 @@
  *                         box under the line that the page does not draw (claude-running-rows.css), as the panel's new
  *                         look draws none.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and
- *                         not for a call the user declined, whose subagent never ran.
+ *                         not for a call the user declined, whose subagent never ran; nor has that call's row the icon.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeRunningRows before chat.js.
  */
@@ -36,6 +36,7 @@
   const ROW = 'agent-row';
   const RUNS = 'agent-runs';
   const DECLINED = 'agent-declined';
+  const SAID = 'agent-said';
   const BG_WORD = 'bg-word';
   const parts = new WeakMap();
 
@@ -156,6 +157,8 @@
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
     entry.el.classList.toggle(DECLINED, on && said === 'Declined');
+    /* The row's own word then ends its line, before the icon (claude-running-rows.css). */
+    entry.el.classList.toggle(SAID, on && !!said);
     if (!on) {
       entry.el.classList.remove(RUNS);
       if (had) { had.end.hidden = true; had.link.hidden = true; had.times.hidden = true; }
@@ -174,7 +177,8 @@
     p.end.classList.toggle('failed', !!end && end.failed);
     if (end && end.tip) p.end.title = end.tip; else p.end.removeAttribute('title');
     p.show = show;
-    p.link.hidden = !show;
+    /* A declined call's subagent never ran, so there is no transcript for the icon to open. */
+    p.link.hidden = !show || said === 'Declined';
     const title = String(child.title || item.summary || '').trim();
     p.link.setAttribute('aria-label', title ? `Open transcript: ${cut(title, 200)}` : 'Open transcript');
     if (p.end.parentNode !== entry.head || p.end.previousSibling !== entry.state) entry.state.after(p.end);
@@ -195,5 +199,5 @@
     return true;
   }
 
-  return { activity, took, agentEnd, paintBg, paintAgent, ROW, RUNS, DECLINED, BG_WORD, ACTIVITY_MOST };
+  return { activity, took, agentEnd, paintBg, paintAgent, ROW, RUNS, DECLINED, SAID, BG_WORD, ACTIVITY_MOST };
 }));

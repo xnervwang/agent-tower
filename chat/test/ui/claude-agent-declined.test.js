@@ -6,8 +6,8 @@
 /*
  * A subagent's call row on a Claude Code page (media/claude-running-rows.js) once the call itself ended in a word of
  * its own row: one the user declined says Declined and nothing else at its right, not Declined and Failed (or
- * Stopped) side by side, and shows no box of a subagent that never ran when it is opened; one stopped says only the
- * row's own word. One that failed of itself keeps its Failed. chat.js gives the row's word (P.outcomeOf) to the row.
+ * Stopped) side by side, and shows neither a box of a subagent that never ran when it is opened nor the icon of its
+ * transcript; one stopped says only the row's own word and keeps its icon. One that failed of itself keeps its Failed. chat.js gives the row's word (P.outcomeOf) to the row.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -18,6 +18,7 @@ const CR = require('../../media/claude-running-rows.js');
 const MEDIA = path.join(__dirname, '..', '..', 'media');
 const CSS = fs.readFileSync(path.join(MEDIA, 'claude-running-rows.css'), 'utf8');
 const PAGE = fs.readFileSync(path.join(MEDIA, 'chat.js'), 'utf8');
+const SHEET = fs.readFileSync(path.join(MEDIA, 'chat.css'), 'utf8');
 
 /* Just enough of a document for paintAgent(): elements with classes, attributes, children in order and siblings. */
 function fakeDoc() {
@@ -65,18 +66,21 @@ const child = (status) => ({ childId: 'toolu_1', title: 'Check the other readers
 
 test('the row of a call the user declined says Declined alone, and opens no subagent box', () => {
   const r = row('Declined');
-  CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Check the other readers', child: child('stopped') }, { said: 'Declined' });
+  CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Check the other readers', child: child('stopped') }, { said: 'Declined', show: () => {} });
   assert.deepEqual(words(r), ['Declined']);
   assert.ok(r.el.classList.contains('agent-declined'));
+  assert.ok(r.head.childNodes.find((n) => n.className === 'agent-report').hidden, 'nor the icon of a transcript it does not have');
   assert.equal(CR.agentEnd(child('failed'), false, false, 'Declined'), null, 'nor Failed, from an engine that still says the subagent failed');
 });
 
 test('the row of a call stopped says its own word alone, and keeps its subagent box', () => {
   for (const said of ['Interrupted', 'Stopped']) {
     const r = row(said);
-    CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Count them', child: child('stopped') }, { said });
+    CR.paintAgent(r, { name: 'Agent', state: 'error', summary: 'Count them', child: child('stopped') }, { said, show: () => {} });
     assert.deepEqual(words(r), [said]);
     assert.ok(!r.el.classList.contains('agent-declined'));
+    assert.ok(!r.head.childNodes.find((n) => n.className === 'agent-report').hidden, 'its icon still opens its details');
+    assert.ok(r.el.classList.contains('agent-said'), 'its icon after the row\'s word');
   }
 });
 
@@ -86,10 +90,13 @@ test('the row of a call that failed of itself keeps its Failed, and a row that e
   assert.deepEqual(words(r), ['Failed']);
   CR.paintAgent(r, { name: 'Agent', state: 'done', summary: 'Check the other readers', child: child('done') }, { said: '' });
   assert.deepEqual(words(r), ['4s']);
-  assert.ok(!r.el.classList.contains('agent-declined'), 'a row painted again loses the mark');
+  assert.ok(!r.el.classList.contains('agent-declined') && !r.el.classList.contains('agent-said'), 'a row painted again loses the marks');
 });
 
 test('the declined row hides its subagent box, and chat.js gives the row its own word', () => {
   assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-declined > \.child \{\n\s*display: none;\n\}/);
+  assert.match(CSS, /body\[data-agent="Claude Code"\] \.tool\.agent-row\.agent-said > \.tool-head > \.agent-report \{\n\s*order: 5;\n\}/,
+    'where the row says how its call ended, its icon comes after that word, which chat.css orders at the head\'s right');
   assert.match(PAGE, /said: blocked \? '' : \(P\.outcomeOf\(AGENT, item\) \|\| \{\}\)\.label \|\| '',/);
+  assert.match(SHEET, /body \.tool-head \.tool-state \{\n\s*order: 5;\n\s*margin-left: auto;\n\}/, 'a row\'s word is at the head\'s right, ordered 5');
 });
