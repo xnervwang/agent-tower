@@ -300,4 +300,31 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       plan.dispose();
     }
   }
+
+  /* ── The notice about a copy of the plugin no installed extension keeps ── */
+  {
+    const fake = require(path.join(root, 'test', 'fake-vscode.js'));
+    const cw = require(path.join(root, 'chat', 'src', 'claude-workplan'));
+    const { createClaudeWorkPlan, strayText, STRAY_OK } = require(path.join(root, 'chat', 'src', 'host', 'claude-work-plan.js'));
+    const { vscode, control } = fake.create();
+    const kept = { dropStrays: cw.dropStrays, register: cw.register, follow: cw.follow, copiesLoaded: cw.copiesLoaded };
+    cw.dropStrays = async () => ({ dropped: ['agent-work-plan@claude-code-plus'], left: [] });
+    cw.register = async () => ({ ok: true, changed: false });
+    cw.follow = async () => 'left';
+    cw.copiesLoaded = () => [];
+    const plan = createClaudeWorkPlan({ vscode, storage: tmp('cwp-stray-storage'), claude: '/no/claude', env: { CLAUDE_CONFIG_DIR: tmp('cwp-stray-config') }, home: tmp('cwp-stray-home'),
+      find: async () => null, installed: () => false });
+    try {
+      await plan.sync();
+      await plan.sync();
+      const said = control.state.said.filter((m) => /work plan plugin/.test(m.message));
+      eq(said.map((m) => [m.message.replace(/^\[[^\]]*\] /, ''), m.buttons]), [[strayText(['agent-work-plan@claude-code-plus']), [STRAY_OK]]],
+        'the window says once that it disabled the copy, with a button, so that VS Code shows the notification whole rather than as one line cut at its width');
+      eq(strayText(['a@x', 'b@y']).includes('a@x and b@y in Claude Code, since no installed extension keeps those work plan plugins up to date'), true,
+        'two copies are named together, in the plural');
+    } finally {
+      Object.assign(cw, kept);
+      plan.dispose();
+    }
+  }
 };
