@@ -5,13 +5,25 @@
 /* A reply's Mermaid block drawn as its diagram (mermaid-view.js): the picture in the code block's fill, with Show
    source and Open diagram in editor left of the copy button. Showing its source, the block is the code block it was. */
 .code[data-diagram="picture"] > pre,
-.code[data-diagram="waiting"] > pre,
 .code[data-diagram="picture"] > .code-lang,
 .code[data-diagram="waiting"] > .code-lang,
 .code[data-diagram="picture"] > .wrap-code,
 .code[data-diagram="waiting"] > .wrap-code,
 .code[data-diagram="source"] > .diagram-picture {
   display: none;
+}
+/* While the picture is drawn, "Drawing diagram…" stands over the code, which keeps its room unseen, so that the block
+   changes its height once, when the picture comes, rather than first shrinking to the line of words. */
+.code[data-diagram="waiting"] {
+  position: relative;
+}
+.code[data-diagram="waiting"] > pre {
+  visibility: hidden;
+}
+.code[data-diagram="waiting"] > .diagram-picture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
 }
 .code > .diagram-picture {
   padding: 32px 12px 12px;

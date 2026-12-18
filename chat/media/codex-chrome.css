@@ -945,6 +945,10 @@ body.cx-chrome #ring > .cx-ring-share {
   height: 100%;
   background: var(--vscode-charts-blue);
 }
+/* On a Codex page the meter's bar is in the page's green, as the rest of the page is (media/chat.css). */
+body[data-agent="Codex"] .cx-meter-fill {
+  background: var(--cx-accent);
+}
 .cx-meter-mark {
   position: absolute;
   top: 0;
@@ -1055,7 +1059,7 @@ body.vscode-light .cx-effort-persistent:not(.current), body.vscode-high-contrast
   height: 12px;
 }
 .cx-effort-persistent:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .cx-effort-persistent.current {
@@ -1344,7 +1348,7 @@ body[data-agent="Codex"][data-cx-place="tab"] {
 /* While the keys gave the slider the focus (data-keyboard-focused, codex-chrome.js keyboardFocus), its knob has a 2px
    ring of the focus colour, as Codex's; opened or moved by the pointer, none. */
 .cx-mp-slide .home-effort-track[data-keyboard-focused="true"]:focus .home-effort-stop.current {
-  outline: 2px solid var(--vscode-focusBorder);
+  outline: 2px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 0;
 }
 /* The list: as long as it needs up to 316px (less where the page has no room for that), then it scrolls; the heading

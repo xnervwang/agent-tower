@@ -54,7 +54,7 @@ A dot before each title shows what the conversation is doing. Hover over the dot
 
 Click a title to open the conversation. An envelope after the title means you have an unread reply or you've marked the conversation with **Mark as Unread**, the same conversations that have an orange dot in the **Conversations** sidebar.
 
-When more than one process has a Claude Code conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
+When more than one process has a Claude Code or Codex conversation open, `N processes` appears in red after its title, and its hover lists each process's ID, when it started and where it runs.
 
 At the right of the row, you'll see how long it's been since the conversation was active: `just now`, then minutes (`5m ago`), hours up to 48 (`3h ago`), and then days (`2d ago`).
 
@@ -149,7 +149,7 @@ Without your request, a Claude Code supervisor can move exactly one conversation
 
 ## Stop the old process
 
-On a Claude Code row showing `N processes`, you can choose **Stop the old process**. When several processes have the same conversation open, anything sent to the conversation can reach any of them. Codex and OpenCode don't list their processes, so their rows never show this.
+On a Claude Code row showing `N processes`, you can choose **Stop the old process**. When several processes have the same conversation open, anything sent to the conversation can reach any of them. A Codex row can show `N processes` too, without this button. OpenCode doesn't list its processes, so its rows never show this.
 
 Hover over **Stop the old process** to see `Stops pid <pid>, started <YYYY-MM-DD HH:MM>, in <where>`.
 

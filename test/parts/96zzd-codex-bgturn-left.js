@@ -8,7 +8,7 @@
  * claude-left.js, detached-owner.js and left-ends.js): the `claude -p` workers and `claude --bg` sessions it started,
  * one row hover line for each kind, the end of a claude --bg session told to it, a detached leader counted only when one
  * of its commands named the program, a stop that sends SIGTERM to a group leader's group or to the process alone and
- * nothing after, an end told to a conversation that was not open when it happened, and readings taken every ten seconds
+ * nothing after, an end that came while the conversation was not open left untold when it is opened, and readings taken every ten seconds
  * from the machine's shared one while it is young enough, up to 57 seconds while no window is focused and nothing is
  * written. Against a folder standing in for /proc and stand-in conversations.
  */
@@ -163,12 +163,14 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(((notices.get(T) || []).filter((n) => n.includes('claude --bg')).pop() || '').split('\n')[1], '- "docs" (0c3d4e5f) stopped running before it finished: its process is gone',
       'one whose record still says it works with no process for two minutes is told as gone, a minute after the last notice');
 
-    /* ── an end told to a conversation that was not open when it happened ── */
+    /* ── an end that came while the conversation was not open: not told when it is opened ── */
     put(FP(150), { comm: 'bash', argv: ['/bin/bash', '-c', 'nightly.sh'], env: { CODEX_THREAD_ID: U }, start: 1500 });
     await part.engine.scanLeftRunning();
     drop(FP(150));
     clock += 1000;
     await part.engine.scanLeftRunning();
+    eq(fs.readdirSync(path.join(storage, 'left-running')).length, 1, 'the ends are kept in the machine\'s shared folder');
+    clock += 5000;
     const u = conv(U, 'Nightly');
     open.set(U, u);
     part.conversation(u);
@@ -177,9 +179,10 @@ module.exports = async ({ eq, tmp, root }) => {
     clock += bg.BATCH_QUIET_MS;
     await part.engine.scanLeftRunning();
     await flush();
-    eq((notices.get(U) || []).map((n) => n.split('\n')[0]), [`${NOTICE_HEAD} a command this conversation left running detached is no longer running. Its exit code cannot be known; look at its output if you need the result.`],
-      'a detached command of a conversation not open here that ends is written down, and the conversation is told once it is opened');
-    eq(fs.readdirSync(path.join(storage, 'left-running')).length, 1, 'the ends are kept in the machine\'s shared folder');
+    clock += bg.BATCH_MS;
+    await part.engine.scanLeftRunning();
+    await flush();
+    eq(notices.get(U) || [], [], 'a detached command of a conversation not open here that ends is not told when the conversation is opened later: opening starts no turn');
 
     /* ── the foreign program's end is no notice ── */
     const before = (notices.get(T) || []).length;
