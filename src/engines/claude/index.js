@@ -16,7 +16,8 @@
  * transcripts written most recently in any project folder. A transcript is read again only when its size or
  * modification time changed. A conversation the engine runs reports its own status and times. In a folder's list,
  * `claude -p` runs and `claude --bg` sessions are rows of `kind` 'background' (sessions.js listKindOf), counted apart
- * from the user's, so that the session list shows them only when it is set to; the list without folders, which the
+ * from the user's, so that the session list shows them only when it is set to, a `claude --bg` session one of this
+ * engine's conversations started with that conversation as its `parentId` (startersBySession); the list without folders, which the
  * conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. The program writes
  * the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was sent in from
  * here, or a copy made here, is kept in a file of the engine's storage folder (sent-ids.js) and listed as the user's all
@@ -146,7 +147,7 @@ const sessions = require('./sessions');
 const deletion = require('./deletion');
 const { baseModel, withMillionMark } = require('./history');
 const { createUnsentIds } = require('../unsent-ids');
-const { createProcesses, createLaunches, runningJob, descendsFrom } = require('./processes');
+const { createProcesses, createLaunches, runningJob, jobSessionOf, descendsFrom } = require('./processes');
 const { createTowerHost } = require('./tower-host');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
@@ -169,6 +170,8 @@ const LIST_MAX = 200;
 const IMPORT_TRIES = 3;
 /* How old a reading of what the conversations left running may be before a list asks for another (leftOf). */
 const LEFT_ROW_MS = 60000;
+/* How long a `claude --bg` job whose record names no session yet is left before its record is read again. */
+const JOB_RECHECK_MS = 10 * 60000;
 const HOVER_MAX = 6;
 const HOVER_LINE_MAX = 200;
 /* How long a process that has a conversation open has to be idle before its row says so (idleProcess, ownIdle). The
@@ -1058,6 +1061,28 @@ function createEngine(ctx = {}) {
     }
     return out;
   };
+  /* The conversation of this engine that started each `claude --bg` session, by the session's id in lower case: a Map
+     from the launches, by the session id kept once the session's process was seen, else by its job's record in a
+     Claude Code folder (processes.js jobSessionOf), kept once it names one and read again at most every JOB_RECHECK_MS
+     while it does not. */
+  const jobSessions = new Map();
+  const startersBySession = () => {
+    const out = new Map();
+    for (const j of launches.jobs()) {
+      let sid = j.sessionId;
+      if (!sid) {
+        const had = jobSessions.get(j.jobId);
+        if (had && (had.sessionId || Date.now() - had.at < JOB_RECHECK_MS)) sid = had.sessionId;
+        else {
+          for (const h of homes()) { sid = jobSessionOf(h.dir, j.jobId); if (sid) break; }
+          if (!had && jobSessions.size >= 4096) jobSessions.delete(jobSessions.keys().next().value);
+          jobSessions.set(j.jobId, { sessionId: sid, at: Date.now() });
+        }
+      }
+      if (sid) out.set(sid.toLowerCase(), j.session);
+    }
+    return out;
+  };
   /* A row's { leftRunning: { detached, workers, sessions }, hover } from the last readings and `bg`
      (sessionsByStarter()), or null when nothing it started still runs. */
   const leftOf = (id, bg) => {
@@ -1149,6 +1174,8 @@ function createEngine(ctx = {}) {
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
         found = found.slice(0, LIST_MAX);
       }
+      /* A `claude --bg` session a conversation of this engine started is that conversation's, as the list indents it. */
+      const starters = found.some((x) => x.kind === 'background') ? startersBySession() : new Map();
       for (const { t, h, cwd, kind, worktree } of found) {
         const s = summary(t);
         if (!s || seen.has(s.id)) continue;
@@ -1159,7 +1186,11 @@ function createEngine(ctx = {}) {
         /* The Git branch its last message was written on, and the Claude Code worktree of a listed folder it runs in. */
         if (s.branch) row.branch = s.branch;
         if (worktree) row.worktree = worktree;
-        if (kind === 'background') row.kind = 'background';
+        if (kind === 'background') {
+          row.kind = 'background';
+          const starter = starters.get(String(s.id).toLowerCase());
+          if (starter && starter !== String(s.id).toLowerCase()) row.parentId = starter;
+        }
         /* When only one channel uses the folder, that channel ran the conversation. */
         if (h.channels.length === 1) row.channel = h.channels[0];
         out.push(row);

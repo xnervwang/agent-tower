@@ -117,5 +117,26 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(fromFeat.map((r) => [r.id, r.worktree || '']).sort(), [[ids.repo, 'repo'], [ids.feat, '']],
       'a window on the linked tree has the main tree\'s conversations, named by it');
   }
+
+  /* ---------- a `claude --bg` session started by a conversation of this engine ---------- */
+  {
+    const t = setup('bg-parent');
+    const { createLaunches } = require(path.join(root, 'src', 'engines', 'claude', 'processes.js'));
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    const lead = ID(60), seen = ID(61), unseen = ID(62), stranger = ID(63);
+    conversation(t.config, folder, lead, at(1));
+    for (const [id, m] of [[seen, 2], [unseen, 3], [stranger, 4]]) conversation(t.config, folder, id, at(m), { entrypoint: 'sdk-cli', sessionKind: 'bg' }, 'Background work');
+    /* One job's process was seen, and its session id kept with it; the other's only its job record names. */
+    const launches = createLaunches({ dir: t.storageDir });
+    launches.add('0a0b0c0d', lead, { pid: 4242, procStart: '77', sessionId: seen });
+    launches.add('1a1b1c1d', lead);
+    fs.mkdirSync(path.join(t.config, 'jobs', '1a1b1c1d'), { recursive: true });
+    fs.writeFileSync(path.join(t.config, 'jobs', '1a1b1c1d', 'state.json'), JSON.stringify({ state: 'done', name: 'Work', sessionId: unseen }));
+    const rows = await t.engine.listSessions({ folders: [folder] });
+    const parentOf = (id) => (rows.find((r) => r.id === id) || {}).parentId || '';
+    eq([parentOf(seen), parentOf(unseen), parentOf(stranger), parentOf(lead)], [lead, lead, '', ''],
+      'a `claude --bg` session a conversation of this engine started has that conversation as its parent, by the process seen or by its job\'s record; one started elsewhere has none');
+  }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };
