@@ -220,6 +220,19 @@ test('Web fetch: an http or https address is a link in the colour of links, whic
   assert.match(CSS, /body \.tool-head \.tool-summary > a\.web-link \{\n\s*color: var\(--vscode-textLink-foreground\);\n\s*text-decoration: none;/);
 });
 
+test('Web fetch and Web search: the state stays at the end of the first line and the words wrap beside it, the address at any character, over chat.css, which wraps other rows\' parts', () => {
+  const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const HEAD = 'body:not([data-agent="Codex"]) .tool:is([data-tool="WebFetch" i], [data-tool="WebSearch" i]) > .tool-head:not(:has(> .tool-dir:not([hidden])))';
+  const at = LOOK.indexOf(`${HEAD} {`);
+  assert.ok(at >= 0, 'a rule for the two rows\' heads');
+  assert.match(LOOK.slice(at), /^[^{]*\{\s*flex-wrap: nowrap;\s*\}/);
+  assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \.tool\[data-tool="WebFetch" i\] > \.tool-head > \.tool-lead > \.tool-summary \{\s*word-break: break-all;\s*\}/);
+  /* As specific as chat.css's rule that wraps a row's parts, (0,6,1), and in a sheet that comes after it. */
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) :is\(\.tool:not\(\.mcp-row, \.mcp-call, \.diag-row, \.cc-shell, \.agent-row, \.bg-runs, \.asking, \[data-tool="ExitPlanMode"\]\), \.tool\.mcp-call\) > \.tool-head:not\(:has\(> \.tool-dir:not\(\[hidden\]\)\)\) \{\s*flex-wrap: wrap;/);
+  const { at: order } = require('./page-order');
+  assert.ok(order('claude-row-look.css') > order('chat.css'));
+});
+
 test('Web fetch: Fetched is underlined at the right end of a line with nothing to open', () => {
   assert.match(PAGE, /\|\| \(!!own && item\.name === 'WebFetch' && item\.fetched === true\)/);
   assert.match(PAGE, /if \(oneLine\) \{ entry\.head\.title = ''; entry\.head\.removeAttribute\('aria-expanded'\); \}/);

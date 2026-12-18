@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * Brings a window-test VS Code window in front of the system's other windows, so that it has the system's focus
+ * Brings the VS Code window of a window test to the front of the desktop, so that it has the system's focus
  * (vscode.window.state.focused), for test/vscode/chat/run.js and its steps. Page.bringToFront (Playwright) does it on
- * Linux and macOS. On Windows it raises the window within VS Code only: the system keeps the focus with the window
- * that had it, as it does for any program not in front that asks for it. Once a step's own VS Code has quit, the focus
- * goes to whatever window the system picks, and the run's window is left without it. There the window of the VS Code
- * process `proc` is put in front with SetForegroundWindow, its thread's input joined for that moment to the input of
- * the window in front (AttachThreadInput), which the system lets through. Resolves with what came of it: 'front',
- * 'already', 'refused', 'no window', or the reason the call failed.
+ * Linux and macOS. On Windows it raises the window within VS Code only: the system keeps the focus with the window that
+ * had it, as it does whenever a program in the background asks for the focus. Once a step's own VS Code (a second
+ * instance some steps start) has quit, the focus goes to whatever window the system picks. In that case the window of
+ * the VS Code process `proc` is put in front with SetForegroundWindow while the PowerShell script's thread shares input
+ * with the window in front (AttachThreadInput), so that the system lets it come to the front. Resolves with the
+ * outcome: 'front', 'already', 'refused', 'no window', or the reason the PowerShell call failed.
  */
 const cp = require('child_process');
 
@@ -44,20 +44,20 @@ const SCRIPT = (pid) => [
   'if ($h -eq [IntPtr]::Zero) { Write-Output "no window" } else { Write-Output ([AtFront]::Put($h)) }',
 ].join('\n');
 
-/* Puts the window of `page`, of the VS Code process `proc`, in front, and on Windows waits up to `ms` for VS Code to
-   say it has the focus. `focused` reads vscode.window.state.focused in that window. */
+/* On Windows, after raising the window of `page` (VS Code process `proc`), waits up to `ms` for VS Code to say it has
+   the focus. `focused()` reads that state in that window. */
 async function front(page, proc, focused, ms = 10000) {
   await page.bringToFront().catch(() => {});
   if (process.platform !== 'win32' || !proc || !proc.pid) return 'raised';
   const end = Date.now() + ms;
   const has = async () => (await focused().catch(() => null)) === true;
-  /* VS Code hears the focus a moment after the system moves it. */
+  /* VS Code reports the focus a moment after the system moves it. */
   const settle = async (until) => { while (Date.now() < until) { if (await has()) return true; await new Promise((r) => setTimeout(r, 200)); } return has(); };
   if (await settle(Date.now() + 1000)) return 'already';
   let said = '';
   try {
     said = cp.execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', SCRIPT(proc.pid)], { encoding: 'utf8', timeout: 30000, windowsHide: true }).trim();
-  } catch (e) { return `the call failed: ${String(e && e.message).split('\n')[0]}`; }
+  } catch (e) { return `the PowerShell call failed: ${String(e && e.message).split('\n')[0]}`; }
   await settle(end);
   return said;
 }

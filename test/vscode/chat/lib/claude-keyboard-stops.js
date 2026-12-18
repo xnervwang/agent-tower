@@ -63,7 +63,7 @@ function readStops() {
 }
 /* In the page: the auto mode line's Learn more button and where the focus is; the message box's side and top edges,
    the colour of its edge at rest and of the strong hairline as the theme's variables resolve them, the docked line's
-   top edge, and whether no transition runs in the box. */
+   top edge, and whether every transition in the box has finished. */
 function readMore() {
   const more = document.querySelector('.cl-mode-line .cl-mode-line-more');
   const a = document.activeElement;
@@ -223,7 +223,7 @@ async function keyLine(t) {
       check(less.focused && less.same && !less.inInput, 'the focus stays on that button, now Show less, the same element, not in the message box', less);
       check(!less.ring, 'with no focus ring after a click', less);
       check(less.edge === less.rest && less.top === less.hairline,
-        'the message box keeps its resting edge colour, not the mode\'s colour, while the focus is in the line, the strong hairline at its top under the line', { edge: less.edge, top: less.top, rest: less.rest, hairline: less.hairline });
+        'the message box keeps its resting edge colour, not the mode\'s colour, while the focus is in the line, and has the strong hairline at its top under the line', { edge: less.edge, top: less.top, rest: less.rest, hairline: less.hairline });
       check(sameInk(less.lineEdge, less.rest), 'and the docked line\'s edge is the box\'s at rest', { line: less.lineEdge, rest: less.rest });
       await shot('claude-keyboard-stops-02-show-less', { features: ['claude-keyboard-stops'], part: C.EDITOR,
         expect: `An empty Claude Code chat tab whose message box has at its top the auto mode line opened: "${less.title}" with the longer description of auto mode, the link "Permission modes" and a small bordered button "Show less". The message box under it has no orange focus edge and no caret in it. Not: the whole box ringed in orange, or a focus ring round Show less.` });

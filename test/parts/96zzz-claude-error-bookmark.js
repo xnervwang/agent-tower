@@ -36,7 +36,7 @@ module.exports = async ({ eq, root }) => {
   if (!reply || !failed) return;
 
   eq([...forkMarks.bookmarkable(items)], [reply.id, failed.id], 'the failed row can be bookmarked, as the reply can');
-  eq(forkMarks.named(items, [failed.id]), [{ messageId: 'm2', nth: 0 }], 'a bookmark on it is named by the message before it, for a copy');
+  eq(forkMarks.named(items, [failed.id]), [{ messageId: 'm2', error: 0 }], 'a bookmark on it is named by the message before it and which error after that message it is, for a copy');
   const kept = keptMarks.name(items, [reply.id, failed.id]);
   eq(kept.map((m) => m.messageId), ['m1', 'm2'], 'the host keeps a bookmark on it for the conversation');
   eq(keptMarks.place(items, kept), { ids: [reply.id, failed.id], left: [] }, 'and finds it again in the next view');

@@ -9,19 +9,19 @@
  * Claude Code panel's new look puts a row's dot half a line below the row's top padding, on the middle of the row's
  * first line, in Dark 2026 and Light 2026:
  *   two Read calls one after the other, then an answered question
- *                        each call's row draws no line of times over its name, as the panel's new look draws a call
- *                        (chat.css, the box of `.tool.tl:not(.msg.reply) > .meta` no higher than nothing), so its dot
- *                        is on the middle of its name's line; the answered question keeps its time and figures over
- *                        its name, its dot centred on that time line's first line (the row's first line), above the
- *                        name's line; the line down the three rows 7px clear of each dot's middle on either side
+ *                        each call's row has no line of times over its name, as in the panel's new look (chat.css, the
+ *                        box of `.tool.tl:not(.msg.reply) > .meta` zero pixels high), so its dot is on the middle of
+ *                        its name's line; the answered question keeps its time and figures over its name, its dot
+ *                        centred on the row's first line, above the name's line; the line down the three rows 7px clear
+ *                        of each dot's middle on either side
  *   agentTower.chat.timestamps off
- *                        the same, the question's dot on the line of the figures left on its time line
+ *                        the same, the question's time line keeping only its figures, with its dot on that line
  *   agentTower.chat.turnFigures off too
  *                        the question's time line shows nothing either and each dot is on its row's first line, the
  *                        name's
  *   pages about 346 and 262 pixels wide, the times back on
  *                        the same as the first, where the question's time line wraps onto two lines or more: its dot
- *                        on the middle of the time line's first line (and the time line wrapped on the narrower page)
+ *                        on the middle of the time line's first line
  * Lengths are allowed half a pixel. The theme and the settings are put back as they were.
  */
 const common = require('./t3-replies-common');
@@ -85,8 +85,8 @@ async function run(t) {
     return await until(async () => { const v = await c.f.evaluate(readDots); return ok(v) ? v : null; }, 20000, 200) || await c.f.evaluate(readDots);
   };
   /* The checks of each row's dot in one state: `what` names the state, `withLine` whether the answered question's time
-     line shows. A call's row never draws one, whatever the settings: its box stays, holding the call's times, for the
-     line down the rows to be drawn from (chat.css), but is no higher than nothing. */
+     line shows. A call's row never draws one, whatever the settings: the time line's box stays, holding the call's
+     times, for the line down the rows to be drawn from (chat.css), but is zero pixels high. */
   const dotsOn = (what, got, withLine) => {
     const names = got.rows.map((r) => r.name);
     check(names.join(',') === ['Read', 'Read', 'Question'].join(','), `${what}: the log shows the two Read calls and the answered question`, got.rows);
@@ -121,8 +121,7 @@ async function run(t) {
     const ended = await c.ended(DOT.done);
     check(!!ended, `the turn ends with "${DOT.done}" once the question is answered`, ended || await c.state().catch(() => null));
 
-    // DL1. The calls' names first, no line of times over them; the answered question's time and figures over its
-    // name, its dot on that line's first line, above the name.
+    // DL1. Two Read calls, then an answered question.
     /* Ready once the question's time line is drawn and each call's box holds its times. */
     const written = (v) => v.rows.every((r) => (r.question ? r.stamp > 0 : /\S/.test(r.stampText)));
     for (const [name, tag] of THEMES) {
@@ -138,7 +137,7 @@ async function run(t) {
       else await shot('claude-dot-line-02-light', opts);
     }
 
-    // DL2. The times off: the figures stay on the line over the question's name, with its dot on it.
+    // DL2. agentTower.chat.timestamps off.
     await setting('workbench.colorTheme', THEMES[0][0]);
     await setting('agentTower.chat.timestamps', false);
     const noTime = await settled('dark', 'timestamps', () => true);
@@ -155,8 +154,8 @@ async function run(t) {
       expect: `A Claude Code conversation in ${THEMES[0][0]} with the times and the figures turned off: the two Read rows and the answered question's row "Question", no grey time line over any of them. Each row's green dot is level with its name; the thin line down the left joins the three dots with a gap around each. Not: a dot over its name, a grey line of times or figures, or the line running through a dot.` });
     common.drewCleanly(check, await c.state().catch(() => null), 'the rows and their dots');
 
-    // DL4. With the times back on, on narrow pages: the question's time line wraps and its dot stays centred on its
-    // first line; each call's dot stays on its name's line.
+    // DL4. With the times back on, on narrow pages: the question's time line wraps and its dot stays centred on the
+    // time line's first line; each call's dot stays on its name's line.
     for (const k of SETTINGS) await setting(k, undefined);
     for (const px of NARROW) {
       const sized = await widthTo(t, () => (c.f && !c.f.isDetached() ? c.f : c.again(5000)), px, { most: 0.8 });

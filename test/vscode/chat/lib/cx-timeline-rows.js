@@ -28,7 +28,9 @@
  *                    the middle of its line, underlined only under the pointer; a model change's line with no dot; an
  *                    image looked at, Viewed an image after the icon of a photo over a tilted card, with no folder; Undo's
  *                    icon while a press is under way Codex's spinner; View changes taking a different fill under the
- *                    pointer (Light 2026 and Light Modern too), ringed only by the keyboard's focus
+ *                    pointer (Light 2026 and Light Modern too), ringed only by the keyboard's focus; on Linux, the
+ *                    box a one-file card opens under the window's own pointer gone once that pointer leaves the page
+ *                    for the editor's tab bar
  *   cx-tl-commands  a command automatic review let run, named without its shell; one it declined, one folded row with
  *                    a shield that opens on why; no row of automatic review's own; a command left running once its
  *                    turn ended, Started in the background with Show output and Running at its end
@@ -68,6 +70,8 @@ const galleryRun = require(path.join(ROOT, 'test', 'fake-codex', 'gallery-run.js
 const { awayAndBack, awayAndBackByLog, clickLog, where } = require('./focus-back');
 const ICONS = require('./cx-icons');
 const SP = require('./screen-px');
+const { realPointer } = require('./real-pointer');
+const POINTER_AWAY = require('./pointer-away');
 /* The message cx-tl-thinking sends, which handle() answers with a turn whose thinking streams after a pause. */
 const THINK = 'Think it over before you answer.';
 const THINK_PAUSE_MS = 4000;
@@ -1323,6 +1327,7 @@ async function oneFileCard(t, chat, now) {
   await sleep(300);
   const gone = await chat.evaluate(() => { const box = document.querySelector('.cx-diff-preview'); return !box || box.hidden; });
   check(gone, 'and gone once the pointer leaves the card', gone);
+  await leavesPage(t, chat);
   const rest = await chat.evaluate(readViewLit);
   await hoverOn(chat, '#log .changes-card .changes-view');
   await sleep(900);
@@ -1353,6 +1358,77 @@ function readViewLit() {
 /* Undo's icon while a press is under way: the codicon codex-undo.js puts in the button then (codicon-loading marked
    to spin, chat/test/ui/codex-undo.test.js), drawn as Codex's turning spinner, square and no taller than Undo. The
    host answers a press at once, so the step puts such a codicon in the card's Undo and reads the spinner off it. */
+/*
+ * The one-file card's box once the pointer leaves the page itself, out onto the editor's tab bar. Playwright's pointer
+ * cannot show it: the page's frame is not told when that pointer leaves it (lib/pointer-away.js), and a box it opened
+ * stays up, which is noted. The window's own pointer (lib/real-pointer.js, Linux only) leaves the page as a person's
+ * mouse does, and the box is to go then.
+ */
+async function leavesPage(t, chat) {
+  const { page, call, check, until } = t;
+  const HIT = '#log .changes-card .cx-changes-hit';
+  const open = () => chat.evaluate((sel) => {
+    const c = document.querySelector(sel);
+    const b = document.querySelector('.cx-diff-preview');
+    return !!c && !!b && !b.hidden && b.cxFor === c.closest('.changes-card') ? true : null;
+  }, HIT);
+  const shut = () => chat.evaluate(() => { const b = document.querySelector('.cx-diff-preview'); return !b || b.hidden ? true : null; });
+  const frame = await chat.frameElement().catch(() => null);
+  const fb = frame && await frame.boundingBox().catch(() => null);
+  const size = await chat.evaluate(() => [innerWidth, innerHeight]).catch(() => null);
+  if (!check(!!fb && !!size, "the page's place in the window is known, to move the pointer off it", { fb, size })) return;
+  /* A point of the page in the workbench's CSS pixels. */
+  const inWindow = ([x, y]) => [fb.x + x * fb.width / size[0], fb.y + y * fb.height / size[1]];
+  /* Off the page: the empty part of the tab bar over it, right of its last tab and left of its actions. */
+  const off = await page.evaluate(([cx, cy]) => {
+    const group = [...document.querySelectorAll('.editor-group-container')].find((g) => { const r = g.getBoundingClientRect(); return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom; });
+    const title = group && group.querySelector('.title');
+    if (!title) return null;
+    const r = title.getBoundingClientRect();
+    const tabs = [...title.querySelectorAll('.tab')].map((n) => n.getBoundingClientRect()).filter((b) => b.width > 0);
+    const acts = title.querySelector('.editor-actions');
+    const ar = acts && acts.getBoundingClientRect();
+    const left = tabs.length ? Math.max(...tabs.map((b) => b.right)) : r.left;
+    const right = ar && ar.width > 0 ? ar.left : r.right;
+    return right - left > 24 ? [Math.round((left + right) / 2), Math.round(r.top + r.height / 2)] : null;
+  }, [fb.x + fb.width / 2, fb.y + fb.height / 2]);
+  if (!check(!!off, "the tab bar over the page has room right of its tab, to move the pointer to", off)) return;
+  const hit = await chat.evaluate((sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, HIT);
+
+  /* Playwright's pointer: noted, not checked. */
+  await hoverOn(chat, HIT);
+  if (await until(open, 4000)) {
+    await page.mouse.move(off[0], off[1]);
+    const went = await until(shut, 1500, 100);
+    console.log(`  note  with Playwright's pointer moved off the page onto the tab bar, the box ${went ? 'went' : 'stayed up 1.5 s'} (the page's frame is not told that pointer left)`);
+  }
+  await pointerAway(chat);
+  await until(shut, 3000);
+
+  if (process.platform !== 'linux') { console.log('  note  the box with the window\'s own pointer leaving the page is checked on Linux only'); return; }
+  const real = await realPointer(page, call, until);
+  if (!check(!real.why, "the window's own pointer can be moved (Xlib under the window's display)", real.why)) return;
+  await chat.evaluate((sel) => {
+    window.cxRealEnter = 0;
+    window.cxRealLeft = 0;
+    document.querySelector(sel).closest('.changes-card').addEventListener('mouseenter', () => { window.cxRealEnter += 1; });
+    document.documentElement.addEventListener('mouseleave', () => { window.cxRealLeft += 1; });
+  }, HIT);
+  await real.moveTo(...inWindow(hit));
+  const opened = await until(open, 4000);
+  const entered = await chat.evaluate(() => window.cxRealEnter);
+  if (check(!!opened && entered > 0, "the window's own pointer on the one-file card opens its box too", { opened, entered })) {
+    await real.moveTo(...off);
+    const gone = await until(shut, 3000, 50);
+    const heard = await chat.evaluate(() => ({ left: window.cxRealLeft, hovered: !!document.querySelector('#log .changes-card:hover') }));
+    check(!!gone, "and once that pointer leaves the page for the editor's tab bar the box goes", { gone, ...heard });
+  }
+  /* The window's own pointer left on the page's quiet margin, so that no row or workbench hover shows under it. */
+  const point = await chat.evaluate(POINTER_AWAY.quietPoint, POINTER_AWAY.HEIGHTS.map((h) => [POINTER_AWAY.MARGIN_X, Math.round(size[1] * h)])).catch(() => null);
+  if (point) await real.moveTo(...inWindow(point));
+  await pointerAway(chat);
+}
+
 async function undoSpinner(t, chat) {
   const { check } = t;
   const r = await chat.evaluate(() => {

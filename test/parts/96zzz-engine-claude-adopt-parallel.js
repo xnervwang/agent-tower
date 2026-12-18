@@ -9,18 +9,18 @@
  * connection, src/agent-host/runners.js connectRunner()).
  *
  * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed over.
- * A next engine that takes over their programs one at a time and one that takes over as many at once as its default
- * allows give back the same conversations, in the order given and in the state the first engine handed over; the
- * program whose output cannot be asked for is not killed; its input is closed so that it finishes what it is running on
- * its own, and the others are taken on all the same. With each program's output held until the check lets it go, the
- * order of what the engine does shows that it reads several programs again at once, no more than that number, and
- * starts on the next as one is done. Each turn then ends there under the id the first engine gave it.
+ * Two next engines that each take over the same programs, one engine one at a time and the other as many at once as its
+ * default allows, give back the same conversations, in the order given and in the state the first engine handed over;
+ * the program that cannot be asked to send its output again is not killed; its input is closed so that it finishes what
+ * it is running on its own, and the others are taken on all the same. With each program's output held until the check
+ * lets it go, the order of what the engine does shows that it reads several programs again at once, no more than that
+ * number, and starts on the next as one is done. Each turn then ends there under the id the first engine gave it.
  *
  * A line of megabytes that comes in many chunks is read whole, by the protocol and by the runner's connection, as are
  * several lines in one chunk, each as JSON reads it. A runner that sends a program's output again (runner.js follow)
  * still answers other requests while it does, and the output arrives whole, followed by anything the program wrote in
- * the meantime. The programs of the engine part are stand-ins in this process, the runner's a node script; ids and
- * words are made up.
+ * the meantime. The programs of the engine part are stand-ins in this process, the program the runner starts a node
+ * script; ids and words are made up.
  */
 const net = require('net');
 const path = require('path');

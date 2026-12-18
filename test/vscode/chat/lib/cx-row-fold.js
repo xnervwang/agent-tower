@@ -30,18 +30,25 @@
  * pressed the same way; Codex's page draws that row with its row of a command (its exec row, with a shield and the
  * reviewer's words in the card), so it is held to what Codex's page did for the command.
  *
+ * Each press starts from the same place on both pages: the row put in the middle of the log, so that a click reaches
+ * it, and the pointer on the page's own margin, so that nothing a hover opens (a change card's preview of its diff on
+ * Agent Tower's page) stands over the row; the secondary side bar is closed first, as a step before may leave a page in
+ * it, so that the pages are as wide on every run.
+ *
  * The readings go to <out>/cx-row-fold/<mode>-<side>.json and are logged as notes. The checks: both pages draw the
- * conversation; for each mode, kind and action, Agent Tower's page opens and folds the row as Codex's page did, and
- * keeps its head where it was when Codex's page keeps it there (within 2 pixels). Last, in the default mode, each page
- * sends a message the model stand-in answers by running a command (LIVE_CMD) and then replying, and the row of that
- * command is pressed the same way once the reply shows. A run takes the step only when its
- * steps name it, as it installs Codex's own extension from the marketplace.
+ * conversation; on each page every press of the pointer lands on the row it is for, with nothing over the page before
+ * it; for each mode, kind and action, Agent Tower's page opens and folds the row as Codex's page did, and keeps its
+ * head where it was when Codex's page keeps it there (within 2 pixels). Last, in the default mode, each page sends a
+ * message the model stand-in answers by running a command (LIVE_CMD) and then replying, and the row of that command is
+ * pressed the same way once the reply shows. A run takes the step only when its steps name it, as it installs Codex's
+ * own extension from the marketplace.
  */
 const fs = require('fs');
 const path = require('path');
 const compare = require('./cx-compare');
 const cxRows = require('./cx-timeline-rows');
 const caseOf = require('../compare/row-fold');
+const { pointerAway } = require('./pointer-away');
 
 const STEP = 'cx-row-fold';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -99,6 +106,11 @@ function install() {
     const hit = all.filter((e) => !all.some((f) => f !== e && e.contains(f)))[nth];
     if (!hit) return null;
     hit.setAttribute('data-rf-words', k);
+    /* The words put a third of the way down the log first: only what is drawn in the log's view is reached by a
+       click, and a row scrolled out of it (the first of a long log on a short page) would have the button over its
+       head missed. */
+    const lb0 = log.getBoundingClientRect(), hb0 = hit.getBoundingClientRect();
+    log.scrollTo({ top: log.scrollTop + hb0.top - lb0.top - log.clientHeight / 3, behavior: 'instant' });
     const hb = hit.getBoundingClientRect();
     /* What a click on the words reaches: the button Codex's page lays over its head, or the row's own head. */
     const under = document.elementFromPoint(hb.left + Math.min(hb.width / 2, 40), hb.top + hb.height / 2);
@@ -149,15 +161,24 @@ function install() {
     if (!w || !head) return null;
     const row = head.parentElement;
     const wb = w.getBoundingClientRect(), hb = head.getBoundingClientRect(), rb = row.getBoundingClientRect();
-    const at = (p) => (p ? { ...p, what: desc(document.elementFromPoint(p.x, p.y)) } : null);
+    const lb = logOf().getBoundingClientRect();
+    /* Each point with what is drawn there and whether that is part of the row. */
+    const at = (p) => { if (!p) return null; const e = document.elementFromPoint(p.x, p.y); return { ...p, what: desc(e), inRow: !!e && row.contains(e) }; };
     const words = { x: wb.left + Math.min(wb.width / 2, 40), y: wb.top + wb.height / 2 };
     const under = [...row.querySelectorAll('*')].filter((e) => shown(e) && !head.contains(e) && e !== head
       && e.getBoundingClientRect().top >= hb.bottom - 1 && e.getBoundingClientRect().height > 4
       && ((!e.children.length && said(e)) || e.tagName === 'IMG' || e.tagName === 'PRE'));
     const first = under[0] ? under[0].getBoundingClientRect() : null;
     const card = first ? { x: first.left + Math.min(first.width / 2, 20), y: first.top + Math.min(first.height / 2, 8) } : null;
-    const lower = rb.bottom - hb.bottom > 24 ? { x: rb.left + Math.min(rb.width / 3, 120), y: hb.bottom + (rb.bottom - hb.bottom) * 0.66 } : null;
-    const lb = logOf().getBoundingClientRect();
+    /* Two thirds down what the row opened, or the first of a few other heights there that is in the log's view and
+       not under something drawn over the log (a banner over the message box). */
+    const lower = (() => {
+      if (!(rb.bottom - hb.bottom > 24)) return null;
+      const x = rb.left + Math.min(rb.width / 3, 120);
+      const ys = [0.66, 0.5, 0.8, 0.33].map((f) => hb.bottom + (rb.bottom - hb.bottom) * f);
+      const y = ys.find((v) => { if (v < lb.top + 2 || v > lb.bottom - 2) return false; const e = document.elementFromPoint(x, v); return !!e && row.contains(e) && !head.contains(e); });
+      return { x, y: y === undefined ? ys[0] : y };
+    })();
     const start = { x: hb.left + 6, y: hb.top + hb.height / 2 };
     const far = { x: Math.min(lb.right, document.documentElement.clientWidth) - 70, y: hb.top + hb.height / 2 };
     const t = marked(k, 'toggle');
@@ -246,10 +267,15 @@ async function probe(t, frame, key, re, nth = 0) {
   const out = { found: true, first: found, actions: {} };
   const before = await front(t);
   const press = async (what, act) => {
+    /* The pointer taken off the row the last press was on, onto the page's margin, before the log moves under it. */
+    await pointerAway(t.page, frame, t.until);
     await inPage(frame, (k) => window.__rowFold.center(k), key);
     const r0 = await rest(t, frame, key);
     const p = await inPage(frame, (k) => window.__rowFold.points(k), key);
-    const did = await act(p);
+    const got = await act(p);
+    /* A press of the pointer gives the point it pressed; a key, its name. */
+    const did = got && typeof got === 'object' ? got.what : got;
+    const landed = got && typeof got === 'object' ? !!got.inRow : null;
     const r1 = await rest(t, frame, key);
     const opened = await backToPage(t, before);
     /* A dialog the press opened over the page is closed with Escape, as the user would. */
@@ -258,17 +284,19 @@ async function probe(t, frame, key, re, nth = 0) {
       await t.page.keyboard.press('Escape');
       closed = await t.until(async () => { const x = await inPage(frame, (k) => window.__rowFold.read(k), key); return x && x.dialogs <= r0.dialogs ? x : null; }, 5000, 200) ? 'closed with Escape' : 'still open after Escape';
     }
-    return { what, at: did, r0, r1, opened, dialog: closed };
+    return { what, at: did, landed, r0, r1, opened, dialog: closed };
   };
+  /* A click at the point `part` of the press's points: the point, or false when there is none. */
+  const pointer = (p, part) => (p && p[part] ? clickAt(t, frame, key, p[part], p.frame).then((ok) => ok && p[part]) : Promise.resolve(false));
   /* head: folded, a click on its words, and another. */
   await make(t, frame, key, false);
-  const h1 = await press('click words (folded)', (p) => clickAt(t, frame, key, p && p.words, p && p.frame).then((ok) => ok && p.words.what));
-  const h2 = await press('click words again', (p) => clickAt(t, frame, key, p && p.words, p && p.frame).then((ok) => ok && p.words.what));
+  const h1 = await press('click words (folded)', (p) => pointer(p, 'words'));
+  const h2 = await press('click words again', (p) => pointer(p, 'words'));
   out.actions.head = [h1, h2];
   /* start: folded, a click at the start of its head, and another. */
   await make(t, frame, key, false);
-  const s1 = await press('click start of head (folded)', (p) => clickAt(t, frame, key, p && p.start, p && p.frame).then((ok) => ok && p.start.what));
-  const s2 = await press('click start of head again', (p) => clickAt(t, frame, key, p && p.start, p && p.frame).then((ok) => ok && p.start.what));
+  const s1 = await press('click start of head (folded)', (p) => pointer(p, 'start'));
+  const s2 = await press('click start of head again', (p) => pointer(p, 'start'));
   out.actions.start = [s1, s2];
   /* whole: opened, the whole output shown, a click on the words. */
   const w0 = await make(t, frame, key, true);
@@ -276,14 +304,14 @@ async function probe(t, frame, key, re, nth = 0) {
   else {
     const pressed = await inPage(frame, (k) => window.__rowFold.more(k), key);
     if (pressed && typeof pressed === 'string') await rest(t, frame, key);
-    const w = await press(`click words, the output shown whole (${pressed || 'no count to press'})`, (p) => clickAt(t, frame, key, p && p.words, p && p.frame).then((ok) => ok && p.words.what));
+    const w = await press(`click words, the output shown whole (${pressed || 'no count to press'})`, (p) => pointer(p, 'words'));
     out.actions.whole = [{ ...w, more: pressed || '' }];
   }
   /* card and output: opened, a click on the first line under the head, or in the lower part of what opened. */
   for (const [name, part] of [['card', 'card'], ['output', 'output'], ['inner', 'inner']]) {
     const o = await make(t, frame, key, true);
     if (!o || !o.expanded) { out.actions[name] = [{ what: 'does not open', r0: o }]; continue; }
-    out.actions[name] = [await press(`click ${part}`, (p) => (p && p[part] ? clickAt(t, frame, key, p[part], p.frame).then((ok) => ok && p[part].what) : Promise.resolve(false)))];
+    out.actions[name] = [await press(`click ${part}`, (p) => pointer(p, part))];
   }
   /* enter and space: folded, the focus on the head, the key twice. */
   for (const [name, key2] of [['enter', 'Enter'], ['space', 'Space']]) {
@@ -296,7 +324,7 @@ async function probe(t, frame, key, re, nth = 0) {
   }
   /* far: folded, a click near the right end of the log on the row's line. */
   await make(t, frame, key, false);
-  out.actions.far = [await press('click the far end of the line (folded)', (p) => clickAt(t, frame, key, p && p.far, p && p.frame).then((ok) => ok && p.far.what))];
+  out.actions.far = [await press('click the far end of the line (folded)', (p) => pointer(p, 'far'))];
   await make(t, frame, key, false);
   return out;
 }
@@ -320,6 +348,13 @@ function hold(t, label, o, w) {
   const { check } = t;
   /* A row with no head to focus or nothing to open on Codex's page: no press of it opens anything there. */
   const none = (x) => !!x && x.length === 1 && /^(no head to focus|does not open)$/.test(x[0].what);
+  /* A reading is of the row only when the press reached it: each press of the pointer on the row itself, and nothing
+     (a dialog, or a box a hover left open) over the page before any press. */
+  for (const [side, g] of [['Codex\'s page', o], ['Agent Tower\'s page', w]]) {
+    const off = ACTIONS.filter((a) => !READ_ONLY.has(a)).flatMap((a) => (g.actions[a] || []).map((x, i) => ({ action: a, press: i + 1, x })))
+      .filter(({ x }) => x.r0 && (x.r0.dialogs > 0 || x.landed === false)).map(({ action, press, x }) => ({ action, press, at: x.at, dialogs: x.r0.dialogs }));
+    check(!off.length, `${label}: on ${side} each press lands on the row, with nothing over the page before it`, off);
+  }
   check(none(o.actions.enter) === none(w.actions.enter), `${label}: the row's head takes the keyboard's focus as on Codex's page, or does not as there`,
     { official: o.first, tower: w.first });
   for (const a of ACTIONS.filter((x) => !READ_ONLY.has(x))) {
@@ -392,8 +427,10 @@ async function declined(t, mode) {
 
 /* The message the live part sends, the command the model stand-in answers it with and the reply after it. */
 const LIVE_ASK = 'Print the numbers to 400.';
-const LIVE_CMD = 'seq 1 400';
+/* On Windows Codex runs a command in PowerShell, which has no seq. */
+const LIVE_CMD = process.platform === 'win32' ? '1..400' : 'seq 1 400';
 const LIVE_DONE = 'Printed the numbers.';
+const reOf = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /* The message box of a page: Agent Tower's #input, or the editable box of Codex's own page nearest its bottom. */
 async function boxOf(frame, side) {
   if (side === 'tower') return (await frame.$('#input')) ? '#input' : '';
@@ -423,15 +460,27 @@ async function liveRun(t, frame, side) {
     await frame.click(box, { timeout: 10000 }).catch(() => {});
     await t.page.keyboard.type(LIVE_ASK, { delay: 5 });
     await t.page.keyboard.press('Enter');
-    const done = await t.until(() => frame.evaluate((x) => document.body.innerText.includes(x), LIVE_DONE).catch(() => false), 60000, 300);
+    /* Where Codex asks before it runs the command (on Windows, until its sandbox is set up), it is allowed once, on
+       either page, so that the turn goes on to its reply. */
+    let allowed = 0;
+    const done = await t.until(() => frame.evaluate((x) => {
+      if (document.body.innerText.includes(x)) return true;
+      /* Codex's own button has its keyboard shortcut after the words, so only the start is matched. */
+      const allow = [...document.querySelectorAll('button')].find((b) => b.getClientRects().length && /^Allow once\b/.test(b.innerText.trim()));
+      if (allow) { allow.click(); return 'allowed'; }
+      return false;
+    }, LIVE_DONE).then((r) => { if (r === 'allowed') allowed++; return r === true; }).catch(() => false), 60000, 300);
+    if (allowed) console.log(`  note  ${STEP} live ${side}: the command was allowed once (${allowed} click(s) of Allow once)`);
     if (!done) return { found: false, error: `no "${LIVE_DONE}" within 60 s` };
     await compare.settled(frame, 6000);
     await inPage(frame, () => window.__rowFold.openWorked());
     await compare.settled(frame, 4000);
-    /* The last row of a command on the page: Agent Tower names it by its command, Codex's page "Ran command". */
+    /* The last row of a command on the page: Agent Tower names it by its command, Codex's page "Ran command" (or
+       "Command failed"). */
+    const own = '^(Ran (a )?command|Command failed)';
     const count = await inPage(frame, (src) => [...document.querySelectorAll('*')].filter((e) => e.getClientRects().length && new RegExp(src).test(String(e.innerText || '').trim()))
-      .filter((e, i, all) => !all.some((f) => f !== e && e.contains(f))).length, 'seq 1 400|^Ran (a )?command');
-    return await probe(t, frame, `live-${side}`, side === 'tower' ? 'seq 1 400' : '^Ran (a )?command', side === 'tower' ? 0 : Math.max(0, (Number(count) || 1) - 1));
+      .filter((e, i, all) => !all.some((f) => f !== e && e.contains(f))).length, `${reOf(LIVE_CMD)}|${own}`);
+    return await probe(t, frame, `live-${side}`, side === 'tower' ? reOf(LIVE_CMD) : own, side === 'tower' ? 0 : Math.max(0, (Number(count) || 1) - 1));
   } finally {
     model.release();
     model.state.queue.length = 0;
@@ -450,6 +499,9 @@ async function run(t) {
   if (!check(!!c, `${STEP}: the conversation of compare/row-fold.js was written for both pages`, prepared.cases.map((x) => x.key))) return;
   const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
   console.log(`  note  ${STEP}: Codex's own extension ${installed}`);
+  /* The secondary side bar closed, as a step before may have left a page in it (cx-railcard does): the editor area,
+     and so each page, as wide on every run. */
+  await t.call('await vscode.commands.executeCommand("workbench.action.closeAuxiliaryBar"); return true;').catch(() => false);
   const dir = path.join(out, STEP);
   fs.mkdirSync(dir, { recursive: true });
   const all = {};

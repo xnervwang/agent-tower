@@ -29,6 +29,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const FR = require('./frame-rows');
+const SB = require('./steady-begun');
 const kit = require('./t7-bg-kit');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -120,7 +121,17 @@ async function codex(t, theme, look, setting) {
     const x = await frame();
     return x && (await x.evaluate((w) => (w === 'idle' ? document.body.dataset.status === 'idle' : document.body.dataset.status !== 'idle' && !document.getElementById('input').value), want).catch(() => false)) ? x : null;
   }, 30000);
-  const send = async (words) => { await f.fill('#input', words); await f.press('#input', 'Enter'); const x = await status('busy'); if (x) f = x; return !!x; };
+  /* Sends `words` and resolves once the page shows the turn running and the stand-in has started it, so that the turn's
+     lines are written after the stand-in has counted the ones already in the file (lib/steady-begun.js): the page shows
+     the turn running before Codex starts it. */
+  const send = async (words) => {
+    const before = SB.begun(ctl);
+    await f.fill('#input', words);
+    await f.press('#input', 'Enter');
+    const x = await status('busy');
+    if (x) f = x;
+    return !!x && await SB.startedAfter(until, ctl, before);
+  };
   const idle = async () => { const x = await status('idle'); if (x) f = x; return !!x; };
   try {
     /* The first message of a new conversation starts its thread and loads the page again. */

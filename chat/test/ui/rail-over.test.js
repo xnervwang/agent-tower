@@ -40,10 +40,12 @@ const rect = (top, height) => ({ top, height, bottom: top + height });
    (RAIL_H by default, offsetHeight rounding it), and one open request in the log `top` pixels down the window and
    `height` high, with the figure on its top edge `figure` pixels above it (0 for none), hidden as claude-perch.css hides
    it while `hidden` is set; drawn at `scale` screen pixels to a CSS pixel (devicePixelRatio). `at` moves the request,
-   `fire` sends a size change, and `shown` a change of one of the figure's attributes, to the page's observers. */
+   `fire` sends a size change, `scroll` the log's scroll, and `shown` a change of one of the figure's attributes, to the
+   page's observers. */
 function stage(top, height, figure, { mid = 60, railH = RAIL_H, scale, hidden = false } = {}) {
   const at = { top, height, hidden };
-  const ids = { log: { id: 'log' }, dock: { id: 'dock' }, bottom: { id: 'bottom', classList: classes() }, status: { id: 'status' } };
+  const scrolls = [];
+  const ids = { log: { id: 'log', addEventListener: (type, f) => { if (type === 'scroll') scrolls.push(f); } }, dock: { id: 'dock' }, bottom: { id: 'bottom', classList: classes() }, status: { id: 'status' } };
   ids.middle = { id: 'middle', getBoundingClientRect: () => rect(mid, 800) };
   ids.rail = { id: 'rail', hidden: false, offsetHeight: Math.round(railH), style: styleOf(), classList: classes(), getBoundingClientRect: () => rect(300, railH) };
   const stageEl = { classList: classes(['cc-perch-stage']), getClientRects: () => (figure ? [1] : []), getBoundingClientRect: () => rect(at.top - figure, figure) };
@@ -62,6 +64,7 @@ function stage(top, height, figure, { mid = 60, railH = RAIL_H, scale, hidden = 
   return {
     rail: ids.rail, card, stage: stageEl, perch, ids, body, at, figures,
     fire: () => { for (const cb of sizes) cb([]); },
+    scroll: () => { for (const f of scrolls) f(); },
     shown: (target) => { for (const m of figures) m.cb([{ type: 'attributes', target }]); },
   };
 }
@@ -87,6 +90,46 @@ test('the rail is told where the request starts, the figure on its top edge coun
     } finally {
       done();
     }
+  }
+});
+
+test('a request the log scrolls, as one a queued message comes after is pushed up as the log follows its end, is measured again, and no size changes for that', () => {
+  const s = stage(460, 240, 0);
+  try {
+    const ro = RailOver.create();
+    ro.request({ el: s.card });
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '400px');
+    s.at.top = 380;
+    s.scroll();
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '320px', 'the rail is given the request\'s new place');
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'with room still over it');
+    s.at.top = 200;
+    s.scroll();
+    assert.equal(s.card.classList.contains('rail-by'), true, 'scrolled up past the room for the rail, the request and the rail take rail-by');
+    assert.equal(s.rail.classList.contains('rail-by'), true);
+  } finally {
+    done();
+  }
+});
+
+test('a request in the log scrolled out above the log\'s top, all of it, does not count, and the rail shows', () => {
+  const s = stage(460, 240, 0);
+  try {
+    const ro = RailOver.create();
+    ro.request({ el: s.card });
+    s.at.top = 100;
+    s.scroll();
+    assert.equal(s.rail.classList.contains('rail-by'), true, 'partly in sight high up: no room for the rail');
+    s.at.top = -200;
+    s.scroll();
+    assert.equal(s.rail.classList.contains('rail-by'), false, 'all of it above the log\'s top: the rail, below it, shows');
+    assert.equal(s.card.classList.contains('rail-by'), false);
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '', 'and is placed as with no request');
+    s.at.top = 460;
+    s.scroll();
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '400px', 'scrolled back into sight, it counts again');
+  } finally {
+    done();
   }
 });
 

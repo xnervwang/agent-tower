@@ -11,15 +11,15 @@
  *            Code's modal box "Trust this folder in Claude Code?" over the empty page, its mark and line of words shown,
  *            nothing in the log and nothing in the message box, the program not started
  *   the line Cancel docks the page's line on top of the message box, in the panel's new look, in Dark Modern, Light
- *            Modern and Default High Contrast: one box with it, the line's sides and corners the box's at its top and
- *            no edge at its bottom, where the box keeps the strong hairline and square corners; the line's edge at
- *            rest the box's own, the page's mark (a Claude Code page's orange of the extension's icon, #ff8a5b, the
- *            deeper #c35422 in a light theme) 30% into the box's ground as chat.css works out #composer's
+ *            Modern and Default High Contrast: one box with it, the line's sides and top corners the box's, and the
+ *            line with no edge at its bottom, where the box keeps the strong hairline and square corners; the line's
+ *            edge at rest the box's own, the page's mark (the orange of the Claude Code part of the extension's icon,
+ *            #ff8a5b, the deeper #c35422 in a light theme) 30% into the box's ground as chat.css works out #composer's
  *            --box-at-rest and the line's --cc-trust-at-rest, and not the theme's input border; the amber tray worked
  *            out from the page as the panel does, the warning mark, the sentence at 12/13 of the chat's text on lines
  *            1.65 high in the strong ink, Review trust a 22px button with a hairline edge and 4px corners, Hide 24x20
- *            in the quiet ink 7px from the line's end; the empty page keeping its mark with its line of words unseen;
- *            with the focus in the box, the line's edge the box's
+ *            in the quiet ink 7px from the line's end; the empty page keeps its mark but its line of words is hidden;
+ *            and with the focus in the box, the line's edge is the box's
  *   again    Review trust asks again; Cancel keeps the line
  * Colours are compared with what the page makes of the theme's tokens, lengths within half a pixel. The theme, the
  * engine for new conversations, the channel setting and the folder's record are put back as they were.
@@ -80,7 +80,6 @@ function readLine() {
         bg: fill(hc ? 'rgb(from var(--at-bg) r g b / 1)' : light ? 'oklch(from var(--at-raised) calc(l - .03) .03 80)' : 'oklch(from rgb(from var(--at-bg) r g b / 1) calc(l + .07) .028 80)'),
         mark: ink(hcLight ? '#8a6408' : light ? '#a87a00' : '#e1c08d'),
         read: ink('var(--cc-ink-read)'), strong: ink('var(--cc-ink-strong)'), quiet: ink('var(--cc-quiet)'), hairline: ink('var(--at-hairline-strong)'),
-        /* The box's edge at rest: the page's mark 30% into the box's ground. */
         rest: ink(`color-mix(in srgb, ${light ? '#c35422' : '#ff8a5b'} 30%, ${f.backgroundColor})`),
         control: fill(hc ? 'transparent' : light ? 'var(--at-raised)' : 'var(--at-fill-control)'),
       },

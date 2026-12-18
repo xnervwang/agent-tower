@@ -7,12 +7,12 @@
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-running-rows]`, used by the window
  * test of a background command's row, a subagent's call row and a background task's end on a Claude Code page
  * (lib/claude-running-rows.js). The model runs a command in the background with Bash's run_in_background, then starts a
- * subagent in the foreground with Agent, whose input names the subagent's type, one of its own (Explore), before its
- * description. The subagent's
- * latest step is a Bash call, which runs until the window step opens the gate RUN.agentEnd: then it answers, the Agent
- * call gets its result and the turn ends. Once the step opens the gate RUN.commandEnd the command's task ends, and the
- * program begins a turn of its own for it, as it does once no turn is running. The messages are what Claude Code
- * 2.1.346 sends about them, as src/engines/claude/background.js and mapper.js read them; the ids and words are made up.
+ * subagent in the foreground with Agent, whose input names the subagent's type, one of Claude Code's own (Explore),
+ * before its description. The subagent's latest step is a Bash call, which runs until the window step opens the gate
+ * RUN.agentEnd: then it answers, the Agent call gets its result and the turn ends. Once the step opens the gate
+ * RUN.commandEnd the command's task ends, and the program begins a turn of its own for it, as it does once no turn is
+ * running. The messages are what Claude Code 2.1.346 sends about them, as src/engines/claude/background.js and
+ * mapper.js read them; the ids and words are made up.
  */
 const fs = require('fs');
 const kit = require('./t7-bg-kit');

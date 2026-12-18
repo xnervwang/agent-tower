@@ -41,10 +41,10 @@ async function run(t) {
   const { page, call, check, shot, until } = t;
   const log = path.join(t.root, 'claude-model-saved-control.jsonl');
   const moved = () => { try { return fs.readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l).model); } catch (_) { return []; } };
-  /* The Claude Code engine's folder for the machine, which it keeps its files in, in a window and in the conversation
-     host alike (src/engines/data-dir.js), as the extension resolves it. */
+  /* The folder where the Claude Code engine keeps its files for the machine, the same in a window and in the
+     conversation host (src/engines/data-dir.js), as the extension resolves it. */
   const engineDir = await call('const e = vscode.extensions.getExtension("xnervwang.agent-tower"); return require(require("path").join(e.extensionPath, "src", "engines", "data-dir.js")).dataDirOf("claude");');
-  /* The model the engine keeps for conversation `id` (src/engines/claude/choices.js); undefined while it keeps none. */
+  /* The model the engine keeps for conversation `id` (src/engines/claude/choices.js), or undefined. */
   const keptFor = (id) => {
     try { const k = JSON.parse(fs.readFileSync(path.join(engineDir, 'claude-choices.json'), 'utf8'))[id]; return k ? k.model : undefined; } catch (_) { return undefined; }
   };

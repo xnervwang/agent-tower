@@ -10,7 +10,7 @@
  * ink in a mark's size, the font's glyphs gone; with nothing to send the arrow is the mode colour 70% over the box's
  * raised ground, (213,135,100) in Light 2026, the page's clay (#c35422, from Agent Tower's icon) over white. In a light
  * theme the box is white 40% into the editor's background whatever the page's ground. Tab from the typing goes to the
- * row, whose button rings its focus 2px inside itself, and the box's edge is then its edge at rest, the mode's colour
+ * row, whose button shows its focus ring 2px inside itself; the box's edge is then the resting one, the mode's colour
  * coming back once the typing has the focus again. In Dark 2026 and Light 2026; sizes within half a pixel, the ring's
  * width and offset as a zoomed-out window draws them in whole screen pixels. The theme is put back as it was.
  */

@@ -10,8 +10,8 @@
    - to Write LIST.file, held as LIST.before, with LIST.after: a line changed, then two lines removed;
    - to Edit EDIT.file, held as EDIT.before, replacing EDIT.old with EDIT.new;
    - to Edit DEEP.file, held as DEEP.before, replacing DEEP.old with DEEP.new: a file in a folder whose path is longer
-     than a card is wide, its names joined with underscores, where a line does not break by itself, and long enough in
-     full to be taller than the card's box at any font size;
+     than a card is wide, its folder names made of words joined with underscores, where a line does not break by
+     itself, and long enough that, shown in full, it is taller than the folder box the card cuts it to, in any font;
    - to Edit BIDI.file, held as BIDI.before, replacing BIDI.old with BIDI.new: a file in a folder whose name holds
      characters that turn the direction of the text and one that draws nothing.
    An allow writes the file with the input the answer gives, as the program would run the call; the model then says

@@ -35,7 +35,7 @@ function read() {
   const head = row ? row.querySelector(':scope > .tool-head') : null;
   const summary = head ? head.querySelector('.tool-summary') : null;
   /* The carets after the description that are drawn: the subagent's row has one in its title, the row's button
-     (claude-running-rows.js), and the prompt's after the title is left out there (claude-sub-rows.css). */
+     (claude-running-rows.js), and the prompt's caret after the title is left out in that row (claude-sub-rows.css). */
   const carets = head ? [...head.querySelectorAll('.agent-caret')].filter((e) => getComputedStyle(e).display !== 'none') : [];
   const caret = carets[0] || null;
   const inSight = (e) => (e.tagName.toLowerCase() === 'svg' ? getComputedStyle(e).stroke : getComputedStyle(e).visibility === 'visible' ? 'visible' : 'rgba(0, 0, 0, 0)');

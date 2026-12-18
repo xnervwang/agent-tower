@@ -334,7 +334,7 @@ test('the rows are made from what the page wrote, its program words kept, and pu
 test('chat.js folds by lines with the shell named, and a folded command\'s box opens whatever it shows', () => {
   assert.match(PAGE, /CFD\.paint\(entry, shownInput\(entry, item\.input\), \{ win: window, bash: item\.name !== 'PowerShell', open: /);
   assert.match(PAGE, /P\.partCut\(\[\.\.\.box\.querySelectorAll\('pre, \.out-line'\)\], \(part === 'input' && !!CFD && CFD\.folds\(entry\)\)\n(?:\s*\|\| \(part === 'output' && typeof WS !== 'undefined'[^\n]*\n)?\s*\|\| part === 'output' && /,
-    'a web search\'s box, which opens whatever it shows too (claude-web-search.js), may come between');
+    'the case for a web search\'s box may come between (claude-web-search.js)');
 });
 
 test('the lines of a folded command take the Claude Code panel\'s look', () => {

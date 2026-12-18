@@ -6,13 +6,13 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-api-error-once] <kind> <shape>`,
  * used by the window test of a Claude Code turn that ends in an API error (lib/claude-api-error-once.js). The model call
- * fails with the failure of `kind` (a key of FAILURES: a call that timed out, a rate limit, a prompt too long, a key
- * that was refused, an overloaded provider), given in one of two shapes:
+ * fails in the way `kind` names (a key of FAILURES: a call that timed out, a rate limit, a prompt too long, a key that
+ * was refused, an overloaded provider), given in one of two shapes:
  *   marked   as the program gives it: a reply of its own making, not streamed, of the <synthetic> model, with
  *            is_api_error_message, `error` and the HTTP status, then a result that is an error with the same words;
  *            its transcript keeps the reply with isApiErrorMessage
  *   plain    the words as an ordinary reply of the model, streamed and then sent whole, then the same result
- * Each kind has words of its own for each shape (FAILURES), so that the step can count them apart.
+ * Each kind has words of its own for each shape (FAILURES), so that the window test can tell them apart.
  */
 const FAILURES = Object.freeze({
   timeout: Object.freeze({ error: 'server_error', status: null,

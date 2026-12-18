@@ -2,9 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* A reply's image, its Copy and Bookmark, and its room under your message on a Claude Code page, as the Claude Code
-   panel's new look draws them; after chat.css and claude-reply-room.css, whose rules for these parts it replaces
-   there. A Codex page keeps chat.css's, as Codex draws them; an OpenCode page shares the image and the buttons. */
+/* A reply's image, its Copy and Bookmark, and the space between your message and a reply right after it on a Claude
+   Code page, as the Claude Code panel's new look draws them; after chat.css and claude-reply-room.css, whose rules for
+   these parts it replaces there. A Codex page keeps chat.css's, as Codex draws them; an OpenCode page shares the image
+   and the buttons. */
 
 /* An image in a reply has the panel's small corner. */
 body:not([data-agent="Codex"]) .md img.reply-image {

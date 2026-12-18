@@ -9,11 +9,11 @@
  * worktree under its .claude/worktrees, where Claude Code makes them. Before the turn the page has no bar; once the
  * turn that entered the worktree ends, the bar at the top reads In worktree and the worktree's name, with Open (Open
  * worktree for a screen reader, its tip Open <name> in a new window); after a turn that left it, the bar goes. Each
- * call's row is named as the Claude Code panel's new look names it, "Enter worktree" or "Exit worktree" and the input's
- * field it reads (the worktree's name, the action), and is open on the call's result, without the program's sentence that
- * the session now works in the worktree where the result came as one text, the box then opening the whole result in an
- * editor, and with that sentence where it came as a block of text, as the panel shows each; with no box of the input.
- * The folder is put back as it was.
+ * call's row has the name the Claude Code panel's new look gives it, "Enter worktree" or "Exit worktree" and the
+ * input's field it reads (the worktree's name, the action), and is open on the call's result, without the program's
+ * sentence that the session now works in the worktree where the result came as one text, the box then opening the
+ * whole result in an editor, and with that sentence where it came as a block of text, as the panel shows each; with no
+ * box of the input. The folder is put back as it was.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -38,7 +38,7 @@ function readRows() {
   return [...document.querySelectorAll('#log .tool:not(.other)')].filter(shown).map((r) => ({
     name: text(r.querySelector('.tool-head .tool-name')), summary: text(r.querySelector('.tool-head .tool-summary')), open: r.classList.contains('open'),
     input: shown(r.querySelector('.tool-in')) ? text(r.querySelector('.tool-in')) : '', output: shown(r.querySelector('.tool-out')) ? text(r.querySelector('.tool-out pre')) : '',
-    /* Whether the box's OUT label shows, and whether its result is in the type of the row's words. */
+    /* Whether the box's OUT label shows, and whether its result is in the font of the row's words. */
     outLabel: (() => { const l = r.querySelector('.tool-out > .tool-row-label'); return !!l && l.getBoundingClientRect().width > 1; })(),
     outFont: (() => { const p = r.querySelector('.tool-out pre'), s = r.querySelector('.tool-head .tool-summary'); return !!p && !!s && getComputedStyle(p).fontFamily === getComputedStyle(s).fontFamily; })() }));
 }
@@ -86,14 +86,14 @@ async function run(t) {
       `once the turn that entered the worktree ends, the bar at the top reads In worktree ${NAME}`, shown || await bar());
     check(!!shown && !!shown.open && shown.open.text === 'Open' && shown.open.label === 'Open worktree' && shown.open.title === `Open ${NAME} in a new window`,
       'with Open, named Open worktree for a screen reader, its tip naming the worktree', shown && shown.open);
-    /* The worktree's path as the program gives it may be the folder's path read another way (a link resolved), so the
-       result is read by its start and its end. */
+    /* The program may give the worktree's path with a link in it resolved, so the result is read by its start and its
+       end. */
     const [intoHead] = saidOf(true, '\u0000').split('\u0000');
     const entered = (await c.f.evaluate(readRows)).find((r) => r.name === 'Enter worktree') || null;
     check(!!entered && entered.summary === NAME, `the call's row is named Enter worktree and ${NAME}, as the panel names it, not EnterWorktree`, await c.f.evaluate(readRows));
     check(!!entered && entered.open && entered.output.startsWith(intoHead) && entered.output.endsWith(`${path.basename(treeOf(folder))}.`) && !entered.output.includes(TAIL.trim().split('.')[0])
       && entered.input === '', 'open on its result, without the program\'s sentence that the session now works in the worktree, and with no box of its input', { entered, intoHead });
-    check(!!entered && !entered.outLabel && entered.outFont, 'its result in the type of the row\'s words, its OUT label kept for a screen reader only', entered);
+    check(!!entered && !entered.outLabel && entered.outFont, 'its result in the font of the row\'s words, its OUT label kept for a screen reader only', entered);
     /* The box opens the whole result in an editor, the sentence left off the box at its end, as the panel's box does
        where it leaves the sentence off. Tabs an earlier step left open are closed first. */
     const OUT_PRE = '#log .tool:not(.other) > .tool-body > .tool-out pre';
@@ -117,7 +117,7 @@ async function run(t) {
     const left = (await c.f.evaluate(readRows)).find((r) => r.name === 'Exit worktree') || null;
     const [leftHead, leftTail] = saidOf(false, '\u0000').split('\u0000');
     check(!!left && left.summary === 'keep' && left.open && left.output.startsWith(leftHead) && left.output.endsWith(leftTail) && left.input === '',
-      'the call that left it has its row named Exit worktree and keep, open on its result', await c.f.evaluate(readRows));
+      'the call that left it has its row named Exit worktree, its action keep, and is open on its result', await c.f.evaluate(readRows));
 
     /* A result that came as a block of text shows whole, the sentence too, as the panel shows such a result. */
     await c.send('[turn:claude-worktree-follow] enter blocks');

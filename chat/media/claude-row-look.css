@@ -4,43 +4,62 @@
 
 /* The column and the call rows of a Claude Code or OpenCode page, as the Claude Code panel's new look lays them out.
    The sheet comes after chat.css and tool-file-row.css, whose rules for the same parts it replaces on these pages; a
-   Codex page keeps chat.css's (codex-timeline.css draws its rows). The rail hidden for want of room over an open
-   request (below) is every page's. */
+   Codex page keeps chat.css's (codex-timeline.css draws its rows). The rule below that hides the rail when an open
+   request leaves it no room applies to every page. */
 
 /* The column as the panel's, its --chat-margin at both sides: max(16px, half of what is left of 1280px). Your messages,
    the rows, the replies and the message box start that far in, and so do the pinned message, the header's title, the
    find bar and the box of a program that quit; the rows, the replies, the pinned message and the find bar end as far
    from the page's right side as the message box does, the log's scrollbar (--sb, chat.js) counted in that margin as
    the panel counts its own. While the rail can show (agentTower.chat.conversationNavigation) the right side keeps at
-   least the rail's room: its 27px and 8px beside the scrollbar, so that no line runs under the rail in a narrow page;
-   in a page wider than the column by 70px and twice the scrollbar the margin is wider than that. The rail stands at
-   the scrollbar's left, so that it covers no part of the scrollbar's thumb. An open request is as wide as the message
-   box: wider than the log's column by what the rail's room takes past the margin, with the rail over it or hidden
-   (below). */
+   least the rail's room: its 27px and 8px beside the scrollbar, so that no line runs under the rail; in a page wider
+   than the column by 70px and twice the scrollbar the margin is wider than that. A page 400px wide or narrower keeps
+   no room for it (below). The rail stands at the scrollbar's left, so that it covers no part of the scrollbar's
+   thumb. An open request is as wide as the message box: wider than the log's column by what the rail's room takes
+   past the margin, with the rail over it or hidden (below). */
 body:not([data-agent="Codex"]) {
   --chat-edge: 16px;
   --rail-room: calc(35px + var(--sb, 0px));
   --ask-w: min(var(--dock), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))));
 }
-/* The rail at the scrollbar's left, in the middle of the whole panel as chat.css places it, and no lower than ends 4px
-   over the topmost open request (--rail-ask-top, rail-over.js), so that it covers no part of the request, as on a Codex
-   page. Without one the last term is the log's part of the page's foot, which the other terms keep it over already. */
+/* The rail at the scrollbar's left, in the middle of the whole panel as chat.css places it, but never so low that it
+   ends less than 4px above the topmost open request (--rail-ask-top, rail-over.js), so that it does not cover the
+   request, as on a Codex page. With no open request the last term is the log's part of the page's foot, which the
+   other terms already keep the rail above. */
 body:not([data-agent="Codex"]) #rail {
   right: var(--sb, 0px);
   top: max(calc(var(--rail-h) / 2 + 4px), min(calc(50% - var(--mid-top, 0px) / 2),
     calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2),
     calc(var(--rail-ask-top, 100%) - 4px - var(--rail-h) / 2)));
 }
-/* With no room for the rail over an open request, in a window too low for it (rail-over.js puts rail-by on the rail),
-   the rail is hidden while the request waits, on every agent's page, which keeps the request and the bottom bar the
-   message box's width and all their words: the rail is the page's own way to move through the conversation, which
-   neither the Claude Code panel nor Codex's has. It keeps its size, so that rail-over.js finds it the room it needs,
-   and comes back once the request is answered or the page has room. */
+/* In a window too low for the rail to fit above an open request (rail-over.js then puts rail-by on the rail), the
+   rail is hidden while the request waits, on every agent's page, so that the request and the bottom bar keep the
+   message box's width and all their words: the rail is this page's own way to move through the conversation, which
+   neither the Claude Code panel nor Codex's has. It keeps its size, so that rail-over.js can still measure the room
+   it needs, and it comes back once the request is answered or the page has room. */
 body #rail.rail-by {
   visibility: hidden;
 }
 body:not([data-agent="Codex"])[data-off~="conversationNavigation"] {
   --rail-room: 0px;
+}
+/* A page 400px wide or narrower (RAIL_NARROW in rail-peek.js), as the side bar mostly is, keeps no room for the rail,
+   as the Claude Code panel's column there has the 16px margin at both sides: the log's column, the pinned message, the
+   find bar and an open request are as wide as with the rail off, and the rail stands over the log's right edge, at the
+   scrollbar's left and kept off an open request as before. It is drawn only while it is in use, so that at rest it
+   covers no words: while rail-peek.js has rail-peek on it (the log scrolled by the wheel or the keyboard and a moment
+   after, the pointer over the scrollbar or where the rail stands), while one of its buttons has the keyboard's focus
+   and while the list of your messages it opens is open. Hidden, it takes no clicks, so a click on the words under it
+   reaches them; it fades out, and shows at once. */
+@media (max-width: 400px) {
+  body:not([data-agent="Codex"]) {
+    --rail-room: 0px;
+  }
+  body:not([data-agent="Codex"]) #rail:not(.rail-peek, :focus-within, :has(> #navBtn[aria-pressed="true"])) {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
 }
 body:not([data-agent="Codex"]) #log {
   padding-left: max(var(--chat-edge), calc((100% - var(--dock)) / 2));
@@ -132,6 +151,18 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
 }
 body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" i]) > .tool-head .tool-summary > .tool-folder::after {
   content: ')';
+}
+
+/* A web fetch's and a web search's row keep their state (Fetched, Failed, Declined) at the end of the first line, as the
+   panel's do, the words wrapping beside it: a search's between its words, a fetch's address at any character from the
+   name's line on, rather than going whole onto a line of its own with the state on a third line under it, as it did in
+   a narrow page. The head does not wrap its parts as chat.css has other rows' heads do, by a rule as specific as that
+   one in a sheet that comes after it. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="WebFetch" i], [data-tool="WebSearch" i]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) {
+  flex-wrap: nowrap;
+}
+body:not([data-agent="Codex"]) .tool[data-tool="WebFetch" i] > .tool-head > .tool-lead > .tool-summary {
+  word-break: break-all;
 }
 
 /* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,

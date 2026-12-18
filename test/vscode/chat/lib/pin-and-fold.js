@@ -29,13 +29,25 @@
  *                its fold not scrolled inside
  *   PF4 corners  (all three) with a message pinned, in Dark Modern and Default High Contrast, the log and its rows dyed
  *                magenta: no magenta shows in the strip between the log's top and the pin or past the pin's round
- *                corners inside its box, so no row scrolling under it shows there
+ *                corners inside its box, so no row scrolling under it shows there; none either beside the pin, from
+ *                the log's top to the pin's foot across the whole log from its left edge to the scrollbar, as the
+ *                Claude Code panel's sticky message has its background across the panel, so that a row wider than the
+ *                pin, such as a Codex page's summary card, shows past neither of its sides; and the same with the tab
+ *                about 300px wide; in the high contrast theme, where the pin has a frame along its top edge, the frame
+ *                is drawn there, as along its other edges
  *   PF5 words    (all three) with a message pinned, its words given less width than its time and its first word take on
  *                one line but more than either: the first word starts the second line, whole, rather than being cut
  *                after a letter or two at the end of the time's line
  *   PF6 room     (all three) with a message pinned, the bottom bar grown until the log shows about 120px above it: no
  *                message is pinned, as the Claude Code panel pins none where the log has no room for it and its turn;
  *                the bar back to its height, the message is pinned again
+ *   PF7 box      (all three, where a message is pinned with the log at its end) the conversation with a short last
+ *                turn, the log at its end, that turn's message brought by a taller bottom bar to 20px short of where it
+ *                takes the pin's place; four lines typed into the message box and then taken out, the page read on every
+ *                frame after its layout and before it is drawn: the log, following its end, moves as the box grows and
+ *                shrinks, and the pin changes in the same frame as the rows, as the Claude Code panel's sticky message
+ *                does: no frame in which the pin moves, shows, hides or changes its message while the log and its rows
+ *                have not moved since the frame before
  *
  * The theme is put back, the bookmark taken off and the tabs closed.
  */
@@ -66,8 +78,9 @@ const CLOSING = (i) => `Batch ${i + 1} is read: the notes agree with the totals.
 const OUTPUT = (i) => Array.from({ length: 24 }, (_, k) => `pin-${i + 1}/note-${String(k + 1).padStart(2, '0')}.txt`).join('\n');
 const CARD = (i) => `List the pin ${i + 1} files`;
 
-/* The conversation posted to a page of `engine`. */
-function viewFor(engine) {
+/* The conversation posted to a page of `engine`; with `short`, one more turn after it, a message of a line and a reply
+   of a line, which shows under the pin with the log at its end. */
+function viewFor(engine, short) {
   const t0 = Date.now() - 600000;
   const shell = engine === 'claude' ? 'Bash' : engine === 'opencode' ? 'bash' : '';
   const events = [{ type: 'ui.agent', engine }];
@@ -80,6 +93,11 @@ function viewFor(engine) {
     }
     events.push({ type: 'text', delta: CLOSING(i), at: at + 4000 }, { type: 'turnEnd', turnId: `pf${i}`, reason: 'endTurn', at: at + 5000 });
   });
+  if (short) {
+    const at = t0 + MESSAGES.length * 30000;
+    events.push({ type: 'userMessage', text: 'One short note to end with.', at }, { type: 'turnStart', turnId: 'pf-short', at },
+      { type: 'text', delta: 'Noted.', at: at + 1000 }, { type: 'turnEnd', turnId: 'pf-short', reason: 'endTurn', at: at + 2000 });
+  }
   return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 600000));
 }
 
@@ -103,6 +121,60 @@ function readPin() {
     pin: p ? { id: pin.dataset.item || '', words: ((pin.querySelector('.pinned-text') || pin).textContent || '').slice(0, 40), top: p.top - lt, bottom: p.bottom - lt } : null,
     want: past.length ? past[past.length - 1] : null, next: boxes[past.length] || null, boxes,
   };
+}
+
+/* PF7: from now on, until stopPinFrames(), the page read on every frame after its layout and before it is drawn (a 1px
+   probe off the page changes its width on each animation frame, and its ResizeObserver, made after the page's own,
+   reads the page then, as lib/frame-rows.js reads it): the log's scroll offset, the top of your first message in sight,
+   the message box's height and the pin's place, or null while it is hidden. */
+function startPinFrames() {
+  const st = { on: true, frames: [] };
+  window.__pinFrames = st;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;pointer-events:none;';
+  document.body.append(probe);
+  const log = document.getElementById('log'), pin = document.getElementById('pinned'), box = document.getElementById('input');
+  const r2 = (v) => Math.round(v * 100) / 100;
+  new ResizeObserver(() => {
+    if (!st.on) return;
+    const lt = log.getBoundingClientRect().top;
+    const first = [...log.querySelectorAll(':scope > .msg.user')].map((m) => (m.querySelector('.user-box') || m).getBoundingClientRect())
+      .find((b) => b.bottom > lt);
+    const p = pin && !pin.hidden ? pin.getBoundingClientRect() : null;
+    st.frames.push({ t: r2(performance.now()), scroll: r2(log.scrollTop), row: first ? r2(first.top - lt) : null, box: box ? r2(box.getBoundingClientRect().height) : 0,
+      pin: p ? { top: r2(p.top - lt), bottom: r2(p.bottom - lt), words: ((pin.querySelector('.pinned-text') || pin).textContent || '').slice(0, 30) } : null });
+  }).observe(probe);
+  let w = 1;
+  const tick = () => { if (!st.on) { probe.remove(); return; } w = w === 1 ? 2 : 1; probe.style.width = `${w}px`; requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+  return true;
+}
+function stopPinFrames() {
+  const st = window.__pinFrames;
+  if (!st) return null;
+  st.on = false;
+  return st.frames;
+}
+/* Puts `text` in the message box as typing does, so that the page sizes the box. */
+function typeBox(text) {
+  const box = document.getElementById('input');
+  if (!box) return false;
+  box.value = text;
+  box.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+/* The frames of `frames` in which the pin moved, showed or hid while the log and its first row in sight had not moved
+   since the frame before. */
+function pinLags(frames) {
+  const out = [];
+  const same = (a, b) => Math.abs(a - b) <= 0.5;
+  for (let i = 1; i < frames.length; i++) {
+    const a = frames[i - 1], b = frames[i];
+    const still = same(a.scroll, b.scroll) && (a.row === null ? b.row === null : b.row !== null && same(a.row, b.row));
+    const moved = !a.pin !== !b.pin || (!!a.pin && !!b.pin && (!same(a.pin.top, b.pin.top) || !same(a.pin.bottom, b.pin.bottom) || a.pin.words !== b.pin.words));
+    if (still && moved) out.push({ at: i, before: a, now: b });
+  }
+  return out;
 }
 
 /* Scrolls the log so that your message `k`'s box is `at` px under the log's top. */
@@ -252,15 +324,17 @@ function growBar(grow) {
   return Math.min(l.bottom, bottom.getBoundingClientRect().top) - l.top;
 }
 
-/* The rectangles PF4 reads against the top left of #middle, and the pin's corner radii. */
+/* The rectangles PF4 reads against the top left of #middle, the pin's corner radii, the log's edges and its scrollbar's
+   width, and the pin's top edge: its width and colour. */
 function cornerParts() {
   const mid = document.getElementById('middle'), log = document.getElementById('log'), pin = document.getElementById('pinned');
   if (!mid || !pin || pin.hidden) return null;
   const m = mid.getBoundingClientRect(), p = pin.getBoundingClientRect(), l = log.getBoundingClientRect();
   const s = getComputedStyle(pin);
-  return { middle: { width: m.width, height: m.height }, logTop: l.top - m.top,
+  return { middle: { width: m.width, height: m.height }, logTop: l.top - m.top, logLeft: l.left - m.left, logRight: l.right - m.left, sb: log.offsetWidth - log.clientWidth,
     pin: { left: p.left - m.left, top: p.top - m.top, right: p.right - m.left, bottom: p.bottom - m.top },
-    radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((x) => parseFloat(x) || 0) };
+    radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((x) => parseFloat(x) || 0),
+    topEdge: { width: parseFloat(s.borderTopWidth) || 0, color: s.borderTopColor } };
 }
 function dye(on) {
   let s = document.getElementById('pf-dye');
@@ -274,8 +348,10 @@ function dye(on) {
   return true;
 }
 /* Counts the magenta pixels of picture `png` of #middle in the strip above the pin and outside its round corners
-   within its box. */
-function magentaAround(png, parts) {
+   within its box; with `beside`, also those beside the pin from the log's top to the pin's foot, across the log from
+   its left edge to the scrollbar, outside the pin's round box; and counts how many of the pixels along the middle of
+   the pin's top edge, between its round corners, are in the colour `edge` ([r, g, b]) when it is given. */
+function magentaAround(png, parts, { beside = false, edge = null } = {}) {
   const img = pixels.decode(png);
   const k = img.width / parts.middle.width;
   const magenta = (x, y) => {
@@ -302,7 +378,34 @@ function magentaAround(png, parts) {
       }
     }
   }
-  return { strip: strip.length, corners: corners.length, at: [...strip.slice(0, 3), ...corners.slice(0, 3)], scale: k };
+  const side = [];
+  if (beside) {
+    const r = Math.max(...radii);
+    /* Whether a point is inside the pin's box with its round corners, or within a pixel of its edge. */
+    const inPin = (x, y) => {
+      if (x < pin.left - 1 || x > pin.right + 1 || y < pin.top - 1 || y > pin.bottom + 1) return false;
+      const cx = Math.min(Math.max(x, pin.left + r), pin.right - r), cy = Math.min(Math.max(y, pin.top + r), pin.bottom - r);
+      return Math.hypot(x - cx, y - cy) <= r + 1;
+    };
+    for (let y = Math.ceil(parts.logTop) + 0.5; y < pin.bottom - 0.5; y += 1) {
+      for (let x = Math.ceil(parts.logLeft) + 0.5; x < parts.logRight - parts.sb - 0.5; x += 1) {
+        if (y < pin.top - 0.5 && x > pin.left && x < pin.right) continue;
+        if (!inPin(x, y) && magenta(x, y)) side.push([x, y]);
+      }
+    }
+  }
+  let edgeIn = null, edgeOf = 0;
+  if (edge) {
+    edgeIn = 0;
+    const y = pin.top + 0.5;
+    const near = (x) => {
+      const px = Math.floor(x * k), py = Math.floor(y * k);
+      const i = (py * img.width + px) * 4;
+      return Math.abs(img.data[i] - edge[0]) < 60 && Math.abs(img.data[i + 1] - edge[1]) < 60 && Math.abs(img.data[i + 2] - edge[2]) < 60;
+    };
+    for (let x = pin.left + radii[0] + 2.5; x < pin.right - radii[1] - 2.5; x += 1) { edgeOf++; if (near(x)) edgeIn++; }
+  }
+  return { strip: strip.length, corners: corners.length, beside: side.length, edgeIn, edgeOf, at: [...strip.slice(0, 3), ...corners.slice(0, 3), ...side.slice(0, 3)], scale: k };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -532,16 +635,35 @@ async function run(t) {
             await shot('pin-fold-06-codex-pinned', { features: ['pin and fold'], part: EDITOR,
               expect: 'A Codex chat tab in Dark Modern: at the top of the log the pinned copy of "Now the second batch of pin notes." in its rounded box with the green bar at its left, the rows of that turn passing under it. Over the strip between the header and the pinned box and past its four round corners only the page\'s background shows. Not: bits of the rows under it showing above it or at its corners.' });
           }
-          await chat.evaluate(dye, true);
-          await chat.evaluate(frames).catch(() => {});
-          const png = await chat.locator('#middle').screenshot({ scale: 'css', animations: 'disabled' }).catch(() => null);
-          const now = await chat.evaluate(cornerParts).catch(() => null) || parts;
-          await chat.evaluate(dye, false);
-          if (!check(!!png, at(`${tag}: #middle pictured with its rows dyed`), null)) continue;
-          const seen = magentaAround(png, now);
-          console.log(`  note  ${at(`${tag} corners`)}: pin ${JSON.stringify(now.pin)}, radii ${now.radii.join('/')}, log top ${now.logTop}, scale ${seen.scale}`);
-          check(seen.strip === 0, at(`${tag}: no row shows in the strip between the log's top and the pinned message`), seen);
-          check(seen.corners === 0, at(`${tag}: no row shows past the pinned message's round corners`), seen);
+          /* Dyed and pictured at the tab's width, and about 300px wide too. */
+          const own = p.engine !== 'codex';
+          for (const wide of [0, 300]) {
+            const where = wide ? `${tag}, about ${wide}px wide` : tag;
+            if (wide) {
+              const narrow = await widthTo(t, () => again(), wide);
+              if (!check(Math.abs(narrow.width - wide) < 40, at(`${where}: the tab laid out that wide`), narrow)) continue;
+              await chat.evaluate(putBox, [2, 140]);
+              await settle();
+              await away();
+            }
+            const before = wide ? await until(() => chat.evaluate(cornerParts).catch(() => null), 5000, 200) : parts;
+            if (!check(!!before, at(`${where}: a message is pinned`), before || await read())) continue;
+            await chat.evaluate(dye, true);
+            await chat.evaluate(frames).catch(() => {});
+            const png = await chat.locator('#middle').screenshot({ scale: 'css', animations: 'disabled' }).catch(() => null);
+            const now = await chat.evaluate(cornerParts).catch(() => null) || before;
+            await chat.evaluate(dye, false);
+            if (!check(!!png, at(`${where}: #middle pictured with its rows dyed`), null)) continue;
+            const rgb = (c) => (String(c).match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
+            const frame = own && tag === 'hc' && now.topEdge.width >= 1 ? rgb(now.topEdge.color) : null;
+            const seen = magentaAround(png, now, { beside: true, edge: frame });
+            console.log(`  note  ${at(`${where} corners`)}: pin ${JSON.stringify(now.pin)}, radii ${now.radii.join('/')}, log top ${now.logTop}, log ${now.logLeft}-${now.logRight} sb ${now.sb}, top edge ${JSON.stringify(now.topEdge)}, scale ${seen.scale}`);
+            check(seen.strip === 0, at(`${where}: no row shows in the strip between the log's top and the pinned message`), seen);
+            check(seen.corners === 0, at(`${where}: no row shows past the pinned message's round corners`), seen);
+            check(seen.beside === 0, at(`${where}: no row shows beside the pinned message, from the log's top to its foot, across the log from its left edge to the scrollbar`), seen);
+            if (frame) check(seen.edgeOf > 0 && seen.edgeIn >= seen.edgeOf - 2, at(`${where}: the pinned message's frame is drawn along its top edge, ${now.topEdge.width}px in ${now.topEdge.color}`), seen);
+          }
+          await single(); await again(); await settle();
         }
         await inTheme(DARK, 'dark');
 
@@ -576,6 +698,45 @@ async function run(t) {
           const back = await until(async () => { const x = await read(); return x && x.pin ? x : null; }, 3000, 200) || await read();
           check(!!back && !!back.pin, at('the bar back to its height, the message is pinned again'), back);
         }
+
+        // PF7. The pin moves in the same frame as the rows when the message box grows and shrinks.
+        await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), viewFor(p.engine, true));
+        await settle();
+        await chat.evaluate(toEnd);
+        await settle();
+        await sleep(300);
+        await away();
+        let atEnd = await until(async () => { const x = await read(); return x && x.atEnd && x.pin && x.next ? x : null; }, 3000, 200) || await read();
+        if (atEnd && atEnd.pin && atEnd.next) {
+          /* The short turn's message 20px short of where it takes the pin's place (pinPlace: the pin's foot and the room
+             under it), the log following its end as the bar grows. */
+          const grow = atEnd.next.top - (atEnd.pin.bottom + 14) - 20;
+          if (grow > 0) { await chat.evaluate(growBar, grow); await settle(); await sleep(300); }
+          atEnd = await read();
+        }
+        if (!atEnd || !atEnd.pin || !atEnd.next) {
+          console.log(`  note  ${at('the box growing')}: no message is pinned with the log at its end and one under it, so the pin is not read as the box grows`);
+          check(!p.pinned, at('with the log at its end a message is pinned, the short last turn\'s message under it'), atEnd);
+        } else {
+          await chat.evaluate(startPinFrames);
+          await sleep(200);
+          await chat.evaluate(typeBox, 'One more line\nand another\nand a third\nand the fourth');
+          await sleep(700);
+          await chat.evaluate(typeBox, '');
+          await sleep(700);
+          const frames = await chat.evaluate(stopPinFrames).catch(() => null) || [];
+          const boxes = frames.map((f) => f.box);
+          const grew = boxes.length && Math.max(...boxes) - Math.min(...boxes) > 30;
+          const scrolled = frames.some((f, i) => i > 0 && Math.abs(f.scroll - frames[i - 1].scroll) > 0.5);
+          const pinned = frames.filter((f) => f.pin).length;
+          console.log(`  note  ${at('the box growing')}: ${frames.length} frames, the box ${Math.min(...boxes)}..${Math.max(...boxes)}px, pin in ${pinned}`);
+          if (check(frames.length > 20 && grew && scrolled && pinned > 0, at('typed into and emptied, the message box grows and shrinks and the log, following its end, moves with it, a message pinned'), { frames: frames.length, grew, scrolled, pinned })) {
+            const lags = pinLags(frames);
+            check(!lags.length, at('the pin changes in the same frame as the rows as the box grows and shrinks: no frame where it moves, shows, hides or changes its message while the log has not moved'), { lags: lags.slice(0, 4), frames: frames.length });
+          }
+          await chat.evaluate(growBar, 0).catch(() => {});
+          await settle();
+        }
       } finally {
         await opened.done();
       }
@@ -587,4 +748,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, viewFor, readPin, readFold, magentaAround, pinWords, growBar, MESSAGES, PAST };
+module.exports = { run, viewFor, readPin, readFold, magentaAround, pinWords, growBar, pinLags, MESSAGES, PAST };

@@ -15,9 +15,9 @@
  * column is 1280px and centred, and the box of the Edit's change, 20px into its row, is 1260px wide and side by side,
  * ending where the message box ends; on a narrow page with the rail off the box also ends where the message box does,
  * and with the rail on 35px and the scrollbar short of the page's edge. Your message ends where the column does. An open
- * request is as wide as the message box with the rail on or off, the rail at the scrollbar's left and over the card,
- * clear of it, or hidden where it has no room there. In a light theme the same. The rail's setting, the theme, the
- * layout and the side bars are put back as they were.
+ * request is as wide as the message box with the rail on or off; the rail stands at the scrollbar's left and over the
+ * card, clear of it, or is hidden where there is no room for it. The same in a light theme. The rail's setting, the
+ * theme, the layout and the side bars are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -153,8 +153,7 @@ async function run(t) {
   let reopen = null;
   let themed = false;
   try {
-    // RW1. An open request as wide as the message box, the rail on and off; the rail at the scrollbar's left, clear of
-    // the card.
+    // RW1. An open request.
     await C.send(f, MESSAGE);
     const cardWith = (pred) => until(async () => { const r = await f.evaluate(C.readCards); return r.cards.find(pred) || null; }, 30000, 300);
     const answer = (request, decision) => C.tap(f, `#log .permission:not(.settled) button[data-decision="${decision}"][data-request="${request}"]`);
