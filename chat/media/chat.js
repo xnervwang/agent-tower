@@ -17346,7 +17346,6 @@
         if (PM) PM.refresh();
         if (m.head) applyHead(m.head);
         noteAsks();
-        if (resetDock) resetDock.after();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
         const at = reading && nodes.get(P.shiftedId(reading.id, shift));
@@ -17363,6 +17362,8 @@
         }
         /* The latest rows are in the log by now, so a page that came without its empty page shows none. */
         letWelcomeShow();
+        /* The rail measured once the view is drawn where it is shown (reset-dock.js). */
+        if (resetDock) resetDock.after();
       });
     } else if (m.type === 'update') {
       const wasAtBottom = stick;

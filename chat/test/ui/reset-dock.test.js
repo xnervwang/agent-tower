@@ -287,7 +287,8 @@ test('chat.js clears the dock in its reset alone, before it forgets its rows, an
   const reset = PAGE.slice(start, end);
   const before = reset.indexOf('if (resetDock) resetDock.before(m.items);');
   assert.ok(before > 0 && before < reset.indexOf('nodes.clear();'), 'before the rows are forgotten, which the cards are found by');
-  assert.match(reset, /noteAsks\(\);\n\s*if \(resetDock\) resetDock\.after\(\);/, 'once the view is drawn and its requests counted');
+  assert.match(reset, /letWelcomeShow\(\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(resetDock\) resetDock\.after\(\);\n\s*\}\);/, 'last, once the view is drawn, its requests counted and the log where it is shown');
+  assert.ok(reset.indexOf('resetDock.after()') > reset.indexOf('noteAsks();'));
   assert.equal(PAGE.split('resetDock.before(').length, 2, 'and nowhere else');
   assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'no card is taken out of the dock by a selector of its own');
   assert.match(PAGE, /const resetDock = window\.ResetDock \? window\.ResetDock\.create\(\{ dock, entries: \(\) => nodes\.values\(\), states: CS, rail: RO, room: window\.ClaudeAskRoom \|\| null, perch: PERCH, doc: document \}\) : null;/);
