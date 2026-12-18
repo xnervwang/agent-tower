@@ -760,6 +760,8 @@ async function pageStep(t) {
   fs.writeFileSync(notesPath, NOTE_WORDS);
   fs.writeFileSync(otherPath, OTHER_WORDS);
   const b64 = (b) => Buffer.from(b).toString('base64');
+  /* A card's title is the path as VS Code gives it, which on Windows has its drive letter in lower case. */
+  const samePath = (a, b) => (process.platform === 'win32' ? String(a).toLowerCase() === String(b).toLowerCase() : a === b);
   /* A PDF's start, its second line the bytes a PDF puts there to say it is binary, so it does not read as text. */
   const PDF = b64([37, 80, 68, 70, 45, 49, 46, 55, 10, 37, 226, 227, 207, 211, 10]);
   const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==';
@@ -801,7 +803,7 @@ async function pageStep(t) {
   await drop([{ name: 'notes.txt', type: 'text/plain', b64: b64(NOTE_WORDS) }]);
   const row = await until(() => readRow().then((r) => (r.answers >= before + 2 && r.tiles.length >= 2 ? r : null)), 10000);
   const said = await refusals();
-  check(took && !!picked && !!row && row.tiles.map((x) => x.name).join(', ') === 'notes.txt, notes.pdf' && row.tiles[0].title === notesPath && !said.length
+  check(took && !!picked && !!row && row.tiles.map((x) => x.name).join(', ') === 'notes.txt, notes.pdf' && samePath(row.tiles[0].title, notesPath) && !said.length
     && !row.chips.length && !row.others.length,
   'a PDF dropped on a Codex page goes as a file picked with "+" does, with no toast, and the picked file dropped again twice goes in once', { took, picked, row: row || await readRow(), said });
   check(!!row && row.tiles.length === 2 && SP.near(row.tiles[0].w, row.tiles[1].w, px, 1) && SP.near(row.tiles[0].h, row.tiles[1].h, px, 1)
@@ -819,7 +821,7 @@ async function pageStep(t) {
   await drop([{ name: 'other.txt', type: 'text/plain', b64: b64(OTHER_WORDS) }]);
   const copy = await until(() => readRow().then((r) => (r.tiles.length === 1 ? r : null)), 10000);
   await pick(otherPath);
-  const swapped = await until(() => readRow().then((r) => (r.answers >= now2 + 1 && r.tiles.length === 1 && r.tiles[0].title === otherPath ? r : null)), 10000);
+  const swapped = await until(() => readRow().then((r) => (r.answers >= now2 + 1 && r.tiles.length === 1 && samePath(r.tiles[0].title, otherPath) ? r : null)), 10000);
   check(!!cleared && !!copy && copy.tiles[0].title === 'other.txt' && !!swapped,
     'a file picked after a copy of it was dropped takes the copy\'s place: one square, the picked file\'s', { cleared: !!cleared, copy, swapped: swapped || await readRow() });
   await clearRow();
