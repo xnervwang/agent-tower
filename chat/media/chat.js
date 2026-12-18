@@ -14033,10 +14033,13 @@
 
   /* On a Codex page an approval waiting with its card open takes the message box's place, as on Codex's own page
      (codex-chrome.js approvalCovers): the bar is marked while it does, and codex-chrome.css takes the box out of the
-     page with what it holds kept, until the approval is answered, here or elsewhere, or its card is folded. */
+     page with what it holds kept, until the approval is answered, here or elsewhere, or its card is folded. The context
+     ring goes out of the page with the box, and the box over the ring closes with it, in the same frame: the pointer
+     that had it open is no longer on the ring. */
   function coverBox() {
     const on = window.CodexChrome.approvalCovers(openPermission());
     if (on !== bottom.hasAttribute(window.CodexChrome.APPROVAL_COVERS)) bottom.toggleAttribute(window.CodexChrome.APPROVAL_COVERS, on);
+    if (on && !ctxBox.hidden) closeCtxBox();
   }
 
   /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
