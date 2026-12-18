@@ -13466,10 +13466,11 @@
     }, 100);
   }
 
-  /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, as Codex's approval does
-     in the message box's place (codex-chrome.js askTakesFocus), so that Enter allows it: once for each request, when
-     its card can first take the focus, and not while the page has not got the focus or a dialog of the page's is open,
-     which keeps its own. Until the card shows it is looked for again a frame later, ASK_FOCUS_FRAMES times. */
+  /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
+     while the focus is in no field that takes typed text (codex-chrome.js askTakesFocus): not from the message box,
+     which stays under the card here. Once for each request, when its card can first take the focus, and not while the
+     page has not got the focus or a dialog of the page's is open, which keeps its own. Until the card shows it is
+     looked for again a frame later, ASK_FOCUS_FRAMES times. */
   const ASK_FOCUS_FRAMES = 10;
   const askFocused = new WeakSet();
   function focusComingAsk(tries) {

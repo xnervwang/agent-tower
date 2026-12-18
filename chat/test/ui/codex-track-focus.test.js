@@ -8,9 +8,10 @@
  *   the scrollbar   the log's scrollbar ends over the bottom bar, as Codex's ends over its message box, though the log
  *                   runs down behind the bar: its track keeps clear of the bar's height, set in a sheet of the page's
  *                   own each time the bar is laid out
- *   an approval     one that comes in takes the focus on its first answer, Allow once, so that Enter allows it, as
- *                   Codex's does in the message box's place: from the message box and from anything that takes no
- *                   typed text, not from another field; once for each request
+ *   an approval     one that comes in takes the focus on its first answer, Allow once, so that Enter allows it, from
+ *                   anything that takes no typed text, once for each request; not from the message box, where the user
+ *                   may be typing (Codex takes its box away when a request comes, this page keeps it), nor from
+ *                   another field
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -77,9 +78,9 @@ function node(kind, parent = null) {
   } };
 }
 
-test('an approval takes the focus from the message box and from what takes no typed text, not from another field', () => {
+test('an approval takes the focus from what takes no typed text, not from the message box or another field', () => {
   const box = node('textarea');
-  assert.equal(CH.askTakesFocus(box, box), true, 'the message box, which Codex\'s approval stands in for');
+  assert.equal(CH.askTakesFocus(box, box), false, 'the message box: not while the user is typing in it');
   assert.equal(CH.askTakesFocus(null, box), true, 'nothing focused');
   assert.equal(CH.askTakesFocus(node('body'), box), true);
   assert.equal(CH.askTakesFocus(node('button'), box), true, 'a button');
@@ -103,4 +104,75 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
   assert.match(body, /if \(window\.CodexChrome\.askTakesFocus\(document\.activeElement, input\)\) first\.focus\(\{ preventScroll: true \}\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);
+});
+
+/* chat.js's noteAsks and focusComingAsk, with openPermission, run on stand-ins for the page's document, its message box
+   and its requests' cards: `focus` is where the keyboard starts. */
+function askPage(focus) {
+  const a = PAGE.indexOf('  function openPermission(at) {');
+  const b = PAGE.indexOf("  /* Enter's answer to a request", a);
+  const i = PAGE.indexOf('  let asksWaiting = 0;');
+  const j = PAGE.indexOf("  /* Whether the page's Find in session bar is open. */", i);
+  assert.ok(a > 0 && b > a && i > 0 && j > i, 'the functions are where they were');
+  const doc = { activeElement: null, hasFocus: () => true, querySelectorAll: () => [] };
+  const el = (kind, extra = {}) => ({ kind, closest(sel) { return kind === 'textarea' && sel === CH.TYPED_FIELD ? this : null; },
+    focus() { doc.activeElement = this; }, ...extra });
+  const box = el('textarea', { value: '' });
+  const log = el('div');
+  const nodes = new Map();
+  const frames = [];
+  const card = (id) => {
+    const answer = (name, primary) => el('button', { name, disabled: false, classList: { contains: (c) => primary && c === 'primary' } });
+    const entry = { item: { kind: 'permission' }, sent: false, el: { hidden: false, contains: () => false }, decide: [answer('Allow once', true), answer('Decline', false)] };
+    nodes.set(id, entry);
+    return entry;
+  };
+  const env = { CS: null, nodes, CH: {}, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc, P: { inTextField: () => false },
+    input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
+    requestAnimationFrame: (f) => frames.push(f), setTimeout: () => 0, clearTimeout: () => {} };
+  // eslint-disable-next-line no-new-func
+  const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}\nreturn noteAsks;`);
+  const noteAsks = run(...Object.values(env));
+  doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : null;
+  return { doc, box, log, card, noteAsks, frames };
+}
+
+test('a Codex approval that comes in while the user types in the message box leaves the focus and the words there', () => {
+  const p = askPage('box');
+  p.box.value = 'and then run the tests';
+  const e = p.card('c1');
+  p.noteAsks();
+  assert.equal(p.doc.activeElement, p.box, 'the focus stays in the message box');
+  assert.equal(p.box.value, 'and then run the tests');
+  /* Its card drawn a frame later, with the user still in the box: still not moved. */
+  const q = askPage('box');
+  const late = q.card('c2');
+  for (const b of late.decide) b.unshown = true;
+  q.noteAsks();
+  for (const b of late.decide) b.unshown = false;
+  while (q.frames.length) q.frames.shift()();
+  assert.equal(q.doc.activeElement, q.box);
+  /* The request had its one chance: the focus going to the log after it leaves the focus there. */
+  p.log.focus();
+  p.noteAsks();
+  assert.equal(p.doc.activeElement, p.log);
+  assert.notEqual(p.doc.activeElement, e.decide[0]);
+});
+
+test('a Codex approval that comes in with the focus on the log, or on nothing, takes it on its Allow once', () => {
+  for (const at of ['log', 'nothing']) {
+    const p = askPage(at);
+    const e = p.card('c1');
+    p.noteAsks();
+    assert.equal(p.doc.activeElement, e.decide[0], `from ${at}`);
+  }
+  /* Its card not drawn yet: Allow once takes the focus once it can. */
+  const q = askPage('log');
+  const late = q.card('c2');
+  for (const b of late.decide) b.unshown = true;
+  q.noteAsks();
+  assert.equal(q.doc.activeElement, q.log);
+  for (const b of late.decide) b.unshown = false;
+  while (q.frames.length) q.frames.shift()();
+  assert.equal(q.doc.activeElement, late.decide[0]);
 });
