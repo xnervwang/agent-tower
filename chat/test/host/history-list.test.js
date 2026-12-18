@@ -6,7 +6,7 @@
 /*
  * The host's side of the history list (src/host/history-list.js): which rows a pick opens as the chat pages do and
  * which the session list opens, a show asked for before the page or its script is there, the rows sent while the list
- * is open and again when they change, and archiving.
+ * is open and again when they change, archiving, and the archived rows with their Unarchive.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -16,16 +16,18 @@ const row = (over) => Object.assign({ key: `["codex","${over.id}"]`, s: 'codex',
   here: false, chatOpen: true, wait: '', depth: 0 }, over);
 
 /* A core with sessionHistory, recording what it is asked. */
-function fakeCore(rows) {
+function fakeCore(rows, archived) {
   const asked = [];
   const listeners = new Set();
-  const state = { rows };
+  const state = { rows, archived };
   const core = {
     sessionHistory: {
-      snapshot: () => (state.rows ? { rows: state.rows, total: state.rows.length, running: state.rows.filter((r) => r.runs).length, waiting: 0, sources: [{ id: 'codex', label: 'Codex' }], logos: {}, restricted: false } : null),
+      snapshot: () => (state.rows ? Object.assign({ rows: state.rows, total: state.rows.length, running: state.rows.filter((r) => r.runs).length, waiting: 0, sources: [{ id: 'codex', label: 'Codex' }], logos: {}, restricted: false },
+        state.archived ? { archived: state.archived, archivedTotal: state.archived.length } : {}) : null),
       onDidChange: (fn) => { listeners.add(fn); return { dispose: () => listeners.delete(fn) }; },
       open: async (key, where) => { asked.push(['open', key, where]); return 'done'; },
       archive: async (key) => { asked.push(['archive', key]); return 'done'; },
+      unarchive: async (key) => { asked.push(['unarchive', key]); return 'done'; },
     },
   };
   return { core, asked, state, change: () => { for (const fn of listeners) fn(); } };
@@ -147,6 +149,37 @@ test('a pick in a tab opens it in a tab and one in the sidebar in the sidebar; t
   assert.deepStrictEqual(opened, [['a', 'tab'], ['a', 'sidebar']]);
   assert.deepStrictEqual(f.asked, [['open', '["codex","x"]', 'sidebar'], ['open', '["codex","h"]', 'tab'], ['open', 'gone', 'tab'], ['archive', '["codex","a"]']]);
   h.dispose();
+});
+
+test('the archived rows go to the page apart from the others; a pick of one opens it as any row, and Unarchive unarchives', async () => {
+  const f = fakeCore([row({ id: 'a' })], [row({ id: 'old', archived: true }), row({ id: 'far', s: 'acme', chatOpen: false, archived: true })]);
+  const opened = [];
+  const h = H.createHistoryList({ core: f.core, ownId: () => 'opencode-plus', openChat: (id, where) => { opened.push([id, where]); } });
+  const w = fakeWebview();
+  h.attach(w, { where: () => 'sidebar' });
+  w.fromPage({ type: 'historyReady' });
+  w.fromPage({ type: 'historyOpen' });
+  await settle();
+  const list = of(w, 'historyRows').pop().list;
+  assert.deepStrictEqual([list.rows.map((r) => r.id), list.archived.map((r) => r.id), list.archivedTotal], [['a'], ['old', 'far'], 2]);
+  w.fromPage({ type: 'historyPick', key: '["codex","old"]' });
+  w.fromPage({ type: 'historyPick', key: '["codex","far"]' });
+  w.fromPage({ type: 'historyUnarchive', key: '["codex","old"]' });
+  w.fromPage({ type: 'historyUnarchive' });
+  await settle();
+  assert.deepStrictEqual(opened, [['old', 'sidebar']], 'an archived row of an agent the chat pages open opens as the chat pages do');
+  assert.deepStrictEqual(f.asked, [['open', '["codex","far"]', 'sidebar'], ['unarchive', '["codex","old"]']], 'another\'s through the session list; Unarchive asks the core');
+
+  const bare = fakeCore([row({ id: 'a' })]);
+  const h2 = H.createHistoryList({ core: bare.core, openChat: () => {} });
+  const w2 = fakeWebview();
+  h2.attach(w2, { where: () => 'tab' });
+  w2.fromPage({ type: 'historyOpen' });
+  await settle();
+  const l2 = of(w2, 'historyRows').pop().list;
+  assert.deepStrictEqual([l2.archived, l2.archivedTotal], [[], 0], 'a core that gives no archived rows gives none');
+  h.dispose();
+  h2.dispose();
 });
 
 test('without the core\'s rows the list is not there, and its callers fall back to their own', () => {

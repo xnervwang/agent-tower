@@ -1,0 +1,35 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * A slash command you sent, drawn before the page knows the agent's commands (a conversation opened again in a new tab
+ * draws its history first), gets its name in the command font once they come, as one drawn after them has
+ * (media/chat.js nameSentCommands, called from the 'commands' message).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const X = require('../../media/page-extras');
+
+const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+
+test("the commands' message names the sent commands drawn before it, without redrawing those that have their name", () => {
+  const at = PAGE.indexOf("} else if (m.type === 'commands') {");
+  const handler = PAGE.slice(at, PAGE.indexOf('} else if (m.type', at + 10));
+  assert.match(handler, /programVersion = typeof m\.version === 'string' \? m\.version : '';\n\s*nameSentCommands\(\);/, 'once the lists are in place');
+  const fn = PAGE.slice(PAGE.indexOf('function nameSentCommands('), PAGE.indexOf('function userWords('));
+  assert.match(fn, /if \(AGENT === 'Codex'\) return;/, "a Codex page draws its own");
+  assert.match(fn, /it\.kind !== 'user' \|\| it\.supervisor/, 'your own messages, not a supervisor\'s');
+  assert.match(fn, /e\.body\.querySelector\(':scope > \.sent-cmd'\)/, 'one that has its name already is left as it is');
+  assert.match(fn, /e\.body\.replaceChildren\(\.\.\.userWords\(it\.text, true, it\.command === true\)\);/, 'drawn as the row draws it');
+  assert.match(fn, /if \(again\.length\) paintFolds\(again\);/, 'and folded again as its new words need');
+});
+
+test('a sent command is named only once the page knows it, unless the program recorded it as one', () => {
+  const known = [[{ name: 'review' }], []];
+  assert.equal(X.sentCommandName('/review the working tree', [[], []], false), '', 'not before the commands come');
+  assert.equal(X.sentCommandName('/review the working tree', known, false), '/review');
+});

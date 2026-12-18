@@ -110,7 +110,7 @@ Codex lets one program at a time continue a conversation. If the conversation is
 
 In a chat tab, you see the shared header described in [Chat pages](chat.md#finding-your-way-in-a-conversation), with **Chat actions** and **Settings** before **Bookmarks**. Click the title button (`Untitled` until the conversation has a title) to rename the conversation: a box with the whole title selected takes its place. Press Enter or click outside the box to save the new title, or press Esc to keep the old one. To open another Codex conversation, use the **Conversations** sidebar, which also shows the ones running a turn.
 
-In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. The **Recent chats** icon spins while any Codex conversation is running a turn. A new conversation has no sidebar header until it has a message.
+In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. **Recent chats** leaves out the Codex conversations that Agent Tower has [archived](archive-and-delete.md), but its search also finds them and marks them **Archived**. The **Recent chats** icon spins while any Codex conversation is running a turn. A new conversation has no sidebar header until it has a message.
 
 ![The Settings menu in a Codex conversation's header: the signed-in email, Personal account, Codex settings, Keyboard shortcuts and Log out.](../images/shots/codex-header-menus.png)
 
@@ -512,7 +512,7 @@ These are Agent Tower's settings for Codex conversations; the ones all three age
 | `agentTower.chat.codex.reviewDelivery` | `inline` | Where `/review` runs: [Review changes](#review-changes) |
 | `agentTower.chat.codex.commentCodeLens` | `true` | Shows **Implement with Codex** above TODO comments while Codex's program is found: [Start a Codex conversation](#start-a-codex-conversation) |
 | `agentTower.chat.codex.wakeUps` | `true` | Sends a conversation's wake-ups, in the Custom token mode only: [Wake-ups](#wake-ups) |
-| `agentTower.chat.codex.detachedEndNotices` | `true` | Tells a conversation, in a turn of its own, when a command it left running with `nohup` or `setsid` is no longer running, or when a `claude --bg` session it started finishes, fails, stops, dies or waits for an answer. Linux only, and in the Custom token mode only: [Token costs](token-costs.md#what-each-feature-adds) |
+| `agentTower.chat.codex.detachedEndNotices` | `true` | Tells a conversation, in a turn of its own, when a command it left running with `nohup` or `setsid` is no longer running, or when a `claude --bg` session it started finishes, fails, stops, dies or waits for an answer, while the conversation is open; what happened before you opened it is not told. Linux only, and in the Custom token mode only: [Token costs](token-costs.md#what-each-feature-adds) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | Tells Codex your time zone where no chat page sends it (in `codex exec`, the terminal client and sub-agents) and it differs from the zone of the machine running Codex. In the Custom token mode only: [Token costs](token-costs.md#what-each-feature-adds) |
 
 ## Commands
