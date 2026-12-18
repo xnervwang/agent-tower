@@ -419,26 +419,33 @@
     F.fits = (F.fits || 0) + 1;
     (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitRow);
   };
+  /* The row fitted at once, in the microtask after its parts or the page's looks changed (the mutation observers'), so
+     that the frame that shows the change shows the row fitted to it. A fitting put off to an animation frame comes a
+     frame late where the change is made while the page draws in one, as chat.js shows the sub-agent filter there: for
+     that frame the send button would be off its line or the row a line too many. */
+  const now = () => {
+    watchParts();
+    F.fits = (F.fits || 0) + 1;
+    fitRow();
+  };
 
   let width = -1;
   if (typeof ResizeObserver === 'function') {
     new ResizeObserver(() => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } }).observe(composer);
     sizes = new ResizeObserver(later);
   }
-  /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. Fitted at once rather
-     than on the next frame: the page draws its rows in an animation frame's callbacks, where a frame asked for is the
-     one after, so a part that comes would first be drawn in a row not yet fitted to it and move to its line a frame
-     later. The changes the fitting makes itself are dropped, so that it does not start itself again. */
+  /* The page resized, as it does each time its tab or the side bar is made wider or narrower: the row is fitted to the
+     new width in the same frame. The resize event comes before that frame's animation frame callbacks and its layout,
+     while the observer above hears of the new width only once the frame has been laid out with the old width's steps,
+     and the row would be drawn so for that frame (a line too many, or a part squeezed). The fitting goes to the frame's
+     animation frame callbacks rather than here, so that it reads the row as every listener of the resize left it, as
+     codex-chrome.js lays out a Codex page's wider row. */
+  if (typeof window.addEventListener === 'function') window.addEventListener('resize', () => { if (composer.clientWidth !== width) { width = composer.clientWidth; later(); } });
+  /* Its parts shown or hidden, their words, the cache's state; not data-lowered, which this sets. */
   if (typeof MutationObserver === 'function') {
-    const parts = new MutationObserver(() => {
-      watchParts();
-      F.fits = (F.fits || 0) + 1;
-      fitRow();
-      parts.takeRecords();
-    });
-    parts.observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-cache-window', 'style'] });
+    new MutationObserver(now).observe(tools, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'data-cache-window', 'style'] });
     /* The theme's and the editor's font variables on the page's root, and the body's classes. */
-    const looks = new MutationObserver(later);
+    const looks = new MutationObserver(now);
     looks.observe(document.documentElement, { attributeFilter: ['style'] });
     if (document.body) looks.observe(document.body, { attributeFilter: ['class'] });
   }

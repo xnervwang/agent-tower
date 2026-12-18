@@ -18,7 +18,8 @@
  * (STAND_IN), as the program does from the first message. Each window has its own handles: { page, call, ext }.
  *
  * Checks: each window is up with Agent Tower's test handle, on the folder asked for; A's session list lists the
- * conversation open in B as open in another window, and the one with no tab as working.
+ * conversation open in B as open in another window, and the one with no tab as working; pinned from B's list, the
+ * conversation has its pin in B and none in A, which is another project.
  *
  * run() resolves with { a, b, c, open, background, close() } for the steps after it (lib/corpus-list-time.js,
  * lib/corpus-empty-rows.js), or null when there is no corpus. close() lets the background turn end and closes the windows.
@@ -105,6 +106,25 @@ async function run(t) {
   const seen = (id) => rows.find((x) => x.id === id) || { rows: rows.length, id };
   check(!!openRow, 'corpus-windows: window A\'s session list has the conversation open in window B, dimmed as open in another window', openRow || seen(side.open));
   check(!!bgRow, 'corpus-windows: and the one working in the conversation host with no tab, with the working dot', bgRow || seen(side.background));
+  /* Pinned from window B's list, the conversation has its pin there at once. Window A is another project: B opens the
+     folder through a workspace file of its own, and the list keeps pins, groups and colours for each project
+     (src/session-store.js projectOf), so A's row of it has no pin. */
+  if (side.open && side.b) {
+    const hb = sessionList.create({ page: side.b.page, call: side.b.call, until, sleep });
+    const rowIn = async (h) => ((await h.rows().catch(() => null)) || []).find((x) => x.id === side.open && x.section !== 'closed');
+    let inB = null;
+    if (await hb.show()) {
+      const row = hb.sl.locator(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify(['claude-code', side.open])}']`).first();
+      await row.hover().catch(() => {});
+      await row.locator('.sl-act[data-act="pin"]').click({ timeout: 10000 }).catch(() => {});
+      await side.b.page.mouse.move(5, 5).catch(() => {});
+      inB = await until(async () => { const r = await rowIn(hb); return r && r.pinned ? r : null; }, 15000, 500);
+    }
+    check(!!inB, 'corpus-windows: pinned from window B\'s session list, the conversation has its pin there within seconds', inB || seen(side.open));
+    await sleep(3000);
+    const inA = ((await listRows(t, a.page, a.call)) || []).find((x) => x.id === side.open && x.section !== 'closed');
+    check(!!inA && !inA.pinned, 'corpus-windows: window A, another project as B opens the folder through a workspace file of its own, keeps its own pins: its row of that conversation has none', inA || seen(side.open));
+  }
   await t.shot('corpus-windows-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-windows'],
     expect: 'Window A of a user\'s VS Code on the corpus home, its Agent Tower conversation list in the side bar: many conversations, one dimmed as open in another window, one with a working dot. Not: an empty list, an error.' });
   return side;
