@@ -11,6 +11,8 @@
  *   stream <id> <n>   an answer whose words come in as n text deltas, DELTA_MS apart, then the answer whole
  *   retry <ms>        the program retries a model call in <ms> milliseconds, the provider overloaded (api_retry), which
  *                     the page's working line names with a note under it until the retry is under way
+ *   line              an answer of one short line (LINE), its message left open
+ *   call              a Bash call in that same message, which then ends, and the call's result
  *   end               the turn ends, its result the last answer's words
  * The lines in the file when the turn starts are an earlier turn's. A turn the step leaves waiting for LONGEST_MS ends.
  */
@@ -21,6 +23,10 @@ const DELTA_MS = 40;
 const LOOK_MS = 25;
 const LONGEST_MS = 5 * 60000;
 
+/* The one line of `line`, and the command of `call`. */
+const LINE = 'Reading the notes file first.';
+const COMMAND = 'cat notes.txt';
+
 /* The word at place `i` of an answer `id` of `n` words: a paragraph ends after each ninth word, and the last says the
    answer is done. */
 const wordOf = (id, i, n) => (i === n - 1 ? `done-${id}.` : `word${i}${i % 9 === 8 ? '\n\n' : ' '}`);
@@ -30,6 +36,8 @@ function play(ctx) {
   const lines = () => { try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean); } catch (_) { return []; } };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let last = '';
+  /* The message `line` left open, for `call`: its id. */
+  let open = null;
   async function act(line) {
     const [what, a, b] = line.split(' ');
     if (what === 'stream') {
@@ -51,6 +59,29 @@ function play(ctx) {
       stream({ type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: ctx.usage });
       stream({ type: 'message_stop' });
       last = text;
+    } else if (what === 'line') {
+      const msgId = ctx.id('msg');
+      open = msgId;
+      const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });
+      stream({ type: 'message_start', message: { model: ctx.model, id: msgId, type: 'message', role: 'assistant', content: [], usage: ctx.usage } });
+      stream({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+      stream({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: LINE } });
+      ctx.out({ type: 'assistant', message: { model: ctx.model, id: msgId, type: 'message', role: 'assistant', content: [{ type: 'text', text: LINE }] }, parent_tool_use_id: null, ...ctx.base() });
+      stream({ type: 'content_block_stop', index: 0 });
+      last = LINE;
+    } else if (what === 'call' && open) {
+      const msgId = open;
+      open = null;
+      const toolId = ctx.id('toolu');
+      const input = { command: COMMAND, description: 'Show the notes' };
+      const stream = (event) => ctx.out({ type: 'stream_event', event, parent_tool_use_id: null, api_message_id: msgId, ...ctx.base() });
+      stream({ type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: toolId, name: 'Bash', input: {} } });
+      stream({ type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: JSON.stringify(input) } });
+      ctx.out({ type: 'assistant', message: { model: ctx.model, id: msgId, type: 'message', role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input }] }, parent_tool_use_id: null, ...ctx.base() });
+      stream({ type: 'content_block_stop', index: 1 });
+      stream({ type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: ctx.usage });
+      stream({ type: 'message_stop' });
+      ctx.result(toolId, 'The notes.', { stdout: 'The notes.', stderr: '', interrupted: false, isImage: false });
     } else if (what === 'retry') {
       ctx.out({ type: 'system', subtype: 'api_retry', attempt: 1, max_retries: 10, retry_delay_ms: Math.max(0, Number(a) || 1000), error_status: 529, error: 'overloaded', ...ctx.base() });
     }
@@ -74,4 +105,4 @@ function play(ctx) {
   });
 }
 
-module.exports = { play, wordOf, DELTA_MS };
+module.exports = { play, wordOf, DELTA_MS, LINE, COMMAND };

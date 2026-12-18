@@ -27,6 +27,9 @@
  *              footer squeezed at its first stage puts it until the pointer is on the pill); never in between. Where the
  *              row has no room for a file's name whole it is fitted again as the pill turns from a name into lines,
  *              which is noted with how far the parts moved
+ *   line       on the Claude Code page, a held turn whose answer is one short line, and a while after it, in the same
+ *              answer, a Bash call: read on every frame, the line's words and the time line under them keep their
+ *              place as the call comes, and the line stays a reply, with no dot (chat.js markLines)
  *   queue      on the Claude Code page, a held turn with a message queued behind it, during which the program announces
  *              a retry: the working line grows its note and loses it again, and the queue, read on every frame while it
  *              shows, keeps its top edge (chat.js keepQueuedLast puts it over the working line while it holds a
@@ -39,6 +42,7 @@ const path = require('path');
 const common = require('./t3-replies-common');
 const OC = require('./opencode-turns');
 const { readRow, moved } = require('./claude-subview-first');
+const TURN = require('../helper/stand-in-turns/claude-page-steady');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 
@@ -284,6 +288,71 @@ async function selection(t, c, file) {
   await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
 }
 
+/* In the page: reads, on every frame from now on (window.__lineSteady), the reply whose words are `words`: where its
+   words and its time line are in the log's content, whether it is a remark and draws a dot, and how many calls the log
+   has. */
+function startLine(words) {
+  const st = { on: true, frames: [] };
+  window.__lineSteady = st;
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const tick = () => {
+    if (!st.on) return;
+    const log = document.getElementById('log');
+    const r = [...document.querySelectorAll('#log .msg.reply')].find((n) => (n.querySelector(':scope > .md') || n).textContent.trim() === words);
+    if (log && r) {
+      const top = log.getBoundingClientRect().top - log.scrollTop;
+      const md = r.querySelector(':scope > .md');
+      const first = (md && md.firstElementChild) || md || r;
+      const meta = r.querySelector(':scope > .meta');
+      const at = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return [r1(b.left), r1(b.top - top)]; };
+      st.frames.push({ words: at(first), meta: at(meta), remark: r.classList.contains('remark'), dot: getComputedStyle(r, '::before').display,
+        calls: document.querySelectorAll('#log .tool').length });
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return true;
+}
+function stopLine() {
+  const st = window.__lineSteady;
+  if (!st) return null;
+  st.on = false;
+  return st.frames;
+}
+
+/* A reply's one line and then a call of its answer on Claude Code page `c`, `say` adding a line to the turn's file. */
+async function lineBeforeCall(t, c, say) {
+  const { check, until, sleep } = t;
+  const calls = () => c.f.evaluate(() => document.querySelectorAll('#log .tool').length).catch(() => 0);
+  const had = await calls();
+  await c.f.evaluate(startLine, TURN.LINE);
+  await c.send('[turn:claude-page-steady] A line before a call');
+  const busy = await until(() => c.f.evaluate(() => (document.body.dataset.status && document.body.dataset.status !== 'idle' ? true : null)).catch(() => null), 20000);
+  if (!check(!!busy, 'Claude Code: a turn starts and holds, for its one line and then its call')) return;
+  say('line');
+  const shown = await until(() => c.f.evaluate((w) => ([...document.querySelectorAll('#log .msg.reply')].some((n) => n.textContent.includes(w)) ? true : null), TURN.LINE).catch(() => null), 15000);
+  await sleep(1200);
+  say('call');
+  const came = await until(async () => ((await calls()) > had ? true : null), 15000);
+  await sleep(1200);
+  say('end');
+  await c.ended(TURN.COMMAND, 30000);
+  const frames = (await c.f.evaluate(stopLine).catch(() => null)) || [];
+  /* Its words from the frame they are first drawn in; its time line from the frame it is first drawn in. */
+  const words = frames.filter((x) => x.words);
+  const metas = frames.filter((x) => x.meta);
+  const before = words.filter((x) => x.calls === had);
+  const after = words.filter((x) => x.calls > had);
+  const off = (xs, k) => xs.filter((x) => JSON.stringify(x[k]) !== JSON.stringify(xs[0][k]));
+  const movedWords = words.length ? off(words, 'words') : [];
+  const movedMeta = metas.length ? off(metas, 'meta') : [];
+  const last = frames[frames.length - 1];
+  console.log(`  note  Claude Code: the line read in ${frames.length} frames, ${before.length} drawn before the call came and ${after.length} after; its words at ${JSON.stringify(words[0] && words[0].words)} (moved in ${movedWords.length}), its time line at ${JSON.stringify(metas[0] && metas[0].meta)} from frame ${frames.indexOf(metas[0])} (moved in ${movedMeta.length})`);
+  check(!!shown && !!came && before.length > 0 && after.length > 0, 'Claude Code: the line is drawn, and then its call comes', { before: before.length, after: after.length });
+  check(words.length > 0 && !movedWords.length && !movedMeta.length && !!last && !last.remark && last.dot === 'none',
+    "Claude Code: and the line keeps its words and its time line where they are as the call comes, and stays a reply with no dot", { first: words[0], movedWords: movedWords.slice(0, 3), movedMeta: movedMeta.slice(0, 3), last });
+}
+
 /* The channel picker coming and going on Claude Code page `c`: `channels(list)` sets the channels. */
 async function channel(t, c, channels, two) {
   const { check, until } = t;
@@ -327,6 +396,7 @@ async function run(t) {
       await modes(t, c.f, 'Claude Code');
       await timer(t, c, say);
       await queueRetry(t, c, say);
+      await lineBeforeCall(t, c, say);
       if (check(two.length === 2 && !!two[0].program, 'Claude Code: the stand-in channel is read back from the settings', was)) await channel(t, c, channels, two);
       const file = path.join(t.folder, 'row-steady-selection.txt');
       fs.writeFileSync(file, Array.from({ length: 130 }, (_, i) => `line ${i + 1} of the selection's file`).join('\n') + '\n');
