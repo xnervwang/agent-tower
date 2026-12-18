@@ -55,7 +55,7 @@ module.exports = async ({ eq, root }) => {
     [true, true, 2], 'the panel keeps what its page says, takes the marks held for its conversation, and gives them after a reset and an update');
   const index = fs.readFileSync(path.join(root, 'chat', 'index.js'), 'utf8');
   const retitle = index.slice(index.indexOf('async function retitleTab'), index.indexOf('const retitleSoon'));
-  eq([/fork-marks'\)\.hold\(id, chat\.marksToCarry\(\)\);\s+await vscode\.commands\.executeCommand\('vscode\.openWith'/.test(retitle),
+  eq([/fork-marks'\)\.hold\(id, chat\.marksToCarry\(\)\);[\s\S]{0,300}views-carry'\)\.hold\(id, chat\.pageViews\);\s+await vscode\.commands\.executeCommand\('vscode\.openWith'/.test(retitle),
     /marksToCarry\(\) \{\s+return \[\.\.\.forkMarks\.named\(this\.state\.items, \[\.\.\.new Set\(\[\.\.\.this\.pageMarks, \.\.\.this\.sentMarks\]\)\]\), \.\.\.\(this\.heldMarks \|\| \[\]\)\];/.test(panel)],
   [true, true], 'a tab opened again under its title hands its bookmarks, and those it has not shown yet, to the page that opens in its place');
 };

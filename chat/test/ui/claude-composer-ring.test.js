@@ -38,11 +38,11 @@ test("a Claude Code or OpenCode page's ring is a circle 6/16 of a mark across in
   assert.match(CHAT_CSS, /--box-mode: var\(--cc-edge, var\(--at-accent\)\);/, "the same colour as the box's edge with the focus in it");
 });
 
-test('in high contrast the track is the contrast border 0.75px wide, and the share Claude\'s orange, its clay in a light theme, or the accent', () => {
+test('in high contrast the track is the contrast border 0.75px wide, and the share the page\'s mark, the orange of Agent Tower\'s icon, its deeper orange in a light theme, or the accent', () => {
   assert.deepEqual(of(`${HC} #ring .track`), { stroke: 'var(--vscode-contrastBorder)', 'stroke-width': '0.75' });
   assert.deepEqual(of(`${HC} #ring`), { '--ring-mark': 'var(--at-accent)' });
-  assert.deepEqual(of('body.vscode-high-contrast[data-agent="Claude Code"] #ring'), { '--ring-mark': '#d97757' });
-  assert.deepEqual(of('body.vscode-high-contrast-light[data-agent="Claude Code"] #ring'), { '--ring-mark': '#c6613f' });
+  assert.deepEqual(of('body.vscode-high-contrast[data-agent="Claude Code"] #ring'), { '--ring-mark': '#ff8a5b' });
+  assert.deepEqual(of('body.vscode-high-contrast-light[data-agent="Claude Code"] #ring'), { '--ring-mark': '#c35422' });
   /* Over chat.css's high contrast ring, which a Codex page keeps. */
   for (const [mine, theirs] of [[`${HC} #ring .track`, 'body.vscode-high-contrast .ring .track'], [`${P} #ring .fill`, 'body.vscode-high-contrast .ring .fill']]) {
     assert.ok(css.compare(css.specificity(mine), css.specificity(theirs)) > 0, `${mine} wins over ${theirs}`);

@@ -216,6 +216,7 @@ const { createReview, changeAt } = require('./diff-review');
 const { createChangeBars } = require('./change-bars');
 const forkMarks = require('./fork-marks');
 const keptMarks = require('./kept-marks');
+const viewsCarry = require('./views-carry');
 
 const DIFF_SCHEME = 'agenttowerchat-diff';
 /* The tab Editor problems' list opens in. */
@@ -894,6 +895,10 @@ class ChatPanel {
        this channel, so that the slash menu has them from the start, as Claude Code's panel: `commandsStore`
        { get(engine, where), set(engine, list, where) }, `where` as commandsPlace gives it (src/host/known-commands.js). */
     this.commandsStore = opts.commandsStore && typeof opts.commandsStore.get === 'function' ? opts.commandsStore : null;
+    /* The order other conversations' senders first spoke in each conversation, which the page colours their marks by,
+       one for the whole machine (src/host/peer-order.js): given to the page before it draws the conversation, and a
+       sender it draws first put after the others. */
+    this.peerOrder = opts.peerOrder && typeof opts.peerOrder.get === 'function' && typeof opts.peerOrder.add === 'function' ? opts.peerOrder : null;
     if (!(Array.isArray(this.commands) && this.commands.length)) this.commands = this.knownCommands();
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
     /* Whether Claude Code trusts the conversation's folder, asked before its program starts (`trustGate`,
@@ -1008,6 +1013,10 @@ class ChatPanel {
        takes from the conversation it was made of, until its view shows their replies (src/ui/fork-marks.js). */
     this.pageMarks = [];
     this.heldMarks = forkMarks.take(this.conversation && this.conversation.id);
+    /* What the page keeps for its conversation in its saved state, as it last reported it ('viewsKept'), for a page that
+       opens in its place; and what the page before this one kept, which this page starts from (views-carry.js). */
+    this.pageViews = null;
+    this.givenViews = viewsCarry.take(this.conversation && this.conversation.id);
     /* The ids of those given to the page that it has not reported back yet. */
     this.sentMarks = [];
 
@@ -1175,8 +1184,8 @@ class ChatPanel {
        empty page its hint, until the latest conversations come, which would take the hint's place ('recent'); and with
        Focus view on, the log, until the page has it on ('view'), which would otherwise show the rows it hides first. */
     let focusOn = false;
-    const focusOf = this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '';
-    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(focusOf) === true; } catch (_) { focusOn = false; }
+    /* This conversation's own Focus view (view.focus(id), src/host/view-record.js). */
+    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus(this.conversation && typeof this.conversation.id === 'string' ? this.conversation.id : '') === true; } catch (_) { focusOn = false; }
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
     /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
@@ -1201,7 +1210,7 @@ ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}"${this.givenViews ? ` data-views="${attr(JSON.stringify(this.givenViews))}"` : ''}>
 ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
@@ -2036,6 +2045,13 @@ ${files.scripts}
     if (typeof draft === 'string' && draft) this.post({ type: 'draft', text: draft });
   }
 
+  /* The order the conversation's other senders first spoke in, as the machine keeps it (this.peerOrder). */
+  postPeerOrder() {
+    if (!this.peerOrder || !this.conversation) return;
+    let keys = [];
+    try { keys = this.peerOrder.get(this.conversation.id); } catch (_) { keys = []; }
+    this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
+  }
   /* `shift`: how many items came in above the ones the page had (loadEarlier). The agent map goes before the view: the
      page draws the rows of a reset, the subagent filter among them, in the frame it takes the reset in, and each message
      after it in a task of its own, so a map that came after them would put the map's pill in the row a frame or more
@@ -2044,6 +2060,7 @@ ${files.scripts}
     this.posted = this.state;
     this.mapKey = '';
     this.postMap();
+    this.postPeerOrder();
     this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
@@ -2895,6 +2912,9 @@ ${files.scripts}
         this.keptDraft = typeof msg.text === 'string' ? msg.text : '';
         if (this.keptDraft.trim()) this.startTyped();
         break;
+      case 'viewsKept':
+        this.pageViews = viewsCarry.clean(msg.views);
+        break;
       case 'bookmarks':
         this.pageMarks = pageMarksOf(msg.ids);
         this.sentMarks = [];
@@ -2919,6 +2939,14 @@ ${files.scripts}
         this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
         break;
       }
+      /* A sender the page drew first: it goes after the others, and the page gets the order as it is now. */
+      case 'peerOrder':
+        if (this.peerOrder && this.conversation && Array.isArray(msg.keys)) {
+          let keys = [];
+          try { keys = this.peerOrder.add(this.conversation.id, msg.keys.slice(0, 20)); } catch (_) { keys = []; }
+          this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
+        }
+        break;
       case 'ready':
         this.ready = true;
         this.pageMarks = pageMarksOf(msg.bookmarks);
