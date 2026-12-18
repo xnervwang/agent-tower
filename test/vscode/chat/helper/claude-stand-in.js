@@ -34,9 +34,7 @@
  * what it suggests keeping as withSuggestions() gives it), and
  * `end(text, extra)`, which ends the turn with its result;
  * and `takeWaiting()`, which hands the turn the messages sent while it ran, as the program does after a call's result,
- * and returns their texts: each is replayed under its own uuid with the time it is recorded at, reported started (with
- * a lifecycle profile), kept in the transcript as a queued_command attachment, and reported completed once the turn
- * ends.
+ * and returns their texts.
  * Several steps can use it at once, each with its own module. CLAUDE_STAND_IN_PROFILE, when set, names a module of
  * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined

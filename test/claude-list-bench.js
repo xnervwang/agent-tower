@@ -40,7 +40,6 @@ fs.mkdirSync(work, { recursive: true });
 
 const ID = (n) => `${String(n).padStart(8, '0')}-5ec0-4000-8000-${String(n).padStart(12, '0')}`;
 const T0 = Date.parse('2026-10-01T00:00:00.000Z');
-/* A size in bytes from a long tail whose mean is about MEAN_MB megabytes. */
 const sizeOf = () => Math.max(8 * 1024, Math.round(-Math.log(1 - rand() * 0.999) * MEAN_MB * (1 << 20)));
 
 function writeTranscript(cwd, n, { background = false, renamed = false } = {}) {
@@ -77,7 +76,8 @@ function writeTranscript(cwd, n, { background = false, renamed = false } = {}) {
   return size;
 }
 
-/* Counts what is read under the Claude Code folder through the synchronous reads the engine uses. */
+/* Counts the engine's reads under the Claude Code folder; it reads with the synchronous calls, so only those are
+   wrapped. */
 function countReads() {
   const got = { bytes: 0, opens: 0, reads: 0 };
   const mine = new Set();

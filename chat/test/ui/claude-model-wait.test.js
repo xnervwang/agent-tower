@@ -24,7 +24,7 @@ test('the button says Loading models… before the list comes, unless a Claude C
   assert.equal(waits({ models: null, claude: true, current: 'claude/claude-sonnet-4-5' }), false, 'its conversation named its model');
   assert.equal(waits({ models: { list: [] }, claude: true, current: '' }), false, 'the list came');
   assert.equal(waits({ models: null, claude: false, current: 'opencode/some-model' }), true, 'another page waits for the list');
-  assert.equal(waits({ models: { list: [] }, claude: false, current: '' }), false, 'and stops waiting once the list came');
+  assert.equal(waits({ models: { list: [] }, claude: false, current: '' }), false);
 });
 
 test('a newer reply, a pick on the page and an options message repaint the button through modelWaits', () => {

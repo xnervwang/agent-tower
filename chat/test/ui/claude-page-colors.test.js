@@ -27,7 +27,6 @@ const SIGNIN = rulesOf(read('claude-signin.css'));
 const MCP = rulesOf(read('claude-mcp-form-card.css'));
 
 const CC = '[data-agent="Claude Code"]';
-/* The page's colours on a Claude Code page, as chat.css sets them. */
 const MARK = { dark: of(CHAT, `body${CC}`)['--at-page-mark'], light: of(CHAT, `body:is(.vscode-light, .vscode-high-contrast-light)${CC}`)['--at-page-mark'] };
 const PAGE = of(CHAT, `body${CC}:is(.vscode-dark, .vscode-light)`);
 const OUTSIDE_HC = of(CHAT, `body${CC}:not(.vscode-high-contrast)`);
@@ -73,7 +72,7 @@ test('in a high contrast theme the context ring\'s arc and a running row\'s mark
   const mark = (k) => of(RUNNING, `body.${k}${CC}`)['--cc-working-mark'];
   assert.equal(mark('vscode-high-contrast'), MARK.dark);
   assert.equal(mark('vscode-high-contrast-light'), MARK.light);
-  /* chat.css defines the page's orange outside a high contrast theme alone, which is why they are written out. */
+  /* chat.css sets --cc-mark only outside a high contrast theme, so these two sheets write the colour out. */
   const sets = CHAT.filter((r) => r.decl['--cc-mark']).map((r) => r.selector);
   assert.deepEqual(sets, [`body${CC}:not(.vscode-high-contrast)`], sets.join(' | '));
 });
@@ -89,7 +88,7 @@ test('the sign-in page\'s busy mark in a high contrast theme and its main sign-i
   assert.ok(ratio >= 4.5, `white on the card: ${ratio.toFixed(2)} to 1`);
 });
 
-test('an MCP form\'s Send button is in the main button\'s colours: white text on the page\'s deeper orange, at 4.5 to 1 or more at rest and under the pointer', () => {
+test('an MCP form\'s Send button is in the main button\'s colours: white text on the page\'s deeper orange at 4.5 to 1 or more', () => {
   const card = 'body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary';
   assert.deepEqual(of(MCP, card), { color: 'var(--at-main-button-text)', background: 'var(--at-main-button-fill)', 'border-color': 'var(--at-main-button-fill)' });
   assert.deepEqual(of(MCP, `${card}:hover:not(:disabled)`), { background: 'var(--at-main-button-hover)', 'border-color': 'var(--at-main-button-hover)' });

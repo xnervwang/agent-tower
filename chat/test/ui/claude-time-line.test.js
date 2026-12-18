@@ -62,7 +62,7 @@ test('claude-time-line.css lays the stamp out, after chat.css, on a Claude Code 
   const CC = 'body[data-agent="Claude Code"]';
   const text = LINE.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/\.msg\.reply\.tl > \.meta \{/.test(text) && !/--meta-drop|--meta-line/.test(text),
-    'a reply\'s time line is a line under its words, laid out by chat.css and claude-reply-room.css, not floated before them');
+    'a reply\'s time line sits under its words, laid out by chat.css and claude-reply-room.css, not floated before them');
   assert.equal(value(LINE, `${CC} .tool.tl > .meta`, 'line-height'), '1.5', 'a call\'s line');
   const remark = `${CC} .msg.reply.tl.remark > .meta`;
   assert.equal(value(LINE, remark, 'float'), 'left', 'a remark\'s first on its first line, in a narrow log too');

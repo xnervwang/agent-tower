@@ -109,7 +109,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
   const once = 'Scheduled one-shot task t1 (0 15 18 12 *). Next run: Dec 18 at 3:00 PM. Persisted to .claude/scheduled_tasks.json. It will fire once then auto-delete.';
   assert.equal(job(once, { cron: '0 15 18 12 *', prompt: 'Look again.', recurring: false }).end, 'Dec 18 at 3:00 PM', 'a one-shot task its next run');
   assert.deepEqual([job('Scheduled job c-7f3 (0 9 * * *).').end, job('Scheduled job c-7f3 (0 9 * * *).').fields], ['', JSON.stringify({ cron: '0 9 * * *', recurring: true })],
-    'a result in other words lists the fields but the prompt');
+    'a result worded otherwise lists every field except the prompt');
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'CronDelete', state: 'done', input: '{"id":"c7f3"}' }).name, 'Cancel schedule');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'Bash', state: 'done', input: '{}' }), null);
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);
@@ -152,7 +152,7 @@ test('Focus view\'s line for a command stopped while it ran says it tried to run
     'with another command that finished, the line says Ran and counts the stop');
 });
 
-test('the end of a background subagent the previous session left running has the time that session ended', async () => {
+test('a background subagent the previous session left running ends at the time that session ended', async () => {
   const notice = '<task-notification>\n<task-id>a9f8e7</task-id>\n<tool-use-id>tag1</tool-use-id>\n<status>stopped</status>\n<summary>Background agent "Check save path" didn\'t finish before the previous session ended</summary>\n<note>No completion record was found for it in the previous session.</note>\n</task-notification>';
   const evs = await replay([user(1, 'Check the save path in the background.'),
     said(2, [{ type: 'tool_use', id: 'tag1', name: 'Agent', input: { description: 'Check save path', prompt: 'Read save.js.', run_in_background: true } }], 'tool_use'),

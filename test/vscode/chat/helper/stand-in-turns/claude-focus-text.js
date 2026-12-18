@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-focus-text]`, for the window test of
+ * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-focus-text]`, used by the window test of
  * Focus view with a reply between two runs of calls (lib/claude-focus-text.js). Before the last command's result it
  * waits for the step's gate named by `gate=<name>` in the message (t7-bg-kit.js gate()), so that the step can read the
  * page while that command runs.
@@ -48,7 +48,6 @@ const FOCUS = Object.freeze({
   notice: Object.freeze({ taskId: 'bstandin1', summary: 'Background command "Watch the build" completed (exit code 0)' }),
 });
 
-/* The notice of the background command's end, as Claude Code words it to the model. */
 const noticeText = () => ['<task-notification>', `<task-id>${FOCUS.notice.taskId}</task-id>`, '<status>completed</status>',
   `<summary>${FOCUS.notice.summary}</summary>`, '</task-notification>'].join('\n');
 

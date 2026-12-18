@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Tests the parts of the page-steady window steps (lib/claude-page-steady.js) that run outside a window: the stand-in's
- * turn they drive (helper/stand-in-turns/claude-page-steady.js), the judging of a turn's readings, and the overflow
- * rules of chat.css, which every agent's page loads.
+ * turn they drive (helper/stand-in-turns/claude-page-steady.js), judge(), and the overflow rules of chat.css, which
+ * every agent's page loads.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -85,6 +85,6 @@ test('the page hides the root\'s overflow and clips the body\'s, so nothing past
   assert.equal((rule('html') || {}).overflow, 'hidden', 'html: overflow hidden');
   const body = rule('body') || {};
   assert.equal(body.overflow, 'clip', 'body: overflow clip');
-  assert.equal(body.position, 'relative', 'the body stays the containing block for what it positions');
+  assert.equal(body.position, 'relative');
   assert.equal((rule('html, body') || {}).height, '100%', 'html and body are as high as the frame');
 });
