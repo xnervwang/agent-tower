@@ -9,7 +9,7 @@
  * channel, in an editor tab:
  *   the goal bar        with Work locally under it, the rail over the message box as on Codex's page: the bar and
  *                       Work locally as far in from the box's left side as from its right and sharing their sides,
- *                       the target before the goal's words, level with them and not over them, the words whole, Work
+ *                       the target icon ending before the goal's words and level with them, the words whole, Work
  *                       locally running on under the box's round top corners so that no notch shows there, the box
  *                       drawn over it
  *   Goal achieved       once the model marks the goal complete: its words and the rule before them in colours that
@@ -59,7 +59,6 @@ function readRail() {
     page: innerWidth, box: [n(B.left), n(B.right), n(B.top)], bar: [n(G.left), n(G.right), n(G.height)], where: W && [n(W.left), n(W.right), n(W.bottom)],
     barIn: [n(G.left - B.left), n(B.right - G.right)], whereIn: W && [n(W.left - B.left), n(B.right - W.right)], under: W && n(W.bottom - B.top),
     target: n(icon.left), words: n(label.left), targetIn: n(icon.left - B.left), wordsIn: n(label.left - B.left),
-    /* The target against the goal's words: whether it ends before they start, and how far apart their middles are. */
     targetBefore: icon.right <= label.left + 0.5, targetOff: n(Math.abs(icon.top + icon.height / 2 - (label.top + label.height / 2))),
     wordsCut: labelEl.scrollWidth > labelEl.clientWidth + 1 && getComputedStyle(labelEl).textOverflow !== 'ellipsis',
     corner: Math.max(parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0, parseFloat(getComputedStyle(box).borderTopRightRadius) || 0),
@@ -69,7 +68,7 @@ function readRail() {
   };
 }
 const near = (a, b, d = 0.6) => typeof a === 'number' && Math.abs(a - b) <= d;
-/* A computed colour's red, green, blue and alpha, whether it is written rgb() or color(srgb ...); null for none. */
+/* A computed colour's red, green, blue and alpha, whether it is written rgb() or color(srgb ...). */
 function channels(c) {
   const s = String(c || '');
   let m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s);
@@ -77,14 +76,15 @@ function channels(c) {
   m = /color\(srgb ([-\d.e]+) ([-\d.e]+) ([-\d.e]+)(?: \/ ([-\d.e]+))?\)/.exec(s);
   return m ? [...[m[1], m[2], m[3]].map((x) => Number(x) * 255), m[4] === undefined ? 1 : Number(m[4])] : null;
 }
-/* Whether colour `a`, laid over colour `b` with its own alpha, shows on `b`: some channel apart by more than one step. */
+/* Whether colour `a`, laid over colour `b` with `a`'s alpha, shows on `b`: some channel more than 1 apart on the 0-255
+   scale. */
 function standsOut(a, b) {
   const x = channels(a), y = channels(b);
   return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1);
 }
 
-/* In the page: the Goal achieved line under the reply, the row it is in and that row's buttons, its colours and the
-   ground they are drawn on (the first fill from the line up that shows). */
+/* In the page: the Goal achieved line under the reply, the row of buttons it sits in, the line's colours and the
+   background they are drawn on (the first visible fill of the line or of an element it is in). */
 function readAchieved() {
   const line = document.querySelector('#log .goal-achieved');
   if (!line) return { there: false };
@@ -171,9 +171,9 @@ async function run(t) {
       && near(rail.whereIn[0], rail.barIn[0], d) && near(rail.whereIn[1], rail.barIn[1], d),
       'the goal bar and Work locally under it stand as far in from the message box\'s left side as from its right, and share their sides', rail);
     check(!!rail && rail.targetBefore && rail.targetOff <= d && !rail.wordsCut,
-      'the goal\'s target is before its words, level with them and not over them, and the words are whole', rail);
+      'the goal\'s target ends before its words and is level with them, and the words are whole', rail);
     check(!!rail && rail.under >= rail.corner - 0.5 && rail.boxOnTop,
-      'Work locally runs on under the message box\'s round top corners at least as far down as they are round, so that no notch shows there, and the box is drawn over it', rail);
+      'Work locally runs on under the message box\'s round top corners by at least their radius, so that no notch shows there, and the box is drawn over it', rail);
 
     /* ── Goal achieved ── */
     /* The goal's time as Codex would have counted it by the start of the turn that achieves it, written into the
@@ -195,9 +195,9 @@ async function run(t) {
     }
     const a = at[541];
     check(a.there && a.text === 'Goal achieved in 23m 25s' && standsOut(a.colourRgb, a.ground) && a.ruleWidth > 0 && standsOut(a.ruleRgb, a.ground),
-      'Goal achieved and the rule before it are in colours that show on the page', a);
+      'Goal achieved and the rule before it stand out from the background they are drawn on', a);
     check(a.there && near(a.mid, a.lastMid, 3) && a.left >= a.lastRight + 0.5 && !a.cut,
-      '541px: it is on the buttons\' line, after them and clear of them, whole', a);
+      '541px: it is on the buttons\' line after them, clear of them and not cut off', a);
     const n = at[262];
     check(n.there && n.top >= n.lastBottom - 0.5 && near(n.left, n.rowLeft) && !n.cut,
       '262px: where the row has no room for it after the buttons, it is on a line of its own under them, from the row\'s start, whole, as on Codex\'s page', n);
@@ -221,11 +221,11 @@ async function run(t) {
     await shot('cxg2-2-goal-rail-541', { features: ['codex goal rail'], part: EDITOR,
       expect: 'A Codex conversation tab whose page is 541px wide at its left. Over the message box, a panel of two rows a little narrower than the box, as far in at the left as at the right, with no visible edge, only its fill, its top corners round: "Pursuing goal Tidy the categories" with a target icon before it and three small icons at its right, and under it "Work locally" with its icon; the panel meets the box with no notch at the box\'s top corners. The reply above no longer has "Goal achieved" under it.' });
     await chat.evaluate(widen, 0);
-    /* The new goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step
+    /* Clear the new goal with its bar's Clear goal before the tab closes, so that a Codex conversation a later step
        starts does not come with it. */
     await chat.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
     const left = await until(() => chat.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
-    check(!!left, 'Clear goal on the goal bar leaves the conversation without its goal, so that the steps after this one start without it');
+    check(!!left, 'Clear goal on the goal bar leaves the conversation without a goal');
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
