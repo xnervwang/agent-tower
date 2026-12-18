@@ -11,24 +11,31 @@
  *          the mode in use reaching under its check as far as the row's words go, so that it is as wide as another
  *          mode's line
  *   head   "Mode" at 12/13 F and weight 500 on an F + 5px line, 4px over and under, and the keys at 0.85 F and weight
- *          400, each key 1.35 times its text high inside a 1px border (16.9px at 13px), at weight 500 with 4px corners
+ *          400, each key 1.35 times its text high inside a 1px border (16.9px at 13px), at weight 500 with 4px corners,
+ *          inside the head, which is clear of the first row
  *   pill   the mode pill as wide as its words and 31px more: 5px, its 16px icon and 4px before them, 6px after them
- * On a Claude Code page with its four modes the menu is 211px high at 13px, as the panel's. The Claude Code page runs
- * the stand-in claude program; the OpenCode page is a new conversation with the OpenCode the run starts.
+ * On a Claude Code page with its four modes the menu is 211px high at 13px, as the panel's. In a window zoomed out (one
+ * screen pixel more than a page pixel, as on the macOS runners) a key's and the menu's 1px edges are drawn one screen
+ * pixel wide each, and their heights are compared with those edges, within a screen pixel (screen-px.js); at one page
+ * pixel to a screen pixel the comparisons are the plain ones. The Claude Code page runs the stand-in claude program; the
+ * OpenCode page is a new conversation with the OpenCode the run starts.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
+const SP = require('./screen-px');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
-/* Read in the page: the mode menu's rows, head and keys as drawn, and the mode pill and the width of its words. */
+/* Read in the page: the mode menu's rows, head and keys as drawn, the mode pill and the width of its words, and one
+   screen pixel in the page's pixels (`screen`, 1 / devicePixelRatio, as screen-px.js screenPx reads it). */
 function readModeMenu() {
   const cs = (e) => getComputedStyle(e);
   const px = (v) => parseFloat(v) || 0;
   const rect = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, top: b.top, right: b.right, bottom: b.bottom, width: b.width, height: b.height }; };
   const chat = px(cs(document.body).getPropertyValue('--vscode-chat-font-size')) || 13;
+  const screen = window.devicePixelRatio > 0 ? 1 / window.devicePixelRatio : 1;
   const pick = document.querySelector('.mode-pick:has(#mode)');
   const sel = document.getElementById('mode');
   let pill = null;
@@ -39,7 +46,7 @@ function readModeMenu() {
     pill = { width: rect(pick).width, label, words: cx.measureText(label).width, select: rect(sel).width };
   }
   const md = document.querySelector('.mode-menu');
-  if (!md || md.hidden || !md.getClientRects().length) return { agent: document.body.dataset.agent || '', chat, pill, menu: null };
+  if (!md || md.hidden || !md.getClientRects().length) return { agent: document.body.dataset.agent || '', chat, screen, pill, menu: null };
   const head = md.querySelector('.mode-menu-head');
   const title = md.querySelector('.mode-menu-title');
   const keys = md.querySelector('.mode-menu-keys');
@@ -56,11 +63,11 @@ function readModeMenu() {
     };
   });
   return {
-    agent: document.body.dataset.agent || '', chat, pill,
+    agent: document.body.dataset.agent || '', chat, screen, pill,
     menu: { box: rect(md), head: head ? { box: rect(head), pad: [px(cs(head).paddingTop), px(cs(head).paddingBottom)] } : null,
       title: title ? { size: px(cs(title).fontSize), weight: cs(title).fontWeight, line: px(cs(title).lineHeight) } : null,
       keys: keys ? { size: px(cs(keys).fontSize), weight: cs(keys).fontWeight, text: keys.textContent } : null,
-      kbds: [...md.querySelectorAll('.mode-menu-keys kbd')].map((k) => ({ height: rect(k).height, size: px(cs(k).fontSize), weight: cs(k).fontWeight, radius: cs(k).borderTopLeftRadius })),
+      kbds: [...md.querySelectorAll('.mode-menu-keys kbd')].map((k) => ({ height: rect(k).height, top: rect(k).top, bottom: rect(k).bottom, size: px(cs(k).fontSize), weight: cs(k).fontWeight, radius: cs(k).borderTopLeftRadius })),
       rows },
   };
 }
@@ -88,8 +95,23 @@ function checkMenu(check, x, name) {
     `${name}: "Mode" at ${((F * 12) / 13).toFixed(2)}px and weight 500 on a ${F + 5}px line, 4px over and under`, { title: m.title, head: m.head });
   check(!!m.keys && near(m.keys.size, F * 0.85) && m.keys.weight === '400' && /Shift Tab to switch/.test(m.keys.text.replace(/\s+/g, ' ')),
     `${name}: "Shift Tab to switch" at ${(F * 0.85).toFixed(2)}px and weight 400`, m.keys);
-  check(m.kbds.length === 2 && m.kbds.every((k) => near(k.height, F * 0.85 * 1.35 + 2) && near(k.size, F * 0.85) && k.weight === '500' && k.radius === '4px'),
-    `${name}: each key ${(F * 0.85 * 1.35 + 2).toFixed(2)}px high at weight 500 with 4px corners`, m.kbds);
+  /* A key's two 1px edges as the screen draws them (1.44px each where a screen pixel is 1.44 page pixels). */
+  const px = x.screen > 0 ? x.screen : 1;
+  const key = F * 0.85 * 1.35 + 2 * SP.edge(1, px);
+  check(m.kbds.length === 2 && m.kbds.every((k) => SP.near(k.height, key, px) && near(k.size, F * 0.85) && k.weight === '500' && k.radius === '4px'),
+    `${name}: each key ${(F * 0.85 * 1.35 + 2).toFixed(2)}px high at weight 500 with 4px corners`, { screen: px, height: key, kbds: m.kbds });
+  const first = m.rows.find((r) => r.box.height > 0);
+  const room = px > 1 ? px : 0.5;
+  check(!!m.head && m.kbds.length === 2 && m.kbds.every((k) => k.top >= m.head.box.top - room && k.bottom <= m.head.box.bottom + room)
+    && !!first && first.box.top >= m.head.box.bottom - room,
+  `${name}: the keys inside the head, which is clear of the first mode`, { head: m.head && m.head.box, kbds: m.kbds.map((k) => [k.top, k.bottom]), first: first && first.box.top });
+}
+
+/* Whether a Claude Code menu `box` with its four modes is 211px high, as the panel's, its top and bottom 1px edges as
+   the screen draws them, within a screen pixel where one is more than a page pixel (screen-px.js). */
+function menuHigh(box, screen) {
+  const px = screen > 0 ? screen : 1;
+  return SP.near(box.height, 211 - 2 + 2 * SP.edge(1, px), px, 1);
 }
 
 /* t: { page, call, check, shot, until, folder, root, frameWith } */
@@ -123,7 +145,7 @@ async function run(t) {
         checkMenu(check, x, 'Claude Code');
         const modes = x.menu.rows.filter((r) => !r.off).map((r) => r.mode).join(',');
         if (near(x.chat, 13, 0.01) && modes === 'default,acceptEdits,plan,auto') {
-          check(near(x.menu.box.height, 211, 1), 'Claude Code: with its four modes the menu is 211px high, as the panel\'s menu is', x.menu.box);
+          check(menuHigh(x.menu.box, x.screen), 'Claude Code: with its four modes the menu is 211px high, as the panel\'s menu is', { screen: x.screen, ...x.menu.box });
         } else check(true, `Claude Code: the menu's height not compared (chat ${x.chat}px, modes ${modes})`);
         check(!!x.pill && near(x.pill.width - x.pill.words, 31), 'Claude Code: the mode pill 31px wider than its words', x.pill);
         await shot('mode-menu-rows-01-claude', { features: ['mode-menu-rows'], part: EDITOR,
@@ -158,4 +180,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readModeMenu, checkMenu };
+module.exports = { run, readModeMenu, checkMenu, menuHigh };
