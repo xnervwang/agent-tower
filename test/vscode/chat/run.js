@@ -3894,6 +3894,9 @@ async function main() {
     if (step('gap-page')) await require('./lib/gap-page').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line });
     if (step('narrow-composer')) await require('./lib/narrow-composer').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     if (step('retry')) await require('./lib/retry').run({ page, call, check, shot, until, sleep, frameWith, real });
+    /* An OpenCode page's failed row has Copy and Bookmark, which keeps the error among the bookmarks, in a tab and in the
+       side bar (lib/opencode-error-bookmark.js). */
+    if (step('opencode-error-bookmark')) await require('./lib/opencode-error-bookmark').run({ page, call, check, shot, until, sleep, real });
     if (step('gap-host')) await require('./lib/gap-host').run({ page, call, ext, check, shot, until, sleep, frameWith, real, line, folder: p.folder, out: OUT, chatUris, front, home: p.agentHome });
     if (step('model-groups')) await require('./lib/model-groups').run({ page, call, check, until, sleep, shot, frameWith, real });
     if (step('prefill')) await require('./lib/prefill').run({ page, call, ext, check, shot, until, sleep, frameWith, chatUris, front, real });
@@ -5271,8 +5274,9 @@ async function main() {
     /* The same room between running and ended call rows of one and two lines, and one caret after an Agent row's title,
        on a Claude Code page, from view-model items (lib/claude-tail-rows.js). */
     if (!real && step('claude-tail-rows')) await require('./lib/claude-tail-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
-       again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
+    /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy, Bookmark and Try again at rest,
+       its Bookmark keeps it among the bookmarks, and Try again sends what the panel sends, on the stand-in claude
+       program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code turn that ends in an API error shows the error's words once, in its failed row, for each kind of
        failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a

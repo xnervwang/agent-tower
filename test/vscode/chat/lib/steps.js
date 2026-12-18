@@ -42,6 +42,7 @@ const NEEDS = {
   'gap-page': [],
   'narrow-composer': [],
   retry: [],
+  'opencode-error-bookmark': [],
   'gap-host': [],
   'model-groups': [],
   prefill: [],
