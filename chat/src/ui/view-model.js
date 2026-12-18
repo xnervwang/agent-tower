@@ -1113,7 +1113,8 @@ function questionReplyOf(ev) {
 /* What a question event says of how it waits (src/engines/contract.js): `blocking: false`, with `autoResolveMs` when
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
-   itself, when known. An ordinary question carries none. */
+   itself, when known; `grant`, from Claude Code, for one whose card offers a second answer under Submit answer, as a
+   request offers it ({ allowSession?, places? }). An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -1129,6 +1130,13 @@ function questionWait(ev) {
   /* `source`: the request of Codex's program the question came from, 'requestUserInput' or 'elicitation' (an MCP
      server's form), which picks its chime (chimeOf). */
   if (ev.source === 'requestUserInput' || ev.source === 'elicitation') out.source = ev.source;
+  const g = ev.grant && typeof ev.grant === 'object' && !Array.isArray(ev.grant) && !ev.settled ? ev.grant : null;
+  if (g) {
+    out.grant = {
+      ...(g.allowSession && typeof g.allowSession === 'object' && !Array.isArray(g.allowSession) ? { allowSession: g.allowSession } : {}),
+      ...(Array.isArray(g.places) ? { places: g.places.filter((x) => x && typeof x === 'object') } : {}),
+    };
+  }
   return out;
 }
 
@@ -1487,7 +1495,7 @@ function leftRunning(s, id, status, at, outcome) {
    kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
    agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
-   itself. */
+   itself; a Pasted text's words and the text that went for a selection, as `text`. */
 const ATTACHMENT_DATA_MAX = 12e6;
 const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
@@ -1507,8 +1515,9 @@ function attachmentsOf(list) {
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
       ...(a.opened === true ? { opened: true } : {}),
-      /* A Pasted text's words, which the engine gives with it (src/engines/contract.js Attachment), for its card to open. */
-      ...(a.kind === 'document' && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
+      /* A Pasted text's words, and the text that went for a selection, which the engine gives with them
+         (src/engines/contract.js Attachment), for its card to open. */
+      ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
 /* A connector or plugin Codex suggests (a question's `suggestion`, src/engines/contract.js), its fields checked: the
@@ -3372,9 +3381,16 @@ function head(s) {
   /* Such a message sent while a request waits with no turn running: the conversation still waits for the request's
      answer, and runs from the moment the message goes (runs()). */
   const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
-  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : null;
+  /* A Codex conversation gives the user's message back before the turn that answers it starts (its userMessage, then
+     turnStart), and the message belongs to that turn (loose): its page is busy from the message given back on, as a
+     Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
+     update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
+     given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
+  const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'
+    ? s.loose.ids.map((id) => s.items[indexOf(id)]).find((it) => it && it.kind === 'user' && !it.hidden && !it.sending && !it.goal) || null : null;
+  const sentAt = sent ? (s.items[indexOf(s.sending[0].id)] || {}).at || null : next ? next.at || null : null;
   return {
-    status: sendingNow ? 'working' : s.status,
+    status: sendingNow || next ? 'working' : s.status,
     sending: sendingNow,
     /* Whether the conversation runs (runs()): what makes its page busy, its message box queue and Esc stop the turn. */
     runs: runs(s),

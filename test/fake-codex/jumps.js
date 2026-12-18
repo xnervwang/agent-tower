@@ -24,6 +24,8 @@
  *                         bgend <id> ends it, its item/completed naming the turn it started in
  *   plan <n>              the plan, with step n in progress
  *   usage <tokens>        the thread's tokens in use, of a 400000-token window
+ *   slowstart <ms>        the next turn to start says so (turn/started) `ms` milliseconds after it was asked for, as an
+ *                         app-server on a slow machine can, its message given back meanwhile
  *   end                   the turn ends
  * turn/interrupt ends such a turn at once, as interrupted, and stops reading its lines.
  *
@@ -135,6 +137,8 @@ const agents = new Map();
 const live = new Map();
 /* The commands kept running after their turn (keep), by the line's id: { threadId, turnId, item }. */
 const kept = new Map();
+/* How late the next turn to start says it started (slowstart), in milliseconds. */
+let startLag = 0;
 /* The stand-in's models with the names Codex lists its own by: a model's id written in capitals, as GPT-5.6-Sol for
    gpt-5.6-sol, from which the page tells the name a conversation's model will have before the list comes
    (chat/media/codex-chrome.js guessWidth). The stand-in's own list names them otherwise (GPT Test for gpt-test). */
@@ -273,12 +277,17 @@ function handle(method, params, fake) {
       const t = Number(a) || 0;
       const u = { totalTokens: t, inputTokens: t - 100, cachedInputTokens: 0, cacheWriteInputTokens: 0, outputTokens: 100, reasoningOutputTokens: 0 };
       n('thread/tokenUsage/updated', { tokenUsage: { total: u, last: u, modelContextWindow: 400000 } });
+    } else if (what === 'slowstart') {
+      startLag = Math.max(0, Number(a) || 0);
     } else if (what === 'end') {
       n('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
     }
   }
   let done = lines().length, busy = false;
-  setImmediate(() => n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } }));
+  const lag = startLag;
+  startLag = 0;
+  const started = () => n('turn/started', { turn: { id: turnId, items: [], status: 'inProgress', error: null } });
+  if (lag) setTimeout(started, lag); else setImmediate(started);
   const timer = setInterval(() => {
     if (busy) return;
     const all = lines();

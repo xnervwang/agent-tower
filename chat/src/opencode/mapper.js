@@ -238,14 +238,16 @@ function pathOfUri(uri) {
 /* OpenCode's lines for a selection sent with its text (2.4.1, `Wh()`): "\n[<absolute path>:<line>]\n<text>". */
 const SELECTION_PART = /\n\[((?:[A-Za-z]:)?[\\/][^\]\n]*?)(?::(\d+))?\]\n/g;
 
-/* { text, shown }: the replayed text up to the first selection OpenCode wrote into it, and those selections. */
+/* { text, shown }: the replayed text up to the first selection OpenCode wrote into it, and those selections, each
+   with the text that went for it: its "[<path>:<line>]" line and its lines, up to the next one. */
 function splitSelections(text) {
   const t = String(text || '');
   const found = [...t.matchAll(SELECTION_PART)];
   if (!found.length) return { text: t, shown: [] };
-  const shown = found.map((m) => {
+  const shown = found.map((m, i) => {
     const name = m[1].split(/[\\/]/).pop();
-    return { kind: 'selection', name: m[2] ? `${name}:${m[2]}` : name, path: m[1] };
+    const sent = t.slice(m.index + 1, i + 1 < found.length ? found[i + 1].index : t.length);
+    return { kind: 'selection', name: m[2] ? `${name}:${m[2]}` : name, path: m[1], text: sent };
   });
   return { text: t.slice(0, found[0].index), shown };
 }

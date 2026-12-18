@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The subagent filter's pill leads the right-hand buttons of the row under the message box, so that its words, which
- * change with what it shows (All, All · 1, Main, a subagent's title), move no other button:
+ * change with what it shows (Agents, Agents · 1, Main, a subagent's title), move no other button:
  *   the page          the template has the pill right after the row's spacer, before the information and sound
  *                     buttons, on every agent's page
  *   the clock         a Claude Code page puts the prompt cache's clock, and the changes button where the page has no

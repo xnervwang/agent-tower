@@ -110,7 +110,7 @@ test('a model change and a rerouted request are lines across the log with their 
 });
 
 test("on a Codex page a waiting request stays over the message box, as on the other agents' pages, and Codex adds its keys", () => {
-  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}const share = C\.subagentShare\(item\);/);
+  assert.match(PAGE, /if \(CT\) CT\.paintItem\(entry, item\);\n {4}else if \(RO && [^\n]*\n {4}const share = C\.subagentShare\(item\);/);
   assert.match(PAGE, /menuOpen: \(\) => !!menu/);
   assert.doesNotMatch(CSS, /cx-request-open #composer/, 'the message box stays');
   assert.doesNotMatch(CSS, /\.cx-asking \.q-self/, 'the line counting down to the agent answering by itself is drawn');

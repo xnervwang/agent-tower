@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * The order in which other conversations' senders first spoke in each conversation, which gives each sender's round
- * mark its colour (media/chat.js slotOf: the n-th sender takes the palette's n-th colour), kept for the whole machine
- * in the extension's global state, so that every tab, every window and a conversation opened again draw a sender in the
- * same colour, also when a page shows only the latest turns of a long conversation first and the earlier ones come
- * later on Show older messages: a sender keeps its place once it has one, and one first drawn later goes after the
- * others. Each conversation is a key of its own, `${KEY}<conversation id>` holding { keys, at }, so that windows writing
- * at the same time do not undo each other; only the MAX_KEPT conversations written last are kept, and at most MAX_KEYS
+ * For each conversation, the order in which senders from other conversations first appeared in it. The order gives each
+ * sender's round mark its colour (media/chat.js slotOf: the n-th sender takes the palette's n-th colour) and is kept
+ * for the whole machine in the extension's global state, so that a sender has the same colour in every tab and window
+ * and after the conversation is opened again, also when a page shows only the latest turns of a long conversation first
+ * and the earlier ones come later on Show older messages: one first drawn later goes after the others. Each
+ * conversation is a key of its own, `${KEY}<conversation id>` holding { keys, at }, so that windows writing at the same
+ * time do not undo each other; only the MAX_KEPT most recently written conversations are stored, and at most MAX_KEYS
  * senders of each.
  *
  * createPeerOrder({ memo }): memo is the global state. get(id) is the conversation's senders in order; add(id, keys)
- * puts the keys it does not have yet after them, in the order given, and gives the order as it is then.
+ * appends the keys not yet listed, in the order given, and returns the updated order.
  */
 const KEY = 'agentTower.chat.peerOrder:';
 const MAX_KEPT = 200;
@@ -30,7 +30,6 @@ function createPeerOrder({ memo, max = MAX_KEPT, now = Date.now } = {}) {
     if (!ok || !id) return [];
     return keysOf(memo.get(name(id)));
   }
-  /* The conversations written longest ago go once there are more than `max`. */
   function prune() {
     if (typeof memo.keys !== 'function') return;
     const mine = memo.keys().filter((k) => k.startsWith(KEY));

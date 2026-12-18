@@ -172,7 +172,7 @@ test('Enter answers a waiting request with its first answer from the empty messa
   assert.equal(P.enterAnswers(box, box, card, false), false, 'words in the box: Enter sends them');
   box.value = '';
   assert.equal(P.enterAnswers(box, box, card, true), false, 'a list over the box takes Enter');
-  assert.equal(P.enterAnswers(card, box, card, false), true, 'the card itself, after a click on it');
+  assert.equal(P.enterAnswers(card, box, card, false), true, 'the card itself, where the keyboard can put the focus');
   assert.equal(P.enterAnswers(words, box, card, false), true, 'what the card says');
   assert.equal(P.enterAnswers(allow, box, card, false), false, 'a button of the card presses itself');
   assert.equal(P.enterAnswers(inner, box, card, false), false, 'and so it does from inside it');
@@ -182,14 +182,14 @@ test('Enter answers a waiting request with its first answer from the empty messa
   assert.equal(P.enterAnswers(null, box, card, false), false);
 });
 
-test('the page wires Enter to the request: from the empty box before it is sent, on the card a click puts the focus on, its first answer that can be pressed', () => {
+test('the page wires Enter to the request: from the empty box before it is sent, on the card with the focus on it, its first answer that can be pressed', () => {
   assert.match(body('openPermission'), /if \(at && !\(e\.el && e\.el\.contains\(at\)\)\) continue;/, 'the request whose card holds the focus');
   assert.match(body('answerFirst'), /const first = \(entry\.decide \|\| \[\]\)\.find\(\(b\) => !b\.hidden && !b\.disabled\);\n\s*if \(!first\) return false;\n\s*answer\(entry, first\.dataset\.decision\);/);
   assert.match(PAGE, /if \(e\.key === 'Enter' && !composing && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !attached\(\)\) \{\n\s*const waiting = openPermission\(\);\n\s*if \(waiting && P\.enterAnswers\(input, input, waiting\.el, !!\(menu && menu\.items\.length\)\) && answerFirst\(waiting\)\) \{ e\.preventDefault\(\); return; \}\n(?:[^\n]*\n){4}\s*\}\n\s*if \(!\(menu && menu\.items\.length\) && T\.reverseKey\(/,
     'in the box, before Enter would send or queue');
   assert.match(PAGE, /if \(e\.key === 'Enter' && !e\.shiftKey && !e\.ctrlKey && !e\.metaKey && !e\.altKey && document\.activeElement !== input\) \{\n\s*const at = document\.activeElement;\n\s*const on = openPermission\(at === log \? undefined : at\);\n\s*if \(on && \(at === log \? !menu && !on\.el\.classList\.contains\('folded'\) : P\.enterAnswers\(at, input, on\.el, !!menu\)\) && answerFirst\(on\)\) \{ e\.preventDefault\(\); return; \}/,
     'on the card, or on the log as on Codex\'s panel');
-  assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.el\.tabIndex = -1;/, 'a permission request\'s card takes the focus on a click');
+  assert.match(PAGE, /entry\.el = el\('div', 'permission'\);\n(?:\s*\/\*[^\n]*\*\/\n)?\s*entry\.el\.tabIndex = -1;/, 'a permission request\'s card can take the focus');
   assert.match(PAGE, /entry\.el = el\('div', 'permission q-approval'\);\n\s*entry\.el\.tabIndex = -1;/, 'and an approval\'s');
   assert.match(CSS, /\n\.permission:focus \{\n  outline: none;\n\}/);
 });

@@ -8,7 +8,8 @@
  * (media/claude-row-look.css): its --chat-margin, max(16px, half of what is left of 1280px), at both sides of the log,
  * the log's scrollbar counted in the right one; the pinned message and the find bar over the same column; an open
  * request as wide as the message box. While the rail can show, the right side keeps at least the rail's room, 35px
- * beside the scrollbar. The declarations are worked out here for pages of
+ * beside the scrollbar, and the rail stands at the scrollbar's left and 4px over the topmost open request; where it has
+ * no room there it is hidden while the request waits. The declarations are worked out here for pages of
  * the widths the panel was measured at and held against its readings.
  */
 const test = require('node:test');
@@ -147,4 +148,49 @@ test('in the pages between 1312 and 1370 pixels, whose margin is wider than 16px
     assert.deepEqual(v.column, [margin, W - RAIL_ROOM - 10]);
     assert.deepEqual(v.card, [margin, margin + 1280]);
   }
+});
+
+/* ---- the rail beside the scrollbar and over an open request (rail-over.js) ---- */
+
+/* The declarations of the sheet's rule for exactly `selector`, its later rules over its earlier ones. */
+function declsAll(selector) {
+  const found = SHEET_RULES.filter((x) => x.selectors.includes(selector));
+  assert.ok(found.length, `a rule for ${selector}`);
+  return Object.assign({}, ...found.map((x) => x.decls));
+}
+/* The rail's buttons' width (chat.css .rail-btn). */
+const RAIL_W = Number((CHAT_CSS.match(/\n\.rail-btn \{[^}]*\n\s*width: (\d+)px;/) || [])[1]);
+const RAIL_H = 166;
+
+test('the rail stands at the scrollbar\'s left, so that it covers no part of the scrollbar, and ends 8px from the log\'s column', () => {
+  assert.equal(RAIL_W, 27, 'chat.css gives the rail\'s buttons their width');
+  assert.equal(declsAll(`${PAGE} #rail`).right, 'var(--sb, 0px)');
+  for (const W of [300, 463, 700, 1200]) {
+    for (const sb of [10, 0]) {
+      const v = laidOut(W, { nav: true, sb });
+      const railLeft = W - sb - RAIL_W;
+      assert.equal(railLeft - v.column[1], 8, `${W}px, a scrollbar ${sb}px wide: the column ends 8px short of the rail`);
+    }
+  }
+});
+
+test('the rail ends 4px over the topmost open request where it has room, and is placed as before without one', () => {
+  const top = declsAll(`${PAGE} #rail`).top;
+  assert.match(top, /var\(--rail-ask-top, 100%\) - 4px - var\(--rail-h\) \/ 2/, 'the rail reads where the topmost request starts');
+  const at = (h, vars) => length(top, h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px', ...vars });
+  const before = CHAT_CSS.match(/\nbody:not\(\[data-agent="Codex"\]\) #rail \{\n\s*top: ([^;]+);/);
+  assert.ok(before, 'chat.css places the rail of a Claude Code or OpenCode page');
+  const shared = (h) => length(before[1].replace(/\s+/g, ' '), h, { '--rail-h': `${RAIL_H}px`, '--fade': '24px', '--float-h': '133px', '--mid-top': '0px' });
+  for (const h of [500, 760, 1000]) assert.equal(at(h, {}), shared(h), `${h}px: with no request the rail is where chat.css puts it`);
+  for (const ask of [600, 420, 300, 180]) {
+    const mid = at(760, { '--rail-ask-top': `${ask}px` });
+    assert.ok(mid + RAIL_H / 2 <= ask - 4 + 1e-9, `a request starting ${ask}px down: the rail ends 4px over it at the most (its middle at ${mid})`);
+    assert.ok(mid - RAIL_H / 2 >= 4 - 1e-9, 'and starts no higher than 4px under the log\'s top');
+  }
+});
+
+test('with no room for the rail over it, the rail is hidden while the request waits, and the request keeps the message box\'s width', () => {
+  assert.equal(declsAll('body #rail.rail-by').visibility, 'hidden', 'hidden, keeping its size for rail-over.js to measure, by a rule of every agent\'s page');
+  assert.ok(!SHEET_RULES.some((x) => x.selectors.some((sel) => /\.(permission|question)\.rail-by|#bottom\.rail-by/.test(sel))), 'no request or bar of the page leaves the rail\'s column');
+  for (const W of [300, 700, 1200]) assert.deepEqual(laidOut(W, { nav: true, sb: 10 }).card, [16, W - 16], `${W}px: the request as wide as the message box`);
 });

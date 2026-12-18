@@ -4,20 +4,20 @@
 
 'use strict';
 /*
- * The one line a message that is not the user's own words folds to, on every agent's page, as the Claude Code panel's
- * new look draws a message another conversation or a subagent sent: small grey words in the middle of the log, as its
- * notices' lines are, "Message from <name>: <its first words>" and a chevron, and a click shows the whole message under
- * the line. It folds a scheduled wake-up's prompt
- * ("Scheduled wake-up", with what fired it in the line's hover), a message from another conversation, one a subagent of
- * this conversation sent or the report it handed back; your messages, those a supervisor passed on for you among them,
- * and the messages Agent Tower passes on, a group chat's members' and a background session's, keep their box. The page loads it as window.LineMsg before chat.js; the
- * tests require it.
+ * On every agent's page, a message that did not come from the user folds to one line, as the Claude Code panel's new
+ * look draws a message another conversation or a subagent sent: small grey words in the middle of the log, like its
+ * notices' lines, "Message from <name>: <its first words>" and a chevron; a click shows the whole message under the
+ * line. A scheduled wake-up's prompt folds this way ("Scheduled wake-up", with what fired it in the line's hover), and
+ * so do a message from another conversation, one a subagent of this conversation sent, and the report a subagent handed
+ * back. Your messages, those a supervisor passed on for you among them, and the messages Agent Tower passes on (from a
+ * group chat's members or a background session) keep their box. The page loads it as window.LineMsg before chat.js;
+ * the tests require it.
  *
- * lineOf(item, zh) says what the line of a user item says: { kind, icon, label, preview, tip }, or null for one that
- * keeps its box; `zh` for a page whose badges are in Chinese. paint(entry, item, { doc, zh, time }) gives the row of
- * user item `item` (`entry.el`, with the message's box after it) that line in front, or takes it off: the row is marked
- * `line-msg` while it has one, `line-open` while the message shows under it; the line is a button that Enter and Space
- * press too, which says whether it is open. Returns whether the row has the line.
+ * lineOf(item, zh) gives what a user item's line shows: { kind, icon, label, preview, tip }, or null for one that keeps
+ * its box; `zh` for a page whose badges are in Chinese. paint(entry, item, { doc, zh, time }) puts that line in front
+ * of the row of user item `item` (`entry.el`, which holds the message's box after it), or takes it off: the row is
+ * marked `line-msg` while it has one, `line-open` while the message shows under it; the line is a button that Enter and
+ * Space press too, which says whether it is open. Returns whether the row has the line.
  */
 (function (root, factory) {
   const api = factory();
@@ -26,8 +26,6 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   const oneLine = (t) => String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
   const WAKE = Object.freeze({ en: 'Scheduled wake-up', zh: '定时唤醒' });
-  /* The origins of the messages the program brings that fold: another session's (SendMessage), a subagent's while it
-     runs and the report it hands back. A message Agent Tower passes on, a group chat's among them, keeps its box. */
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
   const WAKE_TIP = Object.freeze({ en: 'Sent by the wake-up this conversation set, not by you', zh: '这条消息由这个对话设下的定时唤醒发出，不是你发的' });
 
@@ -44,7 +42,7 @@
     const report = item.origin === 'subagent-report';
     const label = `${report ? 'Report from' : 'Message from'} ${name}`;
     const what = sub ? (report ? 'The report a subagent of this conversation handed back' : 'A message a subagent of this conversation sent while it ran')
-      : 'A message from another session';
+      : 'A message from another conversation';
     return { kind: sub ? 'subagent' : 'message', icon: sub ? 'hubot' : 'comment', label, preview: oneLine(item.text), tip: `${what}, not one you typed` };
   }
 
