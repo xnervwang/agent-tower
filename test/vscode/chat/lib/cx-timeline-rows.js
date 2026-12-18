@@ -577,9 +577,8 @@ async function tabWords(t) {
         expect: `The editor area split in two: on the left a Codex conversation about ${want} pixels wide, the message "Which importer reads the refunds file?" and its reply "The CSV importer reads it."; on the right an empty editor group. Under the message box's field two lines, inside the box: the first +, /, the model's whole name, IDE context with its icon and its whole words "IDE context", then at the right end the approval mode as its whole words "Ask for approval" with no icon before them and the round send button; the second the information, Focus view and sound buttons at its left and the round context ring at its right end. No button's words are cut short to a letter or two, or to half of them and an ellipsis.` };
       if (want === 541) await shot('cx-tl-plan-tab-541', look); else await shot('cx-tl-plan-tab-500', look);
     }
-    /* The share of the window in use after the context ring, as the official panel's meter writes it beside its ring,
-       786 and 541 pixels wide: its words whole, after the ring's circle and level with it, the row clean, and on one
-       line at least GROUP_ROOM between its groups. */
+    /* The share of the window in use, after the context ring as the official panel's meter shows it, read 786 and 541
+       pixels wide. */
     const used = viewOf(events, now);
     await post(chat, { ...used, head: { ...used.head, contextPct: 2 } });
     for (const want of [786, 541]) {
@@ -652,7 +651,6 @@ function readSideRow() {
     past: parts.filter((p) => p.right > b.right + 1 || p.left < b.left - 1).map((p) => p.what) };
 }
 
-/* The side bar's row passes rowClean. Where `three`, the information, Focus view and sound buttons are in the row. */
 function sideRowClean(r, three = false) {
   if (!r || !r.lines.length) return false;
   const down = r.lines[r.lines.length - 1];
@@ -884,8 +882,7 @@ async function cards(t) {
   const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
   check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
-  /* The stand-in's turn changes no file, so View changes is hidden on this card: it is shown while the card is read,
-     and hidden again after. */
+  /* The stand-in's turn changes no file, so View changes is hidden on this card. */
   await pointerAway(chat);
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
   const look = await chat.evaluate(() => {
@@ -1034,7 +1031,7 @@ async function cards(t) {
     'the row of an image looked at says Viewed an image and nothing after it, no file and no folder', viewed);
   check(!!viewed && viewed.icon && !!viewed.iconBox && Math.abs(viewed.iconBox[0] - viewed.iconBox[1]) <= 1 && viewed.gap >= 2 && viewed.gap <= viewed.iconBox[0]
     && Math.abs(viewed.iconMid - viewed.nameMid) <= 1,
-    'its words come after the icon of a photo over a tilted card; the icon is square and level with the words, with a gap no wider than itself between them', viewed);
+    'its words come after the icon of a photo over a tilted card; the icon is square and level with the words', viewed);
   await pointerAway(chat);
   await quiet(call);
   await shot('cx-tl-cards', { features: ['codex-row-looks'], part: '#workbench\\.parts\\.editor',
@@ -1079,9 +1076,7 @@ async function cards(t) {
 }
 
 /* A turn that added one file, with the diff of it as Codex's replay gives it (git's new file mode line before its
-   name): once the pointer has stayed on the card's head, the file's diff opens over the page above the card, leaving
-   the head uncovered, centred on the card's box and no wider; under the pointer View changes has no tip and takes a
-   different fill. */
+   name). */
 async function oneFileCard(t, chat, now) {
   const { check, sleep, until } = t;
   const at = (sec) => now - 30000 + sec * 1000;
@@ -1174,7 +1169,6 @@ async function oneFileCard(t, chat, now) {
   await hoverOn(chat, '#log .changes-card .changes-view');
   await sleep(900);
   const lit = await chat.evaluate(readViewLit);
-  /* Fails where the pointer changes nothing on it, or lights it with a fill that does not show. */
   check(lit.fill !== rest.fill && alphaOf(lit.fill) > 0 && !lit.tip && !lit.title && lit.name === 'View changes',
     'under the pointer View changes takes a different fill, one that shows; it has no tip', { lit, rest });
   await pointerAway(chat);
@@ -1221,9 +1215,8 @@ async function undoSpinner(t, chat) {
   check(!!drawn && drawn.same && drawn.content === '""' && parseFloat(drawn.width) > 0 && Math.abs(parseFloat(drawn.width) - parseFloat(drawn.height)) <= 1
     && parseFloat(drawn.height) <= drawn.button && drawn.fill === drawn.colour,
     'while a press of Undo is under way its icon is Codex\'s spinner, a ring under an arc; it is square, no taller than Undo and in the words\' colour, and not a codicon glyph', drawn);
-  /* Fails for a spinner that does not turn, or stops after a turn. */
   check(!!r && (r.reduced ? r.name === 'none' : r.name === 'codicon-spin' && parseFloat(r.duration) > 0 && r.count === 'infinite'),
-    'and keeps turning (still where motion is reduced)', r && { name: r.name, duration: r.duration, timing: r.timing, count: r.count, reduced: r.reduced });
+    'and keeps turning, or stands still where motion is reduced', r && { name: r.name, duration: r.duration, timing: r.timing, count: r.count, reduced: r.reduced });
 }
 
 /* In the light themes Light 2026 and Light Modern too, View changes takes a different fill under the pointer. Each

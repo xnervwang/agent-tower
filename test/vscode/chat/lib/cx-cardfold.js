@@ -33,7 +33,7 @@ function viewOf(now) {
   ], now);
 }
 
-/* In the page: the open request card and its fold button, and whether anything is drawn over the button's middle. */
+/* In the page: the open request card and its fold button. */
 function readCard() {
   const card = document.querySelector('#log .permission:not(.settled)');
   const title = card && card.querySelector('.perm-title');
@@ -97,7 +97,7 @@ async function run(t) {
         { fold: got.fold, card: got.card, firstRight: got.firstRight, own: got.foldOwn });
       const c = got.chevron;
       check(Math.abs(got.fold.width - got.fold.height) <= 1 && !!c && c.w > 0 && c.h > 0 && c.w <= c.room[0] && c.h <= c.room[1] && c.centred,
-        `${at}: the fold button is square and its chevron lies wholly inside it, centred`, { fold: got.fold, chevron: c });
+        `${at}: the fold button is square and its chevron lies wholly inside it`, { fold: got.fold, chevron: c });
       check(Math.abs(got.title.height - got.line * got.lineCount) <= 1.5, `${at}: the title is only as tall as the question's ${got.lineCount} line(s), with no line for the button`,
         { title: got.title.height, line: got.line, lines: got.lineCount });
       if (width === 400) check(got.lineCount === 1, `${at}: "Allow this command?" is one line`, got);

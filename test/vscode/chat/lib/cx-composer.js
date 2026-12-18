@@ -59,7 +59,6 @@ function standsOut(a, b) {
 }
 /* Whether boxes `a` and `b` ({ left, right, top, bottom }) share any area, `slack` pixels of touching allowed. */
 const overlap = (a, b, slack = 0.5) => !!a && !!b && a.left < b.right - slack && b.left < a.right - slack && a.top < b.bottom - slack && b.top < a.bottom - slack;
-/* Whether box `a` lies inside box `b`, to within `slack` pixels. */
 const inside = (a, b, slack = 1) => !!a && !!b && a.left >= b.left - slack && a.right <= b.right + slack && a.top >= b.top - slack && a.bottom <= b.bottom + slack;
 const FAKE = path.join(REPO, 'test', 'fake-codex-app-server.js');
 /* This file is one of them too (handle() at its end). */
@@ -406,8 +405,7 @@ function readReasoning() {
 }
 /* "/" lists Reasoning (the stand-in's account takes an OpenAI sign-in) led by Codex's brain in the place and the colour
    of the other rows' icons, the lit row's own colour once "/reasoning" lights it; Enter opens its list, each effort led
-   by the brain in the colour of its words. Each brain is drawn whole inside its icon, not dimmed away, and level with
-   its row's name. */
+   by the brain in the colour of its words. Each brain is drawn whole inside its icon and level with its row's name. */
 async function reasoningIcons(t, chat) {
   const { page, check, until } = t;
   const px = await SP.screenPx(chat);
@@ -722,7 +720,7 @@ async function pageStep(t) {
   const news = await until(() => chat.evaluate(readToBottom).then((b) => (b.news ? b : null)), 5000);
   check(!!news && news.title === 'Jump to bottom: new messages' && parseFloat(news.dot) > 0 && SP.near(parseFloat(news.dot), parseFloat(news.dotHigh), px, 1)
     && standsOut(news.dotColour, news.ground) && !!news.ring && news.ring !== 'none',
-    'rows that come in below mark it with a round dot that stands out from the button and has a ring setting it off, and its title says there are new messages', news || await chat.evaluate(readToBottom));
+    'rows that come in below mark it with a round dot that stands out from the button, and its title says there are new messages', news || await chat.evaluate(readToBottom));
   await shot('cx-composer-tobottom', { features: ['codex to bottom'], part: EDITOR,
     expect: 'A Codex conversation scrolled to its top ("What does part 1 of the parser do?" and its answer). Just above the bottom area, in the middle of the page, a small round button with a down arrow and a small orange dot on its top right corner. No three dots under it and no pill with words.' });
   await chat.click('#toBottom');
