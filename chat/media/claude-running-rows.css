@@ -128,7 +128,7 @@ body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end[hidden]
   display: none;
 }
 /* Needs input, Working, Failed and Stopped are the outcome pill, a failure's in the error ink. */
-body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill > .agent-end-words {
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.outcome-pill > .agent-end-words {
   padding-inline: .5em;
   border-radius: 1em;
   outline: 1px solid transparent;
@@ -137,15 +137,15 @@ body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill > 
   color: var(--cc-ink-read);
   font-weight: 500;
 }
-body.vscode-light[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill > .agent-end-words {
+body.vscode-light[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.outcome-pill > .agent-end-words {
   background: color-mix(in srgb, var(--cc-ink-strong) 15%, transparent);
   color: var(--cc-ink-strong);
 }
-body.vscode-high-contrast[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill > .agent-end-words {
+body.vscode-high-contrast[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.outcome-pill > .agent-end-words {
   outline-color: var(--vscode-contrastBorder);
   background: none;
 }
-body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.pill.failed > .agent-end-words {
+body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .agent-end.outcome-pill.failed > .agent-end-words {
   background: color-mix(in srgb, var(--cc-error-mark, var(--vscode-errorForeground)) 17%, transparent);
   color: var(--cc-error-text, var(--vscode-errorForeground));
 }
