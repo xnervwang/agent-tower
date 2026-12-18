@@ -1366,11 +1366,11 @@
 
     /* As Codex's panel draws it, in the message box's place, the message box hidden meanwhile with what is written in
        it: the question with its shield, why with Learn more., and under a rule at its foot Keep manual approvals and
-       Approve for me ⏎, which takes the focus as the card appears, so Enter chooses it. Approve for me puts the
-       conversation in that mode; Keep manual approvals tells the host, which keeps it for every conversation, and the
-       suggestion is not shown again; either one puts the message box back. Its row in the log takes no room. The card
-       is the latest suggestion's, and none shows once that one is chosen or while the conversation is in Approve for me
-       mode. */
+       Approve for me ⏎, which takes the focus as the card appears, so Enter chooses it, unless the user is typing in
+       another field then (nudgeTakesFocus). Approve for me puts the conversation in that mode; Keep manual approvals
+       tells the host, which keeps it for every conversation, and the suggestion is not shown again; either one puts the
+       message box back. Its row in the log takes no room. The card is the latest suggestion's, and none shows once that
+       one is chosen or while the conversation is in Approve for me mode. */
     let nudgeOff = false;
     let mode = '';
     const nudges = new Set();
@@ -1380,6 +1380,18 @@
       || !!(STOP_BANNERS[item.otherKind] && STOP_BANNERS[item.otherKind].owned));
     /* A card that appears now, rather than one drawn again from the log, takes the focus. */
     const fresh = (item) => typeof deps.now === 'function' && Number(item && item.at) > 0 && Math.abs(deps.now() - Number(item.at)) < FRESH_MS;
+    /* Whether the card that has just appeared takes the focus onto Approve for me: from the message box, which the card
+       takes the place of and hides, as Codex's card takes it from its box, and from what takes no typed text, such as
+       the page itself, the log or a button, or with nothing focused; not from another field the user may be typing in,
+       such as the Find in session bar's, a rename's or an editable part, where the Enter that ends what they type
+       would choose Approve for me. Those are the fields an approval that comes in leaves the focus in
+       (codex-chrome.js askTakesFocus), looked up here when the card appears, since the page loads that file after
+       this one. */
+    const nudgeTakesFocus = () => {
+      const active = typeof document !== 'undefined' ? document.activeElement : null;
+      const CH = typeof self !== 'undefined' ? self.CodexChrome : null;
+      return active === deps.input || !CH || CH.askTakesFocus(active, deps.input);
+    };
     /* What a banner over the message box goes before: the suggestion's card while it takes the message box's place, and
        over the panel joined to the top of either, the goal's row and Work locally (goal-bar.js, codex-chrome.js), not
        between that panel and the box. */
@@ -1432,7 +1444,7 @@
       entry.card = card;
       nudges.add(entry);
       fillOther(entry, item);
-      if (fresh(item) && nudgeShown === entry) setTimeout(() => { if (nudgeShown === entry) approve.focus(); }, 0);
+      if (fresh(item) && nudgeShown === entry) setTimeout(() => { if (nudgeShown === entry && nudgeTakesFocus()) approve.focus(); }, 0);
     }
     function fillOther(entry, item) {
       if (entry.buffering) { fillBuffering(entry, item); return; }

@@ -260,7 +260,7 @@ To allow one retry, type `/approve` and choose an action from the ten latest den
 
 If automatic review denies too many requests in one turn, Codex ends the turn. The log shows `Turn ended by Auto-review` and `This turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.`
 
-In **Ask for approval**, the chat page asks `Want fewer approval prompts?` once per conversation, after your third manual approval. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question in every conversation.
+In **Ask for approval**, the chat page asks `Want fewer approval prompts?` once per conversation, after your third manual approval. The question replaces the message box, and the focus moves to **Approve for me**, so Enter chooses it. If you are typing in another field, such as the Find bar, the focus stays there. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question in every conversation.
 
 ### The Windows sandbox
 
