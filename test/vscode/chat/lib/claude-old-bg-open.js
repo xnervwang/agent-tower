@@ -319,6 +319,8 @@ async function run(t) {
       await open(live.id);
       await sleep(SETTLE_MS);
       const reopened = told().length;
+      /* The page found again, the one before the reload and the close being gone. */
+      await live.refind(30000);
       observed.live = { job: ENDS.session.job, first: first ? first.length : 0, later, reloaded, reopened };
       keep();
       check(later === 1 && reloaded === 1 && reopened === 1,
