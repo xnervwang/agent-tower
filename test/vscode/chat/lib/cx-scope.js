@@ -16,7 +16,8 @@
  *   model        a model picked on a page of window A goes with that conversation's next turn; a conversation started
  *                in window B afterwards starts on Codex's default, and Codex's configuration is not written
  *   recent       Recent models on a page of window B lists the model and effort of the turn a conversation of
- *                window A ran at High, an effort neither window B's conversation nor the models Codex lists have
+ *                window A ran at High, which is neither the effort of window B's conversation nor the default of
+ *                any model Codex lists
  *   effort, plan the effort and plan mode picked on a page of window A go with that conversation's next turn alone
  *   focus        Focus view turned on in a conversation of window A is that conversation's alone: off in window B's
  *                conversation and in a new one, and on again when window B opens the first one
@@ -181,8 +182,7 @@ async function run(t) {
     check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model writes no model to Codex's configuration", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
-    /* GPT Other, the model picked above, takes Low and starts on Codex's default effort, so a turn at Low shows the
-       pick. */
+    /* Low: an effort GPT Other, the model picked above, takes, and the default Codex lists for it. */
     const settingsBefore = asked('thread/settings/update').length;
     await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); api.postMessage({ type: 'setOption', id: 'effort', value: 'low' }); api.postMessage({ type: 'setOption', id: 'collaborationMode', value: 'plan' }); });
     await sleep(800);

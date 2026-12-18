@@ -147,7 +147,7 @@ async function run(t) {
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const tally = [];
   const keepIt = (side, name, got) => { if (got) fs.writeFileSync(path.join(keep, `${side}-${name}.json`), JSON.stringify(got)); };
-  /* Logs each jump in `got` as a note and adds a line to the tally. */
+  /* Logs up to 40 of the jumps in `got` as notes and adds a line to the tally. */
   const report = (side, name, got) => {
     keepIt(side, name, got);
     if (!got) { tally.push({ side, name, read: false }); return; }
@@ -223,7 +223,7 @@ async function run(t) {
           if (allow) allow.click();
           return null;
         }, END).catch(() => null), 90000, 300);
-        check(!!done, `${STEP}: ${side}: the page shows the whole of the model's turn`);
+        check(!!done, `${STEP}: ${side}: the page shows the last words of the model's turn`);
         await f.evaluate(JW.mark, 'after');
         await framesMore(f, 120);
         report(side, 'turn', await f.evaluate(JW.stop).catch(() => null));

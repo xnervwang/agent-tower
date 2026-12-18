@@ -5,11 +5,11 @@
 'use strict';
 /*
  * A question Codex answers by itself when nobody does (Codex 0.177 and later ask every request_user_input question so,
- * isBlocking false): its card gets the line counting down to Codex's answer, over the box that holds the question's
- * form. The card's form is in a box of its own by then (chat.js answeredRow), so the line cannot go before the form as
- * a child of the card; drawing it there throws, and the page shows Couldn't show this part in place of the question.
- * The page's own answeredRow, paintAskState and paintSelfAnswer run here on nodes that throw as a page's do when a node
- * is put before one that is not a child.
+ * isBlocking false): its card gets a line counting down to that answer, over the box that holds the question's form.
+ * The card's form is in a separate box by then (chat.js answeredRow), so the line cannot go before the form as a child
+ * of the card; drawing it there throws, and the page shows Couldn't show this part in place of the question. The
+ * page's own answeredRow, paintAskState and paintSelfAnswer run here on nodes that throw the way a browser's do when a
+ * node is put before one that is not a child.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -68,7 +68,7 @@ function cut(from, to) {
 }
 
 const NOW = 1_000_000;
-/* The page's answeredRow and paintSelfAnswer; the timers they start are kept in `timers`. */
+/* The page's answeredRow and paintSelfAnswer. */
 function page() {
   const timers = new Map();
   let next = 0;
@@ -120,7 +120,7 @@ test('a Codex question that does not block gets its countdown line over the box 
   assert.equal(entry.form.parentNode, entry.qBox, 'drawing the line leaves the form in its box');
   assert.equal(entry.selfLine.textContent, 'Codex answers this itself in 90s if you do not.');
   assert.equal(entry.selfLine.hidden, false);
-  assert.equal(P.timers.size, 1, 'a timer counts the line down');
+  assert.equal(P.timers.size, 1, 'one timer is set for the countdown');
 });
 
 test('filling the card again keeps the first line; settling the question hides it and stops its timer', () => {
