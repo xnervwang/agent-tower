@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * What Codex's own page shows for a few of its switches, read from the openai.chatgpt extension (OFFICIAL), for
- * test/vscode/chat/run.js (step cx-scope-official), so that lib/cx-scope.js and the pages of Agent Tower can be held
- * against it. The step runs that page in a VS Code of its own with only that extension installed, whose CODEX_HOME
+ * What Codex's own page shows for a few of its switches, read from the openai.chatgpt extension (official() below),
+ * for test/vscode/chat/run.js (step cx-scope-official), so that lib/cx-scope.js and the pages of Agent Tower can be
+ * held against it. The step runs that page in a VS Code of its own with only that extension installed, whose CODEX_HOME
  * holds a config.toml with a model provider that needs no sign-in and answers nothing (no turn finishes). The step
  * looks at:
  *   full access  what the composer shows once Full access is picked: a dialog, a warning over the message box and how
@@ -18,7 +18,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const OFFICIAL = 'openai.chatgpt@26.1215.22330';
+/* openai.chatgpt at the version the comparisons pin, or the one AGENT_TOWER_CHAT_CODEX_OFFICIAL names (an id@version,
+   or a .vsix, for a machine with no way to the marketplace): lib/cx-compare.js official(). */
+const { official } = require('./cx-compare');
 const PROBE = 'History probe one';
 /* The config.toml for the official extension's codex: analytics, metrics export and plugin directory sync are turned
    off, since each would reach beyond this machine. */
@@ -70,7 +72,7 @@ async function run(t) {
   /* Finds Codex's composer by the words in the row under its message box. */
   const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
   try {
-    v = await instance('cx-scope-official', { install: [OFFICIAL], tower: false, extra: { CODEX_HOME: home } });
+    v = await instance('cx-scope-official', { install: [official()], tower: false, extra: { CODEX_HOME: home } });
     const version = await v.call('const x = vscode.extensions.getExtension("openai.chatgpt"); return x ? x.packageJSON.version : "";').catch(() => '');
     note(`cx-scope-official: Codex ${version}`);
 

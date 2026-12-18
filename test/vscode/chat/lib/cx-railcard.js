@@ -185,7 +185,7 @@ function readRailCard() {
   return {
     page: { width: innerWidth, height: innerHeight }, where: card.parentElement ? card.parentElement.id || named(card.parentElement) : '', ground,
     cls: card.className, by: card.classList.contains('rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
-    railHidden, railBy: !!rail && rail.classList.contains('rail-by'), railBox: laid(rail) ? box(rail) : null, railH: rail ? rail.offsetHeight : 0,
+    railHidden, railBy: !!rail && rail.classList.contains('rail-by'), railBox: laid(rail) ? box(rail) : null, railH: rail ? Math.round(rail.getBoundingClientRect().height * 10) / 10 : 0, dpr: devicePixelRatio,
     midTop: mid ? Math.round(mid.getBoundingClientRect().top * 10) / 10 : 0, side: parseFloat(getComputedStyle(document.body).getPropertyValue('--page-side')) || 0,
     hiddenButtons, hiddenReached: hiddenButtons.filter((b) => b.own), corner, edge,
     dock: dock ? box(dock) : null, bottom: bottom ? box(bottom) : null, railButtons, railCovered: railButtons.filter((b) => !b.own),
@@ -247,25 +247,16 @@ async function run(t) {
   const file = `${folder.replace(/[\\/]+$/, '')}/src/report/totals.js`;
   const cases = casesOf(file);
   const readings = [];
-  const PX = await SP.screenPx(page);
-  /* The window's page pixels per pixel of its viewport, across and down. A window zoomed out (window.zoomLevel below 0)
-     has a screen pixel, 1/devicePixelRatio, for each, but one drawn at another scale (a screen's scale factor,
-     --force-device-scale-factor) has a page pixel; so the first size the step gives the window is read back from it. */
-  let per = null;
-  const viewport = (w, h) => {
-    const k = per || [PX > 1 ? PX : 1, PX > 1 ? PX : 1];
-    return { width: Math.round(w / k[0]), height: Math.round(h / k[1]) };
-  };
-  const pageSize = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  /* The window sized with its scale kept, a window drawn at another scale (AGENT_TOWER_UI_SCALE) too, which
+     page.setViewportSize would draw at 1 from then on; the size read back from the page (screen-px.js sizer). A step
+     before this one may have left the window sized at 1, so it is given its own size and scale first. */
+  const sizer = await SP.sizer(page);
+  await sizer.back();
   const sizeTo = async (w, h) => {
-    for (let i = 0; i < 2; i++) {
-      const vp = viewport(w, h);
-      await page.setViewportSize(vp);
-      const fits = (r) => SP.near(r[0], w, PX, 1) && SP.near(r[1], h, PX, 1);
-      const r = await until(async () => { const x = await pageSize(); return fits(x) ? x : null; }, per ? 5000 : 1500, 100) || await pageSize();
-      if (fits(r) || per) break;
-      per = [r[0] / vp.width, r[1] / vp.height];
-    }
+    const was = await page.evaluate(() => window.devicePixelRatio);
+    const r = await sizer.to(w, h);
+    const now = await page.evaluate(() => window.devicePixelRatio);
+    check(!!r && Math.abs(r[0] - w) <= 2 && Math.abs(r[1] - h) <= 2 && now === was, `the window is brought to ${w} by ${h} pixels, drawn at its scale`, { got: r, scale: [was, now] });
   };
   /* The window's size before it was made SHORT high, while it is. */
   let sized = null;
@@ -482,12 +473,13 @@ async function run(t) {
       const off = mine.filter((x) => x.r && x.r.railHidden).length;
       check(on > 0 && off > 0, `${place}: both cases are seen, the rail over a request (${on} readings) and the rail hidden for want of room (${off})`, { on, off });
     }
-    console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, inside: x.r && x.r.where,
+    console.log(`  note  cx-railcard readings ${JSON.stringify(readings.map((x) => ({ where: x.where, width: x.width, card: x.card, page: x.r && x.r.page, dpr: x.r && x.r.dpr, inside: x.r && x.r.where,
       card_: x.r && x.r.card, rail: x.r && x.r.rail, railHidden: x.r && x.r.railHidden, railBy: x.r && x.r.railBy, midTop: x.r && x.r.midTop, by: x.r && x.r.by, dock: x.r && x.r.dock, past: x.r && x.r.past, bottom: x.r && x.r.bottom, ground: x.r && x.r.ground,
       railCovered: x.r && x.r.railCovered.map((b) => ({ id: b.id, at: b.at, top: b.top, bottom: b.bottom })),
       under: x.r && x.r.under.map((u) => ({ what: u.what, text: u.text, own: u.own, railTakes: u.railTakes, coveredTo: u.coveredTo, box: u.box })) })))}`);
   } finally {
     if (sized) await sizeTo(sized[0], sized[1]).catch(() => {});
+    await sizer.close();
     await single();
     await cx.dropStandIn(call);
   }
