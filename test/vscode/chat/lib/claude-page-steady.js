@@ -500,6 +500,9 @@ async function runCodex(t) {
         say(`cmd c${k}`);
         await phase('status', 1500, 'npm test');
         say(`cmdend c${k}`);
+        /* The command's card takes its output in before the turn ends, so that the turn's end changes the log's end
+           by the working line and the figures alone. */
+        await sleep(600);
         say('end');
         await phase('ending');
         return statusIs(until, () => f, 'idle');
