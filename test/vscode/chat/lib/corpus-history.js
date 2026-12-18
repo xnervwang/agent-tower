@@ -42,6 +42,9 @@ const WORDS = 6;
 /* agentTower.sessions.archiveAfterDays' default, in ms, and how near it a conversation's age leaves its state open. */
 const ARCHIVE_MS = 14 * 86400e3;
 const NEAR_MS = 3600e3;
+/* The dialog Codex's work plan hooks bring up over the window, which takes the clicks while it is open: put away with
+   Cancel before a click on the box or a picture. */
+const HOOKS_DIALOG = 'Trust the work plan hooks in Codex?';
 
 /* The conversations the corpus lists (test/corpus/generate.js conversations.jsonl), or []. */
 function conversationsOf(dir) {
@@ -155,6 +158,12 @@ async function run(t) {
     check(!!frame, 'corpus-history: Session History opens the history list in the sidebar, with rows', null);
     if (!frame) return;
     const input = '.hl-root .hl-input';
+    const putAway = async () => {
+      const box = w.page.locator('.monaco-dialog-box', { hasText: HOOKS_DIALOG }).first();
+      if (!(await box.isVisible().catch(() => false))) return;
+      await box.locator('.dialog-buttons .monaco-button').filter({ hasText: /^Cancel$/ }).first().click({ timeout: 5000 }).catch(() => {});
+      await until(async () => !(await box.isVisible().catch(() => false)), 5000);
+    };
     const seen = (b, title) => !!b && b.rows.some((r) => r.title === title);
     const shows = async (query, title) => {
       await frame.fill(input, query);
@@ -172,11 +181,12 @@ async function run(t) {
     if (listed.archived) {
       check(!!first && !!first.head && /^Archived sessions\s*\d+$/.test(first.head.text) && first.head.folded && !seen(first, cx.title),
         'corpus-history: with nothing typed it is under Archived sessions, which is folded at first, with its count', first);
-      await frame.click('.hl-root .hl-arch').catch(() => {});
+      await putAway();
+      await frame.click('.hl-root .hl-arch', { timeout: 10000 }).catch(() => {});
       const open = await until(async () => { const x = await readBox(frame); return x && seen(x, cx.title) ? x : null; }, 5000, 250);
       check(!!open && open.rows.some((r) => r.title === cx.title && r.archived) && !open.head.folded,
         'corpus-history: a click on Archived sessions shows it there', open || await readBox(frame));
-      await frame.click('.hl-root .hl-arch').catch(() => {});
+      await frame.click('.hl-root .hl-arch', { timeout: 10000 }).catch(() => {});
     } else {
       check(seen(first, cx.title), 'corpus-history: with nothing typed it is among the rows', first);
     }
@@ -184,6 +194,7 @@ async function run(t) {
     /* By its name. */
     const byName = await shows(cx.title, cx.title);
     check(!!byName.b, `corpus-history: typing its name "${cx.title}" shows it`, byName.last);
+    await putAway();
     await t.shot('corpus-history-01', { on: w.page, features: ['corpus-history'],
       expect: `The secondary side bar's chat view with the history list open at its top: the search field holding "${cx.title}", and the row "${cx.title}" with the Codex logo${listed.archived ? ' under a heading "Archived sessions" with a count' : ''}. Not: "No sessions found", an empty list.` });
 
@@ -205,6 +216,7 @@ async function run(t) {
       check(!!ccRow && ccRow.prompt.length > 0, `corpus-history: the history's row of the renamed Claude Code conversation "${cc.title}" gives its first message`, ccRow || { id: cc.id });
       const byFirst = qc ? await shows(qc, cc.title) : { b: null, last: null };
       check(!!byFirst.b, `corpus-history: typing the first words of that one's first message, "${qc}", shows it`, byFirst.last);
+      await putAway();
       await t.shot('corpus-history-02', { on: w.page, features: ['corpus-history'],
         expect: `The history list with the search field holding "${qc}", and a row "${cc.title}" with the Claude Code logo, whose title does not hold those words. Not: "No sessions found".` });
     }
