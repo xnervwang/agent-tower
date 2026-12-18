@@ -26,7 +26,7 @@
  *                open in the official panels with Move to Agent Tower, any other one with Escape.
  *   6  reload    both windows are reloaded.
  *   7  cache     with Codex Plus's copy of the work plan plugin in Codex's cache (put there by its release with the
- *                plugin), the copy goes once no codex program started before Agent Tower found its registration gone
+ *                plugin, or by the step when that does not come within a minute), the copy goes once no codex program started before Agent Tower found its registration gone
  *                (src/engines/codex/plugin-strays.js dropOldCaches): after the reload of part 6, or else after one
  *                more of both windows.
  *
@@ -238,8 +238,15 @@ async function run(t) {
   keep('restored-tabs', back || await tabsOf(a.call));
   check(!!back, 'corpus-switch: after a reload of S-A the Claude Code and Codex conversations left open come back as tabs of the official panels', back || record['restored-tabs']);
 
-  /* Codex Plus installs its copy into Codex's cache after it starts, not at once. */
-  const cacheBefore = !!await until(() => (fs.existsSync(oldCache) ? true : null), 60000, 1000);
+  /* Codex Plus installs its copy into Codex's cache after it starts, not at once; when its install does not get
+     there (two windows' app-servers starting at once can fail it), a copy of the same shape stands in, as what
+     Agent Tower looks at is the folder and config.toml. */
+  let cacheBefore = !!await until(() => (fs.existsSync(oldCache) ? true : null), 60000, 1000);
+  if (!cacheBefore) {
+    writeJson(path.join(oldCache, 'agent-work-plan', '1.0.0', '.codex-plugin', 'plugin.json'), { name: 'agent-work-plan', version: '1.0.0', hooks: './hooks/hooks.json' });
+    cacheBefore = fs.existsSync(oldCache);
+    t.note(`corpus-switch: Codex Plus put no copy of the work plan plugin in Codex's cache within a minute; a copy of the same shape stands in${cacheBefore ? '' : ' (it could not be written)'}`);
+  }
   /* 4. Agent Tower, installed into the running VS Code. */
   const inst = await a.call('await vscode.commands.executeCommand("workbench.extensions.installExtension", vscode.Uri.file(arg)); return true;', t.vsix, 180000).catch((e) => String(e.message));
   const tower = await until(async () => { const x = await extsOf(a.call, [TOWER]); return x[TOWER] ? x : null; }, 60000);
@@ -317,7 +324,7 @@ async function run(t) {
     check(!!first, 'corpus-switch: once Codex Plus is gone, Agent Tower notes when it first found its copy in Codex\'s cache with nothing in config.toml naming it, or has removed the copy already', cache);
     check(gone || (older !== null && older > 0), `corpus-switch: ${first === 'gone' ? 'the copy is gone from Codex\'s cache after the switch' : `after another reload the copy is gone from Codex's cache${gone ? '' : ', or a codex program started before that time still runs'}`}`, cache);
     if (!gone) t.note(`corpus-switch: Codex Plus's copy stays in Codex's cache: ${older === null ? 'the starts of the codex programs could not be told' : `${older} codex program(s) started before ${new Date(at).toISOString()} still run`}`);
-  } else t.note('corpus-switch: Codex Plus put no copy of the work plan plugin in Codex\'s cache (a release without it); the cache check is not made');
+  } else check(false, 'corpus-switch: Codex\'s cache holds a copy of Codex Plus\'s work plan plugin to look at', { oldCache });
 
   const ext = (w) => Object.assign(w, { ext: (body, arg, ms) => w.call(`${CHAT} ${body}`, arg, ms) });
   return { a, b: b ? ext(b) : null, home, folder, old, record, listOf,
