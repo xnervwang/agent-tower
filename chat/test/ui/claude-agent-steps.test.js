@@ -191,4 +191,9 @@ test('a worktree call\'s row: its name and words, its other fields, its result w
     'its box opens once the call ended');
   assert.match(PAGE, /if \(own && own\.worktree && !own\.worktree\.fields\) entry\.inBox\.hidden = true;/, 'with no box of its input when it has no other field');
   assert.match(PAGE, /: own && own\.worktree \? own\.worktree\.said : item\.result \|\| '';/, 'the result it shows');
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('worktree-row', !!own && !!own\.worktree && !asking\);/, 'its row marked for its box\'s look');
+  const WT = fs.readFileSync(path.join(MEDIA, 'claude-tool-names.css'), 'utf8');
+  assert.match(WT, /#log \.tool\.worktree-row \.tool-out > \.tool-row-label \{[^}]*clip-path: inset\(50%\);/, 'its OUT label for a screen reader only');
+  assert.match(WT, /#log \.tool\.worktree-row \.tool-out pre \{[^}]*font-family: inherit;/, 'its result in the text\'s type');
+  assert.ok(at('claude-tool-names.css') > at('chat.css'), 'after chat.css, whose rules for the box it replaces');
 });

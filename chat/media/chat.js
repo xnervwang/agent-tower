@@ -8759,6 +8759,8 @@
         fromSubagent(entry.from, item.subagent);
         /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
         entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
+        /* A worktree call's box has its result in the text's type (claude-tool-names.css). */
+        entry.el.classList.toggle('worktree-row', !!own && !!own.worktree && !asking);
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);

@@ -35,7 +35,10 @@ function readRows() {
   const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0;
   return [...document.querySelectorAll('#log .tool:not(.other)')].filter(shown).map((r) => ({
     name: text(r.querySelector('.tool-head .tool-name')), summary: text(r.querySelector('.tool-head .tool-summary')), open: r.classList.contains('open'),
-    input: shown(r.querySelector('.tool-in')) ? text(r.querySelector('.tool-in')) : '', output: shown(r.querySelector('.tool-out')) ? text(r.querySelector('.tool-out pre')) : '' }));
+    input: shown(r.querySelector('.tool-in')) ? text(r.querySelector('.tool-in')) : '', output: shown(r.querySelector('.tool-out')) ? text(r.querySelector('.tool-out pre')) : '',
+    /* Whether the box's OUT label shows, and whether its result is in the type of the row's words. */
+    outLabel: (() => { const l = r.querySelector('.tool-out > .tool-row-label'); return !!l && l.getBoundingClientRect().width > 1; })(),
+    outFont: (() => { const p = r.querySelector('.tool-out pre'), s = r.querySelector('.tool-head .tool-summary'); return !!p && !!s && getComputedStyle(p).fontFamily === getComputedStyle(s).fontFamily; })() }));
 }
 
 /* `folder` made a repository with one commit and the linked worktree NAME under .claude/worktrees: a function that
@@ -88,6 +91,7 @@ async function run(t) {
     check(!!entered && entered.summary === NAME, `the call's row is named Enter worktree and ${NAME}, as the panel names it, not EnterWorktree`, await c.f.evaluate(readRows));
     check(!!entered && entered.open && entered.output.startsWith(intoHead) && entered.output.endsWith(`${path.basename(treeOf(folder))}.`) && !entered.output.includes(TAIL.trim().split('.')[0])
       && entered.input === '', 'open on its result, without the program\'s sentence that the session now works in the worktree, and with no box of its input', { entered, intoHead });
+    check(!!entered && !entered.outLabel && entered.outFont, 'its result in the type of the row\'s words, its OUT label kept for a screen reader only', entered);
     await shot('claude-worktree-follow-01-entered', { features: ['claude-worktree-follow'], part: common.EDITOR,
       expect: `A Claude Code chat tab after the message "[turn:claude-worktree-follow] enter": a row "Enter worktree" with "${NAME}", open on a box that reads "Switched to worktree ${NAME} at" and the worktree's path, and the reply "${ENTERED}". At the top of the page, under the tab's header, a bar with a forked-branch icon, "In worktree", the name "${NAME}" and a small "Open" button at its right. Not: the page with no such bar, or a red error card.` });
 

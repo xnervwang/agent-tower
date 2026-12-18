@@ -400,6 +400,9 @@ const STYLES = Object.freeze([
   /* A subagent's steps under its call's row on a Claude Code page, after claude-running-rows.css, whose row it adds
      to, and claude-look.css, whose inks it uses. */
   ['media', 'claude-agent-steps.css'],
+  /* The box of a call that moved the session into a worktree or out of it on a Claude Code page, after chat.css, whose
+     rules for a call's box it replaces there. */
+  ['media', 'claude-tool-names.css'],
   /* The colours of selected words and of links on a Claude Code or OpenCode page, after claude-look.css, whose inks
      they use. */
   ['media', 'claude-page-inks.css'],
