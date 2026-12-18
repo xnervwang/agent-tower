@@ -880,7 +880,7 @@ async function cards(t) {
   const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
   check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
-  /* The stand-in's turn changes no file, so View changes is hidden on this card. */
+  /* The stand-in's turn gives its files but no diff, so View changes is hidden on this card. */
   await pointerAway(chat);
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
   const look = await chat.evaluate(() => {
