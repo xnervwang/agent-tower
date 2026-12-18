@@ -144,7 +144,8 @@
   function blockedReason(text, tool = '') {
     const t = String(text || '');
     if (!t.startsWith(BLOCKED_HEAD)) return null;
-    const end = t.indexOf(BLOCKED_TAIL, BLOCKED_HEAD.length);
+    /* The program's advice after the reason, also where it ends the result. */
+    const end = t.indexOf(BLOCKED_TAIL.trimEnd(), BLOCKED_HEAD.length);
     const reason = (end >= 0 ? t.slice(BLOCKED_HEAD.length, end) : t.slice(BLOCKED_HEAD.length)).trim().replace(/([.!?…])\.$/, '$1');
     return reason ? reasonWords(reason, tool) : 'No reason provided';
   }

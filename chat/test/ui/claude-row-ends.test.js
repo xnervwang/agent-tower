@@ -152,6 +152,8 @@ test('a call auto mode refused shows its reason as the panel words it, and under
   assert.equal(RW.autoFoot({ ...item, ruleTool: undefined }), '', 'only where the engine names the tool');
   assert.equal(RW.autoFoot({ ...item, result: `${HEAD}Sends the notes.` }), '', 'and the program says so');
   assert.equal(X.blockOf(tool({ result: `${HEAD}Blocked by classifier.` })), 'No reason provided');
+  assert.equal(X.blockOf(tool({ result: `${HEAD}Deploying is outside the task. If you have other tasks that don't depend on this action, continue working on those.` })),
+    'Deploying is outside the task.', 'the program\'s advice after the reason left out where it ends the result too');
   assert.equal(X.blockOf(tool({ autoBlock: '[Destructive Action] Deletes the build.' })), 'Destructive action\nDeletes the build.');
 });
 
