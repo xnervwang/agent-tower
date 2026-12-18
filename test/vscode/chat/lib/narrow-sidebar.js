@@ -13,8 +13,8 @@
  * every width: where the panel's own steps leave it cut, the page's own buttons (history, information, Focus view,
  * sound) go up one at a time, the leftmost first, so that + and / stay first on the buttons' line and the buttons keep
  * their order. 289 pixels wide two lines: with the cache warm the ring after the model's name, the / button left on the
- * buttons' line beside +, and Manual whole; with lines selected the pill "3 lines" after the ring, cut short down to its
- * least width where the line has no room for it; with the cache cold the watch after the ring too, and the pill cut
+ * buttons' line beside +, and Manual whole; with lines selected the pill "3 lines" after the ring, its words whole, or
+ * whole on a line of its own over the model's where that line has no room for them; with the cache cold the watch after the ring too, and the pill cut
  * short before the model's name is (or whole on a line of its own). The same page as while a turn runs, its stop
  * button in the send button's place: the mode whole there too. Then the side bar dragged in one go to 700 pixels and
  * back, the row read on every frame (lib/frame-rows.js): while it widens the row never takes a line more than it had a
@@ -274,6 +274,12 @@ async function run(t) {
   /* The pill cut short where the model's line, with the page's own buttons gone up, has no room for all of it, down to
      its least width, as the panel cuts its chip, rather than the mode. */
   const pillLeast = (r) => !r.pillCut || r.pillWidth >= 51.5;
+  /* The selection's pill "3 lines" (or "3 lines selected") with its words whole: after the ring on the model's line,
+     two lines in all; or, where that line has no room for them, alone on a line of its own over it, three lines in all,
+     as a Claude Code or OpenCode page lays out a pill it would otherwise cut short (chat.css). */
+  const pillWhole = (r) => !!r && !r.pillCut && /^3 lines( selected)?$/.test(r.label) && (twoLines(r, true)
+    ? after(r, 0, 'ring', 'ctxPill')
+    : r.count === 3 && r.pillLine === 0 && r.lines[0].length === 1 && r.model === 1 && r.buttons === 2 && r.last === 'send-group' && !r.modelCut);
   const cache = (anchorAt) => f.evaluate((at) => window.postMessage({ type: 'claudeCache', record: { anchorAt: at, ttl: '5m' } }, '*'), anchorAt);
 
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
@@ -368,23 +374,23 @@ async function run(t) {
 
   // NS2. Three lines selected in the editor.
   await select();
-  const r2 = (await row((r) => twoLines(r, true) && r.clockLine < 0 && r.modeCut === 0 && pillLeast(r) && ordered(r))) || await f.evaluate(rowNow);
-  check(twoLines(r2, true) && r2.clockLine < 0 && r2.modeCut === 0 && pillLeast(r2) && ordered(r2) && after(r2, 0, 'ring', 'ctxPill'),
-    `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), cut short down to its least width where the line has no room for it, then the buttons with the mode, whole, and the send button at their end`, r2);
+  const r2 = (await row((r) => pillWhole(r) && r.clockLine < 0 && r.modeCut === 0 && ordered(r))) || await f.evaluate(rowNow);
+  check(pillWhole(r2) && r2.clockLine < 0 && r2.modeCut === 0 && ordered(r2),
+    `with 3 lines selected it still has two lines: the model's name whole, the ring and the selection's pill "3 lines" (or "3 lines selected" where it has room), its words whole, then the buttons with the mode, whole, and the send button at their end; or, where the model's line has no room for the pill's words, the pill whole on a line of its own over it`, r2);
   const look2 = await f.evaluate(pillLookNow).catch(() => null);
   check(chipLook(look2), "on a Claude Code page the selection's pill is drawn as the panel's selection chip: a fill 20px high with corners of 6px, its lines mark 12px 7px in and 4px before the words, and a 24px × holding a 12px cross", look2);
   const gap2 = await f.evaluate(pillGapNow).catch(() => null);
-  check(!!gap2 && Math.abs(gap2.gap - 8) <= 0.5, "on the model's line the pill starts 8px after the part before it, the row's 2px gap and 6px more, as the panel's chip at its footer's second fit stage", gap2);
+  check(!!gap2 && (r2.count === 3 && r2.pillLine === 0 || Math.abs(gap2.gap - 8) <= 0.5), "on the model's line the pill starts 8px after the part before it, the row's 2px gap and 6px more, as the panel's chip at its footer's second fit stage", gap2);
   await picture('ns2-claude-side-selection-dark', { features: ['narrow side bar message box'],
-    expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and narrow-side.txt in the editor, lines 3 to 5 selected. Under the message box's field: on one line the model's name, the round context ring, the information button and a pill "3 lines" with its lines icon and a × (its words maybe cut short with an ellipsis), the pill a grey box with slightly rounded corners rather than a round-ended capsule; on the line under it +, /, the Focus view and sound buttons, and the mode Manual, whole, and the send button at the right end. No third line.` });
+    expect: `The secondary side bar, ${SIDE} pixels wide, with a Claude Code page and narrow-side.txt in the editor, lines 3 to 5 selected. Under the message box's field: on one line the model's name, the round context ring, the information button and a pill "3 lines" with its lines icon and a ×, its words whole (no ellipsis), the pill a grey box with slightly rounded corners rather than a round-ended capsule; on the line under it +, /, the Focus view and sound buttons, and the mode Manual, whole, and the send button at the right end. Where the model's line has no room for the pill's words, the pill is instead alone on a line over it, whole.` });
 
   // NS3. The same in the light theme.
   await theme('Default Light Modern');
   await until(() => f.evaluate(() => document.body.classList.contains('vscode-light')), 15000);
-  const r3 = (await row((r) => twoLines(r, true))) || await f.evaluate(rowNow);
-  check(twoLines(r3, true), 'and so in the light theme', r3);
+  const r3 = (await row((r) => pillWhole(r) && r.count === r2.count)) || await f.evaluate(rowNow);
+  check(pillWhole(r3) && r3.count === r2.count, 'and so in the light theme', r3);
   await picture('ns3-claude-side-selection-light', { features: ['narrow side bar message box'],
-    expect: `As the dark picture with lines selected, in the light theme: the model's name, the ring and the pill "3 lines" on one line, the buttons with the mode and the send button under them, two lines in all.` });
+    expect: `As the dark picture with lines selected, in the light theme, on as many lines: the model's name, the ring and the pill "3 lines" on one line (or the pill whole on a line of its own over them), the buttons with the mode and the send button under them.` });
   await unselect();
   const r4 = (await row((r) => twoLines(r, false) && r.pillLine < 0)) || await f.evaluate(rowNow);
   check(twoLines(r4, false) && r4.pillLine < 0, 'with nothing selected in the light theme, two lines', r4);
