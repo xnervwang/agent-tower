@@ -1938,14 +1938,15 @@ async function main() {
               /* Only the list icon and Plan open the list of every open row: off the bubble onto the space between the
                  parts the list goes, and none opens there. */
               const listHead = () => chat.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
-              await chat.hover('[data-agent-tower-plan-bar] .apb-gap');
+              const room = await require('./lib/plan-bar-hover').roomPoint(chat);
+              if (room) await page.mouse.move(room.x, room.y);
               const offGone = await until(async () => ((await listHead()) === null ? true : null), 3000);
               await sleep(800);
               const offAfter = await listHead();
               await chat.hover('[data-agent-tower-plan-bar] .apb-plan');
               const onPlan = await until(async () => { const h = await listHead(); return h === '8 rows not done' ? h : null; }, 5000);
-              check(!!offGone && offAfter === null && onPlan === '8 rows not done',
-                "moved off the bubble onto the space between the bar's parts its list goes and no list opens there; the list icon and Plan open the list of every open row", { offGone, offAfter, onPlan });
+              check(!!room && !!offGone && offAfter === null && onPlan === '8 rows not done',
+                "moved off the bubble onto the space between the bar's parts its list goes and no list opens there; the list icon and Plan open the list of every open row", { room, offGone, offAfter, onPlan });
               await chat.hover('#input');
 
               await page.mouse.move(5, 5);

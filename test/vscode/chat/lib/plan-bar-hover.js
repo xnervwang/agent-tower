@@ -28,6 +28,19 @@ const PICTURES = {
   codex: (shot, o) => shot('pbh-codex-plan-list', o),
 };
 
+/* The middle of the room between the bar's parts, in the page's coordinates, or null when there is none to speak of.
+   The room's own element is empty and has no height, so the pointer goes onto the bar itself there, at its middle. */
+async function roomPoint(f) {
+  const box = await f.locator(BAR).first().boundingBox().catch(() => null);
+  const r = await f.evaluate((sel) => {
+    const b = document.querySelector(sel), g = b && b.querySelector('.apb-gap');
+    if (!g) return null;
+    const br = b.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    return { at: (gr.left + gr.width / 2 - br.left) / br.width, width: gr.width };
+  }, BAR).catch(() => null);
+  return box && r && r.width >= 4 ? { x: box.x + r.at * box.width, y: box.y + box.height / 2 } : null;
+}
+
 /* t: { page, check, shot, until, sleep, part }; p: { key, name, f } with the page's frame. */
 async function run(t, p) {
   const { page, check, shot, until, sleep, part } = t;
@@ -41,8 +54,16 @@ async function run(t, p) {
     return b ? { compact: b.getAttribute('data-compact'), first: !!front && b.firstElementChild === front, front: front ? [...front.children].map((c) => c.className) : null,
       key: front ? front.getAttribute('data-key') : null, role: b.getAttribute('role'), tab: b.tabIndex, frontTab: front ? front.getAttribute('tabindex') : null } : null;
   }, BAR).catch(() => null);
-  /* Hovers `sel` in the bar, or with `above` the bar's edge just above it, and says whether a list opened there. */
+  /* Puts the pointer on the room between the parts; false when the bar has none. */
+  const toRoom = async () => { const r = await roomPoint(f); if (r) await page.mouse.move(r.x, r.y); return !!r; };
+  /* Hovers `sel` in the bar ('room' for the room between its parts), or with `above` the bar's edge just above it, and
+     says whether a list opened there. */
   const quietAt = async (sel, above) => {
+    if (sel === 'room') {
+      if (!(await toRoom())) return 'no room';
+      await sleep(QUIET_MS);
+      return (await head()) || '';
+    }
     const at = f.locator(`${BAR} ${sel}`).first();
     if (!(await at.count().catch(() => 0))) return 'missing';
     if (above) {
@@ -67,15 +88,14 @@ async function run(t, p) {
     check(!!wide && wide.compact === '0' && wide.first && JSON.stringify(wide.front) === JSON.stringify(['apb-icon', 'apb-name']) && wide.key === '',
       `on the ${p.name} page the list icon and Plan are one part at the bar's start`, wide);
     check(!!wide && wide.role === 'button' && wide.tab === 0 && wide.frontTab === null, `and the ${p.name} page's bar is still the one part that takes the keyboard focus`, wide);
-    const off = { gap: await quietAt('.apb-gap'), arrow: await quietAt('.apb-chev'), edge: await quietAt('.apb-b[data-state="doing"]', true) };
+    const off = { gap: await quietAt('room'), arrow: await quietAt('.apb-chev'), edge: await quietAt('.apb-b[data-state="doing"]', true) };
     check(off.gap === '' && off.arrow === '' && off.edge === '',
       `on the ${p.name} page no list opens over the space between the bar's parts, its arrow or its edge above a bubble`, off);
     const onWord = await opens('.apb-plan .apb-name', ALL_ROWS);
     check(onWord === ALL_ROWS, `on the ${p.name} page the word Plan opens the list of every open row`, onWord);
     await PICTURES[p.key](shot, { features: ['plan-bar-hover-parts'], part,
       expect: `A ${p.name} conversation with Agent Tower's plan bar over its message box, the pointer on the word Plan at the bar's left end. A small framed list stands just above the bar at its left edge: "1 List the files", then "5 rows not done", then five rows each with its state's icon: 1 List the files (blue triangle), 2 Wait for the build (grey clock), 3 Which month to default to (amber speech bubble), 4 Colours (amber question mark), 5 Docs (purple ring). The bar's outline is in the focus colour while the pointer is on it.` });
-    await f.hover(`${BAR} .apb-gap`, { timeout: 5000 }).catch(() => {});
-    const left = await gone();
+    const left = (await toRoom()) && await gone();
     const bubble = await opens('.apb-b[data-state="doing"]', '1 doing');
     const onIcon = await opens('.apb-plan .apb-icon', ALL_ROWS);
     check(!!left && bubble === '1 doing' && onIcon === ALL_ROWS,
@@ -97,4 +117,4 @@ async function run(t, p) {
   }
 }
 
-module.exports = { run, PICTURES };
+module.exports = { run, roomPoint, PICTURES };

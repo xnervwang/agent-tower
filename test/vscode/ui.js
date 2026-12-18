@@ -1560,19 +1560,28 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       /* Nowhere else on the bar opens that list, or any: moved from Plan onto the space between the parts the list goes,
          and the arrow and the bar's edge above a bubble open none. */
       const headNow = () => f.evaluate(() => { const h = document.querySelector('[data-agent-tower-plan-bar-list] .apb-head'); return h ? h.textContent : null; }).catch(() => null);
-      await f.locator('[data-agent-tower-plan-bar] .apb-gap').first().hover().catch(() => {});
-      const quiet = { gap: await until(async () => ((await headNow()) === null ? true : null), 3000, 100) };
+      const barAt = await f.locator('[data-agent-tower-plan-bar]').boundingBox().catch(() => null);
+      /* The room's own element is empty and has no height, so the pointer goes onto the bar at the room's middle. */
+      const roomAt = await f.evaluate(() => {
+        const b = document.querySelector('[data-agent-tower-plan-bar]'), g = b && b.querySelector('.apb-gap');
+        if (!g) return null;
+        const br = b.getBoundingClientRect(), gr = g.getBoundingClientRect();
+        return gr.width >= 4 ? (gr.left + gr.width / 2 - br.left) / br.width : null;
+      }).catch(() => null);
+      if (barAt && roomAt !== null) await page.mouse.move(barAt.x + roomAt * barAt.width, barAt.y + barAt.height / 2);
+      const quiet = { room: barAt && roomAt !== null, gap: await until(async () => ((await headNow()) === null ? true : null), 3000, 100) };
       await sleep(800);
       quiet.gapAfter = await headNow();
-      await f.locator('[data-agent-tower-plan-bar] .apb-chev').first().hover().catch(() => {});
+      quiet.hasArrow = (await f.locator('[data-agent-tower-plan-bar] .apb-chev').count().catch(() => 0)) > 0;
+      if (quiet.hasArrow) await f.locator('[data-agent-tower-plan-bar] .apb-chev').first().hover().catch(() => {});
       await sleep(800);
       quiet.arrow = await headNow();
-      const barAt = await f.locator('[data-agent-tower-plan-bar]').boundingBox().catch(() => null);
       const bubbleAt = await f.locator('[data-agent-tower-plan-bar] .apb-b[data-state="todo"]').first().boundingBox().catch(() => null);
       if (barAt && bubbleAt) await page.mouse.move(bubbleAt.x + bubbleAt.width / 2, barAt.y + 2);
       await sleep(800);
       quiet.edge = barAt && bubbleAt ? await headNow() : 'no box';
-      check(!!quiet.gap && quiet.gapAfter === null && quiet.arrow === null && quiet.edge === null,
+      quiet.compact = await f.evaluate(() => document.querySelector('[data-agent-tower-plan-bar]').getAttribute('data-compact')).catch(() => null);
+      check(quiet.room && !!quiet.gap && quiet.gapAfter === null && (quiet.hasArrow || quiet.compact === '1') && quiet.arrow === null && quiet.edge === null,
         'moved off Plan onto the space between the bar\'s parts the list goes, and no list opens there, over the arrow or over the bar\'s edge above a bubble', quiet);
     } finally {
       await page.mouse.move(5, 5);
