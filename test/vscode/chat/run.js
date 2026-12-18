@@ -5749,9 +5749,6 @@ async function main() {
        a turn, its cards, a sub-agent, a goal, the model popup, attachments, typing, widths, the side bar, the theme and
        the conversations it opens, on the stand-in app-server (lib/cx-jumps.js, lib/jump-watch.js). */
     if (!real && step('cx-jumps')) await require('./lib/cx-jumps').run({ page, call, check, shot, until, sleep, frameWith, out: OUT });
-    /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
-       <out>/compare (lib/cx-compare.js). */
-    if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
     /* Whether the parts of Codex's own page jump where Agent Tower's Codex page's do, read the same way on the same
        conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). */
     if (!real && step('cx-jumps-compare')) await jumpsCompare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });

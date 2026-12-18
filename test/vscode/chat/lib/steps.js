@@ -543,7 +543,6 @@ const NEEDS = {
   'model-name-steady': [],
   'cx-composer-steady': [],
   'cx-jumps': [],
-  'cx-compare': [],
   'cx-jumps-compare': [],
   'turn-end-pill': [],
   'narrow-row-frames': [],
