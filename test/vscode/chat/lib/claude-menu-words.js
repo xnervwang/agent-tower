@@ -310,8 +310,9 @@ async function run(t) {
       if (check(!!tipped, 'resting on the slider brings up the page\'s tip', tipped || await f.evaluate(readEffort))) {
         const tp = tipped.tip, sl = tipped.slider;
         /* 6px under the slider or over it: claude-page-tip.js spot puts a tip over its element where the page has no
-           room under the element or that room is taken (freeAt). */
-        check(tp.text === 'Click or drag to set effort level' && (near(tp.top, sl.bottom + 6) || near(tp.top + tp.height, sl.top - 6)) && tp.radius === '8px' && tp.border === '1px'
+           room under the element or that room is taken (freeAt). The edge is one screen pixel where that is more than
+           a page pixel (screen-px.js). */
+        check(tp.text === 'Click or drag to set effort level' && (near(tp.top, sl.bottom + 6) || near(tp.top + tp.height, sl.top - 6)) && tp.radius === '8px' && SP.isEdge(tp.border, 1, PX)
           && (near((tp.left + tp.right) / 2, (sl.left + sl.right) / 2) || tp.left >= 8 - 0.5),
         'the tip says Click or drag to set effort level, 6px under the slider or over it, its middle at the slider\'s or kept inside the page, with a 1px edge and corners of 8px', tipped);
         await shot('menu-words-04-effort-tip', { features: ['claude-menu-words'], part: EDITOR,
