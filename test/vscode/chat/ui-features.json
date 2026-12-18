@@ -1684,4 +1684,6 @@
   "steps": ["corpus-switch"], "looks": ["corpus-switch-01-old", "corpus-switch-02-tower", "corpus-switch-03-after"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "corpus-closed-carry", "what": "After the switch from the extensions Agent Tower replaces, Agent Tower's conversation list has a Recently closed section with every conversation Agent Plus's list had under Recently closed before the switch",
   "steps": ["corpus-closed-carry"], "looks": ["corpus-closed-carry-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "codex-jumps-compare", "what": "Codex's own page beside Agent Tower's Codex page, read on every frame the same way as the jump watch reads Agent Tower's: as a short, a long and a compacted conversation open (from the frame VS Code shows on), through a turn of a stand-in model that thinks, streams, runs a slow command and four quick ones and streams a long reply, while lines are typed into the box and taken out, while the page changes width and theme, and when the tab is shown again after another; each page's jumps are logged so that the table of jumps can tell which Agent Tower has that Codex's own page has too",
+  "steps": ["cx-jumps-compare"], "looks": ["cxjc1-official-long"], "settings": [], "commands": [], "views": [] }
 ]

@@ -29,8 +29,8 @@
  * and steady() and oneWay() check a mark's frames: a part did not move at all, or moved in one direction only.
  *
  * install() puts watch() in every frame the window loads from then on (Playwright's addInitScript), so that a page
- * that is just opening is read from its first frame: the watch starts as soon as the layout's message box is in the
- * page. VS Code loads a webview's page into a frame it keeps hidden until the page has loaded, so the frames read
+ * that is just opening is read from its first frame: the watch starts as soon as a message box is in the page, of
+ * Agent Tower's page or of Codex's own. VS Code loads a webview's page into a frame it keeps hidden until the page has loaded, so the frames read
  * before then are not seen: in the frame that holds the page's frame (VS Code's own page for the webview), the same
  * script keeps when each frame in it is shown or hidden (window.__jwFrames), and seenFrom() gives the first of the
  * page's frames read once its frame was shown.
@@ -71,7 +71,8 @@ function watch(cfg) {
   /* A watch put in the frames a window loads stops putting itself in after `until`, and each stops itself `maxMs`
      after it starts, so that the frames of later steps are not read. */
   if (cfg.until && Date.now() > cfg.until) return false;
-  const L = cfg.layout;
+  /* With `layouts`, the layout is the one whose box the page turns out to have. */
+  let L = cfg.layout || cfg.layouts.tower;
   if (window.__jw && window.__jw.on) return true;
   const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], cap: cfg.cap || 200000 };
   window.__jw = st;
@@ -255,6 +256,10 @@ function watch(cfg) {
   const wait = () => {
     if (!st.on || started) return;
     if (cfg.maxMs && performance.now() - (st.born || (st.born = performance.now())) > cfg.maxMs) { st.on = false; return; }
+    if (document.body && cfg.layouts) {
+      if (document.querySelector(cfg.layouts.tower.box)) L = cfg.layouts.tower;
+      else if (document.querySelector('[data-composer-surface-variant]')) L = cfg.layouts.official;
+    }
     if (document.body && L.find === 'official') officialParts();
     if (document.body && document.querySelector(L.box)) { started = true; start(); return; }
     if (cfg.hook) seeFrames();
@@ -305,10 +310,13 @@ function peek() {
 
 /* ---- in the test ---- */
 
-/* The page frames of window `page` that load in the next `ms` milliseconds start a watch of layout `name` as soon as
-   their box is in them, each for `maxMs` at most. */
-async function install(page, name = 'tower', ms = 300000, maxMs = 120000) {
-  await page.addInitScript(watch, { layout: LAYOUTS[name], mark: 'opening', until: Date.now() + ms, maxMs, hook: true });
+/* The page frames of window `page` that load in the next `ms` milliseconds start a watch as soon as their box is in
+   them, each for `maxMs` at most: of Agent Tower's layout or of Codex's own page, whichever box the page has. Once a
+   window has it, steps after the first need not put it in again until it runs out. */
+async function install(page, ms = 300000, maxMs = 120000) {
+  if (page.__jwUntil && page.__jwUntil > Date.now() + 30000) return;
+  page.__jwUntil = Date.now() + ms;
+  await page.addInitScript(watch, { layouts: { tower: LAYOUTS.tower, official: LAYOUTS.official }, mark: 'opening', until: page.__jwUntil, maxMs, hook: true });
 }
 /* Starts a watch of layout `name` in frame `f`, now. */
 function begin(f, name = 'tower', first = 'start') {

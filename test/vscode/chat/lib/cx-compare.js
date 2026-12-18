@@ -107,7 +107,8 @@ function writeRollout(home, id, lines) {
  * release(). Each request takes the first of state.queue when there is one, else `state.reply(body)`: a string is the
  * reply's text (by default "Done."); { status, body, headers } is an HTTP answer of that status with that JSON body
  * (an error of the API, such as 429 with a usage limit, 401 or 400); { cut: true } starts the stream and drops the
- * connection, as a stream that breaks. Anything else gets 404, so that Codex goes without a model list.
+ * connection, as a stream that breaks; { write(res, sse, { id, body }) } answers the request itself, with sse(type,
+ * payload) writing one event. Anything else gets 404, so that Codex goes without a model list.
  */
 function startModel() {
   let held = null;
@@ -121,6 +122,10 @@ function startModel() {
     if (next && typeof next === 'object' && next.status) {
       res.writeHead(next.status, { 'Content-Type': 'application/json', ...(next.headers || {}) });
       res.end(JSON.stringify(next.body || { error: { message: `status ${next.status}` } }));
+      return;
+    }
+    if (next && typeof next === 'object' && typeof next.write === 'function') {
+      next.write(res, (type, payload) => sse(res, type, payload), { id, body });
       return;
     }
     if (next && typeof next === 'object' && next.cut) {

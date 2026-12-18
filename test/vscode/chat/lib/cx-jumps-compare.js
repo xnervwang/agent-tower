@@ -1,0 +1,275 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * cx-jumps-compare: whether the parts of Codex's own page jump where those of Agent Tower's Codex page do, for
+ * test/vscode/chat/run.js. In the window lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on
+ * the codex program that extension carries and on one CODEX_HOME, a stand-in for the model), each conversation of
+ * test/vscode/chat/compare/jumps.js is opened in each page, which lib/jump-watch.js reads from its first frames, and in
+ * the long one each page then goes through what the user does:
+ *
+ *   open       the page's first frames, from the frame VS Code shows on (a short, a long and a compacted conversation)
+ *   turn       a message sent, and a turn of the model's: thinking in two parts, a few words, a command that runs two
+ *              seconds, four quick ones, then a long reply streamed in
+ *   typing     six lines typed into the box one at a time (Shift+Enter between them), then all taken out at once
+ *   width      the page laid out to 541, 393 and 262 pixels and back to the editor area's width
+ *   theme      a light theme and back
+ *   tab        a tab of another file shown over the conversation, then the conversation again
+ *
+ * Each page's readings are kept as <out>/cx-jumps-compare/<side>-<case>.json and its jumps logged as notes, a line per
+ * case saying how many of each kind each page had; the checks are that both pages opened and were read. Which jumps
+ * Agent Tower's page must not have is checked by cx-jumps, on the stand-in app-server; this step tells which of them
+ * Codex's own page has too. AGENT_TOWER_CX_JUMPS, a regular expression of case names, runs only those.
+ */
+const fs = require('fs');
+const path = require('path');
+const JW = require('./jump-watch');
+const compare = require('./cx-compare');
+
+const STEP = 'cx-jumps-compare';
+const EDITOR = '#workbench\\.parts\\.editor';
+const SIDES = Object.freeze({ official: 'official', tower: 'tower' });
+/* The words the model's turn ends with, which tell a page has drawn the whole of it. */
+const END = 'done-final.';
+const WORDS = ['parser', 'totals', 'rounding', 'month', 'ledger', 'report', 'column', 'offset', 'value', 'rows', 'check', 'branch', 'cache', 'index', 'range'];
+
+const wanted = (picked) => !!picked && picked.has(STEP);
+
+/* ---- the model's turn ---- */
+
+/* The tool the request offers to run a command, and its arguments for `line`: Codex's unified exec, its shell command,
+   or its older shell. */
+function callFor(body, line) {
+  let tools = [];
+  try { tools = (JSON.parse(body).tools || []).map((t) => t && (t.name || t.type)).filter(Boolean); } catch (_) { tools = []; }
+  if (tools.includes('exec_command')) return { name: 'exec_command', arguments: JSON.stringify({ cmd: line, yield_time_ms: 10000 }) };
+  if (tools.includes('shell_command')) return { name: 'shell_command', arguments: JSON.stringify({ command: line }) };
+  return { name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', line] }) };
+}
+/* How many outputs of the turn's calls the request carries, after its last message of the user's. */
+function outputsIn(body) {
+  try {
+    const input = JSON.parse(body).input || [];
+    let n = 0;
+    for (const it of input) {
+      if (it && it.type === 'message' && it.role === 'user') n = 0;
+      else if (it && /_call_output$/.test(it.type || '')) n++;
+    }
+    return n;
+  } catch (_) { return 0; }
+}
+/*
+ * The model's answer to each request of one turn, as Codex's Responses stream: the first with thinking in two parts,
+ * a few words and a command that runs two seconds; the next four a quick command each; the last a long reply, streamed
+ * in sixty pieces 40ms apart, ending in END. Each piece is an event of its own, written as time goes.
+ */
+function turnReply() {
+  return {
+    write(res, sse, { id, body }) {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+      const step = outputsIn(body);
+      const events = [];
+      const at = (ms, type, payload) => events.push([ms, type, payload]);
+      let t = 0;
+      let index = 0;
+      at(t, 'response.created', { response: { id } });
+      if (step === 0) {
+        const rs = `rs_${id}`;
+        const parts = ['Reading how the totals are rounded', 'Checking the month boundaries'];
+        at(t += 20, 'response.output_item.added', { output_index: index, item: { type: 'reasoning', id: rs, summary: [] } });
+        parts.forEach((p, i) => {
+          at(t += 200, 'response.reasoning_summary_part.added', { item_id: rs, output_index: index, summary_index: i, part: { type: 'summary_text', text: '' } });
+          at(t += 20, 'response.reasoning_summary_text.delta', { item_id: rs, output_index: index, summary_index: i, delta: p });
+          at(t += 20, 'response.reasoning_summary_text.done', { item_id: rs, output_index: index, summary_index: i, text: p });
+        });
+        at(t += 300, 'response.output_item.done', { output_index: index, item: { type: 'reasoning', id: rs, summary: parts.map((p) => ({ type: 'summary_text', text: p })) } });
+        index++;
+      }
+      const words = step === 0 ? ['Let ', 'me ', 'run ', 'the ', 'tests ', 'first.'] : step >= 5 ? Array.from({ length: 60 }, (_, i) => (i === 59 ? END : `${WORDS[i % WORDS.length]}${i % 11 === 10 ? '\n\n' : ' '}`)) : [];
+      if (words.length) {
+        const msg = `msg_${id}`;
+        at(t += 20, 'response.output_item.added', { output_index: index, item: { type: 'message', id: msg, role: 'assistant', status: 'in_progress', content: [] } });
+        for (const w of words) at(t += 40, 'response.output_text.delta', { output_index: index, content_index: 0, item_id: msg, delta: w });
+        at(t += 20, 'response.output_item.done', { output_index: index, item: { type: 'message', id: msg, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: words.join(''), annotations: [] }] } });
+        index++;
+      }
+      if (step < 5) {
+        const call = callFor(body, step === 0 ? 'sleep 2' : `echo quick ${step}`);
+        at(t += 20, 'response.output_item.done', { output_index: index, item: { type: 'function_call', id: `fc_${id}`, call_id: `call_${id}`, ...call } });
+      }
+      at(t += 20, 'response.completed', { response: { id, usage: { input_tokens: 30000 + step * 500, input_tokens_details: { cached_tokens: 0 }, output_tokens: 200,
+        output_tokens_details: { reasoning_tokens: 50 }, total_tokens: 30200 + step * 500 } } });
+      let k = 0;
+      const next = () => {
+        if (k >= events.length) { res.end(); return; }
+        const [ms, type, payload] = events[k];
+        const wait = Math.max(0, ms - (k ? events[k - 1][0] : 0));
+        setTimeout(() => { sse(type, payload); k++; next(); }, wait);
+      };
+      next();
+    },
+  };
+}
+
+/* ---- the step ---- */
+
+/* t: { page, call, check, shot, until, sleep, out, prepared } */
+async function run(t) {
+  const { page, call, check, shot, until, sleep, out, prepared } = t;
+  if (!prepared) {
+    console.log(`  note  ${STEP} is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${compare.official()} from the marketplace`);
+    return;
+  }
+  const want = process.env.AGENT_TOWER_CX_JUMPS ? new RegExp(process.env.AGENT_TOWER_CX_JUMPS) : null;
+  const doing = (name) => !want || want.test(name);
+  const keep = path.join(out, STEP);
+  fs.mkdirSync(keep, { recursive: true });
+  const cases = prepared.cases.filter((c) => c.module === 'jumps');
+  if (!check(cases.length === 3, `${STEP}: the three conversations of compare/jumps.js are written for both pages`, cases.map((c) => c.key))) return;
+  const installed = await call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
+  if (!check(!!installed, `${STEP}: Codex's own extension is installed beside Agent Tower (${compare.official()})`, installed)) return;
+  console.log(`  note  ${STEP}: Codex's own extension ${installed}`);
+  const setTheme = (name) => call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
+  const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return i ? i.globalValue : undefined;').catch(() => undefined);
+  const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
+  const tally = [];
+  const keepIt = (side, name, got) => { if (got) fs.writeFileSync(path.join(keep, `${side}-${name}.json`), JSON.stringify(got)); };
+  /* Logs the jumps of `got` and adds a line to the tally. */
+  const report = (side, name, got) => {
+    keepIt(side, name, got);
+    if (!got) { tally.push({ side, name, read: false }); return; }
+    const marks = [...new Set(got.marks.map((m) => m.name))].filter((m) => !['typing', 'unseen'].includes(m));
+    const js = JW.jumps(got, { marks });
+    for (const j of js.slice(0, 40)) console.log(`  note  ${STEP} ${side} ${name}: ${j.kind} ${JW.say(j)}`);
+    const by = {};
+    for (const j of js) by[j.kind] = (by[j.kind] || 0) + 1;
+    tally.push({ side, name, read: true, frames: got.frames.length, ...by });
+  };
+  const frames = (f) => f.evaluate(JW.frames).catch(() => -1);
+  const framesMore = async (f, n) => {
+    const at = await frames(f);
+    if (at < 0) return false;
+    return !!(await until(() => frames(f).then((c) => (c >= at + n ? c : null)), Math.max(5000, n * 200), 100));
+  };
+  const opener = { official: (c) => compare.openOfficial(t, c.officialId, c.ready), tower: (c) => compare.openTower(t, c.towerId, c.ready) };
+  const box = { official: '[data-jw-part="text"]', tower: '#input' };
+  const pageWidth = async (f, w) => {
+    const all = await page.evaluate((sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
+    if (!w) { await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {}); return until(() => f.evaluate((a) => (innerWidth >= a - 40 ? innerWidth : null), all).catch(() => null), 8000); }
+    let share = all > 0 ? Math.min(0.85, Math.max(0.1, w / all)) : 0.45, got = 0;
+    for (let i = 0; i < 5; i++) {
+      await layout(share);
+      got = await until(() => f.evaluate(() => (innerWidth > 0 ? innerWidth : null)).catch(() => null), 5000);
+      if (got && Math.abs(got - w) <= 2) break;
+      if (got) share = Math.min(0.85, Math.max(0.05, share * w / got));
+    }
+    return got;
+  };
+  try {
+    for (const side of Object.keys(SIDES)) {
+      const layoutName = side === 'official' ? 'official' : 'tower';
+      /* The first frames of each conversation as it opens. */
+      if (doing('open')) {
+        for (const c of cases) {
+          await compare.close(t);
+          await JW.install(page, 1200000, 30000);
+          const f = await opener[side](c);
+          if (!check(!!f, `${STEP}: ${side}: the ${c.name} conversation opens`)) continue;
+          await f.evaluate(JW.mark, 'shown').catch(() => {});
+          await framesMore(f, 60);
+          const raw = await f.evaluate(JW.stop).catch(() => null);
+          const seen = f.parentFrame() ? await f.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
+          const from = raw ? JW.seenFrom(raw, seen) : 1;
+          console.log(`  note  ${STEP} ${side} open ${c.name}: shown from the watch's frame ${from} of ${raw ? raw.frames.length : 0}`);
+          check(!!raw && raw.frames.length > 0, `${STEP}: ${side}: the ${c.name} conversation's page is read from its first frames`);
+          report(side, `open-${c.name}`, raw ? JW.unseenBefore(raw, from) : null);
+          if (side === 'official' && c.name === 'long') await shot('cxjc1-official-long', { features: ['codex-jumps-compare'], part: EDITOR,
+            expect: `Codex's own page in an editor tab as wide as the editor area, the long made-up conversation open at its end: the last reply's paragraphs, list and code block, and the message box at the bottom with its row of buttons (+, the approval mode, the model and its effort, IDE context, the send button).` });
+        }
+      }
+      const long = cases.find((c) => c.name === 'long');
+      await compare.close(t);
+      const f = await opener[side](long);
+      if (!check(!!f, `${STEP}: ${side}: the long conversation opens for the live cases`)) continue;
+      const begin = async (first) => { await f.evaluate(JW.stop).catch(() => {}); await JW.begin(f, layoutName, first); return framesMore(f, 20); };
+      if (doing('turn')) {
+        await begin('idle');
+        /* Every request of the turn is answered by the turn's script, which reads from each where the turn is. */
+        const replyWas = prepared.model.state.reply;
+        prepared.model.state.reply = () => turnReply();
+        await f.evaluate(JW.mark, 'typing');
+        await f.click(box[side], { timeout: 10000 }).catch(() => {});
+        await page.keyboard.type('Jump watch, a turn of every kind', { delay: 5 });
+        await page.keyboard.press('Enter');
+        await f.evaluate(JW.mark, 'turn');
+        const done = await until(() => f.evaluate((w) => (document.body.innerText.includes(w) ? true : null), END).catch(() => null), 60000, 300);
+        check(!!done, `${STEP}: ${side}: the model's turn is drawn to its end`);
+        await f.evaluate(JW.mark, 'after');
+        await framesMore(f, 120);
+        report(side, 'turn', await f.evaluate(JW.stop).catch(() => null));
+        prepared.model.state.reply = replyWas;
+      }
+      if (doing('typing')) {
+        await begin('idle');
+        await f.click(box[side], { timeout: 10000 }).catch(() => {});
+        const lines = ['Fix the monthly totals', 'and check the rounding of each row', 'then run the tests', 'and the linter', 'and say what changed', 'with the numbers'];
+        for (let i = 0; i < lines.length; i++) {
+          await f.evaluate(JW.mark, `line ${i + 1}`);
+          if (i) await page.keyboard.press('Shift+Enter');
+          await page.keyboard.type(lines[i], { delay: 2 });
+          await framesMore(f, 12);
+        }
+        await f.evaluate(JW.mark, 'cleared');
+        await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
+        await page.keyboard.press('Backspace');
+        await framesMore(f, 40);
+        const got = await f.evaluate(JW.stop).catch(() => null);
+        report(side, 'typing', got);
+        if (got) {
+          const turned = [...new Set(got.marks.map((m) => m.name))].flatMap((m) => JW.turned(got, [m], ['box.top', 'text.height', 'row.top']).map((x) => ({ mark: m, ...x })));
+          console.log(`  note  ${STEP} ${side} typing: parts that went back and forth within a line typed ${JSON.stringify(turned)}`);
+        }
+      }
+      if (doing('width')) {
+        await begin('full');
+        for (const w of [541, 393, 262, 0]) {
+          await f.evaluate(JW.mark, `to ${w || 'the editor area'}`).catch(() => {});
+          await pageWidth(f, w);
+          await framesMore(f, 40);
+        }
+        report(side, 'width', await f.evaluate(JW.stop).catch(() => null));
+      }
+      if (doing('theme')) {
+        await begin('dark');
+        for (const [name, kind] of [['Light 2026', 'vscode-light'], ['Dark 2026', 'vscode-dark']]) {
+          await f.evaluate(JW.mark, `to ${name}`).catch(() => {});
+          await setTheme(name);
+          await until(() => f.evaluate((c) => (document.body.classList.contains(c) ? true : null), kind).catch(() => null), 10000);
+          await framesMore(f, 60);
+        }
+        report(side, 'theme', await f.evaluate(JW.stop).catch(() => null));
+      }
+      if (doing('tab')) {
+        await begin('before');
+        await f.evaluate(JW.mark, 'away');
+        await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); return true;').catch(() => {});
+        await sleep(1500);
+        await call('await vscode.commands.executeCommand("workbench.action.previousEditor"); return true;').catch(() => {});
+        await f.evaluate(JW.mark, 'back').catch(() => {});
+        await framesMore(f, 120);
+        report(side, 'tab', await f.evaluate(JW.stop).catch(() => null));
+        await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); return true;').catch(() => {});
+      }
+      await f.evaluate(JW.stop).catch(() => {});
+    }
+    console.log(`  note  ${STEP}: jumps by page and case ${JSON.stringify(tally)}`);
+    fs.writeFileSync(path.join(keep, 'tally.json'), JSON.stringify(tally, null, 2));
+  } finally {
+    await setTheme(themeWas).catch(() => {});
+    await compare.close(t);
+  }
+}
+
+module.exports = { run, wanted, turnReply, callFor, outputsIn, STEP };

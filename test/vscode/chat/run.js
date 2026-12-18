@@ -232,6 +232,7 @@ const shotPlace = require('./lib/shot-place');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
 const compare = require('./lib/cx-compare');
+const jumpsCompare = require('./lib/cx-jumps-compare');
 
 /*
  * The real backend's AWS profile in the window's own home: <home>/.aws/config holds the profile of --aws-profile with
@@ -435,8 +436,10 @@ async function main() {
   if (process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
-  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js). */
-  if (compare.wanted(picked)) neighbours.push(compare.official());
+  /* cx-compare pictures each conversation in Codex's own page too (lib/cx-compare.js), and cx-jumps-compare reads it
+     (lib/cx-jumps-compare.js). */
+  const comparing = compare.wanted(picked) || jumpsCompare.wanted(picked);
+  if (comparing) neighbours.push(compare.official());
   for (const ext of [vsix, ...neighbours]) {
     const r = code(['--install-extension', ext, `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`, '--force'], env);
     if (r.status !== 0) throw new Error(`installing ${ext} failed: ${r.out}`);
@@ -487,7 +490,7 @@ async function main() {
     return false;
   };
 
-  const compared = compare.wanted(picked) ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;
+  const compared = comparing ? await compare.prepare({ codexHome: p.codexHome, folder: p.folder }) : null;
   const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
@@ -5647,6 +5650,9 @@ async function main() {
     /* Each conversation of test/vscode/chat/compare/ pictured in Codex's own page and in Agent Tower's, side by side in
        <out>/compare (lib/cx-compare.js). */
     if (!real && step('cx-compare')) await compare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
+    /* Whether the parts of Codex's own page jump where Agent Tower's Codex page's do, read the same way on the same
+       conversations and the same turn of a stand-in model (lib/cx-jumps-compare.js). */
+    if (!real && step('cx-jumps-compare')) await jumpsCompare.run({ page, call, check, shot, until, sleep, out: OUT, prepared: compared });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent

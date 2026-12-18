@@ -726,7 +726,7 @@ async function run(t) {
 
     if (doing('open')) {
       await widthTo(0);
-      await JW.install(page, 'tower', 600000);
+      await JW.install(page, 600000);
       const open = (id) => call('await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
       for (const [name, id] of Object.entries(THREADS)) {
         await open(id);

@@ -517,6 +517,7 @@ const NEEDS = {
   'cx-composer-steady': [],
   'cx-jumps': [],
   'cx-compare': [],
+  'cx-jumps-compare': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
