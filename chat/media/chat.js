@@ -14012,6 +14012,24 @@
     return [...modeSelect.options].filter((o) => !o.disabled).map((o) => ({ value: o.value, name: o.textContent, description: o.title || '' }));
   }
   const modeOption = () => lastOptions.find((o) => o && o.id === 'mode') || null;
+  /* Shift+Tab's move of the permission mode on to the next one, as in Claude Code's panel, from the message box and from
+     the mode button while its menu is open: 'set' when it set a mode, 'asked' when Claude Code's "Switch to bypass
+     permissions?" came up in its place (claude-extras.js), '' with no mode to move on to. */
+  function stepMode() {
+    const sel = optionSels.mode;
+    const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
+    /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
+    if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
+      sel.value = 'default';
+      sel.dispatchEvent(new Event('change'));
+      return 'set';
+    }
+    if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) return 'asked';
+    if (!next) return '';
+    sel.value = next;
+    sel.dispatchEvent(new Event('change'));
+    return 'set';
+  }
   /* The pill's icon is the mode's, and its tooltip the mode's line and the key that moves on from it. */
   function paintModePill() {
     if (!ownModeMenu()) return;
@@ -14072,12 +14090,14 @@
   /* The mode button keeps the keys while its menu is open, as the Claude Code panel's does, and the keys move on from
      it to a row (media/model-menu-focus.js modeTarget). Opened with the pointer (`byPointer`), the button takes them
      with no ring of the keys, as the panel's has none until a key is pressed. A page without that file puts them on the
-     mode in use. */
+     mode in use. Whether keys opened it is kept for Escape (closeModeMenu). */
+  let modeByKeys = false;
   function openModeMenu(byPointer) {
     if (modeSelect.hidden || modeSelect.disabled || !modeList().length) return;
     closeModels(false);
     closeMenu();
     renderModeMenu();
+    modeByKeys = !byPointer;
     modeMenu.hidden = false;
     /* Over the message box, its right edge on the box's. */
     modeMenu.style.bottom = `${Math.round(dock.getBoundingClientRect().bottom - form.getBoundingClientRect().top + 6)}px`;
@@ -14085,9 +14105,12 @@
     const at = MF ? modeSelect : modeMenu.querySelector('.mode-row.current') || modeMenu.querySelector('.mode-row');
     if (at && (byPointer || document.activeElement !== at)) at.focus({ preventScroll: true, ...(byPointer ? { focusVisible: false } : {}) });
   }
-  /* A key on the mode button while its menu is open: Down, Up, Home and End move the keys to a row; Enter and Space
-     shut the menu, the keys staying on the button, as a press of the panel's button does; Escape shuts it and gives the
-     keys back to the message box; Tab and Shift+Tab shut it and go on. */
+  /* A key on the mode button while its menu is open: Down, Up, Home and End move the keys to a row, and Tab to the
+     first row, which follow the button on the panel's page; Enter and Space shut the menu, the keys staying on the
+     button, as a press of the panel's button does; Escape shuts it (closeModeMenu 'back'); Shift+Tab moves the mode on
+     as in the message box (stepMode), the menu staying open on the mode it moved to and the keys on the button, as the
+     panel's does, and shuts it when "Switch to bypass permissions?" comes up in its place or there is no mode to move on
+     to. */
   function modeButtonKey(e) {
     if (e.isComposing || e.keyCode === 229) return;
     const to = MF.modeTarget(e, { rows: [...modeMenu.querySelectorAll('.mode-row')], holder: modeSelect });
@@ -14100,16 +14123,23 @@
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      closeModeMenu(true);
+      closeModeMenu('back');
+    } else if (e.key === 'Tab' && e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const stepped = stepMode();
+      if (stepped) e.preventDefault();
+      if (stepped === 'set') renderModeMenu(); else closeModeMenu(false);
     } else if (e.key === 'Tab') {
       closeModeMenu(false);
     }
   }
+  /* refocus: true gives the keys to the message box; 'back' gives them back where the menu was opened from, as the
+     panel's Escape does: to the mode button when keys opened it, to the message box when the pointer did. */
   function closeModeMenu(refocus) {
     if (modeMenu.hidden) return;
     modeMenu.hidden = true;
     modePick.setAttribute('aria-expanded', 'false');
-    if (refocus) input.focus();
+    if (refocus === 'back' && modeByKeys) modeSelect.focus({ preventScroll: true });
+    else if (refocus) input.focus();
   }
   if (modePick) {
     modePick.setAttribute('aria-haspopup', 'menu');
@@ -14153,7 +14183,7 @@
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      closeModeMenu(true);
+      closeModeMenu('back');
     } else if (e.key === 'Tab') {
       closeModeMenu(false);
     }
@@ -15740,24 +15770,10 @@
       input.dispatchEvent(new Event('input'));
       return;
     }
-    /* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel. */
-    if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)) {
-      const sel = optionSels.mode;
-      const next = sel && !sel.hidden && !sel.disabled ? C.nextMode([...sel.options].filter((o) => !o.disabled).map((o) => o.value), sel.value) : null;
-      /* Bypass permissions the running program refused is passed over for the default mode, as Claude Code's panel does. */
-      if (next === 'bypassPermissions' && (modeOption() || {}).bypassRefused === true) {
-        e.preventDefault();
-        sel.value = 'default';
-        sel.dispatchEvent(new Event('change'));
-        return;
-      }
-      if (next === 'bypassPermissions' && CL && CL.askBypassSwitch(true)) { e.preventDefault(); return; }
-      if (next) {
-        e.preventDefault();
-        sel.value = next;
-        sel.dispatchEvent(new Event('change'));
-        return;
-      }
+    /* Shift+Tab moves the permission mode on to the next one, as in Claude Code's panel (stepMode). */
+    if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length) && stepMode()) {
+      e.preventDefault();
+      return;
     }
     /* Up and Down in an empty box bring back the messages sent before (C.historyStep). */
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !composing && !(menu && menu.items.length)
