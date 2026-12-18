@@ -6,12 +6,11 @@
 /*
  * The files a chat page loads, for test/vscode/chat/run.js: the page of a new conversation of each agent, Claude Code's,
  * Codex's and OpenCode's, asks the package for its bundle's style sheet and script (chat/bundle/page.css and page.js,
- * which build/pack-stage.js makes of the files chat/src/ui/page-files.js lists), besides them for at most the icon
- * font and the pictures it shows by their address (chat/images/, as the welcome art over a Claude Code page's sign-in
- * page), and for none of the files the bundle holds, as the page's own record of what it loaded (its resource timing
- * entries) has it; with those two its script runs and its style applies. The run has no codex program, so the Codex conversation
- * runs on the stand-in the engine's checks use (test/fake-codex-app-server.js), set as the Codex channel's program for
- * this step alone.
+ * built by build/pack-stage.js from the files chat/src/ui/page-files.js lists). Besides those two it may load only the
+ * icon font and the pictures it shows by their address (chat/images/, as the welcome art over a Claude Code page's
+ * sign-in page), and none of the files the bundle holds, by the page's resource timing entries. The bundle's script
+ * runs and its style sheet applies. The run has no codex program, so for this step alone the Codex channel's
+ * program is the stand-in the engine's checks use (test/fake-codex-app-server.js).
  */
 const path = require('path');
 
@@ -24,8 +23,8 @@ const TRUST = 'Trust this folder in Claude Code?';
 /* The bundle's two files, and the files of the page that are in it. */
 const BUNDLE = /\/chat\/bundle\/page\.(?:css|js)$/;
 const HELD = /\/chat\/media\/|\/src\/page\/|markdown-it|highlight\.min\.js|codicon\.css/;
-/* What the page may load besides the bundle: the icon font, which the style sheet names, and the pictures it shows by
-   their address, which the bundle does not hold (chat/src/ui/page-files.js FOLDERS.images). */
+/* Besides the bundle, the page may load the icon font named in its style sheet and the pictures it shows by address,
+   which are not in the bundle (chat/src/ui/page-files.js FOLDERS.images). */
 const FONT = /\/codicon\.ttf$/;
 const PICTURE = /\/chat\/images\/[^/]+\.(?:svg|png)$/;
 const FAKE_CODEX = path.join(__dirname, '..', '..', '..', 'fake-codex-app-server.js');
@@ -68,7 +67,7 @@ async function run(t) {
       const besides = names.filter((n) => !BUNDLE.test(n));
       check(names.length - besides.length === 2 && besides.filter((n) => FONT.test(n)).length <= 1 && besides.every((n) => FONT.test(n) || PICTURE.test(n))
         && !names.some((n) => HELD.test(n)),
-        `the ${agent} page asks for the bundle's style sheet and script, besides them at most the icon font and the pictures it shows, and none of the files the bundle holds`, names);
+        `the ${agent} page requests the bundle's style sheet and script, otherwise only the icon font and the pictures it shows, and none of the files inside the bundle`, names);
       if (agent === 'Claude Code') {
         /* With the page up its program would start, and VS Code first asks whether Claude Code trusts the folder: Cancel. */
         const trustBox = page.locator('.monaco-dialog-box', { hasText: TRUST });

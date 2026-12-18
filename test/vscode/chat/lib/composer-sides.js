@@ -12,18 +12,18 @@
  *
  *   the sides        on a Claude Code or OpenCode page, as the Claude Code panel's new look lays out its own box: the
  *                    words and the layer that marks the files picked with @ start 12px in from the box's outer edge
- *                    and end 12px from its right one, the words keeping the room of their 8px scroll bar whether or
- *                    not they scroll, and the placeholder the page draws over the empty box too; on a Codex page
- *                    the words start as far in from the box's left edge as they end from its right one, the @ marks
- *                    level with them, and the words keep the room of their scroll bar whether or not they scroll
+ *                    and end 12px from its right one, with room for the words' 8px scroll bar kept whether or not
+ *                    they scroll, and the placeholder the page draws over the empty box placed the same way; on a
+ *                    Codex page the words sit equally far from the box's left and right edges, the @ marks level
+ *                    with them, and room for their scroll bar is kept the same way
  *   the placeholder  on a Claude Code or OpenCode page in the panel's quiet ink, as the panel's box draws its
  *                    placeholder, the keys that bring the editor's selection in after it, and a prompt suggestion:
  *                    worked out here from the theme's colours, the description colour in high contrast
  *   the widths       the chat 240, 289, 393, 463 and 800 pixels wide: the row of buttons ends inside the box with the
  *                    send button whole, and the page does not scroll sideways, on every agent's page
  *   the find bar     the Find in session bar's row starts where the log's column starts, on every agent's page at every
- *                    width, 16px in from the page's side on a Claude Code or OpenCode page (read with the bar shown for
- *                    the reading)
+ *                    width, 16px in from the page's side on a Claude Code or OpenCode page (read while the bar is
+ *                    shown)
  *
  * Every length within half a pixel, every colour a channel off by one at most. The theme, the channel settings and the
  * layout are put back as they were.
@@ -246,7 +246,7 @@ async function run(t) {
             { pageScrollWidth: v.row.sw, vw: v.vw, row: v.row, box: v.box });
           const fe = await f.evaluate(readFindEdge).catch(() => null);
           check(!!fe && (agent === 'codex' || near(fe.bar, 16)) && near(fe.bar, fe.log),
-            `composer sides, ${where}, ${v.vw}px: the Find in session bar's row starts ${agent === 'codex' ? '' : '16px in, '}where the log's column starts`,
+            `composer sides, ${where}, ${v.vw}px: the Find in session bar's row lines up with the log's column${agent === 'codex' ? '' : ', 16px in'}`,
             fe && { bar: round(fe.bar), log: round(fe.log), vw: fe.vw });
           /* The bar's box is 320px at most and at the row's right: the row's start shows where the page is too narrow
              for that, as in a side bar. */
@@ -271,12 +271,12 @@ async function run(t) {
               `composer sides, ${where}: the placeholder${v.hint && v.hint.keys ? ' and the keys for the selection' : ''} 12px in from each side, in the panel's quiet ink`,
               { hint: v.hint && { ...v.hint, start: round(v.hint.start), end: round(v.hint.end) }, want: want.quiet });
           } else {
-            /* A Codex page's words and the @ marks over them: as far in from the box's left edge as they end from its
-               right one, the marks where the words are, and the room of the words' scroll bar kept whether or not they
-               scroll, so that the words do not move when it comes. */
+            /* On a Codex page the words and the @ marks over them sit equally far from the box's left and right
+               edges, the marks level with the words, and room for the words' scroll bar is kept whether or not they
+               scroll, so the words do not move when the scroll bar appears. */
             check(v.textStart > 0 && SP.near(v.textStart, v.textEnd, dot, 1) && v.gutter > 0 && v.gutterRule === 'stable' && !!v.marks
               && SP.near(v.marks.start, v.textStart, dot, 1) && SP.near(v.marks.end, v.textEnd, dot, 1),
-              `composer sides, ${where}: the words and the @ marks start as far in from the box's left edge as they end from its right one, the marks level with the words, and the room of the words' scroll bar is kept`,
+              `composer sides, ${where}: the words and the @ marks sit equally far from the box's left and right edges, the marks level with the words, and room for the words' scroll bar is kept`,
               { textStart: round(v.textStart), textEnd: round(v.textEnd), padding: v.pad, gutter: v.gutter, rule: v.gutterRule, marks: v.marks });
           }
         }

@@ -20,8 +20,9 @@
  * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
  * a taller message box does not change; on shorter pages the words giving way as the panel's do, Recent sessions cut
  * away whole once it has no room, and the message box with sixteen lines no taller than the panel lets its own grow;
- * on every agent's page the send button with nothing to send dashed in the two high contrast themes, as the panel's;
- * then the same page with its first message answered, in a dark, a light and a high contrast theme: its rows,
+ * on every agent's page, in the two high contrast themes, a dashed edge on the send button while there is nothing to
+ * send, as on the panel;
+ * then the same page with its first message answered, in dark, light and high contrast themes: its rows,
  * its header's title and its message box 16px from the page's sides, as the panel keeps its chat at that width.
  */
 const fs = require('fs');
@@ -164,8 +165,8 @@ function readSides() {
   function headWords(h) {
     if (!h || !h.getClientRects().length) return null;
     const inside = (e) => { const c = getComputedStyle(e); return r1(e.getBoundingClientRect().left + (parseFloat(c.borderLeftWidth) || 0) + (parseFloat(c.paddingLeft) || 0)); };
-    /* The first title shown: a Codex page's header starts with a sub-agent's title, hidden on a conversation's own page
-       (codex-chrome.js childTitleEl), before the title button. */
+    /* Take the first title that is shown. A Codex page's header has a sub-agent's title before the title button,
+       hidden on a conversation's own page (codex-chrome.js childTitleEl). */
     const title = [...h.querySelectorAll('.title-text, .page-title')].find((e) => e.getClientRects().length);
     return title ? inside(title) : inside(h);
   }
@@ -360,10 +361,10 @@ function lookOff(v, which) {
 async function run(t) {
   const { check, shot, until, sleep, window: w, folder } = t;
   const { page, call, ext } = w;
-  /* Each chat tab: the conversation it names, its name, and whether it is its group's active tab. A Codex tab that
-     waited for its first message is taken over by the thread that message starts and keeps its resource (chat/index.js
-     handTabOver), so the conversation is the one the window takes the tab for (api.test.tabConversations), and
-     `resource` the id its resource names where that differs. */
+  /* For each chat tab, the id of its conversation, its label and whether it is its group's active tab. A Codex tab
+     that waited for its first message is taken over by the thread that message starts but keeps its resource
+     (chat/index.js handTabOver), so the id comes from the window's own map of tabs to conversations
+     (api.test.tabConversations); where that id differs from the one in the resource, `resource` holds the latter. */
   const tabs = async () => {
     const list = await call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "${VIEW}")
       .map((x) => ({ id: x.input.uri.path.split("/")[1], label: x.label, active: x.isActive }));`);
@@ -409,8 +410,9 @@ async function run(t) {
       const f = await pageOf(id);
       const said = f ? await f.evaluate(() => document.body.dataset.agent || '') : '';
       check(said === NAMES[agent], `logos: its chat page is a ${NAMES[agent]} conversation's`, said);
-      /* The message typed in the page's box and sent with Enter, as the user sends it. A new Codex conversation's tab is
-         taken over by the thread Codex starts for its first message, so the tab in front is read again (tabs()). */
+      /* Type the message in the page's box and send it with Enter, as a user does. A new Codex conversation's tab is
+         taken over by the thread Codex starts for its first message, so tabs() is read again to find the tab in
+         front. */
       if (f) { await f.fill('#input', ASKS[agent]); await f.press('#input', 'Enter'); }
       const answered = await until(async () => {
         const x = ((await tabs()) || []).find((y) => y.active);
@@ -750,8 +752,8 @@ async function run(t) {
       // AL7b. The same page in Dark 2026 on shorter pages, its group split under it: the words give way as the Claude
       // Code panel's do, Recent sessions cut away whole once it has no room (shortOff); with sixteen lines the box
       // grows as far as the panel lets its own (Codex's on a Codex page), its words then scrolling, and the words over
-      // it give way as the panel's do; on every agent's page, the send button with nothing to send has a dashed edge
-      // in the theme's contrast border and no fill in the two high contrast themes, as the panel's.
+      // it give way as the panel's do. In the two high contrast themes, the send button with nothing to send has a
+      // dashed edge in the theme's contrast border and no fill on every agent's page, as on the panel.
       await lookTheme(LOOK_THEMES[0]);
       const split = (left, part) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg[0], groups: [{ size: arg[1] }, { size: 1 - arg[1] }] }, { size: 1 - arg[0] }] }); return true;', [left, part]);
       /* The chat's group `wantW` by `wantH` pixels of page, the share of the editor area for each set again from what it took. */
@@ -827,7 +829,8 @@ async function run(t) {
           const x = ready || await g.evaluate(readShort).catch(() => null);
           const s = x && x.send;
           if (s) console.log(`  note  send button, ${agent} ${th.name}: ${s.width} ${s.style} rgb ${s.edge} (contrast border ${x.contrast}, a 1px line ${x.hair}), fill ${s.fill}, opacity ${s.opacity}`);
-          /* A Codex page's too, as codex-101-all draws it (chat.css): the other pages' empty send button. */
+          /* This holds on a Codex page too, where codex-101-all draws the empty send button as the other pages do
+             (chat.css). */
           check(!!s && s.empty && s.style === 'dashed' && s.width === x.hair && s.edge === x.contrast && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(s.fill) && s.opacity === '1',
             `send button, ${th.name}: a ${NAMES[agent]} page's send button with nothing to send has a 1px dashed edge in the theme's contrast border and no fill, as the Claude Code panel's`, x && { send: s, contrast: x.contrast, hair: x.hair });
           if (agent !== 'claude') continue;
@@ -845,8 +848,8 @@ async function run(t) {
 
       // AL8. The same page with its first message answered: the log's rows, the header's title and the message box
       // 16px from the page's sides, as the Claude Code panel's new look keeps its chat (16px, or the column centred in a
-      // page wider than it), in a dark, a light and a high contrast theme. A new Codex conversation's tab is taken over
-      // by the thread Codex starts for its first message, so the tab in front is read again (tabs()).
+      // page wider than it), in dark, light and high contrast themes. A new Codex conversation's tab is taken over by
+      // the thread Codex starts for its first message, so tabs() is read again to find the tab in front.
       await theme('dark');
       await f.fill('#input', ASKS[agent]).catch(() => {});
       await f.press('#input', 'Enter').catch(() => {});

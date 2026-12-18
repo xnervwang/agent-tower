@@ -18,11 +18,12 @@
  * panel's own corner, with Learn more about MCP under it; the back button goes back to the list. A server clicked
  * opens its page: the back button and its name in the title bar, its state, its scope with what
  * the scope means, its buttons, and its tools with their read-only and destructive marks; Esc goes back to the list, and
- * Esc there closes the dialog. Then Customize's Permission rules, Memory, Hooks and Plugins open one after another, each
- * with the words of what it holds 16px inside its border at either side as the panel's: the first three keep their
- * scroll bar's room whether or not they scroll, Plugins starts 7px under its title with its tabs kept at the top; the
- * working folder's row 8px over its end, a rule's Remove 24px high, Memory's chevrons 6px from a row's edge and its
- * switch 32px by 18px, Add hook 24.2px high. The channel setting and the tab are put back as they were.
+ * Esc there closes the dialog. Then Customize's Permission rules, Memory, Hooks and Plugins open one after another. In
+ * each, the contents start 16px inside the border at either side, as in the panel's dialogs. The first three keep room
+ * for their scroll bar whether or not they scroll; Plugins starts 7px under its title and keeps its tabs at the top.
+ * The working folder's row ends 8px below its content, a rule's Remove is 24px high, Memory's chevrons sit 6px from a
+ * row's edge and its switch is 32px by 18px, and Add hook is 24.2px high. The channel setting and the tab are put back
+ * as they were.
  */
 const path = require('path');
 const { kit, startsIn, EDITOR } = require('./t1-menu');
@@ -115,8 +116,9 @@ function readForm() {
     dark: document.body.classList.contains('vscode-dark'), wellDark: /\/ 0\.19\)|0\.19\)$/.test(fill) };
 }
 
-/* In the page: the Customize dialog that is open (Hooks, Permission rules, Memory or Plugins), how far the words of
-   what it holds are from its edges (inside its border), and the parts TC5 measures; { open: false } while none is. */
+/* Runs in the page; reads the Customize dialog that is open (Hooks, Permission rules, Memory or Plugins): how far its
+   contents are from the inside of its border, and the parts TC5 measures. Returns { open: false } while none is
+   open. */
 function readCustomize() {
   const box = [...document.querySelectorAll('.cl-cover > .cl-dialog-box')].find((b) => b.getClientRects().length > 0 && /\bcl-(settings|hooks|plugins)-box\b/.test(b.className));
   if (!box) return { open: false };
@@ -267,38 +269,39 @@ async function run(t) {
     const closed = await until(async () => { const x = await f.evaluate(readMcp); return !x.open ? x : null; }, 5000);
     check(!!closed, 'and Esc on the list closes the dialog', closed || await f.evaluate(readMcp));
 
-    // TC5. Customize's Permission rules, Memory, Hooks and Plugins as wide as the panel's dialogs: the words of what
-    // each holds 16px inside its border at either side, its scroll bar's room kept whether or not it scrolls; their
-    // parts where the panel's new look puts them.
+    // TC5. Customize's Permission rules, Memory, Hooks and Plugins as wide as the panel's dialogs, their contents 16px
+    // inside the border at either side, room kept for the scroll bar whether or not they scroll, and the sizes of their
+    // parts as in the panel's new look.
     /* Within half a pixel, or one screen pixel where the window is zoomed out (screen-px.js). */
     const px = await SP.screenPx(t.page);
     const nearPx = (a, b, d = 0.5) => typeof a === 'number' && SP.near(a, b, px, d);
     for (const [cmd, kind] of [['/permissions', 'permissions'], ['/memory', 'memory'], ['/hooks', 'hooks'], ['/plugin', 'plugins']]) {
       await f.fill('#input', cmd);
       await f.press('#input', 'Enter');
-      /* Each once what fills it has come: Hooks with the stand-in's hook listed (its Add hook then in the title bar). */
+      /* Waits until each dialog's contents have come; for Hooks, until the stand-in's hook is listed (its Add hook is
+         then in the title bar). */
       const ready = (x) => x.open && x.drawn && x.kind === kind && (kind !== 'plugins' || !/Loading/.test(x.text)) && (kind !== 'hooks' || !!x.add || x.groups > 0);
       const x = await until(async () => { const y = await f.evaluate(readCustomize); return ready(y) ? y : null; }, 20000, 300);
       if (!check(!!x, `${cmd} opens its dialog`, x || await f.evaluate(readCustomize))) continue;
-      check(nearPx(x.inner.left, 16) && nearPx(x.inner.right, 16), `${cmd}: the words of what the dialog holds are 16px inside its border at either side, as the panel's`, x.inner);
+      check(nearPx(x.inner.left, 16) && nearPx(x.inner.right, 16), `${cmd}: the dialog's contents start 16px inside its border at either side, as in the panel's dialogs`, x.inner);
       if (kind === 'plugins') {
-        check(nearPx(x.underHead, 7), `${cmd}: what the dialog holds starts 7px under its title, the tabs right there`, x.underHead);
+        check(nearPx(x.underHead, 7), `${cmd}: the dialog's contents start 7px under its title, with the tabs at the top`, x.underHead);
         if (x.tabs) check(x.tabs.position === 'sticky' && nearPx(x.tabs.width, x.tabs.inner), `${cmd}: the tabs stay at the top while the list scrolls, as wide as the list`, x.tabs);
       } else {
-        check(x.gutter === 'stable', `${cmd}: the room for its scroll bar is kept whether or not it scrolls`, x.gutter);
+        check(x.gutter === 'stable', `${cmd}: room for its scroll bar is kept whether or not it scrolls`, x.gutter);
       }
       if (kind === 'permissions') {
-        check(!!x.workspace && x.workspace.padBottom === '8px' && nearPx(x.workspace.height, x.workspace.main + 8), `${cmd}: the working folder's row is 8px over its end, as a rule's is`, x.workspace);
-        if (x.firstHead !== null) check(x.firstHead === '0px', `${cmd}: the first kind's heading at the top of what the dialog holds`, x.firstHead);
+        check(!!x.workspace && x.workspace.padBottom === '8px' && nearPx(x.workspace.height, x.workspace.main + 8), `${cmd}: the working folder's row ends 8px below its content, as a rule's does`, x.workspace);
+        if (x.firstHead !== null) check(x.firstHead === '0px', `${cmd}: the first kind's heading is at the top of the dialog's contents`, x.firstHead);
         check(x.rules.length === 2 && x.rules.some((y) => y.desc !== null) && x.rules.every((y) => y.padBottom === '8px' && (y.desc === null || nearPx(y.desc, y.width)) && (!y.remove || (nearPx(y.remove.height, 24) && nearPx(y.remove.right, 0) && y.remove.weight === '500'))),
-          `${cmd}: a rule 8px over its end, what it does as wide as its row, Remove 24px high at the row's right end at 500`, x.rules);
+          `${cmd}: a rule ends 8px below its content, its description is as wide as its row, and Remove is 24px high at the row's right end, at weight 500`, x.rules);
       }
       if (kind === 'memory') {
         check(x.rows.length > 0 && x.rows.every((y) => nearPx(y.chevronRight, 6) && nearPx(y.gap, 4)), `${cmd}: a row's chevron is 6px from its right edge and 4px after its words`, x.rows);
         if (x.switch) check(nearPx(x.switch.width, 32) && nearPx(x.switch.height, 18), `${cmd}: the switch is 32px by 18px`, x.switch);
       }
       if (kind === 'hooks') {
-        check(!!x.add && nearPx(x.add.height, 24.2) && x.add.padding === '3px 6px 3px 3px', `${cmd}: Add hook in the title bar is 24.2px high, 3px round its plus and words and 6px after them, as Add server`, x.add);
+        check(!!x.add && nearPx(x.add.height, 24.2) && x.add.padding === '3px 6px 3px 3px', `${cmd}: Add hook in the title bar is 24.2px high, with 3px of padding around its plus and words and 6px after them, as Add server has`, x.add);
       }
       await f.evaluate(() => { const b = document.querySelector('.cl-cover > .cl-dialog-box .cl-dialog-head [aria-label="Close"]'); if (b) b.click(); });
       check(!!await until(async () => !(await f.evaluate(readCustomize)).open || null, 5000, 100), `${cmd}: the close button closes it`, null);

@@ -35,8 +35,8 @@ const CHOICES = [{ id: 'acceptEdits', label: 'Yes, and auto-accept edits' }, { i
 /* t: { page, call, ext, check, shot, until, sleep } */
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep } = t;
-  /* One screen pixel in the page's pixels: a window zoomed out, as on a macOS runner, draws a 1px edge as one screen
-     pixel, 1.44px at level -2 (lib/screen-px.js). */
+  /* The size of one screen pixel in page pixels. A window zoomed out, as on a macOS runner, draws a 1px edge as one
+     screen pixel, 1.44px at level -2 (lib/screen-px.js). */
   const PX = await SP.screenPx(page);
   const previewTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputWebview && /planPreview/.test(x.input.viewType)).map((x) => x.label);');
   const activeChat = () => call('const x = vscode.window.tabGroups.activeTabGroup.activeTab; return x && x.input instanceof vscode.TabInputCustom ? x.input.uri.path.split("/")[1] : "";');
@@ -297,7 +297,7 @@ async function run(t) {
         line: parseFloat(cs.lineHeight), want };
     }), 5000);
     check(!!btn && btn.text === 'Add comment' && btn.size === btn.want.size && btn.weight === '600' && btn.pad === '4px 12px' && btn.bg === btn.want.bg
-      && Math.abs(btn.height - (btn.line + 8 + 2 * SP.edge(1, PX))) <= 0.5, "the Add comment button matches the panel's: the chat text's size at weight 600, 4px 12px padding, the main button's fill", btn);
+      && Math.abs(btn.height - (btn.line + 8 + 2 * SP.edge(1, PX))) <= 0.5, "the Add comment button is drawn like the panel's, in the chat text's size at weight 600 with 4px 12px padding and the main button's fill", btn);
     await f.click('.plan-note-btn');
     await f.fill('textarea.plan-note-input', 'Name the columns');
     await f.press('textarea.plan-note-input', 'Enter');

@@ -134,7 +134,7 @@ async function run(t) {
     });
     const near = (v, want, by = 1.5) => v !== null && Math.abs(v - want) <= by;
     check(near(gaps.userToWords, 18, 2) && SP.near(gaps.boxToCall, 24.25, PX) && SP.near(gaps.callToName, 0, PX) && near(gaps.boxToWords, 24.5, 2) && gaps.replyDot === 'none',
-      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 24.5px below an open call's box (claude-box-foot.css), and a call's dot is 24.25px below an open call's box with the time line written over the call's name between them, level with the name", gaps);
+      "as in the Claude Code panel's new look, a reply's first line, without a dot, is 18px below your message's box and 24.5px below an open call's box (claude-box-foot.css); a call's dot is 24.25px below an open call's box, level with the call's name, with the time line written over the name between them", gaps);
   }
   const diffBtn = await chat.evaluate(() => document.querySelectorAll('#log .permission button.diff:not([hidden])').length);
   if (real) check(diffBtn >= 1, 'the answered permission request keeps its View diff button', diffBtn);
@@ -299,9 +299,10 @@ async function run(t) {
     expect: 'At the top of the conversation, over its rows, a box holds your message, which has scrolled out of view. It looks like your messages: the same blue bar down its left edge, the same plainly blue fill and its small time before the text. Its reply is visible below, and at the bottom it runs on behind the message box, which floats over it: the reply\'s rows fade out over a short strip just above the box, and none show beside or below the box.' });
   if (pinned.shown) {
     await chat.click('#pinned');
-    /* The jump holds its row for about a second; it is done once the box stays where the pin would stand. The click
-       moves the log at once, but the page places the pin in the frame its scroll event asks for, so each reading waits
-       two frames: one asked for now runs before the page's in that frame, one asked for from it comes after. */
+    /* The jump holds its row for about a second; the reading is done once the box stays at the pin's place. The click
+       moves the log at once, but the page places the pin in an animation frame that its scroll handler requests, so
+       each reading waits two frames: a callback asked for now runs before the page's own in that frame, and one asked
+       for from inside it runs after. */
     const back = await until(() => chat.evaluate((id) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const m = document.querySelector(`#log [data-id="${id}"]`); const l = document.getElementById('log');
       if (!m) { done(null); return; }
@@ -313,8 +314,8 @@ async function run(t) {
     check(!!back && Math.abs(back.box - 10) <= 1, 'it lands where the pin stood, as the panel\'s Previous Prompt leaves a message at the top of its turn, so it is not pinned over itself', back);
   }
   /* Your message one pixel short of where the pin stands is not pinned; one pixel past it, it is, its box still in
-     sight under the pin, with its turn going on below. A zoomed-out window scrolls by whole screen pixels, so the box
-     lands within one of where it was asked to be, still on that side of the pin. */
+     sight under the pin and its turn's rows under it. A zoomed-out window scrolls by whole screen pixels, so the box
+     lands within one screen pixel of the place asked for, still on that side of the pin. */
   const atPin = (dy) => chat.evaluate(async (dy) => {
     const l = document.getElementById('log');
     const us = [...document.querySelectorAll('#log .msg.user')];
@@ -491,12 +492,12 @@ async function run(t) {
   const pinClosed = await until(async () => { const p = await pinOf(); return !p.open ? p : null; }, 3000) || await pinOf();
   check(!pinClosed.open && Math.abs(pinClosed.height - 2 * pinClosed.line) <= 1, 'and again it closes it to two', pinClosed);
 
-  // G7d. Folded, a message hides its runs of blank lines, which count among its lines all the same, and one whose words
-  //      all show without them does not fade out; opened, they are back. A Codex page keeps them as typed. The setting
-  //      is 3 here, so that a message of five lines folds.
+  // G7d. A folded message hides its runs of blank lines, though they still count toward its lines, and a message whose
+  //      words all show once they are hidden does not fade out; opened, it shows them again. A Codex page keeps them as
+  //      typed. The setting is 3 here, so that a message of five lines folds.
   await setting('agentTower.chat.foldedMessageLines', 3);
   const BLANKS = [real ? 'Reply with one short sentence. Do not use any tools.' : 'Demo: page-long', '', '', '', 'The last line, after three blank ones.'].join('\n');
-  check(await turn(BLANKS), 'a message with three blank lines in it is sent and answered');
+  check(await turn(BLANKS), 'a message with three blank lines is sent and answered');
   const blanks = () => chat.evaluate(() => {
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
     const c = u.querySelector('.fold-clip'), b = u.querySelector('.bubble'), cs = getComputedStyle(c);
@@ -510,7 +511,7 @@ async function run(t) {
   if (bf.agent === 'Codex') check(bf.runs === 0 && bf.lines === 5, 'a Codex page keeps the blank lines of your message as typed', bf);
   else {
     check(bf.runs === 1 && bf.hidden === 1 && bf.folded && bf.allShown && bf.more && /^(none)?$/.test(bf.mask) && bf.height < 2.6 * bf.line,
-      'a message of two lines with three blank lines between them folds, its blank lines hidden and its two lines whole with no fade, as the Claude Code panel folds one', bf);
+      'a message of two lines with three blank lines between them folds as in the Claude Code panel: the blank lines hidden, both lines shown whole and no fade', bf);
     await chat.locator('#log .msg.user').last().locator('.fold-more').click();
     const bo = await until(async () => { const x = await blanks(); return !x.folded ? x : null; }, 3000) || await blanks();
     check(!bo.folded && bo.less && bo.hidden === 0 && bo.height >= 5 * bo.line - 1, 'Show more brings its blank lines back', bo);

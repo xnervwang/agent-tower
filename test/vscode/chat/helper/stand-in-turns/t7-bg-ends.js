@@ -18,8 +18,9 @@ const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 const kit = require('./t7-bg-kit');
-/* The start time of a process as the engine reads it to tell a worker from a later process with its pid: /proc's
-   clock ticks on Linux, as Claude Code keeps procStart there, and ps's seconds since the epoch on macOS. */
+/* The engine tells a worker from a later process that reuses its pid by the process's start time. It reads /proc's
+   clock ticks on Linux, where Claude Code keeps procStart in the same unit, and ps's seconds since the epoch on
+   macOS. */
 const { startOf } = require(path.join(__dirname, '..', '..', '..', '..', '..', 'src', 'engines', 'claude', 'processes.js'));
 
 const ENDS = Object.freeze({

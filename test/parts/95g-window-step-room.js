@@ -61,7 +61,7 @@ function fakeWindow({ area = 1088, lag = 2, start = 393, side = false, rebuild =
   let current = frameOf(1);
   const page = {
     evaluate: async (fn, arg) => {
-      /* A window at its own size: one screen pixel is one page pixel (lib/screen-px.js). */
+      /* The window is not zoomed, so a screen pixel and a page pixel are the same size (lib/screen-px.js). */
       if (typeof fn === 'function' && /devicePixelRatio/.test(String(fn))) return 1;
       if (typeof arg === 'string' && arg.includes('auxiliarybar')) return w.side;
       if (typeof arg === 'string') return w.area;

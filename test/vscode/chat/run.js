@@ -1250,7 +1250,7 @@ async function main() {
         const FIXED = 'subtracted instead of adding';
         const marking = await markReply(chat, FIXED);
         check(!!marking && marking.on && marking.before === 'Bookmark response',
-          "a reply's Bookmark in a tab is named Bookmark response, as the Claude Code panel names it, and a click bookmarks the reply", marking);
+          "a reply's Bookmark in a tab is named Bookmark response, as in the Claude Code panel, and a click on it bookmarks the reply", marking);
         let listed = null;
         await outlineStep(chat, async () => {
           listed = await outlineOf(chat);
@@ -1723,9 +1723,9 @@ async function main() {
               const dot = n.getBoundingClientRect().top + (parseFloat(getComputedStyle(n, '::before').top) || 0) + 3.5;
               return { next: n.classList.contains('reply') ? 'reply' : 'row', gap: dot - t.querySelector('.tool-body').getBoundingClientRect().bottom, codex: document.body.dataset.agent === 'Codex' };
             }).filter(Boolean));
-            /* Where a reply's dot or another row's would be under an open call's box: on a Codex page 50.5px and 34.5px, on
-               another page 45px (the reply's words 26.5px under the box) and 24.1px, as the Claude Code panel's new look
-               starts a row there. */
+            /* How far below an open call's box the next row's dot sits: on a Codex page 50.5px for a reply and 34.5px
+               for another row; on the other pages 45px for a reply (its words 26.5px under the box) and 24.1px for
+               another row, where the Claude Code panel's new look starts such a row. */
             const underBox = (g) => (g.codex ? (g.next === 'reply' ? 50.5 : 34.5) : (g.next === 'reply' ? 45 : 24.1));
             if (!foldGaps.length) console.log('  note  no folded subagent call is followed by a row here, so the gap below its box is not checked');
             else check(foldGaps.every((g) => Math.abs(g.gap - underBox(g)) <= 1.5),
@@ -2422,8 +2422,8 @@ async function main() {
               return n && n.classList.contains('tl') ? { next: n.classList.contains('reply') ? 'reply' : 'row', end: end.className, codex: document.body.dataset.agent === 'Codex',
                 gap: n.getBoundingClientRect().top + (parseFloat(getComputedStyle(n, '::before').top) || 0) + 3.5 - end.getBoundingClientRect().bottom } : null;
             });
-            /* As under an open call's box: on a Codex page a reply's dot 50.5px down and another row's 34.5px, on another
-               page 45px and 24.1px. */
+            /* The same distances as under an open call's box: on a Codex page 50.5px for a reply's dot and 34.5px for
+               another row's, on the other pages 45px and 24.1px. */
             const formWant = !formGap ? 0 : formGap.codex ? (formGap.next === 'reply' ? 50.5 : 34.5) : (formGap.next === 'reply' ? 45 : 24.1);
             if (!formGap) console.log('  note  no row follows the answered question, so the gap below its form is not checked');
             else check(Math.abs(formGap.gap - formWant) <= 1.5,
@@ -3225,9 +3225,9 @@ async function main() {
       const labelsBefore = await labelsOf();
       await w.reload();
       await until(() => ext('return !!(api && api.test);'), 60000);
-      /* Read before any tab is shown: VS Code does not load the page of a tab behind another until it is shown. A tab
-         whose resource was named before its conversation had a title is named after it a moment after the start
-         (src/host/restored-names.js), which api.test.startTabs waits for. */
+      /* Read the tabs before any of them is shown, since VS Code does not load the page of a tab behind another until
+         it is brought to the front. A tab whose resource got its name before its conversation had a title is renamed
+         after the title shortly after start-up (src/host/restored-names.js); api.test.startTabs waits for that. */
       await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
       const labelsAfter = await labelsOf();
       const behind = (labelsAfter || []).filter((t) => !t.active);
@@ -5480,16 +5480,16 @@ async function main() {
     if (!real && step('claude-supervisor-untitled')) await require('./lib/claude-supervisor-untitled').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Claude Code page's right-click menu, matching the Claude Code panel's: on the conversation, Cut, Copy and Paste,
        then Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation; on a link to a web page or a
-       file, only the link's two items; on words selected in a reply, Quote Reply Text between the two groups; and the
-       terminal that Open Claude Code in Terminal starts, with Claude Code's logo on its tab. In a dark, a light and the
+       file, only the link's two items; on words selected in a reply, Quote Reply Text between the two groups. The
+       terminal that Open Claude Code in Terminal starts has Claude Code's logo on its tab. In a dark, a light and the
        high contrast themes, on the stand-in claude program (lib/claude-page-menu.js). */
     if (!real && step('claude-page-menu')) await require('./lib/claude-page-menu').run({ page, call, check, shot, until, folder: p.folder, root });
     /* The states of a Claude Code request card's controls, drawn as in the Claude Code panel's new look: with keyboard
        focus the fold button has a ring inside its edge on the faint fill, and under the pointer in a high contrast theme
-       a dashed frame; with keyboard focus in a high contrast theme the answer is filled like the main button; the
-       pointer over the place where the second answer is kept lights the arrow's strip, not the answer; and a question
-       card's fold and cancel buttons under the pointer in a high contrast theme have the same dashed frame. On the
-       stand-in claude program (lib/claude-card-controls.js). */
+       a dashed frame. In a high contrast theme, keyboard focus fills the answer like the main button. The pointer over
+       the arrow at the answer's end, which holds the second answer, lights only the arrow's strip. A question card's
+       fold and cancel buttons under the pointer in a high contrast theme have the same dashed frame. On the stand-in
+       claude program (lib/claude-card-controls.js). */
     if (!real && step('claude-card-controls')) await require('./lib/claude-card-controls').run({ page, call, check, shot, until, folder: p.folder, root });
     /* An MCP server's form on a Claude Code page, drawn as in the Claude Code panel's new look: the server's words in the
        card's reading ink, and Send and Decline side by side at the card's left. In a dark, a light and a high contrast
@@ -5507,11 +5507,11 @@ async function main() {
     /* Where a Claude Code page puts the rows of its log, matching the Claude Code panel's new look, and the line /copy
        leaves. On the stand-in claude program (lib/claude-log-gaps.js). */
     if (!real && step('claude-log-gaps')) await require('./lib/claude-log-gaps').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The room under the row a Claude Code page's log ends with, and under boxed rows before a reply, on the stand-in
-       claude program (lib/log-end-room.js). */
+    /* The room a Claude Code page leaves under the last row of its log, and under boxed rows before a reply, on the
+       stand-in claude program (lib/log-end-room.js). */
     if (!real && step('log-end-room')) await require('./lib/log-end-room').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
-    /* The head of a call's row on a Claude Code page as one run of text that wraps from the row's left, its state at the
-       end of the first line, on the stand-in claude program (lib/call-head-run.js). */
+    /* The head of a call's row on a Claude Code page, written as one run of text that wraps back to the row's left, its
+       state beside the words or under them, on the stand-in claude program (lib/call-head-run.js). */
     if (!real && step('call-head-run')) await require('./lib/call-head-run').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* Codex's settings suggestion in place of the message box, with the information and sound buttons and the context
        ring under it, its text as Codex's page has it, and its line in the log while it waits and once it is answered
@@ -5547,20 +5547,24 @@ async function main() {
     /* Review changes as the first button in a Claude Code conversation's header, where the Claude Code panel's new look
        puts its Review changes button, right after the title (lib/claude-review-head.js). */
     if (!real && step('claude-review-head')) await require('./lib/claude-review-head').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The figure on the message box of a Claude Code conversation with nothing in it yet, as the Claude Code panel's new
-       look draws it (lib/claude-perch-box.js). */
+    /* The figure the Claude Code panel's new look draws on the message box of a Claude Code conversation that has no
+       messages yet (lib/claude-perch-box.js). */
     if (!real && step('claude-perch-box')) await require('./lib/claude-perch-box').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* A long line a Claude Code page's call row cuts short, marked as the Claude Code panel's new look marks it: by what the
-       row shows of it, so on a narrow page and not on a wide one (lib/claude-long-word-marks.js). */
+    /* The marks a Claude Code page's call row puts on a long line it cuts short, placed as in the Claude Code panel's
+       new look by how much of the line the row shows, so they appear on a narrow page and not on a wide one
+       (lib/claude-long-word-marks.js). */
     if (!real && step('claude-long-word-marks')) await require('./lib/claude-long-word-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* A Claude Code turn stopped by refusing an MCP call with arguments: the MCP row's Declined clear of its name, the
-       Interrupted row, the next message, and what each width draws written out as a note (lib/claude-mcp-stopped.js). */
+    /* A Claude Code turn stopped by refusing an MCP call with arguments: the MCP row's Declined drawn clear of the
+       row's name, the Interrupted row and the next message, with what each width draws logged as a note
+       (lib/claude-mcp-stopped.js). */
     if (!real && step('claude-mcp-stopped')) await require('./lib/claude-mcp-stopped').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The Output styles menu over the message box, as Claude Code's panel's new look opens it from Customize's Output
-       styles, its keys and Build a custom style, on the stand-in claude program (lib/claude-output-style-menu.js). */
+    /* The Output styles menu over the message box, opened from Customize's Output styles as in the Claude Code panel's
+       new look, with its keys and Build a custom style, on the stand-in claude program
+       (lib/claude-output-style-menu.js). */
     if (!real && step('claude-output-style-menu')) await require('./lib/claude-output-style-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* The model button keeps its words while Claude Code turns name the model with the [1m] mark of its window and the
-       program applies it without, on the stand-in claude program (lib/model-name-steady.js). */
+    /* The model button's label stays the same while Claude Code turns name the model with the [1m] mark of its context
+       window, although the program applies it without the mark, on the stand-in claude program
+       (lib/model-name-steady.js). */
     if (!real && step('model-name-steady')) await require('./lib/model-name-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A Codex page's message box holds still while a turn runs, streams its reply, runs a command and ends: its bottom
        edge and its row of buttons stay where they are, on the stand-in app-server (lib/cx-composer-steady.js). */
