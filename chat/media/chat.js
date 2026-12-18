@@ -3898,8 +3898,9 @@
      before a reply's text, "row" before another row on the line, nothing before anything else. chat.css sets the gap
      under your message and under an open call's box from it. As the Claude Code panel's new look draws them, the line
      joins only the steps that follow one another, a reply's text ending them: each gets its place in data-steps
-     ("first", "mid" or "last"; none for a step alone). A reply's text that remarks on the call after it is a step too
-     (remarkRows). */
+     ("first", "mid" or "last"; none for a step alone). The panel also makes a reply's text that remarks on the call after
+     it a step (remarkRows); Agent Tower does not, on any agent's page (markLines), so that the call's coming moves none
+     of the words. */
   const NEW_LOOK = !CH;
   /* The row each card of a part that could not be drawn stands for, by the card (hideTurn). */
   const cardRows = new WeakMap();
@@ -3950,9 +3951,10 @@
       });
       steps = [];
     };
-    /* On an OpenCode page a reply's text stays a reply when a call comes after it, as OpenCode Agent Plus drew it: made a
-       step, its words would move right under the step's dot once the call came, after they had been read. */
-    const remarks = AGENT === 'Codex' || AGENT === 'OpenCode' ? new Set() : remarkRows(shown);
+    /* A reply's text stays a reply when a call comes after it, on every agent's page, as Claude Code Plus and OpenCode
+       Agent Plus drew it: made a step, its words would move right under the step's dot once the call came, after they
+       had been read. */
+    const remarks = AGENT === 'Codex' || AGENT === 'OpenCode' || AGENT === 'Claude Code' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
       /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
