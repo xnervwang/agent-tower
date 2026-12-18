@@ -25,6 +25,7 @@
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in
+ *   up           Up in the empty box of a new conversation in window A brings back the message window B sent last
  *   draft        the words left in the box of a conversation whose tab window A closed are in its box when window B
  *                opens it
  *   place        a conversation the sidebar of window A shows again opens at the row it was read at, away from its end:
@@ -161,14 +162,20 @@ async function run(t) {
     check(!writes.some((w) => JSON.stringify(w).includes('"model')), "cx-scope: picking a model writes no model to Codex's configuration", writes);
 
     // 1a. The effort and plan mode picked in one conversation.
-    await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); api.postMessage({ type: 'setOption', id: 'effort', value: 'high' }); api.postMessage({ type: 'setOption', id: 'collaborationMode', value: 'plan' }); });
+    /* Low, an effort the model picked above (GPT Other) takes, its default being Codex's. */
+    const settingsBefore = asked('thread/settings/update').length;
+    await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); api.postMessage({ type: 'setOption', id: 'effort', value: 'low' }); api.postMessage({ type: 'setOption', id: 'collaborationMode', value: 'plan' }); });
     await sleep(800);
-    await say(page, x.f, 'With high effort and a plan', 'a');
+    await say(page, x.f, 'With low effort and a plan', 'a');
     await say(b.page, y.f, 'Still as it was in window B', 'b');
     const effX = asked('turn/start').filter((q) => q.threadId === x.id).pop() || {};
     const effY = asked('turn/start').filter((q) => q.threadId === y.id).pop() || {};
-    check(effX.effort === 'high' && (effX.collaborationMode || {}).mode === 'plan' && effY.effort !== 'high' && (!effY.collaborationMode || effY.collaborationMode.mode !== 'plan'),
-      "cx-scope: the effort and plan mode picked in window A's conversation go with its next turn, and window B's conversation keeps its own", { x: { effort: effX.effort, mode: effX.collaborationMode }, y: { effort: effY.effort, mode: effY.collaborationMode } });
+    const keptX = asked('thread/settings/update').slice(settingsBefore).filter((q) => q.threadId === x.id && q.effort === 'low');
+    const keptY = asked('thread/settings/update').slice(settingsBefore).filter((q) => q.threadId === y.id && ('effort' in q || 'collaborationMode' in q));
+    const effortOf = (q) => q.effort || ((q.collaborationMode || {}).settings || {}).reasoning_effort || '';
+    check((keptX.length > 0 || effortOf(effX) === 'low') && (effX.collaborationMode || {}).mode === 'plan' && !keptY.length && effortOf(effY) !== 'low' && (!effY.collaborationMode || effY.collaborationMode.mode !== 'plan'),
+      "cx-scope: the effort and plan mode picked in window A's conversation go with its next turn, and window B's conversation keeps its own",
+      { x: { effort: effortOf(effX), kept: keptX.length, mode: effX.collaborationMode }, y: { effort: effortOf(effY), kept: keptY, mode: effY.collaborationMode } });
     await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'collaborationMode', value: 'default' }));
     await sleep(500);
 
@@ -231,6 +238,18 @@ async function run(t) {
     const z = await startIn(b, 'b', 'Second in window B');
     const startZ = z ? asked('thread/start').pop() || {} : {};
     check(!!z && startZ.approvalsReviewer === 'auto_review', "cx-scope: Approve for me picked in window A is the mode window B's next new conversation starts in", startZ);
+    // 3b. Up on a new conversation's page with no message of its own: the messages sent in any Codex conversation.
+    await sleep(1500);
+    await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    const blank = await pageIn(page, seen.a);
+    let upped = null;
+    if (blank) {
+      await blank.click('#input', { timeout: 10000 }).catch(() => {});
+      await page.keyboard.press('ArrowUp').catch(() => {});
+      upped = await until(async () => { const r = await look(blank); return r && r.box ? r : null; }, 5000);
+    }
+    check(!!upped && upped.box === 'Second in window B', 'cx-scope: Up in the empty box of a new conversation brings back the message sent last in any Codex conversation, here window B\'s', upped || (blank ? await look(blank) : null));
+    if (blank) await blank.fill('#input', '').catch(() => {});
     const focusZ = z ? await look(z.f) : null;
     check(!!focusZ && !focusZ.focus, 'cx-scope: a new conversation starts with Focus view as agentTower.chat.focusView says, not as another conversation has it', focusZ && focusZ.focus);
     await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'mode', value: 'ask' }));
