@@ -98,6 +98,7 @@ const earlierColors = require('./earlier-colors');
 const replyUnopened = require('./reply-unopened');
 /* What a rollout's end says of its newest turn. */
 const { rolloutState } = require('./waiting-marks');
+const { gone: folderGone } = require('./missing-cwd');
 
 const LIST_LIMIT = 100;
 /* Pages of the newest conversations on the machine. */
@@ -533,6 +534,9 @@ function create(api) {
       const info = sessionInfoOf(t);
       if (!info) return;
       if (info.cwd) info.cwd = realPath(info.cwd);
+      /* One whose listed folder is gone and that the engine has found going on in another (index.js folderOf, from an
+         earlier listing): of that folder, for what is read for it here as for the listing. */
+      if (info.cwd && typeof api.folderOf === 'function' && folderGone(info.cwd)) { const now = api.folderOf(info.id, info.cwd); if (now) info.cwd = now; }
       out.push({ info, thread: t });
     };
     for (const t of threads) rowOf(t);

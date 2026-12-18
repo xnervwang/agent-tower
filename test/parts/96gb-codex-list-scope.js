@@ -8,8 +8,8 @@
  * inWindow). The list asks Codex for the newest conversations of the machine besides the window's folders, and each
  * part of the engine may read more for a row: its questions (thread/items/list), its goal (thread/goal/get), its turns
  * (thread/turns/list). A row of a folder outside the window's gets none of that and is left out of the listing; one
- * whose listed folder is gone is read for its folder now first (thread/read), and then counts as of that folder. A
- * listing with no folders gives every row. The app-server is test/fake-codex-app-server.js with
+ * whose listed folder is gone is read for its folder now first (thread/read), and then counts as of that folder, for
+ * every reading of the next listings as well. A listing with no folders gives every row. The app-server is test/fake-codex-app-server.js with
  * test/fake-codex/list-scope.js.
  */
 const fs = require('fs');
@@ -60,6 +60,10 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       'one whose folder is gone is read for its folder now, and nothing more once that is outside the window\'s');
     eq([perRow(IN), perRow(GONE_IN).includes('thread/goal/get'), perRow(GONE_IN).includes('thread/items/list')], [PER_ROW, true, true],
       'the window\'s rows are read for as before, one that went on in the window\'s folder among them');
+    /* The next listing knows where those two went on (index.js folderOf). */
+    const next = await e.listSessions({ folders: [work], hostPid: fakePid(10) });
+    eq([next.map((r) => r.id).sort(), asked(GONE_IN)['thread/turns/list'] > 0, perRow(GONE_OUT), asked(GONE_OUT)['thread/read']], [[IN, SUB, GONE_IN].sort(), true, [], 1],
+      'the next listing reads the turns of the one that went on in the window\'s folder too, and still nothing for the other, whose folder is not read again');
     const all = await e.listSessions({ hostPid: fakePid(10) });
     eq(all.map((r) => r.id).sort(), [IN, SUB, OUT, GONE_IN, GONE_OUT].sort(), 'a listing with no folders, as the conversation host\'s own parts ask, gives every row');
   } catch (x) { bad(`which rows are read for: ${(x && x.stack) || x}`); }

@@ -1586,7 +1586,15 @@ function createEngine(ctx = {}) {
       await Promise.all([...all.map((e) => e.ready.then((h) => h.stop(), () => {})), ...old.map((h) => Promise.resolve(h.stop()).catch(() => {}))]);
     },
   };
-  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork };
+  /* The folder conversation `id`, listed in `from`, which is gone, goes on in as the engine knows it now (listWith): the
+     open conversation's, else the one thread/read gave for that listed folder; '' when not known yet. */
+  const folderOf = (id, from) => {
+    const live = open.get(String(id));
+    if (live && live.cwd) return realPath(live.cwd);
+    const known = folderNow.get(String(id));
+    return known && known.from === from && known.cwd ? known.cwd : '';
+  };
+  const api = { ctx, log, server, quietly, isQuiet: () => quiet.getStore() === true, open, fireSessions, holderOf, subAgentsOf, codexHomeOf, ownServers, pick, features, openConfig, modelOf, choiceOf, forkParams, noteFork, folderOf };
   features = FEATURES.map((m) => {
     try { return m.create(api) || {}; } catch (e) { log(`feature: ${e.message}`); return {}; }
   });
