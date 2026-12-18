@@ -136,6 +136,10 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const winEnv = { Path: [tmp('guard-win-empty'), winTools].join(';') };
   const winPath = winEnv.Path;
   eq([G.guardPath(winEnv, guard, 'win32'), winEnv.Path], [path.join(winTools, 'codex.cmd'), winPath], 'as on Windows, guardPath finds the codex.cmd on Path and leaves Path as it is');
+  const beforeNamed = guard.events().length;
+  eq([G.guardProgram('C:\\tools\\codex.exe', guard, { codexHome: home('guard-win-named'), cwd: tmp('guard-win-named-cwd'), env: {}, platform: 'win32' }),
+    guard.events().slice(beforeNamed).map((e) => e.kind)], ['C:\\tools\\codex.exe', ['refused']],
+    'as on Windows, guardProgram gives the program back and checks its configuration now');
 
   /* The program in place of codex */
   if (process.platform === 'win32') note('codex-net-guard: the program in place of codex is a bash script, not made on Windows');
@@ -178,6 +182,12 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const sh = cp.spawnSync(path.join(plat, 'codex'), ['--version'], { env: { ...process.env, CODEX_HOME: good }, encoding: 'utf8', cwd: tmp('guard-ext-cwd') });
     eq([sh.status, sh.stdout.trim()], [0, 'shipped'], 'and the program in its place runs it');
 
+    /* guardProgram: a codex a test names itself, such as a channel's program. */
+    const named = G.guardProgram(process.execPath, guard);
+    const viaNamed = cp.spawnSync(named, ['-e', 'console.log(process.env.HTTPS_PROXY)'], { env: { ...process.env, CODEX_HOME: good }, encoding: 'utf8', cwd: tmp('guard-named-cwd') });
+    eq([path.dirname(path.dirname(named)), fs.readFileSync(named, 'utf8').includes(G.MARK), viaNamed.status, viaNamed.stdout.trim(), G.guardProgram(named, guard)],
+      [path.join(guard.dir, 'programs'), true, 0, guard.url, named], 'guardProgram gives a wrapper of a codex a test names itself, which runs it with the proxy, and leaves a wrapper as it is');
+
     /* guardPath */
     const tools = tmp('guard-tools');
     fs.writeFileSync(path.join(tools, 'codex'), '#!/bin/bash\necho on-path\n', { mode: 0o755 });
@@ -190,5 +200,5 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   }
   guard.stop();
   if (seen.length !== 3) bad(`the guard handed on ${seen.length} events, not 3: ${JSON.stringify(seen)}`);
-  else ok('the guard handed on only the two refused connections and the refused window');
+  else ok('while it watched, the guard handed on only the two refused connections and the refused window');
 };

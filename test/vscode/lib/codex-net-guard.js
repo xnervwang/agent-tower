@@ -47,6 +47,11 @@
  *   guardPath(env, guard)   the same for the first codex on env's PATH: a folder holding the program is put first on
  *                           env.PATH. Returns the codex stood in for, or ''. On Windows it only finds the codex.exe or
  *                           codex.cmd there and returns it, leaving PATH as it is.
+ *   guardProgram(real, guard, { codexHome, cwd, env })
+ *                           the program to start in place of codex program `real` that a test names itself (a channel's
+ *                           program, say): a wrapper of wrap() in <guard dir>/programs/; on Windows `real` itself, whose
+ *                           configuration is checked now when `codexHome` is given, and whose starter (the channel's
+ *                           env, or the window) must then give it env()'s variables.
  *   refuseIfFar({ codexHome, cwd, env }, guard)
  *                           checkConfig() once, now, recording a refusal (kind 'refused') when it fails: the check a
  *                           window gets before it starts where its codex cannot be stood in for.
@@ -645,6 +650,18 @@ function guardPath(env, guard, platform = process.platform) {
   return real;
 }
 
+/** The program to start in place of codex program `real`: a wrapper of wrap(), or on Windows `real` itself. */
+function guardProgram(real, guard, { codexHome = '', cwd = process.cwd(), env = process.env, platform = process.platform } = {}) {
+  if (platform === 'win32') {
+    if (codexHome) refuseIfFar({ codexHome, cwd, env }, guard);
+    return real;
+  }
+  if (isWrapper(real)) return real;
+  const dir = path.join(guard.dir, 'programs');
+  fs.mkdirSync(dir, { recursive: true });
+  return wrap(path.resolve(real), path.join(fs.mkdtempSync(path.join(dir, 'p-')), 'codex'), guard);
+}
+
 /** checkConfig() now, recording a refusal in `guard` when it fails. */
 function refuseIfFar({ codexHome, cwd = process.cwd(), env = process.env } = {}, guard) {
   const r = checkConfig({ codexHome, cwd, args: [], env });
@@ -653,7 +670,7 @@ function refuseIfFar({ codexHome, cwd = process.cwd(), env = process.env } = {},
 }
 
 module.exports = {
-  start, watch, describe, checkConfig, writeLocalConfig, wrap, guardExtensions, guardPath, refuseIfFar,
+  start, watch, describe, checkConfig, writeLocalConfig, wrap, guardExtensions, guardPath, guardProgram, refuseIfFar,
   parseToml, isLocalUrl, serve, readEvents, LOCAL_HOSTS, NO_PROXY, PROVIDER, NOWHERE, HIDDEN, MARK,
 };
 
