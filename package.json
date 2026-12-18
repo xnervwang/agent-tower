@@ -1716,7 +1716,7 @@
           "default": 10,
           "minimum": 0,
           "maximum": 50,
-          "markdownDescription": "The number of conversations closed in this window that the **Recently closed** section of the **Conversations** list shows. 0 hides the section."
+          "markdownDescription": "The number of recently closed conversations, closed in this window or another on this machine, that the **Recently closed** section of the **Conversations** list shows. 0 hides the section."
         },
         "agentTower.sessions.hideBackground": {
           "type": "boolean",
@@ -2160,7 +2160,7 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
+          "markdownDescription": "Focus view: fold each run of tool calls, with their output, thinking and subagents' work, into one line, and keep your messages, every reply and the requests waiting for you in view. Each conversation keeps its own Focus view; this setting is how a new conversation starts. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
         "agentTower.chat.timestamps": {
           "type": "boolean",

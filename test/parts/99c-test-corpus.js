@@ -245,8 +245,17 @@ module.exports = async ({ eq, ok, note, tmp, root }) => {
     };
     const here = await listOf(pristine), there = await listOf(copy);
     const listed = man.listed[alpha];
-    eq([c.binary, c.folders, there, here.filter((x) => x[2] === 'user').length >= Math.min(listed.claude, 200)], [0, man.folders, here, true],
+    eq([c.binary, c.folders, there, here.filter((x) => x[2] === 'user').length >= listed.claude], [0, man.folders, here, true],
       'a copy install() makes in another home lists the same Claude Code conversations of the folder, as many as listed says at least, and has no binary file holding the old home');
+    /* listed counts what each agent's list of the folder shows: a person's conversations with a message, not archived,
+       active in the last 13 days; Claude Code's in the folder itself and its worktrees, not in the folders below it. */
+    const storeArchived = new Set(m.lists.written.towerStores.flatMap((st) => st.archived));
+    const shown = (r) => r.kind === 'user' && r.shape !== 'empty' && !r.archived && !storeArchived.has(r.key) && m.now - r.updatedAt < 13 * 86400e3;
+    const ownOf = (f) => f === alpha || inside(f, path.join(alpha, '.claude', 'worktrees'));
+    eq([listed.claude, listed.codex, listed.opencode], [of('claude').filter((r) => shown(r) && ownOf(r.folder)).length, of('codex').filter((r) => shown(r) && inside(r.folder, alpha)).length,
+      of('opencode').filter((r) => shown(r) && r.folder === alpha).length],
+    'listed counts, for each agent, the conversations its list of the folder shows: Claude Code\'s in the folder and its worktrees, Codex\'s in it and below it, OpenCode\'s in it');
+    eq(of('claude').some((r) => shown(r) && inside(r.folder, alpha) && !ownOf(r.folder)), true, 'the corpus has Claude Code conversations in folders below the window\'s, which listed leaves out');
     const trust = require(path.join(root, 'src', 'engines', 'claude', 'trust.js'));
     const t = trust.folderTrust(alpha, { env: { HOME: copy } });
     eq(t && [t.trusted, t.file], [true, path.join(copy, '.claude.json')], 'Claude Code\'s record in the copy trusts the window\'s folder');

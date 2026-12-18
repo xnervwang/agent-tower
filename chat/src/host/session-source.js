@@ -423,6 +423,11 @@ function createSessionSource(deps) {
        and the session list counts the conversation seen up to then (engine-source.js toSession does the same). */
     const quietAt = here ? Number(here.quietAt) || 0 : (host && Number(host.quietAt)) || 0;
     const listed = quietAt && r.lastReplyAt <= quietAt ? 0 : r.lastReplyAt;
+    /* No message yet. Open in this window, it is a new conversation, listed as one with the user's (`blank`, titled
+       New conversation), as the Claude Code and Codex sources list theirs (engine-source.js); otherwise it is `empty`,
+       which the list leaves out while it hides background runs. */
+    const unsent = deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.lastTurnAt && !r.forkOf && !(here && here.lastUserAt) && !sentHere.has(r.id)
+      && !(host && host.activity);
     const row = {
       sessionId: r.id,
       title: String((here && here.title !== 'New conversation' && here.title) || r.title || 'New conversation').slice(0, 500),
@@ -430,9 +435,9 @@ function createSessionSource(deps) {
       createdAt: r.createdAt,
       lastActiveAt: Math.max(r.lastActiveAt, here ? here.lastUserAt || 0 : 0, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
       lastReplyAt: Math.max(listed, here ? here.lastReplyAt || 0 : 0, (host && host.lastReplyAt) || 0),
-      kind: deps.elsewhere.kindOf(r, known) === 'user' && !r.busy && !r.lastReplyAt && !r.lastTurnAt && !r.forkOf && !(here && here.lastUserAt) && !sentHere.has(r.id)
-        && !(host && host.activity) ? 'empty' : deps.elsewhere.kindOf(r, known),
+      kind: unsent && !here ? 'empty' : deps.elsewhere.kindOf(r, known),
     };
+    if (unsent && here) row.blank = true;
     const sent = Math.max(here ? here.lastUserAt || 0 : 0, away ? away.lastUserAt || 0 : 0);
     if (sent || r.lastTurnAt) row.lastUserAt = sent || r.lastTurnAt;
     if (r.parentId) row.parentId = r.parentId;

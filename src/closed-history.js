@@ -1,0 +1,138 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The conversations closed lately on this machine, for the session list's Recently closed and the grey stripe of a row
+ * closed lately (src/session-list.js). One file for the machine, closed.json in the folder of the project records
+ * (src/session-store.js), which every window of every project reads, so a conversation closed in one window is in
+ * Recently closed in each window whose list has it:
+ *
+ *   { "format": 1, "closed": [{ "k": <key>, "at": <ms>, "where": "tab" | "sidebar" | "", "p": <project key> }] }
+ *
+ * newest first, one entry for each conversation, at most KEEP of them. `k` is the conversation's key as the project
+ * records write it (storeKey()), `at` when it was closed, `where` where it was shown then ('' when not known), and `p`
+ * the project of the window that closed it, which Reopen Closed Conversation goes by. An entry is not removed when its
+ * conversation opens again: the list leaves out the ones open now, and the next closing moves it to the head.
+ *
+ * Several windows write it: a write takes the lock folder beside the file, reads the file as it is now, puts the
+ * window's pending entries into it, for each conversation the later closing winning, writes the whole file to a
+ * temporary name renamed into place and releases the lock. A lock older than LOCK_STALE_MS was left by a window that
+ * died while writing, and is taken over. While the window may not write, as in Restricted Mode, its entries wait in
+ * memory and are read with the file's.
+ */
+const fs = require('fs');
+const path = require('path');
+const { writeAtomic } = require('./files');
+
+const FILE = 'closed.json';
+const FORMAT = 1;
+/* Enough for the 50 that each window counts (CLOSED_KEEP in session-list.js) with many projects on the machine. */
+const KEEP = 1000;
+const LOCK_STALE_MS = 10000;
+const RETRY_MS = 60;
+const WHERE = ['tab', 'sidebar'];
+const PROJECT_MAX = 64;
+
+const isKey = (k) => {
+  if (typeof k !== 'string' || k.length > 2000) return false;
+  try { const v = JSON.parse(k); return Array.isArray(v) && v.length === 2 && typeof v[0] === 'string' && typeof v[1] === 'string' && !!v[0] && !!v[1]; } catch (_) { return false; }
+};
+/* An entry as the file keeps it, or null. */
+function entryOf(c) {
+  if (!c || typeof c !== 'object' || !isKey(c.k) || !(Number.isFinite(c.at) && c.at > 0)) return null;
+  return { k: c.k, at: c.at, where: WHERE.includes(c.where) ? c.where : '', p: typeof c.p === 'string' ? c.p.slice(0, PROJECT_MAX) : '' };
+}
+
+/* `newer` and `older` together: one entry for each conversation, its latest closing, newest first, at most KEEP. Of two
+   closings at the same time, the one put in later comes first: the one in `newer`, or in either list the one before. */
+function merged(newer, older) {
+  const best = new Map();
+  for (const c of newer.concat(older)) {
+    const e = entryOf(c);
+    if (!e) continue;
+    const had = best.get(e.k);
+    if (!had || e.at > had.at) { if (had) best.delete(e.k); best.set(e.k, e); }
+  }
+  const out = [...best.values()];
+  const place = new Map(out.map((e, i) => [e, i]));
+  return out.sort((a, b) => (b.at - a.at) || (place.get(a) - place.get(b))).slice(0, KEEP);
+}
+
+function readFile(file) {
+  try {
+    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (d && d.format === FORMAT && Array.isArray(d.closed)) return merged(d.closed, []);
+  } catch (_) { /* none yet, or unreadable: start empty */ }
+  return [];
+}
+
+function createClosedHistory({ dir, now = Date.now, log = () => {}, writable = () => true } = {}) {
+  const file = path.join(dir, FILE);
+  const lock = `${file}.lock`;
+  let cache = [], sig = '', pending = [], view = null, timer = null, closed = false;
+
+  /* A write puts a new file in place, so a changed inode shows a new version even when the clock's tick has not moved
+     the modification time. */
+  function fromFile() {
+    let s = 'none';
+    try { const st = fs.statSync(file, { throwIfNoEntry: false }); if (st) s = `${st.ino}:${st.size}:${st.mtimeMs}`; } catch (_) { /* none */ }
+    if (s !== sig) { cache = s === 'none' ? [] : readFile(file); sig = s; view = null; }
+    return cache;
+  }
+  function list() {
+    const base = fromFile();
+    if (!pending.length) return base;
+    if (!view) view = merged(pending, base);
+    return view;
+  }
+
+  function takeLock() {
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (_) { /* the mkdir below says */ }
+    try { fs.mkdirSync(lock); return true; } catch (_) { /* taken */ }
+    try { if (now() - fs.statSync(lock).mtimeMs > LOCK_STALE_MS) { fs.rmdirSync(lock); fs.mkdirSync(lock); return true; } } catch (_) { /* another took it */ }
+    return false;
+  }
+  /* Whether nothing is left to write. */
+  function flush() {
+    timer = null;
+    if (!pending.length) return true;
+    if (!writable()) return false;
+    if (!takeLock()) { if (!closed) timer = setTimeout(flush, RETRY_MS); return false; }
+    try {
+      const out = merged(pending, readFile(file));
+      writeAtomic(file, `${JSON.stringify({ format: FORMAT, closed: out })}\n`);
+      pending = [];
+      sig = '';
+      return true;
+    } catch (e) {
+      log(`session list: writing ${file}: ${(e && e.message) || e}`);
+      if (!closed) timer = setTimeout(flush, RETRY_MS * 10);
+      return false;
+    } finally {
+      try { fs.rmdirSync(lock); } catch (_) { /* gone */ }
+    }
+  }
+
+  return {
+    file,
+    /* The entries, newest first: the file's and those still to be written. */
+    list,
+    /* Entries [{ k, at, where, p }] to put in; one older than the closing the file has for its conversation changes
+       nothing. */
+    add(entries) {
+      const add = (Array.isArray(entries) ? entries : []).map(entryOf).filter(Boolean);
+      if (!add.length) return;
+      /* The latest first, in the order given. */
+      pending = add.concat(pending);
+      view = null;
+      if (!timer && !closed) timer = setTimeout(flush, 0);
+    },
+    flush,
+    pending: () => pending.length,
+    dispose() { closed = true; if (timer) clearTimeout(timer); timer = null; flush(); },
+  };
+}
+
+module.exports = { createClosedHistory, merged, FILE, FORMAT, KEEP, LOCK_STALE_MS };

@@ -68,7 +68,7 @@ test('through extension.js: the session list\'s rows and actions for a conversat
 
   const empty = (await source.listSessions({ folders: [folder], cursor: null, limit: 500 })).sessions.find((s) => s.sessionId === id);
   assert.ok(empty, 'the new conversation is listed');
-  assert.strictEqual(empty.kind, 'empty', 'no message yet');
+  assert.deepStrictEqual([empty.kind, empty.blank, empty.title], ['user', true, 'New conversation'], 'no message yet, open here: a new conversation, which the list shows');
   assert.strictEqual((await source.listSessions({ folders: [path.join(folder, 'elsewhere-not-here')] })).sessions.length, 0, 'not for another folder');
 
   /* The reply lands while the window does not have the focus, where nobody sees it, so that only noteSeen below marks

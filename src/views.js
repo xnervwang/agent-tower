@@ -28,6 +28,7 @@ const answers = require('./answers');
 const messages = require('./messages');
 const { sharedHome, privateDir } = require('./files');
 const attention = require('./attention');
+const { ownDomain } = require('../chat/src/claude-workplan/pythons');
 const waitReason = require('./wait-reason');
 const windowOpen = require('./window-open');
 const setModelCore = require('./set-model');
@@ -653,7 +654,8 @@ function create(host, opts = {}) {
   /* After each build, what the list counts and hides goes into this window's attention file (setNeeds), and the rows
      of conversations no window shows go into its report. */
   keep(listed.onDidChange(() => {
-    needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet() });
+    needs.setNeeds({ project: listed.project().label, rows: listed.needing(), quiet: listed.quiet(), domain: ownDomain(),
+      facts: listed.rows().filter((r) => r.here && !r.temp).map((r) => ({ sourceId: r.sourceId, sessionId: r.sessionId, procs: r.procs, createdAt: r.createdAt, archived: r.archived })) });
     needs.publish(withUnshown(attentionLists));
     paintConversations();
   }));
@@ -1704,6 +1706,7 @@ function create(host, opts = {}) {
         workOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return r && Array.isArray(r.work) ? r.work : undefined; },
         archivedOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return !!(r && r.archived); },
         createdOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && r.createdAt) || 0; },
+        titleOf: (sourceId, sessionId) => { const r = sessionList.list.row(sourceId, sessionId); return (r && typeof r.title === 'string' && r.title) || ''; },
         endedWorkOf }));
     } catch (e) { say(`supervisors: ${(e && e.message) || e}`); }
   }

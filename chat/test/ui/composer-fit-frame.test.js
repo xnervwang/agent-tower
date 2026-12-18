@@ -1,0 +1,91 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * When media/composer-fit.js fits the row under the message box, run in a stand-in page: it fits the row in the frame that
+ * shows a change, not on the frame after it. A change to the row's parts or the page's looks (its mutation observers) is
+ * fitted at once, in the microtask after it, also where the page made it while drawing in an animation frame, as chat.js
+ * shows the sub-agent filter there; a fitting put off to an animation frame then came a frame late. A new width, as the
+ * page resizes with its tab or the side bar, is fitted in the resize event's frame: the event asks for the frame's
+ * animation frame callbacks, which run before that frame is laid out, where the box's ResizeObserver hears of the width
+ * only after it was laid out with the old one; the observer then fits nothing more for that width. A new width the
+ * observer hears of with no resize still gets its fitting on the next frame. The window step narrow-row-frames reads the
+ * row on every frame on each agent's page.
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const SCRIPT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'composer-fit.js'), 'utf8');
+
+/* A page with the box, its row and the agent map's pill, and observers and animation frames the test runs itself. A
+   fitting takes data-fit off the box (composer-fit.js fit()), which the test puts on to tell one has run. */
+function page(agent) {
+  const el = (id) => ({ id, dataset: {}, hidden: false, open: false, children: [], clientWidth: 380, classList: { contains: () => false },
+    getClientRects: () => [{}], getBoundingClientRect: () => ({ left: 0, right: 380, top: 0, bottom: 26, width: 380, height: 26 }),
+    querySelector: () => null, querySelectorAll: () => [], contains: () => false, hasAttribute: () => false });
+  const tools = el('tools'), composer = el('composer'), background = el('background');
+  const byId = { tools, composer, background };
+  const frames = [], resized = [], resizes = [], mutations = [];
+  const window = {
+    requestAnimationFrame: (f) => { frames.push(f); return frames.length; },
+    addEventListener: (type, fn) => { if (type === 'resize') resized.push(fn); },
+    devicePixelRatio: 1,
+  };
+  window.window = window;
+  window.self = window;
+  class ResizeObserver { constructor(cb) { this.cb = cb; resizes.push(this); } observe() {} }
+  class MutationObserver { constructor(cb) { this.cb = cb; mutations.push(this); } observe() {} }
+  const document = { getElementById: (id) => byId[id] || null, body: { dataset: { agent } }, documentElement: {}, fonts: null, activeElement: null,
+    createElement: () => ({ getContext: () => null }) };
+  /* The box is wider than the narrow box (no break before the buttons' line), so a fitting only takes the marks off. */
+  const getComputedStyle = () => ({ content: 'none', columnGap: '0px', paddingRight: '0px', borderRightWidth: '0px', fontSize: '12px', order: '0',
+    position: 'static', display: 'block', maxWidth: 'none', marginLeft: '0px', marginRight: '0px' });
+  Object.assign(window, { document, getComputedStyle, ResizeObserver, MutationObserver });
+  vm.runInNewContext(SCRIPT, window);
+  const run = () => { for (const f of frames.splice(0)) f(performanceNow()); };
+  let clock = 0;
+  const performanceNow = () => (clock += 16);
+  run();
+  return { tools, composer, frames, run, resize: () => resized.forEach((fn) => fn()), sized: () => resizes[0].cb([]), changed: () => mutations[0].cb([]),
+    looked: () => mutations[1].cb([]), fits: () => window.ComposerFit.fits || 0, resized, mutations };
+}
+
+test('a change to the row\'s parts is fitted at once, with no animation frame asked for', () => {
+  for (const agent of ['Claude Code', 'Codex', 'OpenCode']) {
+    const p = page(agent);
+    assert.equal(p.mutations.length, 2, `${agent}: the row's parts and the page's looks are watched`);
+    const was = p.fits();
+    p.composer.dataset.fit = 'probe';
+    p.changed();
+    assert.equal(p.composer.dataset.fit, undefined, `${agent}: fitted in the observer's microtask`);
+    assert.equal(p.frames.length, 0, `${agent}: not on an animation frame`);
+    assert.equal(p.fits(), was + 1, `${agent}: counted once`);
+    p.composer.dataset.fit = 'probe';
+    p.looked();
+    assert.equal(p.composer.dataset.fit, undefined, `${agent}: and a change of the page's looks the same way`);
+  }
+});
+
+test('a new width is fitted in the resize event\'s frame, and the box\'s observer then fits nothing more for it', () => {
+  const p = page('OpenCode');
+  assert.equal(p.resized.length, 1, 'the page\'s resize is listened to');
+  p.composer.clientWidth = 262;
+  p.composer.dataset.fit = 'probe';
+  p.resize();
+  assert.equal(p.frames.length, 1, 'the resize asks for the frame\'s animation frame callbacks');
+  p.run();
+  assert.equal(p.composer.dataset.fit, undefined, 'which fit the row before the frame is laid out');
+  p.sized();
+  assert.equal(p.frames.length, 0, 'the observer, told of the same width after the layout, asks for no more');
+  p.resize();
+  assert.equal(p.frames.length, 0, 'nor does a resize that leaves the box as wide');
+  p.composer.clientWidth = 300;
+  p.sized();
+  assert.equal(p.frames.length, 1, 'a width the observer hears of first is fitted on the next frame');
+  p.run();
+});
