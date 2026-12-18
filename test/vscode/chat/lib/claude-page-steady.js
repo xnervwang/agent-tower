@@ -5,15 +5,15 @@
 'use strict';
 /*
  * A chat page does not shift sideways while a turn runs, for test/vscode/chat/run.js: the conversation's log and the
- * message box keep their left and right edges, and the page itself never scrolls. The page is read on every frame, from
- * the empty box before a message to a few seconds after its turn has ended, without touching the box (the message goes
- * in through the page's own form): the left and right edges of the log (#log) and of the box (#composer), what
+ * message box keep their left and right edges, and the page itself never scrolls. The page is read on every frame,
+ * from the empty box before a message to a few seconds after its turn has ended, without touching the box (the message
+ * goes in through the page's own form): the left and right edges of the log (#log) and of the box (#composer), what
  * document.scrollingElement reports (scrollLeft, scrollTop, scrollWidth, scrollHeight, clientWidth, clientHeight),
- * innerWidth and documentElement.clientWidth, the width the page keeps for the log's scrollbar (--sb), the width of the
- * part the log's layout queries (#middle) and the page's side margin (--page-side). Each edge moves by no more than a
- * page pixel (in a zoomed-out window, where a screen pixel is larger, by no more than one screen pixel) and both
- * scroll offsets stay 0. On a frame where anything moved or the page could be scrolled, the elements that reach past
- * the page's frame (selector and box) are kept with the reading and printed, which names the cause.
+ * innerWidth and documentElement.clientWidth, the width the page keeps for the log's scrollbar (--sb), the width of
+ * the part the log's layout queries (#middle) and the page's side margin (--page-side). Each edge moves by no more
+ * than a page pixel (a screen pixel in a zoomed-out window, where that is larger) and both scroll offsets stay 0. On a
+ * frame where anything moved or the page could be scrolled, the elements that reach past the page's frame (selector
+ * and box) are kept with the reading and printed, which names the cause.
  *
  * Each turn goes through the same phases: the page at rest, the message sent and the turn running with no reply yet, a
  * reply streaming in word by word, a status line coming and going (on a Claude Code page a retry the program

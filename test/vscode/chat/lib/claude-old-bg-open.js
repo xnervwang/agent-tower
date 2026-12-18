@@ -70,7 +70,8 @@ const KINDS = Object.freeze([
   { kind: 'nohup-ended-long-ago', nohup: true },
   { kind: 'plain' },
 ]);
-/* The three ways the notices are set: the token mode, and agentTower.chat.claude.detachedEndNotices. */
+/* The three settings the old conversations are opened under, each a token mode with a value of
+   agentTower.chat.claude.detachedEndNotices. */
 const SETS = Object.freeze([
   { name: 'default', mode: 'all', notices: true },
   { name: 'setting-off', mode: 'all', notices: false },
@@ -232,7 +233,7 @@ async function run(t) {
           r.page = s ? { status: s.status, turnRan: s.log.includes(TURN.closing), finished: /background job/.test(s.log) } : null;
           observed.corpus[round].push(r);
           check(!r.received.length && !!r.page && !r.page.turnRan && !r.page.finished,
-            `old-bg-open corpus: ${round === 'opened' ? 'opening' : 'after a window reload, opening again'} the corpus conversation ${c.key} sends its program no message and adds no background job's message to its page`, r);
+            `old-bg-open corpus: ${round === 'opened' ? 'opening' : 'after a window reload, opening again'} the corpus conversation ${c.key} sends its program no message, and no background job's message appears on its page`, r);
         }
         keep();
       }
@@ -287,7 +288,7 @@ async function run(t) {
       const now = sentTo(c.sessionId);
       const r = { kind: c.kind, sessionId: c.sessionId, before: before.get(c.sessionId), received: now.received.length, started: now.started };
       observed.reopened.push(r);
-      check(r.received === r.before, `old-bg-open reload: opened again after a window reload, the old conversation "${c.kind}" is sent no new message`, r);
+      check(r.received === r.before, `old-bg-open reload: the old conversation "${c.kind}", opened again, is sent no new message`, r);
     }
     keep();
 

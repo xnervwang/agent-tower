@@ -140,7 +140,7 @@ async function run(t) {
       await c.f.hover('#log', { position: { x: 4, y: 24 } }).catch(() => {});
       const look = { features: ['claude page colours'], part: c.EDITOR,
         expect: `A Claude Code chat tab in ${name} with a row of controls near its top left: a switch that is on, an effort slider partly filled, a "Sign in with Claude" button and a "Send" button. `
-          + (hc ? "The switch and the slider's fill are the theme's colour for an active option; Sign in with Claude is a deep orange with white words; Send has the theme's button colours."
+          + (hc ? "The switch and the slider's fill are the theme's colour for an active option; Sign in with Claude is a deep orange with white text; Send has the theme's button colours."
             : 'The switch, the slider\'s fill and Send are the same deep orange; Sign in with Claude is that orange a shade darker. Both buttons have white text. None of them is blue.') };
       if (kind === 'dark') await shot('claude-page-colors-01-dark', look);
       else if (kind === 'light') await shot('claude-page-colors-02-light', look);

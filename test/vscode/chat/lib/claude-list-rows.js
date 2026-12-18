@@ -215,7 +215,7 @@ async function run(t, which) {
       if (!c) return;
       cleanups.push(() => c.close());
       await c.send('Hello');
-      check(!!(await c.ended(TURN.closing)), `${which}: a message sent in a new Claude Code conversation plays the stand-in's turn`, await c.state().catch(() => null));
+      check(!!(await c.ended(TURN.closing)), `${which}: the stand-in's turn runs for a message sent in a new Claude Code conversation`, await c.state().catch(() => null));
       k.poke();
       const rows = await k.wait((r) => r.some((x) => x.id === old), 30000);
       check(rows.some((x) => x.id === old),

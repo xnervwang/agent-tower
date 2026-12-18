@@ -93,7 +93,7 @@ async function run(t) {
   check(where.ok, `the row being read stays in sight: from ${top && top.read ? top.read.top : '?'}px to about half the log's height under the button (${where.want}px)`, { top, placed, want: where.want });
   await pointerAway(page, f, until);
   await shot('claude-older-pages-03-corpus', { features: ['claude-older-pages-corpus'], part: EDITOR,
-    expect: 'A long compacted Claude Code conversation of the test corpus just after Show older messages was pressed: the messages and replies that came in fill the upper half of the log, and about half way down a line across the log begins with "Compacted", with more messages under it. Not: an empty log above the line, the line at the very top or gone from the screen, or a message saying older messages could not be read.' });
+    expect: 'A long compacted Claude Code conversation from the test corpus, just after Show older messages was pressed: the messages and replies that came in fill the upper half of the log, and about half way down a line across the log begins with "Compacted", with more messages under it. Not: an empty log above the line, the line at the very top or gone from the screen, or a message saying older messages could not be read.' });
   await closeTab(big.id);
   await until(async () => (((await chatTabs()) || []).some((x) => x.id === big.id) ? null : true), 15000, 300);
 }

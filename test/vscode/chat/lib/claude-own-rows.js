@@ -126,7 +126,7 @@ async function steps(t, reloaded) {
 
     // TR3. The todo list, the MCP result, the wake-ups and the job, in the panel's words.
     const todo = tool('TodoWrite');
-    check(!!todo && todo.name === 'Update todos' && todo.summary === '' && todo.state === '1 of 2 done', 'the todo list\'s row is "Update todos" with "1 of 2 done" at its right', todo);
+    check(!!todo && todo.name === 'Update todos' && todo.summary === '' && todo.state === '1 of 2 done', 'the todo list\'s row is "Update todos" with "1 of 2 done" at the right of the row', todo);
     const mcp = r.tools.find((x) => /^mcp__/.test(x.tool));
     check(!!mcp && JSON.stringify(mcp.outFields) === JSON.stringify([['version', '3'], ['entries', '12']]),
       'the MCP call\'s JSON result lists its fields, one name and value per line', mcp);
@@ -141,7 +141,7 @@ async function steps(t, reloaded) {
       'a recurring job is "Schedule", its prompt and its schedule, with its result under it', cron);
     const blocked = r.tools.find((x) => x.tool === 'Bash' && x.blocked);
     check(!!blocked && blocked.state === 'Blocked' && blocked.lead === 'Auto mode:' && blocked.out.startsWith(`Auto mode: ${LINES.blockedReason}`),
-      'a command auto mode refused says Blocked at its right and "Auto mode:" before the reason', blocked || r.tools.filter((x) => x.tool === 'Bash'));
+      'a command auto mode refused shows Blocked at the right of its row and "Auto mode:" before the reason', blocked || r.tools.filter((x) => x.tool === 'Bash'));
 
     // TR3a. A list of records, a stopped task's id, and the turns of nothing but a typed command.
     const recs = r.tables[0];
@@ -161,7 +161,7 @@ async function steps(t, reloaded) {
       && JSON.stringify(stopRow.outFields) === JSON.stringify([['message', `Successfully stopped task: ${LINES.slowTask} (${LINES.slowCommand})`], ['task_id', LINES.slowTask], ['task_type', 'local_bash']]),
       'a TaskStop is "Stop task", the task and the stopped command\'s words in quotes, its result listed field by field', stopRow);
     const slowRow = r.tools.find((x) => x.tool === 'Bash' && x.summary === LINES.slowTitle);
-    check(!!slowRow && slowRow.state === 'Stopped', 'the command it stopped says Stopped at its right', slowRow);
+    check(!!slowRow && slowRow.state === 'Stopped', 'the command it stopped shows Stopped at the right of its row', slowRow);
     check(r.hooked.some((x) => x.includes('A hook blocked the prompt')), 'the message a hook blocked has a line saying so', r.hooked);
 
     // TR4. The background subagent.
