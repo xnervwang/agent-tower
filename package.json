@@ -200,11 +200,6 @@
         }
       },
       {
-        "command": "agentTower.chat.newOpenCodeConversation",
-        "title": "New OpenCode Conversation",
-        "category": "Agent Tower"
-      },
-      {
         "command": "agentTower.chat.openWalkthrough",
         "title": "Open Walkthrough",
         "category": "Agent Tower"
@@ -226,6 +221,11 @@
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
         "title": "New Chat in ChatGPT Sidebar",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newOpenCodeConversation",
+        "title": "New OpenCode Conversation",
         "category": "Agent Tower"
       },
       {
@@ -1740,7 +1740,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, amazon-bedrock/us.xai.grok-4.7 for OpenCode. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1755,7 +1755,8 @@
             "Leave them out, and turn off OpenCode's own provider."
           ],
           "default": "auto",
-          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.model."
+          "scope": "application",
+          "description": "Whether the model lists of chat tabs and of Choose Model for New Conversations include OpenCode's own free models, which run on opencode.ai. When auto or hide leaves them out, a chat tab still lists the free model its conversation uses, and with auto the command still lists the one in agentTower.chat.model. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
         },
         "agentTower.chat.autosave": {
           "type": "boolean",
@@ -1765,16 +1766,19 @@
         "agentTower.chat.attachOpenFile": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Send a reference to the file open in the editor with your messages, and show it in the message box. When off, only the lines you select in the file are sent automatically, if the Attach Selection setting is on. In a Codex conversation this is its IDE context: when off, neither the file nor your open tabs are sent."
         },
         "agentTower.chat.attachSelection": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Send your editor selection with each message; the message box shows it. When off, click the pill under the input box or press Alt+K to add it. In a Codex conversation the selection is part of its IDE context, and with Attach Open File also off no IDE context is sent and its button shows off; add a selection with Alt+K or the editor's Add to Codex Chat."
         },
         "agentTower.chat.contextUsageThreshold": {
           "type": "number",
           "default": 0,
+          "scope": "application",
           "minimum": 0,
           "maximum": 100,
           "description": "Show the context meter under the message box once more than this percentage of the context window is in use. 0 shows it from the first reply."
@@ -1782,6 +1786,7 @@
         "agentTower.chat.escapeStops": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Press Esc to stop the agent while it works. When off, use the Stop button. Either way, Esc closes menus and boxes, and declines permission requests and questions."
         },
         "agentTower.chat.hideOnboarding": {
@@ -1809,6 +1814,7 @@
         "agentTower.chat.showFixActions": {
           "type": "boolean",
           "default": true,
+          "scope": "application",
           "description": "Show \"Fix with Agent Tower\" among the quick fixes where the editor reports an error or a warning."
         },
         "agentTower.chat.opencode.path": {
@@ -1835,7 +1841,8 @@
         "agentTower.chat.todoList": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn."
+          "scope": "application",
+          "markdownDescription": "Turn on OpenCode 2's experimental todo list tool (todowrite) by adding `todo` to `OPENCODE_FLAGS`; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn. Set it in your user settings: while conversations run in the background (`agentTower.chat.runInBackground`), one OpenCode serves every window on the machine, so one value applies to all of them."
         },
         "agentTower.chat.bedrock.profile": {
           "type": "string",
@@ -1853,18 +1860,18 @@
           "type": "string",
           "enum": [
             "auto",
-            "opencode",
             "claude",
-            "codex"
+            "codex",
+            "opencode"
           ],
           "enumDescriptions": [
             "The first of Claude Code, Codex and OpenCode whose program is found on this machine, or OpenCode when none is.",
-            "OpenCode, with the models of its connected providers.",
             "Claude Code: the claude program and its own harness.",
-            "Codex: codex app-server and its own harness."
+            "Codex: codex app-server and its own harness.",
+            "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation in a Tab** start the agent they name, whatever this says."
+          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** start the agent they name, whatever this says."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
@@ -2156,109 +2163,91 @@
         "agentTower.chat.timestamps": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The time above each of your messages and each block of a reply in the chat page, in the time zone the page runs in. Changes take effect at once."
         },
         "agentTower.chat.turnFigures": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort; over each tool call, the context share, cost and model at that call. Changes take effect at once."
         },
         "agentTower.chat.replyDuration": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "How long a turn took, at the front of its figures (`agentTower.chat.turnFigures`). Changes take effect at once."
         },
         "agentTower.chat.conversationNavigation": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The rail on the right edge of the chat page that moves between your messages, and the list of them its middle button opens. Changes take effect at once."
         },
         "agentTower.chat.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "A bar down the leading edge of **your own messages** in the theme's focus colour, and a light fill of its blue (no fill in a high contrast theme). Off leaves a plain outlined box. Changes take effect at once."
         },
         "agentTower.chat.infoButton": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
         },
         "agentTower.chat.contextMeter": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
         },
         "agentTower.chat.contextShare": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The share of the context window in a turn's figures (`agentTower.chat.turnFigures`), such as `ctx 5%`. Changes take effect at once."
         },
         "agentTower.chat.cost": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The cost in a turn's figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
         },
         "agentTower.chat.modelName": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The model and effort in a turn's figures (`agentTower.chat.turnFigures`). Changes take effect at once."
         },
         "agentTower.chat.subAgentTags": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The name of the subagent a row of the conversation came from, beside the row. Changes take effect at once."
         },
         "agentTower.chat.focusViewButton": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The Focus view button in the message box's toolbar (`agentTower.chat.focusView`). Off hides the button; Ctrl+Alt+F and Toggle Focus View still work. Changes take effect at once."
         },
         "agentTower.chat.viewFilter": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The subagent filter in the message box's toolbar, which shows the conversation's own rows or one subagent's. Off hides it and shows every row. Changes take effect at once."
         },
         "agentTower.chat.detachedCommands": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The commands a conversation left running detached (with `nohup` or `setsid`), in its agent map and in the count on the background pill. Off, the map leaves them out; they still keep the conversation's dot green. Changes take effect at once."
         },
         "agentTower.chat.backgroundSessions": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The `claude --bg` sessions and `claude -p` workers a Claude Code conversation started, in its agent map and in the count on the background pill. Off, the map leaves them out; they still keep the conversation's dot green. Changes take effect at once."
         },
         "agentTower.chat.lockEditorGroups": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "Open a new chat tab in an editor group of its own: one that holds only chat tabs, else an empty one, else a new group beside the one you are in, which is then locked so that files open in the others. Off, a chat tab opens in a group that has chat tabs, else in the first group, and no group is locked."
         },
         "agentTower.chat.openSessionsInActiveGroup": {
           "type": "boolean",
           "default": false,
-          "scope": "application",
           "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab. If a group already has chat tabs, the conversation opens there."
         },
         "agentTower.chat.spinnerVerbs": {
           "type": "object",
           "default": { "mode": "append", "verbs": [] },
-          "scope": "application",
           "properties": {
             "mode": { "type": "string", "enum": ["append", "replace"], "default": "append" },
             "verbs": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 40 }, "maxItems": 100, "default": [] }
@@ -2275,19 +2264,16 @@
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "An outline round the context meter once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
         },
         "agentTower.chat.chime": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "A short sound in a chat tab when a turn finishes, or when it stops for your permission or for an answer to a question it asked. The note button in the message box's toolbar turns it on and off. Changes take effect at once."
         },
         "agentTower.chat.chimeButton": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The note button in the message box's toolbar that turns the chimes (`agentTower.chat.chime`) on and off. Off hides the button and leaves the chimes as they are. When new conversations start with Codex, turning this setting off also hides the note button on Codex's home page in the empty chat sidebar. Changes take effect at once."
         },
         "agentTower.chat.workPlanOfferMinTurns": {
@@ -2313,7 +2299,7 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), OpenCode, Claude Code and Codex conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window stops OpenCode and Codex turns while a Claude Code turn finishes. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window stops OpenCode and Codex turns while a Claude Code turn finishes. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
@@ -2352,12 +2338,6 @@
           "scope": "application",
           "markdownDescription": "Have the model keep a short summary and status of each Claude Code and Codex conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentTower.chat.tellOpenCodeYourTimeZone": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "markdownDescription": "Agent Tower tells the model your time zone when it differs from the zone on the machine running OpenCode, as it can over Remote-SSH. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
-        },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
           "default": true,
@@ -2369,6 +2349,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "While this setting is on, Agent Tower's Codex chat page sends Codex the time zone where you read the chat with each message, as Codex's own page does. Once a page has sent your zone in a conversation, Agent Tower skips the extra note. In `codex exec`, the terminal client, and sub-agents, no page sends your zone, so Agent Tower tells Codex your zone when it differs from the zone on the machine running Codex, so you get times in your zone. The note takes about 90 tokens and repeats after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
+        },
+        "agentTower.chat.tellOpenCodeYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Agent Tower tells the model your time zone when it differs from the zone on the machine running OpenCode, as it can over Remote-SSH. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         }
       }
     },

@@ -6,8 +6,7 @@
 /*
  * The views in a running window with sources registered: the work plan follows the conversation in front, the
  * Conversations tree draws every source, a slow source is never asked twice at once, Restricted Mode writes nothing, and
- * a window with nothing using this extension builds no view at all. Adapted from "another extension's agent in these
- * views" and "list requests and focus timing in a running window" in vscode-claude-code-plus' test/check.js.
+ * a window with nothing using this extension builds no view at all.
  */
 const fs = require('fs');
 const path = require('path');

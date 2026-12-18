@@ -43,7 +43,7 @@ You don't get a notification when the list archives or deletes conversations. Th
 
 A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
 
-If you used Codex Plus, Agent Tower reads `codexPlus.deleteArchivedAfterDays`, or the older `codexExtras.deleteArchivedAfterDays`, from your user settings at startup and doesn't change an Agent Tower setting you've already set there. A value of 0 turns off `agentTower.sessions.deleteArchived`; a value over 90 becomes `agentTower.sessions.deleteAfterDays`, up to its maximum of 3650. Agent Tower leaves its settings alone if the Codex Plus setting is missing or set to 1 through 90: it doesn't copy a shorter period because its two settings cover archived conversations from every agent, while the Codex Plus setting covered only Codex.
+If you used an extension Agent Tower replaces, Agent Tower can carry its setting for deleting archived conversations over to these settings once; see [the migration chapter](migrate.md#settings-from-codex-plus).
 
 ### See when a conversation is deleted
 

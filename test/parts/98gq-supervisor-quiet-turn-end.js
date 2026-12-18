@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A supervisor is told of the end of a turn that answered with quiet replies only (a dash or [[quiet]] after its last
- * tool call), as of any other turn, as Claude Code Plus tells of each turn that stops whatever its reply said; the
+ * tool call), as of any other turn that stops, whatever its reply said; the
  * conversation stays read. Such a turn leaves lastReplyAt where it was, and its source says when it ended in `quietAt`.
  *
  *   - The core keeps a conversation's quietAt (src/sources.js). A window writes it in its report of each conversation it

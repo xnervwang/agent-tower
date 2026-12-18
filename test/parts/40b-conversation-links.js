@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A supervisor's link to a conversation, as Claude Code Plus's (src/conversation-uri.js): vscode://xnervwang.agent-tower/
+ * A supervisor's link to a conversation (src/conversation-uri.js): vscode://xnervwang.agent-tower/
  * open?session=<id>[&source=<source id>] opens it through Agent Tower's URI handler (src/views.js) as a row of the
  * Conversations view does, a Claude Code conversation unless `source` names another; in a chat page such a link, and
  * one under Claude Code Plus's id that older replies hold, opens it the same way (chat/src/ui/chat-panel.js openLink).

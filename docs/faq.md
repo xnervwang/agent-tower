@@ -4,7 +4,7 @@
 
 No. Agent Tower starts the `claude` and `codex` programs itself. If you have the Claude Code or Codex extension installed, Agent Tower uses the program that comes with it. For where else it looks, see [Claude Code](claude.md) and [Codex](codex.md).
 
-### Where did my data and settings from Claude Code Plus, Codex Plus or OpenCode Agent Plus go?
+### Where did my data and settings from the extensions Agent Tower replaces go?
 
 If those extensions left data on your machine, Agent Tower makes a backup the first time it starts. The backup includes every file and folder the migration writes to or removes. Once the backup is in `~/.agent-tower-migration/<time>/`, Agent Tower copies your work plans and other data into its own folders and carries over the settings you changed in those extensions. See [Coming from another extension](migrate.md).
 

@@ -4,11 +4,10 @@
 
 'use strict';
 /*
- * The rows of a conversation's information box (the ℹ under the message box), in the order Claude Code Plus's box has
+ * The rows of a conversation's information box (the ℹ under the message box), in the order the box shows
  * them: Session, Process, Project (the folder the conversation started in), Transcripts (where the agent keeps it), On
- * disk and Token mode. An OpenCode conversation's box adds Version after Process, the OpenCode running it, as OpenCode
- * Agent Plus's box named it. A row with nothing to say is left out, as Claude Code Plus's box leaves out a size it does
- * not know.
+ * disk and Token mode. An OpenCode conversation's box adds Version after Process, the OpenCode running it. A row
+ * with nothing to say is left out, such as an On disk size that is not known.
  *
  *   engineRows({ id, cwd, own, mode })        a Claude Code or Codex conversation's; `own` is its engine's info():
  *                                             Process ("pid N", a bare number or "not running"), Transcripts or

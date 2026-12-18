@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The files under shared/ that the extensions copy and ship carry no CJK characters: Claude Code Plus refuses to ship a
- * text file with one, so that no Chinese, Japanese or Korean reaches its interface. Code spells such a character as a
+ * The files under shared/ that are copied and shipped carry no CJK characters, so that no Chinese, Japanese or Korean
+ * reaches an interface through them. Code spells such a character as a
  * \u escape and a comment describes it in English. shared/test is left out, since its files are not shipped.
  */
 const fs = require('fs');

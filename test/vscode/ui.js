@@ -615,6 +615,63 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await clearToasts();
   });
 
+  await step('settings-scope', async () => {
+    /* Every setting of Agent Tower written to this workspace's settings: VS Code takes it there and reads it back for a
+       window setting, and refuses it for an application or a machine setting, as test/vscode/lib/settings-scope.js lists
+       each one's scope. Each value written is the setting's default, so nothing else changes; each is taken out again,
+       and the folder's settings file is put back as it was. */
+    const { SCOPES } = require('./lib/settings-scope');
+    const file = path.join(profile.folder, '.vscode', 'settings.json');
+    const had = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+    let r = null;
+    try {
+      r = await call(`const ext = vscode.extensions.getExtension('xnervwang.agent-tower');
+        const props = ext.packageJSON.contributes.configuration.properties;
+        const out = { declared: {}, taken: {}, refused: {} };
+        const blank = (s) => (s.default !== undefined ? s.default : s.type === 'boolean' ? false : s.type === 'array' ? [] : s.type === 'object' ? {} : s.type === 'string' ? '' : 0);
+        for (const [k, s] of Object.entries(props)) {
+          out.declared[k] = s.scope || 'window';
+          const value = blank(s);
+          const c = vscode.workspace.getConfiguration();
+          let wrote = false;
+          try { await c.update(k, value, vscode.ConfigurationTarget.Workspace); wrote = true; } catch (e) { out.refused[k] = String((e && e.message) || e).slice(0, 160); }
+          const i = vscode.workspace.getConfiguration().inspect(k);
+          out.taken[k] = wrote && !!i && JSON.stringify(i.workspaceValue) === JSON.stringify(value);
+          if (wrote) { try { await c.update(k, undefined, vscode.ConfigurationTarget.Workspace); } catch (_) { /* taken out with the file below */ } }
+        }
+        return out;`, null, 300000);
+    } finally {
+      if (had === null) { try { fs.rmSync(file, { force: true }); } catch (_) { /* none */ } } else fs.writeFileSync(file, had);
+    }
+    check(!!r, 'every setting is written to the workspace settings and read back', r);
+    if (!r) return;
+    const keys = Object.keys(r.declared).sort();
+    check(JSON.stringify(keys) === JSON.stringify(Object.keys(SCOPES).sort()), 'the list of scopes names every setting of package.json, and no other',
+      { missing: keys.filter((k) => !SCOPES[k]), extra: Object.keys(SCOPES).filter((k) => !r.declared[k]) });
+    const drift = keys.filter((k) => SCOPES[k] && r.declared[k] !== SCOPES[k]);
+    check(!drift.length, 'each setting is declared with the scope the list gives it', drift.map((k) => [k, r.declared[k], SCOPES[k]]));
+    const wrong = keys.filter((k) => SCOPES[k] && (SCOPES[k] === 'window') !== (r.taken[k] === true));
+    check(!wrong.length, 'a window setting is taken from the workspace settings; an application or a machine setting is refused there',
+      wrong.map((k) => [k, SCOPES[k], r.taken[k] ? 'taken' : `refused: ${r.refused[k] || 'not read back'}`]));
+    /* A picture of the folder's settings file holding two window settings, the application one beside them refused. */
+    try {
+      const shown = await call(`const c = vscode.workspace.getConfiguration();
+        await c.update('agentTower.chat.timestamps', false, vscode.ConfigurationTarget.Workspace);
+        await c.update('agentTower.notifications.finished', false, vscode.ConfigurationTarget.Workspace);
+        let refused = false;
+        try { await c.update('agentTower.chat.escapeStops', false, vscode.ConfigurationTarget.Workspace); } catch (_) { refused = true; }
+        const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+        await vscode.window.showTextDocument(d, { preview: false });
+        return refused;`, file);
+      check(shown === true, 'beside the two window settings written there, agentTower.chat.escapeStops is refused in the workspace settings', shown);
+      await look('settings-scope-workspace-file', { expect: 'An editor tab with the folder\'s .vscode/settings.json: it holds "agentTower.chat.timestamps": false and "agentTower.notifications.finished": false, and no "agentTower.chat.escapeStops" line. No error and no notification.' });
+    } finally {
+      await exec('workbench.action.closeActiveEditor').catch(() => {});
+      if (had === null) { try { fs.rmSync(file, { force: true }); } catch (_) { /* none */ } } else fs.writeFileSync(file, had);
+    }
+    await clearToasts();
+  });
+
   await step('conversation-dots', async () => {
     await openNotes();
     await conversations(DOTS.map(([id, title, state, activity, unseen]) => conv(id, title, state, activity, unseen)));
@@ -5258,13 +5315,12 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const before = await until(async () => { const r = await rows(); return r.length === 2 && r; }, 15000, 300);
       check(!!before && before.every((r) => !r.ticked) && sameList(before.map((r) => r.title).sort(), ['Docs pass', 'Port the parser']),
         'it lists the other two open conversations in their agent\'s group, none ticked', before);
-      /* The conversation in front is a Codex one: the panel is its own list, with no word of choosing it in the box first,
-         as Claude Code Plus's panel has it for a conversation of another agent. */
+      /* The conversation in front is a Codex one: the panel is its own list, with no word of choosing it in the box first. */
       const ownList = await f.evaluate(() => ({ boxes: document.querySelectorAll('li.row input[data-key]').length, text: document.body.innerText }));
       check(ownList.boxes === 2 && !/choose it under Supervisor/i.test(ownList.text),
         'with a Codex conversation in front, the panel gives it its own list to tick, and does not send the user to the Supervisor box first', ownList);
       const heads = await f.evaluate(() => [...document.querySelectorAll('.ghead .gname')].map((g) => g.textContent));
-      check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it, as in Claude Code Plus\'s panel', heads);
+      check(sameList(heads, ['Codex']), 'a Codex conversation is grouped under its agent, whichever window shows it', heads);
       /* The box offers only the conversations counted as open, and the one in front was opened last: it is read once it
          offers all three, or as it stands after a few seconds. */
       const readBox = () => f.evaluate(() => { const b = document.querySelector('select[data-subject]'); return b ? { title: b.title, chosen: b.options[b.selectedIndex].text, all: [...b.options].map((o) => o.text) } : null; });
@@ -5297,7 +5353,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       await look('supervisor-panel-ticked', { expect: 'The same Supervisor view: the box still shows The conversation in front, and the line under it now reads Managed by Release supervisor 👑: 1, the title in full with the crown after it. Port the parser is ticked, with an orange bold Lead before its dot and, after its title, what it is doing (idle or working); Docs pass is unticked and a little fainter; the group\'s count reads 1/2 and its box shows a dash for part ticked.' },
         page.locator('#workbench\\.parts\\.panel'));
       /* The Lead mark's explanation shows while the pointer is on it, in a box the page draws in VS Code's hover colours above
-         or below the mark, as Claude Code Plus's panel shows it; the mark carries no native title, and moving off takes the
+         or below the mark; the mark carries no native title, and moving off takes the
          box away. */
       await f.hover('li.row .role.lead');
       const tip = await until(() => f.evaluate(() => {
@@ -5518,7 +5574,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
         'with the other conversations closed, the panel says no other conversation is open in a VS Code window or running in the background, with no Supervisor box', alone || await panelText());
       await look('supervisor-panel-alone', { expect: 'The Supervisor view, with no drop-down box at the top. Its first line reads Managed by Release supervisor: 0, the title in full, then the two switches and the buttons Select all and Clear, on the same line or together on the line under it; under them one line reads "No other conversation is open in a VS Code window or running in the background." There is no row, and no checkbox but the two switches.' },
         page.locator('#workbench\\.parts\\.panel'));
-      /* Its agent no longer offers it as a supervisor: the panel says so of it by its title, as Claude Code Plus's does. */
+      /* Its agent no longer offers it as a supervisor: the panel says so of it by its title. */
       await src('return src.configure({ supervise: false });');
       const cannot = await until(async () => { const x = await panelText(); return /cannot be a supervisor/.test(x) && x; }, 15000, 300);
       check(!!cannot && cannot.includes('"Release supervisor" is a Codex conversation, which cannot be a supervisor. To have it managed, bring a conversation that can be a supervisor to the front and tick it there.'),

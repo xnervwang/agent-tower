@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The Supervisor panel (src/supervisors/view.js) with a conversation in front that has no title yet. The Claude Code
- * and OpenCode sources list it under their placeholder title. The panel names it the way Claude Code Plus names a new
+ * and OpenCode sources list it under their placeholder title. The panel names it as a new
  * conversation, "Managed by this new conversation: 0", lists it by its key in the Supervisor box rather than as
  * "New conversation (Claude Code)", and shows its session id on its row. A conversation with a title of its own
  * keeps it.

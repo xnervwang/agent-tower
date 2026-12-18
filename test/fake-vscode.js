@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The parts of the VS Code API this extension touches, enough to run it in Node. Adapted from Codex Plus'
- * test/fake-vscode.js. The test drives tabs, installed extensions, workspace trust and the answers to notifications, and
+ * The parts of the VS Code API this extension touches, enough to run it in Node. The test drives tabs, installed
+ * extensions, workspace trust and the answers to notifications, and
  * reads back views, commands, status bar items, watchers, notifications, file decoration providers and the clipboard. install() makes
  * require('vscode') return it.
  */

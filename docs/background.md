@@ -34,6 +34,8 @@ In an OpenCode tab, you see the turn again from the start as it continues. Pendi
 
 When you turn `agentTower.chat.runInBackground` on or off, select **Reload Window** in the notification to apply the change.
 
+The background process serves every window on the machine. A conversation follows the settings of the window you started or opened it in, so a value you set for one workspace, such as `agentTower.chat.promptSuggestions`, applies to that workspace's conversations only.
+
 With the setting off, closing a chat tab stops its turn, whichever agent runs it. OpenCode and Codex turns also stop if you close or reload the VS Code window. A Claude Code turn finishes, and you see the reply when you reopen the conversation.
 
 ## Commands

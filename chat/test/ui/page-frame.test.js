@@ -51,16 +51,17 @@ test('a Claude Code or OpenCode page takes the background of where it is: the ed
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const HISTORY = fs.readFileSync(path.join(ROOT, 'media', 'history-list.js'), 'utf8');
 
-test('a page in a tab has a header over the conversation with its title, Bookmarks, Session history and New session', () => {
-  /* A Claude Code page's header is the one from the panel's new look, and an OpenCode or Codex page's header has these
-     buttons (see claude-page-head.test.js). */
+test('a page in a tab has a header over the conversation with its title and Bookmarks', () => {
+  /* A Claude Code page's header is the one from the panel's new look, and an OpenCode or Codex page's header has this
+     button (see claude-page-head.test.js). The conversation list and the tab's title bar open the folder's other
+     conversations and start a new one, so the header has no button for those. */
   for (const engine of ['codex']) {
     const { panel, chat } = setup({ engine });
     const html = panel.webview.html;
-    assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group">.*?<\/div><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><svg class="head-mark" [^>]*>.*?<\/svg><\/button>){3}<\/div><\/header>\n<div id="worktreeBar"/,
+    assert.match(html, /<body [^>]*>\n<header id="pageHead" class="cc-head"><div class="title-group">.*?<\/div><div class="page-acts">(<button id="\w+" class="head-btn" type="button" title="[^"]+" aria-label="[^"]+"><svg class="head-mark" [^>]*>.*?<\/svg><\/button>){1}<\/div><\/header>\n<div id="worktreeBar"/,
       `${engine}: first on the page, before the bar of another working tree`);
     const buttons = [...html.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
-    assert.deepEqual(buttons, [['headMarks', 'Bookmarks'], ['headHistory', 'Session history'], ['headNew', 'New session']]);
+    assert.deepEqual(buttons, [['headMarks', 'Bookmarks']]);
     chat.dispose();
   }
   /* In the sidebar a Claude Code or OpenCode page has the panel's header there, the title and Bookmarks
@@ -72,7 +73,7 @@ test('a page in a tab has a header over the conversation with its title, Bookmar
   }
 });
 
-test('the header shows the conversation\'s title, and its buttons open the Bookmarks panel, the history list under it and /new', () => {
+test('the header shows the conversation\'s title, and Bookmarks opens the Bookmarks panel', () => {
   assert.match(PAGE, /document\.title = h\.title \|\| 'New conversation';\n {4}paintPageHead\(\);/, 'the title as the page learns it');
   assert.match(PAGE, /function paintPageHead\(\) \{\n {4}if \(PH\) \{ PH\.paint\(\(head && head\.title\) \|\| ''\); return; \}\n {4}if \(!headTitle\) return;\n {4}const t = \(head && head\.title\) \|\| '';\n {4}if \(headTitle\.textContent !== t\) \{ headTitle\.textContent = t; headTitle\.title = t; \}/,
     'none before the conversation has one, and whole in its hover');
@@ -82,10 +83,8 @@ test('the header shows the conversation\'s title, and its buttons open the Bookm
     'Bookmarks opens the Bookmarks panel (bookmarks-panel.test.js)');
   assert.match(PAGE, /if \(outlineOpen && !outlineEl\.contains\(e\.target\) && !navBtn\.contains\(e\.target\)\) closeOutline\(\);/,
     'a click on it is a click elsewhere that closes the list');
-  assert.match(PAGE, /if \(!H\) \{ api\.postMessage\(\{ type: 'pageCommand', name: 'history' \}\); return; \}\n {6}if \(H\.isOpen\(\)\) \{ H\.close\(\); return; \}/, 'the history button opens and closes the list, or has the host open it');
-  assert.match(PAGE, /H\.open\('top', \{ top: Math\.round\(pageHead\.getBoundingClientRect\(\)\.bottom \+ 4\), right: Math\.max\(8, Math\.round\(window\.innerWidth - acts\.right\)\) \}\);/, 'under the header, its right edge at the buttons\'');
-  assert.match(PAGE, /\$\('headNew'\)\.addEventListener\('click', \(\) => api\.postMessage\(\{ type: 'pageCommand', name: 'new' \}\)\);/);
-  assert.match(HISTORY, /e\.target\.closest\('#historyBtn, #headHistory'\)\)\) return;/, 'a press on the button that opened the list leaves the closing to it');
+  assert.doesNotMatch(PAGE, /headHistory|headNew/, 'no Session history or New session in the header to wire');
+  assert.match(HISTORY, /e\.target\.closest\('#historyBtn'\)\)\) return;/, 'a press on the button that opened the list leaves the closing to it');
   assert.match(HISTORY, /box\.style\.top = top > 0 && \(recent \|\| where !== 'bottom'\) \? `\$\{top\}px` : '';/);
   assert.match(HISTORY, /where !== 'bottom' \? edgeAt : 0;/);
 });
@@ -133,7 +132,7 @@ test('the rail of a Claude Code or OpenCode page is in the middle of the whole p
     "the log's room under its last row on the log, not as a custom property every row inherits");
   /* The rule's top in #middle, for a panel of `page` under a header of `head`, a bottom bar of `float`, its fade 24px. */
   const top = (page, head, float) => Math.max(166 / 2 + 4, Math.min((page - head) / 2 - head / 2, page - head - float + 24 - 4 - 166 / 2));
-  assert.equal(top(799, 35, 120) + 35, 799 / 2, 'the middle of a panel 799px high, where Claude Code Plus puts it');
+  assert.equal(top(799, 35, 120) + 35, 799 / 2, 'the middle of a panel 799px high');
   assert.equal(top(400, 35, 140), 400 - 35 - 140 + 24 - 4 - 83, 'in a short panel it keeps 4px over the bottom bar');
   assert.equal(top(250, 35, 140), 87, 'and in one too short for both, 4px under the log\'s top');
 });

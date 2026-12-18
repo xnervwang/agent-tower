@@ -302,14 +302,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([sup.hostKeeps(), h.mods.running()], [true, true], 'with runInBackground on again the window asks the host to take over again');
     const otherAsked = [];
     const other = b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', extensionId: 'xnervwang.codex-plus', features: ['messages', 'shows'],
-      listConversations: async () => [conv('cx-other', 'Codex Plus conversation')], shows: () => true, canDeliver: () => true,
+      listConversations: async () => [conv('cx-other', 'Codex conversation')], shows: () => true, canDeliver: () => true,
       messaging: { generic: true, channels: [] }, deliverAnswer: async () => ({ outcome: 'submitted' }),
       madeRequest: (...a) => { otherAsked.push(a); return true; } });
     await until(() => sup.service().sessions().length === 3);
     await sup.step();
     await until(() => !sup.hostKeeps() && !h.mods.running());
     eq([sup.hostKeeps(), h.mods.running(), owner.holder(owner.fileOf(shared))], [false, false, null],
-      "with a conversation under another extension's source, such as Codex Plus's, the window asks the host to hand back");
+      "with a conversation under another extension's source, the window asks the host to hand back");
     const deliveredBefore = delivered.length;
     const m2 = messages.writeRequest(shared, { kind: 'send', from: { sourceId: 'codex', sessionId: 'cx-other' }, to: kC, text: 'From the other extension.', via: 'tool' });
     await until(() => fs.existsSync(path.join(shared, 'messages', `${m2}.result.json`)));

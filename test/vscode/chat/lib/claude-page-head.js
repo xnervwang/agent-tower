@@ -8,10 +8,10 @@
  * (chat/src/ui/claude-page-head.js, chat/media/claude-page-head.js and .css). For test/vscode/chat/run.js on the
  * stand-in claude program, on a new conversation.
  *
- * In Dark 2026: the header is 35px high; Bookmarks, Session history and New session are 28px squares 3px under its top,
- * 2px apart, with corners of 6px, their marks 16px squares drawn in lines in their middle, the last one ending 7px past
- * the column's right edge, and their hovers are "Bookmarks", "Session history" and "New session". Under the pointer a
- * button takes the ghost button's fill and the strong ink. Before the conversation has a title its "Untitled" button is
+ * In Dark 2026: the header is 35px high; its one button is Bookmarks, a 28px square 3px under its top with corners of
+ * 6px, its mark a 16px square drawn in lines in its middle, ending 7px past the column's right edge, its hover
+ * "Bookmarks"; there is no Session history or New session (the conversation list and the tab's title bar have those).
+ * Under the pointer the button takes the ghost button's fill and the strong ink. Before the conversation has a title its "Untitled" button is
  * not drawn; under the pointer it shows "Untitled" and a pencil after it, 6px past the words, in the quiet ink. A click
  * opens a box named Session name holding "Untitled"; Escape leaves the title, a new title and Enter renames the
  * conversation, whose tab then takes the title, and the header shows it bold in the strong ink from the column's left
@@ -83,27 +83,22 @@ async function run(t) {
     const r = await inTheme('dark') || await read();
     if (!check(!!r && r.cc, 'the Claude Code page in a tab has the panel\'s header', r && { cc: r.cc })) return;
 
-    // PH1. The header and its three buttons.
+    // PH1. The header and its one button.
     check(near(r.head.h, 35), 'the header is 35px high', r.head);
-    check(r.buttons.map((b) => [b.id, b.title, b.label]).join() === 'headMarks,Bookmarks,Bookmarks,headHistory,Session history,Session history,headNew,New session,New session',
-      'Bookmarks, Session history and New session, as the panel names them', r.buttons.map((b) => [b.id, b.title, b.label]));
+    check(r.buttons.map((b) => [b.id, b.title, b.label]).join() === 'headMarks,Bookmarks,Bookmarks',
+      'Bookmarks alone, as the panel names it: no Session history or New session', r.buttons.map((b) => [b.id, b.title, b.label]));
     for (const b of r.buttons) {
       check(near(b.rect.w, 28) && near(b.rect.h, 28) && near(b.rect.y - r.head.y, 3) && b.radius === '6px', `${b.label}: a 28px square 3px under the header's top, corners of 6px`, b);
       check(!b.codicon && !!b.mark && near(b.mark.w, 16) && near(b.mark.h, 16) && near(b.mark.x - b.rect.x, 6) && near(b.mark.y - b.rect.y, 6) && b.stroke === '1.25px',
         `${b.label}: its mark a 16px square in its middle, drawn in lines 1.25px wide`, b);
     }
-    const [m, hi, nw] = r.buttons;
+    const m = r.buttons[0] || { rect: {}, paths: [] };
     /* The marks are the drawings of the panel's new look: its bookmark on a 20px grid seen through the square at 2,2,
-       its clock with the arrow turning back, a plus whose arms run from 2.625 to 13.375, and the rename pencil. */
+       and the rename pencil. */
     check(m.view === '2 2 16 16' && !!m.paths[0] && m.paths[0].d === 'M12.175 3.625L7.825',
       'Bookmarks: the panel\'s bookmark, drawn on its 20px grid', { view: m.view, paths: m.paths });
-    check(hi.view === '0 0 16 16' && hi.paths.map((q) => q.d).join('|') === 'M1.836 6.38C2.587|M1.625 3.375L1.625|M8 4.625L8',
-      'Session history: the panel\'s clock with its arrow turning back', hi.paths);
-    check(nw.view === '0 0 16 16' && !!nw.paths[0] && near(nw.paths[0].x, 2.625) && near(nw.paths[0].y, 2.625) && near(nw.paths[0].w, 10.75) && near(nw.paths[0].h, 10.75),
-      'New session: the panel\'s plus, its arms from 2.625 to 13.375', nw.paths);
     check(r.pencil.length === 1 && r.pencil[0] === 'M5.915 12.52L3.825', 'the rename pencil is the panel\'s', r.pencil);
-    check(near(hi.rect.x - m.rect.right, 2) && near(nw.rect.x - hi.rect.right, 2), 'the buttons 2px apart', r.buttons.map((b) => b.rect));
-    check(near(r.width - nw.rect.right, r.col - 7), 'the last button ends 7px past the column\'s right edge', { right: nw.rect.right, width: r.width, col: r.col });
+    check(near(r.width - m.rect.right, r.col - 7), 'Bookmarks ends 7px past the column\'s right edge', { right: m.rect.right, width: r.width, col: r.col });
 
     // PH2. "Untitled": not drawn at rest; under the pointer with its pencil.
     check(!!r.text && !r.text.disabled && !r.text.named && r.text.opacity === '0' && r.inner.words === 'Untitled' && r.edit.display === 'none',
@@ -114,13 +109,13 @@ async function run(t) {
       'under the pointer "Untitled" shows, a 16px pencil in the quiet ink 6px after it', { text: hv.text, inner: hv.inner, edit: hv.edit, quiet: hv.tokens.quiet });
     check(near(hv.inner.rect.x, r.col), 'the title\'s words start at the column\'s left edge', { x: hv.inner.rect.x, col: r.col });
     await shot('claude-page-head-01-untitled', { features: ['claude-page-head'], part: C.EDITOR,
-      expect: 'A new Claude Code conversation in a tab, Dark 2026, the pointer on the left of the header: "Untitled" in the header\'s top left with a small grey pencil after it, and at the right three line-drawn marks (a bookmark, a clock with an arrow turning back, a plus) in 28px squares close together. Not: an empty header with no "Untitled" under the pointer, bold "Untitled", the icon font\'s thinner marks, or the buttons spread 6px apart.' });
+      expect: 'A new Claude Code conversation in a tab, Dark 2026, the pointer on the left of the header: "Untitled" in the header\'s top left with a small grey pencil after it, and at the right one line-drawn bookmark in a 28px square, the header empty between them. Not: an empty header with no "Untitled" under the pointer, bold "Untitled", the icon font\'s thinner mark, a clock or a plus beside the bookmark, or a gap at the right where buttons were.' });
 
-    // PH3. A button under the pointer.
-    await f.locator('#headHistory').hover();
-    const bh = await until(async () => { const x = await read(); return x && sameInk(x.buttons[1].bg, x.tokens.ghost) ? x : null; }, 5000, 100) || await read();
-    check(sameInk(bh.buttons[1].bg, bh.tokens.ghost) && sameInk(bh.buttons[1].color, bh.tokens.strong), 'under the pointer a button takes the ghost button\'s fill and the strong ink',
-      { button: bh.buttons[1], tokens: bh.tokens });
+    // PH3. The button under the pointer.
+    await f.locator('#headMarks').hover();
+    const bh = await until(async () => { const x = await read(); return x && x.buttons[0] && sameInk(x.buttons[0].bg, x.tokens.ghost) ? x : null; }, 5000, 100) || await read();
+    check(!!bh.buttons[0] && sameInk(bh.buttons[0].bg, bh.tokens.ghost) && sameInk(bh.buttons[0].color, bh.tokens.strong), 'under the pointer Bookmarks takes the ghost button\'s fill and the strong ink',
+      { button: bh.buttons[0], tokens: bh.tokens });
     await away();
 
     // PH4. Rename from the header: Escape leaves it, Enter renames.
@@ -148,12 +143,12 @@ async function run(t) {
     await put('colorTheme', 'Light 2026');
     const lt = await inTheme('light') || await read();
     check(!!lt && lt.theme === 'light' && sameInk(lt.text.color, lt.tokens.strong), 'Light 2026: the title in the light theme\'s strong ink', lt && { color: lt.text.color, strong: lt.tokens.strong });
-    await f.locator('#headNew').hover();
-    const lh = await until(async () => { const x = await read(); return x && sameInk(x.buttons[2].bg, x.tokens.ghost) ? x : null; }, 5000, 100) || await read();
-    check(sameInk(lh.buttons[2].bg, lh.tokens.ghost) && sameInk(lh.buttons[2].color, lh.tokens.strong), 'Light 2026: under the pointer a button takes the ghost button\'s fill and the strong ink',
-      { button: lh.buttons[2], tokens: lh.tokens });
+    await f.locator('#headMarks').hover();
+    const lh = await until(async () => { const x = await read(); return x && x.buttons[0] && sameInk(x.buttons[0].bg, x.tokens.ghost) ? x : null; }, 5000, 100) || await read();
+    check(!!lh.buttons[0] && sameInk(lh.buttons[0].bg, lh.tokens.ghost) && sameInk(lh.buttons[0].color, lh.tokens.strong), 'Light 2026: under the pointer Bookmarks takes the ghost button\'s fill and the strong ink',
+      { button: lh.buttons[0], tokens: lh.tokens });
     await shot('claude-page-head-03-light', { features: ['claude-page-head'], part: C.EDITOR,
-      expect: `The conversation in Light 2026 with the pointer on New session: "${TITLE}" in bold dark ink at the header's left, the plus on a faint grey rounded square at the right. Not: a white header with no fill under the pointer, or a pale title.` });
+      expect: `The conversation in Light 2026 with the pointer on Bookmarks: "${TITLE}" in bold dark ink at the header's left, the bookmark on a faint grey rounded square at the right, nothing beside it. Not: a white header with no fill under the pointer, or a pale title.` });
     await away();
 
     // PH6. An OpenCode conversation's header: the same title button, renaming through OpenCode.
@@ -168,8 +163,8 @@ async function run(t) {
       await pointerAway(page, of, until);
       const o = await until(async () => { const x = await oread(); return x && x.text ? x : null; }, 10000, 200) || await oread();
       check(!!o && o.cc && !!o.text && !o.text.named && o.text.opacity === '0' && o.inner.words === 'Untitled' && o.edit.display === 'none'
-        && o.buttons.map((b) => b.label).join() === 'Bookmarks,Session history,New session',
-        'PH6: the OpenCode page has the same header, its "Untitled" title button there but not drawn, then Bookmarks, Session history and New session', o && { cc: o.cc, text: o.text, inner: o.inner, buttons: o.buttons.map((b) => b.label) });
+        && o.buttons.map((b) => b.label).join() === 'Bookmarks',
+        'PH6: the OpenCode page has the same header, its "Untitled" title button there but not drawn, then Bookmarks alone', o && { cc: o.cc, text: o.text, inner: o.inner, buttons: o.buttons.map((b) => b.label) });
       await of.locator('#pageHead .title-group').hover();
       const oh = await until(async () => { const x = await oread(); return x && x.text && x.text.opacity === '1' && x.edit.display === 'block' ? x : null; }, 5000, 100) || await oread();
       check(!!oh && oh.text.opacity === '1' && oh.edit.display === 'block' && sameInk(oh.edit.color, oh.tokens.quiet), 'PH6: under the pointer "Untitled" shows with its pencil in the quiet ink',
@@ -186,7 +181,7 @@ async function run(t) {
       check(!!on && on.text.named && on.inner.words === OC_TITLE && on.text.opacity === '1' && on.inner.weight === '600' && sameInk(on.text.color, on.tokens.strong),
         'PH6: the OpenCode page\'s header shows the title bold in the strong ink', on && { text: on.text, inner: on.inner });
       await shot('claude-page-head-04-opencode', { features: ['claude-page-head'], part: C.EDITOR,
-        expect: `An OpenCode conversation in a tab, Light 2026, renamed from its header: "${OC_TITLE}" in bold dark ink at the header's left, the tab named "${OC_TITLE}", and at the right the same three line-drawn marks (a bookmark, a clock with an arrow turning back, a plus). Not: an empty header, a VS Code input box at the top of the window, or "Untitled".` });
+        expect: `An OpenCode conversation in a tab, Light 2026, renamed from its header: "${OC_TITLE}" in bold dark ink at the header's left, the tab named "${OC_TITLE}", and at the right the same line-drawn bookmark alone. Not: an empty header, a clock or a plus beside the bookmark, a VS Code input box at the top of the window, or "Untitled".` });
     } finally {
       await k.close(ocId);
     }

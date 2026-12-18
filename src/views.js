@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The views and what keeps them current: the work plan of the conversation in front, the Conversations tree with its
- * status bar entry, and the Answer view with the delivery of answers. From the host part of extension.js in
- * vscode-claude-code-plus bb28f51, with no source built in: every conversation comes from a registered source.
+ * status bar entry, and the Answer view with the delivery of answers. No source
+ * is built in: every conversation comes from a registered source.
  *
  * Built by src/host.js once something uses this extension. In Restricted Mode they read and draw only: no answer is
  * sent or taken, no icon is written, VS Code's files are left alone.
@@ -589,9 +589,9 @@ function create(host, opts = {}) {
     return alive ? 'another VS Code window shows it' : 'the conversation host does not hold it';
   };
   /* Opens a conversation from wherever the user is: through the source's own open() when it has one, else in this
-     window or the window that shows it. When no window has it, it opens here if its source can (openHere), as a link
-     to a conversation does in Claude Code Plus; otherwise, or when that fails, it says so. With `onlyOpen`, as a
-     supervisor's label or badge opens its supervisor in Claude Code Plus, one that no window shows and the conversation
+     window or the window that shows it. When no window has it, it opens here if its source can (openHere);
+     otherwise, or when that fails, it says so. With `onlyOpen`, as a
+     supervisor's label or badge opens its supervisor, one that no window shows and the conversation
      host does not hold is not opened here: that it is open nowhere is said. */
   const openAnywhere = async (target, { onlyOpen = false } = {}) => {
     const source = registry.get(target.sourceId);
@@ -1653,7 +1653,7 @@ function create(host, opts = {}) {
       `Answers folder: ${answersDir()} (${courier ? 'in use' : 'not made yet'})`,
       `Messages folder: ${path.join(mailHome(), messages.DIR)} (${mailbox ? `in use, at most ${maxInARow()} in a row` : 'not used: no extension here supports messages between conversations'})`,
       `In front: ${focus.sourceId ? `${focus.sourceId} ${focus.sessionId || '(no session yet)'}` : 'nothing'}`,
-      ...registry.list().map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
+      ...require('./session-list').byAgent(registry.list()).map((e) => `Source ${e.id}: ${sources.labelOf(e.source)}, from ${sources.extensionOf(e.source) || 'an unnamed extension'}, `
         + `plans in ${sources.planDirOf(e.source) || '(none given)'}${sources.planReadDirsOf(e.source).length ? `, read from ${sources.planReadDirsOf(e.source).join(', ')}` : ''}`),
       ...sessionList.statusLines(),
     ],

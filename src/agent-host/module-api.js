@@ -111,7 +111,7 @@ function planAsksOf(rec) {
 }
 
 /* Why a conversation does not take a message now: it waits for an approval, an answer or a review; '' when it takes
-   one. In the words a window gives (chat/src/host/engine-source.js busyReason), which are Claude Code Plus's. */
+   one. In the words a window gives (chat/src/host/engine-source.js busyReason). */
 function waitingWhy(conv) {
   if (!conv || conv.status !== 'waiting') return '';
   if (conv.waitingKind === 'question') return 'it is waiting in its window for the user to answer its question';

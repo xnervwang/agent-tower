@@ -86,7 +86,7 @@ async function run(t) {
     const read = () => chat.evaluate(readTitle);
 
     /* "Untitled" at rest and under the pointer. */
-    const r = await until(async () => { const x = await read(); return x && x.text && x.buttons.length >= 5 ? x : null; }, 15000) || await read();
+    const r = await until(async () => { const x = await read(); return x && x.text && x.buttons.length >= 3 ? x : null; }, 15000) || await read();
     if (!check(!!r && r.cc && !!r.text, "the header's title uses the Claude Code panel's title button", r)) return;
     check(r.inner.words === 'Untitled' && !r.text.named && r.text.opacity === '0' && r.edit.display === 'none' && r.heading === 0,
       'before the conversation has a title, its "Untitled" button is present but not drawn, and the header has no heading', r);
@@ -95,7 +95,7 @@ async function run(t) {
     const hv = await until(async () => { const x = await read(); return x && x.text.opacity === '1' && x.edit.display === 'block' ? x : null; }, 5000) || await read();
     check(hv.text.opacity === '1' && hv.edit.display === 'block', 'under the pointer "Untitled" shows with a pencil after it', hv);
     await shot('cxm1-untitled', { features: ['codex page title button'], part: EDITOR,
-      expect: 'A new Codex conversation in an editor tab, the pointer on the left of its header: "Untitled" in grey with a small pencil after it at the header\'s top left, and at the right five square buttons (three dots, a gear, a bookmark, a clock, a plus). Not: an empty header with nothing under the pointer, or a bold title.' });
+      expect: 'A new Codex conversation in an editor tab, the pointer on the left of its header: "Untitled" in grey with a small pencil after it at the header\'s top left, and at the right three square buttons (three dots, a gear, a bookmark). Not: an empty header with nothing under the pointer, a clock or a plus after the bookmark, or a bold title.' });
 
     await chat.locator('#pageHead .title-text').click();
     const op = await until(async () => { const x = await read(); return x && x.box && x.box.focused ? x : null; }, 5000) || await read();

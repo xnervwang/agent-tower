@@ -25,7 +25,7 @@ async function renameRecorded(records, id, title, { by = 'user', steward = '' } 
   const t = titles.cleanTitle(title);
   if (!t) return { outcome: 'refused', reason: 'A title cannot be empty.' };
   if (by === 'supervisor') {
-    /* As Claude Code Plus checks them (title-record.js refusal, then the width), its reason given as it is: the
+    /* Checked in this order (title-record.js refusal, then the width), its reason given as it is: the
        supervisor's own tool says that nothing was done. */
     const why = titles.checkSource(records.read(id), now()).reason || titles.checkWidth(t);
     if (why) return { outcome: 'refused', reason: why };

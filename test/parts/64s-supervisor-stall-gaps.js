@@ -5,11 +5,10 @@
 'use strict';
 /*
  * The notice that a managed conversation has been stopped 20 minutes with plan rows in progress
- * (src/supervisors/notices.js), as Claude Code Plus gives it: one already stopped when its supervisor ticked it is timed
+ * (src/supervisors/notices.js): one already stopped when its supervisor ticked it is timed
  * from when it stopped, as from its transcript's last write there, and is told once that is 20 minutes old. A notice the
  * lead did not take, as while it waits on its own approval card, is not counted as given: it goes again at the next
- * pass, as Claude Code Plus's inbox holds a notice until the lead's turn takes it, and so do the other changes the
- * same message held.
+ * pass until the lead's turn takes it, and so do the other changes the same message held.
  */
 const fs = require('fs');
 const path = require('path');
