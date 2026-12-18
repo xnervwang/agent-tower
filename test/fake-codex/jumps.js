@@ -135,7 +135,19 @@ const agents = new Map();
 const live = new Map();
 /* The commands kept running after their turn (keep), by the line's id: { threadId, turnId, item }. */
 const kept = new Map();
+/* The stand-in's models with the names Codex lists its own by: a model's id written in capitals, as GPT-5.6-Sol for
+   gpt-5.6-sol, from which the page tells the name a conversation's model will have before the list comes
+   (chat/media/codex-chrome.js guessWidth). The stand-in's own list names them otherwise (GPT Test for gpt-test). */
+const MODELS = Object.freeze([
+  { id: 'gpt-test', model: 'gpt-test', displayName: 'GPT-Test', isDefault: true, hidden: false, inputModalities: ['text', 'image'], defaultReasoningEffort: 'medium',
+    supportedReasoningEfforts: [{ reasoningEffort: 'low', description: 'Fast' }, { reasoningEffort: 'medium', description: '' }, { reasoningEffort: 'high', description: '' }] },
+  { id: 'gpt-other', model: 'gpt-other', displayName: 'GPT-Other', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low', supportedReasoningEfforts: [] },
+  { id: 'gpt-mini', model: 'gpt-mini', displayName: 'GPT-Mini', isDefault: false, hidden: false, inputModalities: ['text'], defaultReasoningEffort: 'low',
+    supportedReasoningEfforts: [{ reasoningEffort: 'low', description: '' }, { reasoningEffort: 'medium', description: '' }] },
+]);
+
 function handle(method, params, fake) {
+  if (method === 'model/list') { fake.reply({ data: MODELS, nextCursor: null }); return true; }
   if (openThread(method, params, fake)) return true;
   if (method === 'turn/interrupt' && live.has(params.turnId)) {
     fake.reply({});

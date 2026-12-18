@@ -74,7 +74,7 @@ function watch(cfg) {
   /* With `layouts`, the layout is the one whose box the page turns out to have. */
   let L = cfg.layout || cfg.layouts.tower;
   if (window.__jw && window.__jw.on) return true;
-  const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], cap: cfg.cap || 200000 };
+  const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], cap: cfg.cap || 200000 };
   window.__jw = st;
   const r2 = (v) => Math.round(v * 100) / 100;
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
@@ -203,7 +203,7 @@ function watch(cfg) {
     const ms = Math.round(t - st.t0);
     if (st.frames.length < st.cap) st.frames.push(ms);
     const s = `${innerWidth}x${innerHeight}`;
-    if (s !== size) { if (size) hear('size'); size = s; }
+    if (s !== size) { if (size) hear('size'); size = s; if (st.sizes.length < st.cap) st.sizes.push({ f, w: innerWidth, h: innerHeight }); }
     const status = document.body ? document.body.dataset.status || '' : '';
     if (status !== st.status) { if (st.status !== undefined) hear('status'); st.status = status; }
     if (heard.size) { st.changes.push({ f, kinds: [...heard].sort(), status }); heard = new Set(); }
@@ -291,13 +291,13 @@ function frames() {
   return st && st.on ? st.frame : -1;
 }
 /* Stops the watch and gives what it kept: { frames: [ms of each frame], moves: [{ f, k, v }], changes: [{ f, kinds,
-   status }], marks: [{ f, name }], px }. */
+   status }], marks: [{ f, name }], sizes: [{ f, w, h }] (the page's size from frame f on), px }. */
 function stop() {
   const st = window.__jw;
   if (!st) return null;
   st.on = false;
   window.__jw = null;
-  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, sizes: st.sizes, t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 /* When each frame of this frame (VS Code's page for a webview) was shown or hidden: [{ at, n, id, shown }]. */
 function framesSeen() {
@@ -307,7 +307,7 @@ function framesSeen() {
 function peek() {
   const st = window.__jw;
   if (!st) return null;
-  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), sizes: st.sizes.slice(), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 
 /* ---- in the test ---- */
@@ -460,6 +460,62 @@ function moved(got, names, only, tol = EPS) {
 function turned(got, names, only, eps = EPS) {
   return Object.entries(paths(got, names, { only, eps })).filter(([, p]) => p.turns > 0).map(([key, p]) => ({ key, ...p }));
 }
+/* What of a frame is its shape (shapes): the box's height, its distance from the page's bottom and the room under its
+   row, the row's height and each part's place in it (its left and width from the row's left, its top from the row's
+   top), the text's height, and the heights of the bottom bar and of what is over the box. All of it is measured from
+   the box or the page's bottom, so that a page made taller or shorter at its top, as VS Code's tab bar takes a second
+   line, changes none of it. */
+const r2n = (v) => Math.round(v * 100) / 100;
+const SHAPE_KEYS = (k) => k === 'box.below' || k === 'box.under' || k === 'row.height' || k === 'text.height' || k === 'foot.height'
+  || /^row>.*\.(left|width)$/.test(k) || /^over>.*\.height$/.test(k);
+function shapeOf(cur) {
+  const out = {};
+  for (const [k, v] of Object.entries(cur)) if (SHAPE_KEYS(k)) out[k] = v;
+  if (cur['row.top'] !== undefined) for (const [k, v] of Object.entries(cur)) if (/^row>.*\.top$/.test(k)) out[k] = r2n(v - cur['row.top']);
+  if (cur['box.top'] !== undefined && cur['box.bottom'] !== undefined) out['box.height'] = r2n(cur['box.bottom'] - cur['box.top']);
+  return out;
+}
+/*
+ * The frames of the marks named (all where `names` is null) whose shape (SHAPE_KEYS) is not the one the page has at
+ * the same width on the last of those frames at that width, where the row has been laid out for it: a frame drawn at a
+ * new width with the old one's layout, or a part that comes and goes while the width stays. A page made wider and back,
+ * or dragged across a width in both directions, has one shape at each width and so none. Gives one entry for each width
+ * and part, { w, key, now, settled, frames, f, at, mark }: `frames` how many frames had `now` instead of `settled`, `f`
+ * and `at` the first of them.
+ */
+function shapes(got, names = null, { eps = EPS } = {}) {
+  if (!got || !Array.isArray(got.sizes) || !got.sizes.length) return [];
+  const span = names ? spanOf(got, names) : [1, got.frames.length];
+  if (!span) return [];
+  const at = new Map();
+  for (const m of got.moves) { if (!at.has(m.f)) at.set(m.f, []); at.get(m.f).push(m); }
+  const cur = {};
+  const rows = [];
+  let si = 0, w = null;
+  for (let f = 1; f <= span[1]; f++) {
+    while (si < got.sizes.length && got.sizes[si].f <= f) { w = got.sizes[si].w; si++; }
+    for (const m of at.get(f) || []) { if (m.v === null) delete cur[m.k]; else cur[m.k] = m.v; }
+    if (f >= span[0] && w !== null) rows.push({ f, w, shape: shapeOf(cur) });
+  }
+  const settled = new Map();
+  for (const r of rows) settled.set(r.w, r.shape);
+  const out = new Map();
+  for (const r of rows) {
+    const last = settled.get(r.w);
+    for (const k of new Set([...Object.keys(last), ...Object.keys(r.shape)])) {
+      const a = r.shape[k], b = last[k];
+      const differs = a === undefined || b === undefined ? a !== b : Math.abs(a - b) > eps;
+      if (!differs) continue;
+      const id = `${r.w} ${k}`;
+      if (out.has(id)) { out.get(id).frames++; continue; }
+      out.set(id, { w: r.w, key: k, now: a === undefined ? null : r2n(a), settled: b === undefined ? null : r2n(b), frames: 1, f: r.f, at: msOf(got, r.f), mark: markOf(got, r.f) });
+    }
+  }
+  return [...out.values()].sort((x, y) => x.f - y.f || (x.key < y.key ? -1 : 1));
+}
+/* A line for a shape that differs at a width (shapes), for the notes. */
+const sayShape = (d) => `at ${d.w}px ${d.key}: ${d.now} for ${d.frames} frame${d.frames === 1 ? '' : 's'} from ${d.at}ms while "${d.mark}", ${d.settled} once laid out`;
+
 /* A line for a jump, for the notes. */
 function say(j) {
   const how = j.kind === 'back' ? `${j.from} -> ${j.to} and back in ${j.frames} frames (${j.ms}ms)`
@@ -485,4 +541,4 @@ function unseenBefore(got, from) {
   return { ...got, marks: [{ f: 1, name: 'unseen' }, { f: from, name: at }, ...got.marks.filter((m) => m.f > from)] };
 }
 
-module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, framesSeen, install, begin, tracks, jumps, paths, moved, turned, spanOf, seenFrom, unseenBefore, say };
+module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, framesSeen, install, begin, tracks, jumps, paths, moved, turned, spanOf, shapes, sayShape, seenFrom, unseenBefore, say };

@@ -27,8 +27,9 @@
  *   planbar    Agent Tower's plan bar comes over the box, changes its counts and goes, the log at its end
  *   queue      a message sent while a turn runs, and the turn ended
  *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn
- *   loadingbar the page as wide as its row just fits on one line with the model's name, and the model pill turned to
- *              its loading bar, as while the models load: the row stays on one line, the bar giving up its room
+ *   loadingbar the page a few pixels over and under the width at which its row just fits on one line with the model's
+ *              name, and the model pill turned to its loading bar, as while the models load: the row takes as many
+ *              lines as with the name
  *   open       conversations opened, read from the page's first frame: a short one, a long one, a compacted one and
  *              one whose turn is still running; and a tab of another file shown over the long one and then the long
  *              one again
@@ -131,7 +132,8 @@ function openModels() {
 /* Picks the row of the model popup whose words hold `name`. */
 function pickRow(name) {
   const menu = document.getElementById('modelMenu');
-  const row = menu && [...menu.querySelectorAll('button, [role="option"]')].find((x) => x.getClientRects().length > 0 && x.innerText.includes(name));
+  const rows = menu ? [...menu.querySelectorAll('button, [role="option"]')].filter((x) => x.getClientRects().length > 0) : [];
+  const row = rows.find((x) => x.innerText.split('\n')[0].trim() === name) || rows.find((x) => x.innerText.includes(name));
   if (!row) return false;
   row.click();
   return true;
@@ -234,8 +236,11 @@ async function run(t) {
     };
     /* Checks what the watch `got` of case `name` kept: no part of `only` jumps back or moves unasked in the marks
        other than `skip`, and logs every jump of any part as a note. Keeps the readings. */
-    /* `marks` (the case's own when not given) are the marks whose frames are checked; `as` names the check. */
-    const judge = (name, got, { only = STILL, skip = ['typing', 'start'], unasked = true, marks = null, as = name } = {}) => {
+    /* `marks` (the case's own when not given) are the marks whose frames are checked; `as` names the check. Where
+       `back` is false the jumps back are only noted: a case that makes the page narrower and wider again has its parts
+       move and come back by the widths it goes through, and is checked by its shape at each width instead
+       (sameShapes). */
+    const judge = (name, got, { only = STILL, skip = ['typing', 'start'], unasked = true, marks = null, as = name, back: backs = true } = {}) => {
       if (!got) { check(false, `${as}: the page was read on every frame`); return []; }
       if (as === name) fs.writeFileSync(path.join(keep, `${name.replace(/[^\w.-]+/g, '_')}.json`), JSON.stringify(got));
       const read = marks || [...new Set(got.marks.map((m) => m.name))].filter((m) => !skip.includes(m));
@@ -245,9 +250,18 @@ async function run(t) {
       tally[as] = every.length;
       const back = every.filter((j) => (j.kind === 'back' || j.kind === 'flicker') && only.some((p) => j.key.startsWith(p)));
       const loose = unasked ? every.filter((j) => j.kind === 'unasked' && only.some((p) => j.key.startsWith(p))) : [];
-      check(!back.length, `${as}: no part of the box, its row, the bars or the log's sides moves and comes back, or one way and then the other, within ${JW.BACK_MS}ms`, { count: back.length, jumps: back.slice(0, 20).map(JW.say) });
+      if (backs) check(!back.length, `${as}: no part of the box, its row, the bars or the log's sides moves and comes back, or one way and then the other, within ${JW.BACK_MS}ms`, { count: back.length, jumps: back.slice(0, 20).map(JW.say) });
       if (unasked) check(!loose.length, `${as}: and none moves while nothing on the page changed`, { count: loose.length, jumps: loose.slice(0, 20).map(JW.say) });
       return every;
+    };
+    /* The box and its row have one shape at each width the frames of `marks` show the page at, from its first frame at
+       that width (JW.shapes): measured from the box and the page's bottom, so that VS Code making the page taller or
+       shorter at its top, as its tab bar takes a second line or gives it up, moves none of it. */
+    const sameShapes = (as, got, marks = null) => {
+      if (!got) return;
+      const d = JW.shapes(got, marks);
+      for (const x of d.slice(0, 40)) console.log(`  note  ${as}: ${JW.sayShape(x)}`);
+      check(!d.length, `${as}: at every width the page is shown at, the box and its row have one shape from the first frame at that width`, { count: d.length, shapes: d.slice(0, 20).map(JW.sayShape) });
     };
     /* A picture of the editor area (or of the side bar) beside the readings, for the notes. */
     const snap = async (name, part = EDITOR) => {
@@ -381,6 +395,16 @@ async function run(t) {
         if (!w) continue;
         const label = `agent at ${want ? `${want}px` : `${w}px`}`;
         k++;
+        /* The panel over the box is the latest turn's: the one an earlier width's turn left goes as this turn starts, and
+           comes back as its sub-agent does, as Codex's does. A turn without one is run first, unread, so that the case
+           reads its own sub-agent's panel coming and going, whatever the time its sub-agent takes to start. */
+        const panelUp = () => chat.evaluate(() => !!(document.querySelector('#dock .cx-agents') && document.querySelector('#dock .cx-agents').getClientRects().length)).catch(() => false);
+        if (await panelUp()) {
+          await sendWait(`${WORD}, before agent ${k}`);
+          say('end');
+          await idleWait();
+          await until(async () => ((await panelUp()) ? null : true), 10000);
+        }
         await watchOn();
         await chat.evaluate(JW.mark, 'typing');
         const ok = [];
@@ -489,7 +513,7 @@ async function run(t) {
         ok.push(['open', !!(await until(() => chat.evaluate(openModels).then((x) => x || null).catch(() => null), 5000))]);
         ok.push(['held open', await framesMore(30)]);
         await chat.evaluate(JW.mark, 'model picked');
-        const target = /Mini/.test(before) ? 'GPT Test' : 'GPT Mini';
+        const target = /Mini/.test(before) ? 'Test' : 'Mini';
         ok.push(['picked', await chat.evaluate(pickRow, target).catch(() => false)]);
         ok.push(['pill', !!(await until(() => chat.evaluate(pillWords).then((x) => (x !== before ? x : null)).catch(() => null), 10000))]);
         ok.push(['after model', await framesMore(60)]);
@@ -580,7 +604,8 @@ async function run(t) {
       if (got) fs.writeFileSync(path.join(keep, 'width_changes.json'), JSON.stringify(got));
       /* A row wider than the narrow box is laid out by codex-chrome.js, the narrow box's by composer-fit.js. */
       judge('width changes', got, { unasked: false, marks: ['to 541', 'to the editor area'], as: 'width changes to a row wider than the narrow box' });
-      judge('width changes', got, { unasked: false, marks: ['to 393', 'to 300', 'to 262'], as: 'width changes within the narrow box' });
+      judge('width changes', got, { unasked: false, marks: ['to 393', 'to 300', 'to 262'], as: 'width changes within the narrow box', back: false });
+      sameShapes('width changes within the narrow box', got, ['to 393', 'to 300', 'to 262']);
     }
 
     if (doing('side')) {
@@ -630,7 +655,8 @@ async function run(t) {
           await framesMore(40, side);
         }
         const got = await side.evaluate(JW.stop).catch(() => null);
-        judge('side bar widths', got, { unasked: false });
+        judge('side bar widths', got, { unasked: false, back: false });
+        sameShapes('side bar widths', got);
         if (was) await dragTo(was);
         await call('return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
       }
@@ -748,48 +774,44 @@ async function run(t) {
       }, [420, Math.floor(w) - 1]).catch(() => null) : null;
       if (check(!!edge, 'loadingbar: the row under the box is on one line just under the editor area\'s width and not at 420px', { w })) {
         await watchOn('name');
-        await chat.evaluate(JW.mark, 'loading bar');
-        /* As codex-chrome.js modelPillState draws the pill while the models load; the pill's own words are put back
-           after. */
-        const read = await chat.evaluate(async () => {
-          const m = document.getElementById('model');
-          const kept = [...m.childNodes];
-          const bar = document.createElement('span');
-          bar.className = 'cx-model-shimmer';
-          m.dataset.cxModelState = 'loading';
-          m.replaceChildren(bar);
-          const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
-          await frames(6);
-          const tools = document.getElementById('tools');
-          const pill = m.closest('.model-pill');
-          const cs = (e) => { const c = getComputedStyle(e); return { w: Math.round(e.getBoundingClientRect().width * 100) / 100, display: c.display, flex: `${c.flexGrow} ${c.flexShrink} ${c.flexBasis}`, minWidth: c.minWidth, maxWidth: c.maxWidth, overflow: c.overflowX }; };
-          const out = { line: tools.dataset.cxLine !== undefined, icons: tools.dataset.cxIcons || '', pill: cs(pill), model: cs(m), bar: cs(bar),
-            spacer: cs(tools.querySelector(':scope > .spacer')), row: Math.round(tools.clientWidth) };
-          /* The row laid out on one line as it is, for the notes: what of each part scrolls wider than it shows, and
-             where the last part ends against the row's inner edge. */
-          if (out.line) {
-            delete tools.dataset.cxLine;
-            const r = tools.getBoundingClientRect(), rs = getComputedStyle(tools);
-            out.oneLine = { edge: Math.round((r.right - (parseFloat(rs.paddingRight) || 0)) * 100) / 100,
-              parts: [...tools.children].filter((e) => e.getClientRects().length).map((e) => {
-                const b = e.getBoundingClientRect();
-                const over = [e, ...e.querySelectorAll('*')].filter((x) => x instanceof HTMLElement && x.scrollWidth - x.clientWidth > 1 && getComputedStyle(x).display !== 'inline')
-                  .map((x) => `${x.id || x.className}:${x.scrollWidth - x.clientWidth}`);
-                return `${e.id || e.className}@${Math.round(b.left)}-${Math.round(b.right)}/${Math.round(b.top)}${over.length ? ` over ${over.join(',')}` : ''}`;
-              }) };
-            tools.dataset.cxLine = '';
-          }
-          delete m.dataset.cxModelState;
-          m.replaceChildren(...kept);
-          await frames(6);
-          out.after = tools.dataset.cxLine !== undefined;
-          return out;
-        }).catch((e) => ({ error: String(e && e.message) }));
+        /* As codex-chrome.js modelPillState draws the pill while the models load, at a page a few pixels wider than the
+           narrowest whose row is on one line with the model's name and at one a few pixels narrower; the pill's own
+           words are put back after each. */
+        const reads = [];
+        for (const x of [edge + 6, edge - 6]) {
+          await chat.evaluate(JW.mark, `loading bar at ${x}px`);
+          const read = await chat.evaluate(async (px) => {
+            const html = document.documentElement, tools = document.getElementById('tools');
+            const frames = (n) => new Promise((r) => { const f = () => (n-- > 0 ? requestAnimationFrame(f) : r()); f(); });
+            html.style.width = `${px}px`;
+            html.style.overflowX = 'hidden';
+            await frames(6);
+            const named = tools.dataset.cxLine !== undefined;
+            const m = document.getElementById('model');
+            const kept = [...m.childNodes];
+            const bar = document.createElement('span');
+            bar.className = 'cx-model-shimmer';
+            m.dataset.cxModelState = 'loading';
+            m.replaceChildren(bar);
+            await frames(6);
+            const pill = m.closest('.model-pill');
+            const cs = (e) => { const c = getComputedStyle(e); return { w: Math.round(e.getBoundingClientRect().width * 100) / 100, flex: `${c.flexGrow} ${c.flexShrink} ${c.flexBasis}`, maxWidth: c.maxWidth }; };
+            const out = { px, named, line: tools.dataset.cxLine !== undefined, icons: tools.dataset.cxIcons || '', guessLeft: tools.dataset.cxGuess !== undefined,
+              pill: cs(pill), bar: cs(bar), spacer: cs(tools.querySelector(':scope > .spacer')), row: Math.round(tools.clientWidth), current: m.dataset.current || '' };
+            delete m.dataset.cxModelState;
+            m.replaceChildren(...kept);
+            await frames(6);
+            out.after = tools.dataset.cxLine !== undefined;
+            return out;
+          }, x).catch((e) => ({ error: String(e && e.message) }));
+          console.log(`  note  loadingbar at ${x}px (one line from ${edge}px): ${JSON.stringify(read)}`);
+          reads.push(read);
+        }
         await framesMore(20);
         const got = await watchOff();
         if (got) fs.writeFileSync(path.join(keep, 'loading_bar.json'), JSON.stringify(got));
-        console.log(`  note  loadingbar at ${edge + 6}px (one line from ${edge}px): ${JSON.stringify(read)}`);
-        check(!!read && read.line === false && read.after === false, `loadingbar: at ${edge + 6}px, a page whose row is on one line with the model's name keeps it on one line while the model pill is its loading bar`, read);
+        check(reads.length === 2 && reads.every((r) => !r.error && r.named === (r.px < edge) && r.line === r.named && r.after === r.named && !r.guessLeft),
+          `loadingbar: just over and just under the narrowest page whose row is on one line with the model's name (${edge}px), the row takes as many lines with the loading bar as with the name`, reads);
         await chat.evaluate(() => { document.documentElement.style.width = ''; document.documentElement.style.overflowX = ''; return true; }).catch(() => {});
       }
     }
