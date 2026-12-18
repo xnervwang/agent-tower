@@ -4,37 +4,38 @@
 
 'use strict';
 /*
- * Codex rollouts of the entries Codex itself puts in a conversation: reasoning, replies, plan updates, commands, file
- * changes, MCP calls, web searches, images looked at or made, sub-agents, questions and the answers given, and a plan
- * proposed in plan mode. For the test corpus and for test/vscode/chat/compare/work-items.js.
+ * This module writes rollouts with the kinds of entries Codex records in a conversation. The test corpus and
+ * test/vscode/chat/compare/work-items.js use these rollouts.
  *
- * conversation({ id, cwd, start }) starts a rollout as `codex app-server` 0.177 writes a thread of its default history
- * mode, "paginated": session_meta with history_mode paginated, then for each turn its task_started event and
- * turn_context, and for each entry an item_completed event holding the item as Codex keeps it, after the response
- * item the model sent for it (a function call and its output, a custom tool call for apply_patch), a token_count
- * event after each model call, and the turn's task_complete (or turn_aborted). Codex builds a paginated thread's
- * turns from those item_completed events once a client resumes the thread; a call that makes no item (update_plan,
- * request_user_input) is kept as its response items alone, which Agent Tower reads from the rollout itself.
+ * conversation({ id, cwd, start }) starts a rollout in the format `codex app-server` 0.177 uses for its default history
+ * mode, "paginated". The first line is session_meta with history_mode set to paginated. Each turn starts with a
+ * task_started event followed by a turn_context line. For each entry that produces an item, an item_completed event
+ * follows the model's response item and holds the item in Codex's storage format. For apply_patch, the response item is
+ * a custom tool call. Each model call is followed by a token_count event. A turn ends with task_complete or
+ * turn_aborted. Codex builds a paginated thread's turns from those item_completed events once a client resumes the
+ * thread; a call that produces no item (update_plan, request_user_input) appears only as its response items, which
+ * Agent Tower reads from the rollout itself.
  *
  * turn({ user, steps, end, took }) adds a turn: `user` the text typed, `steps` its entries in order (step kinds below),
- * `end` 'complete' (default), 'aborted' (stopped by the user), or 'none' (still running: no end at all), `took` its
- * seconds. Every word and id is made up and fixed, so the same calls write the same lines.
+ * `end` 'complete' (default), 'aborted' (stopped by the user), or 'none' (no end event while the turn is still
+ * running), `took` the turn's length in seconds. Every word and id is made up and fixed, so the same calls write the
+ * same lines.
  *
- * Steps (each one entry; times go forward two seconds each):
+ * Steps (each is one entry, two seconds after the one before):
  *   { reasoning: [summary part, ...], raw: [text, ...] }     a reasoning item, its summary parts and raw text
  *   { say: text, phase }                                     a reply, `phase` commentary or final_answer
  *   { command: line, output, exit, status, actions, source } a command run through `/bin/bash -lc <line>`
  *   { patch: [{ path, add | delete | update, move }], status, stdout, stderr }   an apply_patch
  *   { plan: [{ step, status }], explanation }                an update_plan call
  *   { mcp: { server, tool, args, content, structured, isError, error } }  an MCP tool call and its result
- *   { search: { query, action } }                            a web search (action as Codex keeps it)
- *   { view: path }                                           an image looked at (view_image)
+ *   { search: { query, action } }                            a web search with `action` in Codex's stored format
+ *   { view: path }                                           a view_image call on an image file
  *   { image: { prompt, result, status } }                    an image the model made
  *   { collab: { tool, agents: [{ id, nickname }], prompt, states } }   a sub-agent tool call (spawn_agent, wait, ...)
  *   { subAgent: { kind, threadId, path } }                   a sub-agent's activity (multi-agent v2)
  *   { sleep: ms }                                            a clock.sleep call
  *   { ask: [{ id, header, question, options }], answers }    a request_user_input call and the answers it got
- *   { proposal: text }                                       a plan proposed in plan mode
+ *   { proposal: text }                                       a plan the model proposes in plan mode
  *   { asyncAsk: [{ title, options }] }                       questions asked without waiting (code mode)
  *   { tokens: n }                                            a model call's token count, n input tokens
  */
@@ -44,12 +45,12 @@ const CLI_VERSION = '0.177.4';
 const MODEL = 'gpt-5.5';
 const WINDOW = 258400;
 const iso = (ms) => new Date(Math.round(ms)).toISOString();
-/* The id of turn `n` of conversation `id`: the conversation's id with its fourth group the turn's number and the version
-   digit of its third made "e", so that no two conversations' turns share an id, as Codex's never do. */
+/* Builds turn `n`'s id from conversation id `id`: the fourth group becomes the turn number and the third group's version
+   digit becomes "e". Turn ids then differ between conversations, as Codex's do. */
 const turnIdOf = (id, n) => { const g = String(id).split('-'); return [g[0], g[1], `e${g[2].slice(1)}`, String(n + 1).padStart(4, '0'), g[4]].join('-'); };
 const abs = (cwd, p) => (/^([a-zA-Z]:)?[\\/]/.test(p) ? p : `${cwd.replace(/[\\/]+$/, '')}/${p}`);
 const duration = (ms) => ({ secs: Math.floor(ms / 1000), nanos: (ms % 1000) * 1e6 });
-/* What Codex read a command as, by its first word, as it records a simple one. */
+/* The parsed_cmd Codex records for a simple command, chosen by the command's first word. */
 function parsedOf(line, cwd) {
   const words = line.trim().split(/\s+/);
   if (/^(cat|head|tail|sed)$/.test(words[0]) && words.length > 1) { const name = words[words.length - 1]; return [{ type: 'read', cmd: line, name: name.split('/').pop(), path: name }]; }
@@ -64,7 +65,7 @@ function conversation({ id, cwd, start, model = MODEL, effort = 'medium', source
   let clock = start;
   let turns = 0;
   let total = 0;
-  /* A paginated rollout numbers its lines from 0 (ordinal), which Codex checks as it resumes the thread. */
+  /* A paginated rollout numbers its lines from 0 in `ordinal`; Codex checks the numbers when it resumes the thread. */
   const line = (type, payload, at = clock) => { lines.push({ timestamp: iso(at), ordinal: lines.length, type, payload }); clock = Math.max(clock, at); return payload; };
   line('session_meta', { session_id: id, id, timestamp: iso(start), cwd, runtime_workspace_roots: [cwd], originator, cli_version: CLI_VERSION, source,
     model_provider: 'openai', base_instructions: { text: 'You are a coding agent.' }, history_mode: 'paginated' }, start);

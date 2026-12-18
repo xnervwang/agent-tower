@@ -5,12 +5,11 @@
 'use strict';
 /*
  * cx-jumpbar-rail: the rail on the right of a Codex page (top, previous, the list's handle, next, bottom), on the
- * stand-in app-server, measured: its right edge at the left of the log's
- * scrollbar, which keeps its column at the page's right edge; its buttons as wide as each other in one column, the four
- * arrows as tall as each other and the handle between them taller, none over another, evenly spaced, with nothing drawn
- * over any of them; the column of your messages and the replies ending 54px short of the page's right edge (the
- * scrollbar and the log's 44px), 17px clear of the rail. The unit check chat/test/ui/codex-panel-cxjumpbar.test.js
- * reads the same rules.
+ * stand-in app-server, measured: its right edge at the left of the log's scrollbar, which keeps its column at the
+ * page's right edge; its buttons as wide as each other in one column, the four arrows as tall as each other and the
+ * handle between them taller, none over another, evenly spaced, with nothing drawn over any of them; the column of your
+ * messages and the replies ending 54px short of the page's right edge (the scrollbar and the log's 44px), 17px clear of
+ * the rail. The unit check chat/test/ui/codex-panel-cxjumpbar.test.js reads the same rules.
  */
 const rows = require('./cx-timeline-rows');
 const SP = require('./screen-px');

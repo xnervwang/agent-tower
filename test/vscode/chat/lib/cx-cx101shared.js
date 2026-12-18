@@ -145,7 +145,7 @@ async function run(t) {
     check(head.headings === 0, 'a new conversation\'s page has no heading, empty or over the log, as Codex\'s', head.headings);
     await cx.pointerAway(chat);
     await shot('cxs1-head', { features: ['codex page header'], part: EDITOR,
-      expect: 'A new Codex conversation in an editor tab. Along the top a header with no title and, at its right, three square buttons of one size in one row: three dots, a gear and a bookmark, the bookmark drawn in thin lines, with no clock or plus after it and no gap where they were. Under it Codex\'s empty page and the message box "Ask Codex anything. @ to use plugins or mention files" (cut with an ellipsis where the box is narrow).' });
+      expect: 'A new Codex conversation in an editor tab. Along the top a header with no title and, at its right, three square buttons of one size in one row and nothing after them: three dots, a gear and a bookmark drawn in thin lines. Under it Codex\'s empty page and the message box "Ask Codex anything. @ to use plugins or mention files" (cut with an ellipsis where the box is narrow).' });
 
     /* Two turns: at rest, Copy and the other buttons show under the last reply only. */
     const now = Date.now();
