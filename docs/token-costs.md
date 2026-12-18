@@ -31,11 +31,11 @@ In every mode except **Interface features**, skill search follows `agentTower.sk
 
 ## The first time
 
-Agent Tower shows no notice when you first install it or when you open or reload a window. The first time you send a message from any of Agent Tower's chat pages (a Claude Code, Codex or OpenCode conversation in an editor tab or the side bar, including the side bar's start page), a card appears above the message box on every open chat page in that window. Your message is sent right away. It does not wait for an answer to the card.
+Agent Tower shows no notice when you first install it or when you open or reload a window. The first time you send a message from an Agent Tower chat page, a card appears above the message box on every open chat page in that window. Chat pages include Claude Code, Codex and OpenCode conversations in editor tabs or in the side bar. The side bar's start page also counts as a chat page. Agent Tower sends your message right away without waiting for you to answer the card.
 
 The card also appears on chat pages you open there until you answer it. The title is `Choose which Agent Tower features run`. Below it, the card reads `Some features add text to the agent's context and use tokens. You can change this later from the token mode entry in the status bar.`
 
-- **Learn More**: Opens this chapter on GitHub in your browser. The link follows the text, and the card stays open.
+- **Learn More**: The link at the end of the card's text opens this chapter on GitHub in your browser. The card stays open.
 - **Not now**: Closes the card and keeps **All features** selected.
 - **Choose a Mode...**: Shows the list of modes. Picking **Custom** also opens the per-feature settings. Closing the list without picking a mode leaves the card open.
 

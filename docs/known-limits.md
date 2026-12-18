@@ -61,8 +61,8 @@ Agent Tower lists work the agent itself keeps running in the background on every
 
 ## Marks drawn as text
 
-- VS Code draws chat tab titles and the envelope in the Conversations panel as plain text, so the envelope (📩), crown (👑) and hourglass (⏳) there need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. On a Linux machine without one, such as a server image, they show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
-- The Supervisor panel, the Agent map and the Conversations sidebar draw their crowns, envelopes and hourglasses themselves, so they need no font.
+- VS Code draws chat tab titles and the envelope in the Conversations panel as plain text, so the envelope (📩), crown (👑) and hourglass (⏳) there need an emoji font. macOS and Windows have one, and so does Ubuntu Desktop. A Linux server image may lack an emoji font. On Linux without one, these marks show as boxes until you install an emoji font such as the `fonts-noto-color-emoji` package.
+- The Supervisor panel, the Agent map and the Conversations sidebar draw these marks without a font.
 
 ## VS Code versions
 

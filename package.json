@@ -1702,7 +1702,7 @@
           "default": 30,
           "minimum": 0,
           "maximum": 1000,
-          "markdownDescription": "How many messages two conversations can send each other in any 10 minutes before the next one is refused; messages in both directions, through Agent Tower and through Claude Code's `SendMessage`, count. The sender is told how long until it can send again, which is when the earliest of those messages is 10 minutes old, and a supervisor that leads either conversation gets a notice. `0` sets no limit."
+          "markdownDescription": "How many messages two conversations can send each other in any 10 minutes before the next one is refused. The count includes messages in both directions through Agent Tower and Claude Code's `SendMessage`. The sender is told how long to wait before sending again: until the earliest counted message is 10 minutes old. A supervisor that leads either conversation gets a notice when a message is refused. `0` sets no limit."
         },
         "agentTower.chat.model": {
           "type": "string",
@@ -2025,7 +2025,7 @@
         "agentTower.chat.codex.contextMeter": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#` if you have set that, and otherwise have no meter, as in the Codex extension. Changes take effect at once."
+          "markdownDescription": "The context meter in a Codex page's toolbar, as **Show context usage** in Codex Settings sets it: a ring with the share of the context window in use. Off, Codex pages have no meter. Until you set it here or in Codex Settings, Codex pages follow `#agentTower.chat.contextMeter#`. If that setting is also unset, Codex pages have no meter, as in the Codex extension. Changes take effect at once."
         },
         "agentTower.chat.codex.reviewDelivery": {
           "type": "string",
