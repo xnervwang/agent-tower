@@ -577,6 +577,7 @@ const NEEDS = {
   'narrow-row-frames': [],
   'cx-compare': [],
   'cx-jumps-compare': [],
+  'cx-row-fold': [],
   'cc-compare': [],
   'cc-compare-side': [],
   'cc-compare-mid': [],
