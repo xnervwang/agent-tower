@@ -13,8 +13,8 @@ const { boot } = require('../boot');
 module.exports = async ({ eq, tmp, root, wait }) => {
   const now = Date.now();
   const sessions = [
-    { sessionId: 'old', title: 'Old idea', activity: 'stopped', lastActiveAt: now - 3 * 3600e3, createdAt: now - 5 * 3600e3 },
-    { sessionId: 'run', title: 'Runs tests', activity: 'working', running: true, lastActiveAt: now - 120e3 },
+    { sessionId: 'old', title: 'Old idea', prompt: 'Sketch the import of bank statements', activity: 'stopped', lastActiveAt: now - 3 * 3600e3, createdAt: now - 5 * 3600e3 },
+    { sessionId: 'run', title: 'Runs tests', prompt: 'Runs tests', activity: 'working', running: true, lastActiveAt: now - 120e3 },
     { sessionId: 'ask', title: 'Wants a command', activity: 'waiting', waitingFor: { kind: 'permission', tool: 'Bash' }, lastActiveAt: now - 30e3 },
     { sessionId: 'qst', title: 'Has a question', activity: 'waiting', waitingFor: { kind: 'question' }, lastActiveAt: now - 3600e3 },
     { sessionId: 'bg', title: 'Background helper', kind: 'background', parentId: 'run', activity: 'working', running: true, lastActiveAt: now - 10e3 },
@@ -50,6 +50,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       ['3h', '1h', 'now', 'codex', true, 0, false, 'string'],
       'a row has the list\'s relative time, its source, whether the chat pages open it, and only what the history draws');
     eq([by.old.createdAt, by.run.createdAt], [now - 5 * 3600e3, 0], 'a row says when its conversation was started, 0 when its agent does not');
+    eq([by.old.prompt, 'prompt' in by.run, 'prompt' in by.ask], ['Sketch the import of bank statements', false, false],
+      'a row has the first message its source gives beside a title that is not it, for the search, and none otherwise');
     eq(Object.keys(h.logos), ['codex'], 'each source has its logo, or null');
     eq(fired > 0, true, 'the history follows the list\'s changes');
 
@@ -64,8 +66,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const after = b.api.sessionHistory.snapshot();
     eq([after.rows.map((r) => r.id), after.total], [['ask', 'run', 'qst'], 3], 'an archived conversation leaves the rows');
     const gone = after.archived[0] || {};
-    eq([after.archived.map((r) => r.id), after.archivedTotal, gone.archived, gone.key, gone.title, gone.s, gone.chatOpen, gone.depth],
-      [['old'], 1, true, by.old.key, 'Old idea', 'codex', true, 0], 'and is among the archived ones, marked so, a row as the others are');
+    eq([after.archived.map((r) => r.id), after.archivedTotal, gone.archived, gone.key, gone.title, gone.prompt, gone.s, gone.chatOpen, gone.depth],
+      [['old'], 1, true, by.old.key, 'Old idea', 'Sketch the import of bank statements', 'codex', true, 0], 'and is among the archived ones, marked so, a row as the others are');
     eq([await b.api.sessionHistory.unarchive(by.old.key), await b.api.sessionHistory.unarchive('')], ['done', 'gone'], 'unarchive() does what the row menu\'s Unarchive does');
     await wait(400);
     const back = b.api.sessionHistory.snapshot();

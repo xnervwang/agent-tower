@@ -11,7 +11,8 @@
  * conversation has it too. The rows come from the host (src/host/history-list.js) while the box is open.
  *
  * The box has a search field at its top, which has the focus while the box is open and narrows the rows to those whose
- * title and agent hold every word typed; a line saying how many conversations run and how many wait for the user; and
+ * title, first message from the user (`prompt`, given when the title is another, as a rename) and agent hold every word
+ * typed; a line saying how many conversations run and how many wait for the user; and
  * the rows, most recently active first, each drawn as the Conversations view draws it (src/page/session-row.js), with
  * a label on those that wait for the user or run. Up and Down move along the rows, Enter opens the one marked, Esc and
  * a click outside the box close it. Hovering a row shows its Archive button in place of its time.
@@ -38,13 +39,15 @@
   /* The words of a query, lower case. */
   const wordsOf = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
 
-  /* Whether `row` matches every word of `query` in its title or its agent's name, or in its title alone with
-     `titleOnly`; `labels` maps a source id to that name. An empty query matches every row. */
+  /* Whether `row` matches every word of `query` in its title, its first message from the user (`prompt`) or its agent's
+     name, or in its title alone with `titleOnly`; `labels` maps a source id to that name. An empty query matches every
+     row. */
   function matches(row, query, labels, titleOnly = false) {
     const words = wordsOf(query);
     if (!words.length) return true;
     const label = titleOnly ? '' : (labels && labels[row.s]) || row.s || '';
-    const text = `${row.title || ''} ${label}`.toLowerCase();
+    const prompt = titleOnly ? '' : String(row.prompt || '');
+    const text = `${row.title || ''} ${prompt} ${label}`.toLowerCase();
     return words.every((w) => text.includes(w));
   }
 
@@ -149,7 +152,7 @@
   const input = el('input', 'hl-input');
   input.type = 'text';
   input.placeholder = 'Search sessions…';
-  input.setAttribute('aria-label', 'Search sessions by title or agent');
+  input.setAttribute('aria-label', 'Search sessions by title, first message or agent');
   input.spellcheck = false;
   /* Codex's Recent chats clears what is typed with a button at the field's end, while something is. */
   const clear = el('button', 'hl-clear');
@@ -292,7 +295,7 @@
     if (!opened) recent = o.recent === true;
     edgeAt = Number(o.right) > 0 ? Number(o.right) : 0;
     input.placeholder = recent ? 'Search recent chats' : 'Search sessions…';
-    input.setAttribute('aria-label', recent ? 'Search recent chats' : 'Search sessions by title or agent');
+    input.setAttribute('aria-label', recent ? 'Search recent chats' : 'Search sessions by title, first message or agent');
     box.setAttribute('aria-label', recent ? 'Recent chats' : 'Conversation history');
     place(where, Number(o.top) || 0);
     if (!opened) {

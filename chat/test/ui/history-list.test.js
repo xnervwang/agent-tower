@@ -42,6 +42,17 @@ test('the search keeps the rows whose title and agent hold every word typed, in 
   assert.deepEqual(L.shown(null, ''), []);
 });
 
+test('the search finds a conversation by its first message too, where its source gives one beside a title that is not it', () => {
+  const named = { rows: [{ key: 'r', s: 'claude-code', title: 'Budget', prompt: 'Check the quarterly budget numbers' }, { key: 's', s: 'codex', title: 'Panel pixel' }],
+    archived: [{ key: 'z', s: 'claude-code', title: 'Old', prompt: 'Draft the release notes', archived: true }], sources: [{ id: 'claude-code', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }] };
+  assert.deepEqual(L.shown(named, 'quarterly numbers').map((r) => r.key), ['r'], 'words of the first message');
+  assert.deepEqual(L.shown(named, 'budget quarterly').map((r) => r.key), ['r'], 'with words of the title');
+  assert.deepEqual(L.archivedPart(named, 'release notes').rows.map((r) => r.key), ['z'], 'an archived one too');
+  assert.deepEqual(L.shown(named, 'panel pixel').map((r) => r.key), ['s'], 'a row without one by its title');
+  assert.deepEqual(L.shown({ ...named, self: '' }, 'quarterly', true).map((r) => r.key), [], 'Codex\'s Recent chats matches the titles alone');
+  assert.match(PAGE, /'Search sessions by title, first message or agent'/);
+});
+
 test('the line under the search says how many run, and how many wait for you when any do', () => {
   assert.equal(L.countWords(list), '1 in progress · 1 needs you');
   assert.equal(L.countWords({ running: 0, waiting: 0 }), '0 in progress');

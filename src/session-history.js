@@ -17,8 +17,10 @@
  *
  * Each row is the list's own row (rowView), as src/page/session-row.js draws it, with only the fields that drawing and
  * the history read, `wait`: what a conversation that waits for the user waits for, in the words of Codex's list, and
- * `createdAt`: when it was started, in epoch milliseconds, 0 when its agent does not say. An archived row has
- * `archived: true`, and its time is the countdown to its deletion when the list deletes it on its own (`due`).
+ * `createdAt`: when it was started, in epoch milliseconds, 0 when its agent does not say, and `prompt`: its first
+ * message from the user when its source gives one apart from the title (a rename's, or a title its agent gave it), for
+ * the history's search. An archived row has `archived: true`, and its time is the countdown to its deletion when the
+ * list deletes it on its own (`due`).
  */
 const { logoUri } = require('./session-list-view');
 
@@ -56,15 +58,17 @@ function historyOf(list) {
       if (!v || seen.has(v.key)) continue;
       seen.add(v.key);
       const r = raw.get(v.key);
-      (s.key === 'archived' || v.archived ? gone : found).push({ v, at: (r && r.lastActiveAt) || 0, created: (r && r.createdAt) || 0, wait: v.needs ? waitOf(r) : '' });
+      (s.key === 'archived' || v.archived ? gone : found).push({ v, at: (r && r.lastActiveAt) || 0, created: (r && r.createdAt) || 0, wait: v.needs ? waitOf(r) : '',
+        prompt: (r && typeof r.prompt === 'string' && r.prompt) || '' });
     }
   }
   const order = (a, b) => b.at - a.at || String(a.v.title).localeCompare(String(b.v.title));
   found.sort(order);
   gone.sort(order);
-  const view = ({ v, wait, created }) => {
+  const view = ({ v, wait, created, prompt }) => {
     const row = { depth: 0, wait, chatOpen: !!(v.ctx && v.ctx.chatOpen), createdAt: created };
     for (const k of KEEP) if (v[k] !== undefined) row[k] = v[k];
+    if (prompt && prompt !== row.title) row.prompt = prompt;
     return row;
   };
   const rows = found.slice(0, MAX_ROWS).map(view);
