@@ -119,7 +119,7 @@ test("on every agent's page a reply's time, and the turn's figures on its last, 
   assert.match(block, /body \.msg\.reply\.tl > \.reply-acts \{\n  margin-top: 4px;/, 'Copy and Bookmark under the reply');
   assert.match(block, /body \.msg\.reply\.tl\.remark > \.meta \{\n  float: left;\n  display: block;\n  height: 19\.5px;\n  margin: 0 6px 0 0;\n  line-height: 19\.5px;\n\}/,
     'a remark\'s time comes first on its first line of words, one line high');
-  assert.match(PAGE, /if \(remark\) r\.body\.before\(r\.meta\); else r\.body\.after\(r\.meta\);/, 'chat.js puts a remark\'s time line before its words and a reply\'s after them');
+  assert.match(PAGE, /if \(remark\) words\.before\(stampLine\); else words\.after\(stampLine\);/, 'chat.js puts a remark\'s time line before its words and a reply\'s after them');
   assert.match(PAGE, /entry\.el = el\('div', 'msg reply tl'\);\n\s*const \{ meta, time, stamp \} = metaRow\('', true\);\n\s*entry\.meta = meta;\n\s*entry\.time = time;\n\s*entry\.stamp = stamp \|\| null;\n\s*entry\.body = el\('div', 'md'\);[\s\S]{0,240}entry\.el\.append\(entry\.body, meta\);/,
     'the time comes after the words in the row');
 });

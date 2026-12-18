@@ -18,10 +18,12 @@ const rule = (sel) => { const i = CSS.indexOf(`\n${sel} {`); assert.ok(i >= 0, s
 
 test('a long word, a turn\'s figures and the placeholder do not make the narrow page scroll sideways', () => {
   assert.match(rule('.md'), /overflow-wrap: break-word;/);
-  assert.match(CSS, /@container \(max-width: 480px\) \{\n\s*\.tl > \.meta\.with-figures \.figures,\n\s*\.figures-row \.figures \{\n\s*white-space: normal;\n\s*overflow-wrap: anywhere;/,
-    'under the last reply, and on their own row after a turn that ended with a call or a stop');
-  assert.match(CSS, /:where\(\.tl > \.meta\.with-figures, \.figures-row\) \.figures :is\(\.fig, \.dur\) \{\n\s*display: inline-block;\n\s*max-width: 100%;/,
+  assert.match(CSS, /@container \(max-width: 480px\) \{\n\s*\.figures-row \.figures \{\n\s*white-space: normal;\n\s*overflow-wrap: anywhere;/,
+    'on their own row after a turn that ended with a call or a stop');
+  assert.match(CSS, /:where\(\.figures-row\) \.figures :is\(\.fig, \.dur\) \{\n\s*display: inline-block;\n\s*max-width: 100%;/,
     'each part of them stays whole, as Claude Code Plus keeps "opus-5-5", the line wrapping between the parts');
+  assert.match(CSS, /\nbody \.msg\.reply\.tl:not\(\.remark\) > \.meta \{[^}]*overflow: hidden;[^}]*white-space: nowrap;\n\s*text-overflow: ellipsis;/,
+    'under the last reply they end in an ellipsis on their one line rather than run past the log\'s edge');
   assert.match(CSS, /\n#input \{\n\s*overflow-x: hidden;\n\}/);
 });
 

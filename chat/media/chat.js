@@ -3965,15 +3965,12 @@
       if (row) run.push(n);
       else close();
       const remark = row && remarks.has(n);
-      if (n.classList.contains('reply')) {
-        n.classList.toggle('remark', remark);
-        /* A remark keeps its time line before its words, as Claude Code Plus writes it over each row of a turn's work;
-           a reply has it under its words, on the line of its Copy and Bookmark. */
-        const r = nodes.get(n.dataset.id);
-        if (r && r.meta && r.body && r.meta.parentElement === n && (r.meta.nextElementSibling === r.body) !== remark) {
-          if (remark) r.body.before(r.meta); else r.body.after(r.meta);
-        }
-      }
+      if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
+      /* A remark keeps its time line before its words, as Claude Code Plus writes it over each row of a turn's work;
+         a reply has it under its words, on the line of its Copy and Bookmark. */
+      const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
+      const stampLine = words && n.querySelector(':scope > .meta');
+      if (stampLine && (stampLine.nextElementSibling === words) !== remark) { if (remark) words.before(stampLine); else words.after(stampLine); }
       if (row && !n.classList.contains('reply')) steps.push(n);
       else if (remark) steps.push(n);
       else { closeSteps(); if (n.dataset.steps !== undefined) delete n.dataset.steps; }
