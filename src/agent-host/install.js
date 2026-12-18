@@ -47,6 +47,8 @@ const COPIED = Object.freeze([
   /* Whether a record's turn answered with quiet replies only (host.js noteState). */
   'chat/src/host/quiet-turn.js',
   'chat/src/ui/view-model.js',
+  /* The names the Claude Code panel gives tools, which view-model.js requires. */
+  'chat/media/claude-tool-names.js',
   /* The host's modules (modules.js): the supervisors and the messages between conversations. */
   'src/supervisors',
   'src/source-ids.js',
