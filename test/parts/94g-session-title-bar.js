@@ -34,9 +34,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const page = fs.readFileSync(path.join(root, 'src', 'page', 'session-list-page.js'), 'utf8');
   eq(/else if \(msg\.type === 'newSession'\) startNew\(\[newTab, newSide\]\.find\(\(b\) => b\.classList\.contains\('sl-primary'\)\) \|\| \[newTab, newSide\]\.find\(\(b\) => !b\.disabled\)\);/.test(page), true,
     'the page starts New Session from the New bar\'s half in the button colour, or the other half when that one is disabled');
-  eq(/if \(half && !half\.disabled\) \{ startNew\(half\); return; \}/.test(page), true, 'a click on either half starts the same way');
-  eq(/function startNew\(half\) \{\n\s+if \(!model \|\| !half \|\| half\.disabled\) return;\n\s+send\(\{ kind: 'create', sourceId: model\.newSource, where: half\.dataset\.where, temporary: tempOn \}\);\n\s+setTempOn\(false\);\n\s+drawTop\(\);\n\s+\}/.test(page), true,
-    'in the agent the bar shows, temporary while the hourglass is on, which then turns off');
+  eq(/if \(half && !half\.disabled\) \{ if \(!\(e\.detail > 1\)\) startNew\(half\); return; \}/.test(page), true,
+    'a click on either half starts the same way, and the second click of a double click starts nothing more');
+  eq(/function startNew\(half\) \{\n\s+if \(!model \|\| !half \|\| half\.disabled \|\| starting\) return;\n\s+starting = \+\+startSeq;\n\s+send\(\{ kind: 'create', id: starting, sourceId: model\.newSource, where: half\.dataset\.where, temporary: tempOn \}\);\n\s+setTempOn\(false\);\n\s+drawTop\(\);\n\s+\}/.test(page), true,
+    'in the agent the bar shows, temporary while the hourglass is on, which then turns off; numbered, and none while the one before is starting');
+  eq(/else if \(msg\.type === 'created'\) \{ if \(msg\.id === starting\) starting = 0; \}/.test(page), true,
+    'the bar starts conversations again once the host answers that the one it asked for has started');
 
   /* ── The command ── */
   {
