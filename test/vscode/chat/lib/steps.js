@@ -262,6 +262,7 @@ const NEEDS = {
   'cx-channel-options': [],
   'cx-scope': [],
   'cx-scope-official': [],
+  'cx-queue-reload-official': [],
   'stop-claude-relaunch': [],
   'stop-codex-relaunch': [],
   'claude-column': [],
