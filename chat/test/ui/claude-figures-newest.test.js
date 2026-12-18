@@ -5,9 +5,8 @@
 'use strict';
 /*
  * The figures over the rows of a Claude Code page. A cost the program counts after a reply's own usage, as when a
- * request it waited on is answered, goes on the newest of that reply's calls alone, that is on
- * the newest row only (view-model newestCalls). An answered question's row keeps its call's figures when a setting
- * writes them again (chat.js figuresFrom).
+ * request it waited on is answered, goes on the newest of that reply's calls alone (view-model newestCalls). An
+ * answered question's row keeps its call's figures when a setting writes them again (chat.js figuresFrom).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

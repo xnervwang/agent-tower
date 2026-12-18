@@ -103,7 +103,7 @@ test("a dark theme's link colours are lifted for the whole page, once", () => {
   }
 });
 
-test("a call's and a remark's time line box keeps the stamp's own type and line height and the space after it; a reply's is a line under its words", () => {
+test("the time line box of a call and of a remark keeps the stamp's type, line height and the space after it; a reply's time line is a line under its words", () => {
   const tail = strip(read('claude-reply-tail.css'));
   assert.ok(!/\.msg\.reply\.tl > \.meta/.test(tail), 'claude-reply-tail.css lays out no reply time line');
   /* The time stamp keeps its own font size and line height, and the space after it is 0.7 of its font size

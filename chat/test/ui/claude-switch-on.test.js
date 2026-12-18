@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The track of a switch that is on, on a Claude Code or OpenCode page, in every menu (media/claude-look.css): with the
+ * The track of a switch that is on, in every menu of a Claude Code or OpenCode page (media/claude-look.css): with the
  * effort slider's fill (media/effort-slider.css), the page's fill (chat.css --at-page-fill, the deeper orange of Agent
  * Tower's icon on a Claude Code page, OpenCode's blue on an OpenCode page) in a dark or a light theme, the theme's
- * colour for an active option in a high contrast one; Ultracode's switch in Ultracode's
- * colour, in the model menu and in the command menu alike. A Codex page keeps the button's colour. The rules that reach
- * a track are taken from the page's own sheets in the order the page loads them and stacked by specificity and order,
- * so that what is asserted is the track's fill on the page rather than the words of one rule.
+ * colour for an active option in a high contrast one; Ultracode's switch in Ultracode's colour, in the model menu and
+ * in the command menu alike. A Codex page keeps the button's colour. The rules that reach a track are taken from the
+ * page's own sheets in the order the page loads them and stacked by specificity and order, so that what is asserted is
+ * the track's fill on the page rather than the words of one rule.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -187,7 +187,7 @@ const KINDS = { dark: DARK, light: LIGHT, hc: HC, hcLight: HC };
 
 /* ---------- the track ---------- */
 
-test('a switch that is on is filled in the page\'s fill in a dark or a light theme, on a Claude Code page and on an OpenCode page, and in the theme\'s colour for an active option in a high contrast one', () => {
+test('a switch that is on is filled in the page\'s fill in a dark or light theme on a Claude Code or OpenCode page, and in the theme\'s colour for an active option in a high contrast one', () => {
   for (const [kind, panel] of Object.entries(KINDS)) {
     for (const agent of ['Claude Code', 'OpenCode']) {
       const want = agent === 'OpenCode' && (kind === 'dark' || kind === 'light') ? 'var(--at-page-fill)' : panel;

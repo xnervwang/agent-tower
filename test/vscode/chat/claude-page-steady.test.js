@@ -4,13 +4,9 @@
 
 'use strict';
 /*
- * Tests the parts of the page-steady window steps (lib/claude-page-steady.js) that run outside a window:
- *   the stand-in's turn   helper/stand-in-turns/claude-page-steady.js waits for the step's lines: it streams an answer
- *                         word by word, announces a retry as the program does, and ends with the last answer's words
- *   the judging           a turn whose edges stay within a pixel and whose page never scrolls passes; one whose box's
- *                         left edge moves or whose page scrolls sideways fails, and says by how much
- *   the page's own room   chat.css, which every agent's page loads, hides the root's overflow and clips the body's, so
- *                         that nothing past the page's frame gives the page room to scroll, by hand or by a script
+ * Tests the parts of the page-steady window steps (lib/claude-page-steady.js) that run outside a window: the stand-in's
+ * turn they drive (helper/stand-in-turns/claude-page-steady.js), the judging of a turn's readings, and the rules of
+ * chat.css, which every agent's page loads, that keep anything past the page's frame from letting the page scroll.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -56,7 +52,7 @@ test('the stand-in turn streams an answer word by word, announces a retry and en
   assert.equal(ended, deltas.join(''), 'the turn ends with the answer\'s words');
 });
 
-/* Readings of a page 393 wide whose edges and scroll offsets `f(i)` changes from the first. */
+/* `count` readings of a page 393px wide; `f(i)` gives the edges and scroll offsets that differ in sample i. */
 const readings = (count, f = () => ({})) => ({ tol: 1.01, kept: [], samples: Array.from({ length: count }, (_, i) => ({ at: i * 16, phase: 'p', status: 'idle',
   logL: 0, logR: 393, boxL: 16, boxR: 377, sl: 0, st: 0, sw: 393, sh: 800, cw: 393, ch: 800, iw: 393, dw: 393, bsl: 0, bst: 0, sb: '10px', mid: 393, side: '16px', ...f(i) })) });
 
@@ -87,6 +83,6 @@ test('the page hides the root\'s overflow and clips the body\'s, so nothing past
   assert.equal((rule('html') || {}).overflow, 'hidden', 'html: overflow hidden, which keeps the body\'s overflow its own');
   const body = rule('body') || {};
   assert.equal(body.overflow, 'clip', 'body: overflow clip, which no script can scroll either');
-  assert.equal(body.position, 'relative', 'the body still holds what it places');
-  assert.equal((rule('html, body') || {}).height, '100%', 'and the page is as high as its frame');
+  assert.equal(body.position, 'relative', 'the body stays the containing block for what it positions');
+  assert.equal((rule('html, body') || {}).height, '100%', 'html and body are as high as the frame');
 });

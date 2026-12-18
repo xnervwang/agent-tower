@@ -8,7 +8,7 @@
  * (src/ui/claude-page-head.js with sideBar, media/claude-side-head.css): the title button that renames the conversation
  * and Bookmarks, as in a tab (the view's title bar has the folder's other conversations and a new one); no hairline
  * under it, at least 28px high, its buttons 24px squares at the default size; not drawn while the conversation has no
- * title and is not being renamed. A Codex page there keeps no header. The header in a tab is claude-page-head.test.js's.
+ * title and is not being renamed. A Codex page has no header there. claude-page-head.test.js tests the header in a tab.
  *
  * The title button is made on the stand-in DOM of home-dom.js; chat.js is read for how the page wires the header.
  */

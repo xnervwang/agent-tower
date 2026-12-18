@@ -8,15 +8,15 @@
  *
  *   node test/claude-list-bench.js [--count N] [--below N] [--mb MEAN] [--dir DIR] [--seed S] [--wait SECONDS] [--scan]
  *
- * It makes a Claude Code folder in DIR (a new temporary folder by default) with N transcripts (default 1200) in the
- * project folder of a window folder, a third of them `claude -p` runs, and `--below` more in project folders of folders
- * below the window folder. Their sizes follow a long tail with a mean of about MEAN megabytes (default 2): most a few
- * hundred kilobytes, some tens of megabytes. One in ten is renamed early on, far from its end. Then it lists the window
- * folder with a fresh engine, twice, and prints one JSON line per listing: { listing, ms, rows, bytes, opens, reads,
- * longestTurnMs }, `bytes` read from the Claude Code folder by the engine's reads, `opens` files opened there, and
- * `longestTurnMs` the longest the event loop went without a turn while the listing ran. When the engine then says the
- * list changed, within --wait seconds (default 120), as it does once it has read what a listing left for later, it
- * lists once more and prints that too. The ids are made up.
+ * It makes a Claude Code folder in DIR (a new temporary folder by default) with N transcripts (default 1200) for one
+ * workspace folder, a third of them `claude -p` runs, and `--below` more for folders inside it. Their sizes follow a
+ * long tail with a mean of about MEAN megabytes (default 2): most a few hundred kilobytes, some tens of megabytes. One
+ * in ten is renamed early on, far from its end. Then it lists the workspace folder with a fresh engine, twice, and
+ * prints one JSON line per listing: { listing, ms, rows, bytes, opens, reads, longestTurnMs }, `bytes` being how much
+ * the engine read from the Claude Code folder, `opens` how many files it opened there, and `longestTurnMs` the longest
+ * the event loop went without a turn while the listing ran. When the engine then says the list changed, within --wait
+ * seconds (default 120), as it does once it has finished the reads a listing deferred, it lists once more and prints
+ * that too. The ids are made up.
  */
 const fs = require('fs');
 const os = require('os');
@@ -104,8 +104,8 @@ function countReads() {
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
   for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
   const storageDir = path.join(base, 'storage');
-  /* The scan of the machine's processes for what conversations left running, a minute apart, is not the listing's: it
-     is left out unless --scan is given. */
+  /* The engine's once-a-minute scan of the machine's processes for what conversations left running is not part of a
+     listing: it is left out unless --scan is given. */
   const scan = args.includes('--scan') ? {} : { leftRunning: { scan: async () => ({ jobs: [], workers: [] }) } };
   const engine = createEngine({ env, storageDir, channels: () => [{ name: 'Bench', program: process.execPath, args: ['-e', ''], env: {} }], log: () => {}, ...scan });
   let changes = 0;
@@ -122,7 +122,7 @@ function countReads() {
     longest = Math.max(longest, Date.now() - last);
     console.log(JSON.stringify({ listing, ms, rows: rows.length, user: rows.filter((r) => r.kind !== 'background').length, bytes: counter.got.bytes, opens: counter.got.opens, reads: counter.got.reads, longestTurnMs: longest, changes }));
   }
-  /* What a listing left for after its answer, read until the engine says the list changed. */
+  /* Wait for the reads a listing deferred; the engine reports a changed list once it has done them. */
   const t1 = Date.now();
   while (Date.now() - t1 < WAIT_S * 1000 && changes === 0) await new Promise((r) => setTimeout(r, 50));
   if (changes) {

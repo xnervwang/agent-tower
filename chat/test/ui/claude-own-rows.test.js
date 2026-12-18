@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The rows of a Claude Code conversation that the Claude Code panel draws in words of its own, and what Focus view keeps
- * of them: what a command typed in a message printed, which a transcript keeps in a record of its own after it
+ * of them: the output of a command typed in a message, which a transcript keeps in a record of its own after it
  * (src/engines/claude/history.js, mapper.js localCommandOf, view-model.js, media/agent-own.js otherStyle); a todo list,
  * a wake-up, a scheduled job and an MCP call's result in JSON (media/claude-call-says.js); a call auto mode refused
  * (media/claude-extras.js blockOf, media/focus-view.js); a stopped command's run on Focus view's line; and the time of the
@@ -47,7 +47,7 @@ const view = (evs) => VM.reduceAll([{ type: 'ui.agent', engine: 'claude' }, ...e
 const COST = 'Total cost:            $0.42\nTotal duration (API):  1m 3s';
 const typed = (s, name, args) => user(s, `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args>${args}</command-args>`);
 
-test('what a command typed in a message printed is its result: a box of its lines, and the model /model set the switch line', async () => {
+test('a typed command\'s output is its result: a box of its lines, and the model that /model set is the switch line', async () => {
   const evs = await replay([typed(1, 'cost', ''), user(2, `<local-command-stdout>${COST}</local-command-stdout>`),
     typed(3, 'model', 'sonnet'), user(4, '<local-command-stdout>Set model to claude-sonnet-5-5</local-command-stdout>')]);
   const lines = evs.filter((e) => e.type === 'other' && e.kind === 'localCommand');
@@ -59,9 +59,10 @@ test('what a command typed in a message printed is its result: a box of its line
   /* One line of anything else is a line across the log too, and what a command wrote as an error a box. */
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Set effort level to high', state: 'done' }), 'switch');
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Unknown command', state: 'error' }), 'result');
-  /* A command's answer the program gives in a form of its own stays the note it was. */
+  /* An answer the program gives as a note (noteForm) is still drawn as a note line. */
   assert.equal(O.otherStyle({ otherKind: 'localCommand', noteForm: 'note', text: 'Session renamed to: x' }), 'line');
-  /* The page draws the box's lines as printed, and a line of words other than a model's with no short words. */
+  /* The page draws the box's lines as printed, and a switch line that names no model shows its whole text, without the
+     short "Switched model" label. */
   assert.match(PAGE, /if \(style === 'result'\) \{\n\s*entry\.line = style;\n\s*entry\.el = el\('div', 'command-result'\);/);
   assert.match(PAGE, /if \(entry\.line === 'switch' && !item\.switchedTo\) \{ put\(entry\.lineFull \|\| entry\.lineLabel, String\(item\.text \|\| item\.title \|\| ''\)\.trim\(\)\); return; \}/);
   assert.match(PAGE, /if \(!\('said' in label\.dataset\)\) label\.append\(el\('span', 'switch-short', 'Switched model'\)\);/);
@@ -111,7 +112,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
     'a result in other words lists the fields but the prompt');
   assert.deepEqual(CS.rowOf({ kind: 'tool', name: 'CronDelete', state: 'done', input: '{"id":"c7f3"}' }).name, 'Cancel schedule');
   assert.equal(CS.rowOf({ kind: 'tool', name: 'Bash', state: 'done', input: '{}' }), null);
-  /* The page names the row so and puts the words at its right, its fields listed. */
+  /* The page takes the row's name and summary from rowOf, writes its end at the row's right and lists its fields. */
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;\n\s*if \(says\) return \{ name: says\.name, summary: says\.summary, says \};/);
   assert.match(PAGE, /else if \(own && own\.says && own\.says\.end\) entry\.state\.textContent = own\.says\.end;/);
   assert.match(PAGE, /HD\.fields\(entry\.inPre, own\.says\.fields, document,/);
@@ -149,7 +150,7 @@ test('Focus view\'s line of a run whose command was stopped while it ran says wh
   const words = (calls) => FV.lineWords(calls, {}).text;
   assert.equal(words([{ id: 'a', name: 'Bash', state: 'aborted' }]), 'Tried to run a command · stopped');
   assert.equal(words([{ id: 'a', name: 'Bash', state: 'error', outcome: 'interrupted' }, { id: 'b', name: 'Bash', state: 'done' }]), 'Ran a command · 1 stopped',
-    'with another command that ran, the command ran and the stop is counted');
+    'with another command that finished, the line says Ran and counts the stop');
 });
 
 test('the end of a background subagent the previous session left running has the time that session ended', async () => {
@@ -197,7 +198,7 @@ test('a TaskStop is "Stop task", the task and the words of the call that started
   assert.match(PAGE, /const fieldsOut = listsOut && !recordsOut \? CSAY\.jsonFields\(result\) : '';/);
 });
 
-test('an MCP call\'s list of records is a table, its columns the keys while they are few, its first rows over a button for the rest', () => {
+test('an MCP call\'s list of records is a table: one column per key while there are few keys, and the first rows with a button for the rest', () => {
   const six = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title: `Note ${i + 1} of the loader work`, state: i % 2 ? 'closed' : 'open' }));
   const t = CS.records(JSON.stringify({ items: six, total: 6 }, null, 2));
   assert.deepEqual([t.name, t.columns, t.count, t.first, t.restKeys, t.others], ['items', ['id', 'title', 'state'], 6, 3, 0, [['total', 6]]]);

@@ -4,15 +4,16 @@
 
 'use strict';
 /*
- * The parts a Claude Code page's own sheets colour in the page's colours, those of the orange of Agent Tower's icon
- * (chat.css --at-page-mark, --at-page-fill, --cc-mark, --cc-clay and the main button's colours), rather than the
- * theme's blue or the orange the Claude Code panel draws its own figures in (--cc-orange): a switch that is on and the
- * effort slider's fill beside it in the page's fill (claude-look.css) outside a high contrast theme; in a high contrast
- * theme the context ring's arc (claude-composer-footer.css) and the mark of a running row (claude-running-rows.css) in
- * the page's mark, which chat.css leaves undefined there; the sign-in page's busy mark and its first way in
- * (claude-signin.css); the Send button of an MCP server's form (claude-mcp-form-card.css) in the main button's colours,
- * its white words at 4.5 to 1 or more on its fill and its fill under the pointer. The window step claude-page-colors
- * reads the same colours on a Claude Code page in four themes.
+ * The parts of a Claude Code page that its own sheets draw in the page's colours, which chat.css takes from the orange
+ * of Agent Tower's icon (--at-page-mark, --at-page-fill, --cc-mark, --cc-clay and the main button's colours), and not
+ * in the theme's blue or in the orange the Claude Code panel uses for its own figures (--cc-orange): a switch that is
+ * on and the effort slider's fill beside it (claude-look.css), in the page's fill outside a high contrast theme; in a
+ * high contrast theme, the context ring's arc (claude-composer-footer.css) and the mark of a running row
+ * (claude-running-rows.css), in the page's mark, which chat.css leaves undefined there; the sign-in page's busy mark
+ * and its main sign-in button (claude-signin.css); and the Send button of an MCP server's form
+ * (claude-mcp-form-card.css), in the main button's colours, its white text at a contrast of 4.5 to 1 or more at rest
+ * and under the pointer. The window step claude-page-colors reads the same colours on a Claude Code page in four
+ * themes.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -83,7 +84,7 @@ test('in a high contrast theme the context ring\'s arc and a running row\'s mark
   assert.deepEqual(sets, [`body${CC}:not(.vscode-high-contrast)`], sets.join(' | '));
 });
 
-test('the sign-in page\'s busy mark in a high contrast theme and its first way in are in the page\'s orange, white words on it at 4.5 to 1 or more', () => {
+test('the sign-in page\'s busy mark in a high contrast theme and its main sign-in button are in the page\'s orange, with white text on the button at 4.5 to 1 or more', () => {
   const hc = 'body.vscode-high-contrast .signin-root.cl-signin';
   assert.equal(of(SIGNIN, hc)['--signin-working-mark'], 'var(--cc-mark, #ff8a5b)');
   assert.equal(of(SIGNIN, 'body.vscode-high-contrast-light .signin-root.cl-signin')['--signin-working-mark'], 'var(--cc-clay, #c35422)');
@@ -94,7 +95,7 @@ test('the sign-in page\'s busy mark in a high contrast theme and its first way i
   assert.ok(ratio >= 4.5, `white on the card: ${ratio.toFixed(2)} to 1`);
 });
 
-test('an MCP form\'s Send is in the main button\'s colours, white on the page\'s deeper orange at 4.5 to 1 or more, and under the pointer', () => {
+test('an MCP form\'s Send button is in the main button\'s colours: white text on the page\'s deeper orange, at 4.5 to 1 or more at rest and under the pointer', () => {
   const card = 'body:not([data-agent="Codex"]) .permission.cl-mcp-form-card:not(.settled) > .perm-actions > button.primary';
   assert.deepEqual(of(MCP, card), { color: 'var(--at-main-button-text)', background: 'var(--at-main-button-fill)', 'border-color': 'var(--at-main-button-fill)' });
   assert.deepEqual(of(MCP, `${card}:hover:not(:disabled)`), { background: 'var(--at-main-button-hover)', 'border-color': 'var(--at-main-button-hover)' });
@@ -105,11 +106,11 @@ test('an MCP form\'s Send is in the main button\'s colours, white on the page\'s
     const ratio = contrast(hex('#ffffff'), fill);
     assert.ok(ratio >= 4.5, `${what}: ${ratio.toFixed(2)} to 1`);
   }
-  /* A high contrast theme keeps the theme's button colours (chat.css's tokens, from the theme). */
+  /* In a high contrast theme the main button keeps the theme's colours, which chat.css sets on the root. */
   assert.equal(of(CHAT, ':root')['--at-main-button-fill'], 'var(--vscode-button-background)');
 });
 
-test('these sheets no longer write Claude\'s own orange for the page\'s parts', () => {
+test('these sheets do not write Claude\'s own orange for the page\'s parts', () => {
   for (const f of ['claude-composer-footer.css', 'claude-running-rows.css', 'claude-signin.css']) {
     const text = read(f).replace(/\/\*[\s\S]*?\*\//g, '');
     assert.doesNotMatch(text, /#d97757|#c6613f/i, f);
