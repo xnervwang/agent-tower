@@ -359,8 +359,9 @@ function start(context, log, gate, channel, core) {
     const own = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
     /* Claude Code's channels start with the variables set for it in its official extension (src/host/official-env.js). */
     const ch = id === 'claude' ? overOfficialEnv(vscode, own) : own;
+    /* dataDir is the engine's folder for the whole machine, the same one the conversation host gives it (src/engines/data-dir.js). */
     return { log: (line) => log(`${label}: ${line}`), channels: ch.channels, onDidChangeChannels: ch.onDidChangeChannels,
-      storageDir: path.join(context.globalStorageUri.fsPath, id), env: process.env };
+      storageDir: path.join(context.globalStorageUri.fsPath, id), dataDir: require('../src/engines/data-dir').dataDirOf(id), env: process.env };
   };
   /* agentTower.chat.runInBackground, read once: the engines run in the conversation host (src/agent-host/), and a
      conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
