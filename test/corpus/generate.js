@@ -82,7 +82,11 @@ const { writeClaude } = require('./claude');
 const { writeCodex } = require('./codex');
 const lists = require('./lists');
 
-const DEFAULTS = Object.freeze({ claude: 6000, codex: 400, opencode: 150 });
+/* The default sizes. The Claude Code count is the largest measured (test/corpus/list-probe.js) that a test machine
+   still makes in under twenty seconds: no count made the session list run out of time by itself, as the list reads at
+   most a few hundred transcripts of a folder however many there are; what slows it is reading many large transcripts
+   from the disk (evict.js, --size, --mix claude:compacted=<share>). */
+const DEFAULTS = Object.freeze({ claude: 12000, codex: 400, opencode: 150 });
 const FORMAT = 1;
 /* Days without a message after which the session list archives a conversation on its own (src/session-list-host.js
    archiveAfterDays, 14), less one, so that a test run some hours after the corpus was made still sees them listed. */

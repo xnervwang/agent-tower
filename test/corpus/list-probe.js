@@ -24,8 +24,8 @@
  *
  * A corpus just made is in the system's file cache, and read from there a listing takes a fraction of the time it takes
  * where the transcripts have to come from the disk, as on a machine whose transcripts outgrow its memory. --cold
- * (Linux, python3) writes the corpus's files out and drops them from the cache before each listing (evictCorpus: a
- * fsync and posix_fadvise DONTNEED per file, which needs no root). --window-first lists in the window before the
+ * (Linux, python3) writes the corpus's files out and drops them from the cache before each listing (evict.js, which
+ * needs no root). --window-first lists in the window before the
  * engine's own listing, which would otherwise have read the files into the cache for it.
  *
  * <out>/probe.json: { corpus, engine: { firstMs, secondMs, rows }, window: { warnings: [{ text, firstAt, lastAt }],
@@ -53,29 +53,8 @@ const LOAD = Math.max(0, Number(flag('--load', '0')) || 0);
 const COLD = has('--cold');
 const WINDOW_FIRST = has('--window-first');
 
-/* Drops the files of folder `dir` from the system's file cache: { files, ms } or { error }. */
-const EVICT = `import os, sys, time
-t = time.time(); n = 0
-for root, dirs, files in os.walk(sys.argv[1]):
-    for f in files:
-        p = os.path.join(root, f)
-        try:
-            fd = os.open(p, os.O_RDONLY)
-        except OSError:
-            continue
-        try:
-            os.fdatasync(fd)
-            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
-            n += 1
-        except OSError:
-            pass
-        finally:
-            os.close(fd)
-print('{"files": %d, "ms": %d}' % (n, (time.time() - t) * 1000))`;
-function evictCorpus(dir) {
-  const r = cp.spawnSync('python3', ['-c', EVICT, dir], { encoding: 'utf8', timeout: 600000 });
-  try { return JSON.parse(r.stdout.trim()); } catch (_) { return { error: `${r.stderr || r.stdout || r.error}`.slice(0, 500) }; }
-}
+/* Drops the corpus's files from the system's file cache (evict.js). */
+const evictCorpus = (dir) => require('./evict').evict(dir);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* The Claude Code engine's listing of `folder` in a process of its own: { firstMs, secondMs, rows }. */
