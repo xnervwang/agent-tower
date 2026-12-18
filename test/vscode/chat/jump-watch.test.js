@@ -60,3 +60,22 @@ test('only the marks asked for are read', () => {
   assert.deepStrictEqual(JW.jumps(got, { marks: ['after'] }), []);
   assert.strictEqual(JW.jumps(got, { marks: ['typing'] }).length, 1);
 });
+
+test('a pill that widens for a few frames and then narrows to less than it was flickered', () => {
+  const got = watch(100, [[1, 'row>model-pill.width', 110], [7, 'row>model-pill.width', 156], [9, 'row>model-pill.width', 107]], [[7, ['row']], [9, ['row']]]);
+  const j = JW.jumps(got);
+  assert.strictEqual(j.length, 1);
+  assert.deepStrictEqual({ kind: j[0].kind, from: j[0].from, to: j[0].to, then: j[0].then, frames: j[0].frames }, { kind: 'flicker', from: 110, to: 156, then: 107, frames: 2 });
+  assert.match(JW.say(j[0]), /110 -> 156 -> 107 within 2 frames/);
+});
+
+test('frames read before the page\'s frame was shown are left out as unseen', () => {
+  const got = { ...watch(20, [[1, 'box.top', 116], [2, 'box.top', 700]], [], [[1, 'opening'], [10, 'shown']]), t0: 1000 };
+  const seen = [{ at: 1000, n: 1, id: 'pending-frame', shown: false }, { at: 1020, n: 1, id: 'active-frame', shown: true }];
+  const from = JW.seenFrom(got, seen);
+  assert.strictEqual(from, 3, 'the first frame read at or after 20ms');
+  const kept = JW.unseenBefore(got, from);
+  assert.deepStrictEqual(kept.marks.map((m) => [m.f, m.name]), [[1, 'unseen'], [3, 'opening'], [10, 'shown']]);
+  assert.deepStrictEqual(JW.jumps(kept, { marks: ['opening', 'shown'] }), []);
+  assert.strictEqual(JW.seenFrom(got, [{ at: 900, n: 1, id: '', shown: true }]), 1, 'a frame shown from the start hides nothing');
+});

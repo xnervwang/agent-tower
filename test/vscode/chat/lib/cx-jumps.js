@@ -15,6 +15,8 @@
  *              the log's sides and the bars at the top stay put all along
  *   cards      a command's approval and a question of the model's come over the message box and are answered
  *   agent      a sub-agent is spawned, the background agents' panel comes over the box, and the sub-agent ends
+ *   leftover   a turn leaves a command running and ends (the agent map's pill of the host's own, "1 terminal", comes),
+ *              and a later turn ends the command (the pill goes)
  *   goal       a goal is set with /goal, is paused and is cleared
  *   model      the model and then the effort are picked in the model popup
  *   attach     an image is pasted and taken off, then two files come as the host's pick
@@ -47,7 +49,7 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const AUX = '#workbench\\.parts\\.auxiliarybar';
 const CHANNEL = 'Jump watch stand-in';
 const QUIET = 'agentTower.notifications.waiting';
-const CASES = ['turn', 'cards', 'agent', 'goal', 'model', 'attach', 'typing', 'width', 'side', 'theme', 'planbar', 'queue', 'stop', 'open'];
+const CASES = ['turn', 'cards', 'agent', 'leftover', 'goal', 'model', 'attach', 'typing', 'width', 'side', 'theme', 'planbar', 'queue', 'stop', 'open'];
 /* The parts that hold their place in every case but where the case moves them itself. */
 const STILL = ['box.', 'text.', 'row.', 'row>', 'foot.', 'over>', 'log.left', 'log.right', 'log.inner', 'log.rowLeft', 'log.rowWidth', 'head>'];
 /* And the parts that a reader sees move in the log: the last row against the bar under it. */
@@ -237,9 +239,9 @@ async function run(t) {
       for (const j of every.slice(0, 60)) console.log(`  note  ${as}: ${j.kind} ${JW.say(j)}`);
       if (every.length > 60) console.log(`  note  ${as}: and ${every.length - 60} more jumps`);
       tally[as] = every.length;
-      const back = every.filter((j) => j.kind === 'back' && only.some((p) => j.key.startsWith(p)));
+      const back = every.filter((j) => (j.kind === 'back' || j.kind === 'flicker') && only.some((p) => j.key.startsWith(p)));
       const loose = unasked ? every.filter((j) => j.kind === 'unasked' && only.some((p) => j.key.startsWith(p))) : [];
-      check(!back.length, `${as}: no part of the box, its row, the bars or the log's sides moves and comes back within ${JW.BACK_MS}ms`, { count: back.length, jumps: back.slice(0, 20).map(JW.say) });
+      check(!back.length, `${as}: no part of the box, its row, the bars or the log's sides moves and comes back, or one way and then the other, within ${JW.BACK_MS}ms`, { count: back.length, jumps: back.slice(0, 20).map(JW.say) });
       if (unasked) check(!loose.length, `${as}: and none moves while nothing on the page changed`, { count: loose.length, jumps: loose.slice(0, 20).map(JW.say) });
       return every;
     };
@@ -247,6 +249,14 @@ async function run(t) {
     const snap = async (name, part = EDITOR) => {
       const el = await page.$(part).catch(() => null);
       if (el) await el.screenshot({ path: path.join(keep, `${name.replace(/[^\w.-]+/g, '_')}.png`), timeout: 10000 }).catch(() => {});
+    };
+    /* The buttons' line (the send button's group) and the box's bottom edge stay where they were over the case's marks
+       but typing: what comes and goes over the buttons takes room above them, not under them. */
+    const linesStill = (label, got) => {
+      if (!got) return;
+      const marks = [...new Set(got.marks.map((m) => m.name))].filter((m) => m !== 'typing');
+      const m = JW.moved(got, marks, ['row>send-group.top', 'box.bottom'], JW.EPS);
+      check(!m.length, `${label}: the buttons' line and the box's bottom edge stay where they were`, m);
     };
     const settle = () => chat.evaluate(() => new Promise((resolve) => {
       let last = '', same = 0, n = 0;
@@ -362,7 +372,7 @@ async function run(t) {
     }
 
     if (doing('agent')) {
-      for (const want of [393, 0]) {
+      for (const want of [262, 393, 0]) {
         const w = await widthTo(want);
         if (!w) continue;
         const label = `agent at ${want ? `${want}px` : `${w}px`}`;
@@ -386,6 +396,41 @@ async function run(t) {
         const got = await watchOff();
         check(ok.every(([, x]) => x), `${label}: a sub-agent's panel comes over the box while it works`, ok);
         judge(label, got);
+        linesStill(label, got);
+      }
+    }
+
+    if (doing('leftover')) {
+      for (const want of [262, 393, 541, 0]) {
+        const w = await widthTo(want);
+        if (!w) continue;
+        const label = `leftover at ${want ? `${want}px` : `${w}px`}`;
+        k++;
+        await watchOn();
+        await chat.evaluate(JW.mark, 'typing');
+        const ok = [['start', await sendWait(`${WORD}, leave ${k}`)]];
+        say(`keep b${k}`);
+        ok.push(['running', await phase('command left running', { shows: `npm run serve b${k}` })]);
+        say('end');
+        await chat.evaluate(JW.mark, 'turn ended');
+        ok.push(['idle', await idleWait()]);
+        ok.push(['pill', !!(await until(() => chat.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden && /terminal/.test(b.innerText) ? true : null; }).catch(() => null), 20000))]);
+        ok.push(['held', await framesMore(90)]);
+        await snap(`${label} pill`);
+        await chat.evaluate(JW.mark, 'typing');
+        ok.push(['again', await sendWait(`${WORD}, end what was left ${k}`)]);
+        say(`bgend b${k}`);
+        await chat.evaluate(JW.mark, 'command ended');
+        ok.push(['gone', !!(await until(() => chat.evaluate(() => { const b = document.getElementById('background'); return !b || b.hidden || !/terminal/.test(b.innerText) ? true : null; }).catch(() => null), 20000))]);
+        ok.push(['after', await framesMore(60)]);
+        say('end');
+        await chat.evaluate(JW.mark, 'ending');
+        ok.push(['idle again', await idleWait()]);
+        ok.push(['ended', await phase('ended', { n: 60 })]);
+        const got = await watchOff();
+        check(ok.every(([, x]) => x), `${label}: a command left running brings the host's pill, and its end takes it away`, ok);
+        judge(label, got);
+        linesStill(label, got);
       }
     }
 
@@ -693,13 +738,18 @@ async function run(t) {
         await f.evaluate(JW.mark, 'shown').catch(() => {});
         await framesMore(name === 'RUNNING' ? 300 : 180, f);
         await snap(`open ${name.toLowerCase()}`);
-        const got = await f.evaluate(JW.stop).catch(() => null);
+        const raw = await f.evaluate(JW.stop).catch(() => null);
+        /* The frames read while VS Code still kept the page's frame hidden are not seen. */
+        const seen = f.parentFrame() ? await f.parentFrame().evaluate(JW.framesSeen).catch(() => []) : [];
+        const from = raw ? JW.seenFrom(raw, seen) : 1;
+        console.log(`  note  open ${name}: the page's frame was shown from the watch's frame ${from} (${raw && raw.frames[from - 1] !== undefined ? raw.frames[from - 1] : '?'}ms); its frame's shows and hides ${JSON.stringify(seen.map((x) => ({ at: raw ? Math.round(x.at - raw.t0) : x.at, n: x.n, id: x.id, shown: x.shown })))}`);
+        const got = raw ? JW.unseenBefore(raw, from) : null;
         if (got) {
           const tr = JW.tracks(got);
           const first = (k2) => (tr[k2] && tr[k2].length ? tr[k2].slice(0, 8).map(([fr, v]) => `${fr}:${v}`).join(' ') : 'none');
           for (const k2 of ['log.fromEnd', 'log.scroll', 'log.lastGap', 'box.top', 'row.top', 'log.inner']) console.log(`  note  open ${name}: ${k2} by frame ${first(k2)}`);
         }
-        judge(`open ${name.toLowerCase()}`, got, { only: [...STILL, ...LOG], skip: [], unasked: false });
+        judge(`open ${name.toLowerCase()}`, got, { only: [...STILL, ...LOG], skip: ['unseen'], unasked: false });
         if (name === 'LONG') {
           await JW.begin(f, 'tower', 'before');
           await framesMore(20, f);

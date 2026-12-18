@@ -15,11 +15,14 @@
  * scrolled and from its end, and the bars at the top. Only changes are kept: a value is kept with the frame it changed
  * on, so that a long watch stays small. What changed on the page is kept too, as the frames it changed on: the log's
  * rows and words, what sits over the box, the row's parts, the text in the box, the page's classes and status, and the
- * window's size. The step names what it is doing with mark(); each frame is kept with the name it had.
+ * window's size, and the parts of the bottom bar. The step names what it is doing with mark(); each frame is kept with
+ * the name it had.
  *
- * In the test, jumps() reads those back as two kinds of jump:
+ * In the test, jumps() reads those back as three kinds of jump:
  *   back      a part moves from a value and comes back to it within BACK_MS, as a row of buttons that goes up while a
  *             command runs for a moment and back down after it
+ *   flicker   a part moves one way and then, within BACK_MS, the other way, without coming back to where it was, as a
+ *             pill that widens for a few frames while its words load and then narrows to less than it was
  *   unasked   a part moves on a frame when nothing on the page changed in the frames before it and the window kept its
  *             size: neither the log, nor what is over the box, nor the row's parts, nor the box's text, nor the page's
  *             classes
@@ -27,7 +30,10 @@
  *
  * install() puts watch() in every frame the window loads from then on (Playwright's addInitScript), so that a page
  * that is just opening is read from its first frame: the watch starts as soon as the layout's message box is in the
- * page.
+ * page. VS Code loads a webview's page into a frame it keeps hidden until the page has loaded, so the frames read
+ * before then are not seen: in the frame that holds the page's frame (VS Code's own page for the webview), the same
+ * script keeps when each frame in it is shown or hidden (window.__jwFrames), and seenFrom() gives the first of the
+ * page's frames read once its frame was shown.
  */
 
 /* A move of less than this many pixels is not a move: the page is laid out in fractions of a pixel, and the log's
@@ -47,6 +53,13 @@ const CAUSE_FRAMES = 4;
 const LAYOUTS = Object.freeze({
   tower: { box: '#composer', text: '#input', row: '#tools', line: '#tools .send-group', over: '#dock', foot: '#bottom', log: '#log',
     heads: 'body > :not(#middle):not(#bottom):not(script):not(template):not(#dropCover)', status: 'body' },
+  /* Codex's own page (openai.chatgpt), whose parts have no ids: officialParts() marks them (data-jw-part) on each frame
+     until they are found, from the hooks its code keeps (data-composer-surface-variant for the box,
+     data-codex-composer-root around it, data-app-action-timeline-scroll for the log). Its row is the nearest element
+     holding every button under the box's text, and the row's parts are those buttons. */
+  official: { box: '[data-jw-part="box"]', text: '[data-jw-part="text"]', row: '[data-jw-part="row"]', line: '[data-jw-part="line"]',
+    over: '[data-jw-part="over"]', foot: '[data-jw-part="foot"]', log: '[data-jw-part="log"]', heads: '[data-jw-part="head"]', status: 'body',
+    find: 'official', parts: 'buttons' },
 });
 
 /* ---- in the page ---- */
@@ -76,6 +89,7 @@ function watch(cfg) {
     const on = (el, kind, opts) => { if (!el) return; const m = new MutationObserver((recs) => { if (recs.some((r) => !(r.target && r.target.dataset && r.target.dataset.jwProbe !== undefined))) hear(kind); }); m.observe(el, opts); mo.push(m); };
     const content = { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'open', 'src'] };
     on(log, 'log', content);
+    on(q(L.foot), 'foot', { childList: true, attributes: true, attributeFilter: ['hidden'], subtree: false });
     on(over, 'over', { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'open', 'src'] });
     on(row, 'row', { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
     on(document.body, 'page', { attributes: true, attributeFilter: ['class', 'data-status', 'data-agent'] });
@@ -83,9 +97,35 @@ function watch(cfg) {
     if (text) { text.addEventListener('input', () => hear('text')); }
     for (const h of document.querySelectorAll(L.heads)) on(h, 'head', { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   }
+  /* Marks the parts of Codex's own page (LAYOUTS.official); true once its box is found. Marks still in the page are
+     kept while they are. */
+  function officialParts() {
+    const kept = document.querySelector('[data-jw-part="box"]');
+    if (kept && kept.isConnected && shown(kept) && document.querySelector('[data-jw-part="row"]')) return true;
+    for (const e of document.querySelectorAll('[data-jw-part]')) e.removeAttribute('data-jw-part');
+    const box = [...document.querySelectorAll('[data-composer-surface-variant]')].filter(shown)
+      .sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
+    if (!box) return false;
+    const mark = (e, n) => { if (e) e.setAttribute('data-jw-part', n); };
+    mark(box, 'box');
+    const text = box.querySelector('[contenteditable="true"], textarea');
+    mark(text, 'text');
+    const tb = text ? text.getBoundingClientRect() : null;
+    const btns = [...box.querySelectorAll('button')].filter((b) => shown(b) && (!tb || b.getBoundingClientRect().top >= tb.bottom - 4));
+    let row = btns.length ? btns[0].parentElement : null;
+    while (row && row !== box && !btns.every((b) => row.contains(b))) row = row.parentElement;
+    mark(row, 'row');
+    mark([...btns].sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0], 'line');
+    const root = box.closest('[data-codex-composer-root]') || box.parentElement;
+    mark(root && root.parentElement, 'over');
+    mark(root, 'foot');
+    mark(document.querySelector('[data-app-action-timeline-scroll]'), 'log');
+    return true;
+  }
   /* The values of this frame, by name. */
   function read() {
     const q = (s) => document.querySelector(s);
+    if (L.find === 'official') officialParts();
     const v = {};
     const put = (k, x) => { v[k] = r2(x); };
     const box = q(L.box), text = q(L.text), row = q(L.row), line = q(L.line), over = q(L.over), foot = q(L.foot), log = q(L.log);
@@ -101,17 +141,22 @@ function watch(cfg) {
     if (row && shown(row)) {
       const b = row.getBoundingClientRect();
       put('row.top', b.top); put('row.height', b.height);
-      for (const e of row.children) {
+      const parts = L.parts === 'buttons' ? [...row.querySelectorAll('button')] : [...row.children];
+      const named = new Map();
+      for (const e of parts) {
         if (!shown(e) || /spacer/.test(e.className)) continue;
         const p = e.getBoundingClientRect();
         if (p.width < 0.5 && p.height < 0.5) continue;
-        const n = `row>${nameOf(e)}`;
+        const base = L.parts === 'buttons' ? (e.getAttribute('aria-label') || e.innerText || 'button').trim().slice(0, 24) || 'button' : nameOf(e);
+        const k = named.has(base) ? `${base}#${named.get(base) + 1}` : base;
+        named.set(base, (named.get(base) || 0) + 1);
+        const n = `row>${k}`;
         put(`${n}.left`, p.left - b.left); put(`${n}.top`, p.top); put(`${n}.width`, p.width);
       }
     }
     if (over) {
       for (const e of over.children) {
-        if (e === box || !shown(e)) continue;
+        if (e === box || (box && e.contains(box)) || !shown(e)) continue;
         const p = e.getBoundingClientRect();
         if (p.height < 0.5) continue;
         const n = `over>${nameOf(e)}`;
@@ -153,6 +198,7 @@ function watch(cfg) {
     const f = ++st.frame;
     const t = performance.now();
     if (!st.t0) st.t0 = t;
+    if (!st.t0abs) st.t0abs = performance.timeOrigin + st.t0;
     const ms = Math.round(t - st.t0);
     if (st.frames.length < st.cap) st.frames.push(ms);
     const s = `${innerWidth}x${innerHeight}`;
@@ -191,9 +237,28 @@ function watch(cfg) {
      document.open(), which drops what was asked of the empty one (lib/claude-mode-line-kept.js). So the wait is asked
      again the first time the page adds a listener of its own, which it does once it is written. */
   let started = false;
+  /* The frames inside this one, each by the order it was first seen: when each was shown or hidden, by the clock that
+     the page frames' readings use (performance.timeOrigin + performance.now()). */
+  const framesIn = new WeakMap();
+  let frameNo = 0;
+  const seeFrames = () => {
+    if (!document.body) return;
+    const seen = window.__jwFrames || (window.__jwFrames = []);
+    for (const fr of document.querySelectorAll('iframe')) {
+      if (!framesIn.has(fr)) framesIn.set(fr, { n: ++frameNo, shown: null });
+      const k = framesIn.get(fr);
+      const c = getComputedStyle(fr);
+      const on = c.visibility !== 'hidden' && c.display !== 'none' && fr.getClientRects().length > 0;
+      if (on !== k.shown) { k.shown = on; if (seen.length < 200) seen.push({ at: performance.timeOrigin + performance.now(), n: k.n, id: fr.id || '', shown: on }); }
+    }
+  };
   const wait = () => {
     if (!st.on || started) return;
-    if (document.body && document.querySelector(L.box)) { started = true; start(); } else requestAnimationFrame(wait);
+    if (cfg.maxMs && performance.now() - (st.born || (st.born = performance.now())) > cfg.maxMs) { st.on = false; return; }
+    if (document.body && L.find === 'official') officialParts();
+    if (document.body && document.querySelector(L.box)) { started = true; start(); return; }
+    if (cfg.hook) seeFrames();
+    requestAnimationFrame(wait);
   };
   if (cfg.hook) {
     const add = EventTarget.prototype.addEventListener;
@@ -225,13 +290,17 @@ function stop() {
   if (!st) return null;
   st.on = false;
   window.__jw = null;
-  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
+}
+/* When each frame of this frame (VS Code's page for a webview) was shown or hidden: [{ at, n, id, shown }]. */
+function framesSeen() {
+  return (window.__jwFrames || []).slice();
 }
 /* What the watch kept so far, without stopping it. */
 function peek() {
   const st = window.__jw;
   if (!st) return null;
-  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 
 /* ---- in the test ---- */
@@ -302,6 +371,24 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
       }
       void f0;
     }
+    /* Flicker: a move one way, then within backMs one the other way, not back where it was (that is 'back'). */
+    for (let i = 1; i + 1 < pts.length; i++) {
+      const base = pts[i - 1][1];
+      const [f1, v1] = pts[i];
+      if (base === null || v1 === null || Math.abs(v1 - base) < eps || !inMarks(f1)) continue;
+      const t1 = msOf(got, f1);
+      const dir = Math.sign(v1 - base);
+      for (let j = i + 1; j < pts.length; j++) {
+        const [fj, vj] = pts[j];
+        const prev = pts[j - 1][1];
+        if (vj === null || prev === null || msOf(got, fj) - t1 > backMs) break;
+        if (Math.abs(vj - base) < eps) break;
+        if (Math.sign(vj - prev) === -dir && Math.abs(vj - prev) >= eps) {
+          out.push({ kind: 'flicker', key, from: base, to: v1, then: vj, frames: fj - f1, ms: msOf(got, fj) - t1, at: t1, mark: markOf(got, f1), heard: heardIn(got, f1 - CAUSE_FRAMES, fj) });
+          break;
+        }
+      }
+    }
     /* Unasked: a move on a frame with nothing heard in the frames before it. */
     for (let i = 1; i < pts.length; i++) {
       const [f1, v1] = pts[i];
@@ -365,8 +452,27 @@ function turned(got, names, only, eps = EPS) {
 }
 /* A line for a jump, for the notes. */
 function say(j) {
-  const how = j.kind === 'back' ? `${j.from} -> ${j.to} and back in ${j.frames} frames (${j.ms}ms)` : `${j.from} -> ${j.to} with nothing changed on the page`;
+  const how = j.kind === 'back' ? `${j.from} -> ${j.to} and back in ${j.frames} frames (${j.ms}ms)`
+    : j.kind === 'flicker' ? `${j.from} -> ${j.to} -> ${j.then} within ${j.frames} frames (${j.ms}ms)` : `${j.from} -> ${j.to} with nothing changed on the page`;
   return `${j.key}: ${how}, at ${j.at}ms while "${j.mark}"${j.heard.length ? `, after ${j.heard.join('+')}` : ''}`;
 }
 
-module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, install, begin, tracks, jumps, paths, moved, turned, spanOf, say };
+/* The first frame of watch `got` read once its page's frame was shown, from `seen` (framesSeen() of the frame that
+   holds it): the frame read at or after the last time a frame there was shown; 1 where none was hidden first. */
+function seenFrom(got, seen) {
+  const shownAt = (seen || []).filter((x) => x.shown).map((x) => x.at);
+  const hiddenFirst = (seen || []).some((x) => !x.shown);
+  if (!shownAt.length || !hiddenFirst || !got.t0) return 1;
+  const at = Math.max(...shownAt) - got.t0;
+  const i = got.frames.findIndex((ms) => ms >= at);
+  return i < 0 ? got.frames.length + 1 : i + 1;
+}
+/* Watch `got` with the frames before `from` under the mark 'unseen'. */
+function unseenBefore(got, from) {
+  if (from <= 1) return got;
+  const kept = got.marks.filter((m) => m.f <= from);
+  const at = kept.length ? kept[kept.length - 1].name : 'opening';
+  return { ...got, marks: [{ f: 1, name: 'unseen' }, { f: from, name: at }, ...got.marks.filter((m) => m.f > from)] };
+}
+
+module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, framesSeen, install, begin, tracks, jumps, paths, moved, turned, spanOf, seenFrom, unseenBefore, say };

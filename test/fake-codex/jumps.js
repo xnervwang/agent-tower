@@ -19,6 +19,9 @@
  *   approve <id>          a command that asks for approval, and runs once it is allowed; the next line waits for it
  *   ask <id>              a question of the model's (request_user_input); the next line waits for the answer
  *   agent <id>            a sub-agent spawned and working; agentdone <id> ends it
+ *   keep <id>             a command through unified exec that runs on after the turn's end, listed by
+ *                         thread/backgroundTerminals/list, as Codex runs a command the model stopped waiting on;
+ *                         bgend <id> ends it, its item/completed naming the turn it started in
  *   plan <n>              the plan, with step n in progress
  *   usage <tokens>        the thread's tokens in use, of a 400000-token window
  *   end                   the turn ends
@@ -130,6 +133,8 @@ function openThread(method, params, fake) {
 const agents = new Map();
 /* The turns under way, by turn id: the function that stops reading their lines. */
 const live = new Map();
+/* The commands kept running after their turn (keep), by the line's id: { threadId, turnId, item }. */
+const kept = new Map();
 function handle(method, params, fake) {
   if (openThread(method, params, fake)) return true;
   if (method === 'turn/interrupt' && live.has(params.turnId)) {
@@ -137,6 +142,11 @@ function handle(method, params, fake) {
     live.get(params.turnId)();
     live.delete(params.turnId);
     fake.send({ method: 'turn/completed', params: { threadId: params.threadId, turn: { id: params.turnId, items: [], status: 'interrupted', error: null } } });
+    return true;
+  }
+  if (method === 'thread/backgroundTerminals/list') {
+    fake.reply({ data: [...kept.values()].filter((c) => c.threadId === params.threadId)
+      .map((c) => ({ itemId: c.item.id, processId: c.item.processId, command: c.item.command, cwd: '/w', osPid: null, cpuPercent: null, rssKb: null })), nextCursor: null });
     return true;
   }
   if (method === 'thread/list' && params.ancestorThreadId) {
@@ -233,6 +243,16 @@ function handle(method, params, fake) {
         ag.status = { type: 'idle' };
         fake.send({ method: 'thread/status/changed', params: { threadId: ag.child, status: ag.status } });
         n('item/completed', { item: { type: 'subAgentActivity', id: `act-${a}-done`, kind: 'completed', agentThreadId: ag.child, agentPath: '/root/boyle', model: null, reasoningEffort: null } });
+      }
+    } else if (what === 'keep') {
+      const item = cmd(a, true, `npm run serve ${a}`);
+      kept.set(a, { threadId, turnId, item });
+      n('item/started', { item, startedAtMs: Date.now() });
+    } else if (what === 'bgend') {
+      const c2 = kept.get(a);
+      if (c2) {
+        kept.delete(a);
+        fake.send({ method: 'item/completed', params: { threadId: c2.threadId, turnId: c2.turnId, item: ended(c2.item, 9000), completedAtMs: Date.now() } });
       }
     } else if (what === 'plan') {
       const at = Number(a) || 0;
