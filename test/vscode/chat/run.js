@@ -97,7 +97,8 @@
  * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
  * in one and one working with no tab (lib/corpus-windows.js), every conversation listed in time (lib/corpus-list-time.js),
  * no conversation without a message listed (lib/corpus-empty-rows.js), the switch from the extensions Agent Tower
- * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js).
+ * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js), and the Codex rows of
+ * the conversation list (lib/corpus-cx-list.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -5792,6 +5793,12 @@ async function main() {
     /* From Agent Tower 1.1.0 with the replaced extensions kept to this build with their last releases, in a VS Code of
        its own (lib/shells-upgrade.js); it needs no corpus. */
     if (!real && step('shells-upgrade')) await require('./lib/shells-upgrade').run(corpusT);
+    /* The Codex rows of the conversation list on the corpus, read with OpenAI's codex program through a proxy that writes
+       down each request (lib/corpus-cx-list.js). */
+    let cxList = null;
+    try {
+      if (!real && step('corpus-cx-list')) cxList = await require('./lib/corpus-cx-list').run(corpusT);
+    } finally { if (cxList) await cxList.close().catch(() => {}); }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }

@@ -270,6 +270,8 @@ function main(argv) {
   const byShape = {};
   const put = (shape, agent, id) => { if (!id) return; const s = byShape[shape] || (byShape[shape] = {}); (s[agent] || (s[agent] = [])).push(id); };
   for (const r of rows) put(r.shape, r.agent, r.id);
+  /* A Codex sub-agent whose conversation is gone (codex-list-shapes.js), which the conversation list lists all the same. */
+  put('subagent-orphan', 'codex', require('./codex-list-shapes').orphan({ codexHome: path.join(o.out, '.codex'), folder: folders[0], at: now - 2 * 86400e3 }));
   const byKey = new Map(rows.map((r) => [r.key, r]));
   const marked = new Set();
   for (const st of (listInfo && listInfo.written.towerStores) || []) {
