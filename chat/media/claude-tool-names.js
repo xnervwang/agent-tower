@@ -29,6 +29,9 @@
  *                     as one text, which the panel also drops then, `cut` true, the box then opening the whole result
  *                     in an editor as the panel's does; whole where the result came as blocks of text (the engine's
  *                     `resultInBlocks`), as the panel shows it. Null for any other call.
+ *   enteredOwn(text)  whether an EnterPlanMode's result is the program's own words for entering plan mode (PLAN_ENTERED:
+ *                     they start with its head and end with its tail), whose row's Entered opens nothing, as the panel's
+ *                     opens nothing then; any other result its Entered opens in an editor, as the panel's does.
  *
  * The functions read the item alone, so the tests can require this file; the page loads it as window.ClaudeToolNames
  * before chat.js.
@@ -134,5 +137,12 @@
     return { name: words(name), summary: key ? input[key].trim() : '', fields: rest.length ? JSON.stringify(Object.fromEntries(rest)) : '', said, cut };
   }
 
-  return { rowName, panelName, stepName, words, worktreeRow, TOOLS, CALLED, OWN_NAMES, OWN_ROWS, ENTERED_TAIL, SUMMARY_KEYS };
+  /* How the program's words for entering plan mode start and end. */
+  const PLAN_ENTERED = Object.freeze({
+    head: 'Entered plan mode. You should now focus on exploring the codebase and designing an implementation approach.\n\n',
+    tail: 'Remember: DO NOT write or edit any files yet. This is a read-only exploration and planning phase.',
+  });
+  const enteredOwn = (text) => typeof text === 'string' && text.startsWith(PLAN_ENTERED.head) && text.endsWith(PLAN_ENTERED.tail);
+
+  return { rowName, panelName, stepName, words, worktreeRow, enteredOwn, PLAN_ENTERED, TOOLS, CALLED, OWN_NAMES, OWN_ROWS, ENTERED_TAIL, SUMMARY_KEYS };
 }));

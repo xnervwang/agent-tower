@@ -9172,7 +9172,10 @@
         const oneLine = item.state === 'done' && !declined && AGENT !== 'Codex' && ((!!problems && problems.none)
           || (!!own && item.name === 'WebFetch' && item.fetched === true) || (!!review && !!review.view && !review.view.findings.length && !review.view.output));
         entry.el.classList.toggle('tool-line', oneLine);
-        const opensWords = oneLine && problems ? 'output' : !!review && !!review.view && !review.view.findings.length ? 'input' : '';
+        /* An EnterPlanMode's Entered opens its result where that is not the program's own words for entering plan mode,
+           as the panel's does (TN.enteredOwn). */
+        const entersOpen = !!own && !!own.entered && item.state === 'done' && !!TN && !TN.enteredOwn(item.result);
+        const opensWords = oneLine && problems ? 'output' : !!review && !!review.view && !review.view.findings.length ? 'input' : entersOpen ? 'output' : '';
         if (opensWords) { entry.state.dataset.opens = opensWords; entry.state.setAttribute('role', 'link'); entry.state.tabIndex = 0; }
         else if (entry.state.dataset.opens && !(entry.countEnd && entry.countEnd.opens)) { delete entry.state.dataset.opens; entry.state.removeAttribute('role'); entry.state.removeAttribute('tabindex'); }
         /* SCT is undeclared where a check runs this on its own. */

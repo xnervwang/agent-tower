@@ -123,3 +123,12 @@ test("an EnterWorktree's result leaves the program's sentence off where it came 
   assert.equal(item.resultInBlocks, true, 'the page holds it');
   assert.ok(PAGE.includes('!!(TN.worktreeRow(entry.item) || {}).cut)'), "the row's box opens the whole result in an editor where the sentence was left off");
 });
+
+test("a Plan mode row's Entered opens the result in an editor where it is not the program's own words for entering plan mode", () => {
+  const own = `${TN.PLAN_ENTERED.head}In plan mode, explore first.\n\n${TN.PLAN_ENTERED.tail}`;
+  assert.equal(TN.enteredOwn(own), true, "the program's own words: Entered opens nothing");
+  assert.equal(TN.enteredOwn('Plan mode is on. Read the code and write the plan.'), false, 'other words: Entered opens them');
+  assert.equal(TN.enteredOwn(undefined), false);
+  assert.ok(PAGE.includes("const entersOpen = !!own && !!own.entered && item.state === 'done' && !!TN && !TN.enteredOwn(item.result);"));
+  assert.ok(PAGE.includes(": entersOpen ? 'output' : '';"), 'its words open the result, as the words of the rows that open a part of the call do');
+});

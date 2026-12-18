@@ -7,8 +7,9 @@
    words at the end of a Claude Code page's call rows and what their boxes show (lib/claude-row-state.js). The model runs
    a command that prints nothing, fetches a page, runs a command the user declined, one the user stopped while it ran
    whose result is in words other than the program's own sentence for that (STOPPED), and one stopped while it ran
-   whose result is that sentence (RAN), each call's result after it, then starts a last command whose result has not
-   come when the turn ends. */
+   whose result is that sentence (RAN), each call's result after it, then enters plan mode twice, its result once in
+   other words than the program's (PLAN_OTHER) and once in the program's own (PLAN_OWN), then starts a last command
+   whose result has not come when the turn ends. */
 
 const ROWS = Object.freeze({
   opening: 'I will run a few commands and fetch a page.',
@@ -26,6 +27,9 @@ const DECLINED = "The user doesn't want to proceed with this tool use. The tool 
 const STOPPED = `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran.`;
 const RAN = `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
 const REJECTED = 'User rejected tool use';
+/* EnterPlanMode's result in words of its own, and in the program's own words for entering plan mode. */
+const PLAN_OTHER = 'Plan mode is on. Read the code and write the plan before changing anything.';
+const PLAN_OWN = 'Entered plan mode. You should now focus on exploring the codebase and designing an implementation approach.\n\nIn plan mode, you should:\n1. Explore the code.\n\nRemember: DO NOT write or edit any files yet. This is a read-only exploration and planning phase.';
 
 async function play(ctx) {
   const call = (name, input, words) => {
@@ -43,9 +47,11 @@ async function play(ctx) {
   refused(call('Bash', ROWS.declined), DECLINED);
   refused(call('Bash', ROWS.stopped), STOPPED);
   refused(call('Bash', ROWS.ran), RAN);
+  ctx.result(call('EnterPlanMode', {}), PLAN_OTHER);
+  ctx.result(call('EnterPlanMode', {}), PLAN_OWN);
   call('Bash', ROWS.left);
   ctx.answer([{ type: 'text', text: ROWS.done }], 'end_turn');
   ctx.end(ROWS.done);
 }
 
-module.exports = { play, ROWS, DECLINED, STOPPED, RAN };
+module.exports = { play, ROWS, DECLINED, STOPPED, RAN, PLAN_OTHER, PLAN_OWN };

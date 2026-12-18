@@ -14,12 +14,15 @@
  *                        high contrast theme no fill, an edge of the contrast border, 1px over and under the words
  * and what the boxes of the declined and stopped commands show, as the panel shows such a call's result: nothing under
  * the declined one's command, nor under that of the one whose result is the program's own sentence for a call stopped
- * while it ran; the result as it is under the command of the one stopped in other words.
+ * while it ran; the result as it is under the command of the one stopped in other words, in the box's own ink. Two
+ * Plan mode rows end in Entered: where the call's result is in other words than the program's own for entering plan
+ * mode, Entered opens that result in an editor, as the panel's does; where it is the program's own, Entered opens
+ * nothing.
  * Each colour is compared with what the theme's variables give on the page. The theme and the tab are put back as they
  * were.
  */
 const common = require('./t3-replies-common');
-const { ROWS, STOPPED } = require('../helper/stand-in-turns/claude-row-state');
+const { ROWS, STOPPED, PLAN_OTHER } = require('../helper/stand-in-turns/claude-row-state');
 const SP = require('./screen-px');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
@@ -65,6 +68,8 @@ function readRows() {
       state: state ? look(state) : null, classes: [...row.classList], out: outShown && outPre ? outPre.textContent.trim() : '',
       /* Whether any of those words is drawn as a failure's, in the error ink (claude-shell-failure.js, claude-failed-out.js). */
       outFails: !!outPre && !!outPre.querySelector('.fail-last, .out-error'),
+      /* The part of the call its words open, where they open one (chat.js dataset.opens). */
+      opens: state ? state.dataset.opens || '' : '',
       outInk: outShown && outPre ? getComputedStyle(outPre.querySelector('span') || outPre).color : '' };
   });
   const cls = document.body.classList;
@@ -96,7 +101,7 @@ async function run(t) {
       await theme(name);
       await c.again();
       await away();
-      const got = await until(async () => { const v = await c.f.evaluate(readRows); return v.theme === tag && v.rows.length >= 6 ? v : null; }, 20000, 300)
+      const got = await until(async () => { const v = await c.f.evaluate(readRows); return v.theme === tag && v.rows.length >= 8 ? v : null; }, 20000, 300)
         || await c.f.evaluate(readRows);
       check(got.theme === tag, `${name}: the page is in the theme`, got.theme);
       const hc = tag.startsWith('high-contrast');
@@ -139,6 +144,17 @@ async function run(t) {
         check(!!ran && ran.out === '', 'nor under the command stopped while it ran whose result is the program\'s own sentence for that', ran && ran.out);
         check(!!stopped && stopped.out === STOPPED, 'under the command stopped in other words, its OUT box shows the result as it is', stopped && stopped.out);
         check(!!stopped && !stopped.outFails && stopped.outInk !== got.ink.error, 'in the box\'s own ink, not as a failure\'s in the error ink: the call did not fail', stopped && { fails: stopped.outFails, ink: stopped.outInk, error: got.ink.error });
+        /* Plan mode's Entered opens a result in words other than the program's own, and nothing for those. */
+        const plans = got.rows.filter((r) => r.tool === 'Plan mode');
+        check(plans.length === 2 && plans.every((r) => r.state && r.state.text === 'Entered'), 'two Plan mode rows end in Entered', plans);
+        check(plans.length === 2 && plans[0].opens === 'output' && plans[1].opens === '',
+          'Entered opens the result where it is in other words than the program\'s own for entering plan mode, and nothing where it is those', plans.map((r) => r.opens));
+        await call('for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) if (x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content") await vscode.window.tabGroups.close(x); return true;').catch(() => {});
+        await c.f.locator('#log .tool.tl', { hasText: 'Plan mode' }).first().locator(':scope > .tool-head > .tool-state').click().catch(() => {});
+        const tab = await until(() => call(`const e = vscode.window.activeTextEditor;
+          return e && e.document.uri.scheme === "agent-tower-content" ? { text: e.document.getText() } : null;`), 15000, 200);
+        check(!!tab && tab.text === PLAN_OTHER, 'clicked, that Entered opens the result in an editor', tab && { text: tab.text.slice(0, 120) });
+        if (tab) await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
       }
 
       /* Pointed at, Fetched takes the text colour; the window's picture does not follow the pointer inside the page, so this
@@ -153,7 +169,7 @@ async function run(t) {
       }
 
       const opts = { features: ['claude-row-state'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. In the log, six call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}, and nothing under its command; "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill and under its command a box beginning "The user doesn't want to proceed with this tool use", in the box's usual text colour, not red; "Bash ${ROWS.ran.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill and nothing under the command; then the reply "${ROWS.done}". Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
+        expect: `A Claude Code conversation in ${name}. In the log, eight call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}, and nothing under its command; "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill and under its command a box beginning "The user doesn't want to proceed with this tool use", in the box's usual text colour, not red; "Bash ${ROWS.ran.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill and nothing under the command; two "Plan mode" rows each with "Entered" at its right end, the first underlined as a link; then the reply "${ROWS.done}". Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
       if (tag === 'dark') await shot('claude-row-state-01-dark', opts);
       else if (tag === 'light') await shot('claude-row-state-02-light', opts);
       else if (tag === 'high-contrast') await shot('claude-row-state-03-high-contrast', opts);
