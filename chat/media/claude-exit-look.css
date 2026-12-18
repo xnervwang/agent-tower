@@ -2,10 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The box over the log of a Claude Code or OpenCode page once its program quits while a turn runs (chat.js applyExit),
-   laid out as the Claude Code panel's new look lays out its error banner, after chat.css and claude-row-look.css,
-   whose rules for the box it adds to, and claude-error-ink.css, whose error colour it takes. A Codex page keeps
-   chat.css's. */
+/* The box shown over the log when the program of a Claude Code or OpenCode page quits during a turn (chat.js
+   applyExit), laid out like the error banner of the Claude Code panel's new look. It comes after chat.css and
+   claude-row-look.css, adding to their rules for the box, and after claude-error-ink.css, taking its error colour. A
+   Codex page keeps chat.css's. */
 
 /* The error mark 16px across, its left 11px in from the box's edge and its top level with the top of the words' first
    line; the words 8px after it. The × sits in a 24px button 6px in from the box's right edge and 6px after the words,
@@ -23,9 +23,9 @@ body:not([data-agent="Codex"]) .exit-close {
   margin: calc(0.7 * var(--vscode-chat-font-size, 13px) * 12 / 13 - 12px) 0 0 -2px;
 }
 
-/* The error mark in the panel's ink for an error's mark, worked out from its error colour (claude-error-ink.css): at a
-   lightness of .7 to .78 and a chroma of at least .14; in a dark theme .65 to .68 and at least .19; in a light theme
-   at most .55 light; in a high contrast light one the error's words' colour. */
+/* The error mark in the colour the panel gives an error's mark, worked out from the page's error colour
+   (claude-error-ink.css) with a lightness and chroma range for each kind of theme; in a high contrast light theme, the
+   colour of the error's words. */
 body:not([data-agent="Codex"]) .exit-box > .codicon-error {
   color: oklch(from var(--cc-error) clamp(.7, l, .78) max(c, .14) h / 1);
 }
@@ -39,10 +39,9 @@ body.vscode-high-contrast-light:not([data-agent="Codex"]) .exit-box > .codicon-e
   color: var(--cc-error-text);
 }
 
-/* × under the pointer in the page's primary ink on the panel's hover fill, that ink at 14% (11% in a light theme), as
-   the panel's icon buttons are. A high contrast theme keeps the page's hover fill, none in a dark one and the list's
-   in a light one, and draws a dashed 1px line of the focus colour inside the button's edge unless the keys have put
-   the focus on it. */
+/* × under the pointer in the page's primary ink on a faint fill of that ink, as the panel's icon buttons are. A high
+   contrast theme keeps the page's hover fill, which is no fill in the dark theme and the list's hover fill in the light
+   one, and draws a dashed line of the focus colour inside the button's edge unless the button has keyboard focus. */
 body:not([data-agent="Codex"]) .exit-close:hover {
   color: var(--cc-primary, var(--vscode-foreground));
   background: color-mix(in srgb, var(--cc-primary, var(--vscode-foreground)) 14%, transparent);
@@ -73,16 +72,14 @@ body:not([data-agent="Codex"]) .exit-acts {
 body:not([data-agent="Codex"]) .exit-detail {
   margin-bottom: 7px;
 }
-/* In a light theme the output's well is the page's well as the panel's is where it is (claude-look.css --cc-well): 3%
-   black in an editor tab, the editor's background in the side bar. A dark theme keeps chat.css's well of an error's
-   output, a high contrast theme its own. */
+/* In a light theme the output sits on the page's own well colour (claude-look.css --cc-well), as on the panel, where it
+   depends on where the page is: 3% black in an editor tab, the editor's background in the side bar. A dark theme keeps
+   chat.css's well for an error's output, and a high contrast theme keeps its own. */
 body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-detail {
   --at-well: var(--cc-well);
 }
 
-/* Show logs and Troubleshooting at the panel's secondary size, 12/13 of the chat's text, in its quiet ink on a notice
-   (its quiet ink 65% over its reading ink), underlined 2px under the words in 75% of that ink (all of it in a high
-   contrast theme), and while pointed at in the strong ink, underlined in all of it. */
+/* Show logs and Troubleshooting in the panel's secondary size and the quiet ink it uses on a notice. */
 body:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help) {
   color: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);

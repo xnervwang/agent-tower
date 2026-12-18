@@ -144,8 +144,8 @@ body:not([data-agent="Codex"]) .mode-menu-keys kbd {
   text-align: center;
   vertical-align: baseline;
 }
-/* A mode's line breaks where it reads best, as the panel's. How far the line of the mode in use runs on under its
-   check is set with the row's layout at the top of this sheet. */
+/* A mode's description wraps where it reads best, as on the panel. How far the description of the mode in use runs
+   under its check is set with the row's layout at the top of this sheet. */
 body:not([data-agent="Codex"]) .mode-menu .mode-row .menu-desc {
   text-wrap: pretty;
 }

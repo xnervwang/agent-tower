@@ -74,9 +74,10 @@ body.vscode-light[data-ground="side-bar"]:not([data-agent="Codex"]) #composer {
 }
 
 /* The keyboard's focus ring on a button of the row is drawn 2px inside it, as the panel draws its footer buttons'; the
-   send and stop buttons keep theirs 1px outside. While a button of the row has the focus, the message box's edge is
-   its edge at rest: the mode's colour marks the box only while the typing has the focus, and still while the / menu
-   or the model menu is open from the row, whose rows the keys move through as the box's own. */
+   send and stop buttons keep theirs 1px outside. While a button of the row has the focus, the message box shows its
+   resting border: the mode's colour marks the box only while the text field has the focus, or while the / menu or the
+   model menu opened from the row is open, since the keys then move through that menu's rows as through the box's
+   own. */
 body:not([data-agent="Codex"]) #tools :is(button, summary):not(.send-btn):not(.ctx-drop):focus-visible,
 body:not([data-agent="Codex"]) #tools select:focus-visible {
   outline-offset: -2px;
@@ -107,9 +108,9 @@ body:not([data-agent="Codex"]) :is(.queued-act[data-action="send"], .side-q-send
   content: none;
 }
 /* On a Claude Code page the command menu opened from the / button takes the focus into its filter, which sits outside
-   the box; the box keeps the mode's colour on its edge then, as the panel's does with its menu's filter inside the box.
-   In a high contrast theme the panel does the opposite: while a menu of the box is open and the typing has not the
-   focus, the box's edge is its edge at rest with no ring. */
+   the box; the box still keeps the mode's colour on its border then, matching the panel, whose filter is inside the
+   box. In a high contrast theme the panel does the opposite: while a menu of the box is open and the text field does
+   not have the focus, the box shows its resting border and no focus ring. */
 body[data-agent="Claude Code"]:not(.vscode-high-contrast) #menu:not([hidden]):focus-within ~ #composer {
   border-color: var(--box-mode);
 }

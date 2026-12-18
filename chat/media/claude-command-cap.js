@@ -87,12 +87,12 @@
     return jump && win && typeof win.getComputedStyle === 'function' ? innerOf(win.getComputedStyle(jump)) : 0;
   }
   const isAsk = (e) => !!e.classList && (e.classList.contains('permission') || e.classList.contains('question'));
-  /* Whether log `log` holds requests (permission, question or dialog cards), waiting for their answer or answered
-     leaving no row of their own (hidden), and nothing of the conversation besides: no row but the working line and the
-     queue while it is empty. The panel keeps its requests out of the conversation's messages, so a conversation whose
-     program asks before its first message has, for the panel, nothing in it yet, and still nothing once its card is
-     answered and gone. The figure on a card's top (claude-perch.js, data-perch) is part of its card. Whether one of them
-     waits is asksTop's. */
+  /* Whether `log` holds requests (permission, question or dialog cards) and nothing else of the conversation: each
+     request still waiting for its answer or answered and hidden, and no other row but the working line and the empty
+     queue. The panel keeps its requests out of the conversation's messages, so a conversation whose program asks before
+     its first message is empty, and stays empty once its card is answered and gone. The figure over a card
+     (claude-perch.js) is a log row of its own (data-perch) and does not count. Whether one of them waits is
+     asksTop's. */
   function asksOnly(log) {
     if (!log || !log.children) return false;
     let asks = false;
@@ -418,9 +418,9 @@
   }
   const styleOf = (s, e) => s.doc.defaultView.getComputedStyle(e);
   const lineOf = (s) => parseFloat(styleOf(s, s.box).lineHeight) || 18;
-  /* What shows of card `card` (an element, `edge` its bottom border's width): its box inside its edge, its foot where the
-     card's layout puts it to the fraction of a pixel, as the browser holds the row and the answers from there while
-     clientHeight rounds it; over a scrollbar across it. */
+  /* What shows of `card`, an element whose bottom border is `edge` wide: the area inside its border, its bottom where
+     the card's layout puts it to the fraction of a pixel, as the browser holds the row and the answers from there while
+     clientHeight rounds it; above a horizontal scrollbar when the card has one. */
   function areaFrom(card, edge) {
     const r = card.getBoundingClientRect();
     const top = r.top + card.clientTop;

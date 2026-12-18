@@ -541,8 +541,8 @@ const scanner = () => shared || (shared = createScanner());
 
 /* ---------- workers by their session ids, off Linux ---------- */
 
-/* ps -o lstart in the C locale and UTC, the form Claude Code keeps a start time in on macOS, also when TZ names another
-   zone: "Sun Dec 13 21:25:44 2026". */
+/* ps -o lstart in the C locale and UTC, the form Claude Code keeps a start time in on macOS, whatever TZ is set to:
+   "Sun Dec 13 21:25:44 2026". */
 const LSTART = /^\s*[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})\s+(\d{4})\s*$/;
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const START_SLACK_S = 2;

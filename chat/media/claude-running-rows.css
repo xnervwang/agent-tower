@@ -193,7 +193,7 @@ body[data-agent="Claude Code"] .tool.agent-row > .agent-times[hidden] {
   display: none;
 }
 /* No box under the line: the subagent's box shows once the row is opened, under what went in and came out. With the
-   subagent filter on one subagent the box shows anyway: it holds what that subagent said, which the filter is for. */
+   subagent filter on one subagent the box shows anyway, since it holds what that subagent said. */
 body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child {
   display: none;
 }

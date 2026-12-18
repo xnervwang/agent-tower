@@ -2,13 +2,13 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The model and mode buttons of a Claude Code page before its program has said what it runs (claude-start-pills.js),
-   as the Claude Code panel's new look draws its own then. A model the page cannot name yet reads "Model" in the quiet
-   ink. The mode button reads "Mode": in the quiet ink while it is at rest (not under the pointer, without the
-   keyboard's focus and with its menu shut), except in a high contrast theme; with Manual's icon hidden in its room and
-   the word moved back by half the icon's width; and not shown at all for its first 3 seconds, in which a program that
-   starts says its mode. After chat.css, claude-look.css and claude-model-pill.css, whose rules for the buttons it
-   replaces; the quiet ink's rule names #tools, as claude-mode-pill.css's rule for the button's colour does. */
+/* The model and mode buttons of a Claude Code page before its program has said what it runs (claude-start-pills.js), as
+   the Claude Code panel's new look draws its own then. A model the page cannot name yet reads "Model" in the quiet ink.
+   The mode button reads "Mode": in the quiet ink while it is at rest (not under the pointer, without the keyboard's
+   focus and with its menu shut), except in a high contrast theme; with Manual's icon hidden in its room and the word
+   moved back by half the icon's width; and not shown at all for its first 3 seconds, in which a program that starts
+   says its mode. After chat.css, claude-look.css and claude-model-pill.css, whose rules for the buttons it replaces;
+   the quiet-ink rule names #tools so that it is as specific as claude-mode-pill.css's colour rule for the button. */
 body[data-agent="Claude Code"] #tools .model-pill #model .model-name[data-model-unknown] {
   color: var(--cc-quiet);
 }
