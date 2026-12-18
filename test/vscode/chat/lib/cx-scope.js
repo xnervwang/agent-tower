@@ -258,13 +258,14 @@ async function run(t) {
       const banner = (f) => f.evaluate(() => !!document.querySelector('.cx-upsell')).catch(() => null);
       const sendBanner = (f, u) => f.evaluate((v) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'codexUpsell', upsell: v } })), u).catch(() => {});
       const shownX = await until(async () => { if (await banner(x.f)) return true; await sendBanner(x.f, UPSELL); return null; }, 10000);
-      await x.f.click('.cx-upsell-x', { timeout: 5000 }).catch(() => {});
+      /* Pressed in the page: its tab is behind the second conversation's, where a click from outside does not reach. */
+      const dismissed = await x.f.evaluate(() => { const b = document.querySelector('.cx-upsell-x'); if (b) b.click(); return !!b; }).catch(() => false);
       for (const f of [x.f, x2.f, y.f]) await sendBanner(f, UPSELL);
       await sleep(300);
       const after = { here: await banner(x.f), beside: await banner(x2.f), b: await banner(y.f) };
-      check(!!shownX && after.here === false && after.beside === true && after.b === true,
+      check(!!shownX && dismissed && after.here === false && after.beside === true && after.b === true,
         "cx-scope: a usage banner dismissed on one page stays away there when it comes again, and shows on another conversation's page of either window",
-        { shown: !!shownX, after });
+        { shown: !!shownX, dismissed, after });
       for (const f of [x.f, x2.f, y.f]) await sendBanner(f, null);
     }
 
