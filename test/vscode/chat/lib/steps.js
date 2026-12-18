@@ -149,6 +149,7 @@ const NEEDS = {
   'cx-tl-commands': [],
   'cx-tl-requests': [],
   'cx-tl-thinking': [],
+  'cx-ask-live': [],
   'claude-quiet-closed': [],
   'claude-stopped-timers': [],
   'host-autostop': [],
@@ -539,6 +540,11 @@ const NEEDS = {
   'cx-composer-steady': [],
   'turn-end-pill': [],
   'narrow-row-frames': [],
+  'cx-compare': [],
+  'cc-compare': [],
+  'cc-compare-side': [],
+  'cc-compare-mid': [],
+  'cc-compare-wide': [],
   'corpus-windows': [],
   'corpus-list-time': ['corpus-windows'],
   'corpus-empty-rows': ['corpus-windows'],
@@ -546,6 +552,7 @@ const NEEDS = {
   'corpus-closed-carry': ['corpus-switch'],
   'corpus-switch-shells': [],
   'shells-upgrade': [],
+  'corpus-cx-list': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

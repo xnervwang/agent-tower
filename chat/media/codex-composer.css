@@ -1318,7 +1318,7 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   color: var(--vscode-foreground);
 }
 .cx-worked:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: -1px;
   border-radius: 6px;
 }
