@@ -128,6 +128,42 @@ async function codexPage(t, env, name) {
   return chat ? { chat, uri: after.find((u) => !before.includes(u)) || '' } : null;
 }
 
+/* The numbers of the requests pageSettled() makes, apart from those the page makes itself (codex-chrome.js recentSeq). */
+let settleSeq = 970000;
+/*
+ * Waits, up to `ms`, until a Codex page just opened stays as it is until something happens in it, and returns what it
+ * reached: { script, answered, listed, row }, each true once reached.
+ *   script    the page's scripts have run (window.ChatPage is chat.js's), so its 'ready' has gone to the extension
+ *   answered  the extension has answered a request for Recent models made after that ('cxChromeRecent' with a seq of
+ *             its own): it answers 'ready' with the conversation's own view (a reset) when it hears it, and each way
+ *             the messages keep their order, so that reset reached the page before this answer did, and a view posted
+ *             after it is not drawn over by it
+ *   listed    the model button has the stand-in's models: named Switch model or effort, its loading bar gone, the
+ *             model's name drawn (codex-chrome.js paintModel)
+ *   row       the row of buttons no longer held back as the page opens (body data-opening "tools", chat.js opened())
+ */
+async function pageSettled(t, chat, ms = 20000) {
+  const { until } = t;
+  const out = { script: false, answered: false, listed: false, row: false };
+  out.script = !!(await until(() => chat.evaluate(() => (window.ChatPage && typeof window.ChatVsCodeApi === 'function' ? true : null)).catch(() => null), ms));
+  if (!out.script) return out;
+  settleSeq += 1;
+  out.answered = await chat.evaluate(({ n, wait }) => new Promise((done) => {
+    const on = (e) => { const m = e && e.data; if (m && m.type === 'cxChromeRecent' && m.seq === n) { window.removeEventListener('message', on); done(true); } };
+    window.addEventListener('message', on);
+    window.ChatVsCodeApi().postMessage({ type: 'cxChromeRecent', seq: n });
+    setTimeout(() => { window.removeEventListener('message', on); done(false); }, wait);
+  }), { n: settleSeq, wait: ms }).catch(() => false);
+  const read = () => chat.evaluate(() => {
+    const m = document.getElementById('model');
+    const name = m ? m.querySelector('.model-name') : null;
+    return { listed: !!m && !m.dataset.cxModelState && m.getAttribute('aria-label') === 'Switch model or effort' && !!name && name.textContent.trim() !== '',
+      row: !String(document.body.dataset.opening || '').split(' ').includes('tools') };
+  }).catch(() => ({ listed: false, row: false }));
+  const now = (await until(async () => { const r = await read(); return r.listed && r.row ? r : null; }, ms)) || (await read());
+  return { ...out, ...now };
+}
+
 /* The view of a Codex conversation made of `events`, as the extension posts it. */
 function viewOf(events, now) {
   const s = vm.reduceAll(events, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), now);
@@ -828,6 +864,9 @@ async function cards(t) {
   const opened = await codexPage(t);
   if (!check(!!opened, 'a Codex page opens on the stand-in app-server, for its cards')) return;
   const { chat, uri } = opened;
+  /* The turns below are posted to the page once the conversation's own view has reached it, which would draw over them. */
+  const settled = await pageSettled(t, chat);
+  if (!check(settled.script && settled.answered, 'the extension has answered the new page, for its cards', settled)) { await closeTab(call, uri); await dropStandIn(call); return; }
   const image = path.join(folder, 'cx-tl-screenshot.png');
   fs.writeFileSync(image, pngOf(96, 64));
   const now = Date.now();
@@ -878,9 +917,14 @@ async function cards(t) {
   check(!!card.more && card.more.text === 'Show 2 more files' && Math.abs(card.more.width - (card.box.width - 2)) <= 2 && !card.more.cut && Math.abs(card.more.textMid - card.more.mid) <= 1
     && Math.abs(card.more.textLeft - card.nameLeft) <= 2,
     'Show 2 more files is the card\'s last row and spans its width; its words are whole, centred in the row\'s height, and start where the files\' names start', card);
-  const hover = async (sel) => { await hoverOn(chat, sel); await sleep(250); return chat.evaluate((s) => getComputedStyle(document.querySelector(s)).backgroundColor, sel); };
+  /* A row's fill once the pointer is on it, or null when there was no such row to point at (hoverOn waits for it) or
+     it did not take the pointer. */
+  const hover = async (sel) => {
+    if (!(await hoverOn(chat, sel))) return null;
+    return until(() => chat.evaluate((s) => { const n = document.querySelector(s); return n && n.matches(':hover') ? getComputedStyle(n).backgroundColor : null; }, sel), 3000);
+  };
   const lit = { more: await hover('#log .changes-card .changes-more'), file: await hover('#log .changes-card .changes-files .changes-file') };
-  check(lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
+  check(!!lit.more && lit.more === lit.file && lit.more !== 'rgba(0, 0, 0, 0)', 'under the pointer it is lit as a file row is', lit);
   /* The stand-in's turn gives its files but no diff, so View changes is hidden on this card. */
   await pointerAway(chat);
   const alpha = (c) => { const m = /\/\s*([\d.]+)\s*\)$/.exec(c) || /^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\)$/.exec(c); return m ? Number(m[1]) : (/^rgb\(/.test(c) ? 1 : NaN); };
@@ -1243,14 +1287,16 @@ async function viewChangesLight(t, chat) {
 }
 
 /* The ring round View changes is the keyboard's focus, as on Codex's page: none while the pointer alone is on it, a
-   ring of the theme's focus colour that shows once Tab from the card's head brings the focus to it. */
+   ring of the theme's focus colour that shows once Tab from the card's head brings the focus to it. The colour is the
+   one the page's keyboard focus ring takes (chat.css --at-focus-outline on a Codex page): --at-theme-accent, worked out
+   on the root from the theme's own focus colour, and not --vscode-focusBorder, which a Codex page points at its green. */
 async function viewChangesRing(t, chat) {
-  const { page, check, sleep } = t;
+  const { page, check, until } = t;
   const ring = () => chat.evaluate(() => {
     const v = document.querySelector('#log .changes-card .changes-view');
     const s = getComputedStyle(v);
     const probe = document.createElement('div');
-    probe.style.color = 'var(--vscode-focusBorder)';
+    probe.style.color = 'var(--at-theme-accent, var(--vscode-focusBorder))';
     document.body.append(probe);
     const focus = getComputedStyle(probe).color;
     probe.remove();
@@ -1258,17 +1304,19 @@ async function viewChangesRing(t, chat) {
   });
   await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
   await hoverOn(chat, '#log .changes-card .changes-view');
-  await sleep(300);
-  const pointed = await ring();
+  const pointed = (await until(async () => { const r = await ring(); return r.hovered ? r : null; }, 3000)) || await ring();
   check(pointed.hovered && !pointed.focused && pointed.style === 'none', 'with the pointer alone on View changes there is no ring round it', pointed);
   await pointerAway(chat);
   await chat.focus('#log .changes-card .cx-changes-hit').catch(() => {});
   let keyed = await ring();
+  /* Each Tab is read once the focus has left where it was. */
   for (let n = 0; n < 6 && !keyed.focused; n += 1) {
+    await chat.evaluate(() => { window.cxFocusWas = document.activeElement; });
     await page.keyboard.press('Tab');
-    await sleep(80);
+    await until(() => chat.evaluate(() => (document.activeElement !== window.cxFocusWas ? true : null)), 2000);
     keyed = await ring();
   }
+  await chat.evaluate(() => { delete window.cxFocusWas; });
   check(keyed.focused && keyed.visible && keyed.style !== 'none' && parseFloat(keyed.width) > 0 && keyed.colour === keyed.focus && alphaOf(keyed.colour) > 0,
     'with the keys\' focus on it, a ring of the theme\'s focus colour that shows', keyed);
   await chat.evaluate(() => { if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur(); });
@@ -1779,4 +1827,4 @@ async function galleryLive(t) {
   await dropStandIn(call);
 }
 
-module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
+module.exports = { plan, cards, commands, requests, thinking, galleryLive, handle, codexPage, pageSettled, useStandIn, dropStandIn, pointerAway, viewOf, pngOf, cardEdgeOk, THINK };
