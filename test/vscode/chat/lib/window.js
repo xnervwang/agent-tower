@@ -39,9 +39,12 @@ async function until(test, ms, every = 250) {
 
 /* `exe` VS Code's executable; `profile` { exts, user, folder, control }; `env` the window's environment; `trust` leaves
    Workspace Trust on, which the user settings then decide; `scale` the window's pixels per CSS pixel, with the screen
-   of `size` CSS pixels made that much larger under xvfb-run. An `env` that leaves the home folder, or Claude Code's
-   or Codex's folder, in the real home folder is refused before anything starts (test/lib/real-home.js). */
-async function open({ exe, profile, env = process.env, playwright, log, size = '1600x1000', trust = false, scale = 1 }) {
+   of `size` CSS pixels made that much larger under xvfb-run. AGENT_TOWER_UI_SCALE sets it for every window of a run
+   that does not pass one, so a Linux run can draw at another system's ratio (0.6944 for a window that maps 1.44 CSS
+   pixels to a screen pixel, as a zoomed-out macOS window does). An `env` that leaves the home folder, or Claude
+   Code's or Codex's folder, in the real home folder is refused before anything starts (test/lib/real-home.js). */
+const SCALE = Number(process.env.AGENT_TOWER_UI_SCALE) > 0 ? Number(process.env.AGENT_TOWER_UI_SCALE) : 1;
+async function open({ exe, profile, env = process.env, playwright, log, size = '1600x1000', trust = false, scale = SCALE }) {
   const childEnv = { ...env, AGENT_TOWER_CHAT_UI_CONTROL: profile.control };
   assertIsolated(childEnv);
   fs.mkdirSync(profile.control, { recursive: true });
