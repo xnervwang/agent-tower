@@ -456,6 +456,7 @@ const NEEDS = {
   'claude-card-asks': [],
   'claude-diff-preview': [],
   'claude-y6-misc': [],
+  'page-focus-keys': [],
   'claude-failed-out': [],
   'claude-clear-empty': [],
   'claude-side-fork': [],

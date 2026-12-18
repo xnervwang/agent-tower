@@ -5475,6 +5475,10 @@ async function main() {
        reading New Session and Ctrl+Esc from the sidebar's message box to the file editor, on the stand-in claude
        program (lib/claude-y6-misc.js). */
     if (!real && step('claude-y6-misc')) await require('./lib/claude-y6-misc').run({ page, call, ext, check, shot, until, folder: p.folder, root });
+    /* The stop button leaving the keyboard in the message box on a Claude Code, an OpenCode and a Codex page, and Cmd+Esc
+       on an OpenCode and a Codex conversation with a chat tab and the chat sidebar both open going back to the page
+       that took the keyboard last (lib/page-focus-keys.js). */
+    if (!real && step('page-focus-keys')) await require('./lib/page-focus-keys').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* What a failed command printed, line by line on a Claude Code page about 742 pixels wide, as the new look draws
        it: its errors in the panel's error ink, a PowerShell record's message among them, the lines of a long output
        held to six, four, two or eight rows, Show more under them and every line whole after it, in a dark, a light

@@ -516,6 +516,10 @@ function createConversation(opts) {
      what starts a turn waits for them (windows-sandbox.js gate). */
   const sandboxReadOnly = (menu = menuNow()) => sandboxWants && picksSettled && (!menu || (menu.readOnlyAllowed !== false && !menu.required));
   const readOnlyNow = () => codexModeOf(policy) === 'read-only';
+  /* The approval mode picks on their way to Codex (setMode): `picks` numbers them, `waiting` counts those Codex has yet
+     to answer, `latest` is the last one picked while any waits ('' when none does), and `answered` the number of the
+     latest whose answer put the conversation in its mode. */
+  const modeAsks = { picks: 0, waiting: 0, latest: '', answered: 0 };
   /*
    * The mode picked last on this machine (opts.keptMode(), index.js), where Codex's composer has it in place of the
    * conversation's own: on settings of one of Codex's built-in profiles or of none, in a mode other than the
@@ -546,7 +550,9 @@ function createConversation(opts) {
     if (sandboxReadOnly(menu)) return menu && !menu.defaultOk ? 'custom' : 'ask';
     const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
     if (prof && !prof.startsWith(':')) return `profile:${prof}`;
-    const m = keptOver(menu) || mode || '';
+    /* A mode picked and not yet answered by Codex is the one shown, as Codex's composer shows a mode from the moment it is
+       picked (setMode). */
+    const m = modeAsks.latest || keptOver(menu) || mode || '';
     return m === 'ask' && menu && !menu.defaultOk ? 'custom' : m;
   }
   /* The mode Codex's composer has the conversation in, by Codex's own names (codexModeOf): Read only while the Windows
@@ -2349,29 +2355,42 @@ function createConversation(opts) {
 
   /* Puts the conversation in mode `m` of MODES: Codex's settings for it, and with a turn running, its reviewer for that
      turn too. The mode is kept as the one picked last on this machine (opts.keepMode), which Codex's composer gives the
-     conversations started after it and shows in other conversations in place of theirs (keptOver). */
+     conversations started after it and shows in other conversations in place of theirs (keptOver). A mode picked while
+     an earlier pick waits for Codex's answer, as Shift+Tab pressed again on the page picks it, goes to Codex even when
+     it is the mode the conversation still has, and the answer to an earlier pick that comes after a later one's does
+     not undo it (modeAsks). */
   async function setMode(m) {
     const menu = menuNow();
     const want = settingsOf(m, menu);
     if (!want) return false;
     const target = policyOfMode(m);
-    if (typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } }
-    if (mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) return false;
+    const keep = () => { if (typeof opts.keepMode === 'function') { try { opts.keepMode(m); } catch (e) { log(`keeping the mode ${m}: ${e.message}`); } } };
+    if (!modeAsks.waiting && mode === m && JSON.stringify({ ...target, sandbox: null }) === JSON.stringify({ ...(policy || {}), sandbox: null }) && !turnSettings) { keep(); return false; }
+    const n = ++modeAsks.picks;
     /* Judged before the update: Codex's thread/settings/updated for it may come before its answer is read. */
     const reviewerChanged = !policy || policy.approvalsReviewer !== want.approvalsReviewer;
-    if (settingsKept) {
+    /* The pick is the one shown from here on, the options the kept mode's change sends included. */
+    const waits = settingsKept;
+    if (waits) { modeAsks.waiting += 1; modeAsks.latest = m; }
+    keep();
+    if (waits) {
       try {
         const s = await live();
         await s.request('thread/settings/update', { threadId: id, ...want });
         if (turnId && reviewerChanged) {
           await s.request('turn/settings/update', { threadId: id, turnId, approvalsReviewer: want.approvalsReviewer }).catch((e) => log(`codex turn/settings/update of ${id}: ${e.message}`));
         }
-        turnSettings = null;
+        if (n > modeAsks.answered) turnSettings = null;
       } catch (e) {
         if (!unknownMethod(e)) throw e;
         settingsKept = false;
+      } finally {
+        modeAsks.waiting -= 1;
+        if (!modeAsks.waiting) modeAsks.latest = '';
       }
     }
+    if (n < modeAsks.answered) return false;
+    modeAsks.answered = n;
     if (!settingsKept) turnSettings = { ...want };
     policy = target;
     mode = m;

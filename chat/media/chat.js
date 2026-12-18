@@ -15371,19 +15371,25 @@
   });
 
   /* A Codex page asks before Full access in its own dialog (codex-chrome.js askFullAccess) whichever way the mode is
-     changed, its menu or Shift+Tab (stepMode): the host is told the page draws it (`inPage`). */
+     changed, its menu or Shift+Tab (stepMode): the host is told the page draws it (`inPage`). A mode sent is then the
+     one the next change is compared with, so that Shift+Tab pressed again before the host has answered, coming back to
+     the mode the host named last, is sent too; the host's next options set it again. */
   for (const [id, sel] of Object.entries(optionSels)) {
     sel.addEventListener('change', () => {
       if (sel.value === sel.dataset.current) return;
-      if (id === 'mode' && perm.shown && AGENT === 'OpenCode') { if (sel.value) api.postMessage({ type: 'setPermissionMode', mode: sel.value }); }
-      else if (id === 'mode' && MPK) {
+      if (id === 'mode' && perm.shown && AGENT === 'OpenCode') {
+        if (sel.value) { api.postMessage({ type: 'setPermissionMode', mode: sel.value }); sel.dataset.current = sel.value; }
+      } else if (id === 'mode' && MPK) {
         /* A Claude Code page numbers its mode picks and goes on from the latest one, so that a press that comes back to
            the mode the host named last, before the host has answered, is sent too (claude-mode-picks.js). */
         modePicksSent += 1;
         modePickAt = Date.now();
         api.postMessage({ type: 'setOption', id, value: sel.value, pick: modePicksSent, ...(stepCycle === undefined ? {} : { cycle: stepCycle }) });
         sel.dataset.current = sel.value;
-      } else api.postMessage({ type: 'setOption', id, value: sel.value, ...(id === 'mode' && AGENT === 'Codex' && CH ? { inPage: true } : {}) });
+      } else {
+        api.postMessage({ type: 'setOption', id, value: sel.value, ...(id === 'mode' && AGENT === 'Codex' && CH ? { inPage: true } : {}) });
+        if (id === 'mode') sel.dataset.current = sel.value;
+      }
     });
   }
 
@@ -17102,7 +17108,13 @@
     input.dispatchEvent(new Event('input'));
     input.focus();
   }
-  stopBtn.addEventListener('click', () => stopTurn());
+  /* The stop button puts the keyboard back in the message box, as a click on the Claude Code panel's Stop does: the button
+     hides once the turn has stopped (paintSend), which would leave the focus on nothing. Pressed from the keyboard it
+     does the same. Words selected in the log stay selected, as on the panel. */
+  stopBtn.addEventListener('click', () => {
+    stopTurn();
+    if (canFocus(input) && !selectedInLog()) input.focus();
+  });
 
   /* ---------- clicks in the log ---------- */
 
