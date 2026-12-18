@@ -9,8 +9,8 @@
  * connection, src/agent-host/runners.js connectRunner()).
  *
  * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed over.
- * A next engine that takes over their programs one at a time and one that takes over as many at once as its default
- * allows give back the same conversations, in the order given and in the state the first engine handed over; the
+ * Two next engines, one taking over their programs one at a time and one taking over as many at once as its default
+ * allows, give back the same conversations, in the order given and in the state the first engine handed over; the
  * program whose output cannot be asked for is not killed; its input is closed so that it finishes what it is running on
  * its own, and the others are taken on all the same. With each program's output held until the check lets it go, the
  * order of what the engine does shows that it reads several programs again at once, no more than that number, and

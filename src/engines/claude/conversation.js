@@ -460,8 +460,8 @@ function readFromText(text, f, cwd) {
  * `attachments` are what a page draws for the message: an image with its media type and data (attachments.js), a
  * document with its name, media type and size and none of the file, but a paste with its whole text, and a file, or
  * lines of one with the lines they are, unless the text mentions it, which then shows in the words. `shown` is the
- * message's words as a page shows them: as typed, without the lines and blocks that went after them for its files
- * (withoutNamedFiles()), which show as the cards alone, as on Claude Code's panel and as a replay shows them.
+ * message's words as typed, without the lines and blocks added after them for its files (withoutNamedFiles()); a page
+ * shows those only as cards, as Claude Code's panel and a replay do.
  */
 function contentOf(text, extra, { cwd = '' } = {}) {
   const ex = Array.isArray(extra) ? { images: extra } : extra || {};
@@ -2201,9 +2201,9 @@ function createConversation(opts) {
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
-       `unavailable` where its menu gives a reason (none where no model runs auto mode, which its menu leaves out
-       then), and Bypass permissions while the settings allow it, marked `bypassRefused` while the program that runs
-       has refused it. */
+       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it, marked
+       `bypassRefused` while the program that runs has refused it. Where no model runs auto mode, the menu leaves Auto
+       out and gives no reason. */
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
@@ -2489,10 +2489,10 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    /* A question the user cancels or declines on its card is answered as Claude Code's panel answers one cancelled with
-       Esc or its close button: no, in the words of a denied call the user gave no reason for, asking the program to
-       interrupt, as the user's rejection. How the turn then ends is the program's to say: one it stops ends with its
-       stopped mark, one it goes on with ends as any other, without an Interrupted row of the conversation's own. */
+    /* Cancel and decline on a question's card answer the program as Claude Code's panel does when its card is closed
+       with Esc or the close button: a denial in the words of a call the user turned down without a reason, an
+       interrupt, and a decision classed as the user's rejection. The program decides how the turn ends: a turn it stops
+       ends with its stopped mark, and one it goes on with ends as usual, with no Interrupted row added here. */
     if (!answer || answer.action !== 'accept') {
       return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: DENIED, interrupt: true, ...USER_REJECT });
     }
@@ -2511,9 +2511,9 @@ function createConversation(opts) {
        conversation host keeps shows the form as it was filled in. */
     const given = answer.content && typeof answer.content === 'object' && !Array.isArray(answer.content) ? answer.content : {};
     ask.settled = ((was) => (d, c) => ({ ...was(d, c), answer: { ...given } }))(ask.settled);
-    /* The card's second answer (`answer.always`, offered as the question's `grant`) allows with the answers given so
-       far, none needed, and keeps what the request suggests, where `answer.destination` says when it is one of the
-       places, as Claude Code's card does: with no answer the call's input goes unchanged. */
+    /* The card's second answer (`answer.always`, offered as the question's `grant`) allows with whatever answers were
+       given so far, even none, and keeps what the request suggests, where `answer.destination` says when it is one of
+       the places, as Claude Code's card does: with no answer the call's input goes unchanged. */
     const always = answer.always === true && !!grantOffer(ask.req);
     const updatedInput = always && !Object.keys(answers).length ? input : { ...input, answers };
     if (!always) return settle(requestId, 'accept', { behavior: 'allow', updatedInput });

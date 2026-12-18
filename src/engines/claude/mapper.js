@@ -183,8 +183,8 @@ function userText(content) {
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
 }
 
-/* The words of an <ide_selection> block `text`, as Claude Code's panel shows the text that was sent for a selection:
-   what is between its tags, the lines it says were selected among them. */
+/* The text an <ide_selection> block `text` sent, without its tags, as Claude Code's panel shows the text that was sent
+   for a selection. */
 const selectionSaid = (text) => String(text || '').replace(/^\s*<ide_selection>/, '').replace(/<\/ide_selection>\s*$/, '').trim();
 
 /*
@@ -291,8 +291,8 @@ function transcriptResultMeta(r) {
   return Object.keys(entry).length ? entry : null;
 }
 
-/* What can change the input a call runs with, as a transcript names it among executedInput's sources: a mod, a hook
-   of the settings, or the user's answer to the call's permission request. */
+/* The sources executedInput can name in a transcript that change the input a call runs with: a mod, a hook of the
+   settings, or the user's answer to the call's permission request. */
 const INPUT_CHANGERS = new Set(['mod', 'settings-hook', 'permission-answer']);
 
 /* Whether a transcript record's executedInput `x` says the call ran with input other than its own, as Claude Code's
@@ -731,8 +731,8 @@ function thoughtOf(ms, content) {
 /*
  * { besideWords: true } for a call in a message whose `content` also holds words of the model's (a text that is not
  * empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
- * row, and its Focus view keeps a row that holds words whole, with each call in it; the program sends each block of a
- * model call as a message of its own, so that only a message written with more than one block keeps a call so.
+ * row, and its Focus view keeps a row that holds words whole, with each call in it. The program sends each block of a
+ * model call as a message of its own, so a call stays in view only where a message holds more than one block.
  */
 const NO_CONTENT = '(no content)';
 function besideWordsOf(content) {
@@ -1108,7 +1108,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
-  /* The input of each WebSearch call, by its id, for what its result says (webSearchOf()). */
+  /* The input of each WebSearch call by its id, for the query the call asked for (webSearchOf()). */
   const searchInputs = new Map();
   /* The held messages from other sessions told as held (heldLineOf()). */
   const heldShown = new Set();
@@ -1445,8 +1445,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
       const entry = resultMetaOf(msg.tool_result_meta, id);
-      /* What a WebSearch's result says beyond its words (web-search-hits.js): a search that failed though its result is
-         not an error, which its row draws as failed, the pages its row lists and the query its first line names. */
+      /* What a WebSearch's result says beyond its words (web-search-hits.js): that the search failed though the result
+         is not an error (its row is then drawn as failed), the pages its row lists, and the query the result's first
+         line names. */
       const web = toolNames.get(id) === 'WebSearch'
         ? webSearchOf({ text: ev.content, meta, input: searchInputs.get(id), entries: msg.tool_result_meta, own: !msg.parent_tool_use_id, isError: ev.isError })
         : null;
@@ -1475,8 +1476,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       /* The lines a Read gave, for the words at the end of its row (readLinesOf()). */
       const lines = readLinesOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (lines) ev.display = { ...ev.display, lines };
-      /* What a Grep or a Glob found, for the words at the end of its row (search-count.js), and the pages a WebSearch
-         found, with the query its first line names. */
+      /* What a Grep or a Glob found, for the words at the end of its row (search-count.js), or for a WebSearch the
+         pages it found and its query. */
       const search = web ? web.search : searchCountOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (search) ev.display = { ...ev.display, search };
       if (web && web.query) ev.display = { ...ev.display, query: web.query };
@@ -1485,9 +1486,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
         if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
         else {
-          /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though the
-             program gives its call an error for a result; so does one whose call the user declined or that did not get
-             to its end (agentStopped()), as the Claude Code panel's agent map counts it. */
+          /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though
+             the program gives its call an error for a result; so does a subagent whose call the user declined, or whose
+             call was cut short (agentStopped()), as the Claude Code panel's agent map counts it. */
           const how = work.endOf(id);
           const stopped = !!how && how.outcome === 'stopped';
           const status = stopped || (b.is_error === true && agentStopped(ev.content)) ? 'stopped' : b.is_error === true ? 'failed' : 'done';

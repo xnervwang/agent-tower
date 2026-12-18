@@ -15,8 +15,8 @@
  *   call_ended           how it ended; 'stopped_…' when the user stopped it
  *   remedy               { long_sleep: true } for a shell call refused as a long wait, { check_failure } for one auto
  *                        mode could not check
- * A result that is not an error ends Failed where the engine found that it says so in the program's own words
- * (`failed`, a WebSearch's "Web search error: <code>", web-search-hits.js), as the panel's agent map says.
+ * A result that is not an error still ends Failed when the program's own words in it say the call failed (`failed`, set
+ * for a WebSearch whose result ends "Web search error: <code>", web-search-hits.js), as the panel's agent map does.
  * callEnd() is mapper.js's for each result of a subagent's call (its `end`, which the page draws). agentStopped() is
  * mapper.js's and history.js's for the result of the Agent call that starts a subagent.
  */
@@ -49,7 +49,7 @@ function notDelivered(text) {
 }
 
 /* How call `tool` ended, given its result `text`, whether that is an error, its tool_result_meta `entry` (null for
-   none) and whether a result that is not an error says the call failed (`failed`). */
+   none) and `failed` (see the head of this file). */
 function callEnd({ tool = '', text = '', isError = false, entry = null, failed = false } = {}) {
   const t = String(text || '');
   const e = entry && typeof entry === 'object' ? entry : {};
@@ -69,8 +69,8 @@ function callEnd({ tool = '', text = '', isError = false, entry = null, failed =
   return 'Failed';
 }
 
-/* How the result of a call the program did not let run to its end begins, as Claude Code writes it: the user stopped
-   the turn, the session or the process ended before the call did, or the turn was ended to deliver a message. */
+/* The first words Claude Code writes in the result of a call that did not run to its end: the user stopped the turn,
+   the session or the process ended before the call did, or the turn was ended to deliver a message. */
 const UNFINISHED_HEADS = Object.freeze([INTERRUPTED_HEAD, '[Request interrupted: the session ended', '[This turn ended before it finished.]',
   '[Agent call interrupted: ', '[Tool call did not complete: ', '[Tool call interrupted: ', '[Tool call result not in this copy: ']);
 

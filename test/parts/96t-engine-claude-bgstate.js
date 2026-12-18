@@ -179,7 +179,7 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
           message: { role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text: 'TERMINAL' }], stop_reason: 'end_turn' } }));
       await c.catchUp();
       await wait(600);
-      eq(c.running(), true, 'a turn another process added stops the program, which does not know about it, only after the work it runs has ended');
+      eq(c.running(), true, 'the program, which does not know about a turn another process added, is stopped for it only after the work it runs has ended');
     }
 
     /* ---------- whether Claude Code trusts a folder ---------- */

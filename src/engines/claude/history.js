@@ -9,29 +9,28 @@
  * The transcript is read from its end, CHUNK bytes at a time and without blocking, and only the records the replay uses
  * are parsed; a record longer than LINE_MAX is read for its first HEAD_KEEP bytes only. historyOf() opens a
  * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes whole, its compactions and the turns
- * before them too, and of a longer one what
- * follows its last compaction, from that compact_boundary record on; one with no compaction in its last READ_MAX bytes
- * whole up to that size, and beyond it as its last TURNS turns (or `turns`, when asked for). When the transcript holds
- * more, the replay begins with { type: 'earlierHistory', before }, and historyOf(file, { before }) gives the turns
- * before that point as the panel's Show older messages reads them: back to the start of the turn in which
- * EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes, are behind, so that a long turn comes whole; never
- * past a compaction, whose compact_boundary record such a page begins with; and no further back than EARLIER_MAX bytes,
- * where the page begins within a turn, at a record after which no tool result is cut off from its call. The messages a
- * compaction kept (preservedMessages) come where the transcript has them, before its compact_boundary record, as in the
- * replay of the whole. A replay that begins within a turn gives the rest of that turn as a turn the agent did not begin
- * on its own.
+ * before them too, and of a longer one what follows its last compaction, from that compact_boundary record on; one with
+ * no compaction in its last READ_MAX bytes whole up to that size, and beyond it as its last TURNS turns (or `turns`,
+ * when asked for). When the transcript holds more, the replay begins with { type: 'earlierHistory', before }, and
+ * historyOf(file, { before }) gives the turns before that point as the panel's Show older messages reads them: back to
+ * the start of the turn in which EARLIER_MESSAGES user or assistant records, or EARLIER_BYTES bytes, are behind, so
+ * that a long turn comes whole; never past a compaction, whose compact_boundary record such a page begins with; and no
+ * further back than EARLIER_MAX bytes, where the page begins within a turn, at a record after which no tool result is
+ * cut off from its call. The messages a compaction kept (preservedMessages) come where the transcript has them, before
+ * its compact_boundary record, as in the replay of the whole. A replay that begins within a turn gives the rest of that
+ * turn as a turn the agent did not begin on its own.
  *
  * Each typed message starts a turn that runs to the next one; a turn the user stopped ends as aborted. A turn's
  * figures, the context in use after its last model call with its window and the cost, come as a `usage` event before
  * its turnEnd, as a turn run here has them, for two kinds of turn only (settle()). A turn kept here (`figures`,
  * reply-figures.js), found by the uuid of any of its replies, has the figures it showed when it ended. The newest turn
  * that called the model has what is worked out now for what was not kept: the context of its last call, the context
- * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel
- * shows a reply from before anything was kept: in the transcript a terminal's turns look like this
- * engine's. A turn whose last model call a copy took from the conversation it copies (fork.js forkedFrom) is not the
- * newest: the copy made no such call, so such a reply shows in the copy with no figures. A copy's
- * record that carries the time of the copy (fork.js) is replayed at the time it had in the original where one was kept
- * for it (`figures`' `at`), so that the reply it ends shows its own time and how long it took.
+ * window where it is known (windowOf), and the session's total. Every other turn has none, as Claude Code's panel shows
+ * a reply from before anything was kept: in the transcript a terminal's turns look like this engine's. A turn whose
+ * last model call a copy took from the conversation it copies (fork.js forkedFrom) is not the newest: the copy made no
+ * such call, so in the copy that reply has no figures. A copy's record that carries the time of the copy (fork.js) is
+ * replayed at the time it had in the original where one was kept for it (`figures`' `at`), so that the reply it ends
+ * shows its own time and how long it took.
  *
  * The cost comes from the transcript's last cost-state record, which Claude Code writes as a session goes on and
  * restores on --resume: for each model it holds the cost so far and the tokens it was for, which give the model's price
@@ -89,18 +88,18 @@
  *
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
- * conversation gives them (mapper.js), each marked `replayed`, and the call's result ends it: done, failed, or stopped when its metadata says it
- * did not finish, one done carrying its report as its result gives it (subagent-report.js callReport()). A subagent
- * started in the background (run_in_background) goes on after its call's result, which says
+ * conversation gives them (mapper.js), each marked `replayed`, and the call's result ends it: done, failed, or stopped
+ * when its metadata says it did not finish, one done carrying its report as its result gives it (subagent-report.js
+ * callReport()). A subagent started in the background (run_in_background) goes on after its call's result, which says
  * it was launched: it ends with the notice of its task (<task-notification>, its record or, for one the program took up
  * while a turn ran and kept only as a queued_command attachment, that), done, failed or stopped as that says, its
  * `subagent` event carrying the report it handed back before, as the running conversation's does (mapper.js); a report
- * handed back after its end is the summary of that end, which a replay gives at once. One the
- * transcript does not end is stopped at its end. Its events other than its steps carry, as a running conversation's do,
- * its transcript where the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the
- * <subagent_tokens> of its task's notice), else what its own transcript's last model call used (subagent-data.js); and
- * each has the time of the record it comes from (`at`), its call's for its start and its end's for its end, and the
- * time of its call (`startedAt`), from which the agent map tells how long it ran.
+ * handed back after its end is the summary of that end, which a replay gives at once. One the transcript does not end
+ * is stopped at its end. Its events other than its steps carry, as a running conversation's do, its transcript where
+ * the file is there, its model and its tokens: the count its end gave (its call's totalTokens, the <subagent_tokens> of
+ * its task's notice), else what its own transcript's last model call used (subagent-data.js); and each has the time of
+ * the record it comes from (`at`), its call's for its start and its end's for its end, and the time of its call
+ * (`startedAt`), from which the agent map tells how long it ran.
  *
  * A command or a monitor run in the background (a Bash, PowerShell or Monitor call whose result names its task) ends,
  * as while it ran (background.js), with a `background` event of status 'done' under the id of its call, with its kind,
@@ -136,8 +135,8 @@ const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
 const LINE_MAX = 16 << 20;
 const HEAD_KEEP = 64 << 10;
-/* Opening: a transcript up to WHOLE_MAX bytes is given whole, as Claude Code's panel reads one of up to 5 MiB whole;
-   a longer one from its last compaction, looked for back to READ_MAX bytes; one with none there, whole up to READ_MAX
+/* Opening: a transcript up to WHOLE_MAX bytes (5 MiB, the size Claude Code's panel reads whole) is given whole; a
+   longer one from its last compaction, looked for back to READ_MAX bytes; one with none there, whole up to READ_MAX
    bytes, else its last TURNS turns, read back to READ_MAX bytes at most once there is one. */
 const WHOLE_MAX = 5 << 20;
 const TURNS = 60;
@@ -250,8 +249,8 @@ function documentsOf(rec) {
   return documentAttachmentsOf(shownContentOf(rec));
 }
 
-/* The files and lines of files that went after the words of a user record, as the cards the message showed them as while
-   it ran (attachments.js addedFilesOf()). */
+/* The files and selections added after the words of a user record, which the message showed as cards while it ran
+   (attachments.js addedFilesOf()). */
 function addedOf(rec) {
   return addedFilesOf(userText(shownContentOf(rec))).added;
 }
@@ -278,8 +277,8 @@ function sentWhileRunning(rec, q) {
  * The userMessage of typed record `rec` at `at`, as the running conversation gives the message (conversation.js
  * shownMessage()): what it shows (shownText(), without the pastes shownContentOf() makes documents of), with the file
  * open in the editor or the lines selected in it that it carried (mapper.js ideContextOf), then its images, its
- * documents and the files and lines of files that went after its words (addedOf()) as its attachments, as they came
- * while it ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
+ * documents and the files and selections added after its words (addedOf()) as its attachments, as they came while it
+ * ran; a notice the engine sent (mapper.js NOTICE_HEAD) is one nobody typed.
  */
 function typedMessage(rec, at) {
   const said = userText(shownContentOf(rec));
@@ -894,7 +893,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
   const flushCompaction = () => { if (compaction) { out.push(compaction); compaction = null; } };
   /* The tool of each call, by its id, for what its result says (mapper.js resultOutcome()). */
   const tools = new Map();
-  /* The input of each WebSearch call, by its id, for what its result says (web-search-hits.js webSearchOf()). */
+  /* The input of each WebSearch call by its id, for the query the call asked for (web-search-hits.js webSearchOf()). */
   const searchInputs = new Map();
   /* The calls that may run a command or a monitor in the background, by id: { kind, title, command, taskId, output,
      ended }; and those whose result named their task, by the task's id. */
@@ -1065,8 +1064,9 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         continue;
       }
       const compacted = compaction && /^\/compact(?:\s|$)/.test(shown.trim()) ? compaction : null;
-      /* A compaction the program made as this message was sent comes between the turn before and this one, as Claude
-         Code's panel draws its line, and as the replay from that compaction puts it after the page before it. */
+      /* A compaction the program made as this message was sent goes between the previous turn and this one. Claude
+         Code's panel draws its line there, and a replay that starts from that compaction puts it after the page of
+         older turns. */
       end('endTurn', before);
       release();
       if (!compacted) flushCompaction();
@@ -1201,8 +1201,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* The lines a Read gave, as while it ran (read-lines.js). */
         const lines = readLinesOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
-        /* What a Grep or a Glob found, as while it ran (search-count.js), and the pages a WebSearch found, with the query
-           its first line names. */
+        /* What a Grep or a Glob found, as while it ran (search-count.js), or for a WebSearch the pages it found and its
+           query. */
         const search = web ? web.search : searchCountOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (search) ev.display = { ...ev.display, search };
         if (web && web.query) ev.display = { ...ev.display, query: web.query };
@@ -1239,8 +1239,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
           const launched = single && r.toolUseResult && typeof r.toolUseResult === 'object' && (r.toolUseResult.status === 'async_launched' || r.toolUseResult.isAsync === true);
           if (launched && b.is_error !== true) inBackground.set(id, { title: c.title });
           else {
-            /* One whose call the user declined or that did not get to its end ends stopped, not failed, as the Claude
-               Code panel's agent map counts it (call-end.js agentStopped()). */
+            /* A subagent whose call the user declined, or whose call was cut short, ends stopped, as the Claude Code
+               panel's agent map counts it (call-end.js agentStopped()). */
             const status = b.is_error === true ? (agentStopped(ev.content) ? 'stopped' : 'failed') : c.meta && c.meta.finished === false ? 'stopped' : 'done';
             const done = { type: 'subagent', childId: id, title: c.title, status, toolId: id, ...when(at) };
             /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
@@ -1321,8 +1321,8 @@ function settle(out, ended, { total, newest, lead, from = null, until = null, fi
     if (to === null && newestHere) to = total !== null ? total : own !== null ? round6(sum + own) : null;
     if (!used && to === null) continue;
     const { contextWindow, ...tokens } = t.computed || { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
-    /* `replayed`: the rows of a reopened turn show no figures of it, only the delay and the
-       model over them; its reply keeps them. */
+    /* `replayed`: the rows of a reopened turn show no figures of it, only the delay and the model over them; its reply
+       keeps them. */
     const ev = { type: 'usage', ...tokens, contextUsed: used, ...(win ? { contextWindow: win } : {}), ...(t.model ? { model: t.model } : {}), ...(t.fast ? { fast: true } : {}), replayed: true };
     if (to !== null) {
       const ahead = round6(to - sum - (own || 0));
@@ -1396,8 +1396,8 @@ async function subagentEvents(file, priced, seen = () => {}) {
         if (patch) ev.display = { patch };
         const lines = readLinesOf(tools.get(ev.id), ev.content, results.length === 1 ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };
-        /* A WebSearch's, as the conversation's own (webSearchOf()), but for the query its first line names, which the
-           Claude Code panel reads only of the conversation's own calls. */
+        /* A WebSearch's result is read as for the conversation's own calls (webSearchOf()), except for the query its
+           first line names: the Claude Code panel reads that only for the conversation's own calls. */
         const web = tools.get(ev.id) === 'WebSearch' ? webSearchOf({ text: ev.content, meta: results.length === 1 ? replayedAccount(r) : null,
           input: searchInputs.get(ev.id), entries: results.length === 1 ? transcriptResultMeta(r) : null, own: false, isError: ev.isError }) : null;
         if (web && web.failed) ev.failed = true;
@@ -1462,8 +1462,8 @@ async function lastRecordOf(file) {
 }
 
 /*
- * The effort a reply's record `r` says its request was sent with: its perTurnEffort, the
- * level of that one request, when the record has one, else its effort; '' when it names none.
+ * The effort a reply's record `r` says its request was sent with: its perTurnEffort, the level of that one request,
+ * when the record has one, else its effort; '' when it names none.
  */
 function effortOfRecord(r) {
   if (!r || typeof r !== 'object') return '';

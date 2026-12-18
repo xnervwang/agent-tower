@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * When the program a conversation's channel would start changes (src/engines/claude/conversation.js launchChanged), the
- * conversation keeps its process while it has work and lets it go once it has none: a turn with a long command in the
- * foreground runs to its end, and the command is not cut off; a message sent during that turn, which the program runs
- * as its next turn, runs too; a question to the user keeps the process until it is answered and its turn has ended;
- * none of them is killed. A channel that starts the same program through another path to its folder (a link to the
- * folder) is no change, while a link to the program under another name is another program; a channel changed and
- * changed back while the conversation had something to do keeps the process. The log says what changed.
+ * When a conversation's channel would now start a different program (src/engines/claude/conversation.js launchChanged),
+ * the conversation keeps its process while it has work and lets it go once it has none: a turn with a long command in
+ * the foreground runs to its end, and the command is not cut off; a message sent during that turn, which the program
+ * runs as its next turn, runs too; a question to the user keeps the process until it is answered and its turn has
+ * ended; none of them is killed. A channel that starts the same program through another path to its folder (a link to
+ * the folder) is no change, while a link with another name is a different program; a channel changed and changed back
+ * while the conversation had something to do keeps the process. The log says what changed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -105,7 +105,7 @@ async function questionPart(h) {
     c.respondQuestion(asked.requestId, { action: 'accept', content: { q0: 'Blue' } });
     const end = await Promise.race([turn, wait(8000).then(() => null)]);
     eq(end && end.reason, 'endTurn', 'once it is answered, its turn runs to its end');
-    eq([await until(() => !c.running()), s.said(STOPPED), s.said(KILLED)], [true, true, false], 'then the process is let go; it is not killed');
+    eq([await until(() => !c.running()), s.said(STOPPED), s.said(KILLED)], [true, true, false], 'then the process is let go without being killed');
   } finally {
     await s.engine.dispose();
   }
@@ -127,12 +127,12 @@ async function samePart(h) {
       s.change(s.chans.map((x) => ({ ...x, args: [path.join(folder, path.basename(s.fake))] })));
       await wait(400);
       eq([c.running(), s.said(/the program its channel starts changed/)], [true, false], 'a channel that starts the same program through another path to its folder is no change');
-      /* A link under another name counts as another program: shims are links to one file that act on the name they
-         are called by. */
+      /* Shims are links to one file that act on the name they are called by, so a link with another name is a different
+         program. */
       const shim = path.join(links, 'other-name.js');
       fs.symlinkSync(s.fake, shim);
       s.change(s.chans.map((x) => ({ ...x, args: [shim] })));
-      eq(await until(() => !c.running()), true, 'a link to the program under another name counts as another program, so the idle process is let go');
+      eq(await until(() => !c.running()), true, 'so a link under another name lets the idle process go');
       await c.send('hello again');
     } else h.note('links cannot be made here, so another path to the same program is not checked');
     const mark = s.lines.length;
@@ -173,7 +173,7 @@ async function ownTurnPart(h) {
     eq(await until(() => !c.running()), true, 'the process stops after that turn ends');
     const ownEnd = evs.findIndex((e) => e.type === 'turnEnd' && evs.slice(0, evs.indexOf(e)).some((x) => x.type === 'turnStart' && x.unsolicited));
     eq([stoppedBefore, ownEnd >= 0 && evs[ownEnd].reason, s.said(KILLED), fs.readFileSync(s.log, 'utf8').includes('"ownTurn":true')], [false, 'endTurn', false, true],
-      'the process is not stopped while that turn has shown nothing yet; the turn runs to its end and nothing is killed');
+      'that turn runs to its end, even while it has shown nothing yet, and nothing is killed');
   } finally {
     await s.engine.dispose();
   }

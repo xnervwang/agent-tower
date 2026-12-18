@@ -288,9 +288,9 @@ function settled(state, { shown, unconfirmed }, what) {
 const skillLockOf = (row) => (row && row.locked_by ? SKILL_LOCKS[row.locked_by] || 'Set by a higher-priority configuration' : '');
 
 /*
- * The row of `models` (the program's model list) for `model`, as Claude Code's panel finds the row of the model in use:
- * Default's for '' or 'default', else the one of that value, of that value without its 1M context mark, or that
- * resolves to either; undefined when none does.
+ * The row of the program's model list `models` that Claude Code's panel uses for model `model`: Default's for '' or
+ * 'default', else the row whose value is `model` or `model` without its 1M context mark, else the row that resolves to
+ * either; undefined when none does.
  */
 function modelRowOf(models, model) {
   const list = Array.isArray(models) ? models.filter((x) => x && typeof x === 'object') : [];
@@ -299,8 +299,8 @@ function modelRowOf(models, model) {
   return list.find((x) => x.value === named) || list.find((x) => x.value === bare) || list.find((x) => x.resolvedModel === named || x.resolvedModel === bare);
 }
 
-/* Whether model row `row` runs auto mode, as Claude Code's panel reads it: a row that leaves supportsAutoMode out does
-   not. */
+/* Whether model row `row` runs auto mode; Claude Code's panel counts a row that leaves supportsAutoMode out as one that
+   does not. */
 const runsAuto = (row) => (row.supportsAutoMode ?? false) !== false;
 
 /*
@@ -310,10 +310,10 @@ const runsAuto = (row) => (row.supportsAutoMode ?? false) !== false;
  * `nudge` is the mode the user is in when the program offers to make auto mode the default ('' when it does not, and
  * 'bypassLaunch' for its offer to use auto mode instead of bypassing permissions); `available` is 'available',
  * 'settings' (the settings turn auto mode off), 'model' (the model's row does not run it, runsAuto()) or 'unknown' (no
- * answer yet, or no row for the model), and `unavailable` the words Claude Code's mode menu shows for auto mode then:
- * none while it is available or unknown, none where no model's row says it runs auto mode, and none for the model while
- * it is `provisional`, the one the settings name before the program has said which it runs, as Claude Code's panel
- * holds auto mode unknown then.
+ * answer yet, or no row for the model). `unavailable` holds the words Claude Code's mode menu shows for auto mode then.
+ * It is '' while auto mode is available or unknown, where no model's row says it runs auto mode, and while the model is
+ * `provisional` (the one the settings name, before the program has said which it runs), as Claude Code's panel holds
+ * auto mode unknown until then.
  *
  * `bypassSwitch`, while the settings ask to start in Bypass permissions and the program started in another mode in its
  * place (bypass_auto_switch, switchedOf()), is what Claude Code's panel asks when Bypass permissions is chosen then

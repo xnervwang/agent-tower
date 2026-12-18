@@ -86,22 +86,20 @@ After the conversation changes a file, a row can show **Diagnostics · Editor pr
 
 For a `WebFetch` call, the `Web fetch` row links to the address.
 
-For a `WebSearch` call, the `Web search` row ends with how many pages the search found, such as `6 results`; click it to list them, each title linking to its page. The row lists no pages when a plugin rewrote the result or the search ran a different query, and a search whose result ends with `Web search error: <code>` is shown as failed.
+For a `WebSearch` call, the `Web search` row ends with how many pages the search found, such as `6 results`; click it to list them, each title linking to its page. The row lists no pages if a plugin rewrote the result or the search ran a different query. If the result ends with `Web search error: <code>`, the row marks the search as failed.
 
-These calls have rows named as in Claude Code's panel:
+Rows use the same names as in Claude Code's panel, such as `Send message` or `Create task`. The rows for these calls show more detail:
 
-| Call | Row | What the row shows |
-| --- | --- | --- |
-| `TodoWrite` | `Update todos` | How many items are done, such as `1 of 2 done` |
-| `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13`. If the result doesn't say when, the row opens on the call's fields and its result |
-| `CronCreate` | `Schedule` | Its prompt and its schedule. The row opens on the call's fields and its result |
-| `TaskStop` | `Stop task` | The task and the stopped command's description. The row opens on the result, listed one field per line, and the command it stopped says **Stopped** |
-| `EnterWorktree` | `Enter worktree` | The worktree's name. The row opens on its result |
-| `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep`. The row opens on its result |
+| Call | Row | What the row shows | Starts open on |
+| --- | --- | --- | --- |
+| `TodoWrite` | `Update todos` | How many items are done, such as `1 of 2 done` | |
+| `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13` | The call's fields and its result, if the result doesn't say when it wakes |
+| `CronCreate` | `Schedule` | Its prompt and its schedule | The call's fields and its result |
+| `TaskStop` | `Stop task` | The task and the stopped command's description; the command it stopped says **Stopped** | The result, listed one field per line |
+| `EnterWorktree` | `Enter worktree` | The worktree's name | Its result |
+| `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep` | Its result |
 
-Other calls are named as in Claude Code's panel too, such as `Send message` or `Create task`.
-
-When you type a command such as `/cost` in a message, its output appears under the message in a box, with the columns lined up. After you pick a model with `/model`, a line across the log says `Switched to` and the model.
+When you type a command such as `/cost` in a message, its output appears under the message in a box, with the columns lined up. After you pick a model with `/model`, a line across the log shows the model's name after `Switched to`.
 
 ### Replies
 
@@ -111,9 +109,9 @@ Mermaid blocks appear as diagrams except for the types listed in [Limits](#limit
 
 A thinking row shows `Thinking…` while the model reasons, then the elapsed time, for example `Thought for 12s`. When you reopen the conversation from its saved transcript, the row reads `Thought`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they are all open.
 
-When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. In either case, you see the latest turns first if the conversation is very long.
+When you open a saved conversation with a transcript of up to 5 MiB, you see all turns, including those before compaction. A line across the log marks each compaction. If a larger transcript has been compacted, the log starts at the last compaction, with **Show older messages** at the top. If the conversation is very long, you see the latest turns first.
 
-Each click of **Show older messages** goes back no further than the previous compaction. The button shows **Loading older messages…** until the older turns arrive. The row you were reading stays on screen and moves to about halfway down the log, with some of the newly loaded turns visible above it. If the page can't read the older turns, the button stays and a message beneath it says `Couldn’t load older messages. Try again.`
+Each click of **Show older messages** goes back no further than the previous compaction. While you wait, the button shows **Loading older messages…**. The row you were reading stays on screen and moves to about halfway down the log, with some of the newly loaded turns visible above it. If the page can't read the older turns, the button stays and a message beneath it says `Couldn’t load older messages. Try again.`
 
 Use the subagent filter under the message box to see all rows, only the main agent's (**Main**), or one subagent's. If the page cannot read back a finished subagent's transcript, you see `No messages loaded for this agent. Sub-agents keep their own transcript files, which the panel does not replay when a session is restored.`
 
@@ -121,7 +119,7 @@ Use the subagent filter under the message box to see all rows, only the main age
 
 ### Copy and export
 
-Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. Each block of a reply has the copy and bookmark buttons, at the right end of the line with its time; in a very narrow conversation they sit on a row of their own under that line. They stay visible under the last reply once its turn ends. Hover over any other block to see them there.
+Click **Copy response** under a reply to copy its text. A tick appears on the button for two seconds. On each reply block, you'll find the copy and bookmark buttons at the right end of the timestamp line or, if the conversation is very narrow, on their own row below it. They stay visible under the last reply once its turn ends. Hover over any other block to see them there.
 
 Type `/copy` to copy the latest reply or `/copy 2` for the one before it. As in Claude Code, `/copy N` counts each text block in a reply separately.
 
@@ -176,7 +174,7 @@ After a reply, the empty message box can show what Claude Code expects you to ty
 | `/permissions` | Claude Code's Permission rules dialog: the Allow, Ask and Deny rules by the settings file each comes from, and the folders Claude can work in. Add or remove a rule there |
 | `/memory` | Claude Code's Memory dialog: turns auto-memory on or off and lists what Claude remembers about this project; a memory can be read, edited or deleted |
 | `/instructions` | The Memory dialog's **Instructions** page, which opens a `CLAUDE.md` file in the editor; **Restart Claude** in the note that follows saves the file and restarts Claude, so the session reads what you wrote |
-| `/tags` | Claude Code's Tags dialog, which picks this session's spend tags, when Claude Code offers them |
+| `/tags` | Claude Code's Tags dialog, where you can pick spend tags for this session if they're available |
 | `/output-style`, **Output styles** in the `/` menu | Claude Code's Output styles menu above the message box. Pick a style, or choose **Build a custom style** to save a new one for this project or for you |
 | `/usage`, **View details** in Account & usage | Claude Code's Account and usage dialog: how you are signed in and, as Claude Code reports them, your plan's limits or this session's cost, time, changed lines and usage by model. See [Sign in](#sign-in) |
 | `/feedback`, `/bug` | Claude Code's Report a problem box, when Claude Code offers it. With a sign-in whose reports stay on this computer, such as Amazon Bedrock, it saves the report there and **Show folder** shows it |
@@ -241,7 +239,7 @@ After you submit, the conversation row takes its name from the questions, showin
 
 ## Permission modes
 
-Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings or the selected model doesn't support it. If Claude Code doesn't say that any of its models support auto mode, the menu leaves **Auto** out. Press Shift+Tab in the message box to move to the next mode.
+Click the mode pill under the message box to open the **Mode** menu. You see the options for this conversation, with a check beside the current one. The descriptions match those in Claude Code's panel. When you can't select a mode, its description tells you why, for example when auto mode is off in Claude Code's settings or the selected model doesn't support it. The menu includes **Auto** only if Claude Code lists at least one model that supports auto mode. Press Shift+Tab in the message box to move to the next mode.
 
 | Mode | Its line in the menu |
 | --- | --- |
@@ -296,7 +294,7 @@ With `agentTower.chat.rememberModelPerConversation` on (the default), each conve
 
 `agentTower.chat.rememberEffortPerConversation`, also on by default, does the same for the effort level. When this setting is off, any effort level you choose except **Max** becomes Claude Code's saved default.
 
-Set both of these settings in your VS Code user settings. The value you set for each applies to all VS Code windows on this machine and to [conversations that run in the background](background.md).
+Configure both options in your VS Code user settings. Each value applies to all VS Code windows on this machine and to [conversations that run in the background](background.md).
 
 If `claude` gets `CLAUDE_CODE_EFFORT_LEVEL` from the environment, the channel's environment or `env` in a Claude Code settings file, it uses that effort for every turn. The model list shows only that level, with a label such as `Low (CLAUDE_CODE_EFFORT_LEVEL)`. The page doesn't send or save your effort selection. Hover over the model pill or the effort to see which variable sets the level. Remove the variable to choose an effort level on the page.
 
@@ -332,7 +330,7 @@ Choose **Add server** and enter a command or the server's URL. You can share the
 
 ### MCP calls and the editor's diagnostics
 
-When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. When the call ends, the row opens to show the result, with a JSON result listed one field per line. Choose **Request** on the right of the row to see the input Claude Code sent to the tool.
+When Claude Code calls an MCP tool, the row shows the server name, `MCP ·` and the tool name split into words. For example, `getDiagnostics` on `claude-vscode` appears as `Claude-vscode MCP · get diagnostics`. After the name, you see the target of the call, such as a file. When the call ends, the row opens to show the result. If it's JSON, you see one field per line. Choose **Request** on the right of the row to see the input Claude Code sent to the tool.
 
 Claude Code can use the editor's `getDiagnostics` tool to read the problems VS Code shows for your files. The model sees the tool as `mcp__claude-vscode__getDiagnostics`, the same name it has in Claude Code's panel. As with other MCP tools, Claude Code asks for permission first in Manual mode: `Allow MCP tool getDiagnostics from claude-vscode?`. The editor's own server, `claude-vscode`, does not appear in the MCP servers dialog.
 
@@ -368,7 +366,7 @@ Detached commands and `claude --bg` sessions run as separate processes. They kee
 
 Your conversation receives background-work notices in the All features [token mode](token-costs.md). Interface and Essential token modes skip these notices. In Custom token mode, you can turn off `agentTower.chat.claude.detachedEndNotices`; the setting is on by default.
 
-Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker it started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. Agent Tower sends notices only for changes that happen while the conversation is open in a tab. Each change gets one notice, even if you have the conversation open in several windows. Opening a conversation never starts a turn. If a session ended or a command stopped before you opened the conversation, you get no notice, but the [Agent map](chat.md#agent-map) still shows the session or command. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
+Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker it started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. A change triggers a notice only while the conversation is open in a tab. Each change gets one notice, even if you have the conversation open in several windows. Opening a conversation never starts a turn. The [Agent map](chat.md#agent-map) still shows sessions that ended and commands that stopped before you opened the conversation. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
 
 ### The background process
 
@@ -378,9 +376,9 @@ If you turn off `agentTower.chat.runInBackground`, Agent Tower closes the input 
 
 ## Focus view
 
-Focus view keeps your messages, every reply and the notices sent into the conversation visible. It folds each run of tool calls into one line. When the model writes between calls, the calls before and after its words are separate runs, each with its own line. Requests that need your input stay visible. You get the same Focus view on every agent's chat page.
+Focus view keeps your messages, every reply and the notices sent into the conversation visible. It folds each run of tool calls into one line. If the model writes between calls, a new run starts after its words. Requests that need your input stay visible. You get the same Focus view on every agent's chat page.
 
-A window reload preserves your Focus view choice for each conversation, and that choice applies wherever you open the conversation, in any tab or in the sidebar. `agentTower.chat.focusView`, off by default, sets Focus view for new conversations; changing it doesn't change conversations where you have already turned Focus view on or off. To toggle Focus view in the conversation in front, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
+Your Focus view choice for each conversation survives a window reload and applies in any tab or in the sidebar. `agentTower.chat.focusView` sets the default for new conversations and is off by default. If you've already set Focus view for a conversation, it keeps your choice. To toggle Focus view in the conversation in front, click **Focus** under the message box, press Ctrl+Alt+F in a chat tab or the Agent Tower Chat view, choose **Toggle Focus View** in the Command Palette, or type `/focus`. Use `/focus on` or `/focus off` to set it explicitly. You can hide the button with `agentTower.chat.focusViewButton`; the other three still work.
 
 The folded line uses the same wording as Claude Code's panel. It describes the running call (for example, `Running a command…`) and shows `Thinking…` between calls. Afterward, you see a summary such as `Read 2 files, ran a command`, along with the number of calls that failed. If a command still runs in the background, the line says `Started a command`. Click a line to see that run's rows.
 
@@ -388,7 +386,7 @@ To move a running command to the background, click **Run in background** under t
 
 The right end of the working line shows which call is running and when it started.
 
-In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. As in the Claude Code panel, a call written in the same message of the transcript as the model's words stays in view with them, card and all, and so do a file Claude sends you, a chart it draws and findings it reports; Claude Code writes each part of a reply as a message of its own, so other calls fold. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
+In Focus view, you still see the output of commands you type (such as the figures from `/cost` or your model choice after `/model`), the line below a message blocked by a hook, and the conversation's latest todo list below the folded line for its run. As in the Claude Code panel, you see the full tool call card if the call and the model's words share a transcript message. Claude Code writes each part of a reply as a separate message, so other calls fold. Files Claude sends you, charts it draws and findings it reports stay visible. The folded line also counts calls that auto mode blocked and background commands that a call stopped. A command stopped while it ran reads `Tried to run a command · stopped`.
 
 ![Focus view on a Claude Code conversation, with each run of calls folded into one line](../images/shots/claude-focus-view.png)
 
@@ -403,7 +401,7 @@ In `agentTower.chat.claude.channels`, you list one channel for each way you want
 
 New conversations use the first channel in your list. The default has one entry with `name` set to `Claude Code` and no other fields.
 
-If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. Unless you stop the work, you can't switch while a command or subagent is running in the background, a message is waiting for Claude Code to start on it, or a question is waiting for your answer. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
+If you configure more than one channel, you see the current one in the message box and can pick another there between turns. Agent Tower restarts the program and resumes the same conversation. Unless you stop the work, you can't switch while a command or subagent is running in the background, a message is queued for Claude Code, or a question needs your answer. After the first message, you can switch only to a channel that uses the same Claude Code configuration folder (`CLAUDE_CONFIG_DIR`).
 
 When you change how a channel starts Claude Code (its `program`, `args` or `env`, `claudeCode.environmentVariables`, or the [process wrapper](#environment-variables-and-the-process-wrapper)), the conversation's running `claude` finishes its turn, waits for answers to open questions and handles messages you sent during the turn. It also waits for background commands and subagents to finish and completes any turn it starts on its own when background work ends. Then `claude` stops, and your next message starts it with the new settings. Changing `program` to another path to the same program does not trigger a restart, for example if one path goes through `/home/you` and the other goes through the folder it links to. The same wait applies when you trust a conversation's folder and Claude Code restarts to read the folder's settings.
 

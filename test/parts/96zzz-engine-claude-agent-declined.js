@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * How a Claude Code conversation's subagent ends when the Agent call that would start it does not run to its end: one
- * the user declined, and one stopped by an interruption, ends 'stopped', as the Claude Code panel's agent map counts
- * them; only one whose call failed of itself ends 'failed', the only kind the pill's "N agents failed" counts. While the
- * conversation runs (mapper.js) and in a replay of its transcript (history.js). The messages and records are shaped
- * like those of Claude Code 2.1.352, with made-up ids.
+ * How a Claude Code conversation's subagent ends when its Agent call is declined or cut short: one the user declined,
+ * and one stopped by an interruption, ends 'stopped', as the Claude Code panel's agent map counts them; only one whose
+ * call failed of itself ends 'failed', the only kind the pill's "N agents failed" counts. While the conversation runs
+ * (mapper.js) and in a replay of its transcript (history.js). The messages and records are shaped like those of Claude
+ * Code 2.1.352, with made-up ids.
  */
 const fs = require('fs');
 const path = require('path');
@@ -41,7 +41,7 @@ module.exports = async ({ eq, root, tmp }) => {
     for (const e of evs) if (e.type === 'subagent' && !e.event && e.status && e.status !== 'running') last.set(e.childId, e.status);
     return [...last];
   };
-  /* The pill's count of failures for subagents that ended so, all after the user's last message. */
+  /* The pill's failure count for subagents with these ends, all of them after the user's last message. */
   const failures = (list) => C.mapFailures({ shown: true, me: { dot: 'stopped' },
     subagents: list.map(([id, status], i) => ({ key: id, kind: 'subagent', ended: true, status, endMs: 2000 + i })) }, 1000);
 
@@ -66,9 +66,9 @@ module.exports = async ({ eq, root, tmp }) => {
     ]);
     const got = ends(evs);
     eq(got, [['tu-fail', 'failed'], ['tu-no', 'stopped'], ['tu-said', 'stopped'], ['tu-stop', 'stopped']],
-      'live: a subagent whose Agent call failed ends failed; one whose call the user declined, with words or without, or an interruption stopped, ends stopped');
+      'live: a failed Agent call ends its subagent failed; a call the user declined, with or without a reason, or one an interruption stopped ends it stopped');
     eq(evs.filter((e) => e.type === 'toolResult' && e.id === 'tu-no').map((e) => e.outcome), ['declined'], 'live: the declined call\'s result still says it was declined');
-    eq(failures(got), 1, 'live: the pill counts one agent failed, not the declined or the stopped ones');
+    eq(failures(got), 1, 'live: the pill\'s failure count is 1; declined and stopped subagents are not counted');
   }
 
   /* In a replay */
@@ -100,8 +100,8 @@ module.exports = async ({ eq, root, tmp }) => {
     const h = await H.historyOf(own);
     const got = ends(h);
     eq(got, [['tu-fail', 'failed'], ['tu-no', 'stopped'], ['tu-said', 'stopped'], ['tu-stop', 'stopped'], ['tu-ended', 'stopped']],
-      'replayed: a subagent whose Agent call failed ends failed; one whose call the user declined, or an interruption ended, ends stopped');
+      'replayed: a failed Agent call ends its subagent failed; a declined or interrupted call ends it stopped');
     eq(h.filter((e) => e.type === 'toolResult' && e.id === 'tu-no').map((e) => e.outcome), ['declined'], 'replayed: the declined call\'s result still says it was declined');
-    eq(failures(got), 1, 'replayed: the pill counts one agent failed, not the declined or the stopped ones');
+    eq(failures(got), 1, 'replayed: the pill\'s failure count is 1; declined and stopped subagents are not counted');
   }
 };

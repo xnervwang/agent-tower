@@ -1285,15 +1285,15 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
 }
 /*
  * On Windows no environment of another process can be read, and a terminal is told by the programs above the process
- * instead, by name (windowsTerminalOf). One PowerShell run (winprocs.js runPowerShell)
- * lists every process with its parent, its creation time and its program's name; a process keeps its parent's id after
- * the parent exits and Windows may give that id to a later process, so a parent created after its child is none. The
- * table is kept for WIN_TABLE_MS, and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at
- * once: the names from the process up from a fresh table, else null, having started a run without waiting for it;
- * onTable(fn) hears when a run brought a table, so that a list that said only "a terminal" is read again. parentOf(pid)
- * answers at once too: its parent from a fresh table that has it (0 for none), else undefined while a run it started or
- * one under way may bring it, or 0 when no run starts (one failed less than WIN_TABLE_MS ago): a process started since
- * the table was read is not in it.
+ * instead, by name (windowsTerminalOf). One PowerShell run (winprocs.js runPowerShell) lists every process with its
+ * parent, its creation time and its program's name; a process keeps its parent's id after the parent exits and Windows
+ * may give that id to a later process, so a parent created after its child is none. The table is kept for WIN_TABLE_MS,
+ * and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at once: the names from the
+ * process up from a fresh table, else null, having started a run without waiting for it; onTable(fn) hears when a run
+ * brought a table, so that a list that said only "a terminal" is read again. parentOf(pid) also answers at once. It
+ * gives the parent from a fresh table that has the process (0 for none), undefined while a run that may bring it is
+ * under way, and 0 when no run starts because one failed less than WIN_TABLE_MS ago. A process started since the table
+ * was read is not in it.
  */
 const WIN_TABLE_MS = 60000;
 const MAX_ANCESTORS = 32;
@@ -1351,9 +1351,9 @@ function createWindowsAncestry({ run = (script) => require('./winprocs').runPowe
       for (let q = pid, n = 0; q && n < MAX_ANCESTORS && table.has(q); n++) { out.push(table.get(q).name); q = windowsParent(table, q); }
       return out;
     },
-    /* Call it only at the moments a move of the official tabs asks (chat/src/host/official-tabs.js), never from a path
-       that runs on a timer: a pid the fresh table does not have, as one that has exited, starts a run of the whole
-       table on every call. */
+    /* Call it only when a move of the official tabs needs it (chat/src/host/official-tabs.js), never from code that
+       runs on a timer: a pid the fresh table lacks, such as one that has exited, starts a run over the whole table on
+       every call. */
     parentOf(pid) {
       if (table && now() - at < tableMs && table.has(pid)) return windowsParent(table, pid);
       read();

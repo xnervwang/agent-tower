@@ -10,8 +10,8 @@
  * documentAttachmentsOf()), a long paste, which goes to the program as text that the message lists as pasted
  * (wireContentOf()) and which a kept message gives back as a Pasted text attachment with the paste's text
  * (pastesRestored()), the files its words mention with @, which the program reads itself and which the words show
- * as typed (mentions()), and the files and lines of files that went after its words, which show as cards beside the
- * words alone (addedFilesOf(), withoutNamedFiles()).
+ * as typed (mentions()), and the files and selections added after its words, which show as cards beside the words
+ * alone (addedFilesOf(), withoutNamedFiles()).
  */
 const path = require('path');
 
@@ -270,10 +270,10 @@ const TAIL_LINES = /\n\n([^\n]+?):(?:(\d+(?:-\d+)?):)?\n```\n/g;
  * The lines and blocks at the end of `text`, a message's words, that went after what the user typed for the files and
  * the lines of files that went with the message (TAIL_FILE, TAIL_LINES; conversation.js contentOf()): { words, added },
  * `words` the text without them, as Claude Code's panel shows a message, its words alone and what went with them as
- * cards, and `added` those cards in the order the lines and blocks were written: { kind 'file', name, path } for a file,
- * { kind 'selection', name, path, startLine, endLine, text } for lines of one, `text` the block that went for them.
- * One that names a file the words before it mention has no card: the program read the file from the mention, as for
- * each file picked with @ that transcripts written by earlier releases of this extension carry.
+ * cards, and `added` those cards in the order the lines and blocks were written: { kind 'file', name, path } for a
+ * file, { kind 'selection', name, path, startLine, endLine, text } for lines of one, `text` the block that went for
+ * them. A line or block for a file that the words before it already mention gets no card: the program read that file
+ * from the mention. Earlier releases of this extension wrote such a line into transcripts for each file picked with @.
  */
 function addedFilesOf(text) {
   let t = String(text || '');
@@ -300,7 +300,7 @@ function addedFilesOf(text) {
   }
 }
 
-/* `text`, a message's words, as the message shows them: without what went after them for its files (addedFilesOf()). */
+/* The words of a message as it shows them, without the lines and blocks added for its files (addedFilesOf()). */
 function withoutNamedFiles(text) {
   return addedFilesOf(text).words;
 }

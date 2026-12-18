@@ -801,7 +801,8 @@ function createEngine(ctx = {}) {
     return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
   };
   /* Where Claude Code's settings for a new conversation in folder `cwd` on channel `channelName` are read: the channel,
-     its home, and the folder ('' while Claude Code does not trust it, whose own settings its program leaves unread). */
+     its home, and the folder, '' while Claude Code does not trust the folder (its program does not read an untrusted
+     folder's own settings). */
   const settingsPlace = (cwd, channelName) => {
     const ch = pick(channels(), channelName || '');
     const home = sessions.homeOf({ ...env, ...((ch && ch.env) || {}) });
@@ -833,10 +834,10 @@ function createEngine(ctx = {}) {
     if (!Array.isArray(list) || !list.length) return null;
     return list.some((m) => m && m.supportsAutoMode === true);
   };
-  /* Whether, by the models channel `channelName`'s program listed last, a new conversation in folder `cwd` runs auto
-     mode on the model it starts on: `model`, else the one Claude Code's settings name, else Default, read as Claude
-     Code's panel reads that model's row (program-dialogs.js runsAuto()). False also when no model runs auto mode; null
-     before the program listed any, or when that model has no row. */
+  /* Whether a new conversation in folder `cwd` runs auto mode on the model it starts on, by the models channel
+     `channelName`'s program listed last: `model`, else the one Claude Code's settings name, else Default, read as
+     Claude Code's panel reads that model's row (program-dialogs.js runsAuto()). False also when no model runs auto
+     mode; null before the program listed any, or when that model has no row. */
   const autoOnStart = (channelName, cwd, model) => {
     const listed = autoListed(channelName);
     if (listed !== true) return listed;

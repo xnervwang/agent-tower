@@ -4,15 +4,15 @@
 
 'use strict';
 /*
- * A Claude Code turn that ends in an API error shows the error's words once, as Claude Code's panel shows them, while
- * the turn runs and replayed, for each kind of failure the program tells of: a call that timed out, a rate limit, a
- * prompt too long, a key that was refused and an overloaded provider. The program gives such a failure as a reply of
- * its own making that it marks (is_api_error_message, the <synthetic> model and `error`), then a result that is an
- * error with the same words (src/engines/claude/mapper.js failedCall()); the page draws them as the turn's failed row.
- * A reply that is not so marked but says just what the turn's error says, as the last row of a turn that ends in that
- * error, is the same words again: the page draws the failed row alone (chat/src/ui/view-model.js endTurn), and leaves
- * the reply out of Try again's words (chat.js againWords) and of Copy as Markdown. Other replies stay.
- * Messages and records are shaped like those of Claude Code 2.1.352 against an API that fails; ids are made up.
+ * A Claude Code turn that ends in an API error shows the error's words once, as Claude Code's panel shows them, both
+ * live and in a replay, for each kind of failure the program reports: a call that timed out, a rate limit, a prompt too
+ * long, a key that was refused and an overloaded provider. The program gives such a failure as a reply of its own
+ * making that it marks (is_api_error_message, the <synthetic> model and `error`), then a result that is an error with
+ * the same words (src/engines/claude/mapper.js failedCall()); the page draws them as the turn's failed row. A reply
+ * that is not so marked but has the same words as the turn's error, as the last row of a turn that ends in that error,
+ * is the same words again: the page draws the failed row alone (chat/src/ui/view-model.js endTurn), and leaves the
+ * reply out of the words Try again sends (chat.js againWords) and of Copy as Markdown. Other replies stay. Messages and
+ * records are shaped like those of Claude Code 2.1.352 against an API that fails; ids are made up.
  */
 const fs = require('fs');
 const path = require('path');
@@ -93,8 +93,8 @@ module.exports = async ({ eq, tmp, root }) => {
 
     /* A reply the program does not mark, then the turn's error with the same words. */
     const plain = pageOf(mapped([requesting(), ...said(words), failedResult(words, status)]));
-    eq(rows(plain, words), ['failed'], `${what}: a reply that says just what the turn's error says shows once, as the turn's failed row`);
-    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under it sends what it sends under the marked failure`);
+    eq(rows(plain, words), ['failed'], `${what}: a reply with the same words as the turn's error shows once, as the turn's failed row`);
+    eq(P.againWords(plain), P.againWords(live), `${what}: Try again under it sends the same words as under the marked failure`);
     eq(P.conversationMarkdown(plain, 'Claude Code').includes(words), false, `${what}: Copy as Markdown leaves those words out, as it does a marked failure's`);
 
     /* Replayed, from the record the program keeps of the failed call. */
