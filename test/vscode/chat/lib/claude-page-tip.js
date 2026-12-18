@@ -17,8 +17,10 @@
  *   the look            the panel's rules over the theme's variables: the raised surface, the control's edge, corners
  *                       of 8px, a menu's shadow, the read ink at 12/13 of the chat's text with lines 1.4 high, 5px by 10px
  *                       round its words, taking no pointer
- *   Copy code           under or over the block's copy button, 6px from it, centred on it and kept 8px inside the page;
- *                       described by its tip, its name kept
+ *   Copy code           under or over the block's copy button, 6px from it, centred on it and kept 8px inside the page,
+ *                       or, where the reply's own buttons under the block and the message over it leave both places
+ *                       covering something else to click, left of it level with its middle; covering nothing else to
+ *                       click; described by its tip, its name kept
  *   a Monitor's name    its title "Monitor" taken, and no tip drawn: its own words say it whole
  *   the card's fold     the tip "Collapse" 6px over or under the button; in Default High Contrast the button under the
  *                       pointer ringed by a dashed line of the accent 1px inside its edge, with no fill
@@ -94,6 +96,32 @@ function tipCovers(sel) {
     if (c && !c.contains(el) && !el.contains(c) && c.checkVisibility({ opacityProperty: true })) out.push(c.className || c.tagName);
   }
   return out;
+}
+
+/* In the page: what else to click the shown tip would cover in the two places 6px under and over the element `sel`
+   (the last one), centred on it and kept 8px inside the page: { under, over }, each the class names (or tags) of what
+   it would cover there, none of them the element or around it; null with no tip shown. */
+function placeCovers(sel) {
+  const all = [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length > 0);
+  const el = all[all.length - 1];
+  const tip = document.querySelector('body > .cc-page-tip');
+  if (!el || !tip || tip.hidden) return null;
+  const e = el.getBoundingClientRect();
+  const t = tip.getBoundingClientRect();
+  const left = Math.max(8, Math.min((e.left + e.right - t.width) / 2, innerWidth - 8 - t.width));
+  const clickable = 'button, summary, a[href], input, textarea, select, [contenteditable], [role="option"], [role="button"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"]';
+  /* At the corners, the middles of the sides, the middle and over the element's middle, as the panel looks. */
+  const mid = Math.max(0, Math.min(1, (e.left + e.width / 2 - left) / t.width));
+  const covers = (top) => {
+    const out = [];
+    for (const fx of [0, 0.5, 1, mid]) for (const fy of [0, 0.5, 1]) {
+      const hit = document.elementFromPoint(left + fx * t.width, top + fy * t.height);
+      const c = hit && hit !== tip && !tip.contains(hit) && hit.closest(clickable);
+      if (c && !c.contains(el) && !el.contains(c) && c.checkVisibility({ opacityProperty: true })) out.push(c.className || c.tagName);
+    }
+    return [...new Set(out)];
+  };
+  return { under: covers(e.bottom + 6), over: covers(e.top - 6 - t.height) };
 }
 
 /* In the page: the element `sel` (the last one), its tip and what the panel's variables resolve to. */
@@ -238,7 +266,7 @@ async function run(t) {
   };
   /* 6px under `around` (or over it), centred on the element and kept 8px inside the page (from where the part starts,
      from: 'button'; a slider's tip ending 44px before its end where that leaves 100px from the box's side), or, with
-     `side`, left of it level with its middle. */
+     `side`, left of it level with its middle; with `side: 'only'`, left of it alone. */
   const besides = (x, what, { under, from, side = false } = {}) => {
     const b = x && x.el && x.el.box, p = x && x.tip && x.tip.box, a = (x && x.button && from === 'button') ? x.button.box : b;
     let left = b && p ? (from === 'button' ? Math.max(8, Math.min(b.left, x.view.width - 8 - p.width)) : Math.max(8, Math.min((b.left + b.right - p.width) / 2, x.view.width - 8 - p.width))) : null;
@@ -248,7 +276,7 @@ async function run(t) {
     const isUnder = !!p && near(p.top, a.bottom + 6);
     const isOver = !!p && near(p.bottom, a.top - 6);
     const isSide = side && !!p && near(p.right, b.left - 6) && near((p.top + p.bottom) / 2, (b.top + b.bottom) / 2);
-    check(!!p && (isSide || ((under === true ? isUnder : under === false ? isOver : isUnder || isOver) && near(p.left, left))),
+    check(!!p && (isSide || (side !== 'only' && (under === true ? isUnder : under === false ? isOver : isUnder || isOver) && near(p.left, left))),
       `${what}: ${isUnder ? 'under' : isOver ? 'over' : isSide ? 'left of' : 'neither under nor over'} it 6px from it, at (${p && r1(p.left)}, ${p && r1(p.top)}) ${p && r1(p.width)}x${p && r1(p.height)}`, { tip: p, el: b, around: a, left, composer: x && x.composer });
   };
   try {
@@ -311,11 +339,18 @@ async function run(t) {
 
     const copy = await tipOf(c.f, COPY);
     taken(copy, 'Copy code', 'Copy code');
-    besides(copy, "Copy code's tip");
+    /* The block ends the reply, so under its copy button are the reply's own Copy and Bookmark at the end of its time
+       line, and over it the message the turn answers: where both places cover something else to click, the tip goes
+       left of the button, as the panel's tip does in a narrow row; where one is free, it takes that one. */
+    const copyRoom = await c.f.evaluate(placeCovers, COPY);
+    const boxedIn = !!copyRoom && copyRoom.under.length > 0 && copyRoom.over.length > 0;
+    besides(copy, `Copy code's tip (${boxedIn ? 'something else to click under and over it' : 'room under or over it'})`, { side: boxedIn ? 'only' : false });
+    const copyCovers = await c.f.evaluate(tipCovers, COPY);
+    check(Array.isArray(copyCovers) && copyCovers.length === 0, 'Copy code\'s tip covers nothing else to click', { covers: copyCovers, places: copyRoom });
     looks(copy, "Copy code's tip");
     check(!!copy && !!copy.el && copy.el.label === 'Copy code to clipboard' && copy.el.described === 'Copy code', 'Copy code keeps its name and is described by its tip, as the panel\'s', copy && copy.el);
     await shot('claude-page-tip-04-copy-dark', { features: ['claude-page-tip'], part: common.EDITOR,
-      expect: 'The Claude Code conversation in Dark Modern: a reply with a block of code print("tips"), the pointer on its copy button at the block\'s top right, and next to the button, 6px under or over it, the small rounded tip "Copy code" in light text on a raised dark surface. Not: the system tooltip.' });
+      expect: 'The Claude Code conversation in Dark Modern: a reply with a block of code print("tips"), the pointer on its copy button at the block\'s top right, and next to the button, 6px from it, the small rounded tip "Copy code" in light text on a raised dark surface: left of the button, level with its middle, where the reply\'s own copy and bookmark buttons are under the block and the message over it, else under or over the button. The tip covers none of those buttons. Not: the system tooltip.' });
 
     const mon = await tipOf(c.f, MONITOR, null, false);
     check(!!mon && !!mon.el && mon.el.title === '' && mon.el.tip === 'Monitor' && mon.el.described === null && (!mon.tip || !mon.tip.shown),

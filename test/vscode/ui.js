@@ -6721,15 +6721,31 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       const changed = ccEarlier.unchanged(seeded.files);
       check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
       /* The project's groups scrolled to the top of the list: above them the note that OpenCode was not found (an
-         earlier window of this profile opened an OpenCode conversation) and the New bar take much of this small window. */
-      await sl.evaluate((l) => {
+         earlier window of this profile opened an OpenCode conversation) and the New bar take much of this small window.
+         The note comes once the search for OpenCode has ended, which may be after the scroll, and then pushes the groups
+         down by its height: the group's header is scrolled up again until it has stayed where it is for a second. */
+      const framed = [[seeded.group, seeded.folded, 'Ungrouped', 'Archived sessions'], [titles.grouped, titles.coloured, titles.pinned, titles.unread, titles.renamed]];
+      const headTop = () => sl.evaluate((l) => {
+        const r = document.getElementById('root');
+        const h = [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')].find((x) => (x.querySelector('.sl-head-label') || {}).textContent.trim() === l);
+        return r && h ? { top: Math.round(h.getBoundingClientRect().top - r.getBoundingClientRect().top), scrollTop: r.scrollTop, scrollHeight: r.scrollHeight, clientHeight: r.clientHeight } : null;
+      }, seeded.group).catch(() => null);
+      const toTop = () => sl.evaluate((l) => {
         const h = [...document.querySelectorAll('.sl-section:not(.sl-hidden) > .sl-head')].find((x) => (x.querySelector('.sl-head-label') || {}).textContent.trim() === l);
         if (h) h.scrollIntoView({ block: 'start' });
       }, seeded.group);
-      await sleep(300);
+      await toTop();
+      let held = await headTop();
+      for (let still = 0, i = 0; still < 4 && i < 60; i++) {
+        await sleep(250);
+        const now = await headTop();
+        if (now && held && now.top === held.top && now.scrollHeight === held.scrollHeight) still++;
+        else { still = 0; await toTop(); }
+        held = await headTop();
+      }
       await slRest();
-      const away = await slOutOfView([seeded.group, seeded.folded, 'Ungrouped', 'Archived sessions'], [titles.grouped, titles.coloured, titles.pinned, titles.unread, titles.renamed]);
-      check(!away.length, 'the project\'s groups, its four ungrouped rows and the Archived band are in view for the picture', away);
+      const away = await slOutOfView(...framed);
+      check(!away.length, 'the project\'s groups, its four ungrouped rows and the Archived band are in view for the picture', !away.length ? away : { away, list: await headTop() });
       await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; a group named ${seeded.folded} is folded, its conversation not shown; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark, ${titles.unread} has the orange dot of an unread reply and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
       /* The closings the earlier lists kept in this workspace, newest first, in Recently closed. */
       if (!seeded.closed.by) note('cc-earlier-lists: nothing here could write VS Code\'s workspace state database; the carry of Recently closed is not checked');

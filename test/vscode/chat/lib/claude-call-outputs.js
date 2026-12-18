@@ -159,7 +159,12 @@ function statusTab() {
   const rg = document.createRange();
   rg.setStart(node, node.textContent.indexOf('m'));
   rg.setEnd(node, node.textContent.indexOf('m') + 1);
-  return Math.round((rg.getBoundingClientRect().left - line.getBoundingClientRect().left) / ch * 10) / 10;
+  const ls = getComputedStyle(line);
+  const pre = line.closest('pre');
+  /* With the tab's width in characters, what sets it: the line's and its box's classes and the line's own rules. */
+  return { tab: Math.round((rg.getBoundingClientRect().left - line.getBoundingClientRect().left) / ch * 10) / 10, line: line.className,
+    pre: pre ? pre.className : '', out: (line.closest('.tool-out') || {}).className || '', tabSize: ls.tabSize, indent: ls.textIndent, space: ls.whiteSpace,
+    hang: line.style.getPropertyValue('--hang'), padding: ls.paddingLeft };
 }
 
 async function run(t) {
@@ -210,12 +215,12 @@ async function run(t) {
     check(JSON.stringify(status.lines) === JSON.stringify(own) && status.foot[0] === '7 more lines',
       'git status shows its own seven lines, its advice and blank lines left out, over "7 more lines"', { lines: status.lines, foot: status.foot });
     const tab = await f.evaluate(statusTab);
-    check(tab === 2, 'its tab is two characters wide', tab);
+    check(!!tab && tab.tab === 2, 'its tab is two characters wide', tab);
     await f.evaluate(() => [...document.querySelectorAll('#log .tool.cc-shell')][1].querySelector('.out-foot .out-more').click());
     const all = await until(async () => { const x = await f.evaluate(readOutputs); return x && x[1].lines.length === 14 ? x[1] : null; }, 5000, 100);
     check(!!all, 'once it is pressed, all fourteen of its lines show', all && all.lines);
     const tabAll = await f.evaluate(statusTab);
-    check(tabAll === 2, 'its tab as wide once it shows them all', tabAll);
+    check(!!tabAll && tabAll.tab === 2, 'its tab as wide once it shows them all', tabAll);
     // OC3. The diff.
     const diff = OUTPUTS.diff.output.split('\n');
     const d = await f.evaluate(readDiff);
