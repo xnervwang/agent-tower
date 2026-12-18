@@ -123,7 +123,7 @@ test('a Codex question that does not block gets its countdown line over the box 
   assert.equal(P.timers.size, 1, 'one timer is set for the countdown');
 });
 
-test('filling the card again keeps the first self-answer line; settling the question hides it and stops its timer', () => {
+test('filling the card again keeps the first self-answer line; settling the question hides that line and stops its timer', () => {
   const P = page();
   const entry = card(P);
   P.paintSelfAnswer(entry, asked());

@@ -225,7 +225,7 @@ test("in the sidebar a Codex page still draws Codex's own header", () => withPag
   assert.deepEqual(bar.querySelector('.cx-head-acts').children.map((c) => c.className), ['cx-head-btn cx-actions', 'cx-head-btn cx-recent', 'cx-head-btn cx-settings', 'cx-head-btn cx-new']);
 }));
 
-/* The sidebar's header cuts a long title with an ellipsis, as the header in a tab does and the official panel's:
+/* The sidebar's header cuts a long title with an ellipsis, as the header in a tab does and the official Codex panel's:
    the title button lays out a row, and words put straight in it would be cut mid-letter with none. */
 test("in the sidebar Codex's header puts the title in a box of its own that ends it with an ellipsis where it is cut", () => withPage({ head: false }, (p) => {
   p.state.head = { status: 'idle', title: 'Ask me which config to change.' };

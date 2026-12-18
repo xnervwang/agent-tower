@@ -14,7 +14,7 @@
  *   other     `other` conversations of the second folder, the newest of all, so that Codex gives them with the newest
  *             conversations of the machine to a window of the first folder
  *   parent, kid      a conversation of the first folder and a sub-agent it spawned
- *   orphan    a sub-agent of the first folder whose parent's conversation is not there
+ *   orphan    a sub-agent of the first folder whose parent's conversation is not written
  *
  * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt }) returns the ids of what it writes,
  * the first folder's conversations dated from `start` and the second folder's from `otherAt` (by default after the

@@ -8,7 +8,7 @@
  * page, in the same cases. In the window lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on
  * the codex program that extension carries and on one CODEX_HOME, a stand-in for the model), each conversation of
  * test/vscode/chat/compare/jumps.js is opened in each page, and lib/jump-watch.js reads the page from its first frames.
- * In the long conversation each page then goes through what the user does:
+ * In the long conversation (see open, below) each page then goes through what the user does:
  *
  *   open       the first frames of the page, from the first one VS Code shows (a short, a long and a compacted one)
  *   turn       a message sent and the model's turn after it: thinking in two parts, a few words, a command that

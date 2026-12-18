@@ -21,7 +21,7 @@
  *   attach     an image is pasted and removed, then the host hands the page two picked files
  *   typing     six lines are typed into the box one at a time and taken out again
  *   width      the page is laid out to 541, 393, 300, 262 pixels, back to 393 and to the editor area's width
- *   side       a new Codex conversation in the secondary side bar, dragged to 346, 262 and back to 346
+ *   side       a new Codex conversation in the secondary side bar, dragged to 346, 262 and back to 346 pixels wide
  *   theme      the theme goes to a light one and back
  *   planbar    with the log at its end, Agent Tower's plan bar comes over the box, changes its counts and goes
  *   queue      a message is sent while a turn runs, then the turn ends; the held message's turn starts QUEUE_LAG_MS

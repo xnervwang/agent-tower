@@ -6,8 +6,8 @@
 /*
  * Stand-ins for the Codex engine's work plan methods (src/engines/codex/plugin.js create), for the checks of
  * src/host/codex-work-plan.js: `st` is what Codex holds, `others` the copies of the plugin from other marketplaces it
- * loads beside this one, which do not keep this one from being installed or loaded, and every call is recorded with its
- * argument. `open` counts its calls in `opens`, as each would start an app-server.
+ * loads beside Agent Tower's copy, which do not keep it from being installed or loaded, and every call is recorded with
+ * its argument. `open` counts its calls in `opens`, as each would start an app-server.
  * Nothing is written to disk.
  */
 const PY = { launcher: ['python3'], executable: '/usr/bin/python3', version: '3.7' };

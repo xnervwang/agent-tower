@@ -11,8 +11,9 @@
  * top left, an image that cannot be shown saying why, a reply's buttons always shown, the messages sent while a turn
  * runs at the end of the log (Codex's own queue drawn as queued boxes), the idle box reading Ask Codex with its /
  * button, the / and @ lists' widths, the message box with no line over its buttons and the model's name with no fill, a
- * click in the log's empty room focusing the log, named Conversation for screen readers as on the official panel, and a
- * failed or stopped turn's own rows. What only Codex has (a code block's Wrap button, Steer, Turn off queueing) stays.
+ * click in the log's empty room focusing the log, named Conversation for screen readers as on the official Codex panel,
+ * and a failed or stopped turn's own rows. What only Codex has (a code block's Wrap button, Steer, Turn off queueing)
+ * stays.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

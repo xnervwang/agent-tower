@@ -14,9 +14,9 @@
  * part moves aside as the pill comes and goes; in the narrow box (262 to 393) the model's name has a line of its own
  * over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and 393
  * pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
- * context ring has gone up to that line too, the pill has a line of its own over the model's line, at that line's right
- * end, the buttons' line staying at the box's foot (media/composer-fit.js, data-map-up). Where the pill ends a line,
- * its right edge is level with the send button's, and so is the ring's where the ring ends the line under a wider row.
+ * context ring has gone up to that line too, the pill sits at the right end of a line of its own over the model's line,
+ * the buttons' line staying at the box's foot (media/composer-fit.js, data-map-up). Where the pill ends a line, its
+ * right edge is level with the send button's, and so is the ring's where the ring ends the line under a wider row.
  * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
  * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
  * and its words from 393; the pill's dot is the map's idle grey; the context ring is followed by the share of the

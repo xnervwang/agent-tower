@@ -179,7 +179,7 @@ async function run(t) {
       const firstAsked = typedFirst && await until(() => model.seen.find((x) => x.part === 'official' && x.user === FIRST) || null, 40000);
       await sleep(1500);
       const typedFollow = firstAsked && await typeInto(FOLLOW);
-      /* Taken once the composer no longer holds the follow-up. */
+      /* The composer's frame, once its box no longer holds the follow-up. */
       const shownQueued = typedFollow && await until(async () => { const x = (await frames()).find((y) => COMPOSER.test(y.r.text)); return x && !x.r.box.includes(FOLLOW) ? x : null; }, 15000);
       await sleep(1500);
       const before = await keep('01-official-queued');

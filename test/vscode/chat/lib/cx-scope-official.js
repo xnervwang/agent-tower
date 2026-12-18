@@ -7,9 +7,10 @@
  * What Codex's own page shows for a few of its switches, read from the openai.chatgpt extension (OFFICIAL), for
  * test/vscode/chat/run.js (step cx-scope-official), so that lib/cx-scope.js and the pages of Agent Tower can be held
  * against it. The step runs that page in a VS Code of its own with only that extension installed, whose CODEX_HOME
- * holds a config.toml with a model provider that needs no sign-in and answers nothing (no turn finishes). It looks at:
- *   full access  what the composer shows once Full access is picked: a dialog, a warning over the box and how the
- *                warning is put away
+ * holds a config.toml with a model provider that needs no sign-in and answers nothing (no turn finishes). The step
+ * looks at:
+ *   full access  what the composer shows once Full access is picked: a dialog, a warning over the message box and how
+ *                the warning is put away
  *   settings     the General section of Codex's settings, and the sections the settings list offers
  * Each look saves the text of the page's frames into <out>/cx-scope-official/<look>.json with a screenshot beside it,
  * for the table that compares the pages; the checks fail only when a look could not be taken.

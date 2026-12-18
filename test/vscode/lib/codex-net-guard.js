@@ -38,7 +38,7 @@
  *                           preserves existing settings in CODEX_HOME's config.toml and adds the settings that keep
  *                           codex on this machine: a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing
  *                           answers) when config.toml sets neither model_provider nor profile, the provider's table
- *                           kept as it is when the file already has one; and openai_base_url at 127.0.0.1:9 (for
+ *                           kept as it is when the file already has that table; and openai_base_url at 127.0.0.1:9 (for
  *                           conversations whose rollout recorded the built-in openai provider: they keep using it when
  *                           resumed), analytics turned off, no metrics exporter and the plugins feature turned off,
  *                           each only where the file does not set it, and not in a table the file writes inline or with

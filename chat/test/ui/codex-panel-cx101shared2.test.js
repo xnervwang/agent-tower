@@ -10,7 +10,7 @@
  *  - a patch row's change side by side only in a box the shared rule finds wide enough (claude-row-sides.js), not
  *    whenever the change removes a line (chat/media/chat.js SIDES);
  *  - your message's fill, ink and fold, and its time on its first line (chat/media/chat.css), with no rule there that
- *    leaves a Codex page out; Show more lies on the message's last line on every agent's page
+ *    leaves a Codex page out; Show more lies on the folded message's last line on every agent's page
  *    (chat/media/claude-own-message.css).
  */
 const test = require('node:test');

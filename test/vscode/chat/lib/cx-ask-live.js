@@ -19,8 +19,8 @@
  * The step puts back what it changes: agentTower.chat.codex.channels, the colour theme and config.toml.
  *
  * Once config.toml is written, test/vscode/lib/codex-net-guard.js (t.codexGuard, from run.js) makes the channel's
- * program in place of that codex: the program checks that configuration before codex starts and sends codex's
- * connections to the guard's proxy. On Windows that program is codex itself, and the channel's env carries the proxy.
+ * program in place of that codex: the program, a wrapper off Windows, checks that configuration before codex starts and
+ * sends codex's connections to the guard's proxy. On Windows that program is codex itself, and the channel's env carries the proxy.
  */
 const fs = require('fs');
 const http = require('http');
@@ -44,7 +44,7 @@ const BROKEN = /Something went wrong|Couldn.t show this part|Error rendering con
 /*
  * The model behind Codex answers POST .../responses with a streamed Responses API reply. A request of a turn (one that
  * gives the model tools) takes the first entry of `state.queue`, the output items to stream or a function of the
- * request's body that returns them; any other request there, and any turn request once the queue is empty, gets the
+ * request's body that returns them; any other POST there, and any turn request once the queue is empty, gets the
  * message Done. Every request is kept in `seen`. Anything else gets 404.
  */
 function startModel() {
