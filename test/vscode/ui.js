@@ -189,7 +189,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   const frontTab = async () => (await tabs()).find((t) => t.active) || null;
   const frontIs = (label) => until(async () => { const t = await frontTab(); return t && t.label === label && t; }, 15000, 300);
   const focused = () => call('return vscode.window.state.focused === true;');
-  const SRC = 'const ext = vscode.extensions.getExtension("xnervwang.codex-plus"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
+  const SRC = 'const ext = vscode.extensions.getExtension("standin.window-test-source"); if (!ext.isActive) await ext.activate(); const src = ext.exports;';
   const src = (body, arg) => call(`${SRC} ${body}`, arg);
   /* Agent Tower's own chat pages register their OpenCode conversations as 'opencode', the same source as the stand-in
      OpenCode source's 'opencode-plus', and their Claude Code and Codex conversations as 'claude-code' and
@@ -4809,9 +4809,9 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const said = await until(() => {
       const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Tower\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
       const text = f ? fs.readFileSync(f, 'utf8') : '';
-      return /Agent Tower \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from xnervwang\.codex-plus/.test(text) && text;
+      return /Agent Tower \d+\.\d+\.\d+: protocol 1, accepts 1/.test(text) && /Source codex: Codex, from standin\.window-test-source/.test(text) && text;
     }, 10000, 300);
-    check(!!said && /Workspace trusted: yes/.test(said) && /Extensions using it: xnervwang\.codex-plus 0\.0\.1 \(protocol 1\)/.test(said)
+    check(!!said && /Workspace trusted: yes/.test(said) && /Extensions using it: standin\.window-test-source 0\.0\.1 \(protocol 1\)/.test(said)
       && /Token mode: All features \(agentTower\.tokenMode\)/.test(said) && said.includes(`plans in ${profile.plans}`),
     'Show Status writes the version, trust, the extensions using it, the token mode and each agent with its plans folder to the Agent Tower output', said && said.split('\n').filter((l) => /^(Agent Tower|Workspace|Extensions|Token|Source|In front|Answers)/.test(l)));
     const shown = await until(() => page.evaluate(() => { const o = document.querySelector('.part.panel .output-view, .part.panel [id="workbench.panel.output"]'); return !!o && !!o.offsetParent; }), 10000, 300);
