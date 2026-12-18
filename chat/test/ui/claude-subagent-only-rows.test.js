@@ -34,5 +34,5 @@ test('Focus view folds no rows while one subagent is shown, and folds them again
   assert.match(PAGE, /const lines = out \? P\.focusLines\(ordered\.map\(\(e\) => e\.item\), out\) : new Map\(\);/);
   assert.match(PAGE, /function markFocusOut\(e\) \{\n\s*if \(!focusMarked \|\| !e\.item\) return;/);
   /* The choice redraws the side, which marks the rows again. */
-  assert.match(PAGE, /keep\(\{ hideSubagents: v === 'main', subagentView: v \}\);\n\s*renderSide\(\);/);
+  assert.match(PAGE, /if \(!told\) api\.postMessage\(\{ type: 'setSubView', view: v \}\);\n\s*renderSide\(\);/);
 });
