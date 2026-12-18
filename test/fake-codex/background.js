@@ -11,6 +11,7 @@
  * The text of the message that starts a turn:
  *   "leave"          starts a command and ends the turn while it still runs
  *   "leave twice"    the same with two commands
+ *   "leave for <ms>" the same, and the command ends by itself <ms> milliseconds after the turn, as test/endCommand ends it
  * Requests the checks send to drive it:
  *   test/endCommand { threadId, itemId, exitCode }   the command exits: its output, then its item/completed
  *   test/forgetCommand { threadId, itemId }          the command is gone without a word from Codex
@@ -41,7 +42,8 @@ function handle(method, p, fake) {
   const reply = fake.reply;
   if (method === 'turn/start') {
     const text = ((p.input || []).find((c) => c.type === 'text') || {}).text || '';
-    if (text !== 'leave' && text !== 'leave twice') return false;
+    const timed = /^leave for (\d+)$/.exec(text);
+    if (text !== 'leave' && text !== 'leave twice' && !timed) return false;
     const turnId = `turn-bg-${++n}`;
     const threadId = p.threadId;
     reply({ turn: { id: turnId, items: [], status: 'inProgress', error: null } });
@@ -53,6 +55,10 @@ function handle(method, p, fake) {
       }
       s('item/completed', { item: { type: 'agentMessage', id: `m-bg-${n}`, text: 'started' }, completedAtMs: Date.now() });
       s('turn/completed', { turn: { id: turnId, items: [], status: 'completed', error: null } });
+      if (timed) {
+        const mine = [...left.values()].filter((e) => e.turnId === turnId);
+        setTimeout(() => { for (const e of mine) if (left.has(e.item.id)) finish(fake, e); }, Number(timed[1]));
+      }
     });
     return true;
   }
