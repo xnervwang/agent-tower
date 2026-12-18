@@ -86,7 +86,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       for (let i = 0; i < LIST_MAX + 5; i++) write(t.pdir, ID(1000 + i), `2026-12-05T11:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}.000Z`, t.cwd, SDK, `job ${i}`);
       const many = await t.engine.listSessions({ folders: [t.cwd] });
       eq([many.filter((r) => r.kind === 'background').length, many.some((r) => r.id === ID(10) && !r.kind)], [LIST_MAX + 5 + 2, true],
-        'every background session of the folder is listed, however many there are, and they take no place of the user\'s conversations');
+        'every background session of the folder is listed, past the list\'s limit, and none takes the place of one of the user\'s conversations');
       const anywhere = await t.engine.listSessions();
       eq(anywhere.some((r) => r.kind === 'background' || r.id === ID(11)), false, 'the list of every folder, which the conversation host\'s modules read, leaves background sessions out');
     }
@@ -118,7 +118,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       eq([s.titleFrom, named.title, named.titleFrom, S.summarize(file).title, S.summarize(file).titleFrom], ['prompt', 'Build check', 'ai', 'My build', 'custom'],
         'a summary says whether its title is the first prompt, the title Claude Code gave it, or a rename');
       eq([s.prompt, named.prompt, S.summarize(file).prompt], ['', 'Please look at the build.', 'Please look at the build.'],
-        'and gives the first prompt beside a title that is not it, for the history list\'s search');
+        'and keeps the first prompt when the title is something else, for the history list\'s search');
     }
     {
       const t = setup('prompt');
@@ -131,7 +131,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       const by = Object.fromEntries(rows.map((r) => [r.id, r]));
       eq([by[renamed] && by[renamed].title, by[renamed] && by[renamed].prompt, by[plain] && by[plain].title, by[plain] && 'prompt' in by[plain]],
         ['Budget', 'Check the quarterly budget numbers', 'Fix the flaky test', false],
-        'a renamed conversation\'s row has its first prompt; one titled by its first prompt has none beside it');
+        'a renamed conversation\'s row carries its first prompt; a row whose title is its first prompt carries no separate prompt');
     }
     {
       const t = setup('live');

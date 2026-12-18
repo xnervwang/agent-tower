@@ -64,8 +64,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const ids = (rows) => rows.map((r) => r.id).sort();
   const turnTaking = createEngine({ channels: () => [channel], env: process.env, listReuseMs: 0 });
   try {
-    /* The stand-in lists A's sub-agent in /w (test/fake-codex-app-server.js), so the first window has /w too: the engine
-       lists only the rows of a window's folders. */
+    /* The stand-in lists A's sub-agent in /w (test/fake-codex-app-server.js), and the engine lists only rows in a
+       window's folders. */
     const a1 = await turnTaking.listSessions({ folders: [dirA, '/w'] });
     const readA = readsOf(A);
     const b1 = await turnTaking.listSessions({ folders: [dirB] });
