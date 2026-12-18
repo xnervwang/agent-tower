@@ -49,7 +49,7 @@ To set up Bedrock through Agent Tower, set your profile and Region in your User 
 | `agentTower.chat.bedrock.region` | `AWS_REGION` |
 | **Set Amazon Bedrock API Key** | `AWS_BEARER_TOKEN_BEDROCK` |
 
-Agent Tower stores your Bedrock API key in VS Code's secret storage on your computer. Over Remote-SSH, Agent Tower reads the key from your computer and passes it to OpenCode on the remote machine. To remove the key, run **Clear Amazon Bedrock API Key**. When you change the profile, Region or key, Agent Tower restarts OpenCode after any running OpenCode turns end.
+Agent Tower stores your Bedrock API key in VS Code's secret storage on your computer. Over Remote-SSH, Agent Tower reads the key from your computer and passes it to OpenCode on the remote machine. To remove the key, run **Clear Amazon Bedrock API Key**. When you change the profile, Region or key, Agent Tower restarts OpenCode after any running OpenCode turns, background commands and subagents end.
 
 You can also configure Bedrock in `~/.config/opencode/opencode.json`. Use the example for your OpenCode version and replace `<profile>` with your profile and `us-east-1` with your Region.
 
@@ -90,7 +90,7 @@ OpenCode reads its environment only when it starts. With `agentTower.chat.runInB
 
 Each time a window opens or reloads and connects to the background process, Agent Tower compares the window's environment with the environment OpenCode started with. It checks variables whose names start with `AWS_` or end in `_API_KEY`, plus `OPENCODE_CONFIG`, `OPENCODE_CONFIG_DIR` and `OPENCODE_CONFIG_CONTENT`. Values you set with `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the Bedrock API key command take precedence over the matching variables.
 
-If a value differs, for example because you restarted VS Code with another `AWS_PROFILE`, Agent Tower waits for running OpenCode turns to finish and then stops OpenCode. Your next message in an OpenCode conversation starts it again with that window's environment. To stop the background process and all its conversations at once, run **Stop Background Conversations**. Reopen the conversation to start OpenCode with the new environment.
+If a value differs, for example because you restarted VS Code with another `AWS_PROFILE`, Agent Tower waits for running OpenCode turns, background commands and subagents to finish and then stops OpenCode. Your next message in an OpenCode conversation starts it again with that window's environment. To stop the background process and all its conversations at once, run **Stop Background Conversations**. Reopen the conversation to start OpenCode with the new environment.
 
 ### Other providers
 
@@ -106,7 +106,7 @@ The test can also report `OpenCode <version> lists N models, none on Amazon Bedr
 
 ### Restarting OpenCode
 
-Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn; messages you send meanwhile go to the old OpenCode process.
+Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `agentTower.chat.opencode.environment`, `agentTower.chat.todoList`, `agentTower.chat.bedrock.profile`, `agentTower.chat.bedrock.region` or the stored Bedrock API key. It waits until no OpenCode conversation is running a turn, a command in the background or a subagent; messages you send meanwhile go to the old OpenCode process.
 
 ## Settings
 
@@ -115,10 +115,10 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 | `agentTower.chat.openCodeModels` | `auto` | Whether model lists include OpenCode's own free models, which run on opencode.ai: `auto` while no other provider is connected, `show` always, `hide` never, which also turns off OpenCode's own provider |
 | `agentTower.chat.opencode.path` | empty | The `opencode` program. Empty, Agent Tower looks on PATH and in the folders OpenCode's installers use |
 | `agentTower.chat.opencode.askPermissions` | `true` | Asks before OpenCode edits files, runs commands, fetches web pages, or reads or writes files outside the project, in place of your OpenCode configuration's permission rules for those actions |
-| `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it once no conversation is running a turn |
+| `agentTower.chat.opencode.environment` | `{}` | Environment variables for OpenCode. A change restarts it once no conversation is running a turn or background work |
 | `agentTower.chat.bedrock.profile` | empty | The AWS profile OpenCode uses for Amazon Bedrock, as `AWS_PROFILE` |
 | `agentTower.chat.bedrock.region` | empty | The AWS Region OpenCode uses for Amazon Bedrock, as `AWS_REGION` |
-| `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn |
+| `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn or background work |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom [token mode](token-costs.md) |
 
 Set `agentTower.chat.openCodeModels` and `agentTower.chat.todoList` in your user settings. While conversations run in the background, one OpenCode process serves every VS Code window on the machine and starts with these two settings, so a workspace can't have values of its own.

@@ -14,6 +14,9 @@
  *     of the message whose turn runs answered as sent, once;
  *   - its engine cannot leave its programs (no suspend()): the host waits while a turn runs or work is left running,
  *     and hands over once that is over;
+ *   - its engine leaves its programs but not the messages a conversation holds back behind its turn (suspendDropsHeld,
+ *     as OpenCode's): with such a message the host waits, and the restart command's list says the conversation is not
+ *     kept, until the message has gone to the program;
  *   - a window of a build installed earlier, loaded later, leaves the host of the newer build where it is.
  *
  * The moments are fixed by the checks, not by waiting: a turn is held until the check lets it end (or the engine lets
@@ -43,7 +46,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
    * HOLD begins a turn that works until release() ends it; suspend() lets go of it instead, its send() resolving with
    * nothing, as Claude Code's engine does for a program it leaves to finish its turn.
    */
-  function setUp(name, suspends) {
+  function setUp(name, suspends, { dropsHeld = false } = {}) {
     const base = tmp(name);
     const d = dirs(base);
     const fake = createFakeEngine();
@@ -56,6 +59,9 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const subs = new Set();
       w.on = (fn) => { subs.add(fn); const off = conv.on(fn); return () => { subs.delete(fn); off(); }; };
       const emit = (ev) => { for (const fn of [...subs]) fn(ev); };
+      /* A message held back behind the turn, as an engine says one (userMessage `held`), and the same message taken up. */
+      w.holdBack = (messageId) => emit({ type: 'userMessage', text: 'held', messageId, held: true, at: Date.now() });
+      w.takeUp = (messageId) => emit({ type: 'userMessage', text: 'held', messageId, at: Date.now() });
       w.send = (text, extra) => {
         if (text !== HOLD) return conv.send(text, extra);
         counts.holdSends += 1;
@@ -82,6 +88,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       createSession: async (cwd) => wrap(await fake.engine.createSession(cwd)),
       session: async (id) => wrap(await fake.engine.session(id)),
       ...(suspends ? { suspend: async () => { counts.suspended += 1; for (const end of holds.splice(0)) end(true); } } : {}),
+      ...(dropsHeld ? { suspendDropsHeld: true } : {}),
     };
     const release = () => { for (const end of holds.splice(0)) { counts.released += 1; end(false); } };
     const logs = [];
@@ -183,6 +190,31 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
         "the window's send of the message whose turn ran across is answered as sent before the host goes: neither dropped nor sent again");
     } catch (e) {
       bad(`a handover while a turn runs: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
+    } finally { await k.tearDown(); }
+  }
+
+  /* ── An engine that leaves its programs but not the messages held back behind a turn: the host waits for those ── */
+  {
+    const k = setUp('keeps-held', true, { dropsHeld: true });
+    try {
+      const h1 = k.makeHost('b1', OLD);
+      await h1.listen();
+      const w1 = k.window('b1', 100, OLD);
+      const c = await w1.createSession(k.base, {});
+      await c.history();
+      const sending = c.send(HOLD);
+      await until(() => k.holds.length === 1 && h1.busy(`opencode:${c.id}`));
+      const conv = h1.records.get(`opencode:${c.id}`).conv;
+      conv.holdBack('m-held-1');
+      const listed = async () => ((await remote.askHost('conversations', { d: k.d })) || []).find((x) => x.id === c.id) || {};
+      eq([(await listed()).keeps, await k.askOver()], [false, { yielding: false }],
+        'with a message held back behind the turn, the restart command\'s list says the conversation is not kept, and a newer build\'s request has the host wait');
+      conv.takeUp('m-held-1');
+      await until(() => h1.exited, 5000);
+      eq([h1.exited === true, k.counts.suspended], [true, 1], 'once the message has gone to the program, the host hands over, its engine suspended');
+      await Promise.race([sending, wait(2000)]);
+    } catch (e) {
+      bad(`a handover with a message held back: ${(e && e.stack) || e}; host log: ${k.logs.slice(-12).join(' | ').slice(0, 2000)}`);
     } finally { await k.tearDown(); }
   }
 

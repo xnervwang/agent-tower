@@ -31,10 +31,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
       { kind: 'other', label: 'Claude Code\'s panel in this window', detail: ['pid 7101', `in ${panel.cwd}`], running: false, pid: 7101, official: 'claude', thisWindow: true },
       'a Claude Code panel process under this window\'s extension host is Claude Code\'s panel in this window, with its pid');
     eq(S.placeOf({ ...panel, pid: 7202 }, { home, hostPids: [host], descends }),
-      { kind: 'other', label: 'Claude Code\'s panel', detail: ['pid 7202', `in ${panel.cwd}`], running: false, official: 'claude' },
-      'one under another extension host is the panel of another window: official, not this window\'s');
+      { kind: 'vscode', label: `another VS Code window in ${panel.cwd}`, detail: ['pid 7202'], running: false, pid: 7202, official: 'claude' },
+      'one under another extension host is the panel of another window: official, open in that VS Code window, not this window\'s');
     eq([S.placeOf(panel, { home }), S.placeOf(panel, { home, hostPids: [], descends: () => true })].map((e) => [e.label, e.official, 'thisWindow' in e, 'pid' in e]),
-      [['Claude Code\'s panel', 'claude', false, false], ['Claude Code\'s panel', 'claude', false, false]],
+      [[`another VS Code window in ${panel.cwd}`, 'claude', false, true], [`another VS Code window in ${panel.cwd}`, 'claude', false, true]],
       'without the extension host\'s pid no panel is taken for this window\'s');
     eq(['cli', 'sdk-cli', 'claude-desktop'].map((e) => { const x = S.placeOf({ ...panel, entrypoint: e }, { home, hostPids: [host], descends, tty: () => '' }); return ['official' in x, 'thisWindow' in x]; }),
       [[false, false], [false, false], [false, false]],
@@ -77,9 +77,10 @@ module.exports = async ({ eq, note, tmp, root }) => {
     record(process.ppid, other);
     const placeIn = (rows, id) => ((rows.find((r) => r.id === id) || {}).elsewhere || []).map((e) => ({ label: e.label, official: e.official, thisWindow: e.thisWindow === true, pid: e.pid || 0 }));
     const rows = await engine.listSessions({ folders: [cwd] });
+    const otherWindow = `another VS Code window in ${cwd}`.length <= 80 ? `another VS Code window in ${cwd}` : 'another VS Code window';
     eq([placeIn(rows, here), placeIn(rows, other)],
-      [[{ label: 'Claude Code\'s panel in this window', official: 'claude', thisWindow: true, pid: k.pid }], [{ label: 'Claude Code\'s panel', official: 'claude', thisWindow: false, pid: 0 }]],
-      'a row open in the panel of the window the engine runs in says so and carries the panel\'s pid; one open in another window\'s panel does not');
+      [[{ label: 'Claude Code\'s panel in this window', official: 'claude', thisWindow: true, pid: k.pid }], [{ label: otherWindow, official: 'claude', thisWindow: false, pid: process.ppid }]],
+      'a row open in the panel of the window the engine runs in says so and carries the panel\'s pid; one open in another window\'s panel is open in that window');
     /* In the conversation host the engine does not run in a window's extension host: the window names its own. */
     const named = await engine.listSessions({ folders: [cwd], hostPid: process.ppid });
     eq(placeIn(named, other), [{ label: 'Claude Code\'s panel in this window', official: 'claude', thisWindow: true, pid: process.ppid }],
