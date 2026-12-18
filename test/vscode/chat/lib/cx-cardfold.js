@@ -5,9 +5,9 @@
 'use strict';
 /*
  * An open command request on a Codex conversation's page, for test/vscode/chat/run.js, its fold button level with the
- * title's first line in the card's top right corner, with the page 262 and 400 pixels wide: the button keeps no line of
+ * title's first line in the card's top right corner. At page widths of 262 and 400 pixels the button keeps no line of
  * its own under "Allow this command?" (media/claude-look.css, the request card), sits inside the card's edge clear of the
- * question's words with nothing over it, and is square with its chevron whole. The conversation is a new Codex
+ * question's words with nothing over it, and is square, its chevron whole inside it. The conversation is a new Codex
  * conversation on the stand-in app-server (lib/cx-timeline-rows.js), with a made-up turn posted to its page the way the
  * extension posts one.
  */
@@ -33,8 +33,7 @@ function viewOf(now) {
   ], now);
 }
 
-/* In the page: the open request card, its title, the question's lines, the fold button with its chevron, and whether
-   the point in the fold button's middle is the button's own. */
+/* In the page: the open request card and its fold button. */
 function readCard() {
   const card = document.querySelector('#log .permission:not(.settled)');
   const title = card && card.querySelector('.perm-title');
@@ -91,15 +90,14 @@ async function run(t) {
       const foldMid = (got.fold.top + got.fold.bottom) / 2;
       /* A button dropped onto a line of its own, or riding high over the card's top, is more than 3px off the first
          line's middle. */
-      check(Math.abs(foldMid - lineMid) <= 3, `${at}: the fold button is level with the first line of "Allow this command?", its middle within 3px of that line's, not on a line of its own`,
+      check(Math.abs(foldMid - lineMid) <= 3, `${at}: the fold button is level with the first line of "Allow this command?"`,
         { foldMid, lineMid, fold: got.fold, card: got.card, label: got.label, line: got.line });
-      /* Fails for a button pushed over the card's 1px edge, onto the question's words, or under something drawn over it. */
       check(got.fold.right <= got.card.right - 1 + 0.5 && got.fold.top >= got.card.top + 1 - 0.5 && got.fold.left >= got.firstRight && got.foldOwn,
-        `${at}: the fold button is inside the card's edge, clear of the question's first line, and the point in its middle is its own`,
+        `${at}: the fold button is inside the card's edge, clear of the question's first line, with nothing drawn over its middle`,
         { fold: got.fold, card: got.card, firstRight: got.firstRight, own: got.foldOwn });
       const c = got.chevron;
       check(Math.abs(got.fold.width - got.fold.height) <= 1 && !!c && c.w > 0 && c.h > 0 && c.w <= c.room[0] && c.h <= c.room[1] && c.centred,
-        `${at}: the fold button is square, not squashed, and its chevron lies wholly inside it, in its middle`, { fold: got.fold, chevron: c });
+        `${at}: the fold button is square and its chevron lies wholly inside it`, { fold: got.fold, chevron: c });
       check(Math.abs(got.title.height - got.line * got.lineCount) <= 1.5, `${at}: the title is only as tall as the question's ${got.lineCount} line(s), with no line for the button`,
         { title: got.title.height, line: got.line, lines: got.lineCount });
       if (width === 400) check(got.lineCount === 1, `${at}: "Allow this command?" is one line`, got);
