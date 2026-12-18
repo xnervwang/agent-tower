@@ -66,7 +66,7 @@ const RESCUE = /^agent-work-plan-plans-/;
 /*
  * The model, effort and permission mode kept for each conversation, in the Claude engine's folder (CHOICES under
  * ENGINES): Agent Plus kept the same file the same way in its storage folder of each VS Code profile
- * (<globalStorage>/<extension>/claude), and Agent Tower keeps it in its folder for the whole machine
+ * (<globalStorage>/<extension>/claude), and Agent Tower keeps it in its machine-wide folder
  * (src/engines/claude/choices.js), { <session id>: { model, effort, mode, rewindAt, rewindBefore, at } }, with only the
  * newest CHOICES_MAX by `at`. Claude Code Plus kept each conversation's model and effort in files of its own in its global
  * storage (PLUS_CHOICES), <folder>/<session id>.json holding { v: 1, model, at } or { v: 1, effort, at }, its model
@@ -74,7 +74,7 @@ const RESCUE = /^agent-work-plan-plans-/;
  */
 const CHOICES = 'claude/claude-choices.json';
 /*
- * The engines whose own files Agent Tower keeps in its folder for the whole machine, <home>/.agent-tower/ENGINES/<engine>
+ * The engines whose own files Agent Tower keeps in a machine-wide folder, <home>/.agent-tower/ENGINES/<engine>
  * (src/engines/data-dir.js), which every window and the conversation host read and write as they run; an engine brings
  * in what its storage folders of the VS Code profiles held only the first time it starts with that folder, so what
  * Agent Plus kept for them in its storage folders (<its storage>/<engine>) goes straight into that folder (mergeMachine).
@@ -86,7 +86,8 @@ const MACHINE_ENGINES = Object.freeze(['claude', 'codex']);
    STATE_FILE and page-info.js WINDOWS_FILE) and the lists (data-merge.js LISTED), merged entry by entry. */
 const ENTRY_FILES = Object.freeze([...new Set([...claudeData.KEYED, 'supervisor-choices.json', 'codex-skill-settings.json', 'codex-windows.json'])]);
 const LIST_FILES = Object.freeze([...claudeData.LISTED]);
-/* data-dir.js MARK, the record of an engine's own merge, which is the engine's alone. */
+/* data-dir.js MARK, the record of which folders an engine has merged; it is left out of copies, so that an engine's
+   record says only what it merged itself. */
 const MERGE_MARK = '.merged-from.json';
 const CHOICES_MAX = 2000;
 const PLUS_STORAGE = 'xnervwang.claude-code-plus';
@@ -1495,7 +1496,7 @@ function gatherChat(run, finishing) {
   } else run.say(`    ${c.oap} left alone (--no-opencode-agent-plus)`);
 }
 
-/* Step 6: the conversation host's engine folders, into the engines' folders for the whole machine (mergeMachine). */
+/* Step 6: the conversation host's engine folders, into the engines' machine-wide folders (mergeMachine). */
 function gatherEngines(run) {
   const { c } = run;
   const from = path.join(c.ap, ENGINES), to = path.join(c.tower, ENGINES);
@@ -1505,8 +1506,8 @@ function gatherEngines(run) {
   run.expects.push({ kind: 'files', what: 'the engines\' folders', target: to, items: r.expect });
 }
 
-/* The entries an entry file (ENTRY_FILES) or list file (LIST_FILES) holds: an object or an array; undefined when the
-   file is not there, null when it does not hold that. */
+/* What an entry file (ENTRY_FILES) or list file (LIST_FILES) holds, as an object or an array; undefined when the file
+   is not there, null when it holds something else. */
 function entriesOf(file, list) {
   if (!lstatOr(file)) return undefined;
   const d = readJson(file);
@@ -1517,13 +1518,13 @@ function entriesOf(file, list) {
 const entryAt = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : v && typeof v === 'object' && Number.isFinite(Number(v.at)) ? Number(v.at) : 0);
 
 /*
- * Brings into `target`, a folder of the engines' folders for the whole machine (ENGINES, or one engine's in it), what
- * `sources` hold that it lacks, and replaces nothing it holds: an engine reads and writes these files as it runs, from
- * every window and the conversation host, so what is there is the newest. A file of ENTRY_FILES that the target holds
- * gets the entries of keys it lacks, of one key the one written last among `sources` (entryAt, else the later file); one
- * of LIST_FILES gets the entries it lacks, each once; any other file comes in only where the target has none. A file
- * of the target that does not parse as its kind is left as it is, and named. `skip(rel, isDir)` leaves entries of
- * `sources` out, as walk() takes it; the engines' own merge records (MERGE_MARK) are left out too.
+ * Brings into `target`, one of the engines' machine-wide folders (ENGINES, or one engine's in it), what `sources` hold
+ * that it lacks, and replaces nothing it holds: these files are in use as the engines run (see ENGINES), so what is
+ * there is the newest. A file of ENTRY_FILES that the target holds gets the entries for the keys it lacks, and where
+ * `sources` have several for one key, the one written last (entryAt, else the later file); one of LIST_FILES gets the
+ * entries it lacks, each once; any other file comes in only where the target has none. A target file that does not
+ * parse as its kind is left alone and reported. `skip(rel, isDir)` leaves entries of `sources` out, as walk() takes it;
+ * the engines' own merge records (MERGE_MARK) are left out too.
  * Returns { copied: [rel], merged: [rel], entries, expect }: the files copied, the files merged into and the entries
  * they take, and every file the target holds of `sources`.
  */
@@ -1625,14 +1626,13 @@ function plusChoices(folder) {
 }
 
 /*
- * Step 7, for the model and effort kept for each conversation, into the Claude engine's folder for the whole machine
- * (CHOICES under ENGINES), conversation by conversation: every window and the conversation host read and write that
- * file as they run, so a conversation it has an entry for keeps that entry as it is. Of the others, Agent Plus's entry
- * of the global storage folders `pairs` is taken, the one written last (`at`) where two profiles have one; then each
- * conversation's model and effort that Claude Code Plus kept beside them goes in where the entry has none (a string,
- * '' included, counts as one), and only the newest CHOICES_MAX are kept. Finish runs it again after the uninstalls,
- * when Claude Code Plus's folders may be gone (VS Code removes an uninstalled extension's storage when it next starts),
- * and what came from them is in the file by then.
+ * Step 7, for the model and effort kept for each conversation, into the Claude engine's machine-wide folder (CHOICES
+ * under ENGINES), conversation by conversation: that file is in use as the engine runs, so an entry already there stays
+ * as it is. Of the others, Agent Plus's entry of the global storage folders `pairs` is taken, the one written last
+ * (`at`) where two profiles have one; then each conversation's model and effort that Claude Code Plus kept beside them
+ * goes in where the entry has none (a string, '' included, counts as one), and only the newest CHOICES_MAX are kept.
+ * Finish runs it again after the uninstalls, when Claude Code Plus's folders may be gone (VS Code removes an
+ * uninstalled extension's storage when it next starts), and what came from them is in the file by then.
  */
 function gatherChoices(run, pairs) {
   const target = join(path.join(run.c.tower, ENGINES), CHOICES);
@@ -1709,9 +1709,9 @@ function gatherChoices(run, pairs) {
 
 /*
  * Step 7: VS Code's global and workspace storage of the extension. Of a global storage folder, the folders of the
- * engines Agent Tower keeps a folder for the whole machine for (MACHINE_ENGINES) go into those (mergeMachine), and the
- * model and effort of each conversation into the Claude engine's (gatherChoices); the rest goes into Agent Tower's
- * storage folder beside it.
+ * engines that have a machine-wide folder (MACHINE_ENGINES) go into those (mergeMachine), and the model and effort of
+ * each conversation into the Claude engine's (gatherChoices); the rest goes into Agent Tower's storage folder beside
+ * it.
  */
 function gatherStorage(run) {
   const { c } = run;

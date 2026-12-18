@@ -42,5 +42,5 @@ test('a Claude Code and an OpenCode page name the message box Message input', ()
 test('a Codex page leaves its box unnamed but for the placeholder', () => {
   const box = boxOf('codex');
   assert.doesNotMatch(box, /aria-label=/);
-  assert.match(box, / placeholder="Ask Codex"/);
+  assert.match(box, / placeholder="Ask Codex anything\. @ to use plugins or mention files"/);
 });

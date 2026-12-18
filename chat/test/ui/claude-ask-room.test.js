@@ -86,12 +86,12 @@ test('the card\'s room, as the panel works it out from its view, its height incl
   assert.ok(Math.abs(room(797, 118) - 557.9) < 0.01 && Math.abs(room(697, 118) - 487.9) < 0.01 && room(497, 90) === 407);
 });
 
-test('only the questions\' box scrolls, held to the room less 8.5 of its lines and the row under it', () => {
+test('only the questions\' box scrolls, held to the room less 8.5 of its lines, the row under it and the second answer\'s row', () => {
   const box = rule(`${CARD} .q-form`);
   assert.match(box, /--q-em: calc\(var\(--vscode-chat-font-size, 13px\) \* 1\.1\);/);
-  assert.match(box, /max-height: calc\(clamp\(4 \* var\(--q-em\), var\(--room\) - 8\.5 \* var\(--q-em\), var\(--list-cap\)\) - var\(--count-row, 0px\)\);/);
+  assert.match(box, /max-height: calc\(clamp\(4 \* var\(--q-em\), var\(--room\) - 8\.5 \* var\(--q-em\), var\(--list-cap\)\) - var\(--count-row, 0px\) - var\(--always-row, 0px\)\);/);
   assert.match(box, /overflow-y: auto;[\s\S]*scroll-padding-block: 16px;[\s\S]*scrollbar-gutter: stable;/);
-  assert.match(rule(`${CARD}[data-question-text] .q-form`), /max-height: calc\(max\(4 \* var\(--q-em\), var\(--room\) - 8\.5 \* var\(--q-em\)\) - var\(--count-row, 0px\)\);/);
+  assert.match(rule(`${CARD}[data-question-text] .q-form`), /max-height: calc\(max\(4 \* var\(--q-em\), var\(--room\) - 8\.5 \* var\(--q-em\)\) - var\(--count-row, 0px\) - var\(--always-row, 0px\)\);/);
   assert.match(rule(`${CARD}[data-more-row]`), /--count-row: round\(1\.7 \* var\(--vscode-chat-font-size, 13px\) - 8px, 1px\);/);
   /* The panel's figures with a question of a long paragraph: rooms of 557.9, 487.9, 468 and 407px, the row 14px. */
   const cap = (room, row) => Math.max(4 * 14.3, room - 8.5 * 14.3) - row;

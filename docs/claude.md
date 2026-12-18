@@ -196,7 +196,7 @@ For a shell command, both the card and the row in the conversation show the agen
 
 When Claude Code suggests a rule, you see it in the second answer, which might read `Allow npm test * in this project (just you)`. The underlined text in that answer shows where the rule is kept. Hover over it to see the name of its settings file, or click it to choose **This session**, **This project (just you)**, **This project (shared)** or **All projects**. The current choice is checked. Press Esc to close the menu without answering.
 
-With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. Esc declines a pending request. With `agentTower.chat.escapeStops` on (the default), Esc also stops a running turn.
+With the message box empty, press Enter to choose the highlighted answer. The highlight starts on **Yes**. You can still type in the message box while the card is open. Any message you send waits until the current turn ends. To decline the request with instructions, type what Claude Code should do instead in the box under **Deny**, then press Enter or select **Deny**. With the focus on one of the card's answers, Esc declines the request. Clicking the card's text leaves the focus in the message box. From there, Esc stops a running turn while `agentTower.chat.escapeStops` is on (the default), and otherwise declines the request.
 
 A background subagent can send you a permission request after its starting turn ends, even several turns later.
 
@@ -227,6 +227,8 @@ When Claude uses Claude Code's `AskUserQuestion` tool, you see a row of headers 
 Pick an answer and the card moves to the next question after 0.3 seconds. Select **Other** to open a box where you can type your answer.
 
 Use Left and Right to move between questions. **Next question** takes you to one you haven't answered yet. The card shows your progress, for example `1 of 2 answered`. When you're ready to send your answers, select **Submit answers** at the end of the card.
+
+When Claude Code includes a suggested permission with its questions, the card shows **Yes, and don't ask again** below **Submit answers**. For suggestions that name rules, the button text says what it allows and where the permission is kept, for example `Yes, allow AskUserQuestion for this project (just you)`. Selecting the button sends the answers you've picked so far and keeps the suggested permission.
 
 After you submit, the conversation row takes its name from the questions, showing `2 questions` if you had two. It holds the form with your answers ticked. If you close the card with its **x**, the row says `Dismissed`. Reloading doesn't change the row.
 
