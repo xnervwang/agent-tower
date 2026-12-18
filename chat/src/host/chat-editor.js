@@ -56,12 +56,11 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
 
-/* The words of the banner of a conversation another program has open: over the history on a Claude Code or OpenCode
-   page, in the message box's place on a Codex page (chat.js applyReadOnly). `where` is the engine's name for that
-   program (its error's `where`); without one the engine could not name it, nor may it follow it, so the banner does
-   not say the tab will open the conversation by itself. A Codex conversation's is Codex's own page's, its title over
-   its line (the Codex page's stylesheet sets the first line apart), whichever program has it: the session list says
-   where. */
+/* The banner text for a conversation that another program has open: over the history on a Claude Code or OpenCode page,
+   in the message box's place on a Codex page (chat.js applyReadOnly). `where` is the engine's name for that program
+   (its error's `where`); without one the engine could not name it, nor may it follow it, so the banner does not say the
+   tab will open the conversation by itself. A Codex conversation's is Codex's own page's, its title over its line (the
+   Codex page's stylesheet sets the first line apart), whichever program has it: the session list says where. */
 const CODEX_HELD = 'This is open in another app\nClose it there to continue here.';
 function heldText(where, engine) {
   if (engine === 'codex') return CODEX_HELD;

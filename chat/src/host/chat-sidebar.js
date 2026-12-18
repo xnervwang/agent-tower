@@ -748,7 +748,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     if (items.length && view && view.webview === w && !holder) Promise.resolve(w.postMessage({ type: 'homePicked', items })).catch(() => {});
   }
   /* The agent, model or Claude Code starting mode of new conversations changed (standby.key()): the empty view is drawn
-     again, and the home page is Codex's, or no longer. */
+     again, and the home page switches to or from Codex's. */
   const confSub = vscode.workspace && typeof vscode.workspace.onDidChangeConfiguration === 'function'
     ? vscode.workspace.onDidChangeConfiguration((e) => { if (e && typeof e.affectsConfiguration === 'function' && ['engine', 'model', 'claude.initialPermissionMode'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) { restand(); tellHome(); } })
     : null;

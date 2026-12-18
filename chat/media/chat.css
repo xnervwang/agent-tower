@@ -102,7 +102,7 @@ body[data-ground="both"]:not([data-agent="Codex"]) :is(.tool-body, .md pre) {
    call's change (an edit's or a write's lines) and a code block are the page's well (--cc-well, media/claude-look.css),
    darker than the side bar's background, as the panel's new look draws them there. In a light theme's side bar a
    command's box is that well too, the editor's background, inside the thin line the panel draws round it there. On a
-   Codex page only the command's box is (its well is given in a shell call's row alone, claude-look.css). */
+   Codex page only the command's box is (claude-look.css gives the well in a shell call's row). */
 :root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast):not([data-agent="Codex"]) :is(.tool.cc-shell > .tool-body, .tool-body:has(> .tool-diff.cc-row:not([hidden])), .md pre),
 :root:not([data-place="tab"]) body.vscode-dark:not([data-ground]):not(.vscode-high-contrast)[data-agent="Codex"] .tool.cc-shell > .tool-body {
   background: var(--cc-well);
@@ -463,10 +463,10 @@ button:focus-visible, select:focus-visible, summary:focus-visible, input:focus-v
   height: 1px;
 }
 /* The wordmark's row takes the room of the panel's wordmark, 1.6 times the text size high (at most 11% of the page's
-   width) with 14px under it, the line right under that and the list 10px further down, so that the block is as high
-   as the panel's, gives way where the panel's does and puts its wordmark where the panel's goes. Over Learn Claude
-   Code the wordmark has the panel's 20px under it and the block takes back the gap after it, so that the card starts
-   21px under the wordmark, with the block's 1px end, as the panel's checklist does. */
+   width) with 14px under it, the line right under that and the list 10px further down, so that the block matches the
+   panel's in its height, in where it shrinks and in where its wordmark sits. Over Learn Claude Code the wordmark has
+   the panel's 20px under it and the block takes back the gap after it, so that the card starts 21px under the wordmark,
+   with the block's 1px end, as the panel's checklist does. */
 #welcome .welcome-words > .wordmark {
   margin-bottom: calc(min(var(--vscode-chat-font-size, 13px) * 1.6, 11vw) + 14px - var(--wordmark));
 }
@@ -514,12 +514,11 @@ body.vscode-high-contrast #welcome, body.vscode-high-contrast-light #welcome {
   --welcome-ink-read: var(--welcome-ink);
   --welcome-quiet: var(--vscode-descriptionForeground);
 }
-/* The wordmark at the top of an empty page, --wordmark high, as the Claude Code panel's new look has its own there.
-   A Claude Code page has the official one (chat-panel.js wordmarkOf) at that height, its width following from
-   its drawing (claude-empty-page.css), the name in the strong ink. Another agent's page has the agent's logo (chat-panel.js AGENT_MARKS) and
-   its name, placed in the 24 units of the official one's height where it places its starburst and its name: the logo
-   23.06 units square, 0.13 in and 0.93 down; the name 3.94 units after it, in serif letters in the strong ink, its
-   capitals 18 units high, from 3.69 down to its line at 21.69. */
+/* The wordmark at the top of an empty page, --wordmark high, as in the Claude Code panel's new look. A Claude Code page
+   has the official one (chat-panel.js wordmarkOf) at that height, its width following from its drawing
+   (claude-empty-page.css), the name in the strong ink. Another agent's page has the agent's logo (chat-panel.js
+   AGENT_MARKS) and its name, placed in the 24 units of the official one's height where it places its starburst and its
+   name (the rules below give the units), the name in serif letters in the strong ink. */
 #welcome .wordmark {
   --wordmark: 24px;
   display: flex;
@@ -556,7 +555,7 @@ body:not(.vscode-dark):not(.vscode-high-contrast) .mark-dark, body.vscode-high-c
   display: none;
 }
 /* While Learn Claude Code shows, it takes the place of the line and the latest conversations under the wordmark, which
-   stays as high as on the empty page, as on the Claude Code panel's new look. */
+   keeps its empty-page height, as in the Claude Code panel's new look. */
 #welcome:has(> #learn:not([hidden])) .welcome-words > :is(p, #recent) {
   display: none;
 }
@@ -698,8 +697,8 @@ body.vscode-high-contrast .msg.user .user-box, body.vscode-high-contrast #pinned
 .msg.user:not(.peer) .bubble, #pinned:not(.peer) .pinned-text {
   color: var(--own-text, var(--vscode-foreground));
 }
-/* On any agent's page, without that setting, in the strong ink the panel's new look writes a message in, which their
-   times are in too. */
+/* Without that setting, your messages and their times are in the strong ink of the panel's new look, on any agent's
+   page. */
 body .msg.user:not(.peer) .bubble, body #pinned:not(.peer) .pinned-text {
   color: var(--own-text, var(--at-ink-strong));
 }
@@ -1261,9 +1260,9 @@ body.vscode-high-contrast .md pre code .code-line::after {
   white-space: pre;
 }
 /* Where a code line breaks, as the Claude Code panel's new look lets it (chat.js P.codeGlue): a held space or word does
-   not break, the first characters of a word with a "-" stay whole, and a last-resort break waits; a line longer than
-   24 characters is a container, and once it is at most 26ch wide its glue lets go and its last-resort breaks are
-   taken. A Codex block whose Wrap button is let go scrolls, and its lines are no containers. */
+   not break, the first characters of a word with a "-" stay whole, and a last-resort break waits; a line longer than 24
+   characters is a container, and once it is at most 26ch wide its glue lets go and its last-resort breaks are taken. A
+   Codex block with Wrap turned off scrolls, and its lines are not containers. */
 .md pre code .code-glue,
 .md pre code .code-arrow {
   white-space: pre;
@@ -1530,10 +1529,10 @@ body.vscode-high-contrast .md .md-table.boxed {
   gap: 4px;
   margin-top: 8px;
 }
-/* They show as the Claude Code panel's new look shows them, and as Codex's page shows a turn's actions: under the last
-   reply of the conversation's last turn while no turn follows it (.last-reply, chat.js markLines), under another while
-   the pointer or the focus is on it or it is bookmarked, and else not, keeping their place. Each rule is on
-   body[data-agent], which every chat page's body has, so that it weighs what it weighed when it left a Codex page out. */
+/* As in the Claude Code panel's new look and on Codex's page, they show under the last reply of the conversation's last
+   turn (.last-reply, chat.js markLines), under another while the pointer or the focus is on it or it is bookmarked, and
+   else not, keeping their place. Each rule is on body[data-agent], which every chat page's body has, so that it keeps
+   the specificity it had when it left Codex pages out. */
 body[data-agent] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
@@ -3012,8 +3011,8 @@ body:not([data-agent="Codex"]) .notice.level-warning .blocked-source {
   color: var(--at-ink-quiet);
   font-size: 1em;
 }
-/* The sign 15px across, 1px out into the column's edge and on the title's line, the words 6px after it and so 20px in,
-   the hook's line under them at the same left, as the panel's new look places a warning's sign. */
+/* The sign is placed as the panel's new look places a warning's sign: on the title's line and 1px out into the column's
+   edge, the words after it 20px in, and the hook's line under them at the same left. */
 body:not([data-agent="Codex"]) .notice.level-warning .blocked-head .codicon {
   align-self: flex-start;
   display: inline-flex;
@@ -3389,8 +3388,8 @@ body.vscode-high-contrast .plan-notes.numbered .plan-note-remove:hover:not(:focu
   outline-offset: -1px;
 }
 /* The button by the text selected in a plan, as the Claude Code panel's new look draws it: the main button's colours
-   with its edge, 4px 12px, the text's size at 600, and a menu's shadow, none in a high contrast theme, whose edge is
-   the focus colour under the pointer. Not on a Codex page, which keeps its own. */
+   with its edge and a menu's shadow, none in a high contrast theme, whose edge is the focus colour under the pointer.
+   Not on a Codex page, which keeps its own. */
 body:not([data-agent="Codex"]) .plan-note-btn {
   padding: 4px 12px;
   border: 1px solid transparent;
@@ -3426,8 +3425,8 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .plan-note-btn:hover {
   background: var(--vscode-editor-background);
   overflow: hidden;
 }
-/* On a Codex page the card of a turn is in the turn's last reply (chat.js placeChanges): under the reply's words, its
-   box 16px down from them as Codex's page puts it, at their left and with no dot or line of a row of its own; the
+/* On a Codex page a turn's card is in its last reply (chat.js placeChanges): under the reply's words, its box 16px
+   below them as Codex's page puts it, at their left and without the dot and line a row of its own would have; the
    reply's Copy and the buttons after it come under the card. */
 body[data-agent="Codex"] .msg.reply > .changes-card.tl {
   margin: 12px 0 0;
@@ -5890,9 +5889,8 @@ body.vscode-high-contrast[data-agent="OpenCode"] #stop {
   border-color: var(--oc-deep);
   color: #ffffff;
 }
-/* A Codex page's send button with nothing to send as the other pages' is, in the green of the extension's icon (its
-   accent at the end of this sheet): a faint green with a dimmed green mark, 18% and 64% of it, 16% under the mark in a
-   light theme. */
+/* A Codex page's send button with nothing to send looks as on the other pages, in the green of the extension's icon
+   (its accent at the end of this sheet): a faint green fill with a dimmed green mark. */
 body[data-agent="Codex"]:not(.vscode-high-contrast) #send.empty {
   opacity: 1;
   background: color-mix(in srgb, var(--cx-green) 18%, transparent);
@@ -5901,7 +5899,8 @@ body[data-agent="Codex"]:not(.vscode-high-contrast) #send.empty {
 body.vscode-light[data-agent="Codex"] #send.empty {
   background: color-mix(in srgb, var(--cx-green) 16%, transparent);
 }
-/* In a high contrast theme a Codex page's is the other pages' there too: no fill, a dashed edge, the arrow dimmed. */
+/* In a high contrast theme the Codex page's empty send button matches the other pages' too: no fill, a dashed edge, the
+   arrow dimmed. */
 body.vscode-high-contrast[data-agent="Codex"] #send.empty {
   opacity: 1;
   background: transparent;
@@ -7248,8 +7247,8 @@ body:not([data-agent="Codex"]) .diff-sign:first-child {
   color: var(--muted);
   font-weight: 600;
 }
-/* On a Codex page a file's row ends with its lines added and removed (chat.js fileHead), as Codex's page ends the row of
-   each file a patch changes: 8px after the path, the two counts 4px apart, in the numbers' own weight and colours. */
+/* On a Codex page a file's row ends with its lines added and removed (chat.js fileHead), as Codex's page ends the row
+   of each file a patch changes, in the numbers' own weight and colours. */
 .diff-row.d-file > .d-file-count {
   display: inline-flex;
   gap: 4px;
@@ -7797,8 +7796,8 @@ body.vscode-high-contrast .focus-line.tl.goes-on::before {
 /* ---------- narrow log ---------- */
 
 /* In a narrow log the time and figures would leave the first lines of a message only a sliver of room before they wrap
-   to the left edge. Your messages on any agent's page keep their time at the start of their first line, as the panel's
-   look writes it in any width and as their pinned copy has it. */
+   to the left edge. Your messages on any agent's page keep their time at the start of their first line at any width, as
+   in the panel's look and in their pinned copy. */
 @container (max-width: 600px) {
   .tl > .meta {
     float: none;
@@ -7998,8 +7997,8 @@ button.fork.msg-actions.open {
 .ctx-pill.ctx-file #addSelection::before {
   content: '\ea7b';
 }
-/* A file's name in two parts (chat.js renderCtx): where the pill is too narrow for it, the first part is cut short
-   and the extension stays, as the Claude Code panel's new look cuts it. */
+/* A file's name in two parts (chat.js renderCtx): where the pill is too narrow for it, the first part is cut short and
+   the extension stays, as in the Claude Code panel's new look. */
 .ctx-pill #addSelection:has(> .ctx-name-start) {
   display: flex;
   align-items: center;
@@ -8310,9 +8309,10 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::
 #pageHead ~ #bottom #tools #historyBtn {
   display: none;
 }
-/* A Codex page's header in a tab is the new look's (claude-page-head.css), measured from the column's edges as a Codex
-   page lays out its log and its message box, the page's sides; Codex's More and Settings, and the spinner in place of
-   the history button's clock while a Codex conversation is in progress (codex-chrome.js), as large as the drawn marks. */
+/* In a tab a Codex page has the new look's header (claude-page-head.css), measured from the column's edges as a Codex
+   page lays out its log and its message box, the page's sides. Codex's More and Settings, and the spinner in place of
+   the history button's clock while a Codex conversation is in progress (codex-chrome.js), are as large as the drawn
+   marks. */
 body[data-agent="Codex"] #pageHead.cc-head {
   --chat-edge: var(--page-side);
 }
@@ -8392,7 +8392,7 @@ body:not([data-agent="Codex"]).vscode-high-contrast #recent .recent-needs {
   background: var(--vscode-list-hoverBackground);
   outline: none;
 }
-/* A row with the keyboard is ringed in the focus colour, its corners rounded, and not filled, as the Claude Code
+/* A row with keyboard focus is ringed in the focus colour, its corners rounded, and not filled, as the Claude Code
    panel's new look rings its recent sessions. */
 #recent .recent-row:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
@@ -8747,11 +8747,10 @@ body.read-only #welcome {
   display: none;
 }
 /* A Codex conversation open in another app, which the page sends nothing to: the banner in the message box's place
-   (chat.js applyReadOnly), as Codex's page draws its notice there in place of its composer. A box as wide as the
-   message box, its corners 24px round, a hairline round it and the page's ground in it; 16px over and under, 20px
-   before the lock and 12px after Retry. The title in bold in the text's colour over the line in the quiet ink, Retry a
-   ghost button after a hairline of its own; in a box at most 400px wide the hairline goes across under the words and
-   Retry is in the middle under it. The message box, Work locally, the goal bar and the plan's question are not drawn
+   (chat.js applyReadOnly), as on Codex's page. A box as wide as the message box, with round corners, a hairline border
+   and the page's ground inside. The title is in bold in the text's colour over the line in the quiet ink, Retry a ghost
+   button after a hairline of its own; in a box at most 400px wide the hairline goes across under the words and Retry is
+   in the middle under it. The message box, Work locally, the goal bar and the plan's question are not drawn
    meanwhile. */
 body[data-agent="Codex"] .held-bar.held-box {
   container-type: inline-size;
@@ -9066,8 +9065,7 @@ body .msg.user .user-box {
   border-radius: var(--at-radius);
   padding: 6px 12px 6px 10px;
 }
-/* On any agent's page, the room the panel's new look leaves around your message's words, 7px over and under them and
-   11px after them, and the 8px the panel's look leaves after its bar. */
+/* On any agent's page, the room the panel's new look leaves around your message's words and after its bar. */
 body .msg.user .user-box:where(*) {
   padding: 7px 11px 7px 8px;
 }
@@ -9401,24 +9399,24 @@ body:not([data-agent="Codex"]) :is(.tool.open:not(.has-prompt), .tool.has-prompt
 }
 /* And a reply's words 26.5px under the box, as the panel starts a reply's row under any row with the same 8px whatever
    that row ends in: 14.5px of room, the reply's words 12px into their row. claude-box-foot.css gives an open call's box
-   this room; here a call whose subagent's steps are not shown under it and an answered question's form get it too. A
-   reply that remarks on the call after it keeps its own room, and a Codex page its own. */
+   this room; here it also goes to a call whose subagent's steps are hidden and to an answered question's form. A reply
+   that remarks on the call after it keeps its own room. */
 body:not([data-agent="Codex"]) :is(.tool.has-prompt:not(:has(> .child:not([hidden]))),
   body.hide-subagents .tool.has-prompt.sub-fold, .question.settled)[data-next="reply"]:not(:has(+ .msg.reply.remark)) {
   padding-bottom: 14.5px;
 }
-/* The room under the row the log ends with at rest (chat.js markLines puts data-log-end on it), scrolled to its end:
-   16px over the bar's fading strip, so 40px over the message box, the same under a reply, a note, a compaction's line,
-   a failed reply or a turn's end, in place of the row's own room under it, so that the conversation's end does not sit
-   on the strip. Any other row keeps the bar's room alone, and a Codex page its own. The working line, never marked,
-   in the selector only so that the rule wins over a row's own rule for its room. */
+/* The room under the last row of the log at rest (chat.js markLines puts data-log-end on it), scrolled to its end: 16px
+   over the bar's fading strip, so 40px over the message box, the same under a reply, a note, a compaction's line, a
+   failed reply or a turn's end, in place of the row's own room under it, so that the conversation's end does not sit on
+   the strip. Any other row keeps the bar's room alone. The working line, never marked, in the selector only so that the
+   rule wins over a row's own rule for its room. */
 body:not([data-agent="Codex"]) #log > [data-log-end]:not(#status) {
   margin-bottom: 16px;
 }
-/* A row whose head is one run of the tool's name and words (tool-file-row.css, and an MCP call's, claude-call-heads.css)
-   wraps its parts: where the run does not fit beside the row's state, counts and buttons, they go on a line of their own
-   under it, so that the run is never pressed into a narrow column beside them; the run then wraps between its words
-   over the row's whole width. A Codex page keeps its own rows. */
+/* A row whose head is one run of the tool's name and words (tool-file-row.css, and an MCP call's,
+   claude-call-heads.css) wraps its parts: where the run does not fit beside the row's state, counts and buttons, they
+   go on a line of their own under it, so that the run is never pressed into a narrow column beside them, and wraps
+   between its words over the row's whole width instead. */
 body:not([data-agent="Codex"]) :is(.tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]), .tool.mcp-call) > .tool-head:not(:has(> .tool-dir:not([hidden]))) {
   flex-wrap: wrap;
   row-gap: 0;
@@ -9453,9 +9451,9 @@ body .interrupted-row::before {
   background: none;
   border: 1.5px solid var(--muted);
 }
-/* On a Codex page the row is the Claude Code panel's new look's too, as claude-interrupted.css draws it on a Claude
-   Code page: Interrupted at 12/13 of the chat's size, the row's line as high as that, the dot on the middle of that
-   line and the line down from the step above it ending half a line down the row. */
+/* On a Codex page the Interrupted row also follows the Claude Code panel's new look, as claude-interrupted.css draws it
+   on a Claude Code page: Interrupted at 12/13 of the chat's size, the row's line as high as that, the dot on the middle
+   of that line and the line down from the step above it ending half a line down the row. */
 body[data-agent="Codex"] .interrupted-row {
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
@@ -9490,12 +9488,12 @@ body .tl[data-steps="last"]::after {
   height: calc(var(--dot-mid) - 7px);
 }
 /* On a Claude Code page the dot of a call and of an answered question is on the middle of the row's first line, as the
-   Claude Code panel's new look puts it half the line's height down (.5lh): with the row's time and figures written
-   over its name, as Claude Code Plus writes them, the line of the time, also where that line wraps; the line of the
-   figures with the times off; the name's where the settings leave that line nothing to show. The line down the rows
-   goes from 7px clear of that middle on either side (--dot-mid); on a step between two others in two parts, the row's
-   over the dot and the time line's box's under it, rather than by a gradient, whose stops an older Chromium does not
-   place by the line's height. */
+   Claude Code panel's new look puts it half the line's height down (.5lh): with the row's time and figures written over
+   its name, as Claude Code Plus writes them, the line of the time, also where that line wraps; the line of the figures
+   with the times off; the name's line where the settings leave that line nothing to show. The line down the rows goes
+   from 7px clear of that middle on either side (--dot-mid); on a step between two others the line is drawn in two
+   parts, the row's over the dot and the time line's box's under it, rather than by a gradient, whose stops an older
+   Chromium does not place by the line's height. */
 body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl::before {
   top: calc(5px + .5lh - 3.5px);
 }
@@ -9517,14 +9515,14 @@ body[data-agent="Claude Code"] :is(.tool:not(.subagent), .question.settled).tl[d
   width: 1px;
   background: var(--line);
 }
-/* On an OpenCode page the dot of a call and of an answered question is level with the row's name, under the line of
-   the row's time and figures written over the name, however high the fonts make that line or however many lines it
-   takes, and on the first line where the settings leave it nothing to show. The row's own name is the anchor the dot
-   is placed by (anchor-scope keeps each row to its own), and the line down the rows by it, 7px clear of the dot's
-   middle on either side; on a step between two others the part under the dot is drawn by the time line's box, the
-   row's other box, which a gradient cannot do, since a gradient's stops cannot be placed by an anchor. Where
-   anchor-scope is not supported the rows name no anchors, and the dot falls back to the middle of the row's first
-   line under the time line, whose height the page gives the row as --cc-meta-h (claude-dot-meta.js). */
+/* On an OpenCode page the dot of a call and of an answered question is level with the row's name, under the line of the
+   row's time and figures written over the name, however high the fonts make that line or however many lines it takes,
+   and on the first line where the settings leave it nothing to show. The row's own name is the anchor the dot is placed
+   by (anchor-scope keeps each row to its own), and the line down the rows by it, 7px clear of the dot's middle on
+   either side; on a step between two others the part under the dot is drawn by the time line's box, the row's other
+   box, since a gradient's stops cannot be placed by an anchor. Where anchor-scope is not supported the rows name no
+   anchors, and the dot falls back to the middle of the row's first line under the time line, whose height the page
+   gives the row as --cc-meta-h (claude-dot-meta.js). */
 @supports (anchor-scope: all) {
   body:not([data-agent="Codex"], [data-agent="Claude Code"]) :is(.tool:not(.subagent), .question.settled).tl {
     anchor-scope: --cc-row-name;
@@ -9765,7 +9763,8 @@ body .tool.cc-shell.open > .tool-head:not(:hover):not(:focus-visible) .chev::bef
   opacity: 0;
 }
 /* Its box is one well, "$ " and the command, then what it printed on the same fill (chat.js ccShell), here without a
-   frame; every agent's page then gives it the Claude Code panel's edge, fill and room (claude-row-look.css). */
+   frame; every agent's page then gives it the border, background and padding of the Claude Code panel's box
+   (claude-row-look.css). */
 body:not(.vscode-high-contrast) .tool.cc-shell > .tool-body {
   border-color: transparent;
   background: color-mix(in srgb, var(--at-fg) 5%, transparent);
@@ -9898,8 +9897,8 @@ body .tool.shut-row:not(.open) > .tool-head .chev::before {
 body .compaction.has-summary > .compaction-line {
   cursor: pointer;
 }
-/* Focused from the keyboard (chat.js), the line and its wavy lines in the ring the panel draws round its summary: the
-   page's focus ring 1px outside it, with small corners. */
+/* Focused from the keyboard (chat.js), the line with its wavy lines gets the page's focus ring just outside it, as the
+   panel rings its summary. */
 body .compaction.has-summary > .compaction-line[role="button"]:focus-visible {
   outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder));
   outline-offset: 1px;
@@ -10180,11 +10179,10 @@ body .perm-actions button .perm-place.turns:hover, body .perm-actions button .pe
     flex-basis: auto;
   }
 }
-/* What a review in the diff tab rejected, under the folder line, as the Claude Code panel's new look writes a note on its
-   card (the same look as the note over a box while a line is cut, claude-box-cap.css .cc-cut-note): the read ink at
-   12/13 of the chat's size, 2px from what is over and under it; Show or Hide Claude's version in the control fill
-   inside a 1px hairline, corners of 4px, 6px in to its words in a medium weight, found by the pointer 4px over and
-   under it. */
+/* What a review in the diff tab rejected, under the folder line, as the Claude Code panel's new look writes a note on
+   its card (the same look as the note over a box while a line is cut, claude-box-cap.css .cc-cut-note), with Show or
+   Hide Claude's version as a button in the control fill inside a hairline, which the pointer finds a little above and
+   below it too. */
 .cc-file-note {
   flex: none;
   margin: 2px 0;
@@ -10438,8 +10436,8 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
     margin-bottom: calc(-1 * var(--tools-row-gap));
   }
   /* On a Claude Code or OpenCode page a file's pill keeps its name whole: where the line it would share has no room for
-     all of it, it goes on a line of its own, and it is cut short only where even that line has no room for it. A
-     selection's pill gives up its last word there instead (composer-fit.js). */
+     all of it, it moves to a line of its own, and is cut short only if that line is too narrow too. A selection's pill
+     gives up its last word there instead (composer-fit.js). */
   body:not([data-agent="Codex"]) #tools .ctx-pill.ctx-file {
     flex: 0 1 auto;
   }

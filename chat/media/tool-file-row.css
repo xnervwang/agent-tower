@@ -12,17 +12,17 @@
    chat.css, so that these rules win over its rules for the same parts. A Codex page keeps its own rows
    (codex-timeline.css). */
 
-/* The rows that lay their run out in sheets of their own (claude-call-heads.css, claude-call-marks.css,
+/* Some rows lay their run out in sheets of their own (claude-call-heads.css, claude-call-marks.css,
    claude-running-rows.css, claude-plan-states.css, and below for a row with a folder), and a call that asks you a
-   question, whose row shows its name alone (chat.css .tool.asking), keep the name and the words as parts of the row. */
+   question shows its name alone (chat.css .tool.asking); these rows keep the name and the words as parts of the row. */
 body:not([data-agent="Codex"]) .tool-lead {
   display: contents;
 }
-/* Any other row's run is a box of inline text in the row's line: as wide as its words, and narrower where the row
-   leaves less, its lines then wrapping between words; the row's other parts, its state, counts and buttons, stay at
-   the end of its first line, as the panel keeps them in cells of their own there. The name, a space in its run and
-   3px, then the words, as the panel's "Grep " and its 3px margin; a Read's range after its file's name in the run, its
-   space before it kept, wrapping between its words. */
+/* In any other row the run is a box of inline text in the row's line: as wide as its words, and narrower where the row
+   leaves less, its lines then wrapping between words; the row's other parts, its state, counts and buttons, stay at the
+   end of its first line, as the panel keeps them in cells of their own. The name, a space in its run and 3px, then the
+   words, as the panel's "Grep " and its 3px margin; a Read's range after its file's name in the run, its space before
+   it kept, wrapping between its words. */
 body:not([data-agent="Codex"]) .tool:not(.mcp-row, .mcp-call, .diag-row, .cc-shell, .agent-row, .bg-runs, .asking, [data-tool="ExitPlanMode"]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) > .tool-lead {
   display: flow-root;
   flex: 0 1 auto;
@@ -85,7 +85,7 @@ body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool
 body:not([data-agent="Codex"]) .tool-head:has(> .tool-dir:not([hidden])) > .tool-lead > .tool-summary {
   white-space: normal;
 }
-/* A Read's, an Edit's, a Write's or a NotebookEdit's row that draws no folder (a file at the top of the conversation's
+/* A file's row (Read, Edit, Write or NotebookEdit) that draws no folder (a file at the top of the conversation's
    folder) is such a run too, the file's name whole in it. */
 
 /* The folder takes the rest of the row, one line high; its words are cut at their start (direction: rtl) and stay in

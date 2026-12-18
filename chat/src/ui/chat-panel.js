@@ -3706,9 +3706,9 @@ ${files.scripts}
   }
 
   /* Open in editor over a Claude Code request card's cut lines: `text`, the call's own change, in a read-only editor
-     titled Proposed change, in the group beside the conversation whose front tab is a request's diff, as the Claude
-     Code panel opens it next to that diff (open-content.js). The host keeps that group the active one while the focus
-     stays on the chat page, so Beside would split a new group off it; without such a group it opens beside the chat. */
+     titled Proposed change, in the other group whose front tab is a request's diff, as the Claude Code panel opens it
+     next to that diff (open-content.js). The host keeps that group the active one while the focus stays on the chat
+     page, so Beside would split a new group off it; without such a group it opens beside the chat. */
   async openProposedChange(text) {
     if (this.disposed) return;
     const beside = this.vscode.ViewColumn ? this.vscode.ViewColumn.Beside : undefined;
@@ -3884,9 +3884,9 @@ ${files.scripts}
 
   /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
      conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
-     request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is made
-     the active one again, once. A request answered in the diff's title bar no longer waits there: closing its tab gives
-     the conversation the active place, and that is not undone. */
+     request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is
+     made the active one again, once. A request answered in the diff's title bar no longer waits there: closing its tab
+     makes the conversation the active editor, and that is left as it is. */
   keepDiffAhead(right) {
     if (this.aheadWatch) this.aheadWatch();
     if (typeof this.panel.onDidChangeViewState !== 'function') return;

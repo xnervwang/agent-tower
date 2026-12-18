@@ -24,12 +24,13 @@
  * openedBy(menu, how)         the same mark on `menu` opened by `how`, a click no key made
  * wire(how)                   the listeners for Tab, the focus leaving and a press
  *
- * The mode menu of the same pages, as the panel's mode menu: it opens with the keys left on the mode button, and Down,
- * Up, Home and End move them on to a row, which takes the focus.
+ * The mode menu of the same pages works like the panel's mode menu: it opens with the keys left on the mode button, and
+ * Down, Up, Home and End move them on to a row, which takes the focus.
  *
- * modeStep(key, at, count)    the place among `count` rows that Down, Up, Home or End takes the keys to from the row
- *                             at place `at` (-1 for none), or undefined for any other key
- * modeTarget(e, how)          the row a press `e` on the mode button or on a row of its menu moves the keys to, or null
+ * modeStep(key, at, count)    the index among `count` rows that Down, Up, Home or End moves the keys to from row `at`
+ *                             (-1 for none), or undefined for any other key
+ * modeTarget(e, how)          the row that key press `e` on the mode button or on a row of its menu moves the keys to,
+ *                             or null
  */
 (function (root, factory) {
   const api = factory();
@@ -130,7 +131,6 @@
     watchPointer({ doc, menu, area });
   }
 
-  /* Down to the next row and Up to the one before, round at the ends; Home to the first and End to the last. */
   function modeStep(key, at, count) {
     if (!(count > 0)) return undefined;
     switch (key) {
@@ -143,8 +143,8 @@
   }
 
   /* how: { rows, holder }. From the mode button `holder` the keys move on from the mode in use (the row marked
-     current), so that Down goes to the row after it and Up to the row before it; from a row, from that row. A key held
-     with Alt, Ctrl, Meta or Shift, or pressed during composition, is not the menu's. */
+     current), so that Down goes to the row after it and Up to the row before it; pressed on a row, they move on from
+     that row. A key held with Alt, Ctrl, Meta or Shift, or pressed during composition, is not the menu's. */
   function modeTarget(e, { rows, holder }) {
     if (!e || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.keyCode === 229) return null;
     const list = rows || [];
