@@ -328,7 +328,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.planBar` | `true` | Shows the [plan bar](plan-bar.md) above the message box |
 | `agentTower.chat.conversationLinks` | `true` | Turns another conversation's title or session ID in a reply into a link that opens it |
 | `agentTower.chat.replyImages` | `true` | Draws the images a reply gives by an absolute path, a `file://` address or a `data:` URL: [Images in replies](#images-in-replies) |
-| `agentTower.chat.supervisorBadgeLanguage` | `auto` | Language of the sender labels, such as `Relayed by`, and of the notice shown when a supervisor changes a conversation's model: `auto` (VS Code's display language), `chinese` or `english` |
+| `agentTower.chat.supervisorBadgeLanguage` | `auto` | Language of the sender labels, such as `Sent by`, and of the notice shown when a supervisor changes a conversation's model: `auto` (VS Code's display language), `chinese` or `english` |
 | `agentTower.chat.workPlan` | `true` | Keeps a [work plan](work-plan.md) in each Claude Code and Codex conversation and each OpenCode 2 conversation. Used only in the Custom [token mode](token-costs.md) |
 | `agentTower.chat.workPlanOfferMinTurns` | `3` | How many messages you must have sent before a conversation without a work plan is offered one |
 | `agentTower.chat.workPlanOfferMinToolCalls` | `25` | How many tool calls one turn must make before that offer |

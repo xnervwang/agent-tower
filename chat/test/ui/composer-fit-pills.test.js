@@ -84,6 +84,6 @@ test('with either step the pill goes up after the model\'s name, and the subagen
   const UP = '#tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])';
   const rule = (sel) => { const i = CSS.indexOf(sel); assert.ok(i >= 0, sel); return CSS.slice(CSS.indexOf('{', i) + 1, CSS.indexOf('}', i)); };
   assert.match(rule(`${UP} > #background {`), /order: 3;/);
-  assert.match(rule(`body[data-agent="Claude Code"] ${UP} > #subBtn {`), /order: 4;/);
+  assert.match(rule(`body[data-agent="Claude Code"] ${UP} > #subBtn {`), /order: 5;/, 'last, after the selection\'s pill too');
   assert.ok(CSS.indexOf(`${UP} > #subBtn`) > CSS.indexOf('@container composer (max-width: 400px) or style(--fit-lines: 1)'), 'on the narrow box\'s lines only');
 });

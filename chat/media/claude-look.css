@@ -1177,15 +1177,12 @@ body:not([data-agent="Codex"]) .switch-track.on > .switch-thumb {
   background: var(--vscode-button-foreground);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--at-bg) 60%, transparent);
 }
-/* A switch that is on, here and in the command menu, filled as the effort slider's fill (effort-slider.css), as the
-   panel's new look fills both: the page's accent at a lightness of at most .66 with a tenth of the theme's colour for
-   an active option in it, the accent alone in a light theme, the colour for an active option alone in a high contrast
-   one. Ultracode's keeps Ultracode's colour (chat.css). */
+/* A switch that is on, here and in the command menu, is filled as the effort slider beside it in the model menu is
+   (effort-slider.css): in the page's fill (chat.css --at-page-fill: the deeper orange of Agent Tower's icon on a Claude
+   Code page, OpenCode's blue on an OpenCode page) in a dark or a light theme, in the theme's colour for an active option
+   in a high contrast one. Ultracode's keeps Ultracode's colour (chat.css). */
 body:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
-  background: color-mix(in oklab, var(--vscode-inputOption-activeBorder, var(--at-accent)) 10%, oklab(from var(--at-accent) min(l, .66) a b / 1));
-}
-body.vscode-light:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
-  background: oklab(from var(--at-accent) min(l, .66) a b / 1);
+  background: var(--at-page-fill);
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) .switch-track.on:not(.ultracode) {
   background: var(--vscode-inputOption-activeBorder, var(--at-accent));

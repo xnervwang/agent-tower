@@ -102,6 +102,9 @@ function rolloutFile(file) {
   try { return fs.statSync(file).isFile() ? file : ''; } catch (_) { return ''; }
 }
 
+/* The namespace Codex lists request_user_input under among the tools it defers (0.177 and later), which it records the
+   call with; a call of that name in any other namespace is some MCP server's own tool. */
+const QUESTION_NAMESPACE = 'message_user';
 const read = new Map();
 function planUpdatesOf(file) {
   const none = new Map();
@@ -145,7 +148,7 @@ function planUpdatesOf(file) {
           explanation: typeof args.explanation === 'string' ? args.explanation : '', at: Date.parse(row.timestamp) || 0, index: turn.ids.length });
         continue;
       }
-      if (p.type === 'function_call' && p.name === 'request_user_input' && !p.namespace) {
+      if (p.type === 'function_call' && p.name === 'request_user_input' && (!p.namespace || p.namespace === QUESTION_NAMESPACE)) {
         let args = null;
         try { args = typeof p.arguments === 'string' ? JSON.parse(p.arguments) : p.arguments; } catch (_) { args = null; }
         if (!args || !Array.isArray(args.questions)) continue;

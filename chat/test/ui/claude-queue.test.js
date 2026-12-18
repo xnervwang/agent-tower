@@ -314,7 +314,8 @@ test('the page draws each held message as your message\'s box with Queued, and i
 
 test('on every agent\'s page the queue is the log\'s last row, each message in it your message\'s box with Queued', () => {
   assert.ok(!PAGE.includes('QUEUE_IN_LOG'), 'a Codex page too: no queue of its own over the message box');
-  for (const words of ['if (log.lastElementChild !== queuedEl || queuedEl.previousElementSibling !== statusEl) log.append(statusEl, queuedEl);',
+  for (const words of ["const [a, b] = AGENT !== 'Codex' && queuedEl.childElementCount ? [queuedEl, statusEl] : [statusEl, queuedEl];\n    if (log.lastElementChild !== b || b.previousElementSibling !== a) log.append(a, b);",
+    'if (agentQueueNow) { keepQueuedLast(); return; }',
     "if (item.kind !== 'figures') (resetting ? staged : log).appendChild(entry.el);\n        if (!resetting) keepQueuedLast();",
     '        log.replaceChildren();\n        if (loadBar && !loadBar.hidden) log.prepend(loadBar);\n        keepQueuedLast();', '(h.queued || []).map(queuedBox)',
     "const row = el('div', `msg user queued-msg${q.supervisor ? ' supervisor' : q.sender ? ' peer' : ''}`);", "const by = el('div', 'relay-by queued-from', w.full);", "row.append(el('span', 'queued-state', 'Queued'));",

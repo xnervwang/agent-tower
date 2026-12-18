@@ -83,7 +83,7 @@ test('a ring with a compaction point is outlined from 15% of the window before t
 
 test("the page writes the meter's lines into the box over the ring, with the effort the conversation is set to, and loads the ring's script before its own", () => {
   assert.match(PAGE, /for \(const line of R\.meterLines\(head, optionSels\.effort\.dataset\.current \|\| '', meterPlan\)\) out\.push\(el\('div', 'ctx-meter', line\)\);/, 'in the box');
-  assert.match(PAGE, /paintModelBtn\(!lastModels\);\n\s*paintRing\(\);/, 'again when the options change');
+  assert.match(PAGE, /paintModelBtn\(modelWaits\(\)\);\n\s*paintRing\(\);/, 'again when the options change');
   assert.deepEqual(['kit.js', 'composer.js', 'context-ring.js', 'context-usage.js', 'plan-bar.js'].map((f) => pageAt(f) - pageAt('kit.js')), [0, 1, 2, 3, 4],
     'after the kit it uses');
 });

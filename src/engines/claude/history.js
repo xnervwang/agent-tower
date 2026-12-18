@@ -8,8 +8,8 @@
  *
  * The transcript is read from its end, CHUNK bytes at a time and without blocking, and only the records the replay uses
  * are parsed; a record longer than LINE_MAX is read for its first HEAD_KEEP bytes only. historyOf() opens a
- * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes whole (none but an empty one: the
- * panel opens a short transcript from its compaction too), and of a longer one what
+ * conversation as Claude Code's panel does: a transcript of up to WHOLE_MAX bytes whole, its compactions and the turns
+ * before them too, and of a longer one what
  * follows its last compaction, from that compact_boundary record on; one with no compaction in its last READ_MAX bytes
  * whole up to that size, and beyond it as its last TURNS turns (or `turns`, when asked for). When the transcript holds
  * more, the replay begins with { type: 'earlierHistory', before }, and historyOf(file, { before }) gives the turns
@@ -134,11 +134,10 @@ const INTERRUPTED = '[Request interrupted by user';
 const CHUNK = 4 << 20;
 const LINE_MAX = 16 << 20;
 const HEAD_KEEP = 64 << 10;
-/* Opening: a transcript up to WHOLE_MAX bytes is given whole, and as Claude Code's panel opens a transcript of any
-   size from its last compaction, that is none but an empty one; a longer one from its last compaction, looked for back to
-   READ_MAX bytes; one with none there, whole up to READ_MAX bytes, else its last TURNS turns, read back to READ_MAX
-   bytes at most once there is one. */
-const WHOLE_MAX = 0;
+/* Opening: a transcript up to WHOLE_MAX bytes is given whole, as Claude Code's panel reads one of up to 5 MiB whole;
+   a longer one from its last compaction, looked for back to READ_MAX bytes; one with none there, whole up to READ_MAX
+   bytes, else its last TURNS turns, read back to READ_MAX bytes at most once there is one. */
+const WHOLE_MAX = 5 << 20;
 const TURNS = 60;
 const READ_MAX = 128 << 20;
 /* The page of turns before an earlierHistory event's place: to the start of the turn in which EARLIER_MESSAGES user or
@@ -1056,9 +1055,11 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         continue;
       }
       const compacted = compaction && /^\/compact(?:\s|$)/.test(shown.trim()) ? compaction : null;
-      if (!compacted) flushCompaction();
+      /* A compaction the program made as this message was sent comes between the turn before and this one, as Claude
+         Code's panel draws its line, and as the replay from that compaction puts it after the page before it. */
       end('endTurn', before);
       release();
+      if (!compacted) flushCompaction();
       /* A notice the engine sent (mapper.js NOTICE_HEAD) is a message nobody typed, and the turn it began the
          conversation's own, as they were while it ran; unless the program joined words the user typed meanwhile after
          its end line (chat/src/notices.js splitEnd), when the turn is the user's. */

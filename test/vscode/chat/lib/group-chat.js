@@ -7,7 +7,7 @@
  * The log as a group chat, for test/vscode/chat/run.js after its other steps: the view model's items for made-up
  * conversations of each agent (chat/src/ui/view-model.js), posted to the page of a new conversation the way the
  * extension posts them. What the user wrote and what a supervisor passed on for them are the user's messages, the second
- * with "Relayed by <supervisor>" under it; another conversation's message, a hand-off, a subagent's report and what a
+ * with "Sent by <supervisor>" under it; another conversation's message, a hand-off, a subagent's report and what a
  * `claude --bg` session handed back are other members' messages, a round mark, the sender's name and the time over a
  * grey bubble; a notice and a task's end are the program's lines, small and centred, which open to the message as it
  * came. A click on a subagent's name shows its card. Pictured in English, then in Chinese.
@@ -103,6 +103,13 @@ function readPage() {
         purpleBar: style(box).borderLeftColor === (document.body.classList.contains('vscode-light') ? 'rgb(124, 58, 237)' : 'rgb(192, 132, 252)'),
         purple: r.querySelectorAll('.sup-own').length };
     }
+    /* Agent Tower's notice to a supervisor, drawn as another conversation's message (chat.js paintTowerNotice). */
+    if (r.matches('details.tower-notice')) {
+      const raw = r.querySelector('.aside-text');
+      return { kind: 'program', tower: true, words: text(r.querySelector('.tn-words')), name: text(r.querySelector('.tn-name')),
+        mark: !!r.querySelector('.tn-mark svg') && r.querySelector('.tn-mark svg').getClientRects().length > 0, open: r.open,
+        raw: raw && raw.getClientRects().length ? raw.textContent : '' };
+    }
     if (r.matches('.sys-line')) {
       const shown = r.matches('details') ? r.querySelector(':scope > summary') : r.querySelector('.sys-words');
       /* Its words without the time and the delay in front, which the Claude Code panel's new look may hide. */
@@ -141,23 +148,23 @@ async function run(t) {
   check(kinds(r) === 'user agent relayed agent member agent member agent program agent',
     'the user\'s message, the relayed one, two members\' messages and a line of the program\'s, each answered', r.rows.map((x) => `${x.kind}: ${x.words}`));
   const [, , rel, , docs, , night, , notice] = r.rows;
-  check(rel.likeOwn && rel.purpleBar && rel.by === 'Relayed by Fleet lead' && rel.purple === 1 && !/Sent by the supervisor/.test(rel.words),
-    "the relayed message is drawn in the user's own box with the supervisor's purple bar, the supervisor's sentence on its purple patch, and Relayed by Fleet lead under it", rel);
+  check(rel.likeOwn && rel.purpleBar && rel.by === 'Sent by Fleet lead' && rel.purple === 1 && !/Sent by the supervisor/.test(rel.words),
+    "the relayed message is drawn in the user's own box with the supervisor's purple bar, the supervisor's sentence on its purple patch, and Sent by Fleet lead under it", rel);
   check(docs.name === 'Docs pass' && docs.mark === 'D' && docs.tag === '' && docs.link && docs.time && docs.above && docs.round && docs.narrow
     && docs.words === 'The docs build passes with the new flag.', "Docs pass's message: a round D, its name and time over a grey bubble as wide as its words", docs);
   check(night.name === 'Night desk' && night.mark === 'N' && night.tag === 'handoff' && night.words === 'The release branch needs your sign-off before 6 pm.',
     'the hand-off is what Night desk wrote, said by Night desk, with handoff beside its name', night);
-  check(notice.centred && !notice.dot && notice.small && !notice.open && /^Supervisor notice from Agent Tower/.test(notice.words),
-    "the supervisor's notice is a small line in the middle of the log, with no dot, folded", notice);
+  check(notice.tower && notice.mark && notice.name === 'Agent Tower' && !notice.open && /"Fix the parser" finished its turn/.test(notice.words),
+    "the supervisor's notice is Agent Tower's: its mark, its name and one line of what happened, folded", notice);
   await top();
   await picture('gc1-group-opencode', { features: ['group chat', 'message from another conversation', 'supervisor message'],
-    expect: 'A chat tab drawn like a group chat. From the top: the user\'s "Fix the flaky test in the parser." in the user\'s blue box, its reply "On it." as plain text; a second box with the same blue fill but a purple bar down its left edge, holding "Hold the merge until the nightly run is green." and, on a purple patch, "Then post the count of passing tests. (the supervisor\'s arrangement)", with small grey "Relayed by Fleet lead" right under it, the name in the link colour, and the reply "Holding the merge."; then a message from Docs pass: a small round grey mark with "D" at the left, beside it "Docs pass" in bold link colour and a small grey time, and under them "The docs build passes with the new flag." in a faint grey bubble with rounded corners that ends after its words; its reply; then the same for Night desk, an "N" mark, "Night desk" with "handoff" in grey after it and "The release branch needs your sign-off before 6 pm."; its reply; then, centred across the log in small grey words with no dot at its left, "Supervisor notice from Agent Tower: "Fix the parser" (ses_1) finished its turn. …", and the last reply. No line starting "Sent by the supervisor", "Message from \\"" or "Handoff from".' });
-  await chat.evaluate(() => { const l = [...document.querySelectorAll('#log .sys-line')].pop(); if (l) l.querySelector('summary').click(); });
+    expect: 'A chat tab drawn like a group chat. From the top: the user\'s "Fix the flaky test in the parser." in the user\'s blue box, its reply "On it." as plain text; a second box with the same blue fill but a purple bar down its left edge, holding "Hold the merge until the nightly run is green." and, on a purple patch, "Then post the count of passing tests. (the supervisor\'s arrangement)", with small grey "Sent by Fleet lead" right under it, the name in the link colour, and the reply "Holding the merge."; then a message from Docs pass: a small round grey mark with "D" at the left, beside it "Docs pass" in bold link colour and a small grey time, and under them "The docs build passes with the new flag." in a faint grey bubble with rounded corners that ends after its words; its reply; then the same for Night desk, an "N" mark, "Night desk" with "handoff" in grey after it and "The release branch needs your sign-off before 6 pm."; its reply; then Agent Tower\'s notice drawn as another conversation\'s message: Agent Tower\'s mark (a dark rounded square with three coloured parts) at its left, "Agent Tower" and a time over a grey line ""Fix the parser" finished its turn" with a chevron. …", and the last reply. No line starting "Sent by the supervisor", "Message from \\"" or "Handoff from".' });
+  await chat.evaluate(() => { const l = [...document.querySelectorAll('#log .sys-line, #log details.tower-notice')].pop(); if (l) l.querySelector('summary').click(); });
   const opened = await until(async () => { const x = await chat.evaluate(readPage); const n = x.rows.find((y) => y.kind === 'program'); return n && n.open && n.raw ? n : null; }, 5000);
   check(!!opened && opened.raw === SUP_NOTICE, 'a click on the line opens the notice as it came, under it', opened);
   await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
   await picture('gc1b-program-line-open', { features: ['group chat'],
-    expect: 'The bottom of the same log: the centred grey line of the supervisor\'s notice is open, and under it, in a faint grey box with rounded corners, the notice as it came, left-aligned on its lines: "Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:", "- "Fix the parser" (ses_1) finished its turn." and "Its reply began: …". The reply "Fix the parser is done; nothing needs you." follows.' });
+    expect: 'The bottom of the same log: Agent Tower\'s notice, its mark at its left, "Agent Tower" and a time over its grey line "\"Fix the parser\" finished its turn", is open, and under it, in the same grey bubble, the notice as it came, left-aligned on its lines, beginning "Supervisor notice from Agent Tower, not a message from the user.". Not: a dashed frame, or the notice drawn as a message of the user\'s.' });
 
   // G2. A Claude Code conversation: a subagent's messages, a task's end, SendMessage's message and a claude --bg session's.
   await post(v.claude);
@@ -189,20 +196,20 @@ async function run(t) {
   await post(v.codex);
   r = await drawn(6);
   if (!check(!!r, 'the page draws the Codex conversation', await chat.evaluate(readPage))) return;
-  check(kinds(r) === 'relayed agent member agent program agent' && r.rows[0].by === 'Relayed by Fleet lead' && r.rows[2].name === 'Docs pass' && /^Agent Tower notice/.test(r.rows[4].words),
+  check(kinds(r) === 'relayed agent member agent program agent' && r.rows[0].by === 'Sent by Fleet lead' && r.rows[2].name === 'Docs pass' && /^Agent Tower notice/.test(r.rows[4].words),
     "in a Codex conversation the relayed message is the user's, Docs pass's message a member's and the notice the program's", r.rows);
   await top();
   await picture('gc3-group-codex', { features: ['group chat'],
-    expect: 'A short made-up Codex conversation: a blue box like the user\'s own with "Run the tests again." and "Relayed by Fleet lead" small and grey under it; its reply; a round "D" mark with "Docs pass" and its time over a grey bubble "Check the docs once this turn is over."; its reply; a centred small grey line "Agent Tower notice: a command this conversation left running detached is no longer running. …" with no dot; the last reply.' });
+    expect: 'A short made-up Codex conversation: a blue box like the user\'s own with "Run the tests again." and "Sent by Fleet lead" small and grey under it; its reply; a round "D" mark with "Docs pass" and its time over a grey bubble "Check the docs once this turn is over."; its reply; a centred small grey line "Agent Tower notice: a command this conversation left running detached is no longer running. …" with no dot; the last reply.' });
 
   // G4. In Chinese.
   await setting('agentTower.chat.supervisorBadgeLanguage', 'chinese');
   await post(v.opencode);
-  const zh = await until(async () => { const x = await chat.evaluate(readPage); return x.rows.length >= 10 && x.rows[2].by === '经 Fleet lead 转达' ? x : null; }, 10000);
-  check(!!zh && zh.rows[6].tag === '转交', 'with the badge language set to chinese, the words read 经 Fleet lead 转达 and 转交', zh && zh.rows.map((x) => x.by || x.tag || ''));
+  const zh = await until(async () => { const x = await chat.evaluate(readPage); return x.rows.length >= 10 && x.rows[2].by === '由 Fleet lead 发来' ? x : null; }, 10000);
+  check(!!zh && zh.rows[6].tag === '转交', 'with the badge language set to chinese, the words read 由 Fleet lead 发来 and 转交', zh && zh.rows.map((x) => x.by || x.tag || ''));
   await top();
   await picture('gc4-group-chinese', { features: ['group chat', 'badge language'],
-    expect: 'The same OpenCode conversation as before, now with "经 Fleet lead 转达" under the relayed message and "转交" after "Night desk"; the names, the marks and the words of the messages are as before.' });
+    expect: 'The same OpenCode conversation as before, now with "由 Fleet lead 发来" under the relayed message and "转交" after "Night desk"; the names, the marks and the words of the messages are as before.' });
   await setting('agentTower.chat.supervisorBadgeLanguage', undefined);
 }
 

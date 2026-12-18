@@ -383,14 +383,29 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   const made = setup({ view: { focus: (id) => { asked.push(id); return focus; }, pin: () => false, setFocus: (on, id, from) => { set.push([on, id, from === made.chat]); focus = on; } } });
   const { panel, conversation } = made;
   conversation.id = 'ses_focusview00000000000001';
+  /* The panel read it once while it built its page, before the test gave the conversation its id. */
+  asked.length = 0;
   try {
     panel.fromPage({ type: 'ready' });
     assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true }]);
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
     assert.deepEqual(set, [[true, conversation.id, true]], 'for this page\'s conversation, from this page');
-    assert.ok(asked.length && asked.every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
+    /* The first ask is while the page is built, before this test gives the conversation its id. */
+    assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
+  /* A page opening on a conversation with its own Focus view on, the setting off, holds its log back until the page has
+     it on, as it does when the setting is on (data-opening 'view'). */
+  const opened = (on) => {
+    const conv = createFakeConversation({ turns: [] });
+    conv.id = 'ses_focusview00000000000002';
+    const p = createFakePanel();
+    const c = new ChatPanel({ vscode: createFakeVscode(), panel: p, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {},
+      view: { focus: (id) => id === conv.id && on, pin: () => true, setFocus: () => true } });
+    try { return (/data-opening="([^"]*)"/.exec(p.webview.html) || [])[1] || ''; } finally { c.dispose(); }
+  };
+  assert.deepEqual([opened(true).split(' ').includes('view'), opened(false).split(' ').includes('view')], [true, false],
+    'by its own conversation\'s Focus view');
   const bare = setup();
   try {
     bare.panel.fromPage({ type: 'ready' });
@@ -680,7 +695,7 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(CSS, /#tools \.send-group \{[^}]*margin-left: auto;/, 'at the right end of the row, also when it wraps');
   assert.match(CSS, /#tools \.send-group \{[^}]*justify-content: flex-end;/, 'with a short mode name the send button keeps to the end of its group');
   assert.match(PANEL, /<button id="sound"[^>]*><\/button>';/, 'the chime button ends the information and chime buttons');
-  assert.match(PANEL, /<span class="spacer"><\/span>\$\{infoSound\}\n\s*<button id="subBtn"/, 'the Subagents filter comes after the chime button');
+  assert.match(PANEL, /<span class="spacer"><\/span><button id="subBtn"[^\n]*<\/button>\n\s*\$\{infoSound\}/, 'the Subagents filter comes first after the spacer, before the information and chime buttons');
 });
 
 test('a failed call, the / and @ lists, an open request, a reply\'s rows and, in a light theme, the effort and thinking look as in Claude Code', () => {
