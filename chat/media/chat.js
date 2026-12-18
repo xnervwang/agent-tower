@@ -4483,6 +4483,10 @@
       entry.time.parentNode.appendChild(entry.callFigures);
     }
     P.figuresInto(entry.callFigures, { text, durationMs: 0 }, partsOff());
+    /* A reply's, on its one time line, has its words in its hover: in a narrow log the line leaves out the cost and the
+       model (chat.css). */
+    const tip = item && item.kind === 'text' ? [...entry.callFigures.children].map((c) => c.textContent).join('') : '';
+    if (entry.callFigures.title !== tip) entry.callFigures.title = tip;
   }
 
   /* The tag on a request or tool that came from a subagent. */
@@ -9503,8 +9507,9 @@
         const named = AGENT === 'Claude Code' ? item.model || item.modelId : item.modelId;
         if (named) parts.push(`Model: ${named}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
-        /* A Codex page's figures have no hover. */
-        entry.el.title = AGENT === 'Codex' ? '' : parts.join('\n');
+        /* Every page's figures have it, a Codex page's too: in a narrow log the line leaves out the cost and the model
+           (chat.css), and the hover still names them. */
+        entry.el.title = parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
         placeChanges();
@@ -17771,6 +17776,17 @@
   let tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }
   api.postMessage({ type: 'ready', tz, bookmarks: [...marked] });
+  /* In the sidebar the page says its width, once and whenever it changes, so that a narrow view's title bar can leave
+     out its Close button (src/host/chat-sidebar.js NARROW). */
+  if (document.documentElement.dataset.place === 'sidebar') {
+    let saidWidth = -1;
+    const sayWidth = () => {
+      const width = Math.round(window.innerWidth || document.documentElement.clientWidth || 0);
+      if (width > 0 && width !== saidWidth) { saidWidth = width; api.postMessage({ type: 'sideWidth', width }); }
+    };
+    sayWidth();
+    window.addEventListener('resize', sayWidth);
+  }
   /* Tells the host that this window still shows the page. A hidden tab keeps its page, so it reports too. */
   setInterval(() => api.postMessage({ type: 'alive' }), 30000);
   /* Tells the host that the page took the focus: the chat page in front, a tab's or the sidebar's, is the one Next and

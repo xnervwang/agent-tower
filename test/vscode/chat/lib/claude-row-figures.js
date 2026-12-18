@@ -14,7 +14,9 @@
  * (chat/src/ui/view-model.js rowFigures, chat/media/chat.js callFiguresInto and thoughtModelInto; on a reply's and a
  * call's line in the box of its stamp, media/claude-time-line.css), each figure in the
  * ink, size and opacity of its row's time, in Dark 2026, Light 2026 and Default High Contrast; at 346 and 393 pixels
- * wide the rows' lines wrap between their figures, each figure whole and nothing past the log's column.
+ * wide, a log under 600 pixels, the words' lines keep only the time, the delay and the context share, the cost and the
+ * model left out of them (chat.css), and the thinking row's line wraps between its figures, each figure whole and
+ * nothing past the log's column.
  * The channel setting, the theme, the layout and the tab are put back as they were.
  */
 const fs = require('fs');
@@ -144,7 +146,8 @@ async function run(t) {
       else await shot('claude-row-figures-03-high-contrast', opts);
     }
 
-    /* The page narrowed beside an empty group: the rows' lines wrap between their figures. */
+    /* The page narrowed beside an empty group: the words' lines keep the context share alone of their figures, and the
+       thinking row's line wraps between its figures. */
     await theme(THEMES[0][0]);
     await until(() => c.f.evaluate(tag, THEMES[0][1]), 20000, 200);
     /* The chat's group the share of the editor area that leaves its page `px` wide, an empty group beside it; laid out
@@ -161,19 +164,22 @@ async function run(t) {
       const v = await read();
       for (const r of [rowOf(v, 'words', WORDS.one), rowOf(v, 'thinking'), rowOf(v, 'words', WORDS.again)]) {
         const what = r ? (r.kind === 'thinking' ? 'the thinking row' : `the words "${r.label}"`) : 'a row';
-        check(!!r && r.parts.length >= 2 && r.parts.every((p) => p.lines === 1) && r.right <= v.right + NEAR && r.left >= v.left - NEAR,
-          `${px} pixels wide: the line over ${what} keeps each figure whole and stays inside the log's column`, r && { column: [v.left, v.right], row: { left: r.left, right: r.right, lines: r.lines, parts: r.parts.map((p) => [p.text, p.lines]) } });
+        /* The words' line: the context share alone of its figures; the thinking row's: its figures, the model among them. */
+        const kept = !!r && (r.kind === 'thinking' ? r.parts.length >= 2 : r.parts.length >= 1 && r.parts.every((p) => /^ctx \d+%$/.test(p.text)));
+        check(kept && r.parts.every((p) => p.lines === 1) && r.right <= v.right + NEAR && r.left >= v.left - NEAR,
+          `${px} pixels wide: the line over ${what} keeps each figure whole and stays inside the log's column${r && r.kind !== 'thinking' ? ', the context share alone of its figures' : ''}`, r && { column: [v.left, v.right], row: { left: r.left, right: r.right, lines: r.lines, parts: r.parts.map((p) => [p.text, p.lines]) } });
       }
       check(!v.sideways, `${px} pixels wide: the log does not scroll sideways`, v.sideways);
-      /* At the narrower width the words' line and the Read's beside them both wrap, their lines as far apart. */
+      /* At the narrower width the Read's line wraps, and the words' line beside it, the context share alone of its
+         figures, keeps one line. */
       const words = rowOf(v, 'words', WORDS.again), beside = rowsOf(v, 'call', `Read ${path.basename(FILES[0].file)}`).pop();
       const gap = (r) => (r && r.tops.length >= 2 ? Math.round((r.tops[1] - r.tops[0]) * 10) / 10 : null);
       if (px === WIDTHS[0]) {
-        check(gap(words) != null && gap(beside) != null && Math.abs(gap(words) - gap(beside)) <= NEAR,
-          `${px} pixels wide: the line over the words "${WORDS.again}" wraps with its lines as far apart as the Read's beside them`, { words: words && words.tops, read: beside && beside.tops });
+        check(!!words && words.tops.length === 1 && gap(beside) != null,
+          `${px} pixels wide: the line over the words "${WORDS.again}" keeps one line while the Read's beside them wraps`, { words: words && words.tops, read: beside && beside.tops });
       }
       if (px === WIDTHS[0]) await shot('claude-row-figures-04-narrow', { features: ['claude-row-figures'], part: common.EDITOR,
-        expect: `The chat about ${px} pixels wide in Dark 2026 beside an empty group. The line over the words "${WORDS.one}", over the thinking row and over the words "${WORDS.again}" wraps, if it must, only between its parts (the time, the delay, "ctx …", "cost …", "stand-in-1"), each part whole, nothing running past the conversation's right edge. Not: a part split across two lines, a scrollbar under the log.` });
+        expect: `The chat about ${px} pixels wide in Dark 2026 beside an empty group. The lines over the words "${WORDS.one}" and "${WORDS.again}" show the time, the delay and "ctx …" and nothing after them, on one line; the line over the thinking row wraps, if it must, only between its parts (the time, the delay, "ctx …", "stand-in-1"), each part whole, nothing running past the conversation's right edge. Not: a part split across two lines, an ellipsis, a scrollbar under the log.` });
     }
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});

@@ -10081,6 +10081,27 @@ body .msg.reply.tl:not(.remark) > .meta .call-figures::before,
 body .msg.reply.tl:not(.remark) > .meta .call-figures > :is(.fig-sep, .dur-sep)::after {
   white-space: nowrap;
 }
+/* The time line lies over the room where the reply's Copy and Bookmark are drawn back up onto it (claude-reply-room.css,
+   codex-timeline.css), and its fading makes it a layer of its own over them: on every agent's page it lets the pointer
+   through to them, its own parts keeping it, so that a click lands on the button under it at any width and the
+   figures keep their hover. */
+body .msg.reply.tl > .meta {
+  pointer-events: none;
+}
+body .msg.reply.tl > .meta * {
+  pointer-events: auto;
+}
+/* In a narrow log, on every agent's page, the time line keeps the time, the turn's duration and the share of the
+   context, each whole: the cost and the model are left out, with the "·" before each, rather than cut short with an
+   ellipsis, and the figures' hover names them all (chat.js, the figures' title). A reply's figures over its call row
+   with none of those kept are left out, their "·" with them. */
+@container (max-width: 600px) {
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig.cost, .fig.modelName),
+  body .msg.reply.tl:not(.remark) > .meta :is(.figures, .call-figures) > :is(.fig-sep, .dur-sep):has(+ :is(.fig.cost, .fig.modelName)),
+  body .msg.reply.tl:not(.remark) > .meta .call-figures:not(:has(> .fig.contextShare)) {
+    display: none;
+  }
+}
 /* A remark's time line, one line high so that the second line of its words starts at the edge again; anything but a
    paragraph or a heading of words starts under it. In a narrow log it takes a line of its own, as the times of the
    other rows do, its lines as far apart as a call's on a Claude Code or OpenCode page. */
@@ -10886,9 +10907,12 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
    cache's minutes are left out while it is warm; the context ring and the cache's watch go after the model's name,
    before the selection's pill; the pill says "3 lines" for "3 lines selected"; and the / button goes up after the
    model's name as well, with the information, history, Focus view, sound and sub-agent buttons, as the buttons beside
-   the panel's / button go up with it. The lines are then drawn from the bottom, the buttons' line lowest, so that
-   what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps its words
-   before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the line. */
+   the panel's / button go up with it. On a Claude Code or OpenCode page, before the / button, this extension's own
+   buttons go up one at a time, the leftmost first ([data-up]), wherever the mode's words are cut at all, so that the
+   mode keeps them whole and the buttons their order. The lines are then drawn from the bottom, the buttons' line
+   lowest, so that what has no room on the model's line goes on a line over it, as in the panel; the model's name keeps
+   its words before the pill grows, and the pill, 52px with its padding, is cut short down to that before it leaves the
+   line. */
 @container composer (max-width: 400px) or style(--fit-lines: 1) {
   body[data-agent] #tools[data-lowered] {
     flex-wrap: wrap-reverse;
@@ -10903,6 +10927,9 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
   body[data-agent] #tools[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
     order: 3;
   }
+  body:not([data-agent="Codex"]) #tools[data-lowered] > [data-up] {
+    order: 3;
+  }
   body[data-agent] #tools[data-lowered] .ctx-pill {
     order: 4;
     box-sizing: border-box;
@@ -10911,6 +10938,15 @@ body:not([data-agent="Codex"]) #composer[data-fit="lines"] {
      there they move nothing else. */
   body[data-agent] #tools[data-lowered~="menu"] #subBtn {
     order: 4;
+  }
+  /* On a Claude Code or OpenCode page it is on the model's line whatever steps are taken, last there, as the panel puts
+     its Agents pill after the model's name: coming and going with the subagents, it moves none of the buttons under it
+     (composer-fit.js leaves it out of that line's room). */
+  body:not([data-agent="Codex"]) #tools #subBtn {
+    order: -2;
+  }
+  body:not([data-agent="Codex"]) #tools[data-lowered] #subBtn {
+    order: 5;
   }
   /* The pickers keep no room for a wider choice on these lines (above, pick-room.js). */
   body:not([data-agent="Codex"]) #tools .mode-pick {
