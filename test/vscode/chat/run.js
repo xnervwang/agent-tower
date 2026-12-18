@@ -964,7 +964,7 @@ async function main() {
           const reply = think && think.nextElementSibling;
           const tool = reply && reply.nextElementSibling;
           const words = reply && reply.querySelector(':scope > .md');
-          /* A reply's time comes first on its first line of words, as Claude Code Plus writes it, the reply in the middle
+          /* A reply's time comes first on its first line of words, the reply in the middle
              of its turn included. */
           const timeLine = reply && reply.querySelector(':scope > .meta');
           const shown = (e) => !!e && e.getClientRects().length > 0;
@@ -1000,8 +1000,8 @@ async function main() {
             timeFirst: seen(t) && !!words && t.getBoundingClientRect().left <= words.getBoundingClientRect().left + 1 && Math.abs(t.getBoundingClientRect().top - words.getBoundingClientRect().top) < 6 } : null;
         });
         check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && dayLine.timeShown && dayLine.timeFirst && dayLine.thinkTimeShown,
-          "as in the Claude Code panel's new look, no date line over the conversation's first message; as Claude Code Plus writes them, your message's time in front of its first line and a thinking row's time", dayLine);
-        /* Over each call, as Claude Code Plus writes it: its times, its delay after the message and the figures of the
+          "as in the Claude Code panel's new look, no date line over the conversation's first message; your message's time in front of its first line and a thinking row's time", dayLine);
+        /* Over each call: its times, its delay after the message and the figures of the
            reply that made it, here the usage that came after read_file. */
         const callLine = await chat.evaluate(() => {
           const r = [...document.querySelectorAll('#log .tool')].find((e) => e.querySelector('.tool-name').textContent === 'read_file');
@@ -1012,7 +1012,7 @@ async function main() {
         });
         check(!!callLine && callLine.shown && /→\d\d:\d\d:\d\d$/.test(callLine.time || '') && /^\d+s$/.test(callLine.delay || '')
           && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
-          "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), as Claude Code Plus writes them over each tool call, not counted as a turn's figures", callLine);
+          "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), not counted as a turn's figures", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
           expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with a grey dot of its own, its words starting where the calls\' names do, its time, delay and the model in small grey type before them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the four dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Yes (filled), 2 Yes, and don\'t ask again, 3 No with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
@@ -1810,7 +1810,7 @@ async function main() {
               const tabIcon = async (re) => (await until(async () => { const t = await tabOf(sessionId); const i = t ? await iconOf(t.label) : ''; return re.test(i) ? i : null; }, 10000))
                 || `not ${re}: ${await iconOf((await tabOf(sessionId) || {}).label || '')}`;
               const askIcon = await tabIcon(/tab-waiting-dark-/);
-              check(/tab-waiting-dark-/.test(askIcon), "the chat tab's icon has a red dot when no turn runs and the plan has a question asked after the user's last message, as in Claude Code Plus", askIcon);
+              check(/tab-waiting-dark-/.test(askIcon), "the chat tab's icon has a red dot when no turn runs and the plan has a question asked after the user's last message", askIcon);
               /* The colours as drawn: for each bubble, how far its icon is from its state's theme colour, whether the
                  icon is grey, and its tint over the bar; how far "to decide"'s fill is from the amber of discussing, and
                  the contrast of its words. */
@@ -2271,7 +2271,7 @@ async function main() {
               check(gapAfterSplit !== null, 'a log at its end stays there when an editor opened beside the chat narrows it', { gapBeforeSplit, now: await logGap() });
             }
             /* With the editor beside it the log is narrow; the pinned copy of your message, like the log's own messages,
-               has its time at the start of its first line as Claude Code Plus writes it, so its words start at its left
+               has its time at the start of its first line, so its words start at its left
                edge and wrap under the time. */
             const pinNarrow = await chat.evaluate(() => {
               const p = document.getElementById('pinned');
@@ -4627,8 +4627,8 @@ async function main() {
        untitled document, each the open file as in the Claude Code panel, its pill lit under the box and the message
        going with the engine's <ide_opened_file> naming it, on the stand-in claude program (lib/claude-open-file-kinds.js). */
     if (!real && step('claude-open-file-kinds')) await require('./lib/claude-open-file-kinds').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The cost on a Claude Code page's Edit and Write rows: the count the program gives once each call is allowed, as
-       Claude Code Plus writes it on the line over the call, none on a Read's, the turn's on the reply's; the line wrapped
+    /* The cost on a Claude Code page's Edit and Write rows: the count the program gives once each call is allowed,
+       on the line over the call, none on a Read's, the turn's on the reply's; the line wrapped
        between its figures 346 and 393 pixels wide, in a dark, a light and a high contrast theme, on the stand-in claude
        program (lib/claude-call-cost.js). */
     if (!real && step('claude-call-cost')) await require('./lib/claude-call-cost').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4973,7 +4973,7 @@ async function main() {
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
     /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
-       it, as Codex Plus's rail on Codex's page, on the stand-in app-server (lib/cx-jumpbar.js). */
+       it, on the stand-in app-server (lib/cx-jumpbar.js). */
     if (!real && step('cx-jumpbar-rail')) await require('./lib/cx-jumpbar').run({ page, call, check, shot, until, sleep, frameWith });
     /* The header of a Claude Code conversation in a tab as the panel's new look draws it: its 28px buttons 2px apart
        with marks drawn in lines and the panel's names, "Untitled" with a pencil under the pointer, and a rename from
@@ -5562,7 +5562,7 @@ async function main() {
        lines added and removed under the question, and the change in the card's well with its lines' left edge
        (lib/cx-cx101shared7.js). */
     if (!real && step('cx-cx101shared7')) await require('./lib/cx-cx101shared7').run({ page, call, check, shot, until, sleep, frameWith });
-    /* A Claude Code reply's time line at the start of its first line, where Claude Code Plus writes its stamp: the first
+    /* A Claude Code reply's time line at the start of its first line: the first
        word of a heading or a paragraph 0.7 of the time line's font size after it, the time line in a heading's ink, and
        a heading's second line starting from the column's edge on a narrow reply (lib/claude-time-line-prefix.js). */
     if (!real && step('claude-time-line-prefix')) await require('./lib/claude-time-line-prefix').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

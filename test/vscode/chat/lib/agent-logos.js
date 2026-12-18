@@ -719,9 +719,9 @@ async function run(t) {
         if (th === LOOK_THEMES[0]) {
           /* The ring of a conversation with nothing used yet: 6 hundredths of it drawn at its top on a Claude Code or
              OpenCode page, as the Claude Code panel draws a new conversation's ring, none on a Codex page; and Focus view,
-             off, at 0.6 of its opacity on the first two, as Claude Code Plus draws its button. */
+             off, at 0.6 of its opacity on the first two. */
           const foot = await f.evaluate(readFoot).catch(() => null);
-          if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s ring draws no share, as Codex Plus draws its meter', foot);
+          if (agent === 'codex') check(!!foot && !foot.drawn, 'empty look: a new Codex conversation\'s ring draws no share', foot);
           else {
             check(!!foot && foot.drawn && foot.dash === '6 100', `empty look: a new ${NAMES[agent]} conversation's ring draws its least share, 6 of its hundredths, before anything is used, as the Claude Code panel's`, foot);
             check(!!foot && (!foot.focus || (foot.focus.pressed !== 'true' && foot.focus.opacity === '0.6')), `empty look: a new ${NAMES[agent]} conversation's Focus view button, off, at 0.6 of its opacity`, foot);

@@ -137,7 +137,7 @@ async function run(t) {
         || await c.f.evaluate(readBody).catch(() => null);
       if (!check(!!r, `${name}: the reply is on the page`, r)) continue;
       for (const file of [NOISE, BIG, TEXT]) {
-        check(r.notes[file] === WORDS[file], `${name}: in place of ${file} the page says "${WORDS[file]}", as Claude Code Plus does`, r.notes);
+        check(r.notes[file] === WORDS[file], `${name}: in place of ${file} the page says "${WORDS[file]}"`, r.notes);
       }
       check(!!r.link && !/codicon/.test(r.link.font) && /svg/.test(r.link.mask) && r.link.pad === '12px' && r.link.ml === '2px' && r.link.mr === '1px',
         `${name}: a web link ends in the panel's arrow out of a box, a 12px mask 2px after the word, not a codicon`, r.link);
