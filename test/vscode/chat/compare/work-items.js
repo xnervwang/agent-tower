@@ -166,6 +166,8 @@ function cases({ cwd, now }) {
     child.turn({ user: 'Also say which file is longer.', steps: [{ say: 'b.js is longer, with 22 lines.', phase: 'final_answer' }] });
     return [{ id: child.id, lines: child.lines }];
   }, { ready: 'Count the lines with a helper agent.' });
+  /* The sub-agent's own conversation, opened by itself, as a click on its row opens it. */
+  out.push({ name: 'agent-transcript', rollouts: [{ id: child.id, lines: child.lines }, out[out.length - 1].rollouts[0]], ready: 'There are 42 lines in total.' });
 
   add('questions', 10, (c) => {
     c.turn({ user: 'Build it.', steps: [
