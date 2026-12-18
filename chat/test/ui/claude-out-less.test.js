@@ -221,7 +221,7 @@ test('the page folds a whole output again with this Show less on every page, whe
   assert.match(press[0], /if \(OF && OF\.isLess\(more\) && !\('whole' in more\.dataset\)\) \{\n\s*OF\.fold\(entry, more, e\.detail === 0, \(\) => \{\n\s*entry\.outAll = false;\n\s*entry\.outPresses = 0;[\s\S]*?\}, log\);\n\s*return;\n\s*\}/,
     'Show less folds it, a key\'s press having no pointer\'s click count, the log keeping the button in place; Find in session\'s whole output is left to the page');
   assert.ok(press[0].indexOf('OF.fold(') < press[0].indexOf("const whole = 'whole' in more.dataset;"), 'before the page\'s own presses');
-  assert.match(press[0], /showOutput\(entry, declined \? declined\.reason : entry\.item\.result \|\| ''\);\n\s*\/\*[^*]*\*\/\n\s*if \(OF && OF\.isLess\(more\)\) OF\.shown\(more, e\.detail === 0\);/,
+  assert.match(press[0], /showOutput\(entry, P\.resultShown\(AGENT, entry\.item, declined\)\);\n\s*\/\*[^*]*\*\/\n\s*if \(OF && OF\.isLess\(more\)\) OF\.shown\(more, e\.detail === 0\);/,
     'turned into Show less, the button keeps the focus');
   assert.match(PAGE, /!entry\.outMore\.hidden && !\(OF && OF\.isLess\(entry\.outMore\)\)\);/, 'a box that shows the whole output does not open in an editor for this button');
 });

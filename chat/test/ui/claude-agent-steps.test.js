@@ -180,17 +180,17 @@ test('the names the panel gives the rows of calls it draws no row of its own for
 test('a worktree call\'s row: its name and words, its other fields, its result without the program\'s sentence after it moved the session', () => {
   const result = `Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.${TN.ENTERED_TAIL}`;
   assert.deepEqual(TN.worktreeRow({ kind: 'tool', name: 'EnterWorktree', state: 'done', input: '{"name":"wt-follow"}', result }),
-    { name: 'Enter worktree', summary: 'wt-follow', fields: '', said: 'Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.' });
+    { name: 'Enter worktree', summary: 'wt-follow', fields: '', said: 'Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.', cut: true });
   assert.equal(TN.worktreeRow({ kind: 'tool', name: 'EnterWorktree', state: 'done', input: {}, result: 'Switched to worktree wt at /w.' }).said, 'Switched to worktree wt at /w.',
     'a result without that sentence is shown whole');
   assert.equal(TN.worktreeRow({ kind: 'tool', name: 'EnterWorktree', state: 'error', input: {}, result }).said, result, 'as is the result of one that failed');
   assert.deepEqual(TN.worktreeRow({ kind: 'tool', name: 'ExitWorktree', state: 'done', input: { action: 'remove', discard_changes: true }, result: 'Removed.' }),
-    { name: 'Exit worktree', summary: 'remove', fields: '{"discard_changes":true}', said: 'Removed.' });
+    { name: 'Exit worktree', summary: 'remove', fields: '{"discard_changes":true}', said: 'Removed.', cut: false });
   assert.equal(TN.worktreeRow({ kind: 'tool', name: 'Bash', input: {} }), null);
   assert.match(PAGE, /if \(own && own\.worktree && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/,
     'its box opens once the call ended');
   assert.match(PAGE, /if \(own && own\.worktree && !own\.worktree\.fields\) entry\.inBox\.hidden = true;/, 'with no box of its input when it has no other field');
-  assert.match(PAGE, /: own && own\.worktree \? own\.worktree\.said : item\.result \|\| '';/, 'the result it shows');
+  assert.match(PAGE, /: own && own\.worktree \? own\.worktree\.said : P\.resultShown\(AGENT, item, null\);/, 'the result it shows');
   assert.match(PAGE, /entry\.el\.classList\.toggle\('worktree-row', !!own && !!own\.worktree && !asking\);/, 'its row marked for its box\'s look');
   const WT = fs.readFileSync(path.join(MEDIA, 'claude-tool-names.css'), 'utf8');
   assert.match(WT, /#log \.tool\.worktree-row \.tool-out > \.tool-row-label \{[^}]*clip-path: inset\(50%\);/, 'its OUT label for a screen reader only');

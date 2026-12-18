@@ -96,7 +96,7 @@ These calls have rows named as in Claude Code's panel:
 | `ScheduleWakeup` | `Schedule wakeup` | Its reason and when it wakes, such as `10m · until 09:13`. If the result doesn't say when, the row opens on the call's fields and its result |
 | `CronCreate` | `Schedule` | Its prompt and its schedule. The row opens on the call's fields and its result |
 | `TaskStop` | `Stop task` | The task and the stopped command's description. The row opens on the result, listed one field per line, and the command it stopped says **Stopped** |
-| `EnterWorktree` | `Enter worktree` | The worktree's name. The row opens on its result |
+| `EnterWorktree` | `Enter worktree` | The worktree's name. The row opens on its result. When Claude Code returns the result as one text, the row leaves off its closing note that the session now works in the worktree; click the result to open all of it in an editor |
 | `ExitWorktree` | `Exit worktree` | What it does with the worktree, such as `keep`. The row opens on its result |
 
 Other calls are named as in Claude Code's panel too, such as `Send message` or `Create task`.

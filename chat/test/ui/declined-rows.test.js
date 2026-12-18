@@ -28,10 +28,10 @@ test('a declined or stopped Claude Code call is marked so, with only the words y
 });
 
 test('the row puts the mark in place of its line count, keeps the text it hides as a tooltip, and does not open for it', () => {
-  assert.match(PAGE, /const blocked = CL \? CL\.blockOf\(item\) : null;\n\s*const declined = blocked \? null : P\.outcomeOf\(AGENT, item\);\n\s*const result = blocked \? `Auto mode: \$\{blocked\}` : declined \? declined\.reason : own && own\.worktree \? own\.worktree\.said : item\.result \|\| '';/);
+  assert.match(PAGE, /const blocked = CL \? CL\.blockOf\(item\) : null;\n\s*const declined = blocked \? null : P\.outcomeOf\(AGENT, item\);\n\s*const result = blocked \? `Auto mode: \$\{blocked\}` : declined \? P\.endedOut\(AGENT, item, declined\) : own && own\.worktree \? own\.worktree\.said : P\.resultShown\(AGENT, item, null\);/);
   assert.match(PAGE, /if \(declined\) entry\.state\.textContent = declined\.label;/);
   assert.match(PAGE, /entry\.state\.title = declined \? String\(item\.result \|\| ''\)\.trim\(\) : opensPage \? 'Open the page it got in an editor' : '';/);
-  assert.match(PAGE, /&& !\(declined && !declined\.reason && !feedback\)\) setOpen\(entry, true\);/, "a decline with words of yours opens to them, as a kept plan's comments do");
+  assert.match(PAGE, /&& !\(declined && !result && !feedback\)\) setOpen\(entry, true\);/, "a decline with words to show (yours, or a result that is not the program's own sentence) opens to them, as a kept plan's comments do");
 });
 
 test("the outcome the engine gives names the row's end in Claude Code's words, with the words you gave", () => {

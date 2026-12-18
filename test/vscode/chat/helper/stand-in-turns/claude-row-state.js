@@ -4,9 +4,11 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-row-state]`, for the window test of the
-   words at the end of a Claude Code page's call rows (lib/claude-row-state.js). The model runs a command that prints
-   nothing, fetches a page, runs a command the user declined and one the user stopped while it ran, each call's result
-   after it as the program gives it, then starts a last command whose result has not come when the turn ends. */
+   words at the end of a Claude Code page's call rows and what their boxes show (lib/claude-row-state.js). The model runs
+   a command that prints nothing, fetches a page, runs a command the user declined, one the user stopped while it ran
+   whose result is in words other than the program's own sentence for that (STOPPED), and one stopped while it ran
+   whose result is that sentence (RAN), each call's result after it, then starts a last command whose result has not
+   come when the turn ends. */
 
 const ROWS = Object.freeze({
   opening: 'I will run a few commands and fetch a page.',
@@ -14,12 +16,15 @@ const ROWS = Object.freeze({
   fetch: Object.freeze({ url: 'https://example.com/', prompt: 'What is the page title?', answer: 'The page title is "Example Domain".' }),
   declined: Object.freeze({ command: 'touch notes.txt', description: 'Create an empty file' }),
   stopped: Object.freeze({ command: "python3 -c 'import time; time.sleep(90)'", description: 'Sleep for 90 seconds' }),
+  ran: Object.freeze({ command: 'npm test', description: 'Run the tests' }),
   left: Object.freeze({ command: 'sleep 30', description: 'Wait half a minute' }),
   done: 'Ran the commands and fetched the page.',
 });
-/* What the program tells the model of a call the user declined, and of one stopped while it ran, and its account of both. */
+/* What the program tells the model of a call the user declined, of one stopped while it ran in other words than its own
+   (STOPPED) and in its own (RAN), and its account of each. */
 const DECLINED = "The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.";
 const STOPPED = `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran.`;
+const RAN = `${DECLINED} Correction to the text above: this call was stopped while running, not refused before it ran. It may have run in part or in full, and its changes may have been written. No permission prompt was involved. Work it started elsewhere (a remote command, a background process) may still be running, so check before starting the same work again. The instruction to stop and wait still stands.`;
 const REJECTED = 'User rejected tool use';
 
 async function play(ctx) {
@@ -37,9 +42,10 @@ async function play(ctx) {
   ctx.result(fetch, ROWS.fetch.answer, { bytes: 528, code: 200, codeText: 'OK', result: ROWS.fetch.answer, durationMs: 120, url: ROWS.fetch.url });
   refused(call('Bash', ROWS.declined), DECLINED);
   refused(call('Bash', ROWS.stopped), STOPPED);
+  refused(call('Bash', ROWS.ran), RAN);
   call('Bash', ROWS.left);
   ctx.answer([{ type: 'text', text: ROWS.done }], 'end_turn');
   ctx.end(ROWS.done);
 }
 
-module.exports = { play, ROWS };
+module.exports = { play, ROWS, DECLINED, STOPPED, RAN };

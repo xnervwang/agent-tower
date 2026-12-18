@@ -141,6 +141,10 @@ const LOCAL_OUTPUT = /^\s*<local-command-(?:stdout|stderr|caveat)>/;
    gave follows DECLINED_REASON, and a call stopped while it ran carries STOPPED_RUNNING. */
 const DECLINED_HEAD = 'The user doesn\'t want to proceed with this tool use.';
 const DECLINED_REASON = 'The user provided the following reason for the rejection: ';
+/* The other form such a result may give the user's words in, and the note the program may add after them, which is
+   not theirs. */
+const DECLINED_SAID = 'To tell you how to proceed, the user said:\n';
+const DECLINED_NOTE = '\n\nNote: The user\'s next message may contain a correction or preference. Pay close attention \u2014 if they explain what went wrong or how they\'d prefer you to work, consider saving that to memory for future sessions.';
 const STOPPED_RUNNING = 'this call was stopped while running';
 /* The program's account of a declined or stopped call (tool_use_result, toolUseResult in a transcript). */
 const REJECTED = 'User rejected tool use';
@@ -251,7 +255,9 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
     return { outcome: 'interrupted', ...(ended === STOPPED_BEFORE_RUN ? { beforeRun: true } : {}) };
   }
   const i = t.indexOf(DECLINED_REASON);
-  const reason = i >= 0 ? t.slice(i + DECLINED_REASON.length).trim() : '';
+  const j = i >= 0 ? -1 : t.indexOf(DECLINED_SAID);
+  const said = i >= 0 ? t.slice(i + DECLINED_REASON.length) : j >= 0 ? t.slice(j + DECLINED_SAID.length) : '';
+  const reason = (said.endsWith(DECLINED_NOTE) ? said.slice(0, -DECLINED_NOTE.length) : said).trim();
   return { outcome: tool === PLAN_TOOL ? 'kept' : 'declined', ...(reason ? { reason } : {}) };
 }
 
@@ -342,6 +348,23 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
   const advice = !!e.remedy && typeof e.remedy === 'object' && e.remedy.kind === 'advice_to_claude' && (invalid || !SHELL_TOOLS.has(tool));
   if (!advice && !invalid) return null;
   return { ...(advice ? { forClaude: true } : {}), ...(invalid ? { invalidInput: true } : {}) };
+}
+
+/* The parts of a failed shell call's result that the program marks as written for the model alone (for_claude in its
+   entry of tool_result_meta, `entry`), which Claude Code's panel leaves out of the call's output; null for none, and
+   for any other call. */
+function forClaudePartsOf(entry, { tool = '', isError = false } = {}) {
+  const list = isError && SHELL_TOOLS.has(tool) && entry && typeof entry === 'object' && Array.isArray(entry.for_claude) ? entry.for_claude : [];
+  const parts = list.filter((p) => typeof p === 'string' && p !== '');
+  return parts.length ? parts : null;
+}
+
+/* Whether a call's result came as blocks of text rather than one text, for the calls whose row Claude Code's panel
+   draws by that (an EnterWorktree's: media/claude-tool-names.js worktreeRow): { resultInBlocks: true } then, null
+   otherwise. */
+const BLOCKS_READ = new Set(['EnterWorktree']);
+function inBlocksOf(tool, content) {
+  return BLOCKS_READ.has(tool) && Array.isArray(content) ? { resultInBlocks: true } : null;
 }
 
 /* The reasons the program gives for a file tool turning a call down (file_refusal in tool_result_meta). */
@@ -1439,6 +1462,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     for (const b of results) {
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
+      Object.assign(ev, inBlocksOf(toolNames.get(id) || '', b.content));
       if (!msg.parent_tool_use_id) {
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry: resultMetaOf(msg.tool_result_meta, id) });
         if (how) Object.assign(ev, how);
@@ -1458,6 +1482,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       const notes = forClaudeOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
       if (notes) Object.assign(ev, notes);
+      /* What a failed shell call's result holds for the model alone, which its row leaves out (forClaudePartsOf()). */
+      const forModel = forClaudePartsOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
+      if (forModel) ev.forClaudeParts = forModel;
       /* Why a file tool turned the call down (failureOf()), which its row says in a sentence. */
       const why = failureOf(resultMetaOf(msg.tool_result_meta, id), ev.isError);
       if (why) Object.assign(ev, why);
@@ -1855,4 +1882,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };
+  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

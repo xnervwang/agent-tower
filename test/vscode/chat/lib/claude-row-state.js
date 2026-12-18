@@ -12,11 +12,14 @@
  *   Declined, Stopped    a pill at the same size: weight 500, the reading ink (the strong ink in a light theme) on 17%
  *                        (15%) of itself, round ends, 6px in at either side, no higher than the words' own box; in a
  *                        high contrast theme no fill, an edge of the contrast border, 1px over and under the words
+ * and what the boxes of the declined and stopped commands show, as the panel shows such a call's result: nothing under
+ * the declined one's command, nor under that of the one whose result is the program's own sentence for a call stopped
+ * while it ran; the result as it is under the command of the one stopped in other words.
  * Each colour is compared with what the theme's variables give on the page. The theme and the tab are put back as they
  * were.
  */
 const common = require('./t3-replies-common');
-const { ROWS } = require('../helper/stand-in-turns/claude-row-state');
+const { ROWS, STOPPED } = require('../helper/stand-in-turns/claude-row-state');
 const SP = require('./screen-px');
 
 const THEMES = [['Dark 2026', 'dark'], ['Light 2026', 'light'], ['Default High Contrast', 'high-contrast'], ['Default High Contrast Light', 'high-contrast-light']];
@@ -53,8 +56,12 @@ function readRows() {
   const rows = [...document.querySelectorAll('#log .tool.tl')].map((row) => {
     const head = row.querySelector(':scope > .tool-head');
     const state = head && head.querySelector(':scope > .tool-state');
+    /* What the row's box shows of the call's result: the words in its OUT box where that shows, '' for none. */
+    const out = row.querySelector(':scope > .tool-body > .tool-out');
+    const outShown = !!out && !out.hidden && out.getClientRects().length > 0 && out.getBoundingClientRect().height > 0;
+    const outPre = out && out.querySelector('pre');
     return { tool: (head.querySelector('.tool-name') || {}).textContent || '', summary: (head.querySelector('.tool-summary') || {}).textContent || '',
-      state: state ? look(state) : null, classes: [...row.classList] };
+      state: state ? look(state) : null, classes: [...row.classList], out: outShown && outPre ? outPre.textContent.trim() : '' };
   });
   const cls = document.body.classList;
   return { theme: cls.contains('vscode-high-contrast-light') ? 'high-contrast-light' : cls.contains('vscode-high-contrast') ? 'high-contrast' : cls.contains('vscode-light') ? 'light' : 'dark',
@@ -72,7 +79,7 @@ async function run(t) {
   try {
     await c.send('[turn:claude-row-state]');
     const ended = await c.ended(ROWS.done);
-    check(!!ended, 'the turn of a silent command, a fetch, a declined and a stopped command, and one left running ends', ended && ended.log.slice(-400));
+    check(!!ended, 'the turn of a silent command, a fetch, a declined command, two stopped ones, and one left running ends', ended && ended.log.slice(-400));
     common.drewCleanly(check, ended, 'the rows and their words');
     const near = (a, b) => SP.near(a, b, PX, NEAR);
     /* The pointer onto the log's empty corner, until no row is pointed at. */
@@ -85,14 +92,14 @@ async function run(t) {
       await theme(name);
       await c.again();
       await away();
-      const got = await until(async () => { const v = await c.f.evaluate(readRows); return v.theme === tag && v.rows.length >= 5 ? v : null; }, 20000, 300)
+      const got = await until(async () => { const v = await c.f.evaluate(readRows); return v.theme === tag && v.rows.length >= 6 ? v : null; }, 20000, 300)
         || await c.f.evaluate(readRows);
       check(got.theme === tag, `${name}: the page is in the theme`, got.theme);
       const hc = tag.startsWith('high-contrast');
       const size = got.chat * 12 / 13;
       const row = (summary) => got.rows.find((r) => r.summary === summary) || null;
       const silent = row(ROWS.silent.description), fetch = got.rows.find((r) => r.classes.includes('tool-line') && r.state && r.state.text === 'Fetched') || null;
-      const declined = row(ROWS.declined.description), stopped = row(ROWS.stopped.description), left = row(ROWS.left.description);
+      const declined = row(ROWS.declined.description), stopped = row(ROWS.stopped.description), ran = row(ROWS.ran.description), left = row(ROWS.left.description);
 
       for (const [r, words] of [[silent, 'No output'], [fetch, 'Fetched']]) {
         const s = r && r.state;
@@ -105,9 +112,10 @@ async function run(t) {
 
       const fill = hc ? 'rgba(0, 0, 0, 0)' : tag === 'light' ? got.ink.fill15 : got.ink.fill17;
       const ink = tag === 'light' ? got.ink.strong : got.ink.read;
-      for (const [r, words] of [[declined, 'Declined'], [stopped, 'Stopped'], [left, 'Stopped']]) {
+      for (const [r, words] of [[declined, 'Declined'], [stopped, 'Stopped'], [ran, 'Stopped'], [left, 'Stopped']]) {
         const s = r && r.state;
-        const what = r === left ? 'the command the turn left running' : r === stopped ? 'the command stopped while it ran' : 'the declined command';
+        const what = r === left ? 'the command the turn left running' : r === stopped ? 'the command stopped while it ran'
+          : r === ran ? 'the command stopped while it ran, in the program\'s own words' : 'the declined command';
         check(!!s && s.text === words && near(s.size, size) && s.figures === 'tabular-nums' && s.weight === '500',
           `${name}: ${what} says "${words}" at the same size, in weight 500`, s);
         check(!!s && s.color === ink && s.bg === fill, `${name}: ${what}'s "${words}" is in the ${tag === 'light' ? 'strong' : 'reading'} ink ${hc ? 'on no fill' : `on ${tag === 'light' ? 15 : 17}% of it`}`,
@@ -118,6 +126,14 @@ async function run(t) {
         check(!!s && s.ring.style === 'solid' && SP.isEdge(s.ring.width, 1, PX) && s.ring.color === (hc ? got.ink.border : 'rgba(0, 0, 0, 0)') && SP.isEdge(-parseFloat(s.offset), 1, PX),
           `${name}: ${what}'s pill has ${hc ? "an edge of the theme's contrast border" : 'an edge drawn in nothing'}, inside it`, s && { outline: s.outline, offset: s.offset, border: got.ink.border });
         check(!!s && near(s.height, got.ink.words + (hc ? 2 : 0)), `${name}: ${what}'s pill is as high as its words' own box${hc ? ' and 2px more' : ''}`, s && { height: s.height, words: got.ink.words });
+      }
+
+      /* What each box shows of the result: nothing for the program's own sentence of such an end, the words as they are
+         for any other, as the panel shows them. */
+      if (tag === 'dark') {
+        check(!!declined && declined.out === '', 'nothing shows under the declined command: its result is the program\'s own sentence for that', declined && declined.out);
+        check(!!ran && ran.out === '', 'nor under the command stopped while it ran whose result is the program\'s own sentence for that', ran && ran.out);
+        check(!!stopped && stopped.out === STOPPED, 'under the command stopped in other words, its OUT box shows the result as it is', stopped && stopped.out);
       }
 
       /* Pointed at, Fetched takes the text colour; the window's picture does not follow the pointer inside the page, so this
@@ -132,7 +148,7 @@ async function run(t) {
       }
 
       const opts = { features: ['claude-row-state'], part: common.EDITOR,
-        expect: `A Claude Code conversation in ${name}. In the log, five call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}; "Bash ${ROWS.stopped.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill; then the reply "${ROWS.done}". Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
+        expect: `A Claude Code conversation in ${name}. In the log, six call rows: "Bash ${ROWS.silent.description}" with "No output" at its right end in small ${hc ? 'dim' : 'grey'} words; "Web fetch ${ROWS.fetch.url}" with "Fetched" at its right end, underlined, in ${hc ? 'the text colour' : 'the same small grey words'}; "Bash ${ROWS.declined.description}" with "Declined" at its right end in a small rounded pill, its words a little bolder than the grey words, ${hc ? 'outlined in the theme\'s border colour and not filled' : 'on a faint fill of their own colour'}, and nothing under its command; "Bash ${ROWS.stopped.description}" with "Stopped" in the same pill and under its command a box beginning "The user doesn't want to proceed with this tool use"; "Bash ${ROWS.ran.description}" and "Bash ${ROWS.left.description}" each with "Stopped" in the same pill and nothing under the command; then the reply "${ROWS.done}". Not: any of those words bigger than the other small words of the rows, nor "Declined" or "Stopped" as plain words without a pill.` };
       if (tag === 'dark') await shot('claude-row-state-01-dark', opts);
       else if (tag === 'light') await shot('claude-row-state-02-light', opts);
       else if (tag === 'high-contrast') await shot('claude-row-state-03-high-contrast', opts);

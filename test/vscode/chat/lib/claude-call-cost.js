@@ -14,8 +14,9 @@
  *   the Write answered       "cost $0.047", the count once it is allowed; the Edit's stays
  *   the Read                 no cost: its reply never waited on an answer
  *   the reply                "cost $0.049", the turn's result
- * and, with the page 346 and 393 pixels wide, the Edit's line wrapped between its figures with each figure whole, each
- * line beginning at its left and nothing past the row's right edge, the cost in the same ink and size as the figures
+ * and, with the page 346 and 393 pixels wide, the Edit's line wrapped between its figures where it does not fit the row
+ * on one line (always at 346; at 393 that depends on the machine's monospace font, narrower on Windows), each figure
+ * whole, each line beginning at its left and nothing past the row's right edge, the cost in the same ink and size as the figures
  * beside it and the time, in the stamp's size and opacity (--at-stamp-size, --at-stamp-opacity), in a dark, a light and
  * a high contrast theme.
  * The channel setting, the theme, the layout and the tab are put back as they were.
@@ -45,13 +46,21 @@ function readLine(tool, name) {
   const meta = row && row.querySelector(':scope > .meta');
   if (!meta) return null;
   const mb = meta.getBoundingClientRect();
+  /* How wide the line is on one line: its stamp's width in a line as wide as it needs, and the room the line leaves it
+     (the stamp's margin after it), put back at once. The line keeps no height of its own (chat.css), so its parts'
+     boxes say how it wraps. */
+  const stamp = meta.querySelector(':scope > .stamp');
+  const was = meta.style.width;
+  meta.style.width = '100000px';
+  const oneLine = stamp ? stamp.getBoundingClientRect().width + (parseFloat(getComputedStyle(stamp).marginInlineEnd) || 0) : 0;
+  meta.style.width = was;
   /* The opacity a part is drawn at: its own for the time and the delay, its line of figures' for a figure. */
   const opacityOf = (e) => getComputedStyle(e.parentElement === meta || e.parentElement.classList.contains('stamp') ? e : e.parentElement).opacity;
   const parts = [...meta.querySelectorAll(':scope > .time, :scope > .elapsed, :scope > .call-figures > span, :scope > .stamp > .time, :scope > .stamp > .elapsed, :scope > .stamp > .call-figures > span')].map((e) => ({
     cls: e.className, text: e.textContent, color: getComputedStyle(e).color, size: getComputedStyle(e).fontSize, opacity: opacityOf(e),
     boxes: [...e.getClientRects()].filter((b) => b.width > 0).map((b) => ({ left: r2(b.left - mb.left), right: r2(b.right - mb.left), top: r2(b.top - mb.top), bottom: r2(b.bottom - mb.top) })),
   }));
-  return { text: meta.textContent.replace(/\s+/g, ' ').trim(), width: r2(mb.width), height: r2(mb.height), waiting: row.classList.contains('waiting'), parts,
+  return { text: meta.textContent.replace(/\s+/g, ' ').trim(), width: r2(mb.width), height: r2(mb.height), oneLine: r2(oneLine), waiting: row.classList.contains('waiting'), parts,
     stampSize: (() => { const p = document.createElement('span'); p.style.fontSize = 'var(--at-stamp-size)'; meta.append(p); const v = getComputedStyle(p).fontSize; p.remove(); return v; })(),
     stampOpacity: (() => { const p = document.createElement('span'); p.style.opacity = 'var(--at-stamp-opacity)'; meta.append(p); const v = getComputedStyle(p).opacity; p.remove(); return v; })(),
     theme: document.body.classList.contains('vscode-high-contrast') ? 'high-contrast' : document.body.classList.contains('vscode-light') ? 'light' : 'dark' };
@@ -104,6 +113,15 @@ function dotsAcross([tool, name]) {
   }
   meta.style.width = was;
   return { full, least, dots, starts };
+}
+
+/* Whether the Edit's line `v` (readLine's), laid out in `lines` lines, wraps as it should: where it is wider than its row
+   on one line and only there; and where `mustWrap`, it is. NEAR of rounding is let pass. */
+function wrapsRight(v, lines, mustWrap) {
+  if (!v) return false;
+  const fits = v.oneLine <= v.width + NEAR;
+  if (mustWrap && fits) return false;
+  return fits ? lines === 1 : lines >= 2;
 }
 
 /* The reply's line: the figures under the turn's last row of text. */
@@ -175,7 +193,7 @@ async function run(t) {
 
     /* The Edit's line: wrapped between its figures, each one whole, each line from the line's left, nothing past the
        row; the cost drawn as the parts beside it. */
-    const checkLine = (where, v) => {
+    const checkLine = (where, v, mustWrap) => {
       /* The boxes in lines: a box whose middle is within 4px of a line's is on that line (an inline-block figure and the
          text beside it start at slightly different heights). */
       const boxes = v ? v.parts.flatMap((p) => p.boxes.map((b) => ({ text: p.text, cls: p.cls, left: b.left, right: b.right, mid: (b.top + b.bottom) / 2 }))) : [];
@@ -186,8 +204,12 @@ async function run(t) {
       }
       const figs = v ? v.parts.filter((p) => /\bfig\b/.test(p.cls) && !/fig-sep/.test(p.cls)) : [];
       const cost = figs.find((p) => /\bcost\b/.test(p.cls));
-      check(!!v && lines.length >= 2, `${where}: the Edit's time line wraps onto ${lines.length} lines at this width`,
-        v && { text: v.text, lines: lines.map((l) => l.boxes.sort((x, y) => x.left - y.left).map((b) => b.text).join('')), height: v.height });
+      /* It wraps where it does not fit the row on one line, and only there: at the narrower width it never fits; at the
+         wider one, whether it does depends on the machine's monospace font. */
+      const fits = !!v && v.oneLine <= v.width + NEAR;
+      check(wrapsRight(v, lines.length, mustWrap),
+        `${where}: the Edit's time line ${!v ? 'shows' : fits ? 'fits the row and stays on one line' : 'is wider than the row and wraps'}${mustWrap ? ', as it must at this width' : ''} (${lines.length} lines at this width)`,
+        v && { text: v.text, lines: lines.map((l) => l.boxes.sort((x, y) => x.left - y.left).map((b) => b.text).join('')), oneLine: v.oneLine, width: v.width, height: v.height });
       check(figs.length === 3 && figs.every((p) => p.boxes.length === 1), `${where}: each figure stays whole on one line`, figs.map((p) => ({ text: p.text, boxes: p.boxes })));
       const starts = lines.slice(1).map((l) => l.boxes.slice().sort((x, y) => x.left - y.left)[0]);
       check(starts.every((s) => s && Math.abs(s.left) <= NEAR), `${where}: each wrapped line begins at the line's left`, starts);
@@ -208,7 +230,7 @@ async function run(t) {
       for (const px of label === 'dark' ? WIDTHS : WIDTHS.slice(0, 1)) {
         const w = await sizeTo(px);
         check(Math.abs(w - px) <= 2, `${label}: the chat's page is about ${px} pixels wide`, w);
-        checkLine(`${label}, ${px} wide`, await lineOf('Edit', editName));
+        checkLine(`${label}, ${px} wide`, await lineOf('Edit', editName), px === WIDTHS[0]);
         if (label === 'dark' && px === WIDTHS[0]) {
           const across = await c.f.evaluate(dotsAcross, ['Edit', editName]);
           check(!!across && across.full > across.least && !across.dots.length && !across.starts.length,
@@ -229,4 +251,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readLine, dotsAcross };
+module.exports = { run, readLine, dotsAcross, wrapsRight };

@@ -645,6 +645,9 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-diff-preview.js'],
   ['media', 'claude-thumb-colors.js'],
   ['media', 'claude-ended-fold.js'],
+  /* What a declined, stopped or interrupted call's box shows of its result, which chat.js reads as
+     window.ClaudeEndedWords. */
+  ['media', 'claude-ended-words.js'],
   /* The new text a click on an Edit's file selects, which chat.js reads as window.ClaudeEditSearch. */
   ['media', 'claude-edit-search.js'],
   /* The states of the Claude Code request that waits first, which chat.js gives its cards. */

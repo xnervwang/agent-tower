@@ -1775,19 +1775,45 @@
     const t = String(text || '').trim();
     if (t.startsWith('[Request interrupted by user')) return { label: 'Interrupted', reason: '' };
     if (!DECLINED.test(t)) return null;
+    /* The words the user gave, after DECLINED_REASON or in the other form a result may hold them in, without the note
+       the program adds after them (claude-ended-words.js reasonOf, withoutNote). */
     const at = t.indexOf(DECLINED_REASON);
-    return { label: 'Declined', reason: at >= 0 ? t.slice(at + DECLINED_REASON.length).trim() : '' };
+    const EW = endedWorder();
+    const reason = at >= 0 ? t.slice(at + DECLINED_REASON.length) : EW ? EW.reasonOf(t) : '';
+    return { label: 'Declined', reason: (EW ? EW.withoutNote(reason) : reason).trim() };
   }
   /* What the user's answer did to a call, in the words of Claude Code's panel, when the engine says (the item's
-     `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. Only the
-     label and those words show, not what the model was told. A call stopped while it ran is Stopped, one stopped while
-     its request waited (`beforeRun`) Interrupted. */
+     `outcome`): { label, reason }, `reason` the words the user gave; else what declineOf reads in the result. The row
+     shows the label, its box what endedOut gives. A call stopped while it ran is Stopped, one stopped while its request
+     waited (`beforeRun`) Interrupted. */
   const OUTCOME_WORDS = Object.freeze({ declined: 'Declined', interrupted: 'Stopped', approved: 'Approved', kept: 'Stayed in plan mode' });
   function outcomeOf(agent, item) {
     const it = item && typeof item === 'object' ? item : {};
     if (it.outcome === 'interrupted' && it.beforeRun === true) return { label: 'Interrupted', reason: '' };
     if (OUTCOME_WORDS[it.outcome]) return { label: OUTCOME_WORDS[it.outcome], reason: typeof it.reason === 'string' ? it.reason : '' };
     return declineOf(agent, it.state, it.result || '');
+  }
+  /* What a call's OUT box shows once `o` (outcomeOf) says how it ended: the words the user gave; on a Claude Code page,
+     where there are none, the call's result unless it is the program's own sentence for such an end, as the Claude
+     Code panel shows it (claude-ended-words.js, which the tests require and the page loads before this file). */
+  const endedWorder = () => (typeof module === 'object' && module.exports ? require('./claude-ended-words.js')
+    : typeof self !== 'undefined' && self.ClaudeEndedWords ? self.ClaudeEndedWords : null);
+  function endedOut(agent, item, o) {
+    if (!o) return '';
+    if (o.reason || agent !== 'Claude Code') return o.reason || '';
+    const EW = endedWorder();
+    const it = item && typeof item === 'object' ? item : {};
+    return EW ? EW.shown(it.result || '', it.forClaudeParts) : '';
+  }
+  /* What a call's OUT box shows of its result: endedOut for one that `o` (outcomeOf) says how it ended; on a Claude
+     Code page a failed shell call's output without the parts the program marks as written for the model alone (the
+     engine's `forClaudeParts`), as the panel shows it; else the result as it is. */
+  function resultShown(agent, item, o) {
+    if (o) return endedOut(agent, item, o);
+    const it = item && typeof item === 'object' ? item : {};
+    const text = it.result || '';
+    const EW = agent === 'Claude Code' && it.state === 'error' && Array.isArray(it.forClaudeParts) ? endedWorder() : null;
+    return EW ? EW.withoutForClaude(text, it.forClaudeParts) : text;
   }
   function exitCode(name, text) {
     /* A PowerShell call's output keeps its exit line, which its failed box draws first (claude-failed-out.js). */
@@ -2861,7 +2887,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, pinHasRoom, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, pictureName, opensAsPicture, PICTURE_MAX, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, endedOut, resultShown, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -5484,7 +5510,7 @@
        the middle at each press, with Show less, as the panel's new look does (window.ClaudeOutTail). */
     const TF = CF && window.ClaudeOutTail ? window.ClaudeOutTail : null;
     const tailed = !!TF && !OL.listsOnly(command, true, ps ? CF.linesOf(result) : undefined);
-    const again = () => { const declined = P.outcomeOf(AGENT, entry.item); showOutput(entry, declined ? declined.reason : (entry.item && entry.item.result) || ''); };
+    const again = () => { const declined = P.outcomeOf(AGENT, entry.item); showOutput(entry, P.resultShown(AGENT, entry.item, declined)); };
     if (tailed && TF.show(entry, result, command, again)) return;
     if (window.ClaudeOutTail) window.ClaudeOutTail.clear(entry);
     let fold = shell && !entry.outAll && !live ? foldOf(result) : null;
@@ -6002,10 +6028,12 @@
     /* Not a command's output on a Codex page, nor its command while it runs: a click in a command's box on Codex's page
        opens nothing (Open in editor under a long output still does). A folded command's box opens whatever it shows
        (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's does
-       (WS.boxOpens; WS is undeclared where a check runs this on its own). */
+       (WS.boxOpens; WS is undeclared where a check runs this on its own), and so does a worktree call's box that left
+       the program's sentence after the result off (TN.worktreeRow `cut`), as the panel's opens the whole result. */
     const cut = () => !(CT && entry.item && P.isShell(entry.item.name) && (part === 'output' || entry.item.state === 'running'))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
+        || (part === 'output' && typeof TN !== 'undefined' && !!TN && !!entry.item && !!(TN.worktreeRow(entry.item) || {}).cut)
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
     box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
@@ -8999,11 +9027,12 @@
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
         if (own && 'planLink' in own) paintPlanLink(entry, own.planLink);
-        /* A call you declined or stopped, or a plan you answered, is marked so, and shows only the words you gave
-           (P.outcomeOf). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
+        /* A call you declined or stopped, or a plan you answered, is marked so (P.outcomeOf), and shows the words you
+           gave, or on a Claude Code page its result where that is not the program's own sentence for such an end
+           (P.endedOut). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
         const blocked = CL ? CL.blockOf(item) : null;
         const declined = blocked ? null : P.outcomeOf(AGENT, item);
-        const result = blocked ? `Auto mode: ${blocked}` : declined ? declined.reason : own && own.worktree ? own.worktree.said : item.result || '';
+        const result = blocked ? `Auto mode: ${blocked}` : declined ? P.endedOut(AGENT, item, declined) : own && own.worktree ? own.worktree.said : P.resultShown(AGENT, item, null);
         /* A plan kept with comments shows them as a list, as the Claude Code panel's new look reads them back: with the
            words the user gave (`reason`), or after the program's own sentence when the user gave only comments, which
            is not shown. */
@@ -9293,7 +9322,7 @@
         const opensPage = item.fetched === true && item.state === 'done' && !declined;
         entry.state.classList.toggle('fetched-open', opensPage);
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
-        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !declined.reason && !feedback)) setOpen(entry, true);
+        if (item.state === 'error' && (!prev || prev.state !== 'error') && !(declined && !result && !feedback)) setOpen(entry, true);
         else entry.head.setAttribute('aria-expanded', entry.open ? 'true' : 'false');
         /* Any other closed row gets its input and output once it is opened. */
         if (entry.open || prompt != null) {
@@ -9344,9 +9373,9 @@
         if (entry.el.classList.contains('mcp-bare')) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         else if (entry.reqFold && !entry.reqFold.hidden) entry.head.title = entry.open ? 'Hide the result' : 'Show the result';
         /* Nor does the row of an MCP call, the editor's problems among them, while the call waits on its request, nor once
-           it was declined or stopped with no words said: the Claude Code panel's new look draws nothing under such a row,
-           not even an empty box (claude-row-waits.css mcp-blank). */
-        const blank = entry.el.classList.contains('mcp-call') && (waiting || (!!declined && !declined.reason));
+           it was declined or stopped with nothing of its result to show (P.endedOut): the Claude Code panel's new look
+           draws nothing under such a row, not even an empty box (claude-row-waits.css mcp-blank). */
+        const blank = entry.el.classList.contains('mcp-call') && (waiting || (!!declined && !result));
         entry.el.classList.toggle('mcp-blank', blank);
         if (blank) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
         /* On a Claude Code page a call's row has no hover on its head, nor on anything round it, as the panel's has none:
@@ -17088,7 +17117,7 @@
         entry.outAll = false;
         entry.outPresses = 0;
         const declined = P.outcomeOf(AGENT, entry.item);
-        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        showOutput(entry, P.resultShown(AGENT, entry.item, declined));
         if (focused && !entry.outMore.hidden) entry.outMore.focus({ preventScroll: true });
       }
       return;
@@ -17103,7 +17132,7 @@
             entry.outAll = false;
             entry.outPresses = 0;
             const declined = P.outcomeOf(AGENT, entry.item);
-            showOutput(entry, declined ? declined.reason : entry.item.result || '');
+            showOutput(entry, P.resultShown(AGENT, entry.item, declined));
           }, log);
           return;
         }
@@ -17118,7 +17147,7 @@
           else entry.outAll = true;
         }
         const declined = P.outcomeOf(AGENT, entry.item);
-        showOutput(entry, declined ? declined.reason : entry.item.result || '');
+        showOutput(entry, P.resultShown(AGENT, entry.item, declined));
         /* Turned into Show less, the button keeps the focus, and a key's press brings it into view (ClaudeOutLess.shown). */
         if (OF && OF.isLess(more)) OF.shown(more, e.detail === 0);
       }

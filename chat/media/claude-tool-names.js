@@ -14,11 +14,13 @@
  *                     a name of the panel's is named in brackets ("[bash]"). The tools the panel draws a row of their
  *                     own for, with a name of its own, are left out (OWN_ROWS).
  *   worktreeRow(item) the row of an EnterWorktree or ExitWorktree call, as the panel draws it: { name, summary, fields,
- *                     said }, `summary` the words after the name (the first of the input's fields the panel looks in
- *                     that is one short line), `fields` the input's other fields as JSON of an object ('' for none),
+ *                     said, cut }, `summary` the words after the name (the first of the input's fields the panel looks
+ *                     in that is one short line), `fields` the input's other fields as JSON of an object ('' for none),
  *                     which the row's box lists, and `said` the result the box shows: the program's sentence after it
- *                     moved the session into the worktree is left off, as the panel leaves it off. Null for any other
- *                     call.
+ *                     moved the session into the worktree is left off where the result came as one text, as the panel
+ *                     leaves it off then, `cut` true; a result that came as blocks of text (the engine's
+ *                     `resultInBlocks`) shows whole, as the panel shows it. Where `cut`, the box opens the whole result
+ *                     in an editor, as the panel's does. Null for any other call.
  *
  * The functions read the item alone, so the tests can require this file; the page loads it as window.ClaudeToolNames
  * before chat.js.
@@ -101,8 +103,9 @@
     const key = SUMMARY_KEYS.find((k) => oneLine(input[k])) || '';
     const rest = Object.entries(input).filter(([k]) => k !== key);
     const result = typeof it.result === 'string' ? it.result : '';
-    const said = name === 'EnterWorktree' && it.state === 'done' && result.endsWith(ENTERED_TAIL) ? result.slice(0, -ENTERED_TAIL.length) : result;
-    return { name: words(name), summary: key ? input[key].trim() : '', fields: rest.length ? JSON.stringify(Object.fromEntries(rest)) : '', said };
+    const cut = name === 'EnterWorktree' && it.state === 'done' && it.resultInBlocks !== true && result.endsWith(ENTERED_TAIL);
+    const said = cut ? result.slice(0, -ENTERED_TAIL.length) : result;
+    return { name: words(name), summary: key ? input[key].trim() : '', fields: rest.length ? JSON.stringify(Object.fromEntries(rest)) : '', said, cut };
   }
 
   return { rowName, panelName, words, worktreeRow, TOOLS, OWN_NAMES, OWN_ROWS, ENTERED_TAIL, SUMMARY_KEYS };
