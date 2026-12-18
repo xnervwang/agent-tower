@@ -239,12 +239,12 @@ async function run(t) {
     };
     /* Where `back` is false the jumps back are only noted: a case that makes the page narrower and wider again moves
        its parts and brings them back by the widths it goes through, and is checked by its shape at each width instead
-       (sameShapes). */
+       (sameShapes). Here and in the checks below, a move of one screen pixel or less is no move (JW.pixel). */
     const judge = (name, got, { only = STILL, skip = ['typing', 'start'], unasked = true, marks = null, as = name, back: backs = true } = {}) => {
       if (!got) { check(false, `${as}: the page was read on every frame`); return []; }
       if (as === name) fs.writeFileSync(path.join(keep, `${name.replace(/[^\w.-]+/g, '_')}.json`), JSON.stringify(got));
       const read = marks || [...new Set(got.marks.map((m) => m.name))].filter((m) => !skip.includes(m));
-      const every = JW.jumps(got, { marks: read });
+      const every = JW.jumps(got, { marks: read, eps: JW.pixel(got) });
       for (const j of every.slice(0, 60)) console.log(`  note  ${as}: ${j.kind} ${JW.say(j)}`);
       if (every.length > 60) console.log(`  note  ${as}: and ${every.length - 60} more jumps`);
       tally[as] = every.length;
@@ -259,7 +259,7 @@ async function run(t) {
        shorter at its top, as its tab bar takes a second line or gives it up, moves none of it. */
     const sameShapes = (as, got, marks = null) => {
       if (!got) return;
-      const d = JW.shapes(got, marks);
+      const d = JW.shapes(got, marks, { eps: JW.pixel(got) });
       for (const x of d.slice(0, 40)) console.log(`  note  ${as}: ${JW.sayShape(x)}`);
       check(!d.length, `${as}: the box and its row keep one shape at each width, from the first frame at that width`, { count: d.length, shapes: d.slice(0, 20).map(JW.sayShape) });
     };
@@ -273,7 +273,7 @@ async function run(t) {
     const linesStill = (label, got) => {
       if (!got) return;
       const marks = [...new Set(got.marks.map((m) => m.name))].filter((m) => m !== 'typing');
-      const m = JW.moved(got, marks, ['row>send-group.top', 'box.bottom'], JW.EPS);
+      const m = JW.moved(got, marks, ['row>send-group.top', 'box.bottom'], JW.pixel(got));
       check(!m.length, `${label}: the buttons' line and the box's bottom edge stay where they were`, m);
     };
     const settle = () => chat.evaluate(() => new Promise((resolve) => {
@@ -463,7 +463,7 @@ async function run(t) {
         judge(label, got, { only: STILL.filter((p) => p !== 'row>').concat(['row>attach', 'row>slashBtn', 'row>ring', 'row>model-pill', 'row>ideCtx', 'row>infoBtn', 'row>focusBtn', 'row>sound', 'row>send-group', 'row>subBtn']) });
         linesStill(label, got);
         /* The pill's words must not shrink for a frame and grow back as the turn ends. */
-        if (got) pillEnds.push(...JW.jumps(got, { only: ['row>background.width'], marks: ['turn ended'] }).map((j) => `${label}: ${JW.say(j)}`));
+        if (got) pillEnds.push(...JW.jumps(got, { only: ['row>background.width'], marks: ['turn ended'], eps: JW.pixel(got) }).map((j) => `${label}: ${JW.say(j)}`));
       }
       check(!pillEnds.length, "leftover: at every width, the pill's words stay as the turn that left a command running ends", pillEnds);
     }
@@ -586,7 +586,7 @@ async function run(t) {
         /* The box grows and shrinks with its lines, so each mark is read for its direction alone. */
         judge(label, got, { only: ['row>', 'log.left', 'log.right', 'log.inner', 'head>'], unasked: false });
         const turns = [];
-        for (const m of [...new Set(got.marks.map((x) => x.name))]) turns.push(...JW.turned(got, [m], ['box.top', 'text.height', 'row.top']).map((x) => ({ mark: m, ...x })));
+        for (const m of [...new Set(got.marks.map((x) => x.name))]) turns.push(...JW.turned(got, [m], ['box.top', 'text.height', 'row.top'], JW.pixel(got)).map((x) => ({ mark: m, ...x })));
         check(!turns.length, `${label}: each line typed or taken out moves the box's top, its text and its row one way only`, turns.slice(0, 10));
       }
     }
@@ -923,7 +923,7 @@ async function run(t) {
               if (m.f <= boxAt.f) at = m.v;
               else if (m.f <= span[1]) later.push([m.f, m.v]);
             }
-            const moves = later.filter(([, v]) => (v === null) !== (at === null) || (v !== null && Math.abs(v - at) > JW.EPS));
+            const moves = later.filter(([, v]) => (v === null) !== (at === null) || (v !== null && Math.abs(v - at) > JW.pixel(got)));
             check(at !== null && !moves.length, `open ${name.toLowerCase()}: the Work locally row over the box is there from the first frame shown and stays`, { first: at, moves: moves.slice(0, 5) });
           }
         }

@@ -326,6 +326,14 @@ function begin(f, name = 'tower', first = 'start') {
   return f.evaluate(watch, { layout: LAYOUTS[name], mark: first });
 }
 
+/* The least move of a part that the screen can show in watch `got`: one screen pixel in the page's pixels (`px`, which
+   is 1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js fitZoom), has
+   page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a part that
+   rounds to the screen pixel above or below moves by more than EPS page pixels. */
+function pixel(got) {
+  return Math.max(EPS, got && got.px > 0 ? got.px : 0);
+}
+
 /* The value of each part on each frame, rebuilt from the moves: { key: [[frame, value], ...] } with a value of null
    where the part is not shown. */
 function tracks(got) {
@@ -542,4 +550,4 @@ function unseenBefore(got, from) {
   return { ...got, marks: [{ f: 1, name: 'unseen' }, { f: from, name: at }, ...got.marks.filter((m) => m.f > from)] };
 }
 
-module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, framesSeen, install, begin, tracks, jumps, paths, moved, turned, spanOf, shapes, sayShape, seenFrom, unseenBefore, say };
+module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, framesSeen, install, begin, pixel, tracks, jumps, paths, moved, turned, spanOf, shapes, sayShape, seenFrom, unseenBefore, say };
