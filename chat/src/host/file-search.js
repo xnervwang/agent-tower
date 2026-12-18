@@ -5,8 +5,10 @@
 'use strict';
 /*
  * Workspace files for the chat page's @ list. vscode.workspace.findFiles runs where the extension runs, which is the
- * remote machine under Remote-SSH. While @ is typed the list is read again only after `ttlMs`; it holds up to
- * `maxFiles` files and leaves out what files.exclude and search.exclude set to true, plus node_modules and .git. The
+ * remote machine under Remote-SSH. While @ is typed the list is read again once clear() is called, which
+ * clearOnFileChanges does when a file is made or deleted in the workspace, and otherwise after `ttlMs`; one read runs at
+ * a time. It holds up to `maxFiles` files and leaves out what files.exclude and search.exclude set to true, plus
+ * node_modules and .git. The
  * query is matched here: for a Claude Code or OpenCode page as Claude Code's panel matches it (claudeRank), for a
  * Codex page by rank. Files git ignores (.gitignore, .git/info/exclude and git's global excludes, as `git check-ignore`
  * reads them) are left out too while `ignoreGit()` says so, as Claude Code's panel leaves them out while
@@ -322,25 +324,33 @@ function createFileSearch({ vscode, current = null, ignoreGit = () => true, now 
   const relOf = (file) => {
     try { return String(vscode.workspace.asRelativePath(vscode.Uri.file(file))).split(path.sep).join('/'); } catch (_) { return file; }
   };
+  /* The read under way or waiting for it, { promise, started, cleared }: `cleared` is the count of clear() calls when it
+     started. A read that started before a clear() is not kept, and a search after that clear() waits for it and reads
+     again, so that reads never run side by side however often files come and go. */
   let loading = null;
+  let cleared = 0;
   function list() {
     let skip = true;
     try { skip = ignoreGit() !== false; } catch (_) { skip = true; }
     if (cache && cache.skip === skip && now() - cache.at < ttlMs) return Promise.resolve(cache.files);
-    if (!loading) {
-      loading = Promise.resolve().then(async () => {
-        const read = (section) => vscode.workspace.getConfiguration().get(section);
-        const uris = await vscode.workspace.findFiles('**/*', excludeGlob(read), maxFiles);
-        let files = (uris || []).filter((u) => u && u.scheme === 'file')
-          .map((u) => ({ path: u.fsPath, rel: String(vscode.workspace.asRelativePath(u)).split(path.sep).join('/') }));
-        const roots = (vscode.workspace.workspaceFolders || []).filter((w) => w.uri && w.uri.scheme === 'file').map((w) => w.uri.fsPath);
-        if (skip) files = await withoutIgnored(files, roots, git);
-        files = files.concat(foldersOf(files, roots));
-        cache = { at: now(), files, skip };
-        return files;
-      }).finally(() => { loading = null; });
-    }
-    return loading;
+    if (loading && (!loading.started || loading.cleared === cleared)) return loading.promise;
+    const before = loading ? loading.promise.then(() => {}, () => {}) : Promise.resolve();
+    const read = { started: false, cleared: 0, promise: null };
+    read.promise = before.then(async () => {
+      read.started = true;
+      read.cleared = cleared;
+      const setting = (section) => vscode.workspace.getConfiguration().get(section);
+      const uris = await vscode.workspace.findFiles('**/*', excludeGlob(setting), maxFiles);
+      let files = (uris || []).filter((u) => u && u.scheme === 'file')
+        .map((u) => ({ path: u.fsPath, rel: String(vscode.workspace.asRelativePath(u)).split(path.sep).join('/') }));
+      const roots = (vscode.workspace.workspaceFolders || []).filter((w) => w.uri && w.uri.scheme === 'file').map((w) => w.uri.fsPath);
+      if (skip) files = await withoutIgnored(files, roots, git);
+      files = files.concat(foldersOf(files, roots));
+      if (read.cleared === cleared) cache = { at: now(), files, skip };
+      return files;
+    }).finally(() => { if (loading === read) loading = null; });
+    loading = read;
+    return read.promise;
   }
   return {
     /* [{ path, rel, name, folder? }] for the query, at most `limit`; with `order` 'claude' as Claude Code's panel
@@ -354,8 +364,30 @@ function createFileSearch({ vscode, current = null, ignoreGit = () => true, now 
       return (order === 'claude' ? claudeRank(all, query, opened) : rank(all, query, limit, opened))
         .map((f) => ({ path: f.path, rel: f.rel, name: path.basename(f.path), ...(f.folder ? { folder: true } : {}) }));
     },
-    clear() { cache = null; },
+    /* The list is read again at the next search. */
+    clear() { cache = null; cleared += 1; },
   };
 }
 
-module.exports = { createFileSearch, rank, claudeRank, fuzzyFind, nameTier, excludeGlob, gitIgnored, withoutIgnored, foldersOf, MAX_FILES };
+/*
+ * Clears `files` (a createFileSearch) when VS Code's file watcher reports a file made or deleted in the workspace, a
+ * rename being both, also when another program made it, and when a workspace folder comes or goes; a change to a
+ * file's contents leaves the list as it is. The pattern is a glob string rather than a RelativePattern, which VS Code
+ * serves from the watcher it already runs on the workspace folders (files.watcherExclude applies) instead of starting
+ * another. Returns a disposable.
+ */
+function clearOnFileChanges({ vscode, files }) {
+  const subs = [];
+  const ws = vscode.workspace;
+  const clear = () => files.clear();
+  try {
+    if (typeof ws.createFileSystemWatcher === 'function') {
+      const w = ws.createFileSystemWatcher('**/*', false, true, false);
+      subs.push(w, w.onDidCreate(clear), w.onDidDelete(clear));
+    }
+    if (typeof ws.onDidChangeWorkspaceFolders === 'function') subs.push(ws.onDidChangeWorkspaceFolders(clear));
+  } catch (_) { /* no watcher here: the list waits out ttlMs */ }
+  return { dispose() { for (const d of subs.splice(0)) { try { d.dispose(); } catch (_) { /* gone */ } } } };
+}
+
+module.exports = { createFileSearch, clearOnFileChanges, rank, claudeRank, fuzzyFind, nameTier, excludeGlob, gitIgnored, withoutIgnored, foldersOf, MAX_FILES };

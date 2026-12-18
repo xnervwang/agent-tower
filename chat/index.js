@@ -103,7 +103,7 @@ const { takePlusSettings } = require('./src/host/plus-settings');
 const { createCodexWorkPlan, KEYS: CODEX_PLAN_KEYS } = require('./src/host/codex-work-plan');
 const newEnginePick = require('./src/host/new-engine');
 const { createPreferredLocation } = require('./src/host/preferred-location');
-const { createFileSearch } = require('./src/host/file-search');
+const { createFileSearch, clearOnFileChanges } = require('./src/host/file-search');
 const { blurTarget } = require('./src/host/blur-target');
 const { urisOf, cellDraft, testFixDraft, mergeDraft, codexLines } = require('./src/host/editor-entries');
 const editorAttachments = require('./src/host/editor-attachments');
@@ -955,6 +955,9 @@ function start(context, log, gate, channel, core) {
      tab has the focus. */
   const files = createFileSearch({ vscode, current: () => selection.lastEditor(),
     ignoreGit: () => vscode.workspace.getConfiguration(brand.prefix).get('respectGitIgnore') !== false });
+  /* A file made or deleted in the workspace, by VS Code or by another program such as the agent's own tools, is in the
+     @ list, or gone from it, at the next search. */
+  subs.push(clearOnFileChanges({ vscode, files }));
   const selection = createSelectionTracker({ vscode });
   subs.push(selection);
   /* One IDE context toggle for every chat page; each page that shows it hears a change. */
