@@ -12302,8 +12302,8 @@
   function drawMap() {
     const shown = shownMap(agentMap);
     const m = C.pillMap(shown, inTurn, head);
-    /* A pill there only for the commands the running turn runs (C.pillMap, the host's map having nothing) is marked, so
-       that the row under a Codex page's box gives it no room the row does not have (composer-fit.js, codex-chrome.js). */
+    /* A pill C.pillMap draws only for the running turn's commands, when the host's map has nothing, is marked, so that
+       the row under a Codex page's box does not grow to make room for it (composer-fit.js, codex-chrome.js). */
     bgEl.toggleAttribute('data-turn-only', !!m && !(shown && shown.shown === true));
     paintMap(m || (soloOpen ? C.soloMap(head) : null), !m);
   }
@@ -12353,9 +12353,9 @@
         bgSum.setAttribute('aria-label', `${words} · ${tip}`);
       }
     }
-    /* On a Codex page (CH), a pill the host's map has of its own whose words the running turn's commands make longer has
-       its words without them too, which the row under the box shows in place of the longer ones where those would move
-       it (#tools data-turn-off: composer-fit.js, codex-chrome.js and .css). */
+    /* On a Codex page (CH), when the running turn's commands lengthen the words of a pill the host's map has of its
+       own, the pill also carries its words without them, which the row under the box shows instead where the longer
+       ones would move it (#tools data-turn-off: composer-fit.js, codex-chrome.js and .css). */
     if (CH && inTurn > 0 && !solo && !bgEl.hasAttribute('data-turn-only')) {
       const words = bgSum.textContent, own = C.mapSummary(m, AGENT, 0, failures);
       if (own !== words) bgSum.replaceChildren(el('span', 'cx-pill-all', words), el('span', 'cx-pill-own', own));
