@@ -29,7 +29,9 @@ test('a declined or stopped Claude Code call is marked so, with only the words y
 
 test('the row puts the mark in place of its line count, keeps the text it hides as a tooltip, and does not open for it', () => {
   assert.match(PAGE, /const blocked = CL \? CL\.blockOf\(item\) : null;\n\s*const declined = blocked \? null : P\.outcomeOf\(AGENT, item\);\n\s*const result = blocked \? `Auto mode: \$\{blocked\}` : declined \? declined\.reason : own && own\.worktree \? own\.worktree\.said : item\.result \|\| '';/);
-  assert.match(PAGE, /if \(declined\) entry\.state\.textContent = declined\.label;/);
+  assert.match(PAGE, /if \(declined\) entry\.state\.textContent = declinedWord;/);
+  assert.match(PAGE, /const declinedWord = declined \? \(CEW \? CEW\.declinedWord\(item, declined\.label\) : declined\.label\) : '';/,
+    'the outcome\'s word, as the panel words it on a Claude Code page (claude-end-words.js)');
   assert.match(PAGE, /entry\.state\.title = declined \? String\(item\.result \|\| ''\)\.trim\(\) : opensPage \? 'Open the page it got in an editor' : '';/);
   assert.match(PAGE, /&& !\(declined && !declined\.reason && !feedback\)\) setOpen\(entry, true\);/, "a decline with words of yours opens to them, as a kept plan's comments do");
 });

@@ -1931,6 +1931,15 @@ function cellChange(input, engine) {
   return { ...view, whole: true, lines: lines.length, uncounted: true, added: 0, removed: 0, colorPath };
 }
 
+/* A Write's change `change`, its input's text as lines added (changeOf), as the whole text it wrote when its result
+   tells no lines it added or removed: each line unchanged and numbered from 1, with `whole`, `lines` and `uncounted`
+   as claude-count-lead.js writes them ("3 lines"). null for any other change. */
+function writtenWhole(change) {
+  if (!change || change.kind !== 'write' || !Array.isArray(change.rows) || !change.rows.length || !change.rows.every((r) => r && r.k === '+')) return null;
+  const rows = change.rows.map((r, i) => ({ ...r, k: ' ', o: i + 1, n: i + 1 }));
+  return { ...change, rows, whole: true, lines: change.added, uncounted: true, added: 0, removed: 0 };
+}
+
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
 
 /* The change an edit's result gives, numbered as in the file (Claude Code's `display.patch`), or null. A Write's whole
@@ -2747,7 +2756,14 @@ function reduce(s, ev, now) {
         patch.outcome = ev.outcome;
         if (ev.outcome === 'interrupted' && ev.beforeRun === true) patch.beforeRun = true;
         if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
+        /* A Claude Code call declined where the program did not say why it did not run (`unrecorded`), whose row the
+           Claude Code panel does not end in Declined (media/claude-end-words.js). */
+        if (s.engine === 'claude' && ev.outcome === 'declined' && ev.unrecorded === true) patch.unrecorded = true;
       }
+      /* A Claude Code Write whose result tells no lines it added or removed (`uncounted`): the text of its input,
+         numbered from 1 and counted by its lines alone, as the Claude Code panel draws it then ("3 lines"). */
+      const counted = s.engine === 'claude' && ev.uncounted === true && patch.state === 'done' && !numbered && call && call.name === 'Write' ? writtenWhole(call.change) : null;
+      if (counted) patch.change = counted;
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
       if (typeof ev.fetched === 'boolean') patch.fetched = ev.fetched;
       /* A failed call whose words are for the model, or whose input did not fit the tool (Claude Code's `forClaude`,

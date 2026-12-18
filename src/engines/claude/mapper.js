@@ -114,7 +114,7 @@ const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, addedFilesOf, pastesRestored } = require('./attachments');
-const { patchOf } = require('./edit-patch');
+const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
 const { webSearchOf } = require('./web-search-hits');
@@ -238,6 +238,9 @@ function fetchedOf(text, meta, resultMeta) {
  * whose call_ended tells a stop from a refusal when the words are the same. An entry that says the call never ran
  * (before_run, which the transcript keeps and the program's live output leaves out) makes it declined however it
  * ended, as Claude Code's panel counts such a call.
+ * A declined call whose entry does not say why it did not run (no non_execution_kind: a transcript an older program
+ * wrote, or a transcript record that holds several results) is also `unrecorded`: Claude Code's panel then reads the
+ * result as an error it has no word for, and does not say Declined at the row's end.
  */
 function resultOutcome(text, { isError = false, meta = null, tool = '', entry = null } = {}) {
   const t = String(text || '');
@@ -252,7 +255,8 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
   }
   const i = t.indexOf(DECLINED_REASON);
   const reason = i >= 0 ? t.slice(i + DECLINED_REASON.length).trim() : '';
-  return { outcome: tool === PLAN_TOOL ? 'kept' : 'declined', ...(reason ? { reason } : {}) };
+  if (tool === PLAN_TOOL) return { outcome: 'kept', ...(reason ? { reason } : {}) };
+  return { outcome: 'declined', ...(reason ? { reason } : {}), ...(e.non_execution_kind ? {} : { unrecorded: true }) };
 }
 
 /* The shell tools, whose advice to the model is a failure of their own unless the call's input was invalid. */
@@ -1473,6 +1477,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
          plugin screened its result (edit-patch.js). */
       const patch = ev.isError ? null : patchOf(toolNames.get(id), meta, (resultMetaOf(msg.tool_result_meta, id) || {}).screened_by_plugin === true);
       if (patch) ev.display = { patch };
+      /* A Write whose result tells no lines it added or removed, which its row counts by its lines alone. */
+      else if (!ev.isError && results.length === 1 && uncountedWrite(toolNames.get(id), meta, patch)) ev.uncounted = true;
       /* The lines a Read gave, for the words at the end of its row (readLinesOf()). */
       const lines = readLinesOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (lines) ev.display = { ...ev.display, lines };
