@@ -26,6 +26,10 @@
  * Settings Sync syncs the extensions of the VS Code a window is shown in, not those installed on a remote. So in a local
  * window whose Settings Sync is on and syncs extensions, the notice says that uninstalling them here uninstalls them on
  * the other machines signed in to the same account, unless settingsSync.ignoredExtensions leaves all of them out.
+ *
+ * Once the record is done after a gather that copied something, the window's first look, after that question if it
+ * asks one, also says once in each profile how to hide the Claude Code and Codex extensions' icon and buttons
+ * (official.js).
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -34,6 +38,7 @@ const path = require('path');
 const noticeTime = require('../notice-time');
 const { nameList } = require('../dependents');
 const oldExtensions = require('../old-extensions');
+const official = require('./official');
 const record = require('./state');
 
 const TOWER_ID = 'xnervwang.agent-tower';
@@ -207,6 +212,8 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
   pollMs = LOCK_POLL_MS, waitMs = GATHER_WAIT_MS }) {
   let gathered = null;
   let asked = false;
+  /* The button picked on the notice about the Claude Code and Codex extensions' icon and buttons, once it shows. */
+  let hiding = null;
   const storage = context && context.globalStorageUri ? context.globalStorageUri.fsPath : '';
 
   async function gatherOnce() {
@@ -293,6 +300,16 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     return 'uninstalled';
   }
 
+  /* Once nothing is left to gather and something came over: how to hide the Claude Code and Codex extensions' icon and
+     buttons, once in this profile. The notice is not waited for. */
+  async function tellHiding() {
+    if (!record.read(home).done || !lastMoved()) return 'not done';
+    const r = await official.offer({ vscode, memento, say });
+    if (!r.told) return r.why;
+    hiding = r.picked.catch((e) => { say(`official buttons notice: ${(e && e.message) || e}`); return undefined; });
+    return 'told';
+  }
+
   /* Gathers once in this window and asks once on this machine, then lets the old extensions' warning look as it does. */
   async function check() {
     if (!gathered) gathered = gatherOnce().catch((e) => ({ outcome: 'failed', why: String((e && e.message) || e) }));
@@ -300,11 +317,12 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (!asked) {
       asked = true;
       try { await ask(result); } catch (e) { say(`switchover notice: ${(e && e.message) || e}`); }
+      try { await tellHiding(); } catch (e) { say(`official buttons notice: ${(e && e.message) || e}`); }
     }
     return olds ? olds.check() : 'none';
   }
 
-  return { check, gathered: () => gathered };
+  return { check, gathered: () => gathered, hiding: () => hiding };
 }
 
 module.exports = { create, runGather, mayHaveOld, userDirOf, movedText, sshDefaults, uninstallSyncs, wording, TOWER_ID, SSH_SETTING, GATHER_WAIT_MS };
