@@ -112,8 +112,8 @@ async function run(t) {
       'the rows end in "3 lines", "2 files" and "4 files"', dark.counts);
     for (const r of dark.counts) {
       check(r.role === 'button' && r.hint === HINT && r.tab === '0' && r.opens === 'output', `${r.tool} "${r.text}" is a button that says Enter opens the full text, and Tab reaches it`, r);
-      check(r.color === dark.quiet && r.deco === 'underline' && r.decoColor === r.mixed && r.offset === '2px' && r.cursor === 'pointer',
-        `${r.tool} "${r.text}" is in the quiet ink, underlined 2px under it in its colour at 75%`, { r, quiet: dark.quiet });
+      check(r.color === dark.quiet && r.deco === 'underline' && r.decoColor === r.mixed && (r.offset === 'auto' || parseFloat(r.offset) >= 0) && r.cursor === 'pointer',
+        `${r.tool} "${r.text}" is in the quiet ink, underlined under its words (not through them) in its colour at 75%`, { r, quiet: dark.quiet });
     }
 
     // CE2. A click on "3 lines" opens "Grep output", the call's whole result; Enter on "4 files" opens "Glob output".

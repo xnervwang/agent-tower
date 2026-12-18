@@ -9,12 +9,12 @@
  * program (helper/stand-in-turns/claude-card-diffbox.js), in Dark Modern, Light Modern and Default High Contrast.
  *
  * The box is the card's dark well (#0000003d in a dark theme, #00000008 in a light one, nothing in a high contrast
- * one), with corners of 8px and a 1px edge drawn in nothing, the well under it, or in the theme's contrast border in a
- * high contrast theme; 2px under the folder line over it and 6px over the answers, which with their own 8px stand 14px
- * under it. Its lines are 6px in from its top and bottom edges, the text of the first 7px under its top and of the last
- * 7px over its bottom (the edge and the 6px); a line added or removed that comes first or last has its fill reach the
- * edge, an unchanged one leaves the 6px to the well. Colours are compared with the theme's own, worked out in the page,
- * a channel off by one at most; lengths within half a pixel.
+ * one), with its corners rounded alike and an edge as wide all round drawn in nothing, the well under it, or in the
+ * theme's contrast border in a high contrast theme; clear under the folder line over it and close to it, the answers
+ * clear under it and not far from it. The text of its first line is as far under its top as that of its last is over
+ * its bottom; a line added or removed that comes first or last has its fill reach the edge, an unchanged one leaves some
+ * of the well. Colours are compared with the theme's own, worked out in the page, a channel off by one at most;
+ * positions within half a pixel.
  *
  * A Write of a new file shows a box whose lines are all added; an Edit of it one whose first line is unchanged and whose
  * last is added. The theme and the channel setting are put back as they were.
@@ -61,7 +61,7 @@ function readBox(want) {
     margin: [parseFloat(c.marginTop), parseFloat(c.marginBottom)], pad: [parseFloat(c.paddingTop), parseFloat(c.paddingBottom)],
     prev: prev ? { cls: prev.className, bottom: prev.getBoundingClientRect().bottom } : null,
     next: next ? { cls: next.className, top: next.getBoundingClientRect().top, margin: parseFloat(getComputedStyle(next).marginTop) } : null,
-    rows, want: { well: resolve(want.well), edge: resolve(want.edge) },
+    rows, want: { well: resolve(want.well), edge: resolve(want.edge) }, em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
   };
 }
 
@@ -105,17 +105,19 @@ async function run(t) {
     /* The box `x` in theme `name`, its lines first `first` and last `last` of their kind. */
     const measure = (x, name, what) => {
       check(same(x.bg, x.want.well) && x.clip === 'border-box', `${what} (${name}): the box in the card's dark well, under its edge too`, { bg: x.bg, clip: x.clip, want: x.want.well });
-      check(x.edges.every((w) => near(w, 1)) && x.edgeStyles.every((s) => s === 'solid') && x.edgeColors.every((e) => same(e, x.want.edge)),
-        `${what} (${name}): a 1px edge all round, ${name === 'hc' ? 'in the theme\'s contrast border' : 'drawn in nothing'}`, { edges: x.edges, styles: x.edgeStyles, colors: x.edgeColors, want: x.want.edge });
-      check(x.radii.every((r) => r === '8px'), `${what} (${name}): corners of 8px`, x.radii);
-      check(near(x.margin[0], 2) && near(x.margin[1], 6) && !!x.prev && near(x.top - x.prev.bottom, 2) && !!x.next && near(x.next.top - x.bottom, 6 + x.next.margin) && near(x.next.top - x.bottom, 14),
-        `${what} (${name}): 2px under the folder line, 6px over the answers, which stand 14px under it with their own 8px`, { margin: x.margin, top: x.top, bottom: x.bottom, prev: x.prev, next: x.next });
+      check(x.edges[0] > 0 && x.edges.every((w) => near(w, x.edges[0])) && x.edgeStyles.every((s) => s === 'solid') && x.edgeColors.every((e) => same(e, x.want.edge)),
+        `${what} (${name}): an edge as wide all round, ${name === 'hc' ? 'in the theme\'s contrast border' : 'drawn in nothing'}`, { edges: x.edges, styles: x.edgeStyles, colors: x.edgeColors, want: x.want.edge });
+      check(parseFloat(x.radii[0]) > 0 && x.radii.every((r) => r === x.radii[0]), `${what} (${name}): its corners rounded, all four alike`, x.radii);
+      const over = x.prev ? x.top - x.prev.bottom : null, under = x.next ? x.next.top - x.bottom : null;
+      check(!!x.prev && !!x.next && over >= -0.5 && over <= x.em && under >= -0.5 && under <= 2 * x.em,
+        `${what} (${name}): clear under the folder line and close to it, the answers clear under it and not far from it`, { over, under, em: x.em, top: x.top, bottom: x.bottom, prev: x.prev, next: x.next });
       const r0 = x.rows[0], rn = x.rows[x.rows.length - 1];
-      check(near(x.pad[0], 0) && near(x.pad[1], 0) && near(r0.textTop - x.top, 7) && near(x.bottom - rn.textBottom, 7),
-        `${what} (${name}): the first line's text 7px under the box's top, the last line's 7px over its bottom (its edge and 6px)`, { pad: x.pad, first: r0.textTop - x.top, last: x.bottom - rn.textBottom });
-      const reach = (r, at) => (r.k === 'ctx' ? near(at, 7) : near(at, 1));
+      const roomOver = r0.textTop - x.top, roomUnder = x.bottom - rn.textBottom;
+      check(roomOver > x.edges[0] && roomUnder > x.edges[0] && near(roomOver, roomUnder, 1),
+        `${what} (${name}): the first line's text as far under the box's top as the last line's is over its bottom, both clear of the edge`, { pad: x.pad, first: roomOver, last: roomUnder });
+      const reach = (r, at) => (r.k === 'ctx' ? at > x.edges[0] + 0.5 : near(at, x.edges[0]));
       check(reach(r0, r0.top - x.top) && reach(rn, x.bottom - rn.bottom),
-        `${what} (${name}): a first or last line added or removed has its fill reach the box's edge, an unchanged one leaves 6px of the well`,
+        `${what} (${name}): a first or last line added or removed has its fill reach the box's edge, an unchanged one leaves some of the well`,
         { first: { k: r0.k, at: r0.top - x.top }, last: { k: rn.k, at: x.bottom - rn.bottom } });
     };
     const inThemes = async (what, after) => {

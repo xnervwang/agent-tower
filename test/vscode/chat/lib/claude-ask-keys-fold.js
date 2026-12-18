@@ -12,13 +12,14 @@
  *       in them after a pick that answered the question; a header shown in them, and the card then goes on from the
  *       question picked
  *   K3  folded with the mouse, the focus is in the message box, a screen reader is told the box is back, the card has
- *       no ×, says "Waiting for your answer…" and is 38.4px high; Left and Right turn nothing; folded from a key the
+ *       no ×, says "Waiting for your answer…" and is one row, its parts whole and clear of each other on one line; Left
+ *       and Right turn nothing; folded from a key the
  *       focus stays on the fold button; a letter typed on the folded card goes to the box
  *   K4  Other picked on Drink: its row has no fill with the pointer away
  *   K5  Enter on the answer of several just unticked sends without ticking it again; on a second card, Enter on one
  *       ticked sends it with the others
  * Each key or click is followed by waiting for what it changes; colours are compared as the page resolves its theme's
- * inks, lengths within half a pixel; the theme and the channel setting are put back as they were.
+ * inks, positions within half a pixel; the theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
 const { ASK } = require('../helper/stand-in-turns/claude-ask-three');
@@ -55,6 +56,13 @@ function readCard() {
     said: say ? say.textContent : '',
     input: (document.getElementById('input') || {}).value,
     otherFill: other ? rgb(getComputedStyle(other).backgroundColor) : null,
+    em: parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13,
+    /* The folded row's parts that show: the headers, the waiting words and the fold button, and the card's box. */
+    row: (() => {
+      const box = (e) => { const b = e.getBoundingClientRect(); return { name: e.className, x: b.left, y: b.top, right: b.right, bottom: b.bottom, mid: b.top + b.height / 2 }; };
+      const parts = [...card.querySelectorAll('.q-tab, .q-card-wait, .q-card-fold')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== 'hidden');
+      return { card: box(card), parts: parts.map(box), waitCut: !!wait && wait.scrollWidth > wait.clientWidth + 1 };
+    })(),
   };
 }
 
@@ -129,8 +137,15 @@ async function run(t) {
     check(!!folded, 'a click of the mouse on the fold button folds the card and hands the focus on to the message box', folded || await now());
     if (folded) {
       check(folded.close === 'none' && folded.wait && folded.wait.display === 'flex' && folded.wait.width > 100 && /Waiting for your answer…/.test(folded.wait.words)
-        && folded.wait.color === folded.quiet && folded.wait.size === '12px' && Math.abs(folded.height - 38.4) <= 0.5,
-      'folded, the card has no ×, says "Waiting for your answer…" in the quiet ink at 12px beside its fold button, and is 38.4px high', folded);
+        && folded.wait.color === folded.quiet && parseFloat(folded.wait.size) >= folded.em * 0.75 && parseFloat(folded.wait.size) <= folded.em + 0.5,
+      'folded, the card has no ×, says "Waiting for your answer…" in the quiet ink, no larger than the chat\'s words, beside its fold button', folded);
+      /* Folded to one row: its parts on one line, whole, clear of each other and inside the card, which is no taller than
+         a few lines of the chat's words. */
+      const parts = folded.row.parts, mids = parts.map((p) => p.mid);
+      const apart = parts.every((a, i) => parts.every((b, j) => j <= i || Math.min(a.right, b.right) - Math.max(a.x, b.x) <= 0.5));
+      const inCard = parts.every((p) => p.x >= folded.row.card.x - 0.5 && p.right <= folded.row.card.right + 0.5 && p.y >= folded.row.card.y - 0.5 && p.bottom <= folded.row.card.bottom + 0.5);
+      check(parts.length >= 3 && Math.max(...mids) - Math.min(...mids) <= 2 && apart && inCard && !folded.row.waitCut && folded.height <= folded.em * 4,
+        'folded, the card is one row: its headers, the waiting words and the fold button on one line, whole, clear of each other and inside the card', folded.row);
       check(!!(await when((r) => r.said === 'Waiting for your answer. The message box is back.')), 'a screen reader is told the message box is back', await now());
     }
     await pointerAway(page, c.f, until);

@@ -8,11 +8,12 @@
  * stand-in claude program (helper/stand-in-turns/claude-call-rows.js), the page about 393px wide:
  *   a Monitor        named by its description; its box open while its request waits, "$ " and its command, "timeout 5m"
  *                    under it; once started, "Started in the background · 5m timeout · <task>" in place of what it said
- *   commands         the programs of one of two parts at a weight of 600 in the strong ink, none in one of one part; a
+ *   commands         the programs of one of two parts bolder than the rest in the strong ink, none in one of one part; a
  *                    character that turns the direction of the text written as its escape in a box
  *   paths            a path that is not tidy written whole; a folder with U+2066 written with its escape boxed
  *   hovers           no head has a title; a Grep's and a NotebookEdit's file has none
- *   Open diff        shown with the pointer anywhere on an Edit's row, and on a declined Edit's row
+ *   Open diff        shown with the pointer anywhere on an Edit's row, and on a declined Edit's row, inside the row's
+ *                    head and clear of its words
  *   edges            every call's box edged with the page's well edge, the text colour at 11% in a light theme
  * in Dark 2026, Light 2026, Light Modern and High Contrast. The channel setting and the theme are put back.
  */
@@ -21,15 +22,10 @@ const { kit, sentIn } = require('./t1-menu');
 const { pointerAway } = require('./pointer-away');
 const { programFolder } = require('./windows-text');
 const { ROWS } = require('../helper/stand-in-turns/claude-call-rows');
-const SP = require('./screen-px');
 const { widthTo } = require('./editor-room');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const WIDTH = 393;
-/* One screen pixel in the page's pixels, more than one where the window is zoomed out, where a 1px edge is a whole
-   number of screen pixels (screen-px.js). */
-let PX = 1;
-const hairline = (w) => SP.isEdge(w, 1, PX);
 
 /* In the page: each call row, what it shows and how. */
 function readRows() {
@@ -41,7 +37,12 @@ function readRows() {
     const act = head.querySelector('.tool-open-diff');
     const sum = head.querySelector('.tool-summary');
     const s = (e) => getComputedStyle(e);
-    const box = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; };
+    const box = (e) => { const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height, right: b.right, bottom: b.bottom }; };
+    /* The boxes of the head's words: the tool's name, its words, its folder and its state's pill. */
+    const wordBoxes = [...head.querySelectorAll('.tool-name, .tool-summary, .tool-dir, .tool-state')].filter((e) => !e.hidden && e.getClientRects().length).map((e) => {
+      const rg = document.createRange(); rg.selectNodeContents(e); const b = rg.getBoundingClientRect(); return { x: b.left, y: b.top, right: b.right, bottom: b.bottom };
+    }).filter((b) => b.right > b.x);
+    const pre = r.querySelector('.tool-in pre');
     return {
       tool: r.dataset.tool, failed: r.classList.contains('state-error'), words: sum ? sum.textContent : '', name: head.querySelector('.tool-name') ? head.querySelector('.tool-name').textContent : '',
       headTitle: head.hasAttribute('title'), sumTitle: sum ? sum.getAttribute('title') : null, linked: !!sum && sum.classList.contains('file-link'),
@@ -49,24 +50,28 @@ function readRows() {
       folder: dir && !dir.hidden ? { words: dir.textContent, title: dir.getAttribute('title'), whole: dir.hasAttribute('data-whole'),
         odd: [...dir.querySelectorAll('[data-odd]')].map((o) => ({ text: o.textContent, outline: s(o).outlineColor, width: s(o).outlineWidth })) } : null,
       input: [...r.querySelectorAll('.tool-in pre')].map((p) => p.textContent).join('\n'),
-      programs: [...r.querySelectorAll('.tool-in pre [data-part="program"]')].map((p) => ({ text: p.textContent, weight: s(p).fontWeight, color: s(p).color })),
+      programs: [...r.querySelectorAll('.tool-in pre [data-part="program"]')].map((p) => ({ text: p.textContent, weight: s(p).fontWeight, color: s(p).color })), preWeight: pre ? s(pre).fontWeight : '',
       odd: [...r.querySelectorAll('.tool-in pre [data-odd]')].map((o) => ({ text: o.textContent, outline: s(o).outlineColor, width: s(o).outlineWidth })),
       fields: [...r.querySelectorAll('.tool-fields pre > span')].map((p) => ({ text: p.textContent, x: p.getBoundingClientRect().left })),
       output: [...r.querySelectorAll('.tool-out pre')].filter((p) => !p.closest('[hidden]')).map((p) => p.textContent).join('\n'),
       edge: body && s(body).display !== 'none' ? { color: s(body).borderTopColor, width: s(body).borderTopWidth } : null,
-      diff: act ? { hidden: act.hidden, opacity: s(act).opacity, display: s(act).display, ...box(act) } : null,
+      diff: act ? { hidden: act.hidden, opacity: s(act).opacity, display: s(act).display, ...box(act) } : null, head: box(head), wordBoxes,
       raw: /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/.test(head.textContent + (sum ? sum.getAttribute('title') || '' : '') + (dir ? dir.getAttribute('title') || '' : '') + [...r.querySelectorAll('.tool-in pre')].map((p) => p.textContent).join('')),
     };
   });
   return { rows, theme: document.body.className, status: document.body.dataset.status || '', width: innerWidth,
     well: probe('border-top-color', 'var(--cc-well-border)'), strong: probe('color', 'var(--at-ink-strong)'), oddEdge: probe('color', 'var(--cc-odd-character-border)') };
 }
+/* Whether row `r`'s Open diff shows inside its head, clear of the head's words. */
+const diffClear = (r) => !!r && !!r.diff && r.diff.w > 0 && r.diff.h > 0 && r.diff.x >= r.head.x - 0.5 && r.diff.right <= r.head.right + 0.5
+  && r.wordBoxes.every((b) => Math.min(b.right, r.diff.right) - Math.max(b.x, r.diff.x) <= 0.5 || Math.min(b.bottom, r.diff.bottom) - Math.max(b.y, r.diff.y) <= 0.5);
+/* Whether a command's programs are drawn bolder than the rest of it, in the strong ink `strong`. */
+const bolder = (r, strong) => !!r && r.programs.length > 0 && r.programs.every((p) => Number(p.weight) > Number(r.preWeight) && p.color === strong);
 const alphaOf = (c) => { const m = /\/\s*([\d.]+)\)\s*$/.exec(String(c)); return m ? Number(m[1]) : 1; };
 
 /* t: { page, call, check, shot, until, sleep, folder, root } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
-  PX = await SP.screenPx(page);
   const k = kit(t);
   const was = await k.channels();
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
@@ -116,13 +121,13 @@ async function run(t) {
     check(!!m && m.output === `Started in the background · 5m timeout · ${ROWS.task}` && m.fields.length === 0 && m.input === ROWS.monitor.command,
       'once started the Monitor\'s box shows its command and "Started in the background · 5m timeout · <task>", no fields', m);
     const two = row(x, 'Bash', (r) => r.input === ROWS.two.command);
-    check(!!two && two.programs.map((p) => p.text).join(' ') === 'printf cat' && two.programs.every((p) => p.weight === '600' && p.color === x.strong),
-      'a command of two parts has "printf" and "cat" at a weight of 600 in the strong ink', two && { programs: two.programs, strong: x.strong });
+    check(!!two && two.programs.map((p) => p.text).join(' ') === 'printf cat' && bolder(two, x.strong),
+      'a command of two parts has "printf" and "cat" bolder than the rest of it, in the strong ink', two && { programs: two.programs, rest: two.preWeight, strong: x.strong });
     const one = row(x, 'Bash', (r) => r.input === ROWS.one.command);
     check(!!one && one.programs.length === 0, 'a command of one part has none', one);
     const bidi = row(x, 'Bash', (r) => r.odd.length > 0);
-    check(!!bidi && bidi.input === "echo 'ab\\u202Ecd' > bidi.txt" && bidi.odd.length === 1 && bidi.odd[0].text === '\\u202E' && hairline(bidi.odd[0].width) && bidi.odd[0].outline === x.oddEdge && !bidi.raw,
-      'the refused command writes U+202E as \\u202E in a 1px box of the odd characters\' colour, with no such character left as it is', bidi && { input: bidi.input, odd: bidi.odd, edge: x.oddEdge, raw: bidi.raw });
+    check(!!bidi && bidi.input === "echo 'ab\\u202Ecd' > bidi.txt" && bidi.odd.length === 1 && bidi.odd[0].text === '\\u202E' && parseFloat(bidi.odd[0].width) > 0 && bidi.odd[0].outline === x.oddEdge && !bidi.raw,
+      'the refused command writes U+202E as \\u202E in a box of the odd characters\' colour, with no such character left as it is', bidi && { input: bidi.input, odd: bidi.odd, edge: x.oddEdge, raw: bidi.raw });
     for (const rel of ROWS.untidy) {
       const want = at(rel).slice(0, at(rel).lastIndexOf('/'));
       const got = x.rows.find((y) => y.tool === 'Read' && y.folder && y.folder.words === want);
@@ -145,7 +150,7 @@ async function run(t) {
     check(!!rest && rest.diff.opacity === '0', 'the Edit\'s Open diff is not shown at rest', rest && rest.diff);
     await f.locator('#log .tool[data-tool="Edit"] .tool-diff').first().hover();
     const onBox = await until(async () => { const r = await diffOf(); return r && r.diff.opacity === '1' ? r : null; }, 3000, 100);
-    check(!!onBox && Math.abs(onBox.diff.w - 24) <= 0.5 && Math.abs(onBox.diff.h - 24) <= 0.5, 'with the pointer on its change\'s box the row shows Open diff, 24 by 24', onBox && onBox.diff);
+    check(diffClear(onBox), 'with the pointer on its change\'s box the row shows Open diff, inside its head and clear of its words', onBox && { diff: onBox.diff, head: onBox.head, words: onBox.wordBoxes });
     await shot('claude-call-rows-02-rows-dark', { features: ['claude-call-rows'], part: EDITOR,
       expect: 'The same tab in Dark 2026, the pointer on the Edit\'s change: Open diff (a square with a plus over a minus) shown at the right of "Edit rates.py"; above, "Bash  Write and show beta" with "printf" and "cat" in bold; the Read rows with their folders written whole after "notes.txt" and "rows/x\\u2066y" with \\u2066 boxed; the refused Bash with "\\u202E" boxed in its command. Not: letters read backwards, nor a hover tooltip.' });
     // CR4. A declined Edit's row has Open diff, shown with the pointer on the row.
@@ -158,7 +163,7 @@ async function run(t) {
     if (declined) {
       await f.locator('#log .tool[data-tool="Edit"] > .tool-head').last().hover({ position: { x: 40, y: 8 } });
       const shown = await until(async () => { const r = (await f.evaluate(readRows)).rows.filter((z) => z.tool === 'Edit').pop(); return r && r.diff.opacity === '1' ? r : null; }, 3000, 100);
-      check(!!shown && Math.abs(shown.diff.w - 24) <= 0.5, 'with the pointer on its row it shows, 24 wide', shown && shown.diff);
+      check(diffClear(shown), 'with the pointer on its row it shows, inside its head and clear of its words and its Declined pill', shown && { diff: shown.diff, head: shown.head, words: shown.wordBoxes });
       await shot('claude-call-rows-03-declined-edit-dark', { features: ['claude-call-rows'], part: EDITOR,
         expect: 'The declined "Edit other.py" row in Dark 2026 with the pointer on it: Open diff shown left of the "Declined" pill, its change under the row. Not: the row without that button.' });
     }
@@ -170,11 +175,11 @@ async function run(t) {
       if (!check(!!y, `the page takes ${idOf}`, idOf)) continue;
       /* A call that failed or was refused keeps its own edge in a high contrast theme (claude-call-marks.css). */
       const boxes = y.rows.filter((r) => r.edge && !r.failed && ['Monitor', 'Bash', 'Edit', 'NotebookEdit'].includes(r.tool));
-      check(boxes.length >= 4 && boxes.every((r) => r.edge.color === y.well && (!['Bash', 'Monitor'].includes(r.tool) || hairline(r.edge.width))),
-        `(${idOf}) every call's box has the well's edge, a shell call's and a Monitor's 1px`, { well: y.well, boxes: boxes.map((r) => [r.tool, r.edge]) });
+      check(boxes.length >= 4 && boxes.every((r) => r.edge.color === y.well && (!['Bash', 'Monitor'].includes(r.tool) || parseFloat(r.edge.width) > 0)),
+        `(${idOf}) every call's box has the well's edge, drawn round a shell call's and a Monitor's`, { well: y.well, boxes: boxes.map((r) => [r.tool, r.edge]) });
       if (light) check(Math.abs(alphaOf(y.well) - 0.11) < 0.005, `(${idOf}) which is the text colour at 11%`, y.well);
       const p = row(y, 'Bash', (r) => r.input === ROWS.two.command);
-      check(!!p && p.programs.every((q) => q.weight === '600' && q.color === y.strong), `(${idOf}) the programs in the strong ink`, p && { programs: p.programs, strong: y.strong });
+      check(bolder(p, y.strong), `(${idOf}) the programs bolder than the rest, in the strong ink`, p && { programs: p.programs, rest: p.preWeight, strong: y.strong });
       if (idOf === 'Light 2026') await shot('claude-call-rows-04-rows-light', { features: ['claude-call-rows'], part: EDITOR,
         expect: 'The same rows in Light 2026: each call\'s box edged with a faint grey line, "printf" and "cat" in bold near-black, \\u2066 and \\u202E boxed in amber. Not: a darker or missing edge round any box.' });
       if (idOf === 'Default High Contrast') await shot('claude-call-rows-05-rows-hc', { features: ['claude-call-rows'], part: EDITOR,

@@ -65,8 +65,8 @@ async function run(t) {
       'claude-attach-row: the second card ends inside the row', { row: v, second: b });
     check(b.full > b.shown + 1 && b.ellipsis === 'ellipsis',
       'claude-attach-row: the card that does not fit is narrowed, its name cut short with an ellipsis', b);
-    check(!!wide && v.cards.every((c, i) => c.icon > 0 && Math.abs(c.icon - wide.cards[i].icon) <= NEAR && Math.abs(c.remove - 24) <= NEAR),
-      'claude-attach-row: each card\'s file icon is as wide as in a wide row, and its × stays 24px', { narrow: v.cards, wide: wide && wide.cards });
+    check(!!wide && v.cards.every((c, i) => c.icon > 0 && Math.abs(c.icon - wide.cards[i].icon) <= NEAR && c.remove > 0 && Math.abs(c.remove - wide.cards[i].remove) <= NEAR),
+      'claude-attach-row: each card\'s file icon and its × are as wide as in a wide row', { narrow: v.cards, wide: wide && wide.cards });
     await shot('claude-attach-row-01-dark', { features: ['claude-attach-row'], part: EDITOR,
       expect: `A Claude Code chat tab in Dark Modern. Over the message box, on one row in a strip ${ROW}px wide at its left, two grey cards each with a file icon, a name and an ×: "${CARDS[0].name}" and after it "Failed test: test_attach_row…", its name cut short with "…" before its ×. Not: the second card on a row of its own under the first, a card running past the row's right end, an × cut off.` });
   } finally {

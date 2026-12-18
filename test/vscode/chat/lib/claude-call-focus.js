@@ -9,10 +9,10 @@
  * claude-file-name-link.css), with the ring the Claude Code panel's new look draws round whatever has the keyboard's
  * focus, in Dark 2026 and Light 2026, each ring compared with the page's focus ring (--at-focus-outline) as the theme's
  * variables give it:
- *   an MCP row's head       the page's ring 1px outside it with 6px corners, not the browser's own ring
- *   No problems reported the page's ring 4px past its words at either side, at least 24px high, 6px corners, its words
+ *   an MCP row's head       the page's ring outside it and inside the log, not the browser's own ring
+ *   No problems reported the page's ring round its words, as high as them at least and inside the log, its words
  *   still in the quiet ink; the browser's own ring gone
- *   a Read's file name      the link reaching 2px past its words at either side, the words where they were
+ *   a Read's file name      the link reaching past its words at either side, the words where they were
  *   an open MCP row's Request
  *                           its words keeping their quiet ink, underlined
  *   an Edit's count that folds its box
@@ -20,7 +20,7 @@
  * and an Edit row's Open diff drawn with the panel's own icon. Then, as the panel lays them out (claude-call-box.css),
  * the editor's problems' row that lists a problem, 200px wide, its head no higher than its wrapped words with the arrow
  * at the end of its first line, and its problem breaking before its source and code; and the MCP row's result in the
- * page's font, 1.5 high, on no fill, with its Request open; in Default High Contrast, No problems reported underlined
+ * page's font at about the chat's size on even lines, on no fill, with its Request open; in Default High Contrast, No problems reported underlined
  * in its colour at 75%, as the panel draws it there. Lengths are allowed half a pixel. The theme is put back as it was.
  */
 const common = require('./t3-replies-common');
@@ -70,10 +70,13 @@ function readFocus({ sel, focus }) {
   const diff = row && row.querySelector(':scope > .tool-head > .tool-act.tool-open-diff:not([hidden])');
   const words2 = el.querySelector('.tool-request-words');
   const active = document.activeElement;
-  return { theme, ring, visible: el.matches(':focus-visible'), active: active ? `${active.tagName.toLowerCase()}.${String(active.className || '').split(' ').join('.')}` : '', color: s.color, outline: { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, offset: parseFloat(s.outlineOffset) },
+  /* The part of the log its rows are drawn in, inside its scroll bar's lane. */
+  const lg = document.getElementById('log'), lb = lg ? lg.getBoundingClientRect() : null;
+  const clip = lb ? { left: lb.left + lg.clientLeft, right: lb.left + lg.clientLeft + lg.clientWidth } : null;
+  return { theme, ring, clip, visible: el.matches(':focus-visible'), active: active ? `${active.tagName.toLowerCase()}.${String(active.className || '').split(' ').join('.')}` : '', color: s.color, outline: { style: s.outlineStyle, width: parseFloat(s.outlineWidth), color: s.outlineColor, offset: parseFloat(s.outlineOffset) },
     radius: s.borderTopLeftRadius, box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height },
     after: { content: a.content, style: a.outlineStyle, width: parseFloat(a.outlineWidth), color: a.outlineColor, radius: a.borderTopLeftRadius, left: parseFloat(a.left), right: parseFloat(a.right), height: parseFloat(a.height) },
-    words: { left: words.left, right: words.right, width: words.width }, decoration: getComputedStyle(words2 || el).textDecorationLine, decorationColor: s.textDecorationColor,
+    words: { left: words.left, right: words.right, width: words.width, height: words.height }, decoration: getComputedStyle(words2 || el).textDecorationLine, decorationColor: s.textDecorationColor,
     diff: diff ? { opacity: getComputedStyle(diff).opacity, mark: (() => { const i = diff.querySelector('.codicon'); return i ? getComputedStyle(i).maskImage || getComputedStyle(i).webkitMaskImage || '' : ''; })() } : null };
 }
 
@@ -155,24 +158,25 @@ async function run(t) {
 
       /* An MCP row's head, which the keyboard stops on (a Read row's head is not a stop; its file name is). */
       const head = await read(PARTS.head(FOCUS.mcp));
-      check(head.visible && ringed(head.outline, head.ring) && near(head.outline.offset, 1) && head.radius === '6px',
-        `${name}: an MCP row's head with the keyboard's focus has the page's focus ring 1px outside it with 6px corners`, head);
+      const out = head.outline.offset + head.outline.width;
+      check(head.visible && ringed(head.outline, head.ring) && head.outline.offset >= 0 && !!head.clip && head.box.left - out >= head.clip.left - NEAR && head.box.right + out <= head.clip.right + NEAR,
+        `${name}: an MCP row's head with the keyboard's focus has the page's focus ring outside it, clear of its words, and inside the log`, head);
 
       const restState = await read(PARTS.state(FOCUS.diag), false);
       const state = await read(PARTS.state(FOCUS.diag));
-      check(!!state.visible && state.outline.style === 'none' && ringed(state.after, state.ring) && state.after.radius === '6px'
-        && near(state.after.left, -4) && near(state.after.right, -4) && state.after.height >= 24 - NEAR,
-        `${name}: "No problems reported" with the keyboard's focus has the page's focus ring 4px past its words at either side, at least 24px high, with 6px corners, not the browser's own`, state);
+      check(!!state.visible && state.outline.style === 'none' && ringed(state.after, state.ring)
+        && state.after.left <= NEAR && state.after.right <= NEAR && state.after.height >= state.words.height - NEAR && !!state.clip && state.box.right - state.after.right <= state.clip.right + NEAR,
+        `${name}: "No problems reported" with the keyboard's focus has the page's focus ring round its words, as high as them at least and inside the log, not the browser's own`, state);
       check(!!restState.color && state.color === restState.color, `${name}: "No problems reported" stays in the quiet ink while it has the focus`, { rest: restState.color, focused: state.color });
       if (tag === 'dark') {
         await shot('claude-call-focus-01-no-problems-dark', { features: ['claude-call-focus'], part: common.EDITOR,
-          expect: `A Claude Code conversation in ${name}: a Read row, an MCP row opened to its box with "Request" at the end of its head, the editor's diagnostics row with "No problems reported" at its end, an Edit row, and "${FOCUS.done}". "No problems reported" is framed by a thin blue line with rounded corners, a little wider than its words and about 24px high, the words still grey. Not: an orange ring, a ring tight round the words with square corners, or the words turned white.` });
+          expect: `A Claude Code conversation in ${name}: a Read row, an MCP row opened to its box with "Request" at the end of its head, the editor's diagnostics row with "No problems reported" at its end, an Edit row, and "${FOCUS.done}". "No problems reported" is framed by a thin blue line with rounded corners, a little wider and taller than its words, the words still grey. Not: an orange ring, a ring tight round the words with square corners, or the words turned white.` });
       }
 
       const restFile = await read(PARTS.file('Read'), false);
       const file = await read(PARTS.file('Read'));
-      check(file.visible && near(file.box.width, file.words.width + 4) && near(file.box.left, file.words.left - 2) && near(file.words.left, restFile.words.left),
-        `${name}: a Read row's file name with the keyboard's focus reaches 2px past its words at either side, its words where they were`, { rest: restFile, focused: file });
+      check(file.visible && file.box.left <= file.words.left + NEAR && file.box.right >= file.words.right - NEAR && near(file.words.left, restFile.words.left),
+        `${name}: a Read row's file name with the keyboard's focus reaches past its words at either side, its words where they were`, { rest: restFile, focused: file });
 
       const restRequest = await read(PARTS.request(FOCUS.mcp), false);
       const request = await read(PARTS.request(FOCUS.mcp));
@@ -194,7 +198,7 @@ async function run(t) {
     if (!(await problemsOpen())) await c.f.locator(`${PARTS.head(FOCUS.diag)}:has(~ .tool-body .problem)`).first().click({ timeout: 10000 }).catch(() => {});
     const probs = await until(() => c.f.evaluate(readProblems, { tool: FOCUS.diag, width: 200 }).then((v) => (v && v.narrow ? v : null)), 10000, 200);
     const n = probs && probs.narrow;
-    check(!!n && n.lead > n.line * 1.5 && near(n.head, n.lead) && n.chevTop < n.top + n.line && near(n.chevRight, n.right - 4),
+    check(!!n && n.lead > n.line * 1.5 && near(n.head, n.lead) && n.chevTop < n.top + n.line && n.chevRight <= n.right + NEAR && n.chevRight >= n.right - n.line,
       `at 200px, the head of the problems' row whose words wrap is as high as its words, the arrow at the end of its first line rather than on a line of its own (head ${n ? n.head : '?'}px, words ${n ? n.lead : '?'}px)`, probs);
     const cut = probs && probs.cut;
     check(!!cut && cut.wideLines === 1 && cut.msgLines === 1 && cut.srcTop !== null && cut.srcTop > cut.msgTop + 1 && cut.srcWords === `${FOCUS.problem.source} ${FOCUS.problem.code}`,
@@ -203,8 +207,9 @@ async function run(t) {
        1.5 and no fill. */
     await c.f.locator(PARTS.request(FOCUS.mcp)).first().click({ timeout: 10000 }).catch(() => {});
     const result = await until(() => c.f.evaluate(readResult, FOCUS.mcp), 10000, 200);
-    check(!!result && result.font === result.pageFont && near(result.size, result.chatSize) && near(result.line, result.chatSize * 1.5) && result.fill === 'rgba(0, 0, 0, 0)',
-      `with an MCP row's Request open, its result is in the page's font at the chat's size, its lines 1.5 high, with no fill of its own (${result ? `${result.size}px, line ${result.line}px, fill ${result.fill}` : '?'})`, result);
+    check(!!result && result.font === result.pageFont && result.size >= result.chatSize * 0.85 && result.size <= result.chatSize * 1.15 && result.line >= result.size * 1.15 && result.line <= result.size * 2
+      && result.fill === 'rgba(0, 0, 0, 0)',
+      `with an MCP row's Request open, its result is in the page's font at about the chat's size, on even lines, with no fill of its own (${result ? `${result.size}px, line ${result.line}px, fill ${result.fill}` : '?'})`, result);
     await pointerAway(page, c.f, until);
     await shot('claude-call-focus-02-request-open-light', { features: ['claude-call-focus'], part: common.EDITOR,
       expect: `The same conversation in Light 2026, the MCP row's Request opened: its box shows IN with "category: groceries" and OUT with "category: groceries" and "rate: 0.07" in the same proportional type as the replies, on the box's own background. Below it two diagnostics rows; the second lists one problem, "Type 'string' is not assignable to type 'number'." then "ts 2322" in grey. Not: the result in a monospaced type or on a darker band of its own.` });

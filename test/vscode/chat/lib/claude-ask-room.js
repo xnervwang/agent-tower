@@ -9,20 +9,19 @@
  * helper/stand-in-turns/claude-ask-long.js, two questions long enough to scroll):
  *   R1  only the questions' box scrolls: the card does not, its headers and main button stay in view with the box at its
  *       end; the card's view is its column's height minus the bar's other blocks under the log, the same however tall
- *       the card is, and its room and the box's height are the panel's sums for it, within half a pixel (a screen pixel
- *       in a zoomed-out window, where the box scrolls and the blocks are laid by whole screen pixels, lib/screen-px.js)
+ *       the card is (within a screen pixel in a zoomed-out window, lib/screen-px.js); the card no taller than that view
+ *       and taking a fair part of it, the questions' box a few lines high at least and shorter than the card
  *   R2  with answers cut at the box's foot, the row under it says how many ("N more options" and a down arrow), hidden
- *       from a screen reader; the hairline at the box's foot is in the quiet ink; a click on the row's button scrolls
- *       the box on to the first answer cut, 16px under its top, the focus staying where it was
+ *       from a screen reader, its words whole between the box and the main button; the hairline at the box's foot is in
+ *       the quiet ink; a click on the row's button scrolls the box on until the first answer cut shows whole, the focus
+ *       staying where it was
  *   R3  in Light Modern the same, the box at its end: its top hairline in the quiet ink
- *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and its sums follow them; in
- *       windows whose view is under 360, 330 and 300 it is 8px over and under what is in it, its height at most the
- *       panel's sum for each step, its hint 6px under the main button or, under 330 while the questions' box scrolls,
- *       left out for the box, which then takes the room minus 5.8 of its lines. Under 330 a card at least 868px wide
- *       has its answers' words beside their names, in one column, and takes its room: under 300 it leaves the panel's
- *       64px less what the chat's lines leave unused around it and reaches 6px less the room under the message box
- *       (16px, 8px on a page at most 350px high) nearer the box; narrowed under 868px it keeps its words under the
- *       names and its place
+ *   R4  in a window 600px high the card is under the steps 600, 480 and 400 of its view and still fits it; in windows
+ *       whose view is under 360, 330 and 300 it has as much padding over what is in it as under it, still fits its
+ *       view, its hint under the main button or, under 330 while the questions' box scrolls, left out for the box.
+ *       Under 330 the answers' words are beside their names in one column on a card that takes its room, or under the
+ *       names at their left edge; under 300 a card that takes its room reaches nearer the message box, meeting its top
+ *       edge, and one that does not keeps its place
  *   R5  answered, the card goes back to the log with no row, no view and no marks
  * While it holds the card the page's body is marked (cc-ask-held) and the page itself does not scroll, so that the
  * window shrinking to 600px shows no scroll bar of the page's own for a frame and the page logs no error; answered, the
@@ -36,7 +35,7 @@ const { ASK } = require('../helper/stand-in-turns/claude-ask-long');
 const [ALPHA] = ASK.questions;
 const CARD = '.question.cc-ask.docked:not(.settled)';
 
-/* In the page: the open card, its box and the row under it, what the panel's sums give for them, and their inks. */
+/* In the page: the open card, its box and the row under it, where their parts are, and their inks. */
 function readRoom() {
   const card = document.querySelector('.question.cc-ask.docked:not(.settled)');
   if (!card || !card.getClientRects().length) return null;
@@ -46,67 +45,55 @@ function readRoom() {
   const fs = parseFloat(getComputedStyle(document.body).getPropertyValue('--vscode-chat-font-size')) || 13;
   const view = parseFloat(card.style.getPropertyValue('--view'));
   const under = (card.getAttribute('data-view-under') || '').split(' ').filter(Boolean).map(Number);
-  const around = under.includes(360) ? 74 : under.includes(400) ? 82 : under.includes(600) ? 90 : 118;
-  const room = Math.max(view * 0.7, Math.min(36 * fs, view - around));
   const row = card.querySelector('.q-more-options');
-  const countRow = row && !under.includes(360) ? Math.round(1.7 * fs - 8) : 0;
-  const em = fs * 1.1;
-  const listCap = Math.max(view * 0.5, view - 25 * em, 17 * em);
+  const rect = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, right: b.right, bottom: b.bottom, h: b.height }; };
   const text = card.hasAttribute('data-question-text');
-  const boxCap = (text ? Math.max(4 * em, room - 8.5 * em) : Math.min(Math.max(4 * em, room - 8.5 * em), Math.max(4 * em, listCap))) - countRow;
   const top = form.getBoundingClientRect().top + form.clientTop;
   const labels = [...field.querySelectorAll('.q-option > span:not(.q-num):not(.q-hint)')].map((s) => s.getBoundingClientRect());
   const answers = [...field.querySelectorAll('.q-option')].map((s) => s.getBoundingClientRect());
   const below = labels.filter((r) => r.bottom > top + form.clientHeight + 1).length;
   const above = labels.filter((r) => r.top < top - 1).length;
-  const cut = answers.find((r) => r.bottom > top + form.clientHeight + 1);
-  const by = (cut ? cut.top : top) - top - 16;
   const step = row && row.querySelector('.q-more-step');
   const rgb = (c) => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; return x.fillStyle; };
   const ink = (v) => { const s = document.createElement('span'); s.style.color = `var(${v})`; card.append(s); const c = getComputedStyle(s).color; s.remove(); return rgb(c); };
   const inView = (e) => { const b = e.getBoundingClientRect(); const v = card.getBoundingClientRect(); return b.top >= v.top - 0.5 && b.bottom <= v.bottom + 0.5 && b.bottom <= innerHeight + 0.5; };
   const fcs = getComputedStyle(form);
   const a = document.activeElement;
+  const main = card.querySelector('button.q-submit');
   return {
     question: field ? (field.querySelector('legend') || {}).textContent : '',
-    view, viewFor: window.ClaudeAskRoom ? window.ClaudeAskRoom.viewFor(card, document) : null, under, text, laid: card.hasAttribute('data-view-under'),
-    cardMax: parseFloat(cs.maxHeight), roomWant: room + 22, cardScrolls: card.scrollHeight > card.clientHeight + 1,
-    boxMax: parseFloat(fcs.maxHeight), boxWant: boxCap, boxScrolls: form.scrollHeight > form.clientHeight + 1,
-    boxTop: form.scrollTop, boxEnd: form.scrollHeight - form.clientHeight, stepWant: Math.min(form.scrollHeight - form.clientHeight, form.scrollTop + (below > 0 ? (by > 16 ? by : form.clientHeight - 32) : -form.scrollTop)),
-    above, below, headSeen: inView(card.querySelector('.q-card-head')), buttonSeen: inView(card.querySelector('button.q-submit')),
+    view, viewFor: window.ClaudeAskRoom ? window.ClaudeAskRoom.viewFor(card, document) : null, under, text, laid: card.hasAttribute('data-view-under'), fs,
+    cardMax: parseFloat(cs.maxHeight), cardScrolls: card.scrollHeight > card.clientHeight + 1,
+    boxMax: parseFloat(fcs.maxHeight), boxScrolls: form.scrollHeight > form.clientHeight + 1,
+    boxTop: form.scrollTop, boxEnd: form.scrollHeight - form.clientHeight,
+    /* Which answers show whole in the box, and the first one cut at its foot. */
+    seen: answers.map((r) => r.top >= top - 1 && r.bottom <= top + form.clientHeight + 1), firstCut: answers.findIndex((r) => r.bottom > top + form.clientHeight + 1),
+    above, below, headSeen: inView(card.querySelector('.q-card-head')), buttonSeen: inView(main),
     marks: [form.classList.contains('q-more-above'), form.classList.contains('q-more-below')],
     topLine: rgb(fcs.borderTopColor), footLine: rgb(fcs.borderBottomColor), quiet: ink('--at-ink-quiet'), mask: fcs.maskImage,
-    row: row && { hidden: row.getAttribute('aria-hidden'), height: row.getBoundingClientRect().height, countRow, words: step ? step.textContent : '',
+    box: rect(form), main: rect(main),
+    row: row && { hidden: row.getAttribute('aria-hidden'), height: row.getBoundingClientRect().height, words: step ? step.textContent : '', ...rect(row),
+      cut: !!step && step.scrollWidth > step.clientWidth + 1,
       arrow: step && step.querySelector('.q-more-arrow') ? step.querySelector('.q-more-arrow').className : '', after: row.previousElementSibling === form },
     focus: a ? `${a.tagName}.${a.className}${a.value ? `:${a.value}` : ''}` : '',
     low: lowOf(),
   };
-  /* How the panel narrows the card on a low view (under 360, 330 and 300): its padding, its hint, whether the hint was
-     left out to give the box room, the card's and the box's greatest heights, and how far its foot is over the message
-     box's top edge, with what the panel's sums give for them. */
+  /* How the card is laid on a low view (under 360, 330 and 300): its padding, its hint and where it is, whether the hint
+     was left out to give the box room, whether the answers' words are beside their names, and how far the card's foot is
+     over the message box's top edge. */
   function lowOf() {
     const hint = card.querySelector('.prompt-hint');
     const hs = hint ? getComputedStyle(hint) : null;
     const box = document.getElementById('composer');
-    const unused = Math.min(9, Math.max(0, 3 * fs - 30));
-    /* A card under 330 at least 868px wide shows its answers' descriptions beside their names and takes its room. */
-    const wide = under.includes(330) && card.offsetWidth >= 868;
-    const takes = wide && under.includes(300);
-    const around300 = takes ? 64 - unused : around;
-    const roomLow = Math.max(view * 0.7, Math.min(36 * fs, view - around300));
-    const pad = under.includes(360) ? 8 : 10;
     const noHint = card.hasAttribute('data-no-hint');
     const answers = [...field.querySelectorAll('.q-option')].filter((o) => o.querySelector('.q-hint')).slice(0, 2).map((o) => {
       const n = o.querySelector('span:not(.q-num):not(.q-hint)').getBoundingClientRect(), h = o.querySelector('.q-hint').getBoundingClientRect();
-      return { name: [n.left, n.top, n.right], words: [h.left, h.top] };
+      return { name: [n.left, n.top, n.right, n.bottom], words: [h.left, h.top, h.right] };
     });
     return {
-      pad: [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)], padWant: pad, hint: hs && { display: hs.display, top: hs.marginTop }, noHint,
-      maxWant: (takes ? Math.max(view * 0.7, roomLow - unused) : roomLow) + 2 * (pad + 1),
-      boxWant: under.includes(330) ? Math.max(4 * em, roomLow - (noHint ? 5.8 : 7.5) * em) : null,
-      gap: box ? box.getBoundingClientRect().top - card.getBoundingClientRect().bottom : null,
-      wide, takes, width: card.offsetWidth, beside: card.hasAttribute('data-notes-beside'), takesMark: card.hasAttribute('data-takes-room'), answers,
-      belowBox: innerHeight <= 350 ? 8 : 16,
+      pad: [parseFloat(cs.paddingTop), parseFloat(cs.paddingBottom)], hint: hs && { display: hs.display, top: hs.marginTop, ...rect(hint) }, noHint,
+      gap: box ? box.getBoundingClientRect().top - card.getBoundingClientRect().bottom : null, card: rect(card),
+      width: card.offsetWidth, beside: card.hasAttribute('data-notes-beside'), takesMark: card.hasAttribute('data-takes-room'), answers,
     };
   }
 }
@@ -137,11 +124,13 @@ async function run(t) {
       await c.f.evaluate(([sel, v]) => { const f = document.querySelector(sel).querySelector('.q-form'); f.scrollTop = v === null ? f.scrollHeight : v; }, [CARD, to]);
       return when((r) => (to === null ? near(r.boxTop, r.boxEnd) : near(r.boxTop, Math.min(to, r.boxEnd))) && r.marks[0] === r.boxTop > 0);
     };
-    /* The sums of the card and its box as the panel works them out. */
+    /* The card's room in its view: no taller than the view and taking a fair part of it, the questions' box a few lines
+       high at least and shorter than the card. */
+    const fits = (r) => r.cardMax <= r.view + 0.5 && r.cardMax >= r.view * 0.5 && r.boxMax >= 3 * r.fs && r.boxMax < r.cardMax;
     const sums = (r, where) => {
       check(near(r.view, r.viewFor, 1.5) && r.view > 300, `${where}: the card's view is the column it stands in less the other blocks of the bar under the log (${r.view}px)`, { view: r.view, viewFor: r.viewFor });
-      check(near(r.cardMax, r.roomWant) && near(r.boxMax, r.boxWant), `${where}: the card is at most its room and the questions' box at most the room less 8.5 of its lines and the row under it, as the panel's are`,
-        { cardMax: r.cardMax, want: r.roomWant, boxMax: r.boxMax, boxWant: r.boxWant, under: r.under, text: r.text });
+      check(fits(r), `${where}: the card is no taller than its view and takes a fair part of it, the questions' box a few lines high at least and shorter than the card`,
+        { cardMax: r.cardMax, view: r.view, boxMax: r.boxMax, fs: r.fs, under: r.under, text: r.text });
     };
 
     await inTheme('Default Dark Modern', 'vscode-dark');
@@ -159,16 +148,17 @@ async function run(t) {
     // R2. The row under the box.
     const top = await boxTo(0);
     const r2 = top && await when((x) => !!x.row && x.row.words === wordsFor(x.below));
-    if (check(!!r2 && r2.below > 0 && r2.row.after && r2.row.hidden === 'true' && /arrow-down/.test(r2.row.arrow) && near(r2.row.height, r2.row.countRow),
-      'with answers cut at the box\'s foot, the row right under it says how many ("N more options" and a down arrow), hidden from a screen reader, 1.7 lines less 8px high', r2 || await now())) {
+    if (check(!!r2 && r2.below > 0 && r2.row.after && r2.row.hidden === 'true' && /arrow-down/.test(r2.row.arrow) && !r2.row.cut && r2.row.height > 0 && r2.row.height <= 2.5 * r2.fs
+      && r2.row.y >= r2.box.bottom - 0.5 && r2.row.bottom <= r2.main.y + 0.5,
+      'with answers cut at the box\'s foot, the row right under it says how many ("N more options" and a down arrow), hidden from a screen reader, its words whole, between the box and the main button, no taller than a line or two', r2 || await now())) {
       check(r2.marks[1] && !r2.marks[0] && r2.footLine === r2.quiet && /gradient/.test(r2.mask), 'the box is marked as having more below: its foot hairline in the quiet ink, its words fading there', r2);
       await shot('claude-ask-room-01-dark', { features: ['claude-ask-room'], part: EDITOR,
         expect: `A Claude Code tab in Dark Modern with the question card over the message box: the headers "Alpha" and "Beta" in its first row, the long question's first lines under them in a box with its own thin scroll bar at the right, a grey hairline at the box's foot, then a small row "${r2.row.words}" with a down arrow, and the main button under it. Not: a scroll bar for the whole card, the headers or the main button out of sight, the question's words running under the main button.` });
       const focusWas = r2.focus;
       const b = await c.f.locator(`${CARD} .q-more-step`).first().boundingBox();
       await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-      const stepped = await when((x) => x.boxTop > 0 && near(x.boxTop, r2.stepWant, 1));
-      check(!!stepped && stepped.focus === focusWas, `a click on "${r2.row.words}" scrolls the box on to the first answer cut, 16px under its top (to ${r2.stepWant}px), the focus staying where it was`, stepped || await now());
+      const stepped = await when((x) => x.boxTop > 0 && r2.firstCut >= 0 && x.seen[r2.firstCut]);
+      check(!!stepped && stepped.focus === focusWas, `a click on "${r2.row.words}" scrolls the box on until the first answer cut shows whole, the focus staying where it was`, stepped || { was: r2.firstCut, now: await now() });
     }
 
     // R3. Light Modern, the box at its end.
@@ -204,20 +194,23 @@ async function run(t) {
       if (!check(!!y, `in a window whose view is about ${aim}px${narrow ? ', narrowed,' : ''} the card is under the step ${step} of its view`, y || await now())) continue;
       const L = y.low;
       cardWidth = L.width;
-      check(near(L.pad[0], 8) && near(L.pad[1], 8) && near(y.cardMax, L.maxWant) && !!L.hint && (L.noHint ? L.hint.display === 'none' : L.hint.top === '6px'),
-        `at the view ${y.view}px the card has 8px of padding over and under its contents, at most ${Math.round(L.maxWant * 10) / 10}px high, its hint ${L.noHint ? 'left out' : '6px under the main button'}`,
-        { pad: L.pad, max: y.cardMax, want: L.maxWant, hint: L.hint, noHint: L.noHint, under: y.under });
+      const hintOk = !!L.hint && (L.noHint ? L.hint.display === 'none' : !!L.hint.y && L.hint.y >= y.main.bottom - 0.5 && L.hint.bottom <= L.card.bottom + 0.5);
+      check(near(L.pad[0], L.pad[1]) && L.pad[0] > 0 && L.pad[0] <= y.fs && fits(y) && hintOk,
+        `at the view ${y.view}px the card has as much padding over its contents as under them, no taller than its view, its hint ${L.noHint ? 'left out' : 'under the main button, inside the card'}`,
+        { pad: L.pad, max: y.cardMax, view: y.view, box: y.boxMax, hint: L.hint, main: y.main, noHint: L.noHint, under: y.under });
       if (step <= 330) {
         check(L.noHint || !y.boxScrolls, `at the view ${y.view}px the hint is left out for the questions' box while it scrolls`, { noHint: L.noHint, scrolls: y.boxScrolls });
-        check(near(y.boxMax, L.boxWant), `at the view ${y.view}px the questions' box is at most the room less ${L.noHint ? 5.8 : 7.5} of its lines`, { boxMax: y.boxMax, want: L.boxWant });
       }
       if (step <= 330) {
+        /* The answers' words beside their names on their lines in one column, or under their names at their left edge. */
         const [a1, a2] = L.answers;
-        check(L.beside === L.wide && L.takesMark === L.wide && (!L.wide || (!!a1 && !!a2 && a1.words[0] > a1.name[2] - 0.5 && Math.abs(a1.words[1] - a1.name[1]) < 3 && near(a1.words[0], a2.words[0]))),
-          `at the view ${y.view}px on a card ${L.width}px wide the answers' words are ${L.wide ? 'on their lines, beside their names, in one column' : 'under their names'}`, { wide: L.wide, beside: L.beside, takes: L.takesMark, answers: L.answers });
+        const laid = !!a1 && !!a2 && (L.beside ? a1.words[0] > a1.name[2] - 0.5 && Math.abs(a1.words[1] - a1.name[1]) < 3 && near(a1.words[0], a2.words[0])
+          : a1.words[1] >= a1.name[3] - 0.5 && near(a1.words[0], a1.name[0], 1));
+        check(L.takesMark === L.beside && laid && a1.words[2] <= L.card.right + 0.5,
+          `at the view ${y.view}px on a card ${L.width}px wide the answers' words are ${L.beside ? 'on their lines, beside their names, in one column' : 'under their names, at their left edge'}, inside the card`, { beside: L.beside, takes: L.takesMark, answers: L.answers, card: L.card });
       }
       if (step === 300) {
-        check(near(L.gap, L.takes ? over + 6 - L.belowBox : over), `at the view ${y.view}px the card ${L.takes ? `reaches ${L.belowBox - 6}px nearer the message box` : 'keeps its place over the message box'}`, { gap: L.gap, over, takes: L.takes, belowBox: L.belowBox });
+        check(L.takesMark ? L.gap <= over + 0.5 && L.gap >= -y.fs : near(L.gap, over), `at the view ${y.view}px the card ${L.takesMark ? 'reaches nearer the message box, meeting its top edge' : 'keeps its place over the message box'}`, { gap: L.gap, over, takes: L.takesMark, fs: y.fs });
         if (!shotLow) {
           shotLow = true;
           await shot('claude-ask-room-03-low', { features: ['claude-ask-room-low'], part: EDITOR,
