@@ -43,9 +43,20 @@
  *                           folder `dir` ships, which Codex's own panel runs and Agent Tower runs for a channel that
  *                           names no program. The codex moves to bin/<platform>/.codex-net-guard/, beside links to the
  *                           files it finds next to itself. Returns { wrapped, skipped }. On Windows a codex.exe cannot be
- *                           stood in for by a script, so each is skipped with the reason: there only checkConfig guards.
+ *                           stood in for by a script, so each is skipped with the reason (see "On Windows" below).
  *   guardPath(env, guard)   the same for the first codex on env's PATH: a folder holding the program is put first on
- *                           env.PATH. Returns the codex stood in for, or ''.
+ *                           env.PATH. Returns the codex stood in for, or ''. On Windows it only finds the codex.exe or
+ *                           codex.cmd there and returns it, leaving PATH as it is.
+ *   refuseIfFar({ codexHome, cwd, env }, guard)
+ *                           checkConfig() once, now, recording a refusal (kind 'refused') when it fails: the check a
+ *                           window gets before it starts where its codex cannot be stood in for.
+ *
+ * On Windows: the window that may start such a codex is started with env()'s variables in its environment, which the
+ * codex programs it starts inherit (Codex's extension and Agent Tower pass their extension host's environment on), and
+ * with http.proxySupport off, so that the extension host's own requests do not go to the proxy. VS Code's own requests
+ * there go through Windows's proxy settings rather than these variables, and the extensions are installed before, by
+ * its command line, which does not get them. The configuration is checked once before the window starts
+ * (refuseIfFar), not at each start of codex.
  *
  * As a program: `node codex-net-guard.js --serve <dir>` is the proxy, which ends when its stdin does, and
  * `node codex-net-guard.js --check <dir> [codex's arguments]` is the check a wrapper runs.
@@ -536,7 +547,10 @@ function watch(guard, onEvent, every = 200) {
 }
 
 function describe(e) {
-  if (e.kind === 'refused') return `a codex was not started, as it could reach beyond this machine: ${(e.problems || []).join('; ')} (CODEX_HOME ${e.codexHome}, folder ${e.cwd})`;
+  if (e.kind === 'refused') {
+    return `${e.before ? 'a window that would start codex was refused before it started' : 'a codex was not started'}, as it could reach beyond this machine: `
+      + `${(e.problems || []).join('; ')} (CODEX_HOME ${e.codexHome}, folder ${e.cwd})`;
+  }
   if (e.kind === 'garbled') return `the guard's proxy got what is not an HTTP request (${e.error})`;
   const what = e.kind === 'http' ? `${e.method} http://${e.host}${e.port === 80 ? '' : `:${e.port}`}${e.path || ''}` : `${e.host}:${e.port}`;
   return `a codex tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''}; the tests' codex programs may connect only to this machine`;
@@ -570,7 +584,7 @@ function wrap(real, at, guard) {
 }
 
 /** Puts the program of wrap() in place of the codex of each openai.chatgpt folder in extensions folder `dir`. */
-function guardExtensions(dir, guard) {
+function guardExtensions(dir, guard, platform = process.platform) {
   const wrapped = [], skipped = [];
   let names = [];
   try { names = fs.readdirSync(dir); } catch (_) { return { wrapped, skipped }; }
@@ -580,9 +594,12 @@ function guardExtensions(dir, guard) {
     try { plats = fs.readdirSync(bin); } catch (_) { continue; }
     for (const plat of plats) {
       const folder = path.join(bin, plat);
-      const exe = path.join(folder, process.platform === 'win32' ? 'codex.exe' : 'codex');
+      const exe = path.join(folder, platform === 'win32' ? 'codex.exe' : 'codex');
       if (!fs.existsSync(exe)) continue;
-      if (process.platform === 'win32') { skipped.push({ program: exe, why: `${exe} is not stood in for: on Windows only its config.toml is checked` }); continue; }
+      if (platform === 'win32') {
+        skipped.push({ program: exe, why: `${exe} is not stood in for, as Windows starts no script for it: its config.toml is checked before the window starts, and the window gets the proxy's variables` });
+        continue;
+      }
       /* One already in place is left as it is: bash reads a script as it runs it, so a wrapper being started must not
          be written over. */
       if (!isWrapper(exe)) {
@@ -602,10 +619,16 @@ function guardExtensions(dir, guard) {
   return { wrapped, skipped };
 }
 
-/** Puts the program of wrap() first on env.PATH in place of the first codex there; returns that codex or ''. */
-function guardPath(env, guard) {
-  if (process.platform === 'win32') return '';
+/** Puts the program of wrap() first on env.PATH in place of the first codex there; returns that codex or ''. On Windows
+    it returns the first codex.exe or codex.cmd there and changes nothing. */
+function guardPath(env, guard, platform = process.platform) {
   const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
+  if (platform === 'win32') {
+    for (const d of String(env[key] || '').split(';').filter(Boolean)) {
+      for (const n of ['codex.exe', 'codex.cmd']) { const f = path.join(d, n); if (fs.existsSync(f)) return f; }
+    }
+    return '';
+  }
   const dirs = String(env[key] || '').split(path.delimiter).filter(Boolean);
   let real = '';
   for (const d of dirs) {
@@ -621,8 +644,15 @@ function guardPath(env, guard) {
   return real;
 }
 
+/** checkConfig() now, recording a refusal in `guard` when it fails. */
+function refuseIfFar({ codexHome, cwd = process.cwd(), env = process.env } = {}, guard) {
+  const r = checkConfig({ codexHome, cwd, args: [], env });
+  if (!r.ok) record(guard.dir, { kind: 'refused', codexHome, cwd, args: [], problems: r.problems, before: 'the window' });
+  return r;
+}
+
 module.exports = {
-  start, watch, describe, checkConfig, writeLocalConfig, wrap, guardExtensions, guardPath,
+  start, watch, describe, checkConfig, writeLocalConfig, wrap, guardExtensions, guardPath, refuseIfFar,
   parseToml, isLocalUrl, serve, readEvents, LOCAL_HOSTS, NO_PROXY, PROVIDER, NOWHERE, HIDDEN, MARK,
 };
 

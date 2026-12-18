@@ -118,18 +118,23 @@ async function main() {
   const netGuard = await codexNetGuard.start({ dir: path.join(root, 'codex-net-guard') });
   result.codexNet = { path: codexNetGuard.guardPath(env, netGuard), refused: [] };
   if (result.codexNet.path) codexNetGuard.writeLocalConfig(env.CODEX_HOME);
+  /* On Windows the codex on PATH is not stood in for: its configuration is checked now and the window gets the guard's
+     proxy (test/vscode/lib/codex-net-guard.js, "On Windows"). */
+  const bare = process.platform === 'win32' && !!result.codexNet.path;
+  if (bare) codexNetGuard.refuseIfFar({ codexHome: env.CODEX_HOME, cwd: folder, env }, netGuard);
   const code = cliOf(exe);
   const inst = code(['--install-extension', vsix, `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`, '--force'], env);
   if (inst.status !== 0) throw new Error(`installing ${vsix} failed: ${inst.out}`);
   fs.mkdirSync(path.join(profile.user, 'User'), { recursive: true });
   fs.writeFileSync(path.join(profile.user, 'User', 'settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false,
     'extensions.autoCheckUpdates': false, 'update.mode': 'none', 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'chat.disableAIFeatures': true,
-    'git.enabled': false, 'window.dialogStyle': 'custom', 'agentTower.webviewRequestLimit': 'leave', 'agentTower.chat.runInBackground': BACKGROUND }, null, 2));
+    'git.enabled': false, 'window.dialogStyle': 'custom', 'agentTower.webviewRequestLimit': 'leave', 'agentTower.chat.runInBackground': BACKGROUND,
+    ...(bare ? { 'http.proxySupport': 'off' } : {}) }, null, 2));
   if (COLD) result.evicted.push(evictCorpus(CORPUS));
   const busy = [];
   for (let i = 0; i < LOAD; i++) busy.push(cp.spawn(process.execPath, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
   result.load = LOAD;
-  const w = await open({ exe, profile, env, playwright, log: path.join(OUT, 'window.log') });
+  const w = await open({ exe, profile, env: bare ? { ...env, ...netGuard.env() } : env, playwright, log: path.join(OUT, 'window.log') });
   const win = { warnings: [], samples: [], firstRowAt: 0, settledAt: 0, rows: {} };
   try {
     await w.hostUp();

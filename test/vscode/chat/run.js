@@ -436,18 +436,36 @@ async function main() {
   /* Every codex the run's windows can start goes through test/vscode/lib/codex-net-guard.js: the one Codex's extension
      ships, in each profile that has it (guardCodex(), after the installs), and the first one on PATH. The CODEX_HOME of
      a window with one of them gets a model provider on this machine, and a connection the guard refuses, or a codex it
-     does not start, fails the step under way (the watch once check() is there). */
+     does not start, fails the step under way (the watch once check() is there). On Windows, where a codex.exe is not
+     stood in for, such a window is checked before it starts and started with the guard's proxy in its environment
+     (windowOf()). */
   const netGuard = await codexNetGuard.start({ dir: path.join(root, 'codex-net-guard') });
+  const WIN = process.platform === 'win32';
   const guarded = { path: codexNetGuard.guardPath(env, netGuard), wrapped: [], skipped: [] };
-  if (guarded.path) console.log(`  note  codex-net-guard: the codex on PATH (${guarded.path}) runs through the guard`);
-  const guardCodex = (exts, codexHome) => {
+  if (guarded.path) console.log(`  note  codex-net-guard: the codex on PATH (${guarded.path}) ${WIN ? 'is not stood in for on Windows' : 'runs through the guard'}`);
+  /* Stands in for the codex of `exts` and gives `codexHome` the configuration on this machine. Returns { fresh, bare }:
+     the programs stood in for just now, and whether a codex there runs without the program in its place (on Windows),
+     whose configuration is then checked once now, and again when another such codex comes. */
+  const checkedHomes = new Set();
+  const guardCodex = (exts, codexHome, folder) => {
     const g = codexNetGuard.guardExtensions(exts, netGuard);
     const fresh = g.wrapped.filter((f) => !guarded.wrapped.includes(f));
     guarded.wrapped.push(...fresh);
-    for (const s of g.skipped) if (!guarded.skipped.includes(s.why)) { guarded.skipped.push(s.why); console.log(`  note  codex-net-guard: ${s.why}`); }
+    const newSkips = g.skipped.filter((x) => !guarded.skipped.includes(x.program));
+    for (const x of newSkips) { guarded.skipped.push(x.program); console.log(`  note  codex-net-guard: ${x.why}`); }
     if (g.wrapped.length || g.skipped.length || guarded.path) codexNetGuard.writeLocalConfig(codexHome);
-    return fresh;
+    const bare = g.skipped.length > 0 || (WIN && !!guarded.path);
+    if (bare && (newSkips.length || !checkedHomes.has(codexHome))) {
+      checkedHomes.add(codexHome);
+      codexNetGuard.refuseIfFar({ codexHome, cwd: folder, env }, netGuard);
+    }
+    return { fresh, bare };
   };
+  /* The environment and the settings of a window whose codex is not stood in for (on Windows): the guard's proxy, which
+     the codex programs it starts inherit, with the extension host's own proxy support off. */
+  const windowOf = (bare, envIn, settings = {}) => (bare
+    ? { env: { ...envIn, ...netGuard.env() }, settings: { 'http.proxySupport': 'off', ...settings } }
+    : { env: envIn, settings });
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
   for (const ext of [vsix, ...neighbours]) {
@@ -455,10 +473,10 @@ async function main() {
     if (r.status !== 0) throw new Error(`installing ${ext} failed: ${r.out}`);
   }
   console.log(code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
-  guardCodex(p.exts, p.codexHome);
+  const mainWindow = windowOf(guardCodex(p.exts, p.codexHome, p.folder).bare, env);
   /* The steps run with the engines in the window; lib/agent-host.js turns the conversation host on for its own. */
   writeSettings(p.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...(OPENCODE ? { 'agentTower.chat.opencode.path': OPENCODE } : {}),
-    ...(real ? { 'agentTower.chat.bedrock.profile': AWS.profile, 'agentTower.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}) });
+    ...(real ? { 'agentTower.chat.bedrock.profile': AWS.profile, 'agentTower.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}), ...mainWindow.settings });
 
   const steps = [];
   let failed = 0, passed = 0, skipped = 0;
@@ -501,7 +519,9 @@ async function main() {
     return false;
   };
 
-  const stopNetWatch = codexNetGuard.watch(netGuard, (e) => check(false, `codex-net-guard: ${codexNetGuard.describe(e)}`, e));
+  /* On Windows the whole window has the guard's proxy, so a connection may be another program's it started. */
+  const netWhere = WIN && (guarded.skipped.length || guarded.path) ? ' (on Windows the window as a whole has the guard\'s proxy: a program other than codex it started may be the one)' : '';
+  const stopNetWatch = codexNetGuard.watch(netGuard, (e) => check(false, `codex-net-guard: ${codexNetGuard.describe(e)}${e.kind === 'refused' ? '' : netWhere}`, e));
   /* Once the windows are closed: what the guard recorded last, its record in <out>/codex-net-guard.json, and a note. */
   let netDone = false;
   const finishNetGuard = () => {
@@ -514,7 +534,7 @@ async function main() {
     console.log(`  note  codex-net-guard: ${guarded.wrapped.length} of Codex's extension's codex and ${guarded.path ? 'the' : 'no'} codex on PATH ran through the guard; `
       + `${netEvents.filter((e) => e.kind !== 'local').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine (<out>/codex-net-guard.json)`);
   };
-  const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
+  const w = await open({ exe, profile: p, env: mainWindow.env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
   /* Another window on the same home, for a step that needs two (lib/agent-host.js): extensions, user data and control
@@ -5704,16 +5724,16 @@ async function main() {
         const r = tool(['--install-extension', x, '--force']);
         if (r.status !== 0) throw new Error(`installing ${x} for VS Code ${name} failed: ${r.out}`);
       }
-      writeSettings(q.user, settings);
       /* Codex's extension, installed here or brought by one that depends on it, and any release of it put in while the
          VS Code runs, go through the guard too. */
       const codexHome = qEnv.CODEX_HOME || path.join(qEnv.HOME || home, '.codex');
-      guardCodex(q.exts, codexHome);
+      const own = windowOf(guardCodex(q.exts, codexHome, folder).bare, qEnv, settings);
+      writeSettings(q.user, own.settings);
       const rewrap = setInterval(() => {
-        try { for (const f of guardCodex(q.exts, codexHome)) console.log(`  note  codex-net-guard: ${f} came while VS Code ${name} ran and was stood in for then`); } catch (e) { console.log(`  note  codex-net-guard: ${e.message}`); }
+        try { for (const f of guardCodex(q.exts, codexHome, folder).fresh) console.log(`  note  codex-net-guard: ${f} came while VS Code ${name} ran and was stood in for then`); } catch (e) { console.log(`  note  codex-net-guard: ${e.message}`); }
       }, 1000);
       rewrap.unref();
-      const v = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${name}.log`) });
+      const v = await open({ exe, profile: q, env: own.env, playwright, log: path.join(OUT, `vscode-${name}.log`) });
       const ext2 = (body, arg, ms) => v.call(`${CHAT} ${body}`, arg, ms);
       if (tower) await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
       /* Its logs, every window's, go to <out>/vscode-logs-<name> as it closes. */

@@ -8,8 +8,9 @@
  * programs: checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or the
  * command line selects it, and takes 127.0.0.1, localhost and ::1; writeLocalConfig() makes a configuration it takes,
  * keeping what was there; the proxy refuses and records a connection to another host and passes one to this machine on;
- * and on Linux and macOS the program put in place of codex refuses to start it on a configuration checkConfig refuses,
- * and otherwise runs it under its own name with the proxy's variables.
+ * refuseIfFar() records a refusal before a window starts; as on Windows, codex.exe and a codex on Path are left as they
+ * are; and on Linux and macOS the program put in place of codex refuses to start it on a configuration checkConfig
+ * refuses, and otherwise runs it under its own name with the proxy's variables.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -112,7 +113,29 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   await wait(300);
   eq([tunnel.status, through, seen.length, guard.events().filter((e) => e.kind === 'local').length], [200, 'here', 2, 1],
     'a CONNECT to 127.0.0.1 is passed on to it, recorded as local and not handed on as a failure');
+  /* refuseIfFar: the check a window gets before it starts where codex is not stood in for (Windows). */
+  const beforeIt = guard.events().length;
+  const farWin = G.refuseIfFar({ codexHome: home('guard-far-window'), cwd: tmp('guard-far-cwd'), env: {} }, guard);
+  const nearWin = G.refuseIfFar({ codexHome: home('guard-near-window', local('http://127.0.0.1:9/v1')), cwd: tmp('guard-near-cwd'), env: {} }, guard);
+  await until(() => seen.length >= 3);
+  const farEvents = guard.events().slice(beforeIt);
+  eq([farWin.ok, nearWin.ok, farEvents.map((e) => [e.kind, !!e.before]), seen.length, /before it started/.test(G.describe(farEvents[0] || {}))], [false, true, [['refused', true]], 3, true],
+    'refuseIfFar records a refusal for a configuration that reaches beyond this machine, none for one on it, and watch() hands it on');
   stopWatch();
+
+  /* On Windows: codex.exe is left as it is, and the codex on PATH is found and left as it is. */
+  const winExts = tmp('guard-win-exts');
+  const winBin = path.join(winExts, 'openai.chatgpt-26.1215.22330-win32-x64', 'bin', 'windows-x86_64');
+  fs.mkdirSync(winBin, { recursive: true });
+  fs.writeFileSync(path.join(winBin, 'codex.exe'), 'MZ shipped');
+  const winG = G.guardExtensions(winExts, guard, 'win32');
+  eq([winG.wrapped.length, winG.skipped.map((x) => path.basename(x.program)), fs.readFileSync(path.join(winBin, 'codex.exe'), 'utf8'), fs.existsSync(path.join(winBin, G.HIDDEN))],
+    [0, ['codex.exe'], 'MZ shipped', false], 'as on Windows, guardExtensions leaves codex.exe as it is and says so');
+  const winTools = tmp('guard-win-tools');
+  fs.writeFileSync(path.join(winTools, 'codex.cmd'), '@echo off\r\n');
+  const winEnv = { Path: [tmp('guard-win-empty'), winTools].join(';') };
+  const winPath = winEnv.Path;
+  eq([G.guardPath(winEnv, guard, 'win32'), winEnv.Path], [path.join(winTools, 'codex.cmd'), winPath], 'as on Windows, guardPath finds the codex.cmd on Path and leaves Path as it is');
 
   /* The program in place of codex */
   if (process.platform === 'win32') note('codex-net-guard: the program in place of codex is a bash script, not made on Windows');
@@ -166,6 +189,6 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq(G.guardPath({ PATH: [tmp('guard-nothing'), '/nonexistent'].join(path.delimiter) }, guard), '', 'and does nothing where PATH has no codex');
   }
   guard.stop();
-  if (seen.length !== 2) bad(`the guard handed on ${seen.length} events, not 2: ${JSON.stringify(seen)}`);
-  else ok('the guard handed on only the two refused connections');
+  if (seen.length !== 3) bad(`the guard handed on ${seen.length} events, not 3: ${JSON.stringify(seen)}`);
+  else ok('the guard handed on only the two refused connections and the refused window');
 };
