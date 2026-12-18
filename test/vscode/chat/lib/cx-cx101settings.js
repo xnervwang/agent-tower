@@ -16,8 +16,8 @@
  *                     for each MCP server's form; then an MCP server's own form (docs) in the same place with the same
  *                     row under it, and two forms waiting at once: one card over the box, the latest, the other's line
  *                     in the log until the first is answered; a question of Codex's own and an approval waiting at
- *                     once: one card at a time, the question first, the approval once it is answered; the question
- *                     over the box exactly as wide as the box, its × whole on the page with nothing over its middle,
+ *                     once: one card at a time, the question first, the approval once it is answered; over the box,
+ *                     the question exactly as wide as the box, its × whole on the page with nothing over its middle,
  *                     on pages 262, 393 and 541 pixels wide and as wide as the editor, in a dark and a light theme;
  *                     the row of the command held back behind the question with no word of the command broken across
  *                     lines, the command given all the room the row leaves it and crossing neither Command nor the
@@ -132,9 +132,6 @@ function readAsks() {
     input: shown(document.getElementById('input')),
   };
 }
-/* In the page: the sides of Codex's own question waiting over the message box and of the box; the question's ×,
-   whether all of it is on the page and what is at its middle; the theme's kind; and how far the page scrolls
-   sideways. */
 function readAskFit() {
   const box = (n) => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10 }; };
   const shown = (n) => !!n && !n.hidden && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0 && getComputedStyle(n).visibility !== 'hidden';
@@ -179,10 +176,10 @@ function askEvents(at, { answered = false } = {}) {
 const level = (kept) => kept.length > 0 && kept.every((k) => Math.abs(k.height - kept[0].height) <= 1
   && Math.abs((k.top + k.height / 2) - (kept[0].top + kept[0].height / 2)) <= 1);
 /* In the page: each call's row in the log, its head's parts (their boxes and the styles that place them), the lines its
-   words (`.tool-summary`) are drawn on and the room the row leaves them: the head's width after where the words start,
-   less the gap before each part laid out after them (one with no words, say an empty state, still has its gap) and
-   the width of each of those that is shown. A part laid out but not shown (a visibility: hidden button) counts no
-   width, so a hidden part that still takes up space leaves the words narrower than this room. */
+   words (`.tool-summary`) are drawn on and the room the row leaves them: from where the words start to the head's
+   inner right edge, less the gap before each part laid out after them (one with no words, say an empty state, still
+   has its gap) and the width of each of those that is shown. A part laid out but not shown (a visibility: hidden
+   button) counts no width, so a hidden part that still takes up space leaves the words narrower than this room. */
 function readCallRows() {
   const box = (n) => { const r = n.getBoundingClientRect(); return { left: Math.round(r.left * 10) / 10, right: Math.round(r.right * 10) / 10, top: Math.round(r.top * 10) / 10, bottom: Math.round(r.bottom * 10) / 10, width: Math.round(r.width * 10) / 10 }; };
   const drawn = (n) => !!n && n.getClientRects().length > 0 && n.getBoundingClientRect().width > 0;
@@ -230,7 +227,6 @@ function readCallRows() {
       return o > so || (o === so && i > si);
     });
     const room = end - sum.left - after.reduce((w, n) => w + gap + (seen(n) ? n.getBoundingClientRect().width : 0), 0);
-    /* The words, the state at the row's right and its arrow, where they cross. */
     const own = [['words', summary], ['state', head.querySelector(':scope > .tool-state')], ['arrow', head.querySelector(':scope > .chev')]].filter(([, n]) => seen(n));
     const overlaps = [];
     for (let i = 0; i < own.length; i++) for (let j = i + 1; j < own.length; j++) {
@@ -282,8 +278,8 @@ function callRowEvents(at) {
     ...run('cr-fail', FAILED, null, "ls: cannot access 'missing-report-folder': No such file or directory\nExit code: 2", true),
   ];
 }
-/* Points at the head of the row whose words are `words` and waits for its Copy command to show; the reading of its
-   row then, or the last one read. */
+/* Points at the head of the row showing `words` and waits for its Copy command to show; returns that row's reading
+   then, or the last one read. */
 async function pointAtRow(chat, until, words) {
   const i = await chat.evaluate((w) => [...document.querySelectorAll('#log .tool.tl > .tool-head')].findIndex((h) => { const s = h.querySelector(':scope > .tool-summary'); return !!s && s.textContent.trim() === w; }), words).catch(() => -1);
   if (i < 0) return null;

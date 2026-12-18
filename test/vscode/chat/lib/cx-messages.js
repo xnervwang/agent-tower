@@ -298,7 +298,7 @@ async function chatStep(t) {
     check(!!room && [220, 304, 499].every((w, k) => goalRowClear(room.wide[k], w, px)),
       "the goal's row at 220, 304 and 499 pixels wide: the target, the words and the buttons clear of each other, the buttons alike and evenly spaced, as much room before the target as after the last button, the label whole, a gap before the objective and one before the figure", room);
     check(!!room && goalLabelWhole(room.narrow, px) && room.narrow.objective <= 0.5 && room.narrow.objectiveCut && !room.narrow.figureShown,
-      'in a bar with room for the label alone, the label shows whole and the objective, its dot and the figure are cut off after it', room && room.narrow);
+      'in a bar just wide enough for the label, the label shows whole and the objective, its dot and the figure are cut off after it', room && room.narrow);
     /* Its icons are Codex's: the target before the words, and an active goal's trash, pause in a ring and pencil. */
     const marks = await chat.evaluate(() => {
       const g = document.querySelector('.goal-bar');
@@ -353,12 +353,11 @@ async function chatStep(t) {
     check(!!spinOf && spinOf.same && goalLook.spin.content === '""' && square(goalLook.spin.box) && !!goalLook.button
       && goalLook.spin.box[0] <= goalLook.button[0] + 0.5 && goalLook.spin.box[1] <= goalLook.button[1] + 0.5
       && goalLook.spin.name === 'codicon-spin' && parseFloat(goalLook.spin.time) > 0 && goalLook.spin.still === 'none',
-    "a button pressed while the extension answers turns Codex's spinner, square and no bigger than the button, while the button itself stays still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, button: goalLook.button, spinOf });
+    "a button pressed while the extension answers turns Codex's spinner, square and no bigger than the button, the button itself still", goalLook && { spin: { ...goalLook.spin, mask: goalLook.spin.mask.slice(0, 60) }, button: goalLook.button, spinOf });
     const achievedOf = goalLook && ICONS.against(ICONS.maskSvg(goalLook.achieved.mask), 'achieved');
     /* An icon taller than a line of the log's words would push its line apart. */
     check(!!achievedOf && achievedOf.same && goalLook.achieved.content === '""' && square(goalLook.achieved.box) && goalLook.line > 0 && goalLook.achieved.box[1] <= goalLook.line,
       "Goal achieved's icon is Codex's check in a ring, square and no taller than the log's line height", goalLook && { achieved: { ...goalLook.achieved, mask: goalLook.achieved.mask.slice(0, 60) }, line: goalLook.line, achievedOf });
-    /* The objective sent as the goal is marked Sent as goal under it, with Codex's target before the words. */
     const sentGoal = await until(() => chat.evaluate(() => {
       const m = document.querySelector('#log .sent-goal');
       const i = m && m.querySelector('.codicon-target'), w = m && m.querySelector('span');

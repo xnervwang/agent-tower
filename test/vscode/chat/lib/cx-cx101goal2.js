@@ -194,7 +194,7 @@ async function run(t) {
     }
     const a = at[541];
     check(a.there && a.text === 'Goal achieved in 23m 25s' && standsOut(a.colourRgb, a.ground) && a.ruleWidth > 0 && standsOut(a.ruleRgb, a.ground),
-      'Goal achieved and the rule before it are in colours that show on the page', a);
+      'Goal achieved and the rule before it stand out from the background they are drawn on', a);
     check(a.there && near(a.mid, a.lastMid, 3) && a.left >= a.lastRight + 0.5 && !a.cut,
       '541px: it is on the buttons\' line after them, clear of them and not cut off', a);
     const n = at[262];
