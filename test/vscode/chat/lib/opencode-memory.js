@@ -373,7 +373,7 @@ async function run(t) {
         { folded: xFolded, other: yFolded, shownAgain: xBack, reloaded: xReloaded });
       await away();
       await shot('mem-01-folded-request', { features: ['folded permission request kept'], part: EDITOR,
-        expect: 'An OpenCode conversation whose last row is a raised permission card folded to its one title row "Allow edit_file?" with a small arrow at its right pointing up; no change, answers or View diff under it.' });
+        expect: 'An OpenCode conversation whose last rows are an edit_file row of memo-1.js with its one-line change, then right above the message box a raised permission card folded to its one title row "Make this edit to memo-1.js?" with a small arrow at its right pointing up; no answers or View diff under that title.' });
       if (x.f) {
         await x.f.click(`${OPEN_ASK} .perm-fold`).catch(() => {});
         await x.f.click(`${OPEN_ASK} button[data-decision="allowOnce"]`).catch(() => {});
