@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A message a supervisor passed on for the user keeps the box of the user's own messages, with a purple bar down its
- * left edge in place of the blue one, as Claude Code Plus draws it: #c084fc, or #7c3aed in a light theme, 3px wide,
+ * left edge in place of the blue one: #c084fc, or #7c3aed in a light theme, 3px wide,
  * whether or not agentTower.chat.userMessageEdge draws a bar on the user's own. The pinned copy and the queued row
  * take the box's bar from the same variable, so they have it too.
  */
@@ -38,7 +38,7 @@ const ALL = rules(CSS);
 const setting = (prop) => ALL.filter((r) => prop in r.decls);
 const last = (list, sel) => list.filter((r) => r.selectors.includes(sel)).pop();
 
-test("a supervisor's message has Claude Code Plus's purple bar, the light one in a light theme", () => {
+test("a supervisor's message has a purple bar, the light one in a light theme", () => {
   const bar = setting('--own-bar');
   const dark = last(bar, 'body .msg.user.supervisor');
   const light = last(bar, 'body.vscode-light .msg.user.supervisor');
@@ -55,7 +55,7 @@ test("a supervisor's message has Claude Code Plus's purple bar, the light one in
     assert.ok(r.at < dark.at, `${r.selectors.join(', ')} comes before the supervisor's bar`);
     assert.ok(!r.selectors.some((s) => s.includes('vscode-light') && s.includes('userMessageEdge')), `${r.selectors.join(', ')} is no more specific`);
   }
-  /* No high contrast theme has a rule of its own for it: like Claude Code Plus, the purple of a dark theme there. */
+  /* No high contrast theme has a rule of its own for it: the purple of a dark theme there. */
   assert.ok(!bar.some((r) => r.selectors.some((s) => /high-contrast/.test(s) && /supervisor/.test(s))));
 });
 

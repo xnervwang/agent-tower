@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A call's time line on a Claude Code page, whose parts are in one inline box (media/claude-time-line.css, .stamp),
- * wraps as Claude Code Plus wraps it: between the parts, each part whole, every "·" kept at the end of the line before,
+ * wraps between the parts, each part whole, every "·" kept at the end of the line before,
  * so that no wrapped line begins with one. The only breaks are the ones that show nothing after each "·" and inside a
  * part too long for a line; the spaces around each "·" hold. The rules of chat.css for a time line that is not in such
  * a box do not reach the box, so it has its own, after chat.css.

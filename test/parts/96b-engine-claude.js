@@ -1135,7 +1135,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       eq([c.engine, end.type, end.reason, text, turn[0].type, evs.filter((e) => e.type === 'userMessage').map((e) => e.text)], ['claude', 'turnEnd', 'endTurn', 'echo: hello', 'turnStart', ['hello']],
         'a message starts a turn, its echo is the user\'s message, the reply streams, and send() resolves with the turn\'s end');
       eq([turn[0].modelId, turn[0].effort, c.options().find((o) => o.id === 'effort').value, c.options().find((o) => o.id === 'effort').values.map((v) => v.name)], ['claude/claude-fake-1', undefined, 'medium', ['Low', 'Medium', 'High']],
-        'the first turn of a new conversation names the model the program runs with and no effort, since none was chosen (Claude Code Plus also writes no effort when the reply\'s record has none), and the effort option highlights the program\'s level among the model\'s levels, using the Claude Code panel\'s names for them');
+        'the first turn of a new conversation names the model the program runs with and no effort, since none was chosen, and the effort option highlights the program\'s level among the model\'s levels, using the Claude Code panel\'s names for them');
       const s = starts()[0] || { args: [], env: {} };
       eq([s.args.slice(s.args.indexOf('--session-id'), s.args.indexOf('--session-id') + 2), s.env.CLAUDECODE, s.env.CLAUDE_CODE_SESSION_ID, s.env.FAKE_CHANNEL, s.cwd === fs.realpathSync(cwd)],
         [['--session-id', c.id], null, null, 'Fake', true], 'a new conversation starts the channel\'s program with the id chosen here, in its folder, without a parent conversation\'s variables');

@@ -633,7 +633,7 @@ function contextOf(u) {
 }
 
 /*
- * `folder` as the information box writes it, as Claude Code Plus's box writes ~/.claude/projects/<name>: under the home
+ * `folder` as the information box writes it, as in ~/.claude/projects/<name>: under the home
  * folder, "~" followed by the rest of the path in the separators it has; elsewhere, as when CLAUDE_CONFIG_DIR names a
  * folder outside home, the path as it is. Home is the folder the Claude Code folder is found under when
  * CLAUDE_CONFIG_DIR is not set (sessions.js claudeDir), matched by its real path too, since CLAUDE_CONFIG_DIR may name
@@ -754,7 +754,7 @@ function createConversation(opts) {
   let ultracodeWanted = null;
   let thinkingOff = opts.thinking === 'off';
   /* The effort a turn names while it runs: the one chosen here, which the program is given and writes on each reply's
-     record. With none chosen, none: Claude Code Plus writes a reply's effort only where its record names one, and the
+     record. With none chosen, none: a reply's effort is written only where its record names one, and the
      program's own level is not written there; the turn's end names the record's (replyEffort). */
   const effortNow = () => effort;
   let filed = existing && opts.unsent !== true;
@@ -883,7 +883,7 @@ function createConversation(opts) {
     if (msg.type === 'system' && msg.subtype === 'init') fastState = typeof msg.fast_mode_state === 'string' && msg.fast_mode_state ? msg.fast_mode_state : 'off';
     else if (msg.type === 'result' && typeof msg.fast_mode_state === 'string' && msg.fast_mode_state) fastState = msg.fast_mode_state;
   };
-  /* Whether a reply made now is made in fast mode, as Claude Code Plus tells it: the state is any but off. */
+  /* Whether a reply made now is made in fast mode: the state is any but off. */
   const fastNow = () => {
     const s = fastState || (info && typeof info.fast_mode_state === 'string' ? info.fast_mode_state : '');
     return !!s && s !== 'off';
@@ -1501,7 +1501,7 @@ function createConversation(opts) {
   };
 
   /*
-   * Claude Code Plus writes on the line of the newest reply the cost the panel has while that reply is the newest, and a
+   * The line of the newest reply shows the cost the panel has while that reply is the newest, and a
    * call that waited for its answer gets the count the program gives once it is answered, which by then has the reply
    * that made the call. So the program is asked for its figures when a request is answered, and the count is taken as
    * what the turn has cost so far (mapper costReport()) unless that turn has ended by the time it comes. It is taken as

@@ -6,8 +6,7 @@
 /*
  * Each managed conversation has one lead supervisor, the only one that may act on it. The others that manage it
  * only observe. stewards.json keeps one entry per managed conversation under "leads" (src/supervisors/table.js), and
- * every window and the plugin's hooks (steward_table.py) read a lead the same way, through leadOf below, as Claude Code
- * Plus's src/steward-leads.js does:
+ * every window and the plugin's hooks (steward_table.py) read a lead the same way, through leadOf below:
  *
  *   "leads": { "<key>": { "lead": "<supervisor key>" or "", "term": <int>, "at": <ms>, "why": <one of WHY>,
  *                         "was": "<supervisor key>" or "", "pending": { "to", "at", "by" }, "tell": { "kind", "from", "text", "at" },

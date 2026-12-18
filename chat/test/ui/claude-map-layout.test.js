@@ -11,7 +11,7 @@
  * chevron, its second line "Main agent", the model and the context in use, "0 tokens in context" before the first
  * reply; its subagents' rows under it; the background tasks under "N background tasks"; a click on this conversation's
  * row shows its details. The dialog stands near the top of the page, 520px wide. A Codex conversation keeps the map
- * Codex Plus draws, its row "This conversation" without a title as there. The page's functions are taken as they are
+ * of its own, its row "This conversation" without a title. The page's functions are taken as they are
  * and run here on a small stand-in for the document's elements.
  */
 const test = require('node:test');
@@ -187,10 +187,10 @@ test("the background tasks of a Claude Code conversation go under the panel's li
   assert.match(PAGE, /plainHead\(mapSection\('map-work', 'Background tasks', tasks\.length, TASKS_NOTE, tasks\.map\(workItem\)\), `\$\{tasks\.length\} background \$\{tasks\.length === 1 \? 'task' : 'tasks'\}`\)/);
 });
 
-test('a Codex conversation keeps the map Codex Plus draws: its row under its heading, no Main agent, no tokens before any, no chevron', () => {
+test('a Codex conversation keeps a map of its own: its row under its heading, no Main agent, no tokens before any, no chevron', () => {
   const P = page({ agent: 'Codex', head: { contextUsed: 0, model: { short: 'gpt-5.5' } } });
   const c = P.meItem(map());
-  assert.equal(c.querySelector('.map-name').textContent, 'This conversation', 'Codex Plus\'s name for a conversation without a title');
+  assert.equal(c.querySelector('.map-name').textContent, 'This conversation', 'the name for a conversation without a title');
   assert.deepEqual(partsOf(c.querySelector('.map-meta')), ['gpt-5.5']);
   assert.equal(c.querySelector('.map-go'), null);
   assert.equal(c.dataset.detail, undefined);

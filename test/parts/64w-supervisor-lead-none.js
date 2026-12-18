@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A conversation left with no lead because its supervisors were gone (src/supervisors/leads.js plan, why "none"), as
- * Claude Code Plus keeps it: a place that has just started, which counts a supervisor it has not seen yet as not gone,
- * does not hand it to one that is not alive; an open supervisor that ticks it then leads it.
+ * A conversation left with no lead because its supervisors were gone (src/supervisors/leads.js plan, why "none"): a
+ * place that has just started, which counts a supervisor it has not seen yet as not gone, does not hand it to one that
+ * is not alive; an open supervisor that ticks it then leads it.
  */
 const path = require('path');
 

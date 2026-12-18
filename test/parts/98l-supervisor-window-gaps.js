@@ -7,11 +7,11 @@
  * A supervisor's model change, its unwatched-wait notices and its wait notices, as a window and the conversation host
  * carry them out for a Claude Code conversation:
  *   - with rememberModelPerConversation or rememberEffortPerConversation off, a change that needs it is refused in
- *     Claude Code Plus's words, in a window (chat/src/host/set-model.js) and in the host (src/agent-host/module-api.js),
+ *     the same words in a window (chat/src/host/set-model.js) and in the host (src/agent-host/module-api.js),
  *     and nothing is set or kept; with them on it is made, and the chat tabs that show the conversation are told the
  *     new model at once (`changed`), which a tab shows as after a pick in it (ChatPanel modelChanged);
  *   - a Claude Code conversation idle 30 minutes with a plan row waiting on a build is reported to its lead, under its
- *     own source id and in Claude Code Plus's words, unless its engine's pending event lists something it waits for
+ *     own source id, unless its engine's pending event lists something it waits for
  *     (chat/src/host/unwatched.js, session-manager.js `waits`); its plan is read from its own agent's folder;
  *   - a notice of a conversation waiting for an approval says that only the user can answer it and that a message
  *     does not reach it meanwhile (src/supervisors/table.js noticeText);

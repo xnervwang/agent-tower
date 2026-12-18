@@ -34,8 +34,8 @@ def _named(key, default):
 
 
 AGENT = "Claude Code"
-# Where the user switches the plan off: claudeCodePlus.workPlan, or the installing extension's own setting.
-SETTING_PREFIX = _named("settingPrefix", "claudeCodePlus")
+# Where the user switches the plan off: <prefix>.workPlan, the prefix plugin-host.json names, else Agent Tower's.
+SETTING_PREFIX = _named("settingPrefix", "agentTower.chat")
 # The id its VS Code extension registers its conversations under in Agent Tower (messaging.py names the sender with it).
 SOURCE_ID = "claude-code"
 

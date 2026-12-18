@@ -25,8 +25,8 @@
 const fs = require('fs');
 const path = require('path');
 
-/* The extension registers its conversations as 'opencode' once Agent Tower and the installed Claude Code Plus and Codex
-   Plus declare that they read that id, and as 'opencode-plus' before that (chat/src/host/source-id.js). */
+/* The extension registers its conversations as 'opencode'; those recorded earlier carry 'opencode-plus', OpenCode's
+   earlier id (chat/src/host/source-id.js). */
 const SOURCES = ['opencode', 'opencode-plus'];
 const ours = (r) => SOURCES.includes(r.source);
 const OTHER = 'proj-b [SSH: host-b]';

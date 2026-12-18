@@ -7,9 +7,9 @@
  * Quiet replies in Claude Code's conversations. A turn whose words after its last tool call are only a dash or
  * [[quiet]], or empty, answered with nothing to read: the chat page hides such a reply (chat/src/ui/view-model.js
  * isQuietReply, whose pattern this uses), so the conversation's last reply is the one before that turn, and the session
- * list does not mark the conversation unread for it. Claude Code Plus judges a transcript the same way (its
- * src/quiet-reply.js). The judgement of a turn's end is createReplyTail(); lastShownReplyAt() makes it of a transcript,
- * for sessions.js summarize, and conversation.js makes it of a conversation's events as they come.
+ * list does not mark the conversation unread for it. The judgement of a turn's end is createReplyTail();
+ * lastShownReplyAt() makes it of a transcript, for sessions.js summarize, and conversation.js makes it of a
+ * conversation's events as they come.
  */
 const { isQuietReply } = require('../../../chat/src/ui/view-model');
 

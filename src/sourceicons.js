@@ -8,8 +8,7 @@
  * the top right, where Claude Code's own pending icon has its dot, or the logo alone for a conversation that stopped.
  * The logo is the SVG file the source gives (its logo); the dotted copies are written to this extension's storage on
  * first use.
- * SVG files cannot use theme colours, so COLORS holds the default light and dark theme values. From src/sourceicons.js
- * of vscode-claude-code-plus bb28f51.
+ * SVG files cannot use theme colours, so COLORS holds the default light and dark theme values.
  */
 const crypto = require('crypto');
 const fs = require('fs');

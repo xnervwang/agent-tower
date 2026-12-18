@@ -21,7 +21,7 @@
  * that agent does, without the engine's prefix (codex/<model> is <model>), as its model file does. Each change writes the model file with `change` (src/host/model-file.js), tells
  * the user in the window that shows the conversation, and writes a line to the output channel. A Claude Code
  * conversation's model or effort is not changed while the setting that keeps such a pick to its conversation is off
- * (rememberRefusal), as Claude Code Plus refuses it.
+ * (rememberRefusal).
  *
  * No editor API here.
  */
@@ -40,7 +40,7 @@ const text = (v) => (typeof v === 'string' ? v.slice(0, MAX_TEXT) : '');
 const fullId = (m) => (String(m.id).includes('/') || !m.providerId ? String(m.id) : `${m.providerId}/${m.id}`);
 const nameOf = (m) => String((m && (m.name || m.id)) || '');
 
-/* The notice in English, Simplified Chinese ('zh') or Traditional Chinese ('zh-tw'), in Codex Plus's words. */
+/* The notice in English, Simplified Chinese ('zh') or Traditional Chinese ('zh-tw'). */
 function noticeText(lang, { supervisor, conversation, label, effort }) {
   if (lang === 'zh' || lang === 'zh-tw') {
     const word = lang === 'zh-tw' ? '思考程度' : '思考档位';
@@ -67,7 +67,7 @@ const asNamed = (engine, model) => {
 
 /* Why a supervisor may not change a Claude Code conversation's model or effort while `remember` ({ model, effort }, the
    settings rememberModelPerConversation and rememberEffortPerConversation under `section`) keeps a pick for every
-   conversation, in Claude Code Plus's words; '' when it may. With either setting off, a pick becomes Claude Code's own
+   conversation; '' when it may. With either setting off, a pick becomes Claude Code's own
    default (src/engines/claude/index.js setRemember). */
 function rememberRefusal(remember, { model = '', effort = '' } = {}, section = 'agentTower.chat') {
   const r = remember && typeof remember === 'object' ? remember : {};
@@ -80,7 +80,7 @@ function rememberRefusal(remember, { model = '', effort = '' } = {}, section = '
   return '';
 }
 
-/* The models a refusal names, as OpenCode Agent Plus names them: the first MAX_LISTED, and how many more there are. A
+/* The models a refusal names: the first MAX_LISTED, and how many more there are. A
    listing longer than LIST_ROOM ends at the last whole model that fits, and the rest are counted. */
 const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   const shown = [];
@@ -94,7 +94,7 @@ const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
-/* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to; Codex Plus's words for a
+/* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to; other words for a
    Codex conversation. */
 const notOffered = (engine, model, list) => {
   if (engine === 'codex') return `Codex has no model ${model} for this conversation; it can switch to ${list.slice(0, MAX_LISTED).map((m) => asNamed(engine, fullId(m))).join(', ')}`;
@@ -122,7 +122,7 @@ const notOffered = (engine, model, list) => {
  *                      window showing it; Promise of opening it here with no page (src/host/session-manager.js
  *                      openUnshown), resolving { ok }; and letting go of it here again once the change is made
  *   planOn()           optional: whether the work plan runs in Codex here; while it does not, a Codex conversation's
- *                      change is refused, as Codex Plus keeps no model file then
+ *                      change is refused, since it keeps no model file then
  *   language()         optional: 'zh', 'zh-tw' or 'en'
  *   now(), log(line)
  */

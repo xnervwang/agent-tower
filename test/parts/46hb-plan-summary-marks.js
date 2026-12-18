@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The titles in a plan summary's supervisors (src/supervisor-label.js summaryPart()) are the conversations' names
- * without the marks the session list draws with them: Claude Code Plus puts the crown after a supervisor's name only
- * in its tab title and its Supervisor panel, so the plan bar's "Supervisor: <title>" has none.
+ * without the marks the session list draws with them: the crown follows a supervisor's name only in its tab title and
+ * its Supervisor panel, so the plan bar's "Supervisor: <title>" has none.
  */
 const path = require('path');
 

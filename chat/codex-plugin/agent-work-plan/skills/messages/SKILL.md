@@ -24,7 +24,7 @@ If a conversation's tab is closed and its agent is still running in Agent Tower'
 
 ## Send through Agent Tower
 
-Send from this conversation and include the message text in the call itself. Keep the message text to 19000 characters or fewer. A VS Code window running Agent Tower can take your request if the extension your conversation runs in is registered there. The window asks that extension (Agent Tower for its own chat page, Claude Code Plus for Claude Code Plus) to confirm you made the call with that text. Agent Tower's conversation host can also take the request. It checks your conversation's events. Both refuse requests they cannot confirm.
+Send from this conversation and include the message text in the call itself. Keep the message text to 19000 characters or fewer. A VS Code window running Agent Tower can take your request if the extension your conversation runs in is registered there. The window asks that extension (Agent Tower for its own chat page) to confirm you made the call with that text. Agent Tower's conversation host can also take the request. It checks your conversation's events. Both refuse requests they cannot confirm.
 
 Call the work plan server's `message_conversation` tool with `thread` set to the same thread id as for `list_conversations`, `to` set to the conversation key and `text` set to the message. Do not write the request file with a shell command: that needs the user's permission.
 

@@ -10,6 +10,13 @@
  * the port it took to DevToolsActivePort in the user data folder. On Linux and macOS the process started for the window
  * (xvfb-run, when it is used) leads a process group of its own, which close() ends as a whole; on Windows close() ends
  * the window's process tree.
+ *
+ * openWindow() opens one more window in the same VS Code: the same user data and extensions, so the same global state
+ * and the same installed Agent Tower, as a user's second window has them. VS Code reloads the window of an extension
+ * development path it already has rather than open another, so each such window loads a copy of the helper of its own
+ * (helper/control.json names that copy's control folder), and through it its own call(). VS Code does not open a folder
+ * or workspace that a window has open already, so a window on the first window's folder opens a workspace file of its
+ * own with that one folder in it.
  */
 const fs = require('fs');
 const path = require('path');
@@ -75,45 +82,7 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
   if (!page) throw new Error('no workbench page among the DevTools targets');
   await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
 
-  let next = 0;
-  const hosts = () => fs.readdirSync(profile.control).filter((n) => /^host-\d+\.json$/.test(n))
-    .map((n) => JSON.parse(fs.readFileSync(path.join(profile.control, n), 'utf8')));
-  const hostUp = async (after = 0) => {
-    const h = await until(() => hosts().filter((x) => x.at > after).sort((a, b) => b.at - a.at)[0], 120000);
-    if (!h) throw new Error('the helper extension did not start in the extension host in 120 s');
-    return h;
-  };
-  /* Runs `body` in the extension host as an async function of (vscode, require, arg) and returns its result. */
-  const call = async (body, arg, ms = 60000) => {
-    const id = `r${process.pid}-${++next}`;
-    const tmp = path.join(profile.control, `.${id}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify({ body, arg }));
-    fs.renameSync(tmp, path.join(profile.control, `${id}.req.json`));
-    const res = path.join(profile.control, `${id}.res.json`);
-    const got = await until(() => fs.existsSync(res), ms, 100);
-    if (!got) throw new Error(`no answer from the extension host in ${ms / 1000} s to: ${body.slice(0, 120)}`);
-    const r = JSON.parse(fs.readFileSync(res, 'utf8'));
-    fs.rmSync(res, { force: true });
-    if (!r.ok) throw new Error(`in the extension host: ${r.error}`);
-    return r.value;
-  };
-  /* Leaves `body` for the next extension host to run as it activates (helper/ <id>.next.json); returns a function of
-     `ms` that resolves with its result. */
-  const callNext = (body, arg) => {
-    const id = `n${process.pid}-${++next}`;
-    const tmp = path.join(profile.control, `.${id}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify({ body, arg }));
-    fs.renameSync(tmp, path.join(profile.control, `${id}.next.json`));
-    const res = path.join(profile.control, `${id}.res.json`);
-    return async (ms = 120000) => {
-      const got = await until(() => fs.existsSync(res), ms, 100);
-      if (!got) throw new Error(`no answer from the next extension host in ${ms / 1000} s to: ${body.slice(0, 120)}`);
-      const r = JSON.parse(fs.readFileSync(res, 'utf8'));
-      fs.rmSync(res, { force: true });
-      if (!r.ok) throw new Error(`in the extension host: ${r.error}`);
-      return r.value;
-    };
-  };
+  const { call, callNext, hostUp } = channel(profile.control);
   const reload = async () => {
     const before = Date.now();
     await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
@@ -145,7 +114,102 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     if (exited === null) stop('SIGKILL');
     out.end();
   };
-  return { browser, page, call, callNext, reload, hostUp, close, another, proc };
+  /*
+   * One more window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
+   * window's. A folder another window of the run has open is opened through a workspace file of its own,
+   * <control>/../<name>.code-workspace, with that one folder in it, unless `workspace` is false, when a window on it
+   * fails. Resolves with { name, page, call, callNext, hostUp, reload, close, folder, workspace }, its own handles; close()
+   * closes that window alone.
+   */
+  const taken = new Set([path.resolve(profile.folder)]);
+  const openWindow = async ({ name, folder = profile.folder, workspace = true, ms = 90000 } = {}) => {
+    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} is not letters, digits and dashes`);
+    const base = path.dirname(profile.control);
+    const control = path.join(base, `ctl-${name}`);
+    const helper = path.join(base, `helper-${name}`);
+    fs.mkdirSync(control, { recursive: true });
+    fs.mkdirSync(helper, { recursive: true });
+    for (const f of ['extension.js', 'package.json']) fs.copyFileSync(path.join(HELPER, f), path.join(helper, f));
+    fs.writeFileSync(path.join(helper, 'control.json'), JSON.stringify({ control }));
+    let target = path.resolve(folder), file = '';
+    if (taken.has(target)) {
+      if (!workspace) throw new Error(`openWindow: ${target} is open in another window of this run`);
+      file = path.join(base, `${name}.code-workspace`);
+      fs.writeFileSync(file, JSON.stringify({ folders: [{ path: target }], settings: {} }, null, 2));
+      target = file;
+    } else taken.add(target);
+    /* The display the first window draws on: xvfb-run gave it to that VS Code alone, and the process that hands the
+       arguments over to it does not start without one. */
+    const shown = await call('return { DISPLAY: process.env.DISPLAY || "", XAUTHORITY: process.env.XAUTHORITY || "", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "" };').catch(() => ({}));
+    const display = Object.fromEntries(Object.entries(shown || {}).filter(([, v]) => v));
+    const had = new Set(browser.contexts().flatMap((c) => c.pages()));
+    const argv = [target, '--new-window', ...FLAGS.filter((f) => !trust || f !== '--disable-workspace-trust'), `--extensions-dir=${profile.exts}`,
+      `--user-data-dir=${profile.user}`, `--extensionDevelopmentPath=${helper}`, ...(scale !== 1 ? [`--force-device-scale-factor=${scale}`] : [])];
+    const more = spawn(exe, argv, { env: { ...childEnv, ...display, AGENT_TOWER_CHAT_UI_CONTROL: control }, stdio: 'ignore', detached: !WINDOWS });
+    more.on('error', () => {});
+    more.unref();
+    const pg = await until(() => browser.contexts().flatMap((c) => c.pages()).find((x) => !had.has(x) && !x.isClosed() && /workbench\.html/.test(x.url())), ms);
+    if (!pg) throw new Error(`openWindow ${name}: no new workbench page in ${ms / 1000} s`);
+    await pg.waitForSelector('.monaco-workbench', { timeout: 90000 });
+    const ch = channel(control);
+    await ch.hostUp(0);
+    const reloadIt = async () => {
+      const before = Date.now();
+      await ch.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+      await sleep(2000);
+      await pg.waitForSelector('.monaco-workbench', { timeout: 90000 });
+      return ch.hostUp(before);
+    };
+    const closeIt = async () => {
+      await ch.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.closeWindow"), 200); return true;').catch(() => {});
+      await until(() => pg.isClosed(), 20000);
+      if (!file) taken.delete(path.resolve(folder));
+    };
+    return { name, page: pg, ...ch, reload: reloadIt, close: closeIt, folder: path.resolve(folder), workspace: file };
+  };
+  return { browser, page, call, callNext, reload, hostUp, close, another, openWindow, proc };
+}
+
+/*
+ * The calls into the extension host through the helper's control folder `control` (helper/extension.js): call(body,
+ * arg, ms) runs `body` there as an async function of (vscode, require, arg) and resolves with its result; callNext(body,
+ * arg) leaves it for the next extension host to run as it activates and returns a function of `ms` that resolves with
+ * its result; hostUp(after) resolves with the newest host-<pid>.json written after `after`.
+ */
+let nextRequest = 0;
+function channel(control) {
+  const hosts = () => fs.readdirSync(control).filter((n) => /^host-\d+\.json$/.test(n))
+    .map((n) => JSON.parse(fs.readFileSync(path.join(control, n), 'utf8')));
+  const hostUp = async (after = 0) => {
+    const h = await until(() => hosts().filter((x) => x.at > after).sort((a, b) => b.at - a.at)[0], 120000);
+    if (!h) throw new Error('the helper extension did not start in the extension host in 120 s');
+    return h;
+  };
+  const answer = async (id, body, ms, what) => {
+    const res = path.join(control, `${id}.res.json`);
+    const got = await until(() => fs.existsSync(res), ms, 100);
+    if (!got) throw new Error(`no answer from the ${what} in ${ms / 1000} s to: ${body.slice(0, 120)}`);
+    const r = JSON.parse(fs.readFileSync(res, 'utf8'));
+    fs.rmSync(res, { force: true });
+    if (!r.ok) throw new Error(`in the extension host: ${r.error}`);
+    return r.value;
+  };
+  const leave = (id, kind, body, arg) => {
+    const tmp = path.join(control, `.${id}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify({ body, arg }));
+    fs.renameSync(tmp, path.join(control, `${id}.${kind}.json`));
+  };
+  const call = async (body, arg, ms = 60000) => {
+    const id = `r${process.pid}-${++nextRequest}`;
+    leave(id, 'req', body, arg);
+    return answer(id, body, ms, 'extension host');
+  };
+  const callNext = (body, arg) => {
+    const id = `n${process.pid}-${++nextRequest}`;
+    leave(id, 'next', body, arg);
+    return (ms = 120000) => answer(id, body, ms, 'next extension host');
+  };
+  return { call, callNext, hostUp };
 }
 
 /* Finds the webview frame on screen whose page has `selector`. A hidden tab's page stays loaded, so the first frame

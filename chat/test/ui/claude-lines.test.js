@@ -197,7 +197,7 @@ test("a Claude Code conversation's modes are named as Claude Code names them, ea
   assert.match(PAGE, /id === 'mode' && AGENT === 'Claude Code' && o \? C\.claudeModes\(o\.values, o\.value\)/);
 });
 
-test("a Claude Code reply's figures are Claude Code Plus's: cost to three places below a dollar, the model without claude- or its geography, the effort as the engine gives it", () => {
+test("a Claude Code reply's figures: cost to three places below a dollar, the model without claude- or its geography, the effort as the engine gives it", () => {
   const vm = require('../../src/ui/view-model');
   const run = (engine, modelId) => {
     const s = vm.reduceAll([{ type: 'ui.agent', engine }, { type: 'turnStart', turnId: 't1', at: 1000, modelId, effort: 'medium' }, { type: 'text', delta: 'hi', at: 1000 },
@@ -278,7 +278,7 @@ test("once a Claude Code conversation's program runs, the model it applies names
   assert.match(CSS, /\.menu-item\.model-row\.described \.menu-desc \{[^}]*flex-basis: 100%;/);
 });
 
-test("the effort on a Claude Code reply's figures is the program's level as Claude Code Plus writes it, xhigh as it is", () => {
+test("the effort on a Claude Code reply's figures is the program's level, xhigh as it is", () => {
   const vm = require('../../src/ui/view-model');
   const s = vm.reduceAll([{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'xhigh' },
     { type: 'text', delta: 'hi', at: 1000 }, { type: 'turnEnd', turnId: 't1', reason: 'endTurn', at: 3000 }], vm.initialState(), 3000);

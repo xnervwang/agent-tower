@@ -2,7 +2,7 @@
 
 Agent Tower starts Anthropic's `claude` program and displays your conversation on its own chat page. Whether you view the chat page in an editor tab or in the sidebar's Agent Tower Chat view, you answer Claude Code's permission requests and questions there. With Claude Code installed, you can start a conversation with **New Claude Code Conversation** in the Command Palette or from the New bar in the Conversations sidebar.
 
-In Agent Tower, `claude` uses the same settings and files as it does when you work in Claude Code's panel in VS Code. See [Coming from the Claude Code extension and Claude Code Plus](#coming-from-the-claude-code-extension-and-claude-code-plus).
+In Agent Tower, `claude` uses the same settings and files as it does when you work in Claude Code's panel in VS Code. See [Coming from the Claude Code extension](#coming-from-the-claude-code-extension).
 
 [Chat pages](chat.md) covers the features you can use with all agents: starting and opening conversations, the message box, the `/` list, `@`, attachments, **Find in session** and images in replies. For the other two agents, see the chapters on [Codex conversations](codex.md) and [OpenCode conversations](opencode.md).
 
@@ -40,7 +40,7 @@ If `agentTower.chat.model` names a Claude Code model (`claude/<model>`, such as 
 
 With the default engine, `auto`, the model setting also takes precedence if it names an OpenCode model in `provider/model` form. When it does not select an agent, `auto` checks for Claude Code (`claude`), Codex and OpenCode in that order and starts the first one it finds. The New bar in the Conversations sidebar starts with the same agent. See [Start a conversation](chat.md#start-a-conversation).
 
-To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**. This also works for conversations from Claude Code Plus.
+To open an existing conversation in a chat tab, right-click its Claude Code row in the Conversations sidebar and choose **Open in Agent Tower Chat**.
 
 If you have the conversation open in Agent Tower in another VS Code window, the chat tab offers to take it over. The tab shows `This conversation is open in <where>. Close it there to continue it here.` when the conversation is open in Claude Code's panel or a terminal running `claude`. To retry, select the conversation again from a list or use **Open Conversation**.
 
@@ -465,11 +465,11 @@ If you use an Anthropic account or sign in through a process wrapper, open the c
 
 On Amazon Bedrock, the menu omits **Switch account** and **Sign out**. If you type `/logout` in full, you see `/logout isn't available in this environment.` under the message box for 8 seconds.
 
-## Coming from the Claude Code extension and Claude Code Plus
+## Coming from the Claude Code extension
 
 [Moving to Agent Tower](migrate.md) explains what Agent Tower copies and where it stores the backup. It also covers how to keep the old extensions and use old conversation links.
 
-The first time Agent Tower lists a project's conversations, it copies archived conversations, groups, folded groups and unread marks from Claude Code's panel, and pins and title colours from Claude Code Plus. See [What comes over from other conversation lists](organize-conversations.md#what-comes-over-from-other-conversation-lists).
+The first time Agent Tower lists a project's conversations, it copies archived conversations, groups, folded groups and unread marks from Claude Code's panel. See [What comes over from other conversation lists](organize-conversations.md#what-comes-over-from-other-conversation-lists).
 
 ### From the Claude Code extension
 
@@ -535,72 +535,6 @@ Agent Tower lacks several features of Claude Code's panel that depend on claude.
 | `/logout` where it is not available adds a line to the conversation | The line shows under the message box for 8 seconds |
 | **Review PR #<number>** comes from the Claude Code extension | Agent Tower asks `gh pr view` in the conversation's folder |
 | Whether Claude is told a long paste was pasted depends on a switch on Anthropic's side | Agent Tower always tells Claude Code it was pasted |
-
-### From Claude Code Plus
-
-Claude Code Plus changed files inside the Claude Code extension to add features to its panel. Agent Tower leaves those files alone and gives you the features on its own chat page for Claude Code conversations.
-
-#### Settings copied
-
-On first startup, Agent Tower copies the settings you changed in Claude Code Plus, skipping any whose counterparts you've already set in Agent Tower. These settings have names starting with `claudeCodePlus.*`, or `claudeCodeWorkPlan.*` and `claudeCodeExtras.*` in older versions. If you later restore a setting's previous value, Agent Tower leaves it alone. Your settings in Claude Code Plus stay as they are.
-
-| Claude Code Plus (`claudeCodePlus.*`) | Agent Tower |
-| --- | --- |
-| `show.timestamps` | `agentTower.chat.timestamps` |
-| `show.replyDuration` | `agentTower.chat.replyDuration` |
-| `show.contextShare` | `agentTower.chat.contextShare` |
-| `show.cost` | `agentTower.chat.cost` |
-| `show.modelName` | `agentTower.chat.modelName` |
-| `show.subAgentTags` | `agentTower.chat.subAgentTags` |
-| `show.toc` | `agentTower.chat.conversationNavigation` |
-| `show.chime` | `agentTower.chat.chime` |
-| `show.footerInfo` | `agentTower.chat.infoButton` |
-| `show.footerPlainView` | `agentTower.chat.focusViewButton` |
-| `show.footerViewFilter` | `agentTower.chat.viewFilter` |
-| `show.footerMute` | `agentTower.chat.chimeButton` |
-| `show.replyImages` | `agentTower.chat.replyImages` |
-| `show.conversationLinks` | `agentTower.chat.conversationLinks` |
-| `show.planBar` | `agentTower.chat.planBar` |
-| `userMessageColor` | `agentTower.chat.userMessageColor` |
-| `userMessageEdge` | `agentTower.chat.userMessageEdge` |
-| `foldedMessageLines` | `agentTower.chat.foldedMessageLines` |
-| `supervisorBadgeLanguage` | `agentTower.chat.supervisorBadgeLanguage` |
-| `reopenDroppedTabs` | `agentTower.chat.reopenDroppedTabs` |
-| `rememberModelPerConversation` | `agentTower.chat.rememberModelPerConversation` |
-| `rememberEffortPerConversation` | `agentTower.chat.rememberEffortPerConversation` |
-| `sessionPinsMarginDays` | `agentTower.sessions.claudeCleanupMarginDays` |
-| `workPlan` | `agentTower.chat.workPlan` |
-| `conversationBrief` | `agentTower.chat.conversationBrief` |
-| `workPlanOfferMinTurns` | `agentTower.chat.workPlanOfferMinTurns` |
-| `workPlanOfferMinToolCalls` | `agentTower.chat.workPlanOfferMinToolCalls` |
-| `workPlanQuietWhenReplyMatches` | `agentTower.chat.workPlanQuietWhenReplyMatches` |
-| `tellClaudeYourTimeZone` | `agentTower.chat.tellClaudeYourTimeZone` |
-| `detachedEndNotices` | `agentTower.chat.claude.detachedEndNotices` |
-
-Agent Tower skips `show.contextMeter` and `hideBackgroundSessions` because those names mean different things in the two extensions. There is no Agent Tower setting for `hideOfficialSessionList` or `loadRestoredTabs`; after a restart, Agent Tower builds a background tab's page when you first click that tab.
-
-#### Where its features are
-
-| In Claude Code Plus | In Agent Tower |
-| --- | --- |
-| Work plan, plan bar | [Work plan](work-plan.md), [Plan bar](plan-bar.md) |
-| Timestamps, reply figures | `agentTower.chat.timestamps`, `agentTower.chat.turnFigures` and the settings beside them in [Chat pages](chat.md) |
-| Your time zone for Claude | `agentTower.chat.tellClaudeYourTimeZone` ([Token costs](token-costs.md)) |
-| Images in replies | [Chat pages](chat.md) |
-| Links to other conversations | `agentTower.chat.conversationLinks` |
-| Sub-agent tags and filters | `agentTower.chat.subAgentTags`, `agentTower.chat.viewFilter` |
-| Conversation navigation | `agentTower.chat.conversationNavigation` |
-| Focus view button | [Focus view](#focus-view) |
-| Context meter and its breakdown | The context ring and the [Context usage](#context-usage) dialog |
-| Chimes | `agentTower.chat.chime`, `agentTower.chat.chimeButton` |
-| Session information | The information button, whose box also names the transcript's folder under `~/.claude/projects` |
-| Token mode | [Token costs](token-costs.md) |
-| Agent Plus's session list, which Claude Code Plus used | The [Conversations sidebar](conversations.md) |
-| Kept from Claude Code's cleanup | `agentTower.sessions.claudeCleanupMarginDays` ([Archive and delete conversations](archive-and-delete.md#claude-codes-own-cleanup-of-old-conversations)) |
-| Status dots on tabs, notices of waits, the unread envelope | The chat tab's icon, and [Notifications and the status bar](notifications.md) |
-| Tabs back after a restart | `agentTower.chat.reopenDroppedTabs` |
-| Agent map, detached commands, background sessions, scheduled prompts, workers | [Background work](#background-work) |
-| Steward | [Supervisor panel](supervisor.md) |
 
 ## Settings
 

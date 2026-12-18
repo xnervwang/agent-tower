@@ -126,7 +126,7 @@ const flat = (s) => String(s || '').replace(/\s+/g, ' ').trim();
  * The name of a background command or monitor in full. The program names such a task by the start of the description
  * its call was given, ending in "...", while the call has the whole description and the command. The call's
  * description, else its command, replaces a name that is the start of it; a name that is not, or that is all of it, is
- * kept (''). As Claude Code Plus names these tasks in its agent map.
+ * kept ('').
  */
 const ELLIPSIS = /\s*(?:\.\.\.|…)$/;
 function wholeName(shown, input) {

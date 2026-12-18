@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The ℹ and ♪ buttons under the message box and the information box, as Claude Code Plus has them, on every page: the
+ * The ℹ and ♪ buttons under the message box and the information box, on every page: the
  * buttons' words and a muted ♪'s look, the box 400 pixels wide and 6 pixels above ℹ, a line for each row with no Copy
  * all, and a value that says "copied" in its place for a moment once a click has copied it.
  *
@@ -25,13 +25,13 @@ const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
-const CCP_INFO = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode';
+const INFO_WORDS = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode';
 
-test("the information button's words are Claude Code Plus's", () => {
-  assert.equal(C.INFO_TITLE, CCP_INFO);
+test("the information button's words", () => {
+  assert.equal(C.INFO_TITLE, INFO_WORDS);
 });
 
-test("the chime button's words are Claude Code Plus's, with the agent's name", () => {
+test("the chime button's words, with the agent's name", () => {
   assert.equal(C.chimeTitle(true, 'Claude Code'), 'A chime when a turn finishes, and when Claude is waiting for you - click to mute');
   assert.equal(C.chimeTitle(true, 'Codex'), 'A chime when a turn finishes, and when Codex is waiting for you - click to mute');
   assert.equal(C.chimeTitle(true, 'OpenCode'), 'A chime when a turn finishes, and when OpenCode is waiting for you - click to mute');
@@ -39,7 +39,7 @@ test("the chime button's words are Claude Code Plus's, with the agent's name", (
   assert.match(PAGE, /soundBtn\.title = C\.chimeTitle\(sound\.on, AGENT\);/, 'the page names the chime button so');
 });
 
-test('a muted chime button is drawn as Claude Code Plus draws it: 0.4 opaque and struck through', () => {
+test('a muted chime button is 0.4 opaque and struck through', () => {
   assert.match(CSS, /\n#sound\.muted \{\n\s*opacity: 0\.4;\n\s*text-decoration: line-through;\n\}/);
   const home = require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(home, /#homeSound\.muted \{ opacity: 0\.4; text-decoration: line-through; \}/, "and on Codex's home page");
@@ -56,7 +56,7 @@ test('every page names the ℹ button so', async () => {
       await settle();
       const tag = /<button id="infoBtn"[^>]*>/.exec(panel.webview.html);
       assert.ok(tag, engine);
-      assert.match(tag[0], new RegExp(`title="${CCP_INFO}"`), engine);
+      assert.match(tag[0], new RegExp(`title="${INFO_WORDS}"`), engine);
     } finally { chat.dispose(); }
   }
 });
@@ -141,7 +141,7 @@ test("a click on a value copies it and the value says 'copied' for 900 ms; a cli
   assert.doesNotMatch(PAGE, /CH \? CH\.infoRows/, "a Codex page's box has the rows it is given too");
 });
 
-test("the box's look: 400px of Claude Code Plus's 11px text, labels 72px wide, a copied value dimmed", () => {
+test("the box's look: 400px of 11px text, labels 72px wide, a copied value dimmed", () => {
   const rule = (sel) => {
     const m = new RegExp(`\\n${sel.replace(/[.#]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`).exec(CSS);
     assert.ok(m, sel);

@@ -49,9 +49,9 @@
  *               reconciled), "This turn is ending with" (rows still doing), "Your last reply may be asking" (a question
  *               not on a row). The brief's requests are counted on their own. Claude Code records them as Stop
  *               hook_additional_context; Codex as a hook_prompt.
- *   stale doing   As build/plan-health.js in Codex Plus counts them: `doing` rows in plans written in the window whose
- *               conversation is not running a turn now. Here "not running" is a transcript or rollout not written for two
- *               hours (Codex Plus's STALE_WORKING_MS), which needs neither agent's binary.
+ *   stale doing   `doing` rows in plans written in the window whose conversation is not running a turn now. Here "not
+ *               running" is a transcript or rollout not written for two hours (STALE_MS), which needs neither agent's
+ *               binary.
  */
 const fs = require('fs');
 const os = require('os');
@@ -471,7 +471,7 @@ async function measure({ now = Date.now(), days = DEFAULT_DAYS, since = '', clau
   }
   out.claude.planHealth = health(claudePlans(path.join(claude, 'plugins', 'data')),
     (s) => bySession.get(s), from, now);
-  out.codex.planHealth = health(path.join(codex, 'plugins', 'data', 'agent-work-plan-codex-plus'),
+  out.codex.planHealth = health(path.join(codex, 'plugins', 'data', 'agent-work-plan-agent-tower'),
     (s) => byThread.get(s), from, now);
   return out;
 }
