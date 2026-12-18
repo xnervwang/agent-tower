@@ -70,7 +70,7 @@ test('composer-fit.js marks the pill up only on a Codex page, after the row is f
   assert.match(FIT, /F\.mapFits\(b\.width \+ px\(c\.marginLeft\) \+ px\(c\.marginRight\) \+ px\(getComputedStyle\(tools\)\.columnGap\), m\.free\)/, 'its width, margins and the gap against the line\'s room');
   assert.match(FIT, /free = edge - end;/, 'the line\'s room past its last part, without the selection pill\'s give');
   assert.match(FIT, /cutBy\(model\) > before \|\| overflow\(map\.querySelector\('summary'\)\) > 0\) \{\n\s*mapUp\(false\);/, 'back down where it cuts the model\'s name or its own words');
-  const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(later)')));
+  const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(now)')));
   assert.ok(watched && !/map-up|mapUp/.test(watched[1]), 'its own mark does not fit the row again');
   assert.ok(!/data-map-up/.test(CSS), 'chat.css, for every page, has no rule for the mark');
 });
