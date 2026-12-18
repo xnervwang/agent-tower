@@ -16937,7 +16937,8 @@
     /* The platform's Select All selects the box's words, as the browser does, and goes no further (C.selectAllKey): sent
        on to VS Code it comes back as a second select all that takes in the next key typed. */
     if (C.selectAllKey(e, MAC_KEYS)) { e.stopPropagation(); return; }
-    else if (!composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
+    /* Only Esc counts toward the two that open the list of /rewind (rewindsOnEsc). */
+    if (e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
       const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
       escAt = twice.last;
       if (twice.open) {
