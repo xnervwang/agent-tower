@@ -124,8 +124,8 @@ function queueQuestion(model, n) {
   return callId;
 }
 
-/* The step's config.toml in the window's Codex home: the stand-in as the model's provider, the two switches that offer
-   request_user_input in the default mode, and the window's folder trusted. Analytics, metrics export and the sync of the
+/* The step's config.toml in the window's Codex home: the stand-in as the model's provider and the two switches that
+   offer request_user_input in the default mode. Analytics, metrics export and the sync of the
    official plugin directory (features.plugins, which each app-server start otherwise does from github.com,
    api.github.com and chatgpt.com) are off, so that nothing reaches beyond this machine. */
 function config(model, folder) {
@@ -245,7 +245,7 @@ async function ask(t, model, chat, where, n) {
       expect: `Right above the message box a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
   } else {
     await shot('cx-ask-live-side', { features: ['codex-question-live'],
-      expect: `The side bar in the light theme, with the same question card right above the message box: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
+      expect: `The side bar in the light theme, with the question card right above the message box: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
   }
   const answered = () => model.seen.some((s) => s.turn && outputOf(s.body, callId));
   await chat.click(`#dock .question .q-option:has-text("${PICK}")`, { timeout: 8000 }).catch(() => {});

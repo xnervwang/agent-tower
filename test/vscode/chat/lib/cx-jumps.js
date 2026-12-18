@@ -60,7 +60,6 @@ const LOG = ['log.lastGap'];
 
 /* ---- in the page ---- */
 
-/* Whether a shown button reads exactly `words`. */
 function hasButton(words) {
   return [...document.querySelectorAll('button')].some((b) => b.getClientRects().length > 0 && b.innerText.trim() === words);
 }
@@ -82,7 +81,7 @@ function answerAsk() {
   return true;
 }
 const askShown = () => /Which date format should the report use\?/.test(document.getElementById('dock').innerText);
-/* Pastes a one-pixel PNG into the message box through a paste event. */
+/* Pastes a one-pixel PNG into the message box. */
 function pasteImage() {
   const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
   const file = new File([bytes], 'shot.png', { type: 'image/png' });
@@ -212,8 +211,7 @@ async function run(t) {
       }
       return w && Math.abs(w - want) <= 3 ? w : null;
     };
-    /* Waits for `n` more frames read in frame `f`; false when the watch there has stopped, as it does when the page
-       loads again. */
+    /* False when the watch in `f` has stopped, as it does when the page loads again. */
     const framesMore = async (n, f = chat) => {
       const at = await f.evaluate(JW.frames).catch(() => -1);
       if (at < 0) return false;
@@ -225,9 +223,7 @@ async function run(t) {
       const ok = !shows || !!(await until(() => f.evaluate((w) => (document.getElementById('log').textContent.includes(w) ? true : null), shows).catch(() => null), 20000));
       return ok && framesMore(n, f);
     };
-    /* Checks the readings `got` of case `name`: no part of `only` jumps back in any mark but those in `skip`; the
-       first 60 jumps of any part are logged as notes, and the readings are kept.
-       Where `back` is false the jumps back are only noted: a case that makes the page narrower and wider again moves
+    /* Where `back` is false the jumps back are only noted: a case that makes the page narrower and wider again moves
        its parts and brings them back by the widths it goes through, and is checked by its shape at each width instead
        (sameShapes). */
     const judge = (name, got, { only = STILL, skip = ['typing', 'start'], unasked = true, marks = null, as = name, back: backs = true } = {}) => {
@@ -449,7 +445,7 @@ async function run(t) {
         ok.push(['ended', await phase('ended', { n: 60 })]);
         const got = await watchOff();
         check(ok.every(([, x]) => x), `${label}: the host's pill shows while a command is left running and goes when the command ends`, ok);
-        /* The pill's own place and width follow its words, which change as the command starts and ends. */
+        /* The pill's position and width change with its text, as the command starts and ends. */
         judge(label, got, { only: STILL.filter((p) => p !== 'row>').concat(['row>attach', 'row>slashBtn', 'row>ring', 'row>model-pill', 'row>ideCtx', 'row>infoBtn', 'row>focusBtn', 'row>sound', 'row>send-group', 'row>subBtn']) });
         linesStill(label, got);
         /* The pill's words must not shrink for a frame and grow back as the turn ends. */
@@ -655,7 +651,7 @@ async function run(t) {
           const last = [...got.moves].reverse().find((m) => m.k === 'over>cx-where.height');
           if (idle && (!last || last.v === null)) {
             const shown = got.moves.filter((m) => m.k === 'over>cx-where.height' && m.v !== null && m.f >= idle[0] && m.f <= idle[1]);
-            check(!shown.length, 'side bar: a new conversation outside git shows no Work locally row on any frame read', shown.slice(0, 5));
+            check(!shown.length, 'side bar: a new conversation outside git never shows a Work locally row', shown.slice(0, 5));
           }
         }
         if (was) await dragTo(was);
