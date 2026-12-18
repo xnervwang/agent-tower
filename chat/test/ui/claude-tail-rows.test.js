@@ -9,8 +9,8 @@
  *     wider than the row, so the parts that take no room, the arrow and an empty state (media/claude-row-look.css),
  *     stay on its first line instead of adding an empty line under the words
  *   the caret of an Agent row's title (media/claude-sub-rows.css, media/claude-running-rows.css): a subagent's row
- *     draws only the caret in its title, not the prompt's caret after the title, clear of the title's last letter,
- *     visible while the row is open as well as under the pointer
+ *     draws only the caret in its title, clear of the title's last letter and visible while the row is open as well as
+ *     under the pointer, and not the prompt's caret after the title
  * test/vscode/chat/lib/claude-tail-rows.js checks them as drawn. Of the six calls it draws, only the Web search row
  * opens its result box once they have ended (media/claude-web-search.js), and that window step leaves the box out of
  * the row heights it compares.

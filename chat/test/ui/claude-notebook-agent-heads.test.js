@@ -189,5 +189,5 @@ test('a NotebookEdit\'s row has Open in editor, which opens the cell\'s new sour
   const write = { kind: 'tool', name: 'Edit', state: 'done', change: { kind: 'edit', rows: [{ k: '-', t: 'a' }, { k: '+', t: 'b' }] } };
   const other = fakeButton();
   WO.paint(other, write, { agent: 'Claude Code', wf: WF });
-  assert.equal(other.hidden, true, 'any other row\'s button stays hidden here');
+  assert.equal(other.hidden, true, 'an Edit row\'s button stays hidden here');
 });
