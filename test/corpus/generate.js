@@ -77,6 +77,8 @@
  *   archived          Codex, OpenCode: archived by the agent
  *   empty             never sent a message (Claude Code: no transcript, only the engine's unsent.json; Codex: a named
  *                     rollout with no turn; OpenCode: a session with no message)
+ *   user-side-<case>  Codex: one of the comparison cases of test/vscode/chat/compare/user-side.js, in the first folder
+ *                     (codex-user-shapes.js)
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -222,6 +224,8 @@ function main(argv) {
   for (const c of plan.codex) { const w = codex.threads.get(c.key); add('codex', c, w.id, w.file, c.parent ? codex.threads.get(c.parent).id : ''); }
   /* One conversation of each kind of entry Codex itself writes (codex-work-shapes.js). */
   for (const w of require('./codex-work-shapes').write({ home: path.join(o.out, '.codex'), folder: folders[0], now })) add('codex', w, w.id, w.file, w.parent ? rows.find((x) => x.key === w.parent).id : '');
+  /* The comparison cases' conversations, a shape each (codex-user-shapes.js). */
+  rows.push(...require('./codex-user-shapes').writeUserShapes({ home: path.join(o.out, '.codex'), folder: folders[0], now }).map((r) => ({ ...r, file: rel(r.file) })));
   agents.codex = { seconds: seconds(t), files: codex.files, bytes: codex.bytes };
 
   /* OpenCode */

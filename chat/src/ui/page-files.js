@@ -336,8 +336,8 @@ const STYLES = Object.freeze([
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
-  /* The lists and fenced code of a message you typed on a Claude Code or OpenCode page (chat.js userWords), after
-     claude-own-message.css, whose fill and ink of the message they use. */
+  /* The lists and fenced code of a message you typed (chat.js userWords), after claude-own-message.css, whose fill and
+     ink of the message they use. */
   ['media', 'claude-user-marks.css'],
   /* A Claude Code or OpenCode reply's words, headings, lists, code, links and tables in the Claude Code panel's new
      look, after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */

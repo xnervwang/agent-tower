@@ -291,15 +291,17 @@ function clientTimeText(zone, now = new Date()) {
 }
 
 /* A message's UserInput with `text` in place of its words, as Codex's panel edits one: the first text keeps what comes
-   before its "## My request:" (the IDE's context, say), and everything else the message carried stays as it was. */
+   before its last "## My request:" (or "## My request for Codex:", as Codex's own page wrote it), the files and the
+   IDE's context, and everything else the message carried stays as it was. */
 function editedInput(content, text) {
   const words = String(text == null ? '' : text);
   const list = Array.isArray(content) ? content.map((c) => (c && typeof c === 'object' ? { ...c } : c)) : [];
   const at = list.findIndex((c) => c && c.type === 'text');
   if (at < 0) return [{ type: 'text', text: words, text_elements: [] }, ...list];
   const old = String(list[at].text || '');
-  const head = old.lastIndexOf('## My request:');
-  list[at] = { type: 'text', text: head >= 0 ? `${old.slice(0, head)}## My request:\n${words}` : words, text_elements: [] };
+  const heads = [...old.matchAll(/^## My request(?: for Codex)?:/gm)];
+  const head = heads.length ? heads[heads.length - 1] : null;
+  list[at] = { type: 'text', text: head ? `${old.slice(0, head.index)}${head[0]}\n${words}` : words, text_elements: [] };
   return list;
 }
 

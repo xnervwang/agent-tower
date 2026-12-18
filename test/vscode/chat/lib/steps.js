@@ -404,6 +404,7 @@ const NEEDS = {
   'claude-tail-rows': [],
   'claude-failed-rows': [],
   'claude-api-error-once': [],
+  'error-links': [],
   'claude-ask-keys-fold': [],
   'claude-ask-room': [],
   'claude-call-marks': [],
