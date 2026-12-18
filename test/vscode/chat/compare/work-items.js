@@ -285,8 +285,11 @@ function cases({ cwd, now }) {
   liveCase('live-streaming', 29, 'Explain the change slowly.',
     [reply(Array.from({ length: 40 }, (_, i) => `Sentence ${i + 1} of a reply that keeps coming while the page is pictured.`).join(' '), { gapMs: 250 })],
     'Sentence 3 of', checked(tower('a reply shows as it streams', ['Sentence 3 of'])));
+  /* The summary and the reply in one answer: Codex ends a turn on an answer that makes no call, so a reply given as an
+     answer of its own after the summary would never be asked for. */
   liveCase('live-thinking', 30, 'Think about it first.',
-    [{ gapMs: 1500, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null }] }, reply('The regex it is.')],
+    [{ gapMs: 1500, items: [{ type: 'reasoning', summary: [{ type: 'summary_text', text: '**Weighing the options**\n\nThe regex keeps quoted fields whole, and a small state machine would too; the regex is shorter and the tests already cover it.' }], encrypted_content: null },
+      ...reply('The regex it is.').items] }],
     { official: 'Think about it first.', tower: 'Think about it first.' }, afterEnd('The regex it is.', [tower('a streamed reasoning summary ends as a Thought row with how long it took', ['Thought for'])]));
   liveCase('live-mcp-running', 31, 'Wait for the slow tool.',
     [{ items: [search('demo slow')] }, { items: [call('slow', { ms: 25000 }, 'mcp__demo')] }, reply('The slow tool finished.')],
