@@ -337,7 +337,7 @@ test('a retry gives the reason as the Claude Code panel does, a rate limit or a 
   assert.deepEqual(why({ type: 'provider.unknown', message: 'Overloaded', status: 529 }), ['reason', 'overloaded'], 'the status the panel names overloaded');
   assert.deepEqual(why({ type: 'provider.internal', message: 'The fake upstream is overloaded, try again', status: 503 }), ['reason', 'serverError'], 'as recorded on 2.4.1');
   assert.deepEqual(why({ type: 'provider.internal', message: 'Bad request to the upstream', status: 500 }), ['reason', 'serverError'], 'a status of 500 or above, whatever the words');
-  assert.deepEqual(why({ type: 'provider.unknown', message: 'socket hang up' }), ['reason', 'serverError'], 'an error of no particular kind and no status');
+  assert.deepEqual(why({ type: 'provider.unknown', message: 'socket hang up' }), ['reason', 'serverError'], 'an error with no particular kind and no status');
   assert.deepEqual(why({ type: 'provider.unknown', message: 'Provider returned an unexpected answer', status: 404 }), ['cause', 'Provider returned an unexpected answer'],
     'an error with a status under 500 is not a server failure');
   assert.deepEqual(why({ type: 'provider.transport', message: 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com' }),

@@ -43,7 +43,7 @@ test('a conversation keeps its subagent filter beside its Focus view; with none 
   assert.strictEqual(r.setSub(B, 'toolu_01Abc'), true);
   assert.deepStrictEqual([r.sub(A), r.sub(B), r.sub(C)], ['main', 'toolu_01Abc', 'all']);
   r.setFocus(A, true);
-  assert.deepStrictEqual([r.focus(A), r.sub(A)], [true, 'main'], 'each kept apart from the other');
+  assert.deepStrictEqual([r.focus(A), r.sub(A)], [true, 'main'], 'the Focus view and the filter are saved separately');
   r.setSub(A, 'all');
   assert.deepStrictEqual([r.focus(A), r.sub(A)], [true, 'all']);
   r.setSub(B, 'all');

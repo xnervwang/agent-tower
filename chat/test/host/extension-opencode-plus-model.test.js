@@ -58,7 +58,7 @@ const sent = (id, text) => (readDb().sessions[id] || { events: [] }).events.some
 
 test("OpenCode Agent Plus's model is carried over only for new OpenCode conversations, and New Conversation keeps its agent", async () => {
   extension.activate(context);
-  assert.strictEqual(await until(() => memo.get(KEPT_KEY)), 'fake/fake-large', 'carried over at activation as the OpenCode model picked last');
+  assert.strictEqual(await until(() => memo.get(KEPT_KEY)), 'fake/fake-large', 'carried over when the extension activates, as the OpenCode model picked last');
   assert.deepStrictEqual(control.state.configWrites.filter((w) => w[0] === 'agentTower.chat.model'), [], 'agentTower.chat.model is not written');
   assert.strictEqual(control.state.config['agentTower.chat.model'], undefined);
 

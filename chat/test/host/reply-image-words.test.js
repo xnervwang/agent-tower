@@ -37,7 +37,7 @@ test("on a Claude Code page, three of the reasons have that page's own wording",
   assert.deepEqual(await loadImage('picture.png', opts), { ok: false, reason: 'Only an absolute path or a file:// address is shown as an image.' });
 });
 
-test("on an OpenCode or Codex page, or one with no engine, the three reasons use the shared wording", async (t) => {
+test("on an OpenCode or Codex page, or a page with no engine, the three reasons have the shared wording", async (t) => {
   const f = files(t);
   for (const engine of ['opencode', 'codex', '', undefined]) {
     const opts = engine === undefined ? undefined : { engine };

@@ -178,7 +178,7 @@ test('archived conversations are listed last, under an Archived sessions heading
     'a search shows the matching archived rows whether or not the heading was folded, and the heading cannot be toggled during a search');
   assert.deepEqual(part('claude').rows.map((r) => r.key), ['y'], 'matched by the agent\'s name too');
   assert.deepEqual([part('nothing like it').rows, part('nothing like it').head], [[], null], 'none that match, no heading');
-  assert.deepEqual(L.archivedPart({ rows: [], sources: [] }, '').head, null, 'none archived, no heading');
+  assert.deepEqual(L.archivedPart({ rows: [], sources: [] }, '').head, null, 'with no archived rows there is no heading');
   assert.deepEqual(L.archivedPart({ ...arch, archivedTotal: 40 }, '').head.count, 40, 'the count covers all archived rows, including those not sent');
   assert.equal(L.emptyWords(arch, [], false, part('panel')), '', 'a search that only archived rows match does not say No sessions found');
   assert.equal(L.emptyWords({ ...arch, rows: [] }, [], false, part('')), '', 'only archived ones: the heading shows, not No sessions yet');
@@ -195,7 +195,7 @@ test('archived conversations are listed last, under an Archived sessions heading
 test('Codex\'s Recent chats has no heading: a search also finds archived Codex conversations, listed after the others and each marked Archived', () => {
   const arch = { self: 'c1', rows: [{ id: 'c1', key: 'a', s: 'codex', title: 'Fresh panel' }], archived: [{ id: 'c9', key: 'z', s: 'codex', title: 'Panel pixel', archived: true },
     { id: 'x', key: 'y', s: 'claude-code', title: 'Panel notes', archived: true }], sources: [{ id: 'codex', label: 'Codex' }] };
-  assert.deepEqual(L.archivedPart(arch, '', true), { rows: [], head: null }, 'nothing typed, none');
+  assert.deepEqual(L.archivedPart(arch, '', true), { rows: [], head: null }, 'with nothing typed, no archived rows show');
   assert.deepEqual(L.archivedPart(arch, 'panel', true).rows.map((r) => r.key), ['z'], 'with a query, the matching archived Codex rows, by title');
   assert.deepEqual(L.archivedPart(arch, 'codex', true).rows, [], 'the agent\'s name is not matched there');
   assert.deepEqual(L.archivedPart({ ...arch, rows: [], self: 'c9' }, 'panel', true).rows.map((r) => r.key), ['z'], 'with the page\'s own conversation archived, the page\'s agent is still known from it');

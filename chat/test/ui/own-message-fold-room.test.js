@@ -73,7 +73,7 @@ test('opened, Show less is pulled up onto the message\'s last line and the box e
   assert.equal(left, 'auto', 'at the box\'s right');
   assert.equal(right, '-3px');
   const height = LINE + plusLine(less['min-height']);
-  /* What it adds to the box: its height between its two margins, nothing. */
+  /* Its height plus its two margins adds nothing to the box. */
   assert.equal(plusLine(up) - LINE + height + px(down), 0, `${up} + ${height}px + ${down}`);
   const top = plusLine(up) - LINE;
   assert.ok(top >= -LINE && top < 0, `its top ${-top}px above the bottom of the text, within the last line`);
@@ -104,7 +104,7 @@ test('opened, the last line keeps room for Show less and its fade, so that it co
   const fade = Number(m[2]) - rest;
   const shadow = of(OWN, `body:not(.vscode-high-contrast)[data-agent] .msg.user .fold-less`)['box-shadow'];
   const reach = Math.max(...[...shadow.matchAll(/-(\d+)px 0 (\d+)px var\(--own-bg\)/g)].map((x) => Number(x[1])));
-  assert.ok(fade >= reach, `${fade}px of the words' end kept clear of the button, the fade's ${reach}px in it`);
+  assert.ok(fade >= reach, `${fade}px at the end of the text kept clear of the button, enough for the fade's ${reach}px`);
 });
 
 test('folded, a box that fits its text is at least as wide as Show more, which adds no row to it', () => {

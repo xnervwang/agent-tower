@@ -103,7 +103,7 @@ function el(id = '') {
 function emptyPage(welcome) {
   const start = PAGE.indexOf('\n  const blank = (e) =>');
   const end = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function letWelcomeShow() {', start)) + 4;
-  assert.ok(start > 0 && end > start, 'the empty page block is where it was');
+  assert.ok(start > 0 && end > start, 'the empty page code is found in chat.js');
   const log = el('log');
   const statusEl = el('status');
   const queuedEl = el('queued');

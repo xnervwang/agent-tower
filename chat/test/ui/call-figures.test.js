@@ -23,7 +23,7 @@ const CODEX_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css')
 const rows = (engine, events) => vm.reduceAll([{ type: 'ui.agent', engine }, ...events], vm.initialState(), 9000).items
   .filter((it) => it.kind === 'tool' || it.kind === 'figures').map((it) => (it.kind === 'tool' ? [it.name, it.callFigures] : ['reply', it.text]));
 
-test("a Claude Code call carries its reply's context share, the cost so far and the model", () => {
+test("a Claude Code call has its reply's context share, the cost so far and the model", () => {
   const usage = (contextUsed, more = {}) => ({ type: 'usage', input: 10, output: 5, contextUsed, contextWindow: 1000000, ...more });
   assert.deepEqual(rows('claude', [
     { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'medium' },

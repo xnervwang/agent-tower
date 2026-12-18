@@ -4,11 +4,11 @@
 
 'use strict';
 /*
- * How long an OpenCode model thought, which OpenCode does not say: live, the mapper times a thought from its first
- * chunk to the event that ends it and gives the time as a reasoning event without words (src/opencode/mapper.js), and a
- * replay takes it from the reasoning parts of OpenCode's export (src/opencode/times.js fillTimes). Either way the row
- * keeps `durationMs`, so it says "Thought for Ns" live, once the conversation is reopened and when the page is drawn
- * again from the events its host kept.
+ * OpenCode does not report how long a model thought, so Agent Tower works it out: live, the mapper times a thought from
+ * its first chunk to the event that ends it and gives the time as a reasoning event without words
+ * (src/opencode/mapper.js), and a replay takes it from the reasoning parts of OpenCode's export (src/opencode/times.js
+ * fillTimes). Either way the row keeps `durationMs`, so it says "Thought for Ns" live, once the conversation is
+ * reopened and when the page is drawn again from the events its host kept.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
