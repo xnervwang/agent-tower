@@ -6,12 +6,12 @@
 /*
  * The prompt cache's clock once the cache has gone cold, under the message box of a Claude Code page in a narrow side
  * bar, for test/vscode/chat/run.js on the fake backend. The Claude Code panel's new look draws its cold clock as its
- * icon alone in a box 20px wide and 26px high, the icon in the middle, and this page puts it right after the context
- * ring. In a side bar 240 pixels wide the row is judged by whether it is drawn well, not by which line each button
- * takes: every part keeps its words (the model's name, the mode, the selection's pill), no two parts on a line overlap
- * and every part stays inside the row. 300 and 344 pixels wide the clock stays right after the ring as well. Each width with and without lines
- * selected, in a dark theme, and 240 pixels in a light one; sizes within half a pixel. The side bar's width, the theme
- * and the engine for new conversations are put back as they were.
+ * icon alone, centred in a box 20px wide and 26px high, and this page puts it right after the context ring. In a side
+ * bar 240 pixels wide the buttons may take any line as long as no part is cut short (the model's name, the mode, the
+ * selection's pill), no two parts on a line overlap and every part stays inside the row. At 300 and 344 pixels too,
+ * the clock stays right after the ring. Each width with and without lines selected, in a dark theme, and 240 pixels in
+ * a light one; sizes within half a pixel. The side bar's width, the theme and the engine for new conversations are put
+ * back as they were.
  * The secondary side bar is left shown or closed as the step found it (lib/editor-room.js).
  */
 const fs = require('fs');
@@ -27,8 +27,8 @@ const CLOCK_W = 20;
 const CLOCK_H = 26;
 
 /* In the page: the row under the message box by lines, top to bottom, each line's parts left to right by id (or
-   class); the clock's box and its icon's; the row's inner edge; whether the model's name, the pill's words and the
-   mode's words are cut short; and the parts that overlap another on their line or reach outside the row. */
+   class); the boxes of the clock and of its icon; the row's inner edge; whether the model's name, the pill's words
+   and the mode's words are cut short; and the parts that overlap another on their line or reach outside the row. */
 function clockRow() {
   const box = (e) => {
     if (!e || e.hidden || !e.getClientRects().length || getComputedStyle(e).display === 'none') return null;
@@ -167,7 +167,7 @@ async function run(t) {
       && !!r.icon && near(r.icon.left - r.clock.left, r.clock.right - r.icon.right)
       && r.clockLine >= 0 && r.clockLine === r.ringLine && r.lines[r.clockLine].indexOf('cl-cache') === r.lines[r.clockLine].indexOf('ring') + 1
       && r.clock.right <= r.edge + 0.5 && !r.modelCut;
-    /* 240 pixels: drawn well, whatever line each part takes: the clock as above, the model's name and the mode whole,
+    /* 240 pixels, whatever line each part takes: the clock as above, the model's name and the mode whole,
        no two parts on a line overlapping, none outside the row, and the pill whole when lines are selected. */
     const narrowest = (r, withPill) => drawn(r) && r.modeCut === 0 && r.overlap.length === 0 && r.outside.length === 0
       && (withPill ? r.pillLine >= 0 && /^3 lines( selected)?$/.test(r.label) && !r.pillCut : r.pillLine < 0);
@@ -180,7 +180,7 @@ async function run(t) {
       const test0 = w === NARROWEST ? (r) => narrowest(r, false) : drawn;
       const r0 = (await row(test0)) || await f.evaluate(clockRow);
       check(test0(r0), w === NARROWEST
-        ? `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, right after the ring; the model's name and the mode whole, no two parts on a line overlapping, none outside the row`
+        ? `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, right after the ring; the model's name and the mode not cut short, no two parts on a line overlapping, none outside the row`
         : `${w} pixels wide with the cache cold and nothing selected: the cold clock 20 by 26 pixels with its icon in the middle, right after the ring on the ring's line, inside the row, the model's name whole`, r0);
       if (w === NARROWEST) {
         await picture('claude-cache-clock-room-01-240-dark', `The secondary side bar, ${w} pixels wide, in Default Dark Modern, with a Claude Code page whose prompt cache has gone cold and nothing selected. Under the message box's field the row's buttons on two or three lines: the model's name and effort, whole, the / button, the round context ring and right after the ring a small clock icon; the information, Focus view and sound buttons on one of the lines; at the bottom + at the left and the mode Manual, whole, with the send button at the right end. Nothing cut short with an ellipsis, no two buttons drawn over each other, nothing past the side bar's right edge.`);
@@ -189,7 +189,7 @@ async function run(t) {
       const test1 = w === NARROWEST ? (r) => narrowest(r, true) : (r) => drawn(r) && /^3 lines( selected)?$/.test(r.label);
       const r1 = (await row(test1)) || await f.evaluate(clockRow);
       check(test1(r1), w === NARROWEST
-        ? `${w} pixels wide with the cache cold and 3 lines selected: the pill "3 lines" whole, the clock still right after the ring, no two parts on a line overlapping, none outside the row`
+        ? `${w} pixels wide with the cache cold and 3 lines selected: the pill "3 lines" not cut short, the clock still right after the ring, no two parts on a line overlapping, none outside the row`
         : `${w} pixels wide with the cache cold and 3 lines selected: the clock still right after the ring, 20 by 26 pixels, and the pill "3 lines"`, r1);
       if (w === NARROWEST) {
         await picture('claude-cache-clock-room-02-240-selection-dark', `As the picture before, with lines 3 to 5 of cache-clock.txt selected in the editor: a pill "3 lines" or "3 lines selected" with its × whole, no ellipsis; the clock icon still right after the ring; no two buttons drawn over each other.`);

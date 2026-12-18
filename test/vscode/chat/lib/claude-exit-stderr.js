@@ -9,10 +9,11 @@
  * (helper/stand-in-turns/claude-exit-stderr.js): as the Claude Code panel's new look tells of it, an ordinary error in
  * that box, "Error: Claude Code process exited with code 1." and 6px under it the output open in its well, a line to a
  * row, its log line left out, the well reaching 17px short of the box's right edge, under the column of ×; then Show
- * logs and Troubleshooting 10px apart on a line 7px under the well and 8px over the box's padding edge, and no "stopped unexpectedly", no "Send a message to continue this session." and
- * no Details; in a dark and a light theme, the well's background the theme's as its variables give it, the error mark
- * in the panel's ink for an error's mark, × under the pointer in its primary ink on its hover fill, and Show logs under
- * the pointer in its strong ink, underlined in all of it (INKS). The theme is put back.
+ * logs and Troubleshooting 10px apart on a line 7px under the well and 8px over the box's padding edge, and no
+ * "stopped unexpectedly", no "Send a message to continue this session." and no Details; in a dark and a light theme,
+ * the well's background as the theme's variables give it, the error mark in the panel's error-mark colour, × under the
+ * pointer in the panel's primary ink on its hover fill, and Show logs under the pointer in its strong ink, its underline
+ * in that ink too (INKS). The theme is put back.
  */
 const common = require('./t3-replies-common');
 const { pointerAway } = require('./pointer-away');
@@ -24,8 +25,9 @@ const LIGHT = 'Default Light Modern';
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 
 /* The box as the page draws it, or null while it is hidden: its words, which parts show, the gaps between them, and
-   the well's background beside the one its theme's variables give (`wellWant`: rgb(0 0 0 / 0.24) in a dark theme as
-   the panel has it for an error's output, else the page's well where the page is, claude-look.css --cc-well). */
+   the well's background beside the one the theme's variables give (`wellWant`: rgb(0 0 0 / 0.24) in a dark theme, as
+   the panel has it for an error's output, else the page's well colour, claude-look.css --cc-well, which depends on
+   where the page is). */
 function readBox() {
   const b = document.getElementById('exitBox');
   if (!b || b.hidden) return null;
@@ -56,10 +58,10 @@ function readBox() {
   };
 }
 
-/* The Claude Code panel's inks for the box in each theme, [r, g, b, a] in sRGB with r, g and b from 0 to 255: its error
-   mark (oklch(0.665 0.205 20) in Default Dark Modern, oklab(0.55 0.182 0.093) in Default Light Modern), its primary
-   ink, which × takes under the pointer, its hover fill under it, and its strong ink, which a link takes under the
-   pointer and underlines in. */
+/* The Claude Code panel's colours for the box in each theme, as [r, g, b, a] in sRGB with r, g and b from 0 to 255:
+   its error mark (oklch(0.665 0.205 20) in Default Dark Modern, oklab(0.55 0.182 0.093) in Default Light Modern); its
+   primary ink, which × takes under the pointer, and the hover fill behind ×; and its strong ink, which a link takes
+   under the pointer, underline included. */
 const INKS = {
   dark: { mark: [247.67, 78.48, 92.99, 1], primary: [204, 204, 204, 1], fill: [204, 204, 204, 0.14], strong: [238.26, 238.26, 238.26, 1] },
   light: { mark: [206.18, 35.18, 36.73, 1], primary: [59, 59, 59, 1], fill: [59, 59, 59, 0.11], strong: [38.89, 38.89, 38.89, 1] },
@@ -67,9 +69,9 @@ const INKS = {
 /* Whether colour `a` is `b`, within 1.5 of 255 in each channel and 0.02 in its alpha. */
 const same = (a, b) => Array.isArray(a) && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1.5) && Math.abs(a[3] - b[3]) <= 0.02;
 
-/* The colour of the box's error mark and, for the part `sel` when it is given, its colour, fill and underline's
-   colour and whether it is under the pointer, each colour [r, g, b, a] in sRGB with r, g and b from 0 to 255; or null
-   while the box is hidden. Run in the page. */
+/* Run in the page: the colour of the box's error mark and, when `sel` is given, that part's colour, fill, underline
+   colour and whether it is under the pointer, each colour as [r, g, b, a] in sRGB like INKS; or null while the box is
+   hidden. */
 function readInks(sel) {
   const b = document.getElementById('exitBox');
   if (!b || b.hidden) return null;
@@ -116,7 +118,7 @@ async function run(t) {
       check(!!box && box.mono && near(box.sizes.detail, box.sizes.title * 0.85),
         `${where}: the output in the editor's monospaced font at 0.85 of the words' size`, box && { sizes: box.sizes, mono: box.mono });
       check(!!box && !!box.well && box.well === box.wellWant,
-        `${where}: the output's well is ${dark ? "the panel's for an error's output in a dark theme, black at 0.24" : "the page's well in a tab, black at 0.03, as the panel's in an editor tab"}, as the theme's variables give it`, box && { well: box.well, want: box.wellWant });
+        `${where}: the output's well is ${dark ? "black at 0.24, the panel's well for an error's output in a dark theme" : "black at 0.03, the page's well in a tab, as in the panel in an editor tab"}, computed from the theme's variables`, box && { well: box.well, want: box.wellWant });
       check(!!box && box.logs === 'Show logs' && box.help === 'Troubleshooting' && box.acts === 'Show logsTroubleshooting' && box.oneRow && near(box.linkGap, 10, 1),
         `${where}: under it Show logs and, 10px after it on its line, Troubleshooting`, box);
       check(!!box && SP.near(box.underOutput, 7, px) && SP.near(box.overEdge, 9, px),
@@ -125,7 +127,7 @@ async function run(t) {
         const want = dark ? INKS.dark : INKS.light;
         const mark = await c.f.evaluate(readInks, null).catch(() => null);
         check(!!mark && same(mark.mark, want.mark),
-          `${where}: the error mark in the panel's ink for an error's mark, ${want.mark.slice(0, 3).map((v) => v.toFixed(1)).join(', ')} of 255`, mark && mark.mark);
+          `${where}: the error mark in the panel's error-mark colour, ${want.mark.slice(0, 3).map((v) => v.toFixed(1)).join(', ')} of 255`, mark && mark.mark);
         const over = async (sel) => {
           await c.f.hover(sel).catch(() => {});
           return until(async () => { const r = await c.f.evaluate(readInks, sel).catch(() => null); return r && r.part && r.part.hover ? r.part : null; }, 5000, 100);
@@ -135,7 +137,7 @@ async function run(t) {
           `${where}: × under the pointer in the page's primary ink on the panel's hover fill, that ink at ${dark ? '14%' : '11%'}`, close);
         const logs = await over('#exitBox .exit-logs');
         check(!!logs && same(logs.color, want.strong) && same(logs.line, want.strong),
-          `${where}: Show logs under the pointer in the panel's strong ink, underlined in all of it`, logs);
+          `${where}: Show logs under the pointer in the panel's strong ink, its underline in that ink too`, logs);
       }
       if (box) {
         await pointerAway(page, c.f, until);

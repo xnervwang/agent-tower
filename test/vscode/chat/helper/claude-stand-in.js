@@ -37,8 +37,8 @@
  * stand-in-profiles/ whose `control(request, defaults)` answers a control request before the defaults do (initialize
  * with an account or other models, get_context_usage, set_model, and the like): it returns the response, or undefined
  * to leave the request to the defaults, which it can also call (`defaults(request)` gives the response they would).
- * A profile that exports `lifecycle: true` also has it say what becomes of each message (command_lifecycle) and take a
- * queued one back (cancel_async_message), as the program does.
+ * With a profile that exports `lifecycle: true`, the stand-in also reports what becomes of each message
+ * (command_lifecycle) and can take a queued one back (cancel_async_message), as the program does.
  *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
  * --version and exits at once in either case, reading nothing from its input.
@@ -241,9 +241,9 @@ function main() {
      recorded at before its turn. */
   const waiting = [];
   let running = false, ended = false;
-  /* A profile with `lifecycle: true` has the program say what becomes of each message it is sent, as the program does:
-     its init names the lifecycle and the interrupt that sends a queued message now, and each message is said to be
-     queued when it comes while a turn runs, then started, and completed or, taken back, cancelled. */
+  /* With a profile that sets `lifecycle: true`, the stand-in reports what becomes of each message it is sent, as the
+     real program does: its init lists the lifecycle and send-now interrupt capabilities, and each message is reported
+     as queued if it arrives while a turn runs, then started, then completed, or cancelled if it is taken back. */
   const lifecycle = () => !!profile && profile.lifecycle === true;
   const said = (m, state) => { if (lifecycle() && m.uuid) out({ type: 'command_lifecycle', command_uuid: m.uuid, state, ...base() }); };
   const pump = async () => {

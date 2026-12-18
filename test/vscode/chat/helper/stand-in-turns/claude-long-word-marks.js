@@ -4,10 +4,10 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-long-word-marks]`, for the window
-   test of the characters a call row marks on a long line it cuts short (lib/claude-long-word-marks.js). The model,
-   without asking, Edits MARKS.file (written first as MARKS.before when it does not hold MARKS.old), giving its line
-   MARKS.old (60 characters) a comment of 240 letters at its end (MARKS.new); the result is the program's account of the
-   call as Claude Code 2.1.347 gives it. The model then replies MARKS.done. */
+   test of which characters a call row marks on a long line it cuts short (lib/claude-long-word-marks.js). The model,
+   without asking, Edits MARKS.file (first writing it as MARKS.before if it does not hold MARKS.old), adding a comment
+   of 240 letters to the end of its 60-character line MARKS.old to give MARKS.new; the call's result is what Claude
+   Code 2.1.347 returns for such an Edit. The model then replies MARKS.done. */
 const fs = require('fs');
 const path = require('path');
 const { hunksOf } = require('./claude-row-context');

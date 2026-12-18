@@ -10,13 +10,13 @@
  * focused from the keyboard it has the page's focus ring 1px outside it with 4px corners round the whole line and its
  * two wavy lines; Enter opens the summary and Space closes it. In Dark Modern, Light Modern and Default High Contrast,
  * the ring's colour is what the page's --at-accent resolves to, within one per channel, and its width is 1px (2px in
- * high contrast), drawn on whole screen pixels where the window is zoomed out. The step gives the page a finished compaction (api.test.dispatchTo); the theme is put back and the
- * conversation closed.
+ * high contrast), drawn on whole screen pixels when the window is zoomed out. The step adds a finished compaction to
+ * the page with api.test.dispatchTo; the theme is put back and the conversation closed.
  */
 const { open } = require('./t6-asks-claude');
 const SP = require('./screen-px');
 
-/* One screen pixel in the page's pixels: the ring is drawn on whole screen pixels where the window is zoomed out
+/* The size of one screen pixel in page pixels: when the window is zoomed out, the ring is drawn on whole screen pixels
    (screen-px.js). */
 let PX = 1;
 const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark'], ['light', 'Default Light Modern', 'vscode-light'],

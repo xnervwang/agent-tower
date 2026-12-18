@@ -15,10 +15,10 @@
  *                  before it, hidden from a screen reader, taking no pointer, as the panel's figure is outside its
  *                  list of messages
  *   Light Modern   the same
- *   No             in the frame the card is answered, the card and its figure go, leaving no row, as the panel's card
- *                  goes; the program writes nothing, so the conversation still has nothing in it: the empty page is
- *                  back whole, no longer ending at a card, and the auto mode line stays; the conversation still does
- *                  not run, and the status bar no longer says it needs the user
+ *   No             in the frame it is answered, the card and its figure go and leave no row, as in the panel; the
+ *                  program writes nothing, so the conversation still has no messages: the empty page is whole again
+ *                  and the auto mode line stays; the conversation still does not run, and the status bar no longer
+ *                  says it needs the user
  * Every length within half a pixel, colours as the page works out its own. The line's closed state an earlier step kept
  * is cleared first and put back after; the channel setting and the theme are put back.
  */
@@ -116,8 +116,8 @@ async function run(t) {
   const needsYou = () => page.evaluate(() => [...document.querySelectorAll('.statusbar-item')].some((e) => /conversations? needs? you/.test(e.textContent)));
   const log = path.join(root, 'claude-ask-first-state.jsonl');
   const asks = path.join(root, 'claude-ask-first-state-asks.jsonl');
-  /* The lines closed on this computer, as the extension keeps them (chat/src/host/claude-mode-line-kept.js): cleared
-     for this step and put back after it (lib/claude-mode-line-closed.js). */
+  /* Auto mode lines closed on this computer, which the extension keeps in chat/src/host/claude-mode-line-kept.js, are
+     cleared for this step and put back after it (lib/claude-mode-line-closed.js). */
   const putFile = await LC.keepFile(call, { clear: true });
   let id = '';
   try {
@@ -171,9 +171,9 @@ async function run(t) {
 
     /* No: the helper keeps the answer from the program, which writes nothing, so no row comes after it. */
     const at = await f.evaluate(denyAndRead);
-    check(!!at && at.rows.length === 0 && !at.perch, 'in the frame the card is answered, the card and its figure go, leaving no row, as the panel\'s card goes', at);
+    check(!!at && at.rows.length === 0 && !at.perch, 'in the frame it is answered, the card and its figure go and leave no row, as in the panel', at);
     check(!!at && !/\blog-has-rows\b/.test(at.welcome) && !/\basks-room\b/.test(at.welcome) && at.mark && at.line,
-      'and the conversation, with nothing in it, keeps the empty page, whole now, its mark shown, and the auto mode line', at);
+      'the conversation, still with no messages, keeps the whole empty page with its mark shown, and the auto mode line', at);
     const answered = await until(() => {
       let text = '';
       try { text = require('fs').readFileSync(asks, 'utf8'); } catch (_) { return null; }

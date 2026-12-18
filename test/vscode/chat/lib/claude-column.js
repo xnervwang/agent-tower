@@ -140,10 +140,10 @@ function columnAs(check, v, tag) {
   if (v.pinned) pinLookAs(check, v, tag);
 }
 
-/* The pinned message drawn as the panel's sticky message is: no drop shadow, the page's background above and beside it
-   only, and under it 4px of that background and then a fade of it over 14px, as gap-page reads it too (none in a high
-   contrast theme); in a high contrast theme its arrow 24px square in the text's colour, framed 1px inside in the
-   contrast border. */
+/* The pinned message, drawn as the panel draws its sticky message: no drop shadow, the page's background above and
+   beside it only, and under it 4px of that background, then a 14px fade of it, as the gap-page step reads it too. In a
+   high contrast theme nothing fades under it, and its arrow is 24px square in the text's colour, framed 1px inside in
+   the contrast border. */
 function pinLookAs(check, v, tag) {
   const L = v.look;
   if (!check(!!L, `${tag}: the pinned message's look is read`, v.look)) return;

@@ -9,13 +9,12 @@
  * chat/media/claude-command-fold.js lifted). On a page about 541 pixels wide the command of one line asks with its card,
  * its row shut; the card folded to its title, the row shows the command again held to one row, "python3 -c " alone on
  * it as the panel's words wrap it, with Show more and Open in editor under it; Show more shows all its rows and Show
- * less one again. The card
- * unfolded, the row is shut again. Declined, the command is held to four rows again, which it takes whole at this
- * width, its first row again "python3 -c ". The next call, a command of four lines two of which wrap, over its folded
- * card shows each line on one row with Show more and Open in editor under them; Show more shows every row of every
- * line, which they keep once the card is unfolded and the call declined, under Show less, as the panel's do. The last call, a command of one
- * line too short to fold, shows all its rows over its folded card with nothing under them. The width and the layout
- * are put back.
+ * less one again. The card unfolded, the row is shut again. Declined, the command is held to four rows again, which
+ * at this width is all of it, its first row again "python3 -c ". The next call, a command of four lines two of which
+ * wrap, over its folded card shows each line on one row with Show more and Open in editor under them; Show more shows
+ * every row of every line under Show less, and the lines keep all their rows once the card is unfolded and the call
+ * declined, as in the panel. The last call, a one-line command too short to fold, shows all its rows over its folded
+ * card with nothing under them. The width and the layout are put back.
  */
 const C = require('./t2-cards');
 const { widthTo } = require('./editor-room');
@@ -108,7 +107,8 @@ async function run(t) {
     check(!!held && held.fold === 'Collapse' && !held.open, 'the card unfolded, the row is shut again', held);
 
     // CL5. Declined: the command is held to four rows again, its first row "python3 -c " as the panel wraps it; this
-    // one takes four rows at this width, so no row is hidden and nothing is under it. The next call asks.
+    // one wraps to exactly four rows at this width, so no row is hidden and no Show more is under it. Then the next
+    // call asks for permission.
     await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
     const after = await until(async () => { const x = await read(); return x && x.open && x.rows && x.rows.length && !x.waiting ? x : null; }, 30000, 200) || await read();
     check(!!after && after.rowsVar === '4' && after.rows.length === 4 && after.rows[0] === 'python3 -c ' && after.rows.join('') === CMD && !after.buttons.includes('Show more'),
@@ -117,41 +117,42 @@ async function run(t) {
     const next = await until(async () => { const r = await f.evaluate(C.readCards); return r.cards.length === 1 ? r : null; }, 30000, 200);
     if (!check(!!next && !next.errors.length, 'the next call, a command of four lines, asks with its card, the page logging no error', next && { cards: next.cards.length, errors: next.errors })) return;
 
-    // CL6. Its card folded to its title: each line of the command on one row, Show more and Open in editor under them.
+    // CL6. The next call's card folded to its title: each line of the command on one row, with Show more and Open in
+    // editor under them.
     await C.tap(f, '.permission:not(.settled) button.perm-fold');
     const one = await until(async () => { const x = await lines(); return x && x.shown && x.lines.length === 4 && x.rowsVar === '1' ? x : null; }, 10000, 100) || await lines();
     if (check(!!one && one.shown && one.byLines && one.text === LINES.replace(/\n/g, '') && one.lines.length === 4, 'the card folded, the row shows the four lines of its command again', one)) {
-      check(one.rowsVar === '1' && one.lines.every((l) => l.rows === 1), 'each line held to one row, as the panel holds every line over a folded card', one.lines);
+      check(one.rowsVar === '1' && one.lines.every((l) => l.rows === 1), 'each line held to one row, as the panel does over a folded card', one.lines);
       check(one.lines[0].first === 'python3 -c ' && one.lines[2].first === 'echo three', 'the first row of each line as the panel wraps it', one.lines.map((l) => l.first));
       check(JSON.stringify(one.buttons) === JSON.stringify(['Show more', 'Open in editor']), 'Show more and Open in editor under them', one.buttons);
       await shot('claude-command-lifted-02-lines', { features: ['claude-command-lifted'], part: C.EDITOR,
         expect: 'A Claude Code chat tab in a dark theme about 541 pixels wide: the row "Bash Print four test lines" with its box of four rows, "$ python3 -c" and "echo second-line-of-the-pair-..." each ending in "…", then "echo three" and "echo four", under them "Show more" with a small down caret and "Open in editor" at the right; at the bottom the card folded to its title. Not: a line on two rows or more, the row shut, the card open.' });
     }
 
-    // CL7. Show more, the last Bash row's, shows every row of every line.
+    // CL7. Show more on the last Bash row shows every row of every line.
     await C.tap(f, '#log .tool.cc-shell >> nth=-1 >> .cmd-foot button.cmd-more:not(.cmd-less)');
     const whole = await until(async () => { const x = await lines(); return x && x.buttons.includes('Show less') ? x : null; }, 10000, 100) || await lines();
     check(!!whole && whole.rowsVar === '' && whole.lines[0].rows >= 3 && whole.lines[1].rows === 2 && whole.lines[2].rows === 1 && JSON.stringify(whole.buttons) === JSON.stringify(['Show less', 'Open in editor']),
       'Show more shows every row of every line, under Show less', whole);
 
-    // CL8. The card unfolded to answer it and the call declined, the lines stay as Show more left them, under Show
-    // less, as the panel's do once a call is answered.
+    // CL8. Once the card is unfolded and the call declined, the lines stay as Show more left them, under Show less,
+    // as in the panel once a call is answered.
     await C.tap(f, '.permission:not(.settled) button.perm-fold');
     await until(async () => { const r = await f.evaluate(readRow, WHAT_LINES).catch(() => null); return r && r.fold === 'Collapse' ? r : null; }, 10000, 100);
     await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
     const kept = await until(async () => { const x = await lines(); return x && x.shown && !x.waiting ? x : null; }, 30000, 200) || await lines();
     check(!!kept && kept.rowsVar === '' && !!whole && JSON.stringify(kept.lines.map((l) => l.rows)) === JSON.stringify(whole.lines.map((l) => l.rows)) && kept.buttons.includes('Show less'),
-      'declined, every row of every line still shows, under Show less', kept);
+      'once declined, every row of every line still shows, under Show less', kept);
 
-    // CL9. The last call, a command of one line too short to fold: over its folded card all its rows show, nothing under
-    // them. Declined, the turn ends with its reply.
+    // CL9. The last call, a one-line command too short to fold: over its folded card all its rows show, with nothing
+    // under them. Once it is declined, the turn ends with its reply.
     const shortRow = () => f.evaluate(readRow, WHAT_SHORT).catch(() => null);
     const third = await until(async () => { const x = await shortRow(); return x && x.card && x.row && x.waiting ? x : null; }, 30000, 200);
     if (check(!!third, 'the last call asks with its card', third || await shortRow())) {
       await C.tap(f, '.permission:not(.settled) button.perm-fold');
       const short = await until(async () => { const x = await shortRow(); return x && x.fold === 'Expand' && x.open && x.rows && x.rows.length ? x : null; }, 10000, 100) || await shortRow();
       check(!!short && short.text === SHORT && short.rowsVar === '' && short.rows.length > 1 && short.rows.join('') === SHORT && !short.buttons.length,
-        'a command too short to fold shows all its rows over its folded card, with nothing under them, as the panel\'s does', short);
+        'a command too short to fold shows all its rows over its folded card, with nothing under them, as in the panel', short);
       await C.tap(f, '.permission:not(.settled) button.perm-fold');
       await until(async () => { const r = await shortRow(); return r && r.fold === 'Collapse' ? r : null; }, 10000, 100);
       await C.tap(f, '.permission:not(.settled) button[data-decision="deny"]');
@@ -165,9 +166,9 @@ async function run(t) {
   }
 }
 
-/* In the page: the lines of the Bash row named `what`, folded by its lines (`cmd-lines`), each { rows, first }: the
-   rows its block shows at the box's line height and the characters drawn on its first; the pre's --rows and the
-   buttons under the box that show; its text has no line breaks, each line a block of its own. */
+/* In the page: for the Bash row named `what`, whose box folds by lines (`cmd-lines`), each line as { rows, first }: the
+   rows its block takes at the box's line height and the characters drawn on its first row; the pre's --rows, and the
+   buttons that show under the box. The pre's text has no line breaks: each line is a block of its own. */
 function readLines(what) {
   const row = [...document.querySelectorAll('#log .tool')].find((r) => ((r.querySelector('.tool-head .tool-summary') || {}).textContent || '').trim() === what);
   if (!row) return null;
