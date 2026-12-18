@@ -159,6 +159,9 @@ const MODE_SETTINGS = Object.freeze({
   'auto-review': Object.freeze({ permissions: ':workspace', approvalPolicy: 'on-request', approvalsReviewer: 'auto_review' }),
   'full-access': Object.freeze({ permissions: ':danger-full-access', approvalPolicy: 'never', approvalsReviewer: 'user' }),
 });
+/* The modes of Ask for approval and Approve for me, between which Codex's composer shows a conversation in the mode it
+   has rather than in the one picked last elsewhere (keptOver): Full access picked elsewhere still stands in for them. */
+const ASKING_MODES = new Set(['ask', 'auto-review']);
 const PROFILE_SANDBOX = Object.freeze({
   ':read-only': { type: 'readOnly', networkAccess: false },
   ':workspace': { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false },
@@ -458,11 +461,13 @@ function createConversation(opts) {
    * The mode picked last on this machine (opts.keptMode(), index.js), where Codex's composer has it in place of the
    * conversation's own: on settings of one of Codex's built-in profiles or of none, in a mode other than the
    * conversation's that the menu lets it be in, with no automatic review required; not Full access over a workspace
-   * sandbox given without a profile. The next turn then carries its settings (turnStart). '' otherwise.
+   * sandbox given without a profile; and not where both are among ASKING_MODES, which Codex's composer leaves as the
+   * conversation has it. The next turn then carries its settings (turnStart). '' otherwise.
    */
   function keptOver(menu) {
     const kept = typeof opts.keptMode === 'function' ? String(opts.keptMode() || '') : '';
     if (!menu || menu.required || !mode || !MODE_SETTINGS[kept] || kept === mode || !menu.modes.includes(kept)) return '';
+    if (ASKING_MODES.has(kept) && ASKING_MODES.has(mode)) return '';
     const prof = policy && typeof policy.profile === 'string' ? policy.profile : '';
     if (prof && !prof.startsWith(':')) return '';
     if (!prof && kept === 'full-access' && policy && policy.sandbox && policy.sandbox.type === 'workspaceWrite') return '';
