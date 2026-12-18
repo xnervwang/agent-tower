@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A high contrast theme's ring round a focused message box (chat.css): the Claude Code panel rings its box 2px in the
- * focus colour 1px inside its edge. The auto mode line is docked over the box, outside it (claude-mode-line-dock.css),
- * so the box keeps that ring with the line shown too; the line's top and sides are the contrast border, with no edge
- * under it (claude-permission-mode.css).
+ * In a high contrast theme a focused message box has a ring (chat.css); the Claude Code panel rings its box 2px in
+ * the focus colour, 1px inside its edge. The auto mode line sits above the box, outside it
+ * (claude-mode-line-dock.css), so the box keeps the ring while the line is shown. The line's top and sides use the
+ * contrast border, and its bottom has no edge (claude-permission-mode.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -29,9 +29,9 @@ test("chat.css rings a focused box 2px in the mode's colour, 1px inside its edge
   assert.equal(r['outline-offset'], '-1px');
 });
 
-test("the line's top and sides stay the contrast border, with no edge under it", () => {
+test("the line's top and sides keep the contrast border, and its bottom has no edge", () => {
   const r = css.of(MODE, `${HC} .cl-mode-line`);
-  assert.equal(r.margin, '-1px -1px 1px', 'reaching 1px out at the top and sides');
+  assert.equal(r.margin, '-1px -1px 1px', 'its margin reaches 1px out at the top and sides');
   assert.match(r.border, /^1px solid /);
   assert.equal(r['border-bottom'], 'none');
 });

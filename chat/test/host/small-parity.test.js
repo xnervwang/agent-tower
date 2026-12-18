@@ -28,7 +28,7 @@ test('a link\'s context menu has no Rename or Mark as Unread', () => {
   const menu = PKG.contributes.menus['webview/context'];
   for (const [id, own] of [['agentTower.chat.renameConversation', 'agentTower.chat.renameSessionTab'], ['agentTower.chat.markUnread', 'agentTower.chat.markSessionUnread']]) {
     const entries = menu.filter((m) => m.command === id || m.command === own);
-    assert.equal(entries.length, 2, `${id}: a Codex conversation's and the others' (${own})`);
+    assert.equal(entries.length, 2, `${id}: one entry for a Codex conversation and ${own} for the others`);
     for (const entry of entries) assert.match(entry.when, /&& !agentTowerChatLink && !?agentTower\.chat\.codexInFront$/, id);
   }
 });

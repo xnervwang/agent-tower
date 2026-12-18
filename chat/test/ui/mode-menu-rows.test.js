@@ -8,9 +8,9 @@
  * (media/claude-menu-inks.css, the head's keys in media/chat.js renderModeMenu). "Mode" and the keys share one line as
  * high as the menu's lines (the chat's size plus 5px), with 4px above and below, on one baseline. The keys are at 0.85
  * of the chat's size and weight 400, with a space between them; each key has a border with 4px corners, is 1.35 times
- * its text high and at least 1.55em wide. The drawn check of the mode in use is 16px wide and that mode's line runs on
- * under it and the gap before it, so that the line is as wide as another mode's, broken where it reads best. A Codex
- * page keeps Codex's menu.
+ * its text high and at least 1.55em wide. The check mark beside the current mode is 16px wide, and that mode's
+ * description runs on under the check and the gap before it, so it is as wide as the other modes' descriptions and
+ * wraps where it reads best. A Codex page keeps Codex's menu.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -53,8 +53,8 @@ test('the line of the mode in use runs on under its check, broken where it reads
   assert.equal(set(`${CC} .mode-menu .mode-row .menu-desc`)['text-wrap'], 'pretty');
   assert.equal(set(`${CC} .mode-menu .mode-row`).gap, '8px', 'the row\'s gap before the check');
   const check = set(`${CC} .mode-menu .mode-row > .model-check`);
-  assert.deepEqual([check.flex, check.width], ['none', '16px'], 'the drawn check 16px wide, as the panel\'s');
+  assert.deepEqual([check.flex, check.width], ['none', '16px'], 'the check mark is 16px wide, as in the panel');
   const line = set(`${CC} .mode-menu .mode-row.current .menu-desc`);
   assert.equal(line['margin-inline-end'], '-24px', 'the gap and the 16px check');
-  assert.equal(line['margin-right'], undefined, 'and no other rule moves where it ends');
+  assert.equal(line['margin-right'], undefined, 'and no other rule moves the description\'s end');
 });

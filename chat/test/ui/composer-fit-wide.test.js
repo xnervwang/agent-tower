@@ -134,15 +134,15 @@ test('the script fits a wider box\'s row from stage 0 each time, but on a Codex 
   assert.match(SCRIPT, /attributeFilter: \['hidden', 'class', 'data-cache-window', 'style'\]/, 'data-fit and data-squeeze are not watched: setting them starts no new fitting');
 });
 
-test("a file's pill keeps its name whole: a squeezed row does not cut it short, and on the narrow box's lines it takes a line of its own before it is cut", () => {
-  /* At stage 1 only a selection's pill is let be cut short; a row that would cut a file's name goes on to the next
-     squeeze and to the narrow box's lines. */
+test("a file's pill keeps its name whole: a squeezed row does not cut it short, and in the narrow box it moves to a line of its own before it is cut", () => {
+  /* At stage 1 only a selection's pill may be cut short; a row that would cut a file's name goes on to the next
+     squeeze and then to the narrow box's lines. */
   assert.match(SCRIPT, /const chip = document\.getElementById\('ctxPill'\);\n\s*const pill = chip && !chip\.classList\.contains\('ctx-file'\) \? chip : null;/);
-  /* On the lines it is laid out at its whole width, so that it goes on a line of its own where the line it would share
-     has no room for it, and is cut short only where that line has none. */
+  /* On the narrow box's lines the pill is laid out at its whole width: it moves to a line of its own when the line it
+     would share has no room for it, and is cut short only when even a line of its own is too narrow. */
   const at = CHAT_CSS.lastIndexOf('@container composer (max-width: 400px) or style(--fit-lines: 1) {');
   const narrow = CHAT_CSS.slice(at, CHAT_CSS.indexOf('\n}\n', at) + 2);
   assert.match(narrow, /\n\s*body:not\(\[data-agent="Codex"\]\) #tools \.ctx-pill\.ctx-file \{\n\s*flex: 0 1 auto;\n\s*\}/);
-  assert.ok(css.compare(css.specificity(`${P} #tools .ctx-pill.ctx-file`), css.specificity('body[data-agent] #tools .ctx-pill')) > 0, "over the narrow box's pill");
-  assert.ok(css.compare(css.specificity(`${FIT} #ctxPill`), css.specificity(`${P} #tools .ctx-pill.ctx-file`)) > 0, 'the squeezed row keeps its own');
+  assert.ok(css.compare(css.specificity(`${P} #tools .ctx-pill.ctx-file`), css.specificity('body[data-agent] #tools .ctx-pill')) > 0, "the file pill's rule outranks the narrow box's pill rule");
+  assert.ok(css.compare(css.specificity(`${FIT} #ctxPill`), css.specificity(`${P} #tools .ctx-pill.ctx-file`)) > 0, 'the squeezed row\'s own rule still wins');
 });

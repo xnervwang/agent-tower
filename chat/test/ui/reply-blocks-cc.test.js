@@ -48,16 +48,16 @@ test('a tab counts to the next multiple of eight columns, an escaped character i
   assert.equal(P.codeLines(''), '<span class="code-line" style="--hang: 3ch"></span>', 'an empty block keeps one line');
 });
 
-test('a code line\'s indent is in a span that does not break, so that the code after it never leaves it alone on a row', () => {
+test('a code line\'s indent is in a span that does not break, so the indent never sits alone on a row', () => {
   const indent = (out) => [...out.matchAll(/<span class="code-indent">((?:<span[^>]*>)*)([^<]*)/g)].map((m) => m[2]);
   assert.deepEqual(indent(P.codeLines('def f(x):\n    return x\n\tpass')), ['    ', '\t'], 'spaces or a tab; a line with none has no span');
   const glued = P.codeLines(`        ${'t'.repeat(40)}[row.key] = row.amount`, { lang: 'language-python' });
-  assert.match(glued, /^<span class="code-line code-long" style="--hang: 11ch"><span class="code-indent"> {8}<\/span>t{40}/, 'a line laid out with the panel\'s breaks too');
+  assert.match(glued, /^<span class="code-line code-long" style="--hang: 11ch"><span class="code-indent"> {8}<\/span>t{40}/, 'a long line that gets the panel\'s breaks has the indent span as well');
   assert.match(P.codeLines('x = <span class="hljs-string">"a\n    b"</span>'), /<span class="code-indent"><span class="hljs-string">    <\/span><\/span><span class="hljs-string">b/,
-    'inside a string open across the line end, its colour kept');
-  assert.deepEqual(indent(P.codeLines('+    added\n-\tgone\nsame', { lang: 'language-diff' })), ['+    ', '-\t'], 'in a change\'s block with its sign');
+    'inside a string that runs across the line end, keeping its colour');
+  assert.deepEqual(indent(P.codeLines('+    added\n-\tgone\nsame', { lang: 'language-diff' })), ['+    ', '-\t'], 'in a diff block the indent includes the + or - sign');
   assert.deepEqual(indent(P.codeLines('+    added', { lang: 'language-python' })), [], 'in other blocks a + is code');
-  assert.deepEqual(indent(P.codeLines('    long_name = 1', { lang: 'language-python', plain: true })), ['    '], 'under a screen reader too');
+  assert.deepEqual(indent(P.codeLines('    long_name = 1', { lang: 'language-python', plain: true })), ['    '], 'with a screen reader on, the indent span is still there');
   assert.match(P.codeLines('  a<br>b'), /^<span class="code-line" style="--hang: 5ch">  a<br>b<\/span>$/, 'a line with a void tag is left as it is');
   const block = 'def f():\n    x = "a"\n\n        y()\n    ';
   assert.equal(text(P.codeLines(block).replace(/&quot;/g, '"')), block, 'the text is unchanged');
@@ -67,7 +67,7 @@ test('a code line\'s indent is in a span that does not break, so that the code a
 test("every agent's page splits its code blocks into lines before the paths in them are linked; Codex's keeps its Wrap button, pressed to begin with, let go the lines scroll", () => {
   const at = PAGE.indexOf("for (const code of target.querySelectorAll('pre > code')) code.innerHTML = P.codeLines(code.innerHTML, { lang: code.className, plain: plainCode });");
   assert.ok(at > 0);
-  assert.match(PAGE.slice(at - 200, at), /const plainCode = document\.body\.classList\.contains\('vscode-using-screen-reader'\);\n\s*$/, 'with its language, and plain under a screen reader');
+  assert.match(PAGE.slice(at - 200, at), /const plainCode = document\.body\.classList\.contains\('vscode-using-screen-reader'\);\n\s*$/, 'passing the block\'s language, and plain under a screen reader');
   assert.doesNotMatch(PAGE.slice(at - 200, at), /AGENT/, 'on every page');
   assert.ok(at < PAGE.indexOf('linkFiles(target);', at), 'before the files are linked');
   assert.match(PAGE, /if \(AGENT === 'Codex'\) addWrapButton\(wrap, !unwrappedBlocks\.has\(block\+\+\)\);/, 'pressed unless it was let go before the reply was drawn again');

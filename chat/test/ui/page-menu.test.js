@@ -43,7 +43,8 @@ test('the menu offers each item only where it applies, and none in the Command P
   const whenOf = (c) => (menu.find((e) => e.command === `agentTower.chat.${c}`) || {}).when;
   assert.deepEqual(['openLinkInBrowser', 'revealLink', 'copyLink', 'quoteSelection'].map(whenOf),
     [`${page} && agentTowerChatPage`, `${page} && agentTowerChatFile`, `${page} && agentTowerChatLink`, `${page} && agentTowerChatReplySelected && !agentTowerChatCodex`]);
-  /* A Claude Code or OpenCode page has it as Add Session Tab to Group, in the Claude Code panel's words (claude-session-menu.test.js). */
+  /* On a Claude Code or OpenCode page the Add to Group entry is Add Session Tab to Group, the Claude Code panel's name
+     for it (claude-session-menu.test.js). */
   assert.deepEqual(menu.filter((e) => e.command === 'agentTower.chat.addSessionTabToGroup' || e.command === 'agentTower.chat.addToGroup').map((e) => [e.command, e.when]),
     [['agentTower.chat.addSessionTabToGroup', `${page} && !agentTowerChatLink && !agentTowerChatCodex && !agentTower.alone`],
       ['agentTower.chat.addToGroup', `${page} && !agentTowerChatLink && agentTowerChatCodex && !agentTower.alone`]],

@@ -20,8 +20,8 @@ const C = require('../../media/composer.js');
 const PAGE = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
 const grab = (re) => { const m = re.exec(PAGE); assert.ok(m, `media/chat.js has ${re}`); return m[0]; };
 
-/* The Bookmark's hover on a page of `agent` (Codex by default) with the Bookmarks panel `MP` (null when it has none),
-   pressed or not; with `named`, its hover and its name for a screen reader. */
+/* The Bookmark button's hover on a page of agent `agent` (Codex by default) with Bookmarks panel `MP` (null if there
+   is none), pressed if `on`; with `named`, the hover and the screen reader name as a pair. */
 function hover(MP, on, agent = 'Codex', named = false) {
   const run = new Function('MP', 'marked', 'AGENT', 'named',
     `${grab(/\n {2}const MARK_TIP = [^\n]*\n/)}${grab(/\n {2}function paintMark\(host\) \{[\s\S]*?\n {2}\}\n/)}
@@ -55,9 +55,10 @@ test('a page in a tab lists your messages behind the rail and its bookmarks only
       `${agent}: your messages, no bookmark`);
   }
   assert.equal(hover(panel, false), 'Bookmark the reply; your bookmarks are in Bookmarks at the top right',
-    'a Codex page\'s Bookmark says where the panel is opened: Bookmarks at the right end of the header');
+    'a Codex page\'s Bookmark hover says where to open the panel: Bookmarks at the right end of the header');
   assert.equal(hover(panel, true), 'Remove the bookmark');
-  /* A Claude Code or OpenCode page's Bookmark has the Claude Code panel's words, its hover and name the same. */
+  /* On a Claude Code or OpenCode page the Bookmark button uses the Claude Code panel's words, for both its hover and
+     its screen reader name. */
   for (const agent of ['Claude Code', 'OpenCode']) {
     assert.deepEqual(hover(panel, false, agent, true), ['Bookmark response', 'Bookmark response'], agent);
     assert.deepEqual(hover(panel, true, agent, true), ['Remove bookmark', 'Remove bookmark'], agent);

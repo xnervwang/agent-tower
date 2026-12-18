@@ -208,19 +208,19 @@ test('the warm clock stays when the model is named with its "[1m]" while the tur
   assert.equal(clock.hidden, true, 'another model is still a change');
 });
 
-test('with the / menu open and the keyboard in its filter the box keeps its mode\'s edge; in high contrast an open menu takes the edge and ring back', () => {
+test('with the / menu open and the keyboard in its filter the box keeps its mode\'s edge colour; in high contrast an open menu takes the mode\'s edge colour and the ring off the box', () => {
   const rule = (sel) => {
     const at = MARKS.indexOf(`${sel} {`);
     assert.ok(at >= 0, `claude-footer-marks.css has ${sel}`);
     return MARKS.slice(at, MARKS.indexOf('}', at));
   };
   assert.match(rule('body[data-agent="Claude Code"]:not(.vscode-high-contrast) #menu:not([hidden]):focus-within ~ #composer'),
-    /border-color: var\(--box-mode\);/, 'the menu sits before the box, outside it, so its focus is read from the menu itself');
+    /border-color: var\(--box-mode\);/, 'the menu comes before the box in the page, not inside it, so the rule checks focus on the menu itself');
   const hc = 'body.vscode-high-contrast[data-agent="Claude Code"] :is(#menu, #modelMenu):not([hidden]) ~ #composer:not(:has(#input:focus))';
   const edge = rule(hc);
   assert.match(edge, /border-color: var\(--at-hairline-strong\);/);
   assert.match(edge, /outline: none;/);
   assert.match(rule(`${hc}::after`), /content: none;/, 'and the ring drawn under the auto mode line');
   assert.ok(PANEL.indexOf('<div id="menu"') < PANEL.indexOf('<form id="composer">') && PANEL.indexOf('<div id="modelMenu"') < PANEL.indexOf('<form id="composer">'),
-    'both menus come before the box in the page, as the sibling rules need');
+    'both menus come before the box in the page, which the ~ rules need');
 });
