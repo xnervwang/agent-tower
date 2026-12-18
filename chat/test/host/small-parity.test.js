@@ -4,9 +4,8 @@
 
 'use strict';
 /*
- * Small things: Claude Code Plus's reopenDroppedTabs carried over;
- * Rename and Mark as Unread not in a link's context menu; the day lines hidden with the times; Toggle Focus View in
- * the sidebar too.
+ * Small things: Claude Code Plus's reopenDroppedTabs is carried over; a link's context menu has no Rename or Mark as
+ * Unread; the day lines are hidden along with the times; and Toggle Focus View works in the sidebar too.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

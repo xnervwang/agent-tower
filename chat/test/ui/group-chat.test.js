@@ -207,7 +207,7 @@ test('what a subagent sends while it runs is the subagent\'s message without its
   assert.equal(vm.toView(report).items.find((i) => i.sender).sender.toolId, 'toolu_x3', 'a report names it too');
 });
 
-test("on a Codex page a conversation's name, a supervisor's too, says it opens that conversation, in the Codex page's words; other pages keep theirs", () => {
+test("on a Codex page the hover of a conversation's name, a supervisor's included, is Codex's Open this conversation", () => {
   const peer = { sourceId: 'codex', sessionId: CX };
   assert.deepEqual([P.speakerTip('en', peer, false, 'Codex'), P.speakerTip('en', peer, true, 'Codex'), P.speakerTip('zh', peer, true, 'Codex'), P.speakerTip('zh-tw', peer, false, 'Codex')],
     ['Open this conversation', 'Open this conversation', '打开这个对话', '打開這個對話']);

@@ -7,7 +7,7 @@
  * Through extension.js with the window tests' fake backend: the model picked at an OpenCode conversation's first
  * message is the one later new OpenCode conversations start with, without asking, and at agentTower.chat.engine auto it
  * is kept out of agentTower.chat.model, which would make New Conversation start OpenCode; at engine opencode it goes in
- * the setting, as in OpenCode Agent Plus. A kept model OpenCode no longer lists is asked for again.
+ * the setting, as in OpenCode Agent Plus. When OpenCode no longer lists the saved model, the user is asked again.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -80,12 +80,13 @@ test("the first message's model is kept for later OpenCode conversations, in the
   assert.strictEqual(readDb().sessions[second].model, 'fake/fake-large', 'it starts on the model picked before');
   assert.deepStrictEqual(modelWrites(), []);
 
-  /* A kept model OpenCode no longer lists: the first message asks, and at engine opencode the pick goes in the setting. */
+  /* A saved model OpenCode no longer lists: the first message asks, and at engine opencode the pick goes in the
+     setting. */
   memo.set(KEPT_KEY, 'gone/model');
   control.state.config['agentTower.chat.engine'] = 'opencode';
   pickNamed('fake/fake-small');
   const third = await converse('Say: three');
-  assert.strictEqual(asked(), 2, 'a kept model that is not listed is asked for again');
+  assert.strictEqual(asked(), 2, 'the saved model is not listed, so the user is asked again');
   assert.deepStrictEqual(modelWrites(), [['agentTower.chat.model', 'fake/fake-small', vscode.ConfigurationTarget.Global]], 'at engine opencode the setting has it');
   assert.strictEqual(readDb().sessions[third].model, 'fake/fake-small');
 });

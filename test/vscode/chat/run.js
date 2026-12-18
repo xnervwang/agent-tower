@@ -5291,6 +5291,10 @@ async function main() {
     /* The buttons shown on pointing at your message, over none of its words and each on one line, on a Claude Code, a
        Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
     if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* Your message pinned over the top of the log and a long one folded, on a Claude Code, an OpenCode and a Codex page:
+       the pin placed again when a theme lays the rows out again, what is brought into view landing clear of it, nothing
+       showing past its round corners, and words past a fold brought into view opening the message (lib/pin-and-fold.js). */
+    if (!real && step('pin-and-fold')) await require('./lib/pin-and-fold').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */

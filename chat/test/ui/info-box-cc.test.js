@@ -9,7 +9,7 @@
  * under them on an OpenCode page only, copying every row as "<label>: <value>" a line, and a value or Copy all that
  * says it copied for a moment once a click has copied it.
  *
- * The box's part of the page (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
+ * The page's code for the box (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
  * elements.
  */
 const test = require('node:test');
@@ -28,11 +28,11 @@ const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 
 const INFO_WORDS = 'About this conversation: its session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode';
 
-test("the information button's words", () => {
+test("the information button's hover text", () => {
   assert.equal(C.INFO_TITLE, INFO_WORDS);
 });
 
-test("the chime button's words, with the agent's name", () => {
+test("the chime button's hover text names the agent", () => {
   assert.equal(C.chimeTitle(true, 'Claude Code'), 'A chime when a turn finishes, and when Claude is waiting for you - click to mute');
   assert.equal(C.chimeTitle(true, 'Codex'), 'A chime when a turn finishes, and when Codex is waiting for you - click to mute');
   assert.equal(C.chimeTitle(true, 'OpenCode'), 'A chime when a turn finishes, and when OpenCode is waiting for you - click to mute');
@@ -40,7 +40,7 @@ test("the chime button's words, with the agent's name", () => {
   assert.match(PAGE, /soundBtn\.title = C\.chimeTitle\(sound\.on, AGENT\);/, 'the page names the chime button so');
 });
 
-test('a muted chime button is 0.4 opaque and struck through', () => {
+test('a muted chime button has opacity 0.4 and a line through it', () => {
   assert.match(CSS, /\n#sound\.muted \{\n\s*opacity: 0\.4;\n\s*text-decoration: line-through;\n\}/);
   const home = require('../../src/host/chat-sidebar').emptyPage('n0nce', { csp: 'x', head: '', tail: '' });
   assert.match(home, /#homeSound\.muted \{ opacity: 0\.4; text-decoration: line-through; \}/, "and on Codex's home page");
@@ -142,7 +142,7 @@ test("a click on a value copies it and the value says 'copied' for 900 ms; a cli
   assert.doesNotMatch(PAGE, /CH \? CH\.infoRows/, "a Codex page's box has the rows it is given too");
 });
 
-test("the box's look: 400px of 11px text, labels 72px wide, a copied value dimmed", () => {
+test("the information box is 400px wide with 11px text, its labels are 72px wide, and a copied value is dimmed", () => {
   const rule = (sel) => {
     const m = new RegExp(`\\n${sel.replace(/[.#]/g, (c) => `\\${c}`)} \\{([^}]*)\\}`).exec(CSS);
     assert.ok(m, sel);

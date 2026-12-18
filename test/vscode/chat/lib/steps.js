@@ -412,6 +412,7 @@ const NEEDS = {
   'claude-page-colors': [],
   'own-message-fold-room': [],
   'own-message-buttons-room': [],
+  'pin-and-fold': [],
   'claude-ring-empty': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],

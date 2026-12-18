@@ -23,7 +23,7 @@ const CODEX_CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-timeline.css')
 const rows = (engine, events) => vm.reduceAll([{ type: 'ui.agent', engine }, ...events], vm.initialState(), 9000).items
   .filter((it) => it.kind === 'tool' || it.kind === 'figures').map((it) => (it.kind === 'tool' ? [it.name, it.callFigures] : ['reply', it.text]));
 
-test("a Claude Code call carries its reply's context share, the cost so far and the model", () => {
+test("a Claude Code call has its reply's context share, the cost so far and the model", () => {
   const usage = (contextUsed, more = {}) => ({ type: 'usage', input: 10, output: 5, contextUsed, contextWindow: 1000000, ...more });
   assert.deepEqual(rows('claude', [
     { type: 'turnStart', turnId: 't1', at: 1000, modelId: 'claude/claude-opus-5-5', effort: 'medium' },
@@ -74,14 +74,14 @@ test('the page writes a call\'s figures at the end of its time line, in a span t
   assert.match(PAGE, /for \(const e of nodes\.values\(\)\) if \(e\.callFigures\) callFiguresInto\(e, e\.figuresFrom \|\| e\.item\);/, 'written again when a setting changes');
 });
 
-test("a call's time line is written on every page, its figures after its delay, and turnFigures hides them, but no page draws it over the call", () => {
+test("every page styles a call's line of times, with its figures after the delay, and turnFigures hides them", () => {
   assert.match(CSS, /\n\.call-figures \{\n\s*font-family: var\(--mono\);\n\s*font-size: var\(--at-stamp-size\);\n\s*opacity: var\(--at-stamp-opacity\);/, "drawn as the times are");
   assert.match(CSS, /\nbody:not\(\[data-off~="timestamps"\]\) \.elapsed \+ \.call-figures::before \{\n\s*content: ' \\00b7  ';/, '"3s · ctx 2%", a Codex page\'s as well');
   assert.ok(!CSS.includes('body:not(.cx-tl):not([data-off~="timestamps"]) .elapsed + .call-figures::before'), 'no page is left out');
   assert.match(CSS, /body\[data-off~="turnFigures"\] \.call-figures,/);
   const hide = CSS.indexOf('body .tl:not(.msg.reply) > .meta {\n  display: none;');
   const flat = CSS.indexOf('body .tool.tl:not(.msg.reply) > .meta {\n  display: block;\n  height: 0;\n  margin: 0;\n  padding: 0;\n  overflow: hidden;\n}');
-  assert.ok(hide > 0 && flat > hide, 'the new look draws no line of times over a call, as the panel draws a call; its box stays, no higher than nothing, for the line down the steps drawn from it');
-  assert.match(CSS, /\nbody \.tool\.tl \.child\.ended > \.child-time \{\n  display: none;\n\}/, 'nor the start and end times under an Agent row, whose end has how long it took');
+  assert.ok(hide > 0 && flat > hide, 'the new look draws no line of times over a call, as the panel does; its box stays at zero height, because the line down the steps is drawn from it');
+  assert.match(CSS, /\nbody \.tool\.tl \.child\.ended > \.child-time \{\n  display: none;\n\}/, 'and no start and end times under an Agent row, since its end line already says how long it took');
   assert.ok(!/\.tool\.cx-call\s*>\s*\.meta/.test(CODEX_CSS), "Codex's page has no rule of its own for the line over a call");
 });
