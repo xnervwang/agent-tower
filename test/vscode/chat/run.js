@@ -5797,6 +5797,16 @@ async function main() {
        page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
        stand-in claude program (lib/claude-web-search.js). */
     if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* What a Claude Code WebSearch call's row takes from the program beside its result's words, as the panel draws it: a
+       result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a plugin
+       rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in claude
+       program (lib/claude-web-search-marks.js). */
+    if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
+       one added to the box each end with the eye, Show the text that was sent, which opens the text that went for it in an
+       editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
+       selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
+    if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('claude-other-process')) {
       /* A window of its own for lib/claude-other-process.js: a home, a chat home and a Codex home of its own, its Claude
          Code channel the stand-in claude program, which writes the transcripts, its conversations run in the window; there a claude -p run's time in

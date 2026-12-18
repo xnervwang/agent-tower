@@ -537,6 +537,8 @@ const NEEDS = {
   'cx-cx101shared4': [],
   'claude-search-list': [],
   'claude-web-search': [],
+  'claude-web-search-marks': [],
+  'claude-sent-selection-eye': [],
   'claude-other-process': [],
   'claude-list-worktree': [],
   'claude-list-sent-old': [],
