@@ -64,7 +64,7 @@
   border-radius: 6px; background: none; color: inherit; font-family: inherit; font-size: .85em; text-align: left; cursor: pointer;
 }
 .hl-arch:hover:not(:disabled) { background: var(--vscode-list-hoverBackground); }
-.hl-arch:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: -1px; }
+.hl-arch:focus-visible { outline: var(--at-focus-outline, 1px solid var(--vscode-focusBorder)); outline-offset: -1px; }
 .hl-arch:disabled { cursor: default; }
 .hl-arch-name { opacity: .8; }
 .hl-arch-count { opacity: .6; font-variant-numeric: tabular-nums; }
