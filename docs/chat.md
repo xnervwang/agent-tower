@@ -196,7 +196,7 @@ A long command output shows some of its lines and a count of the others, such as
 
 If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. The tab is named as in Claude Code's panel, after the tool and the part: `Bash output`, `Bash input`, `Web fetch output`, `Agent prompt` for a subagent's prompt, or `Command` for a folded command.
 
-On a Codex or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command's output in Codex does nothing, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
+On a Codex or OpenCode page, the tab uses the tool's own name, as in `bash output`. If a tab with that name is already open, the new tab's name gets a number, for example `Bash output (2)`. Clicking a command or its output in Codex opens no editor tab, just as in its own panel. To read a long output in an editor tab, select **Open in editor** beneath it.
 
 In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 

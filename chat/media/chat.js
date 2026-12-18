@@ -6037,11 +6037,12 @@
   /* A call's IN or OUT box opens its whole text in an editor on a click while it shows only part of it, as the Claude
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
-    /* Not a command's output on a Codex page, nor its command while it runs: a click in a command's box on Codex's page
-       opens nothing (Open in editor under a long output still does). A folded command's box opens whatever it shows
-       (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's does
-       (WS.boxOpens; WS is undeclared where a check runs this on its own). */
-    const cut = () => !(CT && entry.item && P.isShell(entry.item.name) && (part === 'output' || entry.item.state === 'running'))
+    /* Not a command's box on a Codex page, its output or the command itself: a click in either on Codex's page opens no
+       editor (it shows a long command whole where it is; Open in editor under a long output still opens the output),
+       and a command too long for its box, as a narrow page makes many, stays in it. A folded command's box opens
+       whatever it shows (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's
+       does (WS.boxOpens; WS is undeclared where a check runs this on its own). */
+    const cut = () => !(CT && entry.item && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
