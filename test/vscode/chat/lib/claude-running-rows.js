@@ -161,7 +161,7 @@ async function run(t) {
       // RR2. The command's ring in the mark of work.
       /* The page's orange, its deeper orange in a light theme; in high contrast Claude's own orange still
          (claude-running-rows.css). */
-      const want = { dark: 'rgb(255, 138, 91)', light: 'rgb(195, 84, 34)', hc: 'rgb(217, 119, 87)' }[tag];
+      const want = { dark: 'rgb(255, 138, 91)', light: 'rgb(195, 84, 34)', hc: 'rgb(255, 138, 91)' }[tag];
       check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || SP.isEdge(b.ring.width, 2, PX)),
         `${tag}: the command's dot is a hollow ring in the mark of work, ${want}${tag === 'hc' ? ', 2px wide' : ''}`, { ring: b.ring, mark: b.mark });
       // RR3. Its box says "Started in the background", the id in the words' hover.

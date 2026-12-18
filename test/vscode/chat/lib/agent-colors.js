@@ -134,7 +134,7 @@ function readColors(want) {
   if (ring) {
     const fillEl = ring.querySelector('.fill');
     /* A Claude Code page's ring in high contrast is still drawn in Claude's own orange (claude-composer-footer.css). */
-    put('ringArc', fillEl ? paint(cs(fillEl).stroke, raised) : '', hc && want.agent === 'Claude Code' ? undefined : want.mark);
+    put('ringArc', fillEl ? paint(cs(fillEl).stroke, raised) : '', want.mark);
     const wasLow = ring.classList.contains('low');
     ring.classList.add('low');
     put('ringFrame', cs(ring).outlineStyle === 'none' ? 'none' : paint(cs(ring).outlineColor, raised), want.mark);
@@ -192,7 +192,7 @@ function readColors(want) {
   const perm = add(log, '<div class="permission"><div class="perm-actions"><button class="primary">Allow</button></div></div>');
   put('permPrimary', over(cs(perm.querySelector('button')).backgroundColor), want.words);
   const sw = add(document.body, '<span class="switch-track on"><span class="switch-thumb"></span></span>');
-  put('switchOn', over(cs(sw).backgroundColor), want.agent === 'Claude Code' ? undefined : want.fill);
+  put('switchOn', over(cs(sw).backgroundColor), want.fill);
   const steps = add(document.body, '<div class="model-effort-steps"><span class="effort-step filled"></span><span class="effort-step current"></span></div>');
   put('effortFilled', over(cs(steps.children[0]).backgroundColor), want.fill);
   const eff = add(document.body, '<div class="effort-steps"><span class="effort-step current"></span></div>');

@@ -72,7 +72,7 @@ test("the welcome art above the heading is laid out as the Claude Code panel's n
 
 test('the first way in on a Claude Code page is the clay of its send button a shade darker, with white words, in every theme', () => {
   const main = '.cl-signin .signin-method.main';
-  assert.equal(value(OWN, main, 'background-color'), 'color-mix(in srgb, var(--cc-clay, #c6613f) 92%, black)');
+  assert.equal(value(OWN, main, 'background-color'), 'color-mix(in srgb, var(--cc-clay, #c35422) 92%, black)');
   assert.equal(value(OWN, main, '--signin-ink-strong'), 'white');
   assert.equal(value(OWN, main, '--signin-quiet'), 'white');
   const clay = value(PAGE, 'body[data-agent="Claude Code"]:not(.vscode-high-contrast)', '--cc-clay');
@@ -402,11 +402,11 @@ test('a Find in session bar open when the sign-in page comes over the conversati
   assert.equal(p.find.isOpen, true);
 });
 
-test('the ring before "Signing in…" on a Claude Code page is the panel\'s working mark: the page\'s Claude edge mixed half and half with the faint light, Claude\'s orange or clay in a high contrast theme', () => {
-  assert.equal(value(OWN, '.signin-root.cl-signin', '--signin-working-mark'), 'rgb(from color-mix(in srgb, var(--cc-edge, #d97757), var(--signin-lift)) r g b / 1)');
+test('the ring before "Signing in…" on a Claude Code page is the panel\'s working mark: the page\'s edge mixed half and half with the faint light, the page\'s orange or its deeper orange in a high contrast theme', () => {
+  assert.equal(value(OWN, '.signin-root.cl-signin', '--signin-working-mark'), 'rgb(from color-mix(in srgb, var(--cc-edge, #ff8a5b), var(--signin-lift)) r g b / 1)');
   const hc = 'body.vscode-high-contrast .signin-root.cl-signin, body.vscode-high-contrast-light .signin-root.cl-signin';
-  assert.equal(value(OWN, hc, '--signin-working-mark'), 'var(--cc-orange, #d97757)');
-  assert.equal(value(OWN, 'body.vscode-high-contrast-light .signin-root.cl-signin', '--signin-working-mark'), 'var(--cc-clay, #c6613f)');
+  assert.equal(value(OWN, hc, '--signin-working-mark'), 'var(--cc-mark, #ff8a5b)');
+  assert.equal(value(OWN, 'body.vscode-high-contrast-light .signin-root.cl-signin', '--signin-working-mark'), 'var(--cc-clay, #c35422)');
   assert.ok(OWN.indexOf('body.vscode-high-contrast-light .signin-root.cl-signin {') > OWN.indexOf(hc), 'a high contrast light theme\'s after the high contrast one');
   assert.equal(value(OWN, '.cl-signin .signin-signing .signin-busy::before', 'border-color'), 'var(--signin-working-mark)');
   assert.equal(value(OWN, '.cl-signin .signin-signing .signin-busy::before', 'border-top-color'), 'transparent', 'the gap that turns');

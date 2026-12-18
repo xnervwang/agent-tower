@@ -54,18 +54,21 @@ test('the page\'s colours these parts are drawn in: the icon\'s orange, a deeper
 
 test('a switch that is on, and the effort slider\'s fill beside it, are in the page\'s fill outside a high contrast theme', () => {
   const on = 'body:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)';
-  assert.equal(of(LOOK, on).background, 'var(--at-page-fill, var(--at-accent))');
-  assert.equal(LOOK.some((r) => r.selector === `body.vscode-light:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)`), false, 'with no rule of its own for a light theme');
-  assert.equal(of(LOOK, `body.vscode-high-contrast:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)`).background, 'var(--vscode-inputOption-activeBorder, var(--at-accent))',
-    'a high contrast theme keeps the theme\'s colour for an active option');
-  /* The slider in the same menu takes the same fill on a Claude Code page, over effort-slider.css's, which comes later. */
-  const fill = `html body${CC}:is(.vscode-dark, .vscode-light) .model-effort-steps[role="slider"]`;
-  assert.equal(of(LOOK, fill)['--effort-fill'], 'var(--at-page-fill)');
-  for (const r of SLIDER.filter((x) => x.decl['--effort-fill'] && !/high-contrast/.test(x.selector))) {
-    assert.ok(compare(specificity(fill), specificity(r.selector)) > 0, `over ${r.selector}`);
+  assert.equal(of(LOOK, on).background, 'var(--at-page-fill)');
+  const hcOn = 'body.vscode-high-contrast:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)';
+  const hcFill = 'var(--vscode-inputOption-activeBorder, var(--at-accent))';
+  assert.equal(of(LOOK, hcOn).background, hcFill, 'a high contrast theme keeps the theme\'s colour for an active option');
+  /* Every other rule for the track is less specific, or a high contrast one, or Ultracode's. */
+  for (const r of LOOK.filter((x) => /\.switch-track\.on(:not\(\.ultracode\))?$/.test(x.selector) && x.decl.background && x.selector !== on && x.selector !== hcOn)) {
+    assert.ok(/ultracode|forced|high-contrast/.test(r.selector) || compare(specificity(r.selector), specificity(on)) < 0, r.selector);
   }
+  /* The slider in the same menu takes the same fill, and the same high contrast one. */
+  const slider = 'body:not([data-agent="Codex"]) .model-effort-steps[role="slider"]';
+  assert.equal(of(SLIDER, slider)['--effort-fill'], 'var(--at-page-fill)');
+  assert.deepEqual(SLIDER.filter((x) => x.decl['--effort-fill']).map((x) => x.selector), [slider, `body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]`]);
+  assert.equal(of(SLIDER, `body.vscode-high-contrast:not([data-agent="Codex"]) .model-effort-steps[role="slider"]`)['--effort-fill'], hcFill);
   const at = (f) => pageFiles.STYLES.findIndex(([, name]) => name === f);
-  assert.ok(at('claude-look.css') < at('effort-slider.css'), 'which is why it is more specific');
+  assert.ok(at('chat.css') < at('claude-look.css') && at('claude-look.css') < at('effort-slider.css'));
 });
 
 test('in a high contrast theme the context ring\'s arc and a running row\'s mark are the page\'s mark, written out', () => {
@@ -76,7 +79,8 @@ test('in a high contrast theme the context ring\'s arc and a running row\'s mark
   assert.equal(mark('vscode-high-contrast'), MARK.dark);
   assert.equal(mark('vscode-high-contrast-light'), MARK.light);
   /* chat.css defines the page's orange outside a high contrast theme alone, which is why they are written out. */
-  assert.equal(CHAT.filter((r) => /high-contrast/.test(r.selector) && r.selector.includes(CC) && r.decl['--cc-mark']).length, 0);
+  const sets = CHAT.filter((r) => r.decl['--cc-mark']).map((r) => r.selector);
+  assert.deepEqual(sets, [`body${CC}:not(.vscode-high-contrast)`], sets.join(' | '));
 });
 
 test('the sign-in page\'s busy mark in a high contrast theme and its first way in are in the page\'s orange, white words on it at 4.5 to 1 or more', () => {
