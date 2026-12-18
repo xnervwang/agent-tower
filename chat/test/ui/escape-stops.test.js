@@ -86,6 +86,8 @@ test('Esc twice within 800 ms in the empty box of an idle Claude Code conversati
   const keys = /input\.addEventListener\('keydown', \(e\) => \{([\s\S]*?)\n  \}\);\n/.exec(PAGE)[1];
   assert.match(keys, /if \(e\.key !== 'Escape'\) escAt = 0;/, 'any other key starts again');
   assert.match(keys, /!e\.repeat && !goalMode\) \{\n\s*const twice = C\.escTwice\(\{ last: escAt, now: Date\.now\(\), closes: !nothingOpen\(\), counts: rewindsOnEsc\(\) \}\);/, 'a held Esc does not count');
+  assert.match(keys, /\n\s*if \(e\.key === 'Escape' && !composing && !e\.ctrlKey && !e\.metaKey && !e\.altKey && !e\.shiftKey && !e\.repeat && !goalMode\) \{\n\s*const twice = C\.escTwice\(/,
+    'only Esc counts: another key in the empty box, Enter or an arrow, and then one Esc does not open the list');
   assert.match(keys, /if \(twice\.open\) \{\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*CL\.openRewind\(\);/);
   assert.match(PAGE, /const rewindsOnEsc = \(\) => AGENT === 'Claude Code' && !!CL && typeof CL\.openRewind === 'function' && caps\.rewind === true && !input\.value\n\s*&& !!head && head\.status === 'idle' && !pageAsk && !CL\.dialogOpen\(\) && !openPermission\(\) && !dockedAsk\(\);/,
     'only on a Claude Code page that can rewind, with the box empty, the conversation idle and nothing asked');

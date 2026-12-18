@@ -125,3 +125,19 @@ test("Agent Tower's notice to a supervisor says in one line which conversations 
   assert.match(PAGE, /const tpl = \$\('towerMark'\);/, "the mark from the page's template");
   assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);
 });
+
+test("the line of Agent Tower's notice that a supervisor now leads a conversation names it without its id", () => {
+  const NA = require('../../src/notices.js');
+  const line = (raw) => P.towerSummary(NA.noticeParts(NA.withEnd(raw)).text);
+  const head = 'Supervisor notice from Agent Tower, not a message from the user: ';
+  const after = ' Before you go on with what the user asked, send it a message with steward-relay.py; Agent Tower starts that message with a line saying how you came to lead it.';
+  assert.equal(line(`${head}you now lead "Docs pass" (claude:00000000-0000-4000-8000-0000000000b1), as the user chose you in the Supervisor panel.${after}`),
+    'you now lead "Docs pass", as the user chose you in the Supervisor panel.', 'the name stays, its id in brackets goes');
+  assert.equal(line(`${head}you now lead "Docs pass" (claude:00000000-0000-4000-8000-0000000000b1), "Fix CI" (codex:00000000-0000-4000-8000-0000000000b2), as the user asked "Lead" (claude:00000000-0000-4000-8000-0000000000b3) to move them to you.${after}`),
+    'you now lead "Docs pass", "Fix CI", as the user asked "Lead" to move them to you.', 'every conversation the sentence names, the asker too');
+  assert.equal(line(`${head}you now lead opencode:ses_0Ab1Cd2Ef3, as it had no lead supervisor.${after}`),
+    'you now lead a conversation, as it had no lead supervisor.', 'a conversation named by its id alone');
+  for (const raw of [`${head}you now lead "Docs pass" (claude:00000000-0000-4000-8000-0000000000b1), as it was moved to you.`, `${head}you now lead claude:00000000-0000-4000-8000-0000000000b1, as it was moved to you.`]) {
+    assert.ok(!/0000000000b1/.test(line(raw)), `no id in ${JSON.stringify(line(raw))}`);
+  }
+});

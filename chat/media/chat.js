@@ -578,7 +578,11 @@
   const TOWER_NOTICE = /^(?:Supervisor|Steward) notice from /;
   /* The one line of Agent Tower's notice `text` (its words as the page draws them, media/../src/notices.js noticeParts):
      for each conversation it tells of, its name and what happened, its turn ended, it waits for the user, it has a
-     question or asks it no longer, up to the first stop or comma, without its id; else the notice's first sentence. */
+     question or asks it no longer, up to the first stop or comma, without its id; else the notice's first sentence,
+     with each conversation in it named as the notice names it but without its id ("you now lead "Docs pass", as ...",
+     src/supervisors/service.js tellLead), and one the notice names by its id alone called "a conversation". */
+  const KEY_AFTER_NAME = /\s*\([a-z][a-z-]*:[^)\s]+\)/g;
+  const BARE_KEY = /\b[a-z][a-z-]*:(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\b/g;
   function towerSummary(text) {
     const lines = String(text || '').split('\n').map((l) => l.trim().replace(/^- /, '')).filter(Boolean);
     const told = [];
@@ -587,7 +591,7 @@
       if (m && m[2].trim()) told.push(`${m[1]} ${m[2].trim()}`);
     }
     if (told.length) return told.join(' · ');
-    const first = lines.join(' ');
+    const first = lines.join(' ').replace(KEY_AFTER_NAME, '').replace(BARE_KEY, 'a conversation');
     const end = first.search(/[.!?](\s|$)/);
     return (end > 0 ? first.slice(0, end + 1) : first).trim();
   }
@@ -14066,10 +14070,13 @@
 
   /* On a Codex page an approval waiting with its card open takes the message box's place, as on Codex's own page
      (codex-chrome.js approvalCovers): the bar is marked while it does, and codex-chrome.css takes the box out of the
-     page with what it holds kept, until the approval is answered, here or elsewhere, or its card is folded. */
+     page with what it holds kept, until the approval is answered, here or elsewhere, or its card is folded. The context
+     ring goes out of the page with the box, and the box over the ring closes with it, in the same frame: the pointer
+     that had it open is no longer on the ring. */
   function coverBox() {
     const on = window.CodexChrome.approvalCovers(openPermission());
     if (on !== bottom.hasAttribute(window.CodexChrome.APPROVAL_COVERS)) bottom.toggleAttribute(window.CodexChrome.APPROVAL_COVERS, on);
+    if (on && !ctxBox.hidden) closeCtxBox();
   }
 
   /* On a Codex page an approval that comes in takes the focus on its first answer, Allow once, so that Enter allows it,
@@ -16985,7 +16992,8 @@
     /* The platform's Select All selects the box's words, as the browser does, and goes no further (C.selectAllKey): sent
        on to VS Code it comes back as a second select all that takes in the next key typed. */
     if (C.selectAllKey(e, MAC_KEYS)) { e.stopPropagation(); return; }
-    else if (!composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
+    /* Only Esc counts toward the two that open the list of /rewind (rewindsOnEsc). */
+    if (e.key === 'Escape' && !composing && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && !e.repeat && !goalMode) {
       const twice = C.escTwice({ last: escAt, now: Date.now(), closes: !nothingOpen(), counts: rewindsOnEsc() });
       escAt = twice.last;
       if (twice.open) {
