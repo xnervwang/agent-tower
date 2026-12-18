@@ -7,11 +7,11 @@
  * A failed call's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it (media/chat.js
  * fill, media/claude-tool-notes.js):
  *
- * - Failed at the right of the row's head (failedWord), in a pill of the error colour (claude-edit-failure.css), for
- *   a call that ended in an error of its own. That leaves out a call the user declined or stopped; one that auto mode,
- *   a rule, a hook or the settings refused; one whose result a plugin withheld; one the program cancelled because a
- *   call made with it failed; and one whose error says nothing. On a Claude Code page that is any call but those whose
- *   row says how it ended in words of its own (OWN_ENDS); on an OpenCode page an edit or a write.
+ * - Failed at the right of the row's head (failedWord), in a pill of the error colour (claude-edit-failure.css), for a
+ *   call that ended in an error of its own. That leaves out a call the user declined or stopped; one that auto mode, a
+ *   rule, a hook or the settings refused; one whose result a plugin withheld; one the program cancelled because a call
+ *   made with it failed; and one whose error says nothing. On a Claude Code page such a call can be any call but those
+ *   whose row says how it ended in words of its own (OWN_ENDS); on an OpenCode page an edit or a write.
  * - Under the head, a sentence saying what went wrong (sentenceOf), when the engine says why the file tool turned the
  *   call down (`fileRefusal`): for an edit's or a write's own refusals (the file changed since it was read, it was not
  *   read, the text to replace is not there or is there more than once, the old and new text are the same) only while
@@ -21,10 +21,10 @@
  *   folds the result's words under it.
  * - The result's words in a box above the change's lines and joined to them, its OUT label read only by a screen
  *   reader (paint); and no lines at all for an edit whose old and new text are the same, while a notebook cell's
- *   source stays under them. For any other failed call, the box of the result's words has the same edge, and its
+ *   source stays under the words. For any other failed call, the box of the result's words has the same edge, and its
  *   label is likewise read only by a screen reader when the result is all the box shows. Failed Glob, Grep, Skill,
  *   WebFetch and WebSearch calls show only the result (RESULT_ONLY), as the panel's card for these draws no input. A
- *   failed row that still shows its input is marked WITH_INPUT and keeps both labels.
+ *   failed row that still shows its input is marked WITH_INPUT and keeps both its IN and OUT labels.
  *
  * The page loads it as window.ClaudeEditFailure before claude-tool-notes.js and chat.js; the tests require it.
  */
@@ -45,8 +45,9 @@
   const RESULT_ONLY = new Set(['Glob', 'Grep', 'Skill', 'WebFetch', 'WebSearch']);
   /* The class of a failed row that still shows the call's input. */
   const WITH_INPUT = 'ef-with-input';
-  /* The program's results the panel says Blocked or Stopped for rather than Failed: a file the settings deny, and a call
-     cancelled because another one made with it failed (its <tool_use_error> wrapper left out, as the engine gives it). */
+  /* The program's results the panel says Blocked or Stopped for rather than Failed: a file the settings deny, and a
+     call cancelled because another one made with it failed (the result's <tool_use_error> wrapper left out, as the
+     engine gives it). */
   const DENIED = new Set(['File is in a directory that is denied by your permission settings.',
     'File is covered by a Read deny rule in your permission settings and cannot be edited.',
     'File is covered by a Read deny rule in your permission settings and cannot be written.']);
@@ -203,10 +204,10 @@
   /*
    * Arranges a failed row's boxes (chat.js entry: el, bodyBox, diffBox, outBox, inBox) for `item` on agent `agent`'s
    * page. On a row that failed of its own (row class `ef-failed`): for a file row, the result's box goes above the
-   * change's lines and the two are drawn as one box (claude-edit-failure.css), with no lines for a change that adds
-   * and removes none; a failed Glob, Grep, Skill, WebFetch or WebSearch shows its result without the call's input
-   * (RESULT_ONLY); any other is marked WITH_INPUT while its input shows. Runs after chat.js has shown or hidden the
-   * boxes and before claude-tool-notes.js paints the row, whose line may fold the result's box.
+   * change's lines and the two are drawn as one box (claude-edit-failure.css), with no lines for a change that adds and
+   * removes none; a failed Glob, Grep, Skill, WebFetch or WebSearch shows its result without the call's input
+   * (RESULT_ONLY); and every failed row whose input shows is marked WITH_INPUT. Runs after chat.js has shown or hidden
+   * the boxes and before claude-tool-notes.js paints the row, whose line may fold the result's box.
    */
   function paint(entry, item, agent = 'Claude Code') {
     if (!entry || !entry.el || !entry.bodyBox || !entry.diffBox || !entry.outBox) return;

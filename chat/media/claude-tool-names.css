@@ -3,8 +3,8 @@
    All rights reserved. */
 
 /* The box of a call that moved the session into a worktree or out of it, on a Claude Code page (claude-tool-names.js
-   worktreeRow), as the Claude Code panel's new look shows such a call's result: in the text's font and wrapped at
-   words, with its OUT label kept for a screen reader only. */
+   worktreeRow), as the Claude Code panel's new look shows such a call's result: in the font of the chat's text and
+   wrapped at words, with its OUT label kept for a screen reader only. */
 body[data-agent="Claude Code"] #log .tool.worktree-row .tool-out > .tool-row-label {
   position: absolute;
   overflow: hidden;

@@ -21,7 +21,7 @@ body[data-agent="Claude Code"] #background > summary > .bg-mark {
   body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"])[data-lowered~="menu"] :is(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound) {
     order: 4;
   }
-  /* So do the extension's own buttons that went up one at a time (composer-fit.js, chat.css). */
+  /* The extension's own buttons that went up one at a time take the same place (composer-fit.js, chat.css). */
   body[data-agent="Claude Code"] #tools:is([data-lowered~="agents-up"], [data-lowered~="pills"]) > [data-up] {
     order: 4;
   }

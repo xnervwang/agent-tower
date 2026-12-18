@@ -10,16 +10,15 @@
  *   a background command  a shell call that keeps running after its turn (chat.js bgRows marks its row bg-runs)
  *                         says Running at the right of its row, a pill (paintBg()); the line in its OUT box is
  *                         claude-bg-started.js's (chat.js backgroundLine).
- *   a subagent's call     one line: Agent, or for a subagent of a non-default kind the kind followed by "agent"
- *                         ("Explore agent", kindName(), a dot then before the title), and the task's title, which is
- *                         the row's button, with an arrow after it; at
- *                         the line's right what the subagent is at (agentEnd(): its last call while it works, Waiting
- *                         while it waits on work of its own, Needs input while one of its requests waits, how long it
- *                         took once it finished, a pill for one that failed or was stopped, nothing where the call's
- *                         own row says how it ended: Declined, Interrupted or Stopped), then the icon that opens its
- *                         details on the agent map when the map lists it. Its start and end times are kept in a
- *                         box under the line that the page does not draw (claude-running-rows.css), as the panel's new
- *                         look draws none.
+ *   a subagent's call     one line: Agent, or for a subagent of a kind not in DEFAULT_KINDS the kind followed by
+ *                         "agent" ("Explore agent", kindName(), a dot then before the title), and the task's title,
+ *                         which is the row's button, with an arrow after it; at the line's right what the subagent is
+ *                         at (agentEnd(): its last call while it works, Waiting while it waits on work of its own,
+ *                         Needs input while one of its requests waits, how long it took once it finished, a pill for
+ *                         one that failed or was stopped, nothing where the call's own row says how it ended: Declined,
+ *                         Interrupted or Stopped), then the icon that opens its details on the agent map when the map
+ *                         lists it. Its start and end times are kept in a box under the line, a box the page does not
+ *                         draw (claude-running-rows.css), as the panel's new look draws none.
  *                         The subagent's box (chat.js childBox) shows only once the row is opened (paintAgent()), and
  *                         not for a call the user declined, whose subagent never ran; that call's row has no icon
  *                         either.
@@ -63,11 +62,11 @@
 
   /* The kinds of subagent the panel names "Agent", in kindKey() form. */
   const DEFAULT_KINDS = new Set(['generalpurpose', 'webfetch', 'worker', 'fork']);
-  /* A kind's name the panel shows: up to 64 letters and digits, in words joined by ":", ".", "_" or "-". */
+  /* A kind's name the panel shows: up to 64 characters, letters and digits in words joined by ":", ".", "_" or "-". */
   const KIND_NAME = /^(?=.{1,64}$)[a-z\d]+(?:[:._-][a-z\d]+)*$/i;
   /* A kind name lower-cased with its spaces, dashes and underscores removed, the form the panel compares. */
   const kindKey = (name) => String(name).toLowerCase().replace(/[\p{White_Space}\p{Pd}_]+/gu, '');
-  /* The call's input parsed from the JSON its row keeps, if it is an object; null otherwise. */
+  /* The call's input parsed from the JSON its row keeps, if that is an object; null otherwise. */
   function inputOf(raw) {
     let v = raw;
     if (typeof raw === 'string') { try { v = JSON.parse(raw); } catch (_) { return null; } }
@@ -77,8 +76,8 @@
   /* The name on the row of subagent call `item`, as the panel's new look names it: for a subagent of a non-default
      kind, the kind followed by " agent" unless the kind already ends in that word ("Explore agent",
      "code-review-agent"); '' to keep the row's own name, Agent, for a call of a default kind (DEFAULT_KINDS), of no
-     kind or of a kind name the panel does not show (KIND_NAME), one that failed, and one that ran with input other
-     than its own (`inputChanged`). */
+     kind or of a kind name the panel does not show (KIND_NAME), one that failed, and one that ran with changed
+     input (`inputChanged`). */
   function kindName(item) {
     if (!item || !SUBAGENT_CALL.test(String(item.name || '')) || item.state === 'error' || item.inputChanged === true) return '';
     const input = inputOf(item.input);
@@ -186,7 +185,7 @@
     const had = parts.get(entry);
     entry.el.classList.toggle(ROW, on);
     entry.el.classList.toggle(DECLINED, on && said === 'Declined');
-    /* The row's own word then ends its line, before the icon (claude-running-rows.css). */
+    /* When the row has its own word (`said`), that word ends its line, before the icon (claude-running-rows.css). */
     entry.el.classList.toggle(SAID, on && !!said);
     if (!on) {
       entry.el.classList.remove(RUNS);

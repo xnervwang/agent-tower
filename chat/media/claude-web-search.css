@@ -8,15 +8,15 @@
 
    When a search lists no pages, the box showing what it gave the model has no OUT column (a screen reader still reads
    the label), and its text sits on the box's own fill without a code block's background, as on the panel. A row with
-   nothing to show under its head yet (running, declined) draws no empty box when opened. Under the head, 2px down,
-   the sites the pages are on show while the row is folded, on one line cut with an ellipsis, a first site longer than
-   the panel's limit cut at its start; below that comes the line of the sites the search is limited to or excludes.
-   Both are in the quiet ink at the panel's secondary size, 12/13 of the chat's text size.
+   nothing to show under its head yet (running, declined) draws no empty box when opened. Under the head, 2px down, the
+   sites the pages are on show while the row is folded, on one line cut with an ellipsis, a first site longer than the
+   panel's limit (claude-web-search.js SITE_LONG) cut at its start; below that comes the line of the sites the search is
+   limited to or excludes. Both are in the quiet ink at the panel's secondary size, 12/13 of the chat's text size.
 
-   In the list the count folds, a page's row is its title and, at the row's right, its site, 10px apart, the site at
-   most 40% of the row and cut at its start. The title is cut at its end with an ellipsis, in the link colour when it
-   is a link, underlined under the pointer and always in a high contrast theme, like the list's file names
-   (claude-search-count.css). */
+   In the list the call's count of pages folds, a page's row is its title and, at the row's right, its site, 10px apart,
+   the site at most 40% of the row and cut at its start. The title is cut at its end with an ellipsis, in the link
+   colour when it is a link, underlined under the pointer and always in a high contrast theme, like the file names in a
+   search's list of files (claude-search-count.css). */
 body[data-agent="Claude Code"] .tool.web-search > .tool-body:not(:has(> :not([hidden]))) {
   display: none;
 }

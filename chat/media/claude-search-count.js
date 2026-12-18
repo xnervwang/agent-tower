@@ -29,12 +29,12 @@
  *   does a click on the list anywhere but on a link or a button, or Enter while the list has the focus, which Tab gives
  *   it (HINT tells a screen reader).
  *
- * A WebSearch's count of the pages it found ("6 results", display.search.hits, src/engines/claude/web-search-hits.js)
- * folds their list the same way, as on the panel. Each page gets a row: its title as a link to it in the link colour
- * (the site's name if it has no title, plain text if the panel would not link its address), and its site at the row's
- * right in the quiet ink, cut at the start. When there are more pages, only the first HITS_SHOWN show above "N more
- * results". While the row is folded, the pages' sites show under it (sitesOf(): the first three, each once, without
- * www.; claude-web-search.js draws them).
+ * A WebSearch's count of the pages it found ("6 results"), with the pages in display.search.hits
+ * (src/engines/claude/web-search-hits.js), folds their list the same way, as on the panel. Each page gets a row: its
+ * title as a link to it in the link colour (the site's host if it has no title, plain text if the panel would not link
+ * its address, linksTo), and its site at the row's right in the quiet ink, cut at the start. When there are more pages,
+ * only the first HITS_SHOWN show above "N more results". While the call's row is folded, the pages' sites show under it
+ * (sitesOf(): the first three distinct ones, without www.; claude-web-search.js draws them).
  *
  * The page writes them in chat.js's fill(); the tests require this file; the page loads it as window.ClaudeSearchCount
  * before chat.js.
@@ -89,8 +89,8 @@
   }
 
   /* { words, opens } at the right of call `item`'s row, and `list` or `hits` when the words fold a list, or null for
-     none: any other call, one not done, and a result the engine gave no count for. A WebSearch gets them only when
-     they fold its pages. */
+     none: any other call, one not done, and a result the engine gave no count for. For a WebSearch, the words come
+     back only with its list of pages (`hits`). */
   function endOf(item) {
     if (!item || item.kind !== 'tool' || item.state !== 'done' || !(SEARCHES.has(item.name) || item.name === 'WebSearch')) return null;
     const s = item.display && typeof item.display === 'object' ? item.display.search : null;

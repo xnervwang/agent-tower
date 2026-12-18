@@ -5,22 +5,24 @@
 'use strict';
 /*
  * On a Claude Code page, the steps of a subagent are drawn under the row of the Agent call that started it while the
- * turn that waits for it runs, as the Claude Code panel's new look draws a subagent's own messages: a row on the log's
- * line for each step, its messages in the reply's look with a grey dot, its calls under the panel's names for them
- * with a dot for their state (claude-agent-steps.css). They are not shown:
+ * turn that waits for it runs, as the Claude Code panel's new look draws a subagent's own messages. Each step is a row
+ * on the log's line: a message in the reply's look with a grey dot, a call under the panel's name for it with a dot for
+ * its state (claude-agent-steps.css). The steps are not shown:
  *
- *   - for a subagent that runs in the background, whose messages the panel shows only in its details on the agent map;
+ *   - for a subagent that runs in the background, whose messages the panel shows only in the subagent's details on the
+ *     agent map;
  *   - for steps read back from a transcript (`replayed`, view-model childStep), as the panel shows none of a subagent's
  *     messages in a conversation it opens again;
  *   - while the subagent filter shows the main conversation only (body.hide-subagents).
  *
  *   steps(child, background)   the steps to draw: { entries, dropped }, or null for none.
- *   paint(entry, item, d)      draws them in a box at the end of call row `entry` (made the first time, kept after
- *                              that), `item` the call's row with its `child`; `d`: { doc, background, render(target,
- *                              text) the page's markdown, name(tool) the name a call row shows for tool `tool` }. A
- *                              step that has not changed since the last draw keeps its row; a call row that was open
- *                              stays open when drawn again. The log's line runs from the call's dot to the last step's
- *                              (lineInto()), measured once the box is laid out and again as its size changes.
+ *   paint(entry, item, d)      draws them in a box at the end of call row `entry` (the box made the first time, kept
+ *                              after that), `item` the call's view item with its `child`; `d`: { doc, background,
+ *                              render(target, text) the page's markdown, name(tool) the name a call row shows for tool
+ *                              `tool` }. A step that has not changed since the last draw keeps its row; a step's call
+ *                              row that was open stays open when drawn again. The log's line runs from the call's dot
+ *                              to the last step's (lineInto()), measured once the box is laid out and again as its size
+ *                              changes.
  *
  * The parts without a DOM can be required by the tests; the page loads the file as window.ClaudeAgentSteps before
  * chat.js.

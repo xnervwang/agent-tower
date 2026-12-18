@@ -2337,7 +2337,7 @@
       if (kind === 'usage') box.classList.add('cl-usage-box');
       if (kind === 'status') box.classList.add('cl-status-box');
       if (dialog.mcp) box.classList.add('cl-mcp-box');
-      /* While the servers load, Learn more about MCP shows under the words, as in the panel's dialog. */
+      /* While the servers load, Learn more about MCP shows under the loading message, as in the panel's dialog. */
       if (dialog.mcp) content.append(mcpFoot());
       /* Sandbox scrolls inside, as Status does (media/claude-look.css). */
       if (kind === 'sandbox') box.classList.add('cl-sandbox-box');
@@ -3107,7 +3107,7 @@
         dialog.mcpForm = null;
         dialog.mcpResult = { text: `Added ${r.server.name} to ${(data && typeof data.scope === 'string' && data.scope) || r.server.scope} config. It will be available in new sessions.` };
         paintDialog();
-        /* When the servers could not be read, the dialog asks for them again from the start (readAgain). */
+        /* With no servers read yet (no dialog.data), the dialog asks for them again from the start (readAgain). */
         if (dialog.data) mcpRead(); else readAgain();
       }, (err) => {
         if (!dialog || dialog.mcpForm !== f) return;
@@ -5136,7 +5136,7 @@
       } else {
         dialog.error = m.error ? String(m.error) : (m.data && m.data.error && dialog.kind !== 'plugins' ? String(m.data.error) : '');
         dialog.data = m.data && typeof m.data === 'object' ? m.data : null;
-        /* Whether the host can add MCP servers; it sends this along with the servers it could not read. */
+        /* Whether the host can add MCP servers; the host says so even when it could not read the servers. */
         if (dialog.mcp) dialog.mcpAdd = m.mcpAdd === true;
         dialog.loadingMore = dialog.kind === 'plugins' && m.more === true;
       }

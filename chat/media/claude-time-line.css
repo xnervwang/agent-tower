@@ -73,8 +73,8 @@ body[data-agent="Claude Code"] :is(.reply.remark, .tool.tl).tl > .meta > .stamp 
 body[data-agent="Claude Code"]:not([data-off~="timestamps"]) :is(.msg.reply, .tool).tl > .meta > .stamp > .elapsed + .call-figures::before {
   content: '\00a0\00b7\00a0\200b';
 }
-/* A call whose time shows the range from its start to its end has no delay after it (chat.js stampIn), so the figures
-   follow the range after the same "·". */
+/* A call whose time shows the range from its start to its end has no delay (.elapsed) after it (chat.js stampIn), so
+   the figures follow the range after the same "·". */
 body[data-agent="Claude Code"]:not([data-off~="timestamps"]) .tool.tl > .meta > .stamp > .time.spans + .call-figures::before {
   content: '\00a0\00b7\00a0\200b';
 }

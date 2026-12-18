@@ -147,8 +147,9 @@
     'ping', 'ps', 'restart', 'rm', 'rmdir', 'sed', 'service', 'sh', 'shopt', 'shred', 'source', 'sort', 'sleep', 'ssh', 'start', 'stop', 'su', 'sudo',
     'svn', 'tee', 'telnet', 'top', 'touch', 'vi', 'vim', 'wall', 'wc', 'wget', 'who', 'write', 'yes', 'zsh']);
   /* The runs a shell line is cut into. Each pattern is tried in this order where the last run ended, and its function
-     gives the run's kind, `space` saying whether a space comes right before it. An option starts with a dash only
-     after a space; elsewhere its dashes are a run of marks, and what follows them is the next run. */
+     gives the kind of the text it matches, `space` saying whether a space comes right before that text. An option
+     starts with a dash only after a space; elsewhere its dashes are a run of marks, and what follows them is the next
+     run. */
   const SHELL_RUNS = [
     [/\$\((?:[^()]|\([^()]*\))*\)/y, () => 'variable'],
     [/[a-zA-Z]\w+(?:-+\w+)+/y, () => ''],
