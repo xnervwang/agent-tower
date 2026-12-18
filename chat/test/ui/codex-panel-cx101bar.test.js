@@ -8,8 +8,9 @@
  * buttons beside it (media/codex-chrome.js rowLayout, drawn by media/codex-chrome.css):
  *
  *   - Outside the narrow box (a message box no wider than 400px) the row stays on one line when every part of it fits
- *     whole, with the agent map's pill after the context ring. Otherwise the information, Focus view and sound buttons
- *     move to the left end of a line of their own under the row, with the ring and the pill at that line's right end.
+ *     whole, with the agent map's pill at the end of its left part, right before the spacer. Otherwise the information,
+ *     Focus view and sound buttons move to the left end of a line of their own under the row, with the pill and then the
+ *     ring at that line's right end, so that neither the parts before the pill nor the ring move as it comes and goes.
  *     The model's name, IDE context's words and the approval mode's words (in a row wider than 440px) then stay whole,
  *     as the official footer has them on pages 440 to 566 pixels wide.
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
@@ -17,7 +18,8 @@
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
  *     information, Focus view and sound buttons on the buttons' line, as the other pages do. The three give way
  *     only where that line still has no room for them.
- *   - Only in the narrow box does the pill get a line of its own under the buttons.
+ *   - Only in the narrow box does the pill get a line of its own, over the model's line, so that the buttons' line
+ *     stays at the box's foot as it comes and goes.
  *
  * The window steps cx-tl-plan and cx-goalpill check the same row in a running window.
  */
@@ -109,15 +111,15 @@ test('the row keeps every part on one line where all fit whole, and otherwise mo
   assert.deepEqual(asked.slice(0, 2), ['row:', 'line:'], 'the row as it is first, then with the line under it before any word is given up');
 });
 
-test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, the ring then the pill at its right', () => {
+test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, the pill then the ring at its right', () => {
   assert.equal(value(rule(CHROME, LINE), 'flex-wrap'), 'wrap', 'the row goes on to a second line');
   const brk = rule(CHROME, `${LINE}::after`);
   assert.ok(brk, 'a break before that line');
   assert.deepEqual(['content', 'order', 'flex', 'height'].map((p) => value(brk, p)), ['""', '1', '0 0 100%', '0']);
   const order = (sel) => Number(value(rule(CHROME, `${LINE} ${sel}`), 'order'));
   const three = order(':is(#infoBtn, #focusBtn, #sound)'), ring = order('#ring'), pill = order('> #background');
-  assert.ok(three > 1 && ring > three && pill > ring, `after the break the three, then the ring, then the pill (${three}, ${ring}, ${pill})`);
-  assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), 'auto', 'the ring and the pill at the line\'s right end');
+  assert.ok(three > 1 && pill > three && ring > pill, `after the break the three, then the pill, then the ring (${three}, ${pill}, ${ring})`);
+  assert.equal(value(rule(CHROME, `${LINE} #ring`), 'margin-left'), 'auto', 'the ring at the line\'s right end, the pill before it as it comes and goes');
   const model = value(rule(CHROME, `${LINE} .model-pill`), 'flex');
   const [grow, , basis] = String(model).split(/\s+/);
   const ide = value(rule(CHROME, 'body.cx-chrome #tools #planToggle, body.cx-chrome #tools #ideCtx'), 'flex');
@@ -163,19 +165,19 @@ test('codex-chrome.css: in the narrow box IDE context goes on the model\'s line,
   assert.ok(rowOf(240) < giveWay, `240 pixels wide they give way (${rowOf(240)}px row)`);
 });
 
-test('codex-chrome.css: the agent map\'s pill on a line of its own under the buttons only in the narrow box', () => {
+test('codex-chrome.css: the agent map\'s pill on a line of its own over the model\'s line only in the narrow box', () => {
   const pill = 'body.cx-chrome #tools > #background:not([hidden]):not(.solo)';
   const narrow = atRules(CHROME, NARROW_BOX);
   assert.equal(value(rule(narrow, pill), 'position'), 'absolute', 'in the narrow box out of the buttons\' line');
-  assert.deepEqual(['right', 'bottom'].map((p) => value(rule(narrow, pill), p)), ['5px', '5px'], 'at the right end of a line under it');
-  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-bottom'), '27px', 'that line under the buttons');
+  assert.deepEqual(['right', 'top'].map((p) => value(rule(narrow, pill), p)), ['5px', '2px'], 'at the right end of a line at the top of the row');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px', 'that line over the model\'s, the buttons\' line staying at the foot');
   assert.equal(rule(without(CHROME, NARROW_BOX), pill), null, 'wider, it is in the row or on the line under it');
   assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), null);
 });
 
 test('codex-chrome.js: outside the narrow box, the row is laid out again from no marks (no words given up, no line under it) whenever its width or its parts change', () => {
   assert.match(OWN, /mark\(\[\]\);\n\s*markLine\(false\);\n\s*if \(getComputedStyle\(row, '::before'\)\.content !== 'none'\) return;/, 'from none; nothing in the narrow box');
-  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : ROW_KEEP\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/,
+  assert.match(OWN, /const got = rowLayout\(\(line, off\) => \{ markLine\(line\); mark\(off\); return rowFits\(true, line \? 0 : keep\); \}, has\);\n\s*markLine\(got\.line\);\n\s*mark\(got\.off\);/,
     'the line and the words from rowLayout');
   assert.match(OWN, /if \(oneLine && Number\(c\.order\) === 0\) \{/, 'what is left in the row on its one line');
   assert.match(OWN, /row\.dataset\.cxLine = '';/);
