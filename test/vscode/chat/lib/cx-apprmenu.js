@@ -6,18 +6,18 @@
 /*
  * The approval mode's menu on a Codex conversation's page in an editor tab, for test/vscode/chat/run.js, drawn no
  * rougher than Codex's permissions dropdown: inside the page, set off from it by an edge or a shadow, its surface
- * opaque or blurring what it stands over; its question whole; each mode's name whole over its description, the two
- * starting at one left edge, the description wrapping where the page is narrow rather than cut short; Full access
+ * opaque or blurring what it stands over; no word cut short in its question, in each mode's name or in the
+ * description under the name, which starts at the name's left edge and wraps where the page is narrow; Full access
  * in a colour of its own that reads on the menu; each mode's icon Codex's own drawing (lib/cx-icons.js), all of one
- * size in one column and before the words, not over them; the words of every row starting at one left edge; rows of
+ * size in one column and ending before the words; the words of every row starting at the same left edge; rows of
  * one line of description all of one height; the mode in use checked with Codex's checkmark, inside its row and clear
- * of its words; and, opened by a click, no row lit and the arrows still moving through the rows; and the button that
- * opens it, as Codex's permissions button, its name alone at 541px and Codex's hand alone at 262px, square and in the
- * button's middle. At 541 pixels it opens again with Agent Tower's plan bar over the message box, and covers the
- * bar's "to decide" and supervisor label at the bar's right end: the element on top there the menu's, and its surface
- * hiding them (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the two high contrast themes: the
- * menu set off from the page and opaque or blurring, Full access in a colour of its own that reads on the menu. The
- * conversation is a new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js).
+ * of its words; and, when a click opens it, no row lit and the arrows still moving through the rows. The button that
+ * opens it is drawn as Codex's permissions button: its name alone at 541px and Codex's hand alone at 262px, square and
+ * in the button's middle. At 541 pixels the menu opens again with Agent Tower's plan bar over the message box, and
+ * covers the bar's "to decide" and supervisor label at the bar's right end: the menu is the element on top there,
+ * and its surface hides them (lib/menu-over-bar.js). Then, 541px wide, in Dark 2026, Light 2026 and the two high
+ * contrast themes, the same checks of the menu's edge and surface and of Full access's colour. The conversation is a
+ * new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
 const ICONS = require('./cx-icons');
@@ -25,7 +25,6 @@ const OB = require('./menu-over-bar');
 
 const EDITOR = '#workbench\\.parts\\.editor';
 const SP = require('./screen-px');
-/* The body's class in each of the themes the menu is read in. */
 const KIND_OF = Object.freeze({ 'Dark 2026': 'vscode-dark', 'Light 2026': 'vscode-light', 'Default High Contrast': 'vscode-high-contrast',
   'Default High Contrast Light': 'vscode-high-contrast-light', 'Dark Modern': 'vscode-dark' });
 /* In the page: the theme's input surface at 90%, as the menu is to be drawn on it, and the theme's chart orange. */
@@ -128,13 +127,11 @@ function channels(c) {
 }
 const alphaOf = (c) => { const m = /\/\s*([\d.]+)\)$|rgba\([^)]*,\s*([\d.]+)\)$/.exec(String(c || '')); return m ? Number(m[1] || m[2]) : 1; };
 const clear = (c) => /^rgba\(0, 0, 0, 0\)$|^transparent$/.test(String(c || ''));
-/* Whether colour `a`, laid over colour `b` with its own alpha, can be told from `b`: some channel apart by more than one
-   step. */
+/* Whether colour `a`, laid over colour `b` with `a`'s alpha, can be told from `b`: some channel more than 1 apart on
+   the 0-255 scale. */
 const standsOut = (a, b) => { const x = channels(a), y = channels(b); return !!x && !!y && [0, 1, 2].some((i) => Math.abs(x[3] * x[i] + (1 - x[3]) * y[i] - y[i]) > 1); };
-/* Whether boxes `a` and `b` share any area, half a pixel of touching allowed. */
 const overlap = (a, b) => !!a && !!b && a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
-/* Whether the menu `m` is set off from the page and does not let what it stands over show through sharply: an edge or a
-   shadow round it, and a surface that is opaque or blurs what is under it. */
+/* Whether the menu `m` has an edge or a shadow round it, and a surface that is opaque or blurs what is under it. */
 const setOff = (m) => !!m && (parseFloat(m.border) > 0 || (!!m.shadow && m.shadow !== 'none')) && (alphaOf(m.bg) >= 0.999 || /blur\(\s*[1-9]/.test(m.blur));
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
@@ -180,14 +177,14 @@ async function run(t) {
       check(!!m && Math.abs(m.page - want) <= 3, `a Codex page ${want} pixels wide in an editor tab opens its approval mode menu on a click`, m);
       if (!m) continue;
       check(setOff(m) && m.left >= -0.5 && m.right >= -0.5,
-        `${want} wide: the menu is inside the page, set off from it by an edge or a shadow, and its surface does not let what it stands over show through sharply`,
+        `${want} wide: the menu is inside the page, set off from it by an edge or a shadow, and its surface is opaque or blurs what is under it`,
         { border: m.border, shadow: m.shadow, bg: m.bg, blur: m.blur, left: m.left, right: m.right });
       check(!m.titleCut && rows.length >= 3 && rows.every((r) => !r.nameCut && r.box.name && r.box.desc && r.box.desc.top >= r.box.name.bottom - 0.5 && level(r.box.desc.left, r.box.name.left)
         && standsOut(r.descRgb, m.bgRgb)),
-        `${want} wide: its question and each mode's name are whole, each name over its description, the two starting at one left edge, the description readable on the menu`,
+        `${want} wide: its question and each mode's name are whole, each name is over its description and starts at the same left edge, and the description reads on the menu`,
         { title: m.titleCut, bg: m.bgRgb, rows: rows.map((r) => [r.name, r.nameCut, r.box.name, r.box.desc, r.descRgb]) });
       check(!!full && plain.length >= 2 && plain.every((r) => standsOut(full.nameRgb, r.nameRgb)) && standsOut(full.nameRgb, m.bgRgb) && standsOut(full.descRgb, m.bgRgb),
-        `${want} wide: Full access and its description in a colour of their own, apart from the other modes' names, that reads on the menu`, { full: full && [full.nameRgb, full.descRgb], plain: plain.map((r) => r.nameRgb), bg: m.bgRgb });
+        `${want} wide: Full access and its description in a colour that differs from the other modes' names and reads on the menu`, { full: full && [full.nameRgb, full.descRgb], plain: plain.map((r) => r.nameRgb), bg: m.bgRgb });
       check(rows.every((r) => !r.descCut), `${want} wide: no description is cut short with an ellipsis`, rows.map((r) => [r.name, r.descCut, r.descLines]));
       check(rows.every((r) => clear(r.bg)) && m.focus === 'menu', `${want} wide: opened by a click no row is lit, the current one only checked, and the menu holds the focus`, { focus: m.focus, bg: rows.map((r) => r.bg) });
       const drawn = rows.map((r) => ({ name: r.name, ...ICONS.against(r.mark, ICON_OF[r.name] || ''), box: r.markBox, words: r.wordsX, opacity: r.markOpacity, codicon: r.codicon }));
@@ -197,7 +194,7 @@ async function run(t) {
       check(drawn.every((d) => d.box && first.box && d.box[1] > 0 && level(d.box[1], first.box[1]) && level(d.box[2], first.box[2]) && level(d.box[0], first.box[0])
         && typeof d.words === 'number' && level(d.words, first.words) && d.box[0] + d.box[1] <= d.words + 0.5 && Number(d.opacity) > 0)
         && rows.every((r) => r.box.mark && r.box.mark.top >= r.box.row.top - 0.5 && r.box.mark.bottom <= r.box.row.bottom + 0.5),
-        `${want} wide: the icons are all of one size in one column, inside their rows, before the words and not over them, and every row's words start at one left edge`,
+        `${want} wide: the icons are all of one size in one column inside their rows, each ending before its row's words, and every row's words start at the same left edge`,
         drawn.map((d) => [d.name, d.box, d.words, d.opacity]));
       const ticked = rows.filter((r) => r.tick);
       const tick = ticked[0] && { name: ticked[0].name, current: ticked[0].current, ...ICONS.against(ticked[0].tick, 'tick'), box: ticked[0].tickBox, opacity: ticked[0].tickOpacity };
@@ -273,10 +270,10 @@ async function run(t) {
         const full = m && m.rows.find((r) => r.warn);
         const plain = m ? m.rows.filter((r) => !r.warn) : [];
         check(!!m && m.kind === kind && setOff(m),
-          `${name}: the menu is set off from the page by an edge or a shadow, and its surface does not let what it stands over show through sharply`,
+          `${name}: the menu is set off from the page by an edge or a shadow, and its surface is opaque or blurs what is under it`,
           { kind: m && m.kind, border: m && m.border, shadow: m && m.shadow, bg: m && m.bg, blur: m && m.blur, surface: want.surface });
         check(!!full && plain.length >= 2 && plain.every((r) => standsOut(full.nameRgb, r.nameRgb)) && standsOut(full.nameRgb, m.bgRgb) && standsOut(full.descRgb, m.bgRgb),
-          `${name}: Full access and its description in a colour of their own, apart from the other modes' names, that reads on the menu`,
+          `${name}: Full access and its description in a colour that differs from the other modes' names and reads on the menu`,
           full && { name: full.nameRgb, desc: full.descRgb, plain: plain.map((r) => r.nameRgb), bg: m.bgRgb, orange: want.orange });
         console.log(`  note  approval menu, ${name}: surface ${m && m.bg}, Full access ${full && full.nameColour}, the theme's chart orange ${want.orange}`);
         await page.keyboard.press('Escape');
