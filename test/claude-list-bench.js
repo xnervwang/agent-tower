@@ -120,7 +120,6 @@ function countReads() {
     longest = Math.max(longest, Date.now() - last);
     console.log(JSON.stringify({ listing, ms, rows: rows.length, user: rows.filter((r) => r.kind !== 'background').length, bytes: counter.got.bytes, opens: counter.got.opens, reads: counter.got.reads, longestTurnMs: longest, changes }));
   }
-  /* Wait for the reads a listing deferred; the engine reports a changed list once it has done them. */
   const t1 = Date.now();
   while (Date.now() - t1 < WAIT_S * 1000 && changes === 0) await new Promise((r) => setTimeout(r, 50));
   if (changes) {

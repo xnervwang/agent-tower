@@ -43,10 +43,10 @@ test('the page\'s colours: the icon\'s orange, and a deeper orange in a light th
   assert.equal(PAGE['--at-page-fill'], '#c35422');
   assert.equal(OUTSIDE_HC['--cc-mark'], '#ff8a5b');
   assert.equal(OUTSIDE_HC['--cc-clay'], '#c35422');
-  assert.equal(OUTSIDE_HC['--cc-orange'], '#d97757', 'Claude\'s own orange, kept for the panel\'s own figures');
+  assert.equal(OUTSIDE_HC['--cc-orange'], '#d97757', 'Claude\'s orange, for the panel\'s own figures');
 });
 
-test('a switch that is on, and the effort slider\'s fill beside it, are in the page\'s fill outside a high contrast theme', () => {
+test('outside a high contrast theme a switch that is on and the effort slider beside it use the page\'s fill', () => {
   const on = 'body:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)';
   assert.equal(of(LOOK, on).background, 'var(--at-page-fill)');
   const hcOn = 'body.vscode-high-contrast:not([data-agent="Codex"]) .switch-track.on:not(.ultracode)';

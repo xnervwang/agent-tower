@@ -86,5 +86,5 @@ test('the page hides the root\'s overflow and clips the body\'s, so nothing past
   const body = rule('body') || {};
   assert.equal(body.overflow, 'clip', 'body: overflow clip');
   assert.equal(body.position, 'relative');
-  assert.equal((rule('html, body') || {}).height, '100%', 'html and body are as high as the frame');
+  assert.equal((rule('html, body') || {}).height, '100%');
 });

@@ -55,7 +55,7 @@ test('a typed command\'s output is its result: a box of its lines, and the model
   const items = view(evs).items.filter((it) => it.kind === 'other');
   assert.deepEqual(items.map((it) => [O.otherStyle(it), it.switchedTo]), [['result', undefined], ['switch', 'claude-sonnet-5-5']],
     'the figures over two lines are a box; the model set is the line across the log');
-  /* One line of anything else is a line across the log too, and what a command wrote as an error a box. */
+  /* Any other one-line output is a line across the log too, and an error a command printed is a box. */
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Set effort level to high', state: 'done' }), 'switch');
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Unknown command', state: 'error' }), 'result');
   /* An answer the program gives as a note (noteForm) is still drawn as a note line. */
@@ -135,7 +135,7 @@ test('a call auto mode refused is Blocked: by the classifier\'s words, or by the
   const call = view(evs).items.find((it) => it.kind === 'tool');
   assert.equal(call.refusedBy, 'auto_mode');
   assert.equal(X.blockOf(call), 'Permission for this action has been denied. Reason: not asked for.', 'the transcript\'s refusal with other words shows them');
-  assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: 'Exit code 1' }), null, 'a failure is no refusal');
+  assert.equal(X.blockOf({ kind: 'tool', state: 'error', result: 'Exit code 1' }), null, 'an ordinary failure is not a refusal');
   const blocked = (it) => !!X.blockOf(it);
   const calls = [{ id: 'a', name: 'Bash', state: 'error', result: 'Exit code 2' }, { ...call, id: 'b' }, { id: 'c', name: 'Bash', state: 'done' }];
   assert.equal(FV.lineWords(calls, { blocked, exitCode: (it) => /Exit code/.test(it.result || '') }).text, 'Ran 2 commands · 1 failed · 1 blocked', 'Focus view\'s line counts it as blocked, after the failures');
@@ -207,7 +207,7 @@ test('an MCP call\'s list of records is a table: one column per key while there 
   assert.ok(wide.columns.length <= 3 && wide.columns.includes('id') && wide.columns.includes('title') && wide.columns.includes('state'), `the few columns that tell records apart: ${wide.columns}`);
   assert.ok(wide.restKeys > 0 && wide.rows[0].rest.length > 0, 'the other keys are each record\'s fields, counted');
   assert.equal(CS.records('{"version": 3}'), null, 'an object is fields, not a table');
-  assert.equal(CS.records('[1, 2, 3]'), null, 'a list of numbers is no table');
+  assert.equal(CS.records('[1, 2, 3]'), null, 'a list of numbers is not a table');
   assert.equal(CS.records('[{"a": [[1]]}, {"a": [[2]]}]'), null, 'nor one whose values are lists of lists');
   assert.equal(CS.records(JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ i })))), null, 'nor a short list of more than nine');
   assert.match(PAGE, /const recordsOut = listsOut \? CSAY\.records\(result\) : null;/);
