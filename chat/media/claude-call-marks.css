@@ -125,7 +125,8 @@ body[data-agent] .tool.cc-shell > .tool-head .tool-summary:not(:empty)::before {
 /* The name and what the call does are one run of words that wraps from the row's start, under the name, as the panel
    writes a Bash row, the row's state and buttons staying at its right on its first line; the description starts 3px and
    a space after the name, where the row's gap put it before. The space can end the line, so a description that does not
-   fit on the name's line starts right under the name. */
+   fit on the name's line starts right under the name, and the description wraps between its words as the panel's does,
+   rather than keep chat.css's one line, which ran past the row's end in a narrow page. */
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead {
   display: block;
   flex: 1 1 auto;
@@ -141,6 +142,7 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-
 }
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty) {
   margin-left: 0;
+  white-space: normal;
 }
 body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head > .tool-lead > .tool-summary:not(:empty)::before {
   white-space: normal;

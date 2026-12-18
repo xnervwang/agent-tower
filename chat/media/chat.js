@@ -3265,6 +3265,9 @@
   /* The rail kept off an open request on a Claude Code or OpenCode page, as a Codex page's timeline keeps it
      (rail-over.js). */
   const RO = !CT && window.RailOver ? window.RailOver.create() : null;
+  /* The rail of a narrow Claude Code or OpenCode page, which keeps no room beside the log there, drawn while it is in
+     use (rail-peek.js, claude-row-look.css). */
+  if (!CT && AGENT !== 'Codex' && window.RailPeek) window.RailPeek.create({ rail, log });
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
@@ -11301,6 +11304,12 @@
     if (pinFrame) return;
     pinFrame = requestAnimationFrame(() => { pinFrame = 0; updatePin(); });
   }
+  /* The pin placed now, in the frame the log moved in, as the Claude Code panel's sticky message moves with its rows:
+     when the message box grows or shrinks and the log, following its end, moves with it in the same frame. */
+  function placePinNow() {
+    if (pinFrame) { cancelAnimationFrame(pinFrame); pinFrame = 0; }
+    updatePin();
+  }
   function updatePin() {
     const users = view.pin ? userEntries : [];
     const top = log.getBoundingClientRect().top;
@@ -11386,12 +11395,14 @@
       const room = `${Math.ceil(pinTop + pinEl.getBoundingClientRect().height + below)}px`;
       if (log.style.scrollPaddingTop !== room) log.style.scrollPaddingTop = room;
     }
-    /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows. */
+    /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows; at its
+       sides it is not, nor the strip of the page's background beside it, which reaches the log's edges
+       (claude-pin-place.css). */
     const up = Math.round(place.up * 100) / 100;
     const shift = up > 0 ? `translateY(${-up}px)` : '';
     if (pinEl.style.transform !== shift) {
       pinEl.style.transform = shift;
-      pinEl.style.clipPath = shift ? `inset(${Math.round((up - pinTop) * 100) / 100}px -40px -40px)` : '';
+      pinEl.style.clipPath = shift ? `inset(${Math.round((up - pinTop) * 100) / 100}px -100vw -40px)` : '';
     }
     /* The arrow shows only for a message longer than its two lines. */
     pinMore.hidden = !pinOpen && pinText.scrollHeight <= pinText.clientHeight + 1;
@@ -17402,10 +17413,12 @@
     }
   };
   floatH();
-  /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
-     end shows, hides or wraps, a log scrolled to its end stays there. */
+  /* When the log is resized, the bottom bar grows (a list, attachments, a status line, the message box a line taller or
+     shorter) or the working line at the log's end shows, hides or wraps, a log scrolled to its end stays there, and the
+     pinned message is placed again in the same frame, before it is drawn, so that it moves with the rows rather than a
+     frame after them. */
   if (observed) {
-    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); schedulePin(); });
+    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); placePinNow(); });
     sized.observe(log);
     sized.observe(bottom);
     sized.observe(statusEl);
