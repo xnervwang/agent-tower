@@ -80,6 +80,7 @@
  * folded row says Thinking…, Started a command and why Run in background did not move a call (lib/t7-bg-focus.js).
  * Each conversation keeps its own Focus view on OpenCode and Claude Code pages, across a reload, and a new one starts as
  * agentTower.chat.focusView says (lib/focus-per-conversation.js).
+ * agentTower.chat.transcriptWidth sets how wide messages and the message box get on each agent's page (lib/transcript-width.js).
  * On a channel that signs in nowhere a Claude Code conversation is the sign-in page
  * Claude Code's panel shows, whose ways in sign in in a terminal, whose Cancel shows the conversation and which a refused
  * turn brings back; with an API key the command menu's Switch account shows that page, the info box names the folder of
@@ -3867,6 +3868,7 @@ async function main() {
     if (!real && step('t7-bg-ends')) await require('./lib/t7-bg-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('focus-per-conversation')) await require('./lib/focus-per-conversation').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
+    if (!real && step('transcript-width')) await require('./lib/transcript-width').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-session')) await require('./lib/t1-menu-session').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

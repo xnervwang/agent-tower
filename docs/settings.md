@@ -102,6 +102,7 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.codex.commentCodeLens` | `true` | User or Workspace | [Codex](codex.md#start-a-codex-conversation) |
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.transcriptWidth` | `wide` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |

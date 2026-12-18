@@ -2337,6 +2337,22 @@
           "scope": "application",
           "markdownDescription": "Keep your message pinned at the top of the conversation while you scroll through the reply to it. Click it to go back to the message."
         },
+        "agentTower.chat.transcriptWidth": {
+          "type": "string",
+          "enum": [
+            "narrow",
+            "medium",
+            "wide"
+          ],
+          "enumDescriptions": [
+            "Up to 768 pixels.",
+            "Up to 960 pixels.",
+            "Up to 1280 pixels."
+          ],
+          "default": "wide",
+          "scope": "application",
+          "description": "How wide messages and the message box can get on the chat pages."
+        },
         "agentTower.chat.conversationBrief": {
           "type": "boolean",
           "default": true,

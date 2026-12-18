@@ -56,7 +56,8 @@
  *              setFocus(on, id, panel) ('setFocusView'); its optional sub(id) is the line its subagent filter shows,
  *              which the page's filter sets through setSub(view, id, panel) ('setSubView'). Its optional userColor() gives agentTower.chat.userMessageColor, the
  *              colour of your own messages, which goes to the page as 'userColor' { color } after ownColor() has
- *              checked it, '' for none
+ *              checked it, '' for none; its optional width() gives agentTower.chat.transcriptWidth in pixels, which goes
+ *              to the page as 'width' { px }
  *
  * The page asks which paths in a reply are files ('checkPaths' { paths }, at most MAX_PATHS at a time) and
  * links those ('paths' { results: [{ path, ok }] }). A relative path counts only inside a workspace folder or the
@@ -2526,6 +2527,12 @@ ${files.scripts}
     let color = '';
     try { color = this.view && typeof this.view.userColor === 'function' ? ownColor(this.view.userColor()) : ''; } catch (_) { color = ''; }
     this.post({ type: 'userColor', color });
+    /* How wide messages and the message box can get (view.width(), agentTower.chat.transcriptWidth). */
+    if (this.view && typeof this.view.width === 'function') {
+      let px = 1280;
+      try { px = [768, 960, 1280].includes(this.view.width()) ? this.view.width() : 1280; } catch (_) { px = 1280; }
+      this.post({ type: 'width', px });
+    }
     /* The parts of the page its settings turn off (view.partsOff(), chat/index.js PAGE_PARTS). */
     let off = [];
     try { off = this.view && typeof this.view.partsOff === 'function' ? this.view.partsOff() : []; } catch (_) { off = []; }

@@ -888,6 +888,9 @@ function start(context, log, gate, channel, core) {
       return kept !== undefined ? kept : vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true;
     },
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
+    /* How wide messages and the message box can get, in pixels (agentTower.chat.transcriptWidth), as Claude Code's
+       panel takes claudeCode.transcriptWidth. */
+    width: () => ({ narrow: 768, medium: 960 })[vscode.workspace.getConfiguration(brand.prefix).get('transcriptWidth', 'wide')] || 1280,
     setFocus: (on, id, from) => {
       if (!viewRecord.setFocus(id, on === true)) return false;
       showElsewhere(id, from);
@@ -919,7 +922,7 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
-    else if ([...PAGE_PARTS, 'spinnerVerbs'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
+    else if ([...PAGE_PARTS, 'spinnerVerbs', 'transcriptWidth'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `Agent Tower: "${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); the colour of your own messages is left as the page draws it.`);

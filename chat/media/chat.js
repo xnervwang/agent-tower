@@ -20,7 +20,7 @@
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
- *               pin, toggle, sub }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
+ *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
  *               open }; each carries the extension
  *               host's `now`.
@@ -17031,6 +17031,10 @@
       for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.figuresFrom || e.item);
       if (AGENT !== 'Codex') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
+    } else if (m.type === 'width') {
+      /* How wide messages and the message box can get (agentTower.chat.transcriptWidth): the column every page lays out
+         its log, its pinned message, its requests and its message box in (chat.css --dock). */
+      if ([768, 960, 1280].includes(m.px)) document.body.style.setProperty('--dock', `${m.px}px`);
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);
