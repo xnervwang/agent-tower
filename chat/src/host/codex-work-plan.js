@@ -97,6 +97,12 @@ const PASS_WAIT_MS = 15 * 1000;
 const TRUST_ROUNDS = 3;
 /* The question of the trust dialog and of the pages' ask. */
 const QUESTION = 'Trust the work plan hooks in Codex?';
+/* What the Trust command says when no hook waits for trust: all of them are trusted only where Codex lists some. With
+   its plugins feature off it lists none, and with the plugin not loaded none of the plugin's. */
+const ALL_TRUSTED = 'Every work plan hook in Codex is trusted already.';
+const PLUGINS_OFF = 'Codex has its plugins feature off (features.plugins is false in config.toml), so it loads no plugin and runs none of '
+  + 'the work plan hooks. There is nothing to trust while it is off.';
+const NO_HOOKS = 'Codex lists no hook of the work plan plugin, so there is nothing to trust. It lists them once it loads the plugin.';
 /* The answers the pages' ask takes (answerTrustAsk). */
 const PICKS = Object.freeze(['trust', 'show', 'later']);
 const HOOKS_SCHEME = 'agenttower-codex-hooks';
@@ -298,6 +304,10 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   let keptOnce = false;
   let codexHome = '';
   let review = [];
+  /* How many of the plugin's hooks Codex listed the last time (null before any listing), and whether its plugins feature
+     was off the last time the trust dialog looked (listIn). */
+  let listedTotal = null;
+  let pluginsOff = false;
   /* Whether a pass has listed the hooks waiting for trust in this window. */
   let listed = false;
   /* Those hooks as the window last listed them, by key, hash and status (onDidChangeHooks). */
@@ -445,7 +455,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try {
       const st = await e.pluginHooks({ cwds: cwds() });
       review = st && Array.isArray(st.review) ? st.review : [];
-    } catch (err) { fault(`listing the hooks failed: ${msgOf(err)}`); review = []; }
+      listedTotal = st && Number.isInteger(st.total) ? st.total : null;
+    } catch (err) { fault(`listing the hooks failed: ${msgOf(err)}`); review = []; listedTotal = null; }
     listed = true;
     problems.trust = review.length ? NOT_TRUSTED : null;
   }
@@ -459,7 +470,11 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   }
   /* The hooks listed for the trust dialog, with the Codex home they are in, which the trust is checked against. */
   async function listIn(e) {
-    try { const st = await e.pluginStatus({ python }); if (st && st.home) codexHome = st.home; } catch (err) { say(`reading Codex's home failed: ${msgOf(err)}`); }
+    try {
+      const st = await e.pluginStatus({ python });
+      if (st && st.home) codexHome = st.home;
+      pluginsOff = !!(st && st.pluginsOff);
+    } catch (err) { say(`reading Codex's home failed: ${msgOf(err)}`); }
     await listHooks(e);
   }
 
@@ -751,7 +766,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
       const home = codexHome;
       note();
       if (!hooks.length) {
-        if (command) tell('Every work plan hook in Codex is trusted already.');
+        if (command) tell(pluginsOff ? PLUGINS_OFF : listedTotal === 0 ? NO_HOOKS : ALL_TRUSTED);
         else if (installed) tell(INSTALLED_NOTE);
         trustedNow();
         return true;
@@ -982,4 +997,5 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
   };
 }
 
-module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS, QUESTION, PICKS };
+module.exports = { createCodexWorkPlan, localOpener, codexProgram, dataDirOf, KEYS, OWN_SWITCHES, COMMANDS, CONTEXT, EVERY_MS, SOON_MS, WATCH_MS, QUESTION, PICKS,
+  ALL_TRUSTED, PLUGINS_OFF, NO_HOOKS };
