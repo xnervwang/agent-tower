@@ -10,7 +10,10 @@
  * speak, the first twice, and a supervisor sends a message: the three marks take the palette's first three colours in
  * the order the senders first speak (chat.css [data-peer-slot]), the first sender's second message the same as its
  * first, the supervisor's message its purple bar; the same after a second reload, and in Dark Modern and Light Modern.
- * The settings and the theme go back as they were.
+ * Then a long conversation, whose page draws only its latest turns first: the two senders there take the first two
+ * colours, the same after another reload, since the machine keeps the order for the conversation; Show older messages
+ * brings in the turns before them, where the first of them spoke earlier and another sender too, and the two keep their
+ * colours while the earlier one takes the third. The settings and the theme go back as they were.
  */
 const common = require('./t3-replies-common');
 const { PEERS } = require('../helper/stand-in-turns/claude-peer-colors');
@@ -93,10 +96,60 @@ async function steps(t, reloaded) {
         }
       }
     }
+    await theme(THEMES[0][1]);
+    await longOne(t, reloaded);
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);
   }
   return c;
+}
+
+/* In the page: presses Show older messages; whether there was one. */
+function older() {
+  const b = [...document.querySelectorAll('#log button')].find((x) => x.getClientRects().length && (x.classList.contains('earlier-btn') || /Show older messages/.test(x.textContent || '')));
+  if (b) b.click();
+  return !!b;
+}
+
+/* The long conversation, in a tab of its own, its page found again by its id after each reload. */
+async function longOne(t, reloaded) {
+  const { call, check, until } = t;
+  const c = await common.open(t, 'peer-colors-long', { CLAUDE_STAND_IN_TRANSCRIPT: '1' });
+  if (!c) return;
+  try {
+    await c.send('[turn:claude-peer-colors] long');
+    if (!check(!!(await c.ended(PEERS.done, 30000)), 'the stand-in writes the long conversation', await c.state().catch(() => null))) return;
+    const [a, b, cc] = PEERS.senders.map((x) => x.title);
+    const read = () => c.f.evaluate(readMarks).catch(() => null);
+    const reopen = async () => {
+      await reloaded();
+      let f = await c.again(30000);
+      if (!f) {
+        await call(`const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg);
+          if (x) await vscode.commands.executeCommand("vscode.openWith", x.input.uri, "agentTower.chat.chat", { viewColumn: x.group.viewColumn, preview: false }); return !!x;`, c.id).catch(() => false);
+        f = await c.again(30000);
+      }
+      return f;
+    };
+    const late = (r) => !!r && r.marks.length === 2 && r.marks[0].name === cc && r.marks[1].name === a && r.marks[0].fill === FIRST_THREE[0] && r.marks[1].fill === FIRST_THREE[1];
+    for (const label of ['drawn from its transcript with only its latest turns', 'opened again after another reload']) {
+      if (!check(!!(await reopen()), `long conversation, ${label}: its tab has its page again`)) return;
+      const r = await until(async () => { const v = await read(); return v && v.marks.length >= 2 ? v : null; }, 30000, 200);
+      check(late(r), `long conversation, ${label}: only the latest turns show, ${cc} and then ${a}, in the palette's first two colours; ${b} is not drawn yet`, r);
+    }
+    /* Show older messages until the turns where the first two senders spoke are in. */
+    let r = null;
+    for (let i = 0; i < 8; i++) {
+      await c.f.evaluate(older).catch(() => false);
+      r = await until(async () => { const v = await read(); return v && v.marks.some((m) => m.name === b) ? v : null; }, 5000, 200);
+      if (r) break;
+    }
+    const by = (name) => (r ? r.marks.filter((m) => m.name === name).map((m) => m.fill) : []);
+    check(!!r && by(cc).every((x) => x === FIRST_THREE[0]) && by(a).length === 2 && by(a).every((x) => x === FIRST_THREE[1]) && by(b).length === 1 && by(b)[0] === FIRST_THREE[2],
+      `long conversation, Show older messages: ${a}'s earlier message keeps ${a}'s colour, ${cc} keeps its own, and ${b}, first drawn now, takes the third`, r);
+  } finally {
+    await c.close();
+  }
 }
 
 module.exports = { run, readMarks, FIRST_THREE };

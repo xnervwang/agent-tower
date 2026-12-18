@@ -886,6 +886,10 @@ class ChatPanel {
        this channel, so that the slash menu has them from the start, as Claude Code's panel: `commandsStore`
        { get(engine, where), set(engine, list, where) }, `where` as commandsPlace gives it (src/host/known-commands.js). */
     this.commandsStore = opts.commandsStore && typeof opts.commandsStore.get === 'function' ? opts.commandsStore : null;
+    /* The order other conversations' senders first spoke in each conversation, which the page colours their marks by,
+       one for the whole machine (src/host/peer-order.js): given to the page before it draws the conversation, and a
+       sender it draws first put after the others. */
+    this.peerOrder = opts.peerOrder && typeof opts.peerOrder.get === 'function' && typeof opts.peerOrder.add === 'function' ? opts.peerOrder : null;
     if (!(Array.isArray(this.commands) && this.commands.length)) this.commands = this.knownCommands();
     this.findFiles = typeof opts.findFiles === 'function' ? opts.findFiles : null;
     /* Whether Claude Code trusts the conversation's folder, asked before its program starts (`trustGate`,
@@ -1997,8 +2001,16 @@ ${files.scripts}
   }
 
   /* `shift`: how many items came in above the ones the page had (loadEarlier). */
+  /* The order the conversation's other senders first spoke in, as the machine keeps it (this.peerOrder). */
+  postPeerOrder() {
+    if (!this.peerOrder || !this.conversation) return;
+    let keys = [];
+    try { keys = this.peerOrder.get(this.conversation.id); } catch (_) { keys = []; }
+    this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
+  }
   sendReset(shift = 0) {
     this.posted = this.state;
+    this.postPeerOrder();
     this.post({ type: 'reset', ...vm.toView(this.state), ...(shift > 0 ? { shift } : {}) });
     this.postSound();
     this.postOptions();
@@ -2865,6 +2877,14 @@ ${files.scripts}
         this.logLine(`the chat page${who} could not draw ${row}: ${line(msg.what, 300) || 'unknown error'}${at ? ` (${at})` : ''}`);
         break;
       }
+      /* A sender the page drew first: it goes after the others, and the page gets the order as it is now. */
+      case 'peerOrder':
+        if (this.peerOrder && this.conversation && Array.isArray(msg.keys)) {
+          let keys = [];
+          try { keys = this.peerOrder.add(this.conversation.id, msg.keys.slice(0, 20)); } catch (_) { keys = []; }
+          this.post({ type: 'peerOrder', keys, conversation: this.conversation.id });
+        }
+        break;
       case 'ready':
         this.ready = true;
         this.pageMarks = pageMarksOf(msg.bookmarks);
