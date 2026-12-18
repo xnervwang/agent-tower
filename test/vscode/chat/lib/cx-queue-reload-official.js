@@ -23,7 +23,9 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const OFFICIAL = 'openai.chatgpt@26.1215.22330';
+/* openai.chatgpt at the version the comparisons pin, or the one AGENT_TOWER_CHAT_CODEX_OFFICIAL names (an id@version,
+   or a .vsix, for a machine with no way to the marketplace): lib/cx-compare.js official(). */
+const { official } = require('./cx-compare');
 const FIRST = 'Queue check: the first message, answered slowly';
 const FOLLOW = 'Queue check: a follow-up queued while the turn runs';
 const FIRST_MS = 20000;
@@ -148,7 +150,7 @@ async function run(t) {
   try {
     // Codex's own page; where it cannot be looked at, Agent Tower's still is.
     official: try {
-      v = await instance('cx-queue-reload-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || OFFICIAL], tower: false, extra: { CODEX_HOME: offHome } });
+      v = await instance('cx-queue-reload-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || official()], tower: false, extra: { CODEX_HOME: offHome } });
       const frames = async () => {
         const got = [];
         for (const f of v.page.frames()) {
