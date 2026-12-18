@@ -37,6 +37,15 @@ const PRIORITY = 99;
 
 /* The name to show for an extension: SELF_NAME for this one, else the displayName from its manifest (`seen` holds the
    dependents found installed), else its id. */
+/* The words in the list's box: the extensions the mode is for by name, while that fits. VS Code draws a quick pick's
+   placeholder whole or cut off at the box's edge, with no ellipsis; the box is 62% of the window's width, at most 600
+   px, and PLACEHOLDER_MAX characters fit in it from a window about 800 px wide. Longer, it says each extension. */
+const PLACEHOLDER_MAX = 60;
+const EACH_PLACEHOLDER = 'What each extension may add to the agent\'s context';
+function placeholderOf(names) {
+  const named = `What ${nameList(names)} may add to the agent's context`;
+  return names.length && names.length < 3 && named.length <= PLACEHOLDER_MAX ? named : EACH_PLACEHOLDER;
+}
 const nameOf = (id, seen = []) => (id === SELF ? SELF_NAME : (seen.find((d) => d.id === id) || {}).name || id);
 
 /* The four items of the status bar's list. The tick for the mode in effect goes in the description: an icon before the
@@ -239,9 +248,8 @@ function create(host, opts = {}) {
     const items = pickItems(now);
     const qp = vscode.window.createQuickPick();
     qp.title = 'Token mode';
-    /* The extensions the mode is for by name, this one's when there are none; three names no longer fit the box. */
-    const names = users().length ? users().map((id) => nameOf(id, seen())) : [SELF_NAME];
-    qp.placeholder = names.length < 3 ? `What ${nameList(names)} may add to the agent's context` : 'What each extension may add to the agent\'s context';
+    /* The extensions the mode is for, this one when there are none. */
+    qp.placeholder = placeholderOf(users().length ? users().map((id) => nameOf(id, seen())) : [SELF_NAME]);
     qp.matchOnDetail = true;
     qp.items = items;
     qp.activeItems = items.filter((i) => i.mode === now);
@@ -290,4 +298,4 @@ function create(host, opts = {}) {
   };
 }
 
-module.exports = { create, pickItems, settingsQuery, features, tipLines, codexLine, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
+module.exports = { create, placeholderOf, PLACEHOLDER_MAX, pickItems, settingsQuery, features, tipLines, codexLine, START_KEY, EARLIER_KEYS, COMMAND, TOKEN_COSTS, MORE, CHOOSE, ASK_HEAD, askText, PRIORITY };
