@@ -26,8 +26,9 @@
  *                open in the official panels with Move to Agent Tower, any other one with Escape.
  *   6  reload    both windows are reloaded.
  *   7  cache     with Codex Plus's copy of the work plan plugin in Codex's cache (put there by its release with the
- *                plugin), both windows are reloaded once more, and the copy goes once no codex program started before
- *                Agent Tower found its registration gone (src/engines/codex/plugin-strays.js dropOldCaches).
+ *                plugin), the copy goes once no codex program started before Agent Tower found its registration gone
+ *                (src/engines/codex/plugin-strays.js dropOldCaches): after the reload of part 6, or else after one
+ *                more of both windows.
  *
  * Part 2 also puts the model of one conversation as Claude Code Plus keeps it, and Agent Plus's entry for another, in
  * their storage folders of the profile; after part 4 they must be in the Claude engine's folder for the machine,
@@ -297,19 +298,23 @@ async function run(t) {
   await t.shot('corpus-switch-03-after', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-switch'],
     expect: 'Window S-A after the old extensions were uninstalled and the window reloaded: Agent Tower\'s conversation list in the side bar. Not: Agent Plus\'s list, an error.' });
 
-  /* 7. Codex Plus's copy in Codex's cache. */
+  /* 7. Codex Plus's copy in Codex's cache: a window's pass may have taken it already, once the uninstall changed
+     config.toml and the reload above started every codex program anew; else it is noted, and goes after one more. */
   if (cacheBefore) {
-    const noted = await until(() => (!fs.existsSync(oldCache) || fs.existsSync(leftRecord) ? true : null), 90000, 1000);
+    const first = await until(() => (!fs.existsSync(oldCache) ? 'gone' : fs.existsSync(leftRecord) ? 'noted' : null), 90000, 1000);
     const at = Number((readJson(leftRecord) || {}).at) || 0;
-    await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
-    await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
-    const gone = await until(() => (!fs.existsSync(oldCache) ? true : null), 90000, 1000);
+    let gone = first === 'gone';
+    if (first === 'noted') {
+      await Promise.all([a.reload(), b ? b.reload() : null].filter(Boolean).map((p) => p.catch(() => null)));
+      await until(() => a.call(`${CHAT} return !!(api && api.test);`).catch(() => false), 90000);
+      gone = !!await until(() => (!fs.existsSync(oldCache) ? true : null), 90000, 1000);
+    }
     const starts = await require(path.join(REPO, 'src', 'engines', 'codex', 'codex-starts.js')).codexStarts();
-    const older = Array.isArray(starts) ? starts.filter((ms) => !(ms > at)).length : null;
-    const cache = { noted: !!noted, at, gone: !!gone, starts, older, left: fs.existsSync(leftRecord) };
+    const older = Array.isArray(starts) && at ? starts.filter((ms) => !(ms > at)).length : null;
+    const cache = { first, at, gone, starts, older, left: fs.existsSync(leftRecord) };
     keep('codex-cache', cache);
-    check(!!noted && at > 0, 'corpus-switch: once Codex Plus is gone, Agent Tower notes when it first found its copy in Codex\'s cache with nothing in config.toml naming it', cache);
-    check(!!gone || (older !== null && older > 0), `corpus-switch: after another reload the copy is gone from Codex's cache${gone ? '' : ', or a codex program started before that time still runs'}`, cache);
+    check(!!first, 'corpus-switch: once Codex Plus is gone, Agent Tower notes when it first found its copy in Codex\'s cache with nothing in config.toml naming it, or has removed the copy already', cache);
+    check(gone || (older !== null && older > 0), `corpus-switch: ${first === 'gone' ? 'the copy is gone from Codex\'s cache after the switch' : `after another reload the copy is gone from Codex's cache${gone ? '' : ', or a codex program started before that time still runs'}`}`, cache);
     if (!gone) t.note(`corpus-switch: Codex Plus's copy stays in Codex's cache: ${older === null ? 'the starts of the codex programs could not be told' : `${older} codex program(s) started before ${new Date(at).toISOString()} still run`}`);
   } else t.note('corpus-switch: Codex Plus put no copy of the work plan plugin in Codex\'s cache (a release without it); the cache check is not made');
 
