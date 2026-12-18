@@ -26,8 +26,9 @@
  * the whole indent, even when the name does not fit there, so that no row holds only the indent; and no character of
  * the block is drawn past its edge. Last, on a Codex page 346px wide, a reply's long code line breaks while the block's
  * Wrap button is pressed; with Wrap let go it is one row that the block scrolls sideways, and its text and what Copy
- * puts on the clipboard stay the same. In a zoomed-out window the lengths may be off by one screen pixel
- * (screen-px.js). The theme the window had is put back at the end.
+ * puts on the clipboard stay the same; scrolled to its right end, the block has the line's last character inside it,
+ * and with Wrap pressed again the line breaks over the rows it took at first, its text unchanged. In a zoomed-out
+ * window the lengths may be off by one screen pixel (screen-px.js). The theme the window had is put back at the end.
  */
 const C = require('./t2-cards');
 const SP = require('./screen-px');
@@ -50,6 +51,31 @@ function readCodexWrap() {
   return { button: !!btn, wrapped: code.classList.contains('wrapped'), pressed: btn ? btn.getAttribute('aria-pressed') : null,
     space: getComputedStyle(line).whiteSpace, rows: tops.size, text: pre.textContent.replace(/\n$/, ''),
     scrolls: pre.scrollWidth > pre.clientWidth + 1, widths: [pre.scrollWidth, pre.clientWidth] };
+}
+/* Scrolls the last reply's code block on a Codex page to its right end, then reads where its line's first and last
+   characters other than spaces are drawn against the inside of the block (its box less its edges and scroll bar):
+   `end`, whether the last lies wholly inside it, and `start`, whether the first has gone out of it on the left; and
+   `covered`, the class of each of the block's buttons drawn over the last (Wrap and Copy float at its top right). */
+function scrollCodexEnd() {
+  const pre = [...document.querySelectorAll('#log .msg.reply .code pre')].pop();
+  const line = pre && pre.querySelector('code .code-line');
+  if (!line) return null;
+  const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) if (/\S/.test(n.data)) texts.push(n);
+  if (!texts.length) return null;
+  pre.scrollLeft = pre.scrollWidth;
+  const charBox = (n, i) => { const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); return r.getBoundingClientRect(); };
+  const last = texts[texts.length - 1];
+  const a = charBox(texts[0], texts[0].data.search(/\S/)), z = charBox(last, last.data.search(/\S\s*$/));
+  const left = pre.getBoundingClientRect().left + parseFloat(getComputedStyle(pre).borderLeftWidth), right = left + pre.clientWidth;
+  const slack = 0.5 + 1 / window.devicePixelRatio;
+  const covered = [...pre.parentElement.querySelectorAll(':scope > button')].filter((b) => {
+    const r = b.getBoundingClientRect();
+    return Number(getComputedStyle(b).opacity) > 0 && r.left < z.right && r.right > z.left && r.top < z.bottom && r.bottom > z.top;
+  }).map((b) => b.className);
+  return { scrollLeft: pre.scrollLeft, most: pre.scrollWidth - pre.clientWidth, inside: [left, right], first: [a.left, a.right], last: [z.left, z.right],
+    char: last.data.trim().slice(-1), end: z.left >= left - slack && z.right <= right + slack, start: a.right <= left + slack, covered };
 }
 
 /* The red, green, blue and alpha of a computed colour, `color(srgb r g b)` or `rgb(r, g, b)` with an alpha or not,
@@ -442,6 +468,9 @@ async function run(t) {
           || await chat.evaluate(readCodexWrap);
         check(!!off && off.pressed === 'false' && off.space === 'pre' && off.rows === 1 && off.scrolls && off.text === CX_CODE,
           'Codex: with Wrap let go the line is a single row that the block scrolls sideways, its text unchanged', off);
+        const end = await chat.evaluate(scrollCodexEnd);
+        check(!!end && end.scrollLeft > 0 && end.end, 'Codex: scrolled to its right end, the block has the line\'s last character inside it', end);
+        console.log(`  note  code-block-ink: scrolled to its right end, the Codex line's last character lies under ${end && end.covered.length ? end.covered.join(' and ') : 'none of the block\'s buttons'}`);
         const NOTHING = 'code-block-ink: nothing copied yet';
         const clipWas = await call('return await vscode.env.clipboard.readText();').catch(() => '');
         await call('await vscode.env.clipboard.writeText(arg); return true;', NOTHING).catch(() => {});
@@ -450,6 +479,11 @@ async function run(t) {
         check(clip === CX_CODE, 'Codex: and Copy takes the line as it is, whether the block wraps or not', { clip });
         await call('await vscode.env.clipboard.writeText(arg); return true;', clipWas || '').catch(() => {});
         await chat.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.reply .code > .wrap-code')].pop(); if (b && !b.parentElement.classList.contains('wrapped')) b.click(); });
+        const back = await until(async () => { const x = await chat.evaluate(readCodexWrap); return x && x.wrapped && x.rows >= 2 ? x : null; }, 5000, 100)
+          || await chat.evaluate(readCodexWrap);
+        check(!!back && !!on && back.pressed === 'true' && back.rows === on.rows && !back.scrolls,
+          'Codex: with Wrap pressed again the line breaks over as many rows as at first, and the block does not scroll sideways', { on, back });
+        check(!!back && back.text === CX_CODE, 'Codex: and its words are as they were', back);
         await chat.evaluate(() => { document.documentElement.style.width = ''; document.body.style.width = ''; });
       }
     } finally {
