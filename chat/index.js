@@ -2452,7 +2452,7 @@ function start(context, log, gate, channel, core) {
     const known = async (id) => { for (let i = 0; i < OFFICIAL_TABS_KNOWN_TRIES && !backend.engineOf(id); i++) await new Promise((r) => setTimeout(r, 500)); };
     const titled = (title) => [...titles].filter(([id, t]) => t.trim() === title && backend.engineOf(id) === 'claude').map(([id]) => id);
     const moving = { vscode, log, panelProcesses, alive: claudeProcs.isAlive, end: (pid) => process.kill(pid, 'SIGTERM'), titleOf, titled,
-      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); } };
+      chatTabs, open: async (id, viewColumn) => { await known(id); return openSession(id, 'tab', { viewColumn }); }, state: context.workspaceState };
     const oldInstalled = () => oldExtensions.found(vscode.extensions.all).length > 0;
     /* Whether Agent Tower's first gather on this machine ran while they were installed (src/switchover/state.js). */
     const oldBefore = () => { try { return require('../src/switchover/state').read().gathers.some((g) => g && g.final === false); } catch (_) { return false; } };
@@ -4094,6 +4094,7 @@ function start(context, log, gate, channel, core) {
       moveOfficialTabs: () => offerOfficialTabs(true),
       /* What this workspace's state says of the offer: asked, and the replaced extensions seen at a start since. */
       officialTabsState: () => ({ asked: context.workspaceState.get(officialTabs.ASKED) === true, oldSeen: context.workspaceState.get(officialTabs.OLD_SEEN) === true,
+        pending: officialTabs.pendingOf(context.workspaceState).map((p) => p.session),
         marked: context.workspaceState.get(officialTabs.MARK) === officialTabs.BUILD_MARK }),
       /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
       storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),

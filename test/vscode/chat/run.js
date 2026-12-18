@@ -5751,6 +5751,10 @@ async function main() {
     /* The Supervisor panel while a new Claude Code conversation with no message yet is in front: it shows "Managed by
        this new conversation". On the stand-in claude program (lib/claude-supervisor-untitled.js). */
     if (!real && step('claude-supervisor-untitled')) await require('./lib/claude-supervisor-untitled').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The Supervisor panel's rows at 300 and 500 pixels: a ticked row's state and "a supervisor" drawn whole, on a line
+       of their own where the panel is narrow, and the Supervisor box naming a conversation with no message yet as its
+       row does (lib/supervisor-narrow.js). */
+    if (!real && step('supervisor-narrow')) await require('./lib/supervisor-narrow').run({ page, call, check, shot, until, sleep, out: OUT });
     /* A Claude Code page's right-click menu, matching the Claude Code panel's: on the conversation, Cut, Copy and Paste,
        then Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation; on a link to a web page or a
        file, only the link's two items; on words selected in a reply, Quote Reply Text between the two groups. The

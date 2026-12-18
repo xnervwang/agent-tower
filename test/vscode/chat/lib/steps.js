@@ -532,6 +532,7 @@ const NEEDS = {
   'claude-keyboard-stops': [],
   'claude-sub-rows': [],
   'claude-supervisor-untitled': [],
+  'supervisor-narrow': [],
   'claude-page-menu': [],
   'claude-card-controls': [],
   'claude-mcp-form-card': [],
