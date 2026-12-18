@@ -186,7 +186,7 @@ const ZONE_KEY = `${brand.prefix}.timeZone`;
 const CONTEXT_FORK = `${brand.prefix}.canFork`;
 /* The paths of the chat tabs' URIs whose conversation can be renamed, and of those of Codex conversations, for a tab's
    right-click menu (`resourcePath in …`); and whether the chat tab in front is a Codex conversation's, for the page's.
-   A Codex conversation has Mark as Unread and then Rename at the foot of those menus, as Codex Plus has them. */
+   A Codex conversation has Mark as Unread and then Rename at the foot of those menus. */
 const CONTEXT_RENAME_TABS = `${brand.prefix}.renamableTabs`;
 const CONTEXT_CODEX_TABS = `${brand.prefix}.codexTabs`;
 const CONTEXT_CODEX_FRONT = `${brand.prefix}.codexInFront`;
@@ -202,7 +202,7 @@ const CONTEXT_CODEX_ADDS = `${brand.prefix}.codexChatLast`;
    editor go to that panel and not here (package.json keybindings). */
 const CONTEXT_OTHER_CHAT = `${brand.prefix}.otherChatLast`;
 const OTHER_CHAT = /claudeVSCodePanel/;
-/* Whether the chat pages chime. The footer's button sets it, and it stays on until muted, as in Claude Code Plus. */
+/* Whether the chat pages chime. The footer's button sets it, and it stays on until muted. */
 const SOUND_KEY = `${brand.prefix}.sound`;
 /* The agent New Conversation starts now (newEngine), for the editor title bar's buttons. */
 const NEW_ENGINE = `${brand.prefix}.newEngine`;
@@ -709,7 +709,7 @@ function start(context, log, gate, channel, core) {
     inHost: (id) => hostUnshown(id),
     openUnshown: (id) => openUnshown(id),
     letGo: (id) => manager.letGo(id),
-    /* A Codex conversation keeps no model file while the work plan is off, as Codex Plus refuses then. */
+    /* A Codex conversation keeps no model file while the work plan is off, and a model change is refused then. */
     planOn: () => codexPlanOn(false),
     keep: (id, choice) => backend.keepSupervisorChoice(id, choice),
     title: (id) => { const s = manager.snapshot(id); return s ? marks.withoutMarks(s.title) : ''; },
@@ -763,8 +763,8 @@ function start(context, log, gate, channel, core) {
   /* Its hooks are offered for trust only once a conversation started or opened here is Codex's, as OpenCode is offered
      for download only once one is OpenCode's. */
   /* Whether a Claude Code or Codex conversation can be a supervisor here: the token mode does not unload the work plan
-     plugin, which gives a supervisor its tools and its list each turn, as Claude Code Plus lists one; for Codex, as
-     Codex Plus lists one, also while the work plan is on and Codex loads this copy of the plugin (nothing on the row
+     plugin, which gives a supervisor its tools and its list each turn; for Codex, also while the work plan is on and
+     Codex loads this copy of the plugin (nothing on the row
      above the plan). OpenCode's plugin gives its tools in every mode, so an OpenCode conversation is listed in every mode. */
   const supervisesWith = (engine) => {
     try {
@@ -793,7 +793,7 @@ function start(context, log, gate, channel, core) {
     codexHome: () => codexAgent.home(process.env, os.homedir()), trusted: () => vscode.workspace.isTrusted !== false, log });
   subs.push(planSweep);
   planSweep.start();
-  /* Whether the work plan runs in Codex here, as Codex Plus counts it (src/codex-plan-on.js): the token mode and
+  /* Whether the work plan runs in Codex here (src/codex-plan-on.js): the token mode and
      agentTower.chat.workPlan keep it on; with `full`, also outside Restricted Mode, with the plugin installed in Codex
      and no other copy keeping the plans. The Codex source lists 'supervise' and 'setModel' and gives plan paths by it,
      and a supervisor's model change to a Codex conversation is refused while it is off. */
@@ -1837,7 +1837,7 @@ function start(context, log, gate, channel, core) {
     return e === 'claude' ? 'Claude Code' : e === 'codex' ? 'Codex' : 'OpenCode';
   }
 
-  /* The information box's rows (src/host/info-rows.js): Claude Code Plus's six, and for OpenCode the version running. */
+  /* The information box's rows (src/host/info-rows.js): its six, and for OpenCode the version running. */
   async function infoRows(id) {
     const e = manager.get(id);
     const engine = backend.engineOf(id) || 'opencode';
@@ -2028,7 +2028,7 @@ function start(context, log, gate, channel, core) {
   /* A chat tab VS Code restored behind another and has not shown since holds conversation `id` without a page, so the
      conversation is not open yet; restoredTab() says so. loadTab() brings that tab to the front of its group, which
      builds its page and opens the conversation, and resolves whether it opened within LOAD_TAB_MS: a message for it is
-     handed over then, as Codex Plus brings such a tab forward to hand it one. */
+     handed over then. */
   const LOAD_TAB_MS = 20000;
   const restoredTab = (id) => !manager.has(id) && chatTabs(id).length > 0;
   /* The conversations of every such tab of this window. */
@@ -2958,7 +2958,7 @@ function start(context, log, gate, channel, core) {
       if (!backend.canRename(id)) { tell(`${engineLabel(id)} cannot rename this conversation from here.`); return false; }
       if (unnamable(id)) { tell('A temporary Codex conversation cannot be renamed: Codex keeps no record of it to hold the name. Keep it first.'); return false; }
       const s = manager.snapshot(id);
-      /* A Codex conversation's box asks as Codex Plus's does, the others' as Claude Code's Rename Session Tab; the title
+      /* A Codex conversation's box asks in words of its own, the others' as Claude Code's Rename Session Tab; the title
          it starts with is selected whole. */
       const codexBox = backend.engineOf(id) === 'codex';
       const prompt = codexBox ? 'A new title for this Codex conversation' : 'Rename session tab';
@@ -2970,7 +2970,7 @@ function start(context, log, gate, channel, core) {
       /* The sidebar's Codex conversation that waits has no thread to hold a name: the name is kept for the one its first
          message starts. */
       if (standsByHere(id)) { nameStandby(id, cleanTitle(title)); return true; }
-      /* Codex refusing says why in Codex Plus's words. */
+      /* Codex refusing says why, in words of its own. */
       try { await titleRecords.rename(id, cleanTitle(title), { by: 'user' }, renameConversation); } catch (e) {
         fail(backend.engineOf(id) === 'codex' ? 'Codex could not rename it' : "Couldn't rename the conversation", e); return false;
       }
@@ -3724,7 +3724,7 @@ function start(context, log, gate, channel, core) {
       elsewhere: (id) => openedElsewhere.get(id) || '', log,
       /* A Claude Code conversation run in a terminal or by claude --bg asks through its transcript (src/host/retitle.js). */
       ...(a.engine === 'claude' ? { transcriptOf: (id) => require('../src/engines/claude/sessions').transcriptOf(id, { env: { ...process.env, CLAUDE_CONFIG_DIR: a.home(process.env, os.homedir()) } }) } : {}),
-      /* And a Codex conversation no window shows through its rollout, as Codex Plus confirms the call. */
+      /* And a Codex conversation no window shows through its rollout, where the call is confirmed. */
       ...(a.engine === 'codex' ? { rolloutOf: ((files) => (id) => files.of(id))(require('./src/host/rollout-file').createRolloutFiles({ home: () => a.home(process.env, os.homedir()) })) } : {}) });
   }
   const retitles = {
@@ -3809,7 +3809,7 @@ function start(context, log, gate, channel, core) {
     return vscode.commands.executeCommand('setContext', CONTEXT_AGENT_TOWER, r.accepted);
   }).catch((e) => log(`Agent Tower registration failed: ${(e && e.message) || e}`));
   /* Registers these pages' Claude Code and Codex conversations with Agent Tower. The window tests give the two ids up
-     while stand-ins of Claude Code Plus and Codex Plus register them, and take them back after (engineSources in the
+     while stand-in sources register them, and take them back after (engineSources in the
      tests' handle). */
   let engineSources = null;
   const startEngineSources = () => {

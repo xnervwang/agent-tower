@@ -212,7 +212,7 @@ const ORIGIN_NOTES = Object.freeze({
   scheduled: (agent) => `${agent} started this turn on its own, for a scheduled prompt.`,
   event: (agent) => `${agent} started this turn on its own, for an event from outside the conversation.`,
 });
-/* The origins of a turn the agent began that end without a chime, as Claude Code Plus plays none for them: a scheduled
+/* The origins of a turn the agent began that end without a chime: a scheduled
    prompt, another conversation's message, a subagent's report or what it sent while it ran, an event from outside the
    conversation (a channel's message, a timer or a check-in Claude Code tells the model of) and a notice Agent Tower sent
    ('notice', NOTICE_HEAD), whose turn has no line of its own: the notice's folded row says what began it. One a
@@ -526,7 +526,7 @@ function contextDetailOf(ev) {
   const agents = (Array.isArray(ev.agents) ? ev.agents : [])
     .filter((a) => a && typeof a.name === 'string' && a.name.trim() && n(a.tokens)).slice(0, CONTEXT_ROWS)
     .map((a) => ({ name: oneLine(a.name, 80), tokens: n(a.tokens) }));
-  /* A part's `since` as Claude Code Plus words the work plan's: from the start, from the last compaction, or as given. */
+  /* A part's `since` in words: from the start, from the last compaction, or as given. */
   const sinceText = (v) => (v === 'compaction' ? 'since the last compaction' : v === 'start' || v === undefined || v === '' ? 'since the conversation began'
     : typeof v === 'string' ? oneLine(v, 80) : '');
   const parts = (Array.isArray(ev.parts) ? ev.parts : [])
@@ -556,8 +556,8 @@ function contextPct(used, window) {
   return window > 0 && typeof used === 'number' ? Math.round((used / window) * 100) : null;
 }
 
-/* The window a reply's share of the context is of: the model's whole window, the share Claude Code Plus writes under
-   the panel's replies and over its tool calls. The agent's own account names it where it gives one: its window, else
+/* The window a reply's share of the context is of: the model's whole window, for the share the page writes under
+   the replies and over the tool calls. The agent's own account names it where it gives one: its window, else
    the model's it gives beside a lower one it counts in to compact sooner (`modelWindow`), which the ring shows, as
    Claude Code counts 400,000 of a model's million; else, and where the account says the model's window is not the one
    it counts in (`modelWindow` 0), the turn's, from the agent's usage. */
@@ -568,7 +568,7 @@ const shareWindow = (s, turn) => {
 };
 /* The window a row's share is of while its turn runs: shareWindow's, but not the model list's alone, which in a Claude
    Code conversation says 200,000 for a model it knows no window of (reportedFirst, the turn's `windowGuessed`). Until
-   the agent reports one, a call waits for it (callShares), as Claude Code Plus writes no share without a window. */
+   the agent reports one, a call waits for it (callShares): no share is written without a window. */
 const callWindow = (s, turn) => {
   const w = shareWindow(s, turn);
   return turn.windowGuessed && w === turn.contextWindow ? 0 : w;
@@ -576,7 +576,7 @@ const callWindow = (s, turn) => {
 
 /* OpenCode's replay of a saved turn has no times and no usage, so a duration under a second and a context share
    without usage are left out; they would show as 0s and ctx 0%. A Codex turn that took any time at all says it, 0s
-   under a second, as Codex Plus writes it. */
+   under a second. */
 function showsDuration(f, engine) {
   return !!f && (f.durationMs >= 1000 || (engine === 'codex' && f.durationMs > 0));
 }
@@ -593,10 +593,10 @@ const bareModel = (m) => {
 function resolvesUnmarked(id, to) {
   return LONG_MARK.test(String(id || '')) && typeof to === 'string' && !!to && !LONG_MARK.test(to) && bareModel(to) === bareModel(id);
 }
-/* The model as a reply's figures name it: in a Codex conversation without the openai. in front, as Codex Plus writes
-   it, and shortModel()'s name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
-   pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved), as
-   Claude Code Plus names a reply's model: a model whose long context is a model of its own, as
+/* The model as a reply's figures name it: in a Codex conversation without the openai. in front, and shortModel()'s
+   name otherwise. In a Claude Code conversation the [1m] mark the engine gives the model of a
+   pick named with it stays only where the pick resolves to a model named with it (`to`, head().pickResolved):
+   a model whose long context is a model of its own, as
    "us.anthropic.claude-sonnet-4-6[1m]", and not one whose own window is the long one (resolvesUnmarked). */
 function figureModel(id, engine, to) {
   if (engine === 'codex') return String(id || '').replace(/^openai\./, '');
@@ -604,7 +604,7 @@ function figureModel(id, engine, to) {
 }
 /* The rows written before the pick's resolution was known (`to`, 'ui.pick'), with the model it resolves to named
    without the [1m] mark the engine gave it: the figures under the replies, over the calls and after the thinking and
-   text rows, as Claude Code Plus names every reply's model by the pick as it stands. */
+   text rows, every reply's model being named by the pick as it stands. */
 function unmarkShown(s, to) {
   const bare = bareModel(to);
   if (!bare) return s;
@@ -629,8 +629,8 @@ function unmarkShown(s, to) {
   }
   return out;
 }
-/* A reply's figures. In a Claude Code conversation (`engine` 'claude') as Claude Code Plus writes them under its panel's
-   replies, the cost to three places below a dollar. In a Claude Code or OpenCode conversation the model as that panel
+/* A reply's figures. In a Claude Code conversation (`engine` 'claude') the cost to three places below a dollar. In a
+   Claude Code or OpenCode conversation the model as the Claude Code panel
    names it, without the claude- in front of its name or the geography after it, then the effort level as the agent
    gives it and `fast` when the reply came in fast mode, "opus-5-5 medium fast". */
 function figuresText(f, engine) {
@@ -644,11 +644,11 @@ function figuresText(f, engine) {
   return parts.filter(Boolean).join(' · ');
 }
 
-/* The figures over a call's row, as Claude Code Plus writes them over each tool call: the context share, the cost and
+/* The figures over a call's row: the context share, the cost and
    the model with its effort as they stand in the turn (figuresText, by endTurn's rules), without a duration, which the
    row's delay after the message gives. A call takes them when it comes and again with the usage of the reply that made
    it ('usage', the turn's sinceUsage). As { callFigures, callFacts }: a Claude Code call before its turn knows the
-   window shows no context, as Claude Code Plus writes no share with no window, and keeps the figures it stood at in
+   window shows no context, as no share is written with no window, and keeps the figures it stood at in
    `callFacts` for its share once the window is known (callShares); a call of another agent shows its tokens. */
 function callFigures(s) {
   const turn = s.turn;
@@ -664,8 +664,8 @@ function callFigures(s) {
 }
 
 /* The calls of the turn's newest reply, those the turn's latest usage with calls was of (`lastCalls`), while nothing
-   the model wrote in the turn came after them; [] otherwise, and on a Codex page. Claude Code Plus keeps the figures
-   on the newest reply's line up to date until a newer reply shows: a reply that waited on a request has the cost the
+   the model wrote in the turn came after them; [] otherwise, and on a Codex page. The figures on the newest reply's
+   line are kept up to date until a newer reply shows: a reply that waited on a request has the cost the
    program counts once it is answered, and a turn that ends at its calls, as when one is declined, has the turn's. */
 function newestCalls(s) {
   const turn = s.turn;
@@ -675,7 +675,7 @@ function newestCalls(s) {
   return last && ids.includes(last.id) ? ids : [];
 }
 
-/* The model a row of the turn in progress came from, with its effort, as Claude Code Plus writes it after a thinking
+/* The model a row of the turn in progress came from, with its effort, as written after a thinking
    row's time: "sonnet-5-5 medium"; '' outside a turn. */
 function rowModel(s) {
   const turn = s.turn;
@@ -687,8 +687,8 @@ function rowModel(s) {
 const ROW_FIGURES = new Set(['claude', 'opencode']);
 /* The figures a new row of words or thinking of the turn in progress takes, as fields of the row. On a Claude Code or
    OpenCode page they are those of a call (callFigures), kept in `rowModel` with `callFacts` while a Claude Code turn's
-   window is not known, as Claude Code Plus writes the context share, the cost and the model over each row of its panel,
-   a row of words between two calls of the turn included: the official panel draws each block of a reply as a message
+   window is not known; they go over each row, a row of words between two calls of the turn included: the official
+   panel draws each block of a reply as a message
    of its own. Elsewhere the model with its effort (rowModel). */
 function rowFigures(s) {
   if (!ROW_FIGURES.has(s.engine)) return { rowModel: rowModel(s) };
@@ -725,7 +725,7 @@ function callShares(s) {
    else a row of words, thinking or a call. */
 const LINE_KINDS = new Set(['figures', 'text', 'reasoning', 'tool']);
 /* The figures `text` of a reply's line (figuresText, callFigures) as they stand once a compaction has emptied the
-   context, as Claude Code Plus writes them on the newest reply: "ctx 0%" for a line that showed a share and the cost so
+   context, as written on the newest reply: "ctx 0%" for a line that showed a share and the cost so
    far, the duration and the model where they were; null for a line that showed neither a share nor a cost. */
 function emptiedFigures(s, text) {
   const parts = String(text || '').split(' \u00b7 ').filter(Boolean);
@@ -1208,7 +1208,7 @@ function takeLoose(s, loose) {
 }
 
 /* A reply that is only a dash or [[quiet]], or empty: the answer a supervisor gives a notice that needs nothing from the
-   user, as Claude Code Plus reads one (its src/quiet-reply.js). */
+   user. */
 const QUIET = /^\s*(?:[-\u2013\u2014\u00b7\u2022]|\[\[quiet\]\])?\s*$/;
 
 /* Text and reasoning deltas extend the last item when it is the same kind in the same turn, and for text the same
@@ -1232,7 +1232,7 @@ function addDelta(s, kind, delta, at, phase = '', replyId = '') {
 /* The model's reply an event names (src/engines/contract.js replyId), '' for none. */
 const replyIdOf = (ev) => (typeof ev.replyId === 'string' && ev.replyId ? ev.replyId.slice(0, 200) : '');
 /* A Stop hook sent the agent on after its reply (a synthetic userMessage with `hook: true` and origin 'stop-hook'):
-   what it says next is another reply, as Claude Code Plus draws it, and the hook's words are not drawn. */
+   what it says next is another reply, and the hook's words are not drawn. */
 function hookWentOn(s, at) {
   const last = s.items[s.items.length - 1];
   if (s.turn && last && last.kind === 'text' && last.turn === s.turn.id) s = replace(s, last.id, { closed: true });
@@ -1265,8 +1265,8 @@ function rememberDiff(s, requestId, diff) {
 }
 
 /* Whether turn `id` ended with quiet replies only: some text after its last tool call or other work, all of it quiet, and
-   nothing in the turn that asked the user (thinking, notices and the user's own messages aside), as Claude Code Plus
-   reads a turn. A supervisor that read a notice with a tool call and then answered with a dash has nothing to show. */
+   nothing in the turn that asked the user (thinking, notices and the user's own messages aside).
+   A supervisor that read a notice with a tool call and then answered with a dash has nothing to show. */
 const WORK = new Set(['tool', 'subagent', 'other']);
 const ASKED = new Set(['question', 'permission']);
 function quietTurn(s, id) {
@@ -1280,7 +1280,7 @@ function quietTurn(s, id) {
   return quiet;
 }
 /* The tool calls and other work of quiet turn `id` before its quiet reply carry `quietTurn`, and the page hides them
-   with the reply, as Claude Code Plus hides the fold of calls before a quiet reply. Its text before them shows. */
+   with the reply. Its text before them shows. */
 function hushTurn(s, id) {
   for (const it of s.items) {
     if (it && it.turn === id && WORK.has(it.kind) && it.quietTurn !== true) s = replace(s, it.id, { quietTurn: true });
@@ -1290,8 +1290,8 @@ function hushTurn(s, id) {
 
 /*
  * The time a turn's duration counts from on a Claude Code or OpenCode page: the time of the turn's latest message at
- * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn),
- * as Claude Code Plus times a reply from the latest prompt before it. A Claude Code message shows the time the program
+ * or before `end`, as its row shows it, which is where each of the turn's rows counts its delay from (chat.js delayIn).
+ * A Claude Code message shows the time the program
  * recorded it at once the program says so (userMessageTime), which a slow start puts seconds after the moment the turn
  * began here; a conversation drawn again from its transcript begins the turn at that recorded time, so the duration
  * reads the same before and after. A turn no message of its own began, and a Codex turn, count from when it began.
@@ -1370,7 +1370,7 @@ function endTurn(s, ev, at) {
     contextPct: contextPct(used, shareWindow(s, turn)),
     turnCostUsd: turn.costKnown ? turn.costUsd : null,
     costUsd: s.costKnown && own ? s.costUsd : null,
-    /* The model the reply came from, as Claude Code Plus names it, where the agent says; else the one the turn started with. */
+    /* The model the reply came from (figureModel), where the agent says; else the one the turn started with. */
     model: figureModel(turn.replyModel || turn.modelId, s.engine, s.pickResolved),
     modelId: turn.replyModel || turn.modelId,
     /* The effort the reply ran at, where the engine says (Claude Code's turnEnd `effort`); else the one the turn started with. */
@@ -2101,13 +2101,13 @@ function addSpeech(s, sender, text, at, more = {}) {
 }
 
 /* A notice Agent Tower sent the agent (NOTICE_HEAD) began the turn (origin 'notice'): the turn's own line, which says
-   the agent began it, goes, and the turn ends without a chime unless the user also wrote in it, as Claude Code Plus
-   plays none for its notices. One that comes before its turn gives the turn that starts next the same. */
+   the agent began it, goes, and the turn ends without a chime unless the user also wrote in it.
+   One that comes before its turn gives the turn that starts next the same. */
 function noticeBegan(s) {
   const last = s.items[s.items.length - 1];
   if (s.turn && last && last.kind === 'notice' && last.own === true && last.turn === s.turn.id && !last.origin) s = replace(s, last.id, { hidden: true, own: false });
   /* A Codex conversation's turn that a notice began (a detached command ended) is not the user's either ('notice'), but
-     ends with its chime, as Codex Plus counts such a turn as the user's for its chime (head().byNotice). */
+     ends with its chime, such a turn counting as the user's for its chime (head().byNotice). */
   const by = s.engine === 'codex' ? 'notice' : 'message';
   const kept = (b) => b === 'user' || b === 'message';
   if (s.turn) return kept(s.turnBy) ? s : { ...s, turnBy: by };
@@ -2507,8 +2507,8 @@ function reduce(s, ev, now) {
 
     case 'text': {
       s = { ...addDelta(s, 'text', ev.delta, at, phaseOf(ev), replyIdOf(ev)), retry: null };
-      /* The model that wrote it, which the page writes after the row's time as Claude Code Plus writes it after the
-         delay of each row of the Claude Code panel, a row of words right after the thinking row of the same answer
+      /* The model that wrote it, which the page writes after the row's time and delay, a row of words right after the
+         thinking row of the same answer
          included; on a Claude Code page with the context share and the cost a call takes (rowFigures). */
       const last = s.items[s.items.length - 1];
       if (last && last.kind === 'text' && last.rowModel == null) {
@@ -2543,7 +2543,7 @@ function reduce(s, ev, now) {
          "Thought for Ns" from it. */
       const last = s.items[s.items.length - 1];
       if (Number.isFinite(ev.durationMs) && ev.durationMs >= 0 && last && last.kind === 'reasoning') s = replace(s, last.id, { durationMs: ev.durationMs });
-      /* The model that thought, which the page writes after the row's time as Claude Code Plus writes it there; on a
+      /* The model that thought, which the page writes after the row's time; on a
          Claude Code page with the context share and the cost a call takes (rowFigures). */
       if (last && last.kind === 'reasoning' && last.rowModel == null) {
         const fields = rowFigures(s);
@@ -2744,8 +2744,8 @@ function reduce(s, ev, now) {
       const given = ev.answer && typeof ev.answer === 'object' && !Array.isArray(ev.answer) ? { answer: { ...ev.answer } } : {};
       s = endAskCall(s, itemId, ev.action === 'accept', at);
       const settled = settle({ ...replace(s, itemId, { decision: ev.action === 'accept' ? 'answered' : 'dismissed', ...action, ...given }), pending });
-      /* The user answered it: the turn is the user's too, as Claude Code Plus counts a turn whose question card the user
-         answered, so its end chimes though a notice or a scheduled prompt started it. */
+      /* The user answered it: the turn is the user's too, so its end chimes though a notice or a scheduled prompt
+         started it. */
       return ev.action === 'accept' && settled.turn && (settled.turnBy === 'message' || settled.turnBy === 'notice') ? { ...settled, turnBy: 'user' } : settled;
     }
 
@@ -2931,11 +2931,10 @@ function reduce(s, ev, now) {
         /* The calls made since the last usage came from the reply this usage is of, and take its figures, as on a
            Claude Code page do its rows of words and thinking (awaitsUsage). A cost that comes after that reply's own
            usage, the program's count read as a request was answered or the turn's result, goes on the calls of the
-           newest reply (newestCalls()); on a Claude Code page only on the newest of them, as Claude Code Plus writes
-           it on the newest row alone. */
+           newest reply (newestCalls()); on a Claude Code page only on the newest of them. */
         const replayed = ev.replayed === true && s.engine === 'claude';
-        /* A reopened Claude Code turn's usage (`replayed`) leaves its rows with the model alone, as Claude Code Plus
-           writes only the delay and the model over the rows of a reopened conversation. */
+        /* A reopened Claude Code turn's usage (`replayed`) leaves its rows with the model alone: only the delay
+           and the model are written over the rows of a reopened conversation. */
         if (replayed) s = { ...s, turn: { ...s.turn, sinceUsage: [] } };
         const since = s.turn.sinceUsage || [];
         const calls = since.length ? since : cost != null && !replayed ? newestCalls(s).slice(s.engine === 'claude' ? -1 : 0) : [];
@@ -3310,7 +3309,7 @@ function head(s) {
     /* A Codex conversation's latest turn began with a notice of Agent Tower's, and no one else's message or the user's. */
     ...(s.turnBy === 'notice' ? { byNotice: true } : {}),
     /* The latest turn is over and answered with quiet replies only (its figures' `quiet`). */
-    /* Codex Plus chimes for a turn whatever its reply, so a Codex conversation's never ends quiet. */
+    /* A Codex conversation chimes for a turn whatever its reply, so it never ends quiet. */
     quietEnd: s.engine !== 'codex' && !s.turn && lastFigures(s) !== null && lastFigures(s).quiet === true,
     earlier: !!s.earlier,
     /* The agent's program quit while the latest turn ran: { at, turn, by, details, open?, end?, failed?, output? } for the page's box over
@@ -3320,7 +3319,7 @@ function head(s) {
 }
 
 /* The chime a waiting request plays: 'question' for one the user answers in words, 'permission' for one that asks to
-   approve. A Codex conversation's, as Codex Plus picks it, by the request it came from: one of requestUserInput, the
+   approve. A Codex conversation's by the request it came from: one of requestUserInput, the
    question that asks to approve an MCP tool's call too, is a question, and an MCP server's form or an approval is not. */
 function chimeOf(it, engine) {
   if (it.kind !== 'question') return 'permission';
