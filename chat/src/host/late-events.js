@@ -14,6 +14,8 @@
  *                                        the saved ones; [] once taken
  *                            dropLate()  forgets the events kept so far, as when the host gives the conversation's
  *                                        events anew, and goes on keeping
+ *                            seeLate()   the events kept so far, kept on, for what is decided before the page takes
+ *                                        them (chat/index.js show: whether it opens on messages)
  *                          Nothing is kept after opts.ms (by default LATE_MS), or once more than opts.max (LATE_MAX)
  *                          have come, as for a conversation no page takes up.
  *
@@ -47,6 +49,7 @@ function keepLate(conv, { ms = LATE_MS, max = LATE_MAX, setTimer = setTimeout, c
   if (timer && typeof timer.unref === 'function') timer.unref();
   conv.takeLate = () => { const out = late || []; stop(); return out; };
   conv.dropLate = () => { if (late) late = []; };
+  conv.seeLate = () => (late ? late.slice() : []);
   return conv;
 }
 

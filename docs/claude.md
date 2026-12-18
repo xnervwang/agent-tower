@@ -350,7 +350,7 @@ Detached commands and `claude --bg` sessions run as separate processes. They kee
 
 Your conversation receives background-work notices in the All features [token mode](token-costs.md). Interface and Essential token modes skip these notices. In Custom token mode, you can turn off `agentTower.chat.claude.detachedEndNotices`; the setting is on by default.
 
-Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker it started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
+Agent Tower notifies the conversation in a separate turn when either of these stops: a command the conversation detached with `nohup` or `setsid`, or a `claude -p` worker it started. If your conversation starts a `claude --bg` session, Agent Tower sends a notice when the session ends or waits for an answer. Agent Tower tells only what happens while the conversation is open in a tab, and tells each change once, whichever window shows it. Opening a conversation never starts a turn: a session that ended, or a command that stopped, before you opened it gets no notice, and the [Agent map](chat.md#agent-map) still shows it. Agent Tower finds detached commands only on Linux. For the cost of a notice, see [Token costs](token-costs.md).
 
 ### The background process
 

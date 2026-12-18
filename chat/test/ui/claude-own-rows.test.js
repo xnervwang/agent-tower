@@ -98,7 +98,7 @@ test('a todo list, a wake-up and a scheduled job are named in the panel\'s words
   const wake = (result) => CS.rowOf({ kind: 'tool', name: 'ScheduleWakeup', state: 'done', result,
     input: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.', reason: 'waiting for the slow test' }) });
   assert.deepEqual(wake('Next wakeup scheduled for 09:13:00 (in 600s).'), { name: 'Schedule wakeup', summary: 'waiting for the slow test', end: '10m · until 09:13',
-    fields: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.' }), opens: false, listsResult: false }, 'a result that says when it comes is the row\'s right; its fields leave the reason out');
+    fields: JSON.stringify({ delaySeconds: 600, prompt: 'Check the slow test.' }), opens: false, listsResult: false, delay: '' }, 'a result that says when it comes is the row\'s right; its fields leave the reason out');
   assert.deepEqual([wake('Wake-up scheduled in 600 seconds.').end, wake('Wake-up scheduled in 600 seconds.').opens], ['', true], 'one that does not opens on its fields and result');
   assert.equal(wake('Loop stopped (no wakeup was pending).').end, 'Loop stopped');
   assert.equal(CS.wakeWords('Next wakeup scheduled for 10:00:00 (in 30s)'), '1m · until 10:00', 'under a minute is a minute');
@@ -184,7 +184,7 @@ test('a TaskStop is "Stop task", the task and the words of the call that started
   const stop = { kind: 'tool', name: 'TaskStop', state: 'done', input: '{"task_id":"bgslow7"}',
     result: '{"message":"Successfully stopped task: bgslow7 (npm test -- slow)","task_id":"bgslow7","task_type":"local_bash"}' };
   const row = CS.rowOf(stop, { taskTitle: (id) => (id === 'bgslow7' ? 'Run the slow test' : '') });
-  assert.deepEqual(row, { name: 'Stop task', summary: 'bgslow7 \u201cRun the slow test\u201d', end: '', fields: '', opens: true, listsResult: true });
+  assert.deepEqual(row, { name: 'Stop task', summary: 'bgslow7 \u201cRun the slow test\u201d', end: '', fields: '', opens: true, listsResult: true, code: 'bgslow7' });
   assert.equal(CS.rowOf(stop).summary, 'bgslow7', 'with no such call on the page, the task alone');
   assert.equal(CS.rowOf({ ...stop, name: 'KillShell', input: '{"shell_id":"bash_2"}' }).summary, 'bash_2', 'the older names of the tool');
   assert.equal(CS.jsonFields(stop.result), JSON.stringify(JSON.parse(stop.result)), 'its result lists its fields');
@@ -193,5 +193,42 @@ test('a TaskStop is "Stop task", the task and the words of the call that started
   assert.match(PAGE, /const says = CSAY \? CSAY\.rowOf\(item, \{ taskTitle \}\) : null;/);
   assert.match(PAGE, /const bgStopped = AGENT !== 'Codex' && P\.isShell\(item\.name\) && item\.state === 'done' && item\.backgroundOutcome === 'stopped';/);
   assert.match(PAGE, /else if \(bgStopped\) entry\.state\.textContent = 'Stopped';/);
-  assert.match(PAGE, /\(mcp \|\| !!\(own && own\.says && own\.says\.listsResult\)\) && item\.state === 'done' && !declined \? CSAY\.jsonFields\(result\) : ''/);
+  assert.match(PAGE, /const listsOut = HD && CSAY && \(mcp \|\| !!\(own && own\.says && own\.says\.listsResult\)\) && item\.state === 'done' && !declined;/);
+  assert.match(PAGE, /const fieldsOut = listsOut && !recordsOut \? CSAY\.jsonFields\(result\) : '';/);
+});
+
+test('an MCP call\'s list of records is a table, its columns the keys while they are few, its first rows over a button for the rest', () => {
+  const six = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, title: `Note ${i + 1} of the loader work`, state: i % 2 ? 'closed' : 'open' }));
+  const t = CS.records(JSON.stringify({ items: six, total: 6 }, null, 2));
+  assert.deepEqual([t.name, t.columns, t.count, t.first, t.restKeys, t.others], ['items', ['id', 'title', 'state'], 6, 3, 0, [['total', 6]]]);
+  assert.deepEqual(t.rows[0], { cells: ['1', 'Note 1 of the loader work', 'open'], rest: [] });
+  const short = CS.records('[{"id": 1, "a": "x"}, {"id": 2, "a": "y"}]');
+  assert.deepEqual([short.name, short.columns, short.first], ['', ['id', 'a'], 2], 'a short list shows all its rows');
+  const wide = CS.records(JSON.stringify(Array.from({ length: 2 }, (_, i) => ({ id: i, title: `Long title number ${i}`, owner: 'someone', created: '2026-12-10T09:00:00Z', state: 'open', body: 'x'.repeat(40) }))));
+  assert.ok(wide.columns.length <= 3 && wide.columns.includes('id') && wide.columns.includes('title') && wide.columns.includes('state'), `the few columns that tell records apart: ${wide.columns}`);
+  assert.ok(wide.restKeys > 0 && wide.rows[0].rest.length > 0, 'the other keys are each record\'s fields, counted');
+  assert.equal(CS.records('{"version": 3}'), null, 'an object is fields, not a table');
+  assert.equal(CS.records('[1, 2, 3]'), null, 'a list of numbers is no table');
+  assert.equal(CS.records('[{"a": [[1]]}, {"a": [[2]]}]'), null, 'nor one whose values are lists of lists');
+  assert.equal(CS.records(JSON.stringify(Array.from({ length: 10 }, (_, i) => ({ i })))), null, 'nor a short list of more than nine');
+  assert.match(PAGE, /const recordsOut = listsOut \? CSAY\.records\(result\) : null;/);
+  assert.match(PAGE, /if \(recordsOut\) CSAY\.paintRecords\(entry\.outPre, recordsOut,/);
+});
+
+test('a stopped task\'s id is in the code font, and a wake-up says how long it waits after its name while it runs', () => {
+  assert.equal(CS.rowOf({ kind: 'tool', name: 'TaskStop', state: 'done', input: '{"task_id":"bgslow7"}' }).code, 'bgslow7');
+  const wake = (state, input) => CS.rowOf({ kind: 'tool', name: 'ScheduleWakeup', state, input: JSON.stringify(input) }).delay;
+  assert.equal(wake('running', { delaySeconds: 600, reason: 'r' }), '10m');
+  assert.equal(wake('running', { delaySeconds: 7200, reason: 'r' }), '60m', 'counted up to an hour');
+  assert.equal(wake('done', { delaySeconds: 600, reason: 'r' }), '', 'not once it is done');
+  assert.equal(wake('running', { delaySeconds: 600, stop: true }), '', 'nor for a call that stops the loop');
+  assert.match(PAGE, /if \(CSAY\) CSAY\.paintHead\(entry\.name, entry\.summary, own && own\.says, document\);/);
+  const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'claude-call-says.css'), 'utf8');
+  assert.match(CSS, /\.tool\.state-running \.tool-name\[data-delay\]::after \{\n\s*content: " \\00b7  " attr\(data-delay\)/);
+  assert.match(CSS, /\.tool-summary > \.says-code \{\n\s*font-family: var\(--mono\);/);
+});
+
+test('a turn of nothing but a command typed in a message has no figures line', () => {
+  const only = /function notesOnly\(turn\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
+  assert.match(only, /it\.commandAnswer === true \|\| it\.commandResult === true/);
 });

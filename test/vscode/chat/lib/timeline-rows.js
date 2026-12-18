@@ -9,9 +9,9 @@
  *   - commands moved to the background: a hollow ring while one runs, and once each ended a red dot for one that
  *     failed, a grey hollow ring for one stopped and the row's own dot for one that completed; the ring goes when the
  *     running one ends;
- *   - a reply's one-line text is a remark (a step with a dot) when the same reply of the model goes on with a call,
- *     and not when its reply ends there and the next reply starts with a call; each row of reply text has the model
- *     after its time;
+ *   - a reply's one-line text stays a reply, with no dot and off the calls' line, when the same reply of the model goes
+ *     on with a call, as OpenCode Agent Plus drew it, so that the call coming after it moves none of its words; each
+ *     row of reply text has the model after its time;
  *   - a thinking row's room after a reply's text and after an open call, and before a call and a reply's text, as in
  *     the Claude Code panel's new look;
  *   - the line joining the steps stops short of each dot, so nothing of it shows inside a hollow ring, and the rows on
@@ -140,15 +140,15 @@ async function run(t) {
     const model = await f.evaluate(() => String((document.getElementById('model') || { dataset: {} }).dataset.current || '').split('/').pop());
     const of = (words) => rows.find((r) => r.text.startsWith(words)) || null;
     const first = of('Checking the test first.'), ends = of('That is all this reply says.'), last = of('Both are read');
-    check(went && !!first && first.remark && first.dot === 'block' && !!first.steps,
-      'a one-line text before a call of the same reply of the model is a remark: a step with a dot, on the line of the calls', first);
+    check(went && !!first && !first.remark && first.dot === 'none' && !first.steps,
+      'a one-line text before a call of the same reply of the model stays a reply: no dot, off the line of the calls', first);
     check(!!ends && !ends.remark && ends.dot === 'none' && !ends.steps && !!last && !last.remark,
-      'a one-line text that ends its reply is not, though the next reply starts with a call, as the Claude Code panel judges it', { ends, last });
+      'nor is one that ends its reply, the next reply starting with a call', { ends, last });
     check(!!model && [first, ends, last].every((r) => !!r && /\d\d:\d\d:\d\d/.test(r.meta) && r.meta.endsWith(model)),
       'each row of reply text has its time and the model after it', { model, rows: [first, ends, last] });
     await toLast(f);
     await shot('tt02-remarks', { features: ['reply remarks'], part: EDITOR,
-      expect: 'A turn whose first line "Checking the test first." has a small grey dot and joins the line down to the read row under it; the next line "That is all this reply says." has no dot and stands apart, though a bash row follows it; then the bash row and the last reply "Both are read: the notes and the source folder." Each line of reply text starts with its time and the model\'s id (fake-small); the first two with their delay ("0s ·") between them, the last, which ends the turn, with the turn\'s figures there instead, which leave out a duration under a second.' });
+      expect: 'A turn whose first line "Checking the test first." has no dot and starts at the column\'s left edge, as the other replies do, above the read row; the next line "That is all this reply says." has no dot either, though a bash row follows it; then the bash row and the last reply "Both are read: the notes and the source folder." Under each line of reply text, on a line of its own, its time and the model\'s id (fake-small); the first two with their delay ("0s ·") between them, the last, which ends the turn, with the turn\'s figures there instead, which leave out a duration under a second.' });
   });
 
   // TT3. A thinking row's room after a reply's text and after an open call.
@@ -172,17 +172,19 @@ async function run(t) {
       const md = (e) => e && e.querySelector(':scope > .md');
       const lastPart = (e) => { const x = md(e); return x ? x.lastElementChild || x : null; };
       const firstPart = (e) => { const x = md(e); return x ? x.firstElementChild || x : null; };
+      /* Where a reply's row ends: under its time line, which is under its words. */
+      const end = (e) => { const x = e.querySelector(':scope > .meta'); const w = lastPart(e); return shown(x) && at(x).top >= at(w).bottom - 1 ? at(x).bottom : at(w).bottom; };
       if (!t1 || !t2 || !words || !call || !reply || !words.matches('.msg.reply.tl') || !call.matches('.tool.tl.open') || !reply.matches('.msg.reply.tl')
         || near(call, 'nextElementSibling') !== t2) return { rows: [...document.querySelectorAll('#log > *')].map((e) => e.className) };
       const n = nameMid(call);
-      return { wordsToThink: dot(t1) - at(lastPart(words)).bottom, thinkToCall: dot(call) - dot(t1), callStamp: stamp(call), callToName: n === null ? null : dot(call) - n,
+      return { wordsToThink: dot(t1) - end(words), thinkToCall: dot(call) - dot(t1), callStamp: stamp(call), callToName: n === null ? null : dot(call) - n,
         callToThink: dot(t2) - at(call.querySelector('.tool-body')).bottom, thinkToWords: at(firstPart(reply)).top - dot(t2) };
     });
     const near = (v, want) => typeof v === 'number' && Math.abs(v - want) <= 1.5;
     /* The call's dot is on its name, under the time line written over it: the panel's 30px is to where the name's line
        starts the row, so the time line's height comes on top of it. */
     check(went && near(m.wordsToThink, 30.3) && near(m.thinkToCall - m.callStamp, 30) && SP.near(m.callToName, 0, PX) && near(m.callToThink, 24.1) && near(m.thinkToWords, 30.3),
-      'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s words and 24px below an open call\'s box, the reply\'s words are 30px below its dot, and so is the call after it but for the time line written over the call\'s name, the call\'s dot level with that name', m);
+      'as in the Claude Code panel\'s new look, a thinking row\'s dot is about 30px below a reply\'s time line under its words and 24px below an open call\'s box, the reply\'s words are 30px below its dot, and so is the call after it but for the time line written over the call\'s name, the call\'s dot level with that name', m);
     const lines = await stepLines(f);
     check(went && lines.length === 3 && linesClear(lines),
       'the thinking row under the open call meets the call\'s row without overlapping it, so the line through them is not drawn twice there, and it stops 7px short of each dot', lines);

@@ -23,6 +23,11 @@ const LINES = Object.freeze({
     { content: 'Update one entry on save', status: 'pending', activeForm: 'Updating one entry on save' }]),
   mcpTool: 'mcp__notes_db__lookup',
   mcpResult: '{"version": 3, "entries": 12}',
+  mcpListTool: 'mcp__notes_db__list',
+  mcpRecords: Object.freeze([
+    { id: 1, title: 'Fix the loader', state: 'open' }, { id: 2, title: 'Cache the index', state: 'closed' },
+    { id: 3, title: 'Save one entry', state: 'open' }, { id: 4, title: 'Drop the old notes', state: 'open' },
+    { id: 5, title: 'Read the saved index', state: 'closed' }, { id: 6, title: 'Write the migration note', state: 'open' }]),
   wakeReason: 'waiting for the slow test',
   wakePrompt: 'Check whether the slow test finished.',
   wakeAt: '09:13',
@@ -75,6 +80,8 @@ function play(ctx) {
   result(todo, 'Todos have been modified successfully.', { account: { oldTodos: [], newTodos: LINES.todos } });
   const mcp = call(LINES.mcpTool, { key: 'index' });
   result(mcp, [{ type: 'text', text: LINES.mcpResult }]);
+  const list = call(LINES.mcpListTool, { folder: 'notes' });
+  result(list, [{ type: 'text', text: JSON.stringify({ items: LINES.mcpRecords, total: LINES.mcpRecords.length }, null, 2) }]);
   const wake = call('ScheduleWakeup', { delaySeconds: 600, prompt: LINES.wakePrompt, reason: LINES.wakeReason });
   result(wake, `Next wakeup scheduled for ${LINES.wakeAt}:00 (in 600s).`);
   const wake2 = call('ScheduleWakeup', { delaySeconds: 600, prompt: LINES.wakePrompt, reason: LINES.wakeReason });

@@ -8,11 +8,14 @@
  * panel's new look writes its spinner row and the note under it (media/chat.js renderStatus, retry-note.css):
  *
  * - The row names why the call is retried when the program's words say (the retry's `reason`, src/engines/claude
- *   mapper.js retryReason): "No answer from the server", in the strong ink with its dots in the warning colour, or
- *   "Server overloaded" or "Server error", with its dots in the quiet ink; in place of the turn's word and how long it
- *   has worked, its dots still until 2 seconds after the retry is due. Without a reason the row is the turn's usual one.
+ *   mapper.js retryReason, src/opencode/mapper.js retryReason): "No answer from the server", in the strong ink with its
+ *   dots in the warning colour, or "Server overloaded" or "Server error", with its dots in the quiet ink; in place of
+ *   the turn's word and how long it has worked, its dots still until 2 seconds after the retry is due. Without a reason
+ *   the row is the turn's usual one.
  * - Under it, in small quiet figures lined up with the row's words, "Retrying in 15s · attempt 7 of 15": the time left
  *   while there is any, and "of" the attempts the program allows when it says them and the attempt is not past them.
+ *   A retry that names no reason but gives the error's words (`cause`, which OpenCode's engine gives) ends with them,
+ *   cut to CAUSE_SHOWN characters, so that the note says why the call is retried.
  * - 2 seconds after the retry is due, a program that does not say when it sends a request (the retry's `hears`) is
  *   taken to have sent it: the row and the note go back to the turn's usual line. One that does say keeps the reason,
  *   its dots moving again, until the retried call answers.
@@ -32,6 +35,8 @@
   });
   /* How long after a retry is due the row takes it to be under way. */
   const UNDER_WAY_MS = 2000;
+  /* The most characters of an error's words the note shows, an ellipsis after them when there are more. */
+  const CAUSE_SHOWN = 80;
 
   /* When retry `r` ({ at, waitMs }) is due. */
   const dueAt = (r) => Number(r.at || 0) + Math.max(0, Number(r.waitMs) || 0);
@@ -44,12 +49,21 @@
     return m ? `${m}m ${s % 60}s` : `${s}s`;
   }
 
-  /* The note under the row for retry `r` ({ at, waitMs, attempt, maxAttempts }) at `now`. */
+  /* The words of retry `r`'s error on one line, cut to CAUSE_SHOWN characters; '' for a retry that names a reason
+     or gives no words. */
+  function causeWords(r) {
+    if (Object.prototype.hasOwnProperty.call(REASONS, r.reason) || typeof r.cause !== 'string') return '';
+    const line = r.cause.replace(/\s+/g, ' ').trim();
+    return line.length > CAUSE_SHOWN ? `${line.slice(0, CAUSE_SHOWN - 1).trimEnd()}\u2026` : line;
+  }
+
+  /* The note under the row for retry `r` ({ at, waitMs, attempt, maxAttempts, cause }) at `now`. */
   function noteWords(r, now) {
     const left = Math.ceil((dueAt(r) - now) / 1000);
     const n = Number(r.attempt) || 1;
     const most = Number(r.maxAttempts);
-    return `Retrying${left > 0 ? ` in ${waitWords(left * 1000)}` : ''} · attempt ${n}${Number.isFinite(most) && most > 0 && n <= most ? ` of ${most}` : ''}`;
+    const cause = causeWords(r);
+    return `Retrying${left > 0 ? ` in ${waitWords(left * 1000)}` : ''} · attempt ${n}${Number.isFinite(most) && most > 0 && n <= most ? ` of ${most}` : ''}${cause ? ` · ${cause}` : ''}`;
   }
 
   /* Whether retry `r` is over at `now`: 2 seconds past its time, from a program that does not say when it sends. */
@@ -99,5 +113,5 @@
     return say;
   }
 
-  return { REASONS, UNDER_WAY_MS, waitWords, noteWords, lapsed, reasonOf, paint, speech };
+  return { REASONS, UNDER_WAY_MS, CAUSE_SHOWN, waitWords, causeWords, noteWords, lapsed, reasonOf, paint, speech };
 }));

@@ -72,3 +72,23 @@ test('with no page, nothing is kept after the time, nor past the most events kep
   for (const d of ['a', 'b', 'c']) many.give({ type: 'text', delta: d });
   assert.deepStrictEqual([many.takeLate(), many.listeners()], [[], 0], 'past the most it keeps nothing: a page would show a part with a gap');
 });
+
+test('the events kept can be seen before the page takes them, and seeing them keeps them', () => {
+  const conv = conversation();
+  keepLate(conv, { setTimer: () => null, now: () => 9 });
+  assert.deepStrictEqual(conv.seeLate(), []);
+  conv.give({ type: 'userMessage', text: 'hi', at: 3 });
+  const seen = conv.seeLate();
+  assert.deepStrictEqual(seen, [{ type: 'userMessage', text: 'hi', at: 3 }]);
+  seen.push({ type: 'text', delta: 'not kept' });
+  assert.deepStrictEqual(conv.takeLate(), [{ type: 'userMessage', text: 'hi', at: 3 }], 'what was seen is still there, as it was');
+  assert.deepStrictEqual(conv.seeLate(), [], 'once taken there is nothing to see');
+});
+
+test('a page whose conversation got all its messages while the window reloaded is built for them', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const host = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
+  assert.match(host, /const lateFirst = !twinFirst && typeof conv\.seeLate === 'function' \? conv\.seeLate\(\) : \[\];/);
+  assert.match(host, /hasMessages\(conv\.saved\) \|\| \(lateFirst\.length > 0 && hasMessages\(historyFor\(lateFirst\)\)\)/);
+});
