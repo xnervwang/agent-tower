@@ -214,7 +214,7 @@ test('a changed message is read again from its start', () => {
 test('chat.js makes the part for a Claude Code page and uses it as it paints a request, names a row and answers', () => {
   assert.match(PAGE, /const CLOUD = AGENT === 'Claude Code' && window\.ClaudeCloud \? window\.ClaudeCloud\.create\(\{ el, doc: document, win: window \}\) : null;/);
   assert.match(PAGE, /if \(CLOUD\) CLOUD\.paint\(entry, req, decided, lines\);\n\s+entry\.heading\.replaceChildren\(/);
-  assert.match(PAGE, /return CLOUD \? CLOUD\.ownRow\(item\) : null;/);
+  assert.match(PAGE, /const cloud = CLOUD \? CLOUD\.ownRow\(item\) : null;\n\s*if \(cloud\) return cloud;/);
   assert.match(PAGE, /const read = decision !== 'deny' && !!CLOUD && CLOUD\.readToEnd\(entry\);/);
   assert.match(PAGE, /\.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);/);
   assert.match(CSS, /\.cc-project-message \{[^}]*max-height: 40vh;/);

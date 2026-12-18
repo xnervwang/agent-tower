@@ -159,7 +159,7 @@ test('an MCP call\'s row says what it works on after the tool\'s words where its
 });
 
 test('on a Claude Code page an MCP call\'s row has the panel\'s name after a dot, its tool\'s own name as its hover, and shows its result once the call has ended', () => {
-  const rows = new Function('O', 'CLOUD', 'PLAN_FILE', 'planRow', 'HD', 'CSAY', `${fnSrc('ownRow')}${fnSrc('mcpRow')} return ownRow;`)(O, null, /\.claude\/plans\/[^/]+\.md$/, () => null, {}, null);
+  const rows = new Function('O', 'CLOUD', 'PLAN_FILE', 'planRow', 'HD', 'CSAY', 'TN', `${fnSrc('ownRow')}${fnSrc('mcpRow')} return ownRow;`)(O, null, /\.claude\/plans\/[^/]+\.md$/, () => null, {}, null, null);
   assert.deepEqual(rows({ name: 'mcp__importer__import_details', input: '{"statement":"oct"}' }),
     { name: 'Importer MCP', summary: 'import details', tool: 'import details', about: '', mcp: true }, 'its row named by ownRow, marked');
   assert.equal(rows({ name: 'mcp__ide__getDiagnostics', input: '{}' }), null, 'the editor\'s problems keep their own row (O.diagnosticsView)');
