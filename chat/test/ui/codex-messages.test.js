@@ -744,11 +744,3 @@ test('on Codex\'s page Edit, Fork and Rewind sit over your message, as on the ot
   assert.match(CSS, /\.user-actions \{\n\s+position: absolute;\n\s+top: -10px;\n\s+right: 8px;/);
   assert.ok(!CSS.includes('body[data-agent="Codex"] .msg.user > .user-actions'), 'no place of their own');
 });
-
-test('on Codex\'s page an image in the message box opens in the page\'s viewer, and its × still removes it', () => {
-  const at = PAGE.indexOf("  attachEl.addEventListener('click', (e) => {");
-  const fn = PAGE.slice(at, PAGE.indexOf('\n  });\n', at));
-  assert.match(fn, /const pic = !x && AGENT === 'Codex' && e\.target\.closest\('\.att-image'\) \? e\.target\.closest\('\.att-image'\)\.querySelector\('img'\) : null;/);
-  assert.match(fn, /if \(pic && pic\.getAttribute\('src'\)\) \{ e\.preventDefault\(\); openImage\(pic\); return; \}\n\s+if \(!x\) return;/);
-  assert.match(PAGE, /const chip = el\('span', 'att-chip att-image'\);/, 'the chip it looks in');
-});

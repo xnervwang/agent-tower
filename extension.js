@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Claude Code Plus and Codex Plus list this extension in extensionDependencies, and VS Code starts neither until
+ * Extensions that use Agent Tower list it in extensionDependencies, and VS Code starts none of them until
  * this activate() has returned. So it returns the registration interface at once, waits for no other extension, and
  * never throws: anything that fails, loading the modules included, is logged and an interface still comes back,
  * refusing registrations with the reason.

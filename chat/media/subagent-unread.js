@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The line over a Claude Code page's log while the subagent filter shows one subagent that has nothing of its own in
- * the log, in Claude Code Plus's words. A subagent keeps its own transcript, which is not read again when the
+ * the log. A subagent keeps its own transcript, which is not read again when the
  * conversation is opened from the list, so the filter can name a subagent whose call is in the log with none of its
  * steps; the log then shows that call alone, and this line says why.
  *

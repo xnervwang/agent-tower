@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * A Codex conversation's tab carries Codex's official logo packed with Agent Tower, with the state dot Codex Plus draws
+ * A Codex conversation's tab carries Codex's official logo packed with Agent Tower, with the state dot drawn
  * on its tabs: green while a turn runs, a green ring while only its background work runs, red while it waits for the
  * user, a question in its plan after the user's last message included once the turn is over, and none once it has
  * stopped (src/host/logo.js tabIcons, src/host/plan-asks.js dotOf, index.js iconFor by the conversation's engine;
@@ -36,7 +36,7 @@ test("a Codex tab's icons are Codex's packed logo with the dot of each state", (
     assert.doesNotMatch(read(files.stopped.dark), /<circle/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   assert.deepStrictEqual([dotOf('stopped', true), dotOf('background', true), dotOf('working', true), dotOf('stopped', false)], ['waiting', 'waiting', 'working', 'stopped'],
-    "a question in the plan turns the dot red once no turn runs, as Codex Plus's planAsks does");
+    "a question in the plan turns the dot red once no turn runs");
 });
 
 test('the tab icon is chosen by the conversation\'s own engine, so a Codex tab gets the Codex set', () => {

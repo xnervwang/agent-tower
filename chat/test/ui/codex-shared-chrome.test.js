@@ -124,9 +124,7 @@ function page({ head = true } = {}) {
     const acts = mk('div', '', 'page-acts');
     const marks = mk('button', 'headMarks', 'head-btn');
     marks.hidden = true;
-    const history = mk('button', 'headHistory', 'head-btn');
-    history.append(mk('i', '', 'codicon codicon-history'));
-    acts.append(marks, history, mk('button', 'headNew', 'head-btn'));
+    acts.append(marks);
     pageHead.append(mk('h1', '', 'page-title'), acts);
     doc.body.append(pageHead);
   }
@@ -187,7 +185,7 @@ test("a Codex page in a tab keeps its header, the title a button that renames it
 test("in the shared header Codex's More and Settings come first among its buttons, and no header of Codex's own is drawn", () => withPage({}, (p) => {
   assert.equal(p.doc.body.querySelector('.cx-head'), null, 'no header of its own');
   const acts = p.doc.body.querySelector('.page-acts');
-  assert.deepEqual(ids(acts), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks', 'headHistory', 'headNew']);
+  assert.deepEqual(ids(acts), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks'], 'no Recent chats or New chat: the conversation list has those');
   const [more, gear] = acts.children;
   assert.equal(more.title, '');
   assert.equal(more.getAttribute('aria-label'), 'Chat actions');
@@ -197,10 +195,10 @@ test("in the shared header Codex's More and Settings come first among its button
   assert.ok(menu, 'More opens Codex\'s Chat actions');
   assert.equal(more.getAttribute('aria-expanded'), 'true');
   assert.match(rule('body.cx-chrome #pageHead .head-btn[aria-expanded="true"]'), /background: var\(--vscode-toolbar-hoverBackground/, 'lit while its menu is open');
-  /* Its history button turns while a Codex conversation is in progress, as Codex's Recent chats does. */
+  /* Nothing in it turns while a Codex conversation is in progress: the conversation list shows the ones that are. */
   p.state.head = { status: 'working', title: 'Fix the test' };
   p.chrome.paint();
-  assert.equal(p.$('headHistory').querySelector('.codicon').className, 'codicon codicon-loading codicon-modifier-spin');
+  assert.equal(p.doc.body.all().filter((e) => /codicon-loading/.test(e.className || '')).length, 0, 'no spinner on the page');
 }));
 
 test("in the shared header a sub-agent's page has the back button before its title, which is the sub-agent's name", () => withPage({}, (p) => {

@@ -6,7 +6,7 @@
 /*
  * Whether a conversation's source lists 'supervise', which lets the Supervisor panel make it a supervisor
  * (src/host/engine-source.js, agenttower-source.js deps.supervises): only while its agent loads the work plan plugin
- * that gives a supervisor its tools, as Codex Plus lists a Codex conversation; read each time the features are.
+ * that gives a supervisor its tools; read each time the features are.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

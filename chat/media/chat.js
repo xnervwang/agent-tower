@@ -51,7 +51,7 @@
  * in it for a moment. For an agent that can (caps.compact), a click on the context ring compacts the conversation while
  * no turn runs.
  *
- * Esc stops the turn when no list or box is open. A chime (Agent Tower's kit.js, the same three as Claude Code Plus)
+ * Esc stops the turn when no list or box is open. A chime (one of the three in Agent Tower's kit.js)
  * sounds when a turn ends and when a permission request or a question arrives, unless the footer's button has muted
  * the chimes. A local image in a reply is read by the extension and comes back as a data: URL; one from the web is
  * shown as a link and never fetched, so an image URL in a reply cannot send data anywhere. A click on an image drawn
@@ -791,7 +791,7 @@
         : { pre: 'Message from ', post: '', tip: "Click to open the sender's conversation." });
     return { ...words, name, full: `${words.pre}${name}${words.post}` };
   }
-  /* The title a message from another conversation names its sender by, as Claude Code Plus names it: the title
+  /* The title a message from another conversation names its sender by: the title
      `titles` (a Map by lower-case `<sourceId>:<sessionId>`) has for its session now, so a sender renamed since is named
      as it is called now; else the title the message gives, or for a sender known only by Claude Code's name for it
      (`nameOnly`, or no session at all, as Claude Code's SendMessage brings one) that name as "@<name>". '' for none. */
@@ -815,7 +815,7 @@
   }
   /* The small words beside a message a supervisor passed on for the user, which is the user's: `pre`, the supervisor's
      `name` and `post`, `full` all of them, and `tip` for the name, which opens the supervisor's conversation (on a page
-     of `agent` Codex in Codex Plus's words, OPEN_TIPS). */
+     of `agent` Codex in words of its own, OPEN_TIPS). */
   function relayWords(lang, title, agent) {
     const name = String(title || '').replace(/\s+/g, ' ').trim();
     const w = lang === 'zh-tw' ? { pre: '經 ', post: ' 轉達', none: '經主管轉達', tip: '點擊打開主管的對話' }
@@ -824,7 +824,7 @@
     const tip = agent === 'Codex' ? OPEN_TIPS[lang] || OPEN_TIPS.en : w.tip;
     return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip } : { pre: w.none, name: '', post: '', full: w.none, tip };
   }
-  /* What Codex Plus says over the name of a conversation that a click opens, a supervisor's too. */
+  /* What a Codex page says over the name of a conversation that a click opens, a supervisor's too. */
   const OPEN_TIPS = Object.freeze({ en: 'Open this conversation', zh: '打开这个对话', 'zh-tw': '打開這個對話' });
   /* What the name of a message's sender says beside it, in `lang` (relayLanguage): '' for another conversation, which
      its name says, else what the sender is to this conversation. `supervisor` says the sender supervises it. */
@@ -837,8 +837,8 @@
     if (s && s.handoff) return zh ? (tw ? '轉交' : '转交') : 'handoff';
     return '';
   }
-  /* The hover of a sender's name: what a click on it does; on a page of `agent` Codex a conversation's as Codex Plus
-     words it. */
+  /* The hover of a sender's name: what a click on it does; on a page of `agent` Codex a conversation's in words
+     of its own. */
   function speakerTip(lang, s, supervisor, agent) {
     const zh = lang === 'zh' || lang === 'zh-tw';
     const tw = lang === 'zh-tw';
@@ -1334,7 +1334,7 @@
     if (!card.contains(active) || inTextField(active)) return false;
     return active === card || typeof active.closest !== 'function' || !active.closest(CARD_CONTROLS);
   }
-  /* Which way a key steps between your messages, as Claude Code Plus's , and . do: -1 for ',', 1 for '.', and 0 for
+  /* Which way the , or . key steps between your messages: -1 for ',', 1 for '.', and 0 for
      any other key, for one held with a modifier or typed while composing, while the focus `active` is in a text
      field, where the key is typed, and while the parts turned `off` hold the conversation's navigation, as on both
      Plus extensions. */
@@ -1717,7 +1717,7 @@
     return { head: lines.slice(0, HEAD_SHOWN).join('\n'), hidden: lines.length - HEAD_SHOWN };
   }
 
-  /* Whether an image is drawn smaller than it is, so that a click shows it larger, as Claude Code Plus opens one: an
+  /* Whether an image is drawn smaller than it is, so that a click shows it larger: an
      <img>'s natural and drawn sizes, or an object with the same fields. */
   function imageShrunk(img) {
     if (!img || !(img.naturalWidth > 0)) return false;
@@ -1994,8 +1994,8 @@
     return text || last;
   }
 
-  /* The end of the working line while calls run and their rows are out of view, as Claude Code Plus and Codex Plus
-     write it: the call's name, how long it has run and since when (shell running for 6s (since 23:43:04)), or how many
+  /* The end of the working line while calls run and their rows are out of view:
+     the call's name, how long it has run and since when (shell running for 6s (since 23:43:04)), or how many
      run, from the oldest. `runs` is [{ name, at }]; `dur` and `clock` write a span and a time of day. */
   function toolClock(runs, now, dur, clock) {
     const list = (Array.isArray(runs) ? runs : []).filter((r) => r && Number(r.at) > 0);
@@ -2227,7 +2227,7 @@
     return {
       onOpen: (at) => post(at && at.row ? { type: 'planBarOpen', part: 'plan', row: String(at.row) } : { type: 'planBarOpen', part: 'plan' }),
       onAnswer: () => post({ type: 'planBarOpen', part: 'answer' }),
-      /* A supervisor's own label (Leads N · Observes M) opens the Supervisor panel at its list, as Claude Code Plus's does. */
+      /* A supervisor's own label (Leads N · Observes M) opens the Supervisor panel at its list. */
       onManaged: () => post({ type: 'planBarOpen', part: 'managed' }),
       onSupervisor: (t) => post({ type: 'openSupervisor', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title, from: 'planBar' }),
       onConversation: (t) => post({ type: 'planBarConversation', sourceId: t.sourceId, sessionId: t.sessionId, title: t.title }),
@@ -2652,10 +2652,10 @@
 
   /* How a reply shows an image it names by an address the page does not read, a web address or a relative path, on the
      page of `agent`: { text, title, file, link }. One at a web address is a link that opens it in the browser, its hover
-     saying why, in OpenCode Agent Plus's words. On a Claude Code page, as the panel's new look draws one: an image file
+     saying why. On a Claude Code page, as the panel's new look draws one: an image file
      (claudeImageFile) is a link that opens it in the editor (`file`), named "[Image: <its words or its file's name>]"
      with no hover; any other is no link, "[Image: <its words>]" or "[Image]", its hover what was blocked. On another
-     page one at a path is a link that opens the file, by its words, its path the hover, as OpenCode Agent Plus has it,
+     page one at a path is a link that opens the file, by its words, its path the hover,
      and one at another scheme the same but opening nothing. */
   function imageLink(raw, alt, agent) {
     const src = String(raw || '');
@@ -2763,7 +2763,7 @@
      data: image is drawn as it is. */
   if (md) {
     const drawImageToken = md.renderer.rules.image;
-    /* A web address's image is a link to it, and its hover says why, in OpenCode Agent Plus's words. */
+    /* A web address's image is a link to it, and its hover says why. */
     const webTip = md.utils.escapeHtml(P.WEB_IMAGE_TIP);
     md.renderer.rules.image = (tokens, idx, options, env, self) => {
       const t = tokens[idx];
@@ -2815,7 +2815,6 @@
   const pageHead = $('pageHead');
   const headTitle = pageHead ? pageHead.querySelector('.page-title') : null;
   const headMarks = $('headMarks');
-  const headHistory = $('headHistory');
   /* The settings shown next to the model, by the id the conversation's options() gives them. */
   const optionSels = { mode: $('mode'), effort: $('effort'), channel: $('channel') };
   /* Codex's Plan and IDE context toggles beside the model, and its question once a plan is proposed. */
@@ -3475,7 +3474,7 @@
     return svg;
   }
   const p2 = (n) => String(n).padStart(2, '0');
-  /* HH:MM:SS, with MM/DD in front for a day other than today, as Claude Code Plus writes its times (agentTowerKit). */
+  /* HH:MM:SS, with MM/DD in front for a day other than today (agentTowerKit). */
   function stamp(ms) {
     if (!ms) return '';
     if (KIT) return KIT.stamp(ms);
@@ -3542,7 +3541,7 @@
   }
   /* Links the paths in `target` that are files: inline code that is just a path, a web link markdown-it guessed from a
      file name (README.md), and paths in the text. Code blocks and other links stay as they are, and so does the box an
-     image that is not shown leaves (imageNote), whose path stays dimmed as Claude Code Plus draws it. */
+     image that is not shown leaves (imageNote), whose path stays dimmed. */
   function linkFiles(target) {
     if (!P) return;
     for (const code of [...target.querySelectorAll('code')]) {
@@ -3802,8 +3801,8 @@
       : entry.thoughtLive && entry.thoughtEnd != null && typeof item.at === 'number' ? entry.thoughtEnd - item.at : null;
     put(entry.label, P.thoughtLabel(running, ms));
   }
-  /* The model after a thinking row's time and delay on a Claude Code or OpenCode page, as Claude Code Plus writes it
-     there (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
+  /* The model after a thinking row's time and delay on a Claude Code or OpenCode page
+     (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
      writes them (callFiguresInto). */
   function thoughtModelInto(entry, item) {
     const text = String(item.rowModel || '');
@@ -3838,7 +3837,7 @@
   /* Entries whose last, still open code block was drawn plain; they are drawn again once the turn ends. */
   const plainOpen = new Set();
   /* Whether what renderMarkdown() draws now links the conversations it names. On Codex's page only a reply does, once
-     it is written, as Codex Plus links them; the replies drawn while they were still being written wait in
+     it is written; the replies drawn while they were still being written wait in
      `unlinked` to be drawn again once they are not, when the next entry is drawn or the turn ends. */
   let convLinksHere = AGENT !== 'Codex';
   const unlinked = new Set();
@@ -3966,7 +3965,7 @@
       else close();
       const remark = row && remarks.has(n);
       if (n.classList.contains('reply')) n.classList.toggle('remark', remark);
-      /* A remark keeps its time line before its words, as Claude Code Plus writes it over each row of a turn's work;
+      /* A remark keeps its time line before its words, as over each row of a turn's work;
          a reply has it under its words, on the line of its Copy and Bookmark. */
       const words = n.classList.contains('reply') ? n.querySelector(':scope > .md') : null;
       const stampLine = words && n.querySelector(':scope > .meta');
@@ -4212,7 +4211,7 @@
   /* ---------- items ---------- */
 
   /* With `stamped` on a Claude Code page (a reply's row or a call's), the time and what follows it on the line go in a
-     box of their own (`stamp`), as Claude Code Plus writes that line as one inline block (claude-time-line.css). */
+     box of their own (`stamp`), the line one inline block (claude-time-line.css). */
   function metaRow(cls, stamped) {
     const meta = el('div', `meta${cls ? ` ${cls}` : ''}`);
     const time = el('span', 'time');
@@ -4274,10 +4273,10 @@
     }
   }
 
-  /* The figures over a call's row (view-model callFigures) at the end of its time line, as Claude Code Plus writes them
+  /* The figures over a call's row (view-model callFigures) at the end of its time line, written
      over each tool call, without the parts a setting turns off (P.figuresInto); agentTower.chat.turnFigures hides them
-     with the turn's (chat.css). A row of text has the model with its effort there instead (view-model rowModel), as
-     Claude Code Plus writes it after the delay of each answer of the model. */
+     with the turn's (chat.css). A row of text has the model with its effort there instead (view-model rowModel),
+     written after the delay of each answer of the model. */
   function callFiguresInto(entry, item) {
     const text = String((item && (item.kind === 'text' ? item.rowModel : item.callFigures)) || '');
     if (!entry.callFigures) {
@@ -5722,7 +5721,7 @@
         entry.lineSource = el('div', 'blocked-source');
         entry.el.append(entry.lineHead, entry.lineSource);
       } else {
-        /* Its time in front, and its words with their inline code, as Claude Code Plus draws the line. */
+        /* Its time in front, and its words with their inline code. */
         entry.lineTime = el('span', 'time');
         entry.lineBody = el('span', 'notice-text');
         entry.el.append(entry.lineTime, entry.lineBody);
@@ -8270,7 +8269,7 @@
         break;
       case 'text':
       case 'reasoning':
-        /* A quiet reply (a dash or [[quiet]]) is hidden, as Claude Code Plus hides it. */
+        /* A quiet reply (a dash or [[quiet]]) is hidden. */
         if (item.kind === 'text') entry.el.classList.toggle('quiet', item.quiet === true);
         stampIn(entry.time, item);
         if (item.kind === 'text' && AGENT !== 'Codex') callFiguresInto(entry, item);
@@ -9103,7 +9102,7 @@
         const named = AGENT === 'Claude Code' ? item.model || item.modelId : item.modelId;
         if (named) parts.push(`Model: ${named}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
-        /* Codex Plus's figures have no hover. */
+        /* A Codex page's figures have no hover. */
         entry.el.title = AGENT === 'Codex' ? '' : parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
@@ -9535,11 +9534,11 @@
   const imageCache = P.boundedCache(80, 64e6, (v) => (v && v.url ? v.url.length : 0));
   const imageWaiting = new Map();
   let imageSeq = 0;
-  /* An image the extension has not answered for in IMAGE_WAIT_MS is given up on, with Claude Code Plus's words. */
+  /* An image the extension has not answered for in IMAGE_WAIT_MS is given up on (IMAGE_LATE). */
   const IMAGE_WAIT_MS = 15000;
   const IMAGE_LOADING = 'Loading the image…';
   const IMAGE_LATE = 'The image did not load. Reopen the conversation to show it.';
-  /* The box in an image's place while it loads or when it cannot be shown, as Claude Code Plus draws it: what is
+  /* The box in an image's place while it loads or when it cannot be shown: what is
      happening, then the image's path in the editor's font. */
   function imageNote(src, text, cls) {
     const box = el('span', cls ? `image-missing ${cls}` : 'image-missing');
@@ -9570,8 +9569,8 @@
     for (const img of [...log.querySelectorAll('img.reply-image')]) if (img.dataset.src === src) drawImage(img, src);
     for (const img of [...log.querySelectorAll('img.att-img')]) if (img.dataset.src === src) drawAttImage(img);
   }
-  /* With agentTower.chat.replyImages off, an image shows as its words and its path, as Claude Code Plus shows one with its
-     images turned off, on every agent's page. */
+  /* With agentTower.chat.replyImages off, an image shows as its words and its path,
+     on every agent's page. */
   const imageOff = (src, alt) => imageNote(IMG_DATA.test(src) ? '' : src, alt || 'Image', 'image-off');
   function placeImages(target) {
     for (const img of [...target.querySelectorAll('img')]) {
@@ -9818,10 +9817,10 @@
     setTimeout(() => imageLate(id), IMAGE_WAIT_MS);
   }
 
-  /* A click on an image of a reply shows it over the page, as large as the panel allows, as Claude Code Plus does; it
+  /* A click on an image of a reply shows it over the page, as large as the panel allows; it
      keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
-     closes it, as in Claude Code Plus, and the focus goes back to where it was. On a Claude Code or OpenCode page the
-     view is Claude Code Plus's: the image alone, on black. On a Codex page, as on Codex's own, it also has, each a
+     closes it, and the focus goes back to where it was. On a Claude Code or OpenCode page the
+     view is the image alone, on black. On a Codex page, as on Codex's own, it also has, each a
      button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
      them (the view opens fitted to the panel), the image's alt text under it, and Previous and Next image when its reply
      has more than one (also the arrow keys). While it is open the page's own keys do nothing, and its Esc does not stop
@@ -10263,8 +10262,8 @@
   function renderSide() {
     const entries = ordered;
     markDays(entries);
-    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute, as Claude Code Plus lists
-       them. A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
+    /* Your messages and the compactions, a Codex conversation's as rules timed to the minute.
+       A page with no Bookmarks panel, a Codex one in the sidebar, lists its bookmarked replies here too. */
     const rows = C.outlineRows(entries.map((e) => e.item).filter(Boolean), MP ? null : marked,
       AGENT === 'Codex' ? { rules: true, clock: (ms) => (KIT ? KIT.stamp(ms, false) : stamp(ms)) } : undefined);
     const users = rows.filter((r) => r.kind === 'user').length;
@@ -10378,19 +10377,6 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
-  /* The header's buttons: Bookmarks opens the Bookmarks panel (MP), the history button the folder's other conversations
-     under the header, its right edge at the buttons', and New conversation runs /new. Without the history list's script
-     the host's /history opens it. A header in the sidebar has Bookmarks alone, the view's title bar the other two. */
-  if (headHistory) {
-    headHistory.addEventListener('click', () => {
-      const H = window.ChatHistory;
-      if (!H) { api.postMessage({ type: 'pageCommand', name: 'history' }); return; }
-      if (H.isOpen()) { H.close(); return; }
-      const acts = headHistory.parentElement.getBoundingClientRect();
-      H.open('top', { top: Math.round(pageHead.getBoundingClientRect().bottom + 4), right: Math.max(8, Math.round(window.innerWidth - acts.right)) });
-    });
-    $('headNew').addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'new' }));
-  }
   /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
      before the conversation has one. */
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
@@ -10403,8 +10389,8 @@
     if (headTitle.textContent !== t) { headTitle.textContent = t; headTitle.title = t; }
   }
   /* With Focus view on and tool calls opened from its lines, the button's arrows point away, as with Focus view off, and
-     a click folds those calls again with Focus view staying on, as Claude Code Plus's button does. Its name and hover
-     are Claude Code Plus's words: what is on screen, then what a click does (media/focus-view.js buttonLabel). */
+     a click folds those calls again with Focus view staying on. Its name and hover
+     say what is on screen, then what a click does (media/focus-view.js buttonLabel). */
   function paintFocus() {
     document.body.classList.toggle('focus-view', view.focus);
     focusBtn.hidden = !view.toggle;
@@ -10575,7 +10561,7 @@
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
   }
-  /* A jump keeps its row where it put it for about a second, as Codex Plus and Claude Code Plus keep theirs: rows put
+  /* A jump keeps its row where it put it for about a second: rows put
      back from the staging, drawn again or grown while the view moves can push it away. Every LAND_MS the row's place in
      the log is compared with where the jump left it, and the jump is made again while it is more than LAND_SLACK off,
      until it has stayed twice in a row or LAND_TRIES have passed. A wheel, a touch or a key of the user's ends the hold;
@@ -10748,8 +10734,8 @@
   $('railBottom').addEventListener('click', () => { scrollEnd(); stick = true; });
   $('railPrev').addEventListener('click', () => stepTo(-1));
   $('railNext').addEventListener('click', () => stepTo(1));
-  /* On Codex's page the rail's buttons and the rows of its list are described in a box the page draws, as Codex Plus
-     does: each button in its words, after a moment; a row at once, with its message's time and first RAIL_TIP_CHARS
+  /* On Codex's page the rail's buttons and the rows of its list are described in a box the page draws:
+     each button in its words, after a moment; a row at once, with its message's time and first RAIL_TIP_CHARS
      characters, left of the list at the row's height, or over the list under the row where the page has no room on
      the list's left. */
   if (AGENT === 'Codex') {
@@ -11294,11 +11280,11 @@
     placeholder();
     applyExit(h.exited);
 
-    /* A Codex conversation's ring is its share of the window, as Codex Plus fills its meter; another's is its share of
+    /* A Codex conversation's ring is its share of the window; another's is its share of
        the window the agent's own account names where it gives one (context-usage.js ringShare), which its name and the
        head line of its box say too. */
     const pct = AGENT !== 'Codex' && CU ? CU.ringShare(h) : typeof h.contextPct === 'number' ? Math.max(0, Math.min(100, h.contextPct)) : null;
-    /* A Codex conversation's dash, as Codex Plus draws its meter, has RING_CAPS off it, or the caps would close the gap
+    /* A Codex conversation's dash has RING_CAPS off it, or the caps would close the gap
        of a nearly full window; even a dash of length 0 draws a cap as a dot, hence its hidden fill while nothing is
        used. Another's is drawn as the Claude Code panel's new look draws its ring: in hundredths of the circle, flat at
        its ends, RING_LEAST of them at least, so that a conversation with nothing used yet, as a new one, shows them too. */
@@ -11308,12 +11294,11 @@
       ringFill.setAttribute('stroke-dasharray', `${Math.max(pct || 0, RING_LEAST)} 100`);
     }
     ringFill.style.visibility = pct || AGENT !== 'Codex' ? '' : 'hidden';
-    /* The panel's new look draws a full window's ring in its error red; Codex Plus keeps a Codex conversation's ring in
+    /* The panel's new look draws a full window's ring in its error red; a Codex conversation's ring keeps
        the text's colour however full it is. */
     ring.classList.toggle('full', AGENT !== 'Codex' && pct != null && Math.round(pct) >= 100);
-    /* An outline once 15% of the window or less is left, as Claude Code Plus draws its meter; for an agent that says
-       where it compacts, from 15% of the window before that point; for Codex from 80% of the window in use, as Codex
-       Plus draws its own. */
+    /* An outline once 15% of the window or less is left; for an agent that says
+       where it compacts, from 15% of the window before that point; for Codex from 80% of the window in use. */
     const early = AGENT === 'Codex' ? R.lowAt(pct) : R.lowBeforeCompact(h);
     ring.classList.toggle('low', early != null ? early : C.ringLow(pct));
     ring.classList.toggle('empty', pct == null);
@@ -11391,7 +11376,7 @@
   /* ---------- the agent map ---------- */
 
   /*
-   * The background pill and the Agent map it opens, laid out like Codex Plus's; the extension sends the map
+   * The background pill and the Agent map it opens; the extension sends the map
    * (src/host/agent-map.js) as 'agentMap' whenever it changes. The pill counts what still runs, and its dot is red while
    * the conversation waits for the user and green otherwise. The dialog covers the page: this conversation's own card,
    * then a section for its subagents and one for the work it left running. Each card has a dot, a title, and a line
@@ -11399,7 +11384,7 @@
    * where that entry cannot be stopped from here. A click on a Codex conversation's background command shows it in the
    * conversation; a run's card is not a link.
    *
-   * Each engine's subagents are drawn as its own panel draws them. A Codex conversation's, as Codex Plus does: a
+   * Each engine's subagents are drawn as its own panel draws them. A Codex conversation's: a
    * "Sub-agents" section, an envelope on one with a reply nobody has read, no Stop, and a click that opens it in a tab.
    * A Claude Code or OpenCode conversation's, as the Claude Code panel does: the conversation's card says "Main agent"
    * and the model's name, and a click on a subagent's card shows its details in the list's place, with its Stop agent;
@@ -11408,7 +11393,7 @@
    * the command it runs, its output and its Stop (agent-map-detail.js, which also gives a Claude Code page's pill its
    * words).
    *
-   * A Codex conversation also has a section for its wake-up and one for its goal, as Codex Plus draws them, each only
+   * A Codex conversation also has a section for its wake-up and one for its goal, each only
    * when the map has it: a click on the card opens the prompt or the objective under it, and the buttons under the card
    * (Remove; Pause, Resume and Clear, as the goal offers them) ask the extension ('mapAction'). The pill's dot is
    * orange while only a wake-up that will be sent is left, and grey for a paused one or a goal alone.
@@ -11425,7 +11410,7 @@
   const TASK_WORDS = { shell: 'shell', monitor: 'shell', monitor_mcp: 'monitor', monitor_ws: 'monitor', workflow: 'workflow', agent: 'subagent', mcp_task: 'MCP task' };
   const ME_STATE = { working: 'running', background: 'work it started is still running', waiting: 'waiting for you', stopped: 'idle' };
   /* This conversation's card without a title, and the key of its details (meDetail): as on the Claude Code panel, but
-     on a Codex page as Codex Plus names it. */
+     named differently on a Codex page. */
   const ME_NAME = AGENT === 'Codex' ? 'This conversation' : 'This session';
   const ME_KEY = 'me';
   /* What a Claude Code or OpenCode conversation's map says under its title while it lists no subagent and no background
@@ -11435,21 +11420,21 @@
      the dot its subagents' cards have in that state. */
   const ME_COUNTS = Object.freeze([['working', 'working', 'working'], ['waiting', 'needs input', 'waiting'], ['parked', 'waiting', 'working'],
     ['finished', 'finished', 'idle'], ['failed', 'failed', 'failed'], ['stopped', 'stopped', 'idle']]);
-  /* A Codex conversation's pill is worded as Codex Plus words it. */
+  /* A Codex conversation's pill has words of its own. */
   const PILL_TITLE = AGENT === 'Codex' ? { waiting: 'An agent is waiting for you · Click to open the agent map',
     working: 'Work this conversation started is still running · Click to open the agent map',
     timer: 'A wake-up is set · Click to open the agent map', idle: 'Click to open the agent map' }
     : { waiting: 'This conversation is waiting for you · Click to open the agent map',
       working: 'Background work is running · Click to open the agent map',
       timer: 'A scheduled prompt is waiting for its time · Click to open the agent map', idle: 'Click to open the agent map' };
-  /* A Codex conversation's subagents section is worded as Codex Plus words it; a Claude Code or OpenCode conversation's
+  /* A Codex conversation's subagents section has words of its own; a Claude Code or OpenCode conversation's
      as the Claude Code panel's, whose subagent cards open to their details. */
   const SUBS_LABEL = AGENT === 'Codex' ? 'Sub-agents' : 'Subagents';
   const SUBS_NOTE = AGENT === 'Codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
   const SUB_STATE = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' };
-  /* A Codex conversation's as Codex Plus words it, but for the background terminals, which have their own section. */
+  /* A Codex conversation's in words of its own, but for the background terminals, which have their own section. */
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '
     + 'codex exec runs, claude -p workers and claude --bg sessions. They keep the conversation\'s dot green. A card\'s hover text is its whole command line.'
     : AGENT === 'Claude Code' ? 'Work this conversation started that is still running after its turn: its background commands, Monitors, '
@@ -11466,7 +11451,7 @@
   const CODEX_NO_STOP = { pid: 'This Codex cannot stop it from here.' };
   const CLAUDE_NO_STOP = { subagent: 'This subagent cannot be stopped from here.', pid: 'This cannot be stopped from here.' };
   const WAKE_NOTE = 'Sent when the conversation is idle. Click one to read its prompt.';
-  /* The sections a Claude Code conversation's map adds, laid out and worded as Claude Code Plus draws them. */
+  /* The sections a Claude Code conversation's map adds. */
   const TASKS_NOTE = 'Commands, Monitors and other tasks Claude Code runs in the background for this conversation. A card\'s hover text is its whole title.';
   const DETACHED_NOTE = 'This conversation, or a claude -p worker it started, left these commands running outside Claude Code: a shell or '
     + 'script that outlasted the command that started it, or a program started with setsid. They keep the conversation\'s dot green. '
@@ -11526,7 +11511,7 @@
   const cutTo = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
   const entriesOf = (m) => (m ? [...listOf(m.subagents), ...listOf(m.detached), ...listOf(m.background), ...listOf(m.runs), ...listOf(m.codexExec),
     ...listOf(m.claudeWorkers), ...listOf(m.claudeBg), ...listOf(m.workers), ...listOf(m.sessions)] : []);
-  /* A Codex page's hover texts on the map are drawn over the page as Codex Plus draws them (CT's tips); the others are
+  /* A Codex page's hover texts on the map are drawn over the page (CT's tips); the others are
      the browser's own. */
   const hoverOn = (node, text) => { if (CT) CT.pillTip(node, text || ''); else node.title = text || ''; };
 
@@ -11552,7 +11537,7 @@
     const c = meta.closest('.map-card');
     if (c) hoverOn(c, cardTitle(c, meta));
   }
-  /* "started 14:05" and how long since, as Claude Code Plus writes them on its cards. */
+  /* "started 14:05" and how long since, on a card. */
   function startedFor(ms) {
     if (!ms || !KIT) return [];
     return [`started ${KIT.stamp(ms, false)}`.replace(/ /g, '\u00a0'), C.runSpan(hostNow() - ms)].filter(Boolean);
@@ -11593,7 +11578,7 @@
     else hoverOn(c, cardTitle(c, meta));
     return c;
   }
-  /* `tail`, when given, comes after the start in Claude Code Plus's words (startedFor), for a detached command and a
+  /* `tail`, when given, comes after the start (startedFor), for a detached command and a
      claude -p session. */
   const timedMeta = (lead, startMs, tail) => {
     const meta = el('span', 'map-meta');
@@ -11635,7 +11620,7 @@
       if (b.dataset.busy) b.textContent = b.dataset.busy;
     } else if (AGENT !== 'Codex') b.title = e.stop !== 'engine' ? STOP_TIP : e.kind === 'session' ? 'Runs claude stop on it.' : e.kind === 'worker'
       ? P.workerStopTip(caps.hostOs) : e.kind === 'detached' ? STOP_TIP : ENGINE_STOP_TIP;
-    /* Codex Plus's Stop has no hover text. */
+    /* A Codex page's Stop has no hover text. */
     return b;
   }
   function withStop(c, e) {
@@ -11649,8 +11634,8 @@
   function workItem(e) {
     const cmd = String(e.command || '');
     const named = e.kind === 'run' && !!e.title;
-    /* A claude -p worker and a claude --bg session by the name Claude Code gives them, a session without one by its job,
-       as Codex Plus titles them. */
+    /* A claude -p worker and a claude --bg session by the name Claude Code gives them, a session without one by its
+       job. */
     const claude = e.kind === 'claudeWorker' || e.kind === 'claudeBg';
     const whole = claude ? e.title || (e.kind === 'claudeBg' ? e.job : C.commandTitle(cmd)) || MAP_WORDS[e.kind] : named ? e.title : C.commandTitle(cmd);
     /* A background task drawn as a row (taskRow) keeps its title whole, as the Claude Code panel does: the row cuts it
@@ -11666,8 +11651,8 @@
     if (row) notes.push('Click to show it in the conversation.');
     const kind = kindOf(e);
     const lead = [kind, e.kind === 'claudeBg' && e.job ? `job ${e.job}` : '', e.pid ? `pid ${e.pid}` : ''].filter(Boolean);
-    /* Without agent-map-detail.js, a Claude Code conversation's background command says how long it has run, as Claude
-       Code Plus writes it; the rest say when they started. */
+    /* Without agent-map-detail.js, a Claude Code conversation's background command says how long it has run;
+       the rest say when they started. */
     const ran = AGENT === 'Claude Code' && e.kind === 'command' && e.startMs > 0;
     const meta = ran ? tickedMeta(() => [...lead, C.spanText(Math.max(0, hostNow() - e.startMs))]) : timedMeta(lead, e.startMs);
     const c = mapCard(e.kind === 'command' ? 'shell' : e.kind, 'working', title, meta, notes.filter(Boolean).join('\n'));
@@ -11766,7 +11751,7 @@
     const pre = slot.querySelector('pre.map-out-text');
     if (pre && outAtEnd) pre.scrollTop = pre.scrollHeight;
   }
-  /* A subagent's card. A Codex conversation's are drawn as Codex Plus draws them: the dot (green while it works, a
+  /* A subagent's card. A Codex conversation's: the dot (green while it works, a
      green ring while only work it started runs, red while it waits, none once it has stopped), "active now" or
      "active 5m ago", an envelope while it has a reply nobody has read, and no Stop; a click opens it in a tab. A Claude
      Code or OpenCode conversation's are drawn as the Claude Code panel draws them: a click opens its details, which
@@ -11791,7 +11776,7 @@
     }
     const row = e.source ? '' : rowOf(e);
     const meta = e.lastActiveMs > 0 ? tickedMeta(() => [C.activeText(e.lastActiveMs, ago)]) : timedMeta([], e.startMs);
-    /* As Codex Plus: the thread's own title first where it is not the name, and the card a button that opens it. */
+    /* The thread's own title first where it is not the name, and the card a button that opens it. */
     const note = [e.threadTitle && e.threadTitle !== e.title ? e.threadTitle : '', !e.source && row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
     const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'), e.source ? 'button' : undefined);
     if (e.source) c.type = 'button';
@@ -11994,7 +11979,7 @@
       box.append(...body);
       d.append(c, box);
     } else if (AGENT === 'Codex') {
-      /* Codex Plus sets a card's whole text a step in, in a box of its own. */
+      /* A Codex page sets a card's whole text a step in, in a box of its own. */
       const wrap = el('div', 'map-full-wrap');
       wrap.append(el('pre', 'map-full', body));
       d.append(c, wrap);
@@ -12011,7 +11996,7 @@
   }
   /* A detached command the engine reported: its program and main arguments, its pid, when it started, and the
      claude -p worker that left it. */
-  /* Both as Claude Code Plus draws them: "pid 4242 · started 14:05 · 5 min · by worker abcd1234". */
+  /* Both like this: "pid 4242 · started 14:05 · 5 min · by worker abcd1234". */
   function detachedItem(e) {
     const cmd = String(e.command || '');
     const title = cutTo(String(e.title || '') || C.commandTitle(cmd), CMD_SHOWN) || '(command line not read)';
@@ -12065,7 +12050,7 @@
       b.type = 'button';
       b.dataset.key = key;
       b.dataset.act = a;
-      /* Codex Plus's buttons on the map have no hover text. */
+      /* A Codex page's buttons on the map have no hover text. */
       if (AGENT !== 'Codex') b.title = ACT_TIPS[a];
       if (acting.has(key)) b.disabled = true;
       acts.append(b);
@@ -12087,7 +12072,7 @@
      or ME_NAME without one. A Claude Code or OpenCode conversation's is a row, as the Claude Code panel's is: its dot
      (meDot) and its title, then "Main agent", the model as the model button names it and the context in use, 0 tokens
      before the first reply ("Main agent · Opus 5.5 · 23.6k tokens in context"), and a chevron at its right; a click
-     shows its details (meDetail). A Codex conversation's is the card Codex Plus draws. */
+     shows its details (meDetail). A Codex conversation's is a card of its own. */
   function meItem(m) {
     const me = m.me && typeof m.me === 'object' ? m.me : {};
     const bits = [];
@@ -12110,8 +12095,8 @@
      before the first reply. */
   const meTokens = () => `${KIT.kfmt(head && head.contextUsed > 0 ? head.contextUsed : 0)} tokens in context`;
   /* The dot of a Claude Code or OpenCode conversation's row and of its details. A Claude Code conversation's is the one the
-     Claude Code panel draws there (claude-map-states.js meDot). An OpenCode conversation's is its tab's dot, as
-     OpenCode Agent Plus drew it: red while a request waits on you, a ring while only work it started runs. */
+     Claude Code panel draws there (claude-map-states.js meDot). An OpenCode conversation's is its tab's dot:
+     red while a request waits on you, a ring while only work it started runs. */
   const meDot = (me, m) => (MS ? MS.meDot(me, entriesOf(m), m ? listOf(m.subagents) : []) : ['working', 'waiting', 'background'].includes(me.dot) ? me.dot : 'stopped');
   /* A subagent's state as the Claude Code panel counts it in this conversation's details (ME_COUNTS). */
   const subState = (e) => (e.ended ? (e.status === 'failed' ? 'failed' : e.status === 'stopped' ? 'stopped' : 'finished')
@@ -12203,7 +12188,7 @@
     dlg.tabIndex = -1;
     const shut = el('button', 'map-close');
     shut.type = 'button';
-    /* Codex Plus's has no hover text. */
+    /* A Codex page's has no hover text. */
     if (AGENT !== 'Codex') shut.title = 'Close';
     shut.setAttribute('aria-label', 'Close');
     shut.append(icon('close'));
@@ -12257,7 +12242,7 @@
       if (subs.length) body.append(mapSection('map-agents', SUBS_LABEL, subs.length, SUBS_NOTE, subs.map(subItem)));
     } else body.append(...mapTree(m, subs));
     if (AGENT === 'Claude Code') {
-      /* As Claude Code Plus lays it out: the tasks Claude Code runs, the commands that left it, the scheduled prompts,
+      /* In this order: the tasks Claude Code runs, the commands that left it, the scheduled prompts,
          the claude -p workers, and the claude --bg sessions, newest first. */
       const tasks = listOf(m.background), away = listOf(m.detached), sched = listOf(m.scheduled), workers = listOf(m.workers), bgs = listOf(m.sessions);
       if (tasks.length) body.append(plainHead(mapSection('map-work', 'Background tasks', tasks.length, TASKS_NOTE, tasks.map(workItem)), `${tasks.length} background ${tasks.length === 1 ? 'task' : 'tasks'}`));
@@ -12286,7 +12271,7 @@
   }
   /* The map as the page shows it: without the detached commands while agentTower.chat.detachedCommands is off (the
      page part 'detachedCommands'), and without the claude --bg sessions and claude -p workers while
-     agentTower.chat.backgroundSessions is off, as Claude Code Plus's settings hide them; null when nothing is left. */
+     agentTower.chat.backgroundSessions is off; null when nothing is left. */
   function shownMap(m) {
     if (!m) return m;
     const off = (document.body.dataset.off || '').split(' ');
@@ -12340,7 +12325,7 @@
     const dot = C.mapDot(m, inTurn, failures, AGENT) || 'working';
     bgEl.dataset.dot = dot;
     bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);
-    /* A Claude Code page counts its work as Claude Code Plus does over Claude Code's own count (agent-map-detail.js). */
+    /* A Claude Code page counts its work over Claude Code's own count (agent-map-detail.js). */
     if (AGENT === 'Claude Code' && MX) bgSum.textContent = MX.pillWords(m, inTurn, failures);
     /* The whole line too, which a narrow pill cuts short; on a Claude Code page, worded as the Claude Code panel words it
        where it says something of the work. A Codex page (CT) keeps its words. */
@@ -12393,7 +12378,7 @@
     snapMap();
   }
   /* The dialog, centred by flex, can sit a fraction of a pixel off, which blurs its edges and its words: a Codex page
-     moves it onto whole device pixels, as Codex Plus does, after each drawing and when the window changes size. */
+     moves it onto whole device pixels after each drawing and when the window changes size. */
   function snapMap() {
     if (AGENT !== 'Codex' || !bgEl.open) return;
     const dlg = bgList.querySelector('.map-dialog');
@@ -12559,7 +12544,7 @@
     }
     const card = e.target.closest('.map-card');
     if (card && card.dataset.detail) { showDetail(card.dataset.detail); return; }
-    /* A Codex sub-agent opens in a tab of its own, as Codex Plus opens it. */
+    /* A Codex sub-agent opens in a tab of its own. */
     if (card && card.dataset.session) {
       bgEl.open = false;
       api.postMessage({ type: 'openConversation', sourceId: card.dataset.source || '', sessionId: card.dataset.session });
@@ -12593,7 +12578,7 @@
 
   /* ---------- the box over the context ring ---------- */
 
-  /* As on the Claude Code panel with Claude Code Plus, the ring shows a box while the pointer is on it or the keyboard's
+  /* The ring shows a box while the pointer is on it or the keyboard's
      focus reaches it: how much of the context is left until the agent compacts on its own, what a click on the ring
      does, the model and the count, and, when the agent gives them (head.contextDetail), what fills the window by
      category and the instruction files it read, or else the counts by kind of token. A click on the ring opens the
@@ -12691,7 +12676,7 @@
   function placeCtxBox() {
     const d = dock.getBoundingClientRect();
     const r = (ring.getClientRects().length ? ring : (modelSel.closest('.model-pill') || modelSel)).getBoundingClientRect();
-    /* A Codex conversation's box ends where the meter ends, 6px above it, as Codex Plus places its own. */
+    /* A Codex conversation's box ends where the meter ends, 6px above it. */
     const codex = AGENT === 'Codex';
     /* On the other pages the box ends 8px above the message box (6px in a view under 340px), as the Claude Code panel's
        new look places the box over its ring. */
@@ -12703,8 +12688,8 @@
       return;
     }
     /* The panel's own box, up to 286px wide, starts at the message box's left edge in a view under 520px wide and over
-       the ring in a wider one; the breakdown ends where that box would end, as Claude Code Plus sets its box over the
-       panel's, and stays 8px inside the view. */
+       the ring in a wider one; the breakdown ends where that box would end,
+       and stays 8px inside the view. */
     const tip = window.innerWidth < 520 ? c.left : r.left;
     const left = ctxBox.classList.contains('ctx-brief') ? tip : Math.max(8, tip + Math.min(286, d.width) - ctxBox.offsetWidth);
     ctxBox.style.left = `${Math.round(Math.max(Math.min(0, 8 - d.left), Math.min(left - d.left, window.innerWidth - 8 - d.left - ctxBox.offsetWidth)))}px`;
@@ -12713,7 +12698,7 @@
      conversation whose box has the agent's own rows; asked for when the box opens, at most once in METER_INFO_MS. */
   let meterPlan = '';
   let meterAsked = 0;
-  /* Codex Plus asks every 15 seconds at most. */
+  /* A Codex page asks every 15 seconds at most. */
   const METER_INFO_MS = AGENT === 'Codex' ? 15000 : 30000;
   function askMeterInfo() {
     if (!caps.info || !head || !R.meterLines(head, '').length || Date.now() - meterAsked < METER_INFO_MS) return;
@@ -12750,8 +12735,8 @@
       closeCtxBox();
     }, 200);
   }
-  /* A Codex conversation's box opens once the pointer has rested on the meter for CTX_OPEN_MS, as Codex Plus opens its
-     own, so a pointer passing over opens nothing. */
+  /* A Codex conversation's box opens once the pointer has rested on the meter for CTX_OPEN_MS,
+     so a pointer passing over opens nothing. */
   const CTX_OPEN_MS = 300;
   let ctxOpenTimer = 0;
   ring.addEventListener('mouseenter', () => {
@@ -12844,7 +12829,7 @@
 
   /* ---------- the info box ---------- */
 
-  /* As Claude Code Plus's box, on every page: a line for each row, its label and its value, the value copied with a
+  /* The info box, on every page: a line for each row, its label and its value, the value copied with a
      click and saying "copied" in its place for a moment; 6px above the ℹ button (C.infoPlace). */
   function closeInfo() { infoBox.hidden = true; infoBox.replaceChildren(); }
   function showInfo(m) {
@@ -13162,8 +13147,8 @@
       const asleep = CC ? CC.status() : '';
       if (asleep) { statusEl.textContent = asleep; return; }
       /* The calls still running whose rows are not in view, by name and since when. In Focus view, which hides them
-         all, the line's right end says instead which call runs and since when, or when the last one ended, as Claude
-         Code Plus writes it beside the panel's spinner (media/focus-view.js clockWords). */
+         all, the line's right end says instead which call runs and since when, or when the last one ended, beside
+         the panel's spinner (media/focus-view.js clockWords). */
       const box = log.getBoundingClientRect();
       const out = view.focus ? [] : ordered.filter((e) => e.item && e.item.kind === 'tool' && e.item.state === 'running' && head.turnStartedAt && e.item.at >= head.turnStartedAt && (() => {
         const r = e.el.getBoundingClientRect();
@@ -13172,7 +13157,7 @@
       const clockWords = P.toolClock(out, hostNow(), seconds, clock);
       const right = view.focus && FV ? FV.clockWords(turnCalls(), head.turnStartedAt, hostNow(), seconds, clock, (it) => (CT ? CT.clockName(it.name) : it.name)) : null;
       /* The calls still running go in a part of their own, which agentTower.chat.turnFigures hides with the turn's
-         figures, as Codex Plus hides them. */
+         figures. */
       const tail = clockWords ? ` · ${clockWords}` : '';
       const word = P.workingVerb(verbs, head.turnStartedAt);
       /* The line reads as the Claude Code panel's new look writes its spinner row (paintWorking), on every agent's page:
@@ -14418,6 +14403,13 @@
     const chips = [];
     for (const img of images) {
       const chip = el('span', 'att-chip att-image');
+      /* A click on it anywhere but on its ×, or Enter or Space on it, opens the image in the page's viewer, as an image
+         in the conversation opens (openImage), on every agent's page; Tab stops on it as on a reply's image, and a
+         screen reader names it as the Pasted text card. */
+      chip.classList.add('zoomable');
+      chip.setAttribute('role', 'button');
+      chip.setAttribute('aria-label', imageLabel(img));
+      chip.tabIndex = 0;
       const thumb = el('img');
       thumb.src = img.url;
       thumb.alt = img.name;
@@ -14587,8 +14579,9 @@
     const opens = !x && e.target.closest('.att-document[data-open]');
     const shown = opens ? documents.find((d) => String(d.id) === opens.dataset.open) : null;
     if (shown) { api.postMessage({ type: 'openAttachment', text: shown.text }); return; }
-    /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
-    const pic = !x && AGENT === 'Codex' && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
+    /* An image going with the message opens in the page's viewer, as an image in the conversation does, on every
+       agent's page. */
+    const pic = !x && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
     if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
     if (!x) return;
     const [kind, id] = x.dataset.remove.split(':');
@@ -14598,6 +14591,19 @@
     if (i >= 0) list.splice(i, 1);
     renderAttachments();
     input.focus();
+  });
+  /* A press on an image's card anywhere but on its × leaves the focus where it is, as a press on a reply's image does,
+     so that closing the viewer gives it back there: to the box the image was pasted into. */
+  attachEl.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && !e.target.closest('button[data-remove]') && e.target.closest('.att-image')) e.preventDefault();
+  });
+  /* Enter or Space on an image's card opens it, as on a reply's image (the log's keydown). */
+  attachEl.addEventListener('keydown', (e) => {
+    const chip = e.target && e.target.classList && e.target.classList.contains('att-image') ? e.target : null;
+    const pic = chip && (e.key === 'Enter' || e.key === ' ') ? chip.querySelector('img') : null;
+    if (!pic || !pic.getAttribute('src')) return;
+    e.preventDefault();
+    openImage(pic);
   });
   /* A Pasted text card, clicked anywhere but on its ×, or Enter or Space on it, opens its words (openPasted). */
   attachEl.addEventListener('click', (e) => {
@@ -15947,7 +15953,7 @@
       else if (peer.dataset.session) api.postMessage({ type: 'openConversation', sourceId: peer.dataset.source || '', sessionId: peer.dataset.session });
       return;
     }
-    /* On a Codex page a notice opened folds again at a click on its text, as Codex Plus's bubble does, unless the click
+    /* On a Codex page a notice opened folds again at a click on its text, unless the click
        ended a selection. */
     const sysText = AGENT === 'Codex' ? target.closest('details.sys-line[open] > .aside-text') : null;
     if (sysText && (!window.getSelection() || window.getSelection().isCollapsed)) {

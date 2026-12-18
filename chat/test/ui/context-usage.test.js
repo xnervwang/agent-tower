@@ -73,14 +73,14 @@ test('a part counted in another category already, the work plan\'s injections, i
   const box = C.contextBox({ ...vm.head(s), status: 'idle' }, { kfmt: kit.kfmt, pct: kit.pct });
   assert.deepEqual([box.parts, box.bar.some((b) => b.label === 'Work plan'), box.rows.some((r) => r.label === 'Work plan')],
     [[{ label: 'Work plan', since: 'since the last compaction', line: 'Injected 3 times', tokens: '1.8k', pct: '0.5%' }], false, false],
-    'its section says how many times and since when, with its tokens and share of the window, as Claude Code Plus has it');
+    'its section says how many times and since when, with its tokens and share of the window');
   const one = vm.head(vm.reduce(s, { ...ev, parts: [{ label: 'Work plan', tokens: 400, count: 1 }] }, 2)).contextDetail.parts;
   assert.deepEqual([one[0].since, C.contextBox({ contextDetail: { parts: one } }, { kfmt: kit.kfmt, pct: kit.pct }).parts[0].line],
     ['since the conversation began', 'Injected 1 time']);
   assert.match(PAGE, /for \(const p of m\.parts \|\| \[\]\) \{/, 'the page draws each part\'s section after the rows');
 });
 
-test('the view keeps the custom agents, and the box lists them largest first as Claude Code Plus does', () => {
+test('the view keeps the custom agents, and the box lists them largest first', () => {
   const s = vm.reduceAll([{ type: 'ui.model', model: { id: 'claude/claude-opus-5-5', name: 'claude-opus-5-5', contextWindow: 400000 } }, contextEventOf(USAGE)], vm.initialState(), 1);
   const d = vm.head(s).contextDetail;
   assert.deepEqual(d.agents, [{ name: 'reviewer', tokens: 120 }, { name: 'tester', tokens: 340 }]);

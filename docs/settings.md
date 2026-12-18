@@ -23,21 +23,21 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.temporaryConversations.deleteAfterMinutes` | `10` | User or Workspace | [Temporary conversations](temporary-conversations.md#after-you-close-it) |
 | `agentTower.messages.maxInARow` | `5` | User or Workspace | [Messages between conversations](messages.md#limit-messages-in-a-row) |
 | `agentTower.chat.model` | empty | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.openCodeModels` | `auto` | User or Workspace | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.openCodeModels` | `auto` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.autosave` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.attachOpenFile` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.attachSelection` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.attachOpenFile` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.attachSelection` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.useCtrlEnterToSend` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.codex.composerEnterBehavior` | `enter` | User or Workspace | [Codex](codex.md#settings) |
-| `agentTower.chat.contextUsageThreshold` | `0` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.escapeStops` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextUsageThreshold` | `0` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.escapeStops` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.hideOnboarding` | `false` | User or Workspace | [Claude Code](claude.md#before-your-first-message) |
 | `agentTower.chat.respectGitIgnore` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.showFixActions` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.showFixActions` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.opencode.path` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.askPermissions` | `true` | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.opencode.environment` | `{}` | User or Remote | [OpenCode](opencode.md#settings) |
-| `agentTower.chat.todoList` | `true` | User or Workspace | [OpenCode](opencode.md#settings) |
+| `agentTower.chat.todoList` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.profile` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.bedrock.region` | empty | User or Remote | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.engine` | `auto` | User or Workspace | [Chat pages](chat.md#settings) |
@@ -73,28 +73,28 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.tabBarButton` | `tab` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openOnStartup` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.userMessageColor` | empty | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.timestamps` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.turnFigures` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.replyDuration` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.conversationNavigation` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.userMessageEdge` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.infoButton` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.lowContextOutline` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.contextMeter` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.contextShare` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.cost` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.modelName` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.subAgentTags` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.focusViewButton` | `true` | User | [Chat pages](chat.md#settings), [Claude Code](claude.md#focus-view) |
-| `agentTower.chat.viewFilter` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.detachedCommands` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.backgroundSessions` | `true` | User | [Claude Code](claude.md#work-left-running) |
-| `agentTower.chat.lockEditorGroups` | `true` | User | [Chat pages](chat.md#open-a-conversation) |
-| `agentTower.chat.openSessionsInActiveGroup` | `false` | User | [Chat pages](chat.md#open-a-conversation) |
+| `agentTower.chat.timestamps` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.turnFigures` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyDuration` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.conversationNavigation` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.userMessageEdge` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.infoButton` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.lowContextOutline` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextMeter` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextShare` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.cost` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.modelName` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.subAgentTags` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.focusViewButton` | `true` | User or Workspace | [Chat pages](chat.md#settings), [Claude Code](claude.md#focus-view) |
+| `agentTower.chat.viewFilter` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.detachedCommands` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.backgroundSessions` | `true` | User or Workspace | [Claude Code](claude.md#work-left-running) |
+| `agentTower.chat.lockEditorGroups` | `true` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
+| `agentTower.chat.openSessionsInActiveGroup` | `false` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.chime` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.chimeButton` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chime` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chimeButton` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenDroppedTabs` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.enableNewConversationShortcut` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.promptSuggestions` | `true` | User or Workspace | [Claude Code](claude.md#side-questions-and-suggestions) |
@@ -103,9 +103,9 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.runInBackground` | `true` | User or Workspace | [Conversations in the background](background.md#settings) |
 | `agentTower.chat.pinPrompt` | `true` | User | [Chat pages](chat.md#settings) |
 | `agentTower.chat.conversationBrief` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
 | `agentTower.chat.tellClaudeYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Claude Code](claude.md#settings) |
 | `agentTower.chat.tellCodexYourTimeZone` | `true` | User | [Token costs](token-costs.md#what-each-feature-adds), [Codex](codex.md#settings) |
+| `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | User | [OpenCode](opencode.md#settings) |
 
 | Set in | Where you can set it |
 | --- | --- |
@@ -147,10 +147,10 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | **Open Walkthrough** | yes, in a trusted workspace | VS Code's Welcome page, under Walkthroughs | [Getting started](getting-started.md#start-your-first-conversation) |
 | **Agent Tower: Open** | no | The button with Agent Tower's logo, three panels joined by lines, in an editor's title bar; **Agent Tower** at the right of the status bar | [Chat pages](chat.md#commands) |
 | **New Conversation with the Agent Shown** | no | Ctrl+N (Cmd+N on macOS) in a chat tab or the Agent Tower Chat view, but for Codex's, while `agentTower.chat.enableNewConversationShortcut` is on; Cmd+Shift+Esc on macOS, Ctrl+Shift+Esc on Linux, Shift+Alt+Y on Windows, anywhere, the terminal included, opening a [chat tab](chat.md) | [Chat pages](chat.md#commands) |
-| **New OpenCode Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **New Claude Code Conversation** | yes, in a trusted workspace |  | [Claude Code](claude.md#start-a-claude-code-conversation) |
 | **New Codex Conversation in a Tab** | yes, in a trusted workspace | The button with Codex's logo in an editor's title bar, once Codex's program has been found | [Codex](codex.md#start-a-codex-conversation) |
 | **New Chat in ChatGPT Sidebar** | yes, in a trusted workspace | Ctrl+N (Cmd+N on macOS) in the message box of a Codex chat tab | [Codex](codex.md#start-a-codex-conversation) |
+| **New OpenCode Conversation** | yes, in a trusted workspace |  | [Chat pages](chat.md#commands) |
 | **Open Codex** | yes, in a trusted workspace |  | [Codex](codex.md#start-a-codex-conversation) |
 | **Open Codex Sidebar** | yes, once Codex's program has been found, in a trusted workspace | The button with Codex's logo in an editor's title bar, with `agentTower.chat.tabBarButton` set to `sidebar`, runs it as **Agent Tower: Open Codex Sidebar** | [Codex](codex.md#start-a-codex-conversation) |
 | **Agent Tower: Open Codex Sidebar** | no | The button with Codex's logo in an editor's title bar, once Codex's program has been found, with `agentTower.chat.tabBarButton` set to `sidebar`; it does what **Open Codex Sidebar** does | [Codex](codex.md#start-a-codex-conversation) |

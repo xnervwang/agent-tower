@@ -24,7 +24,7 @@
  *   the times             a call's row, the reply and your message start with their time in the ink the panel draws
  *                         that row's words in (the row's own; a reply's reading ink; your message's strong ink, or the
  *                         colour agentTower.chat.userMessageColor gives it), at .6 of its strength and at .8 of the
- *                         chat's font size, as Claude Code Plus stamps a row; at full strength in a high contrast theme
+ *                         chat's font size; at full strength in a high contrast theme
  *   enough contrast       on the page's ground the ink is at least 4.5 times as bright or as dark as the ground
  * The theme, the layout and the tabs are put back as they were.
  */

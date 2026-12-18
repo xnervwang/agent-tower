@@ -2,20 +2,19 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The time line of a reply's row and of a call's on a Claude Code page, as Claude Code Plus writes it there: its parts
+/* The time line of a reply's row and of a call's on a Claude Code page: its parts
    in one box (chat.js metaRow puts them in .stamp) in the stamp's type.
    - A reply's: a line under the reply's words, the row Copy and Bookmark share (chat.css, claude-reply-room.css); its
      box is inline there, so that the line can end in an ellipsis where the column is too narrow for it.
    - A remark's (a reply's words before the call they tell of): first on its first line, wide or narrow, the words after
-     it on that line where they fit and under it where they do not, as Claude Code Plus puts it before the first
-     line's words. It floats so that the remark's second line starts at the column's edge again; it is as high as its
+     it on that line where they fit and under it where they do not. It floats so that the remark's second line starts at the column's edge again; it is as high as its
      line, one line high unless it wraps.
-   - A call's: a line of its own over the row's name, as Claude Code Plus puts it on the row.
+   - A call's: a line of its own over the row's name, which chat.css draws no higher than nothing.
    The box of a remark's and of a call's is inline, its lines 1.5 of its type apart, on the baseline of a line of the
    row's own words, which is 1.5 of their type high, and 0.7 of its type clear of whatever follows it on that line.
    After chat.css, whose time lines of these rows it replaces: a remark's 19.5px line high, a line of its own in a log
    under 600px wide, 6px clear of the words; a call's 16px line. Where the settings leave such a box nothing to show,
-   it goes, as Claude Code Plus then writes no stamp. */
+   it goes. */
 body[data-agent="Claude Code"] .msg.reply.tl.remark > .meta {
   float: left;
   height: auto;
@@ -61,7 +60,7 @@ body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp > :is(.time, .elap
 body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures > .stamp > .call-figures {
   display: none;
 }
-/* A call's and a remark's figures wrap between their parts, each part whole, and Claude Code Plus keeps each "·" with
+/* A call's and a remark's figures wrap between their parts, each part whole, and each "·" stays with
    the part before it, so that a wrapped line never begins with one: the figures break only at a break that shows
    nothing after each "·", their spaces holding, as chat.css has a call's figures that are not in a stamp. A reply's
    line does not wrap. */

@@ -44,7 +44,7 @@ Open `image`, `full` and, when there is one, `previous`, and look at the whole o
 1. Does `image` show what `expect` says, and nothing that `expect` rules out?
 2. Does what `unchanged` names look the same in `full` as in `previous`?
 
-Claude Code Plus window tests can run with `claudeCode.newLook` turned on, which changes how Claude Code draws a few
+Some window tests can run with `claudeCode.newLook` turned on, which changes how Claude Code draws a few
 parts of its chat panel. When the setting changes what a step shows, that step's `expect` describes the new look.
 
 Give one verdict: **ok**, **wrong** (what is wrong, and where), or **unsure** (why). A step with a `note` is never ok.

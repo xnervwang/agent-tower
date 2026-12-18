@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A Claude Code reply's Copy and Bookmark, its time line and its image, as the Claude Code panel's new look draws them
- * with Claude Code Plus's time line (media/claude-reply-tail.css), for test/vscode/chat/run.js, on the stand-in claude
+ * with the time line (media/claude-reply-tail.css), for test/vscode/chat/run.js, on the stand-in claude
  * program (lib/t3-replies-common.js). One turn, READY; in a dark and a light theme:
  *   Copy and Bookmark   24x24 with a 16px icon, the first 5px left of the words, the second right after it with no gap,
  *                       both in the quiet ink (var(--at-ink-quiet) as the page resolves it), the row under the turn's

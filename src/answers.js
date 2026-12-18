@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Delivery of answers typed in the Answer view. From src/answers.js of vscode-claude-code-plus bb28f51, moved to a
- * folder no editor owns and given four outcomes. Messages a dependent extension sends through deliver() go the same way,
+ * Delivery of answers typed in the Answer view. It goes through a
+ * folder no editor owns and has four outcomes. Messages a dependent extension sends through deliver() go the same way,
  * and their outcome goes back to the caller.
  *
  * The conversation can be open in any VS Code window on this machine, of any VS Code product, and every window runs its

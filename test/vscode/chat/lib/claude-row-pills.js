@@ -9,7 +9,7 @@
  * the background profile of lib/t7-bg-kit.js): two subagents that finished, one in the background and one in the
  * foreground, and a Monitor and a command left in the background, so that the agent map's pill says "2 tasks" and the
  * button that shows one subagent's messages "All · 2".
- * First, before the turn, the page 262px wide in plan mode, as the panel's footer with Claude Code Plus's information,
+ * First, before the turn, the page 262px wide in plan mode, as the panel's footer with the information,
  * Focus view and sound buttons lays out then: the mode's words keep the room of "Auto" (media/claude-mode-pill.css)
  * and the fitting counts what is cut of them from that room, as the panel counts its held words: the / button and
  * those three go up off the buttons' line exactly where more of that room is cut than shows, the mode then saying

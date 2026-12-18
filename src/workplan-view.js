@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The work plan as a native VS Code tree view. From src/workplan-view.js of vscode-claude-code-plus bb28f51.
+ * The work plan as a native VS Code tree view.
  *
  * Native rather than a webview of our own making, because everything a tree needs - collapsing, icons, keyboard
  * navigation, hover, the platform's own look in either theme - already exists here and would otherwise be rewritten in
@@ -155,7 +155,7 @@ function fields(ms, timeZone) {
 /*
  * When a row was opened, and for a closed one the range up to when it ended.
  *
- * The shape follows Claude Code Plus' session list: month before day, an arrow between the
+ * The shape is the session list's: month before day, an arrow between the
  * ends of a range, and the year written only when it is not the current one. A second convention for the same kind of
  * value would be read as a different kind of value.
  *

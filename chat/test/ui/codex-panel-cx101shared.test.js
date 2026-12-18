@@ -7,9 +7,9 @@
  * How a Codex page differs from the other agents' pages in the parts all three share (src/ui/chat-panel.js,
  * media/chat.js, chat.css, composer.js, claude-page-head.css). On a Codex page each part follows Codex's page or the
  * Claude Code panel, while the Claude Code and OpenCode pages keep their own:
- *   the header       in a tab, the new look's header with Bookmarks, Session history and New session; Codex's
- *                    More and Settings come first among its buttons, and the history button turns into a spinner
- *                    while a Codex conversation is in progress
+ *   the header       in a tab, the new look's header with Bookmarks, and Codex's More and Settings first among its
+ *                    buttons; no Recent chats or New chat there (the conversation list shows Codex's conversations,
+ *                    those in progress among them), so nothing in it turns into a spinner
  *   reply actions    shown at rest only under the last reply, as on the other pages
  *   a review's line  the rows a review's folded Worked line hides are left off the line down the turn's rows
  *   a patch          each file's row in a change ends with its added and removed line counts
@@ -60,20 +60,20 @@ function htmlOf(engine, { inSidebar = false } = {}) {
 const headOf = (engine, opts) => (/<header id="pageHead"[\s\S]*?<\/header>\n/.exec(htmlOf(engine, opts)) || [''])[0];
 const headButtons = (h) => [...h.matchAll(/<button id="(head\w+)" class="head-btn" type="button" title="([^"]+)"/g)].map((m) => [m[1], m[2]]);
 
-test("a Codex page in a tab has the new look's header: its title is the title button, and its buttons are Bookmarks, Session history and New session", () => {
+test("a Codex page in a tab has the new look's header: its title is the title button, and its one button of the page's is Bookmarks", () => {
   const codex = headOf('codex');
   assert.equal(codex, claudePageHead.html(), "the Claude Code page's header, drawn by claude-page-head.js");
   assert.match(codex, /^<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text"/);
-  assert.deepEqual(headButtons(codex), [['headMarks', 'Bookmarks'], ['headHistory', 'Session history'], ['headNew', 'New session']]);
-  assert.equal((codex.match(/<svg class="head-mark"/g) || []).length, 3, 'each mark drawn in lines, no codicon');
-  assert.doesNotMatch(codex, /Open another conversation of this folder|New conversation|codicon/);
+  assert.deepEqual(headButtons(codex), [['headMarks', 'Bookmarks']]);
+  assert.equal((codex.match(/<svg class="head-mark"/g) || []).length, 1, 'its mark drawn in lines, no codicon');
+  assert.doesNotMatch(codex, /Open another conversation of this folder|New conversation|Session history|New session|codicon/);
   assert.equal(headOf('codex', { inSidebar: true }), '', "in the sidebar the page draws Codex's own header (codex-chrome.js)");
 });
 
 test("the Claude Code and OpenCode pages have the panel's header, whose title is a button that renames the conversation", () => {
   assert.equal(headOf('claude'), claudePageHead.html(), "a Claude Code page has it");
   assert.equal(headOf('opencode'), claudePageHead.html(), "an OpenCode page has the same");
-  assert.deepEqual(headButtons(headOf('claude')), [['headMarks', 'Bookmarks'], ['headHistory', 'Session history'], ['headNew', 'New session']]);
+  assert.deepEqual(headButtons(headOf('claude')), [['headMarks', 'Bookmarks']]);
   for (const engine of ['claude', 'opencode']) assert.equal(headOf(engine, { inSidebar: true }), claudePageHead.html({ sideBar: true }), `${engine} in the sidebar has the panel's side bar header`);
 });
 
@@ -164,9 +164,9 @@ function chromePage() {
   const mk = (tag, id, cls = '') => { const e = new El(tag, doc); if (id) e.id = id; e.className = cls; return e; };
   const pageHead = mk('header', 'pageHead', 'cc-head');
   const acts = mk('div', '', 'page-acts');
-  const history = mk('button', 'headHistory', 'head-btn');
-  history.append(mk('svg', '', 'head-mark'));
-  acts.append(mk('button', 'headMarks', 'head-btn'), history, mk('button', 'headNew', 'head-btn'));
+  const marks = mk('button', 'headMarks', 'head-btn');
+  marks.append(mk('svg', '', 'head-mark'));
+  acts.append(marks);
   pageHead.append(mk('h1', '', 'page-title'), acts);
   doc.body.append(pageHead);
   const middle = mk('div', 'middle');
@@ -193,24 +193,20 @@ function chromePage() {
     chrome = CH.create({ api: { postMessage() {} }, el: mkEl, icon, form, showNote: () => {}, head: () => state.head, caps: () => ({}),
       items: () => state.items, effort: () => 'medium', hostCommands: () => [], closeCtxBox: () => {}, markdown: () => '', addImageFile: () => {}, repaintModel: () => {} });
   } catch (e) { Object.assign(global, saved); throw e; }
-  return { doc, chrome, state, history, restore: () => Object.assign(global, saved) };
+  return { doc, chrome, state, restore: () => Object.assign(global, saved) };
 }
 
-test("in the new look's header the history button turns into a spinner while a Codex conversation is in progress, and shows its clock again afterwards", () => {
+test("in the new look's header Codex's More and Settings come before Bookmarks, and nothing there turns into a spinner while a Codex conversation is in progress", () => {
   const p = chromePage();
   try {
     const acts = p.doc.body.querySelector('.page-acts');
-    assert.deepEqual(acts.children.map((c) => c.id || c.className), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks', 'headHistory', 'headNew'],
-      "Codex's More and Settings first among the header's buttons");
-    const kinds = () => p.history.children.filter((c) => c.nodeType === 1 && c.tagName !== 'SPAN').map((c) => c.className);
-    p.chrome.paint();
-    assert.deepEqual(kinds(), ['head-mark'], 'the clock while none is in progress');
+    assert.deepEqual(acts.children.map((c) => c.id || c.className), ['head-btn cx-actions', 'head-btn cx-settings', 'headMarks'],
+      "Codex's More and Settings first among the header's buttons, no Recent chats or New chat");
+    const spinners = () => p.doc.body.all().filter((e) => /codicon-loading/.test(e.className || '')).length;
     p.state.head = { status: 'working', title: 'Fix the test' };
     p.chrome.paint();
-    assert.deepEqual(kinds(), ['codicon codicon-loading codicon-modifier-spin cx-head-spin'], 'a spinner in its place');
-    p.state.head = { status: 'idle', title: 'Fix the test' };
-    p.chrome.paint();
-    assert.deepEqual(kinds(), ['head-mark'], 'the clock again');
+    assert.equal(spinners(), 0, 'no spinner on the page while one is in progress: the conversation list shows it');
+    assert.deepEqual(acts.children[2].children.map((c) => c.className), ['head-mark'], 'Bookmarks keeps its mark');
   } finally { p.restore(); }
 });
 
