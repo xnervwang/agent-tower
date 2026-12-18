@@ -216,10 +216,11 @@ async function run(t) {
       const ended = await until(async () => { const s = await snapshot(ids.claude); return s && s.activity === 'stopped' ? s : null; }, 60000);
       check(!!ended, `${name}: Claude Code's turn ends`, await snapshot(ids.claude));
       if (states && ended) {
-        /* Claude Code's tab in front, so that the replies of its next turns are read as they come and its title has no
-           envelope until the reply is marked unread. */
-        await call(`await vscode.commands.executeCommand("vscode.openWith", vscode.Uri.from({ scheme: "${SCHEME}", path: "/" + arg.id + "/" + arg.title }), "${VIEW}", { preview: false }); return true;`,
-          { id: ids.claude, title: TITLES.claude });
+        /* Claude Code's tab, the first of the row, in front, so that the replies of its next turns are read as they come
+           and its title has no envelope until the reply is marked unread. */
+        await call('await vscode.commands.executeCommand("workbench.action.openEditorAtIndex1"); return true;');
+        const inFront = await until(async () => (((await tabs()) || []).find((x) => x.id === ids.claude && x.active) || null), 10000, 200);
+        check(!!inFront, `${name}: Claude Code's tab, the first of the row, comes to the front`, await tabs());
         const labelOf = async () => (((await tabs()) || []).find((x) => x.id === ids.claude) || {}).label || '';
         /* Claude Code's tab in `state`, in theme `which`: its icon the file Agent Tower draws for that state, and with
            `unread` an envelope after its title; then `pic` takes the row. */

@@ -245,7 +245,7 @@ async function look(t) {
         const focused = await until(async () => ((await call('return vscode.window.state.focused;').catch(() => null)) === true) || null, 10000, 200);
         const plain = iconName('stopped', tag);
         const before = focused && await until(async () => { const v = await tabIcon(); return fileOf(v) === plain ? v : null; }, 15000, 200);
-        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no badge (${plain})`, { icon: await tabIcon(), focused: !!focused, fronted });
+        check(!!before, `${name}: once read, the stopped conversation's tab has Claude Code's logo with no mark (${plain})`, { icon: await tabIcon(), focused: !!focused, fronted });
         await call('return vscode.commands.executeCommand("agentTower.chat.markUnread", arg);', c.id);
       }
       const plain = iconName('stopped', tag);
