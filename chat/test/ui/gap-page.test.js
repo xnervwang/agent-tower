@@ -368,21 +368,29 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   const props = PKG.contributes.configuration.properties;
   assert.deepEqual([props['agentTower.chat.focusView'].default, props['agentTower.chat.pinPrompt'].default, props['agentTower.chat.todoList'].default], [false, true, true]);
   assert.ok(PKG.contributes.commands.some((c) => c.command === 'agentTower.chat.toggleFocusView'));
-  const key = PKG.contributes.keybindings.find((k) => k.command === 'agentTower.chat.toggleFocusView');
-  assert.deepEqual(key, { command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f',
-    when: "activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary'" }, 'in the sidebar too, as Claude Code');
+  const keys = PKG.contributes.keybindings.filter((k) => k.command === 'agentTower.chat.toggleFocusView');
+  assert.deepEqual(keys, [{ command: 'agentTower.chat.toggleFocusView', key: 'ctrl+alt+f',
+    when: "activeCustomEditorId == 'agentTower.chat.chat' && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'" },
+  { command: 'agentTower.chat.toggleFocusView', args: { where: 'sidebar' }, key: 'ctrl+alt+f',
+    when: "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')" }],
+  'in the sidebar too, as Claude Code, where it turns the sidebar\'s conversation');
   const ext = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(ext, /registerCommand\(`\$\{brand\.prefix\}\.toggleFocusView`/);
   assert.match(ext, /affectsConfiguration\(`\$\{brand\.prefix\}\.focusView`\)[\s\S]{0,120}for \(const c of chats\) c\.postView\(\)/);
   let focus = false;
   const set = [];
-  const { panel } = setup({ view: { focus: () => focus, pin: () => false, setFocus: (on) => { set.push(on); focus = on; } } });
+  const asked = [];
+  const made = setup({ view: { focus: (id) => { asked.push(id); return focus; }, pin: () => false, setFocus: (on, id, from) => { set.push([on, id, from === made.chat]); focus = on; } } });
+  const { panel, conversation } = made;
+  conversation.id = 'ses_focusview00000000000001';
   try {
     panel.fromPage({ type: 'ready' });
     assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true }]);
     panel.fromPage({ type: 'setFocusView', on: true });
     await settle();
-    assert.deepEqual(set, [true]);
+    assert.deepEqual(set, [[true, conversation.id, true]], 'for this page\'s conversation, from this page');
+    /* The first ask is while the page is built, before this test gives the conversation its id. */
+    assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
   const bare = setup();
   try {

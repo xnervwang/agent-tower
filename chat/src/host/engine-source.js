@@ -961,6 +961,8 @@ function createEngineSource(agent, deps) {
             await dropPastes(x);
           }
         }
+        /* What the window keeps of each by its id, such as its Focus view (deps.dropped). */
+        if (typeof deps.dropped === 'function') { try { deps.dropped([id, ...children]); } catch (_) { /* nothing kept */ } }
         return { sessionId: id, outcome: 'done', reason: '', ...(children.length ? { children } : {}) };
       }
       /* Agent Tower's closeConversation() sends this only for a conversation that is not busy, or once confirmed. A

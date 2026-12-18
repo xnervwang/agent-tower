@@ -14,12 +14,12 @@
  *                        agentTower.chat.claude.detachedEndNotices, on until it is turned off
  *   initialPermissionMode  the mode a new conversation starts in, as Claude Code's own claudeCode.initialPermissionMode
  *                        has it: agentTower.chat.claude.initialPermissionMode, and while that is '' (last used) the mode
- *                        picked last in a conversation of this window's, Plan and Bypass permissions aside (noteChoice);
- *                        '' when none was
+ *                        picked last in a Claude Code conversation in any window, Plan and Bypass permissions aside,
+ *                        kept in VS Code's global storage (noteChoice); '' when none was
  *   allowDangerouslySkipPermissions  agentTower.chat.claude.allowDangerouslySkipPermissions, which lets a conversation
  *                        switch to Bypass permissions; never in Restricted Mode
- *   thinkingLevel        'off' once Thinking was last turned off in a conversation of this window's, else 'default_on',
- *                        as Claude Code's panel keeps it (noteChoice)
+ *   thinkingLevel        'off' once Thinking was last turned off in a Claude Code conversation in any window, else
+ *                        'default_on', kept in VS Code's global storage as Claude Code's panel keeps it (noteChoice)
  *   windowName           the window's workspace name, '' for none: the notice of the background work that stopped when
  *                        another window took a conversation over names the window it ran in (src/engines/claude/notices.js)
  *   promptSuggestions    agentTower.chat.promptSuggestions: false has the program make no prompt suggestions

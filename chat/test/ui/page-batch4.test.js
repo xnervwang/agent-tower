@@ -151,13 +151,13 @@ test('a change to the list of conversations redraws only the replies that name o
   assert.match(PAGE, /if \(linksSeen\) linksSeen\.add\(`\$\{r\.sourceId\}:\$\{r\.sessionId\}`\);/);
 });
 
-test('the page links conversations as it renders a reply, opens one through the extension, and keeps the outline and the filter in its state', () => {
+test('the page links conversations as it renders a reply, opens one through the extension, keeps the outline in its state and tells the extension of the filter', () => {
   assert.match(PAGE, /placeImages\(target\);\n\s*if \(convLinksHere\) linkConversations\(target\);/, 'every rendered reply, on Codex\'s page only a written one');
   assert.match(PAGE, /KIT\.linkMentions\(target, convIx/);
   assert.match(PAGE, /KIT\.mentionIndex\(list, /, "the kit is given every conversation of the list, OpenCode's included");
   assert.match(PAGE, /closest\('a\.conv-link'\)[\s\S]{0,200}type: 'openConversation', sourceId/);
   assert.match(PAGE, /keep\(\{ outline: outlineOpen \}\)/);
-  assert.match(PAGE, /keep\(\{ hideSubagents: v === 'main', subagentView: v \}\)/);
+  assert.match(PAGE, /api\.postMessage\(\{ type: 'setSubView', view: v \}\)/);
   const css = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
   assert.match(css, /body\.hide-subagents \.sub-hide \{\s*display: none;/);
   assert.match(css, /body\.hide-subagents \.sub-fold \.child \{\s*display: none;/);

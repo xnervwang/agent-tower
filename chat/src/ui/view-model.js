@@ -1791,14 +1791,35 @@ function clipRow(r, engine) {
   return { ...r, t, gone: (Number.isSafeInteger(r.gone) && r.gone > 0 ? r.gone : 0) + r.t.length - t.length };
 }
 
-/* { kind, path, rows, added, removed, more } for the page of agent `engine`, `more` being the rows past DIFF_ROWS;
-   `rough` set when the rows are lineOps' rough ones, whose counts are then the most the change may add and remove. */
+/* The lines each file of a change of several files adds and removes, by the words of the row naming it ({ k: 'f' }):
+   its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new place; none for a file it
+   deletes. Counted over all the rows, before those past DIFF_ROWS are left out: a Codex page ends each file's row with
+   them (chat.js fileCounts), and a file cut short would otherwise count only its lines shown. */
+function filesOf(rows) {
+  const out = {};
+  let at = null;
+  for (const r of rows) {
+    if (!r) continue;
+    if (r.k === 'f') {
+      const t = String(r.t || '');
+      if (/^Move to /.test(t)) continue;
+      at = /^Delete /.test(t) ? null : (out[t] = { added: 0, removed: 0 });
+    } else if (at && r.k === '+') at.added += 1;
+    else if (at && r.k === '-') at.removed += 1;
+  }
+  return out;
+}
+
+/* { kind, path, rows, added, removed, more, files } for the page of agent `engine`, `more` being the rows past
+   DIFF_ROWS and `files` (filesOf) there for a change naming its files; `rough` set when the rows are lineOps' rough ones,
+   whose counts are then the most the change may add and remove. */
 function changeView(kind, path, rows, rough = false, engine = '') {
   let added = 0;
   let removed = 0;
   for (const r of rows) { if (r.k === '+') added++; else if (r.k === '-') removed++; }
   const shown = rows.slice(0, DIFF_ROWS).map((r) => clipRow(r, engine));
-  return { kind, path: String(path || ''), rows: shown, added, removed, more: Math.max(0, rows.length - DIFF_ROWS), ...(rough ? { rough: true } : {}) };
+  const files = rows.some((r) => r && r.k === 'f') ? { files: filesOf(rows) } : {};
+  return { kind, path: String(path || ''), rows: shown, added, removed, more: Math.max(0, rows.length - DIFF_ROWS), ...files, ...(rough ? { rough: true } : {}) };
 }
 
 const pick = (o, keys) => { for (const k of keys) if (typeof o[k] === 'string') return o[k]; return undefined; };

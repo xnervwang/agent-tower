@@ -34,6 +34,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const codexPlans = require('../engines/codex/plugin-plans');
+const claudeData = require('../engines/claude/data-merge');
 
 /* ---------------------------------------------------------------------------------------------------------------- */
 /* Names                                                                                                            */
@@ -63,14 +64,30 @@ const CODEX_OLD = Object.freeze([
 /* The copies of the plans the Plus extensions' uninstalls leave in a configuration folder or CODEX_HOME. */
 const RESCUE = /^agent-work-plan-plans-/;
 /*
- * The model, effort and permission mode kept for each conversation, in the Claude engine's storage folder
- * (<globalStorage>/<extension>/claude): Agent Plus's and Agent Tower's keep the same file the same way
+ * The model, effort and permission mode kept for each conversation, in the Claude engine's folder (CHOICES under
+ * ENGINES): Agent Plus kept the same file the same way in its storage folder of each VS Code profile
+ * (<globalStorage>/<extension>/claude), and Agent Tower keeps it in its folder for the whole machine
  * (src/engines/claude/choices.js), { <session id>: { model, effort, mode, rewindAt, rewindBefore, at } }, with only the
  * newest CHOICES_MAX by `at`. Claude Code Plus kept each conversation's model and effort in files of its own in its global
  * storage (PLUS_CHOICES), <folder>/<session id>.json holding { v: 1, model, at } or { v: 1, effort, at }, its model
  * "default" for Claude Code's own choice; Agent Tower takes the efforts EFFORTS.
  */
 const CHOICES = 'claude/claude-choices.json';
+/*
+ * The engines whose own files Agent Tower keeps in its folder for the whole machine, <home>/.agent-tower/ENGINES/<engine>
+ * (src/engines/data-dir.js), which every window and the conversation host read and write as they run; an engine brings
+ * in what its storage folders of the VS Code profiles held only the first time it starts with that folder, so what
+ * Agent Plus kept for them in its storage folders (<its storage>/<engine>) goes straight into that folder (mergeMachine).
+ */
+const ENGINES = 'engines';
+const MACHINE_ENGINES = Object.freeze(['claude', 'codex']);
+/* The files of an engine's folder that hold an entry per conversation, job, channel, model or CODEX_HOME (the Claude
+   engine's src/engines/claude/data-merge.js KEYED; the Codex engine's supervisor-choice.js FILE, skill-settings.js
+   STATE_FILE and page-info.js WINDOWS_FILE) and the lists (data-merge.js LISTED), merged entry by entry. */
+const ENTRY_FILES = Object.freeze([...new Set([...claudeData.KEYED, 'supervisor-choices.json', 'codex-skill-settings.json', 'codex-windows.json'])]);
+const LIST_FILES = Object.freeze([...claudeData.LISTED]);
+/* data-dir.js MARK, the record of an engine's own merge, which is the engine's alone. */
+const MERGE_MARK = '.merged-from.json';
 const CHOICES_MAX = 2000;
 const PLUS_STORAGE = 'xnervwang.claude-code-plus';
 const PLUS_CHOICES = Object.freeze([['model', 'models'], ['effort', 'effort-levels']]);
@@ -1022,10 +1039,10 @@ const unparsedJson = (file) => file.endsWith('.json') && readJson(file) === unde
 /*
  * Copies into `target` each file and link of `sources` from the source that wrote it last, where `target` has no
  * copy or an older one (by a millisecond or more). An atomic write's temporary file is not taken, and a file that goes
- * before it is copied is left out. Returns { copied, expect }: what it copied (or would), and every path the target
- * must have afterwards.
+ * before it is copied is left out. With `keep`, a path the target has is never replaced, however old. Returns
+ * { copied, expect }: what it copied (or would), and every path the target must have afterwards.
  */
-function mergeFiles(run, target, sources, skip = () => false) {
+function mergeFiles(run, target, sources, skip = () => false, { keep = false } = {}) {
   const chosen = new Map();
   for (const src of sources) {
     if (!src || !isDir(src)) continue;
@@ -1041,7 +1058,7 @@ function mergeFiles(run, target, sources, skip = () => false) {
   for (const [rel, e] of chosen) {
     const dst = join(target, rel);
     const d = lstatOr(dst);
-    if (d && (e.type === 'link' || !d.isFile() || e.st.mtimeMs - d.mtimeMs < 1)) continue;
+    if (d && (keep || e.type === 'link' || !d.isFile() || e.st.mtimeMs - d.mtimeMs < 1)) continue;
     if (run.apply) {
       try {
         if (e.type === 'link') { fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.symlinkSync(e.target, dst); } else copyKeep(e.file, dst, e.st);
@@ -1478,14 +1495,91 @@ function gatherChat(run, finishing) {
   } else run.say(`    ${c.oap} left alone (--no-opencode-agent-plus)`);
 }
 
-/* Step 6: the conversation host's engine folders. */
+/* Step 6: the conversation host's engine folders, into the engines' folders for the whole machine (mergeMachine). */
 function gatherEngines(run) {
   const { c } = run;
-  const from = path.join(c.ap, 'engines'), to = path.join(c.tower, 'engines');
-  const r = mergeFiles(run, to, [from]);
-  run.say(`  ${from} into ${to}: ${plural(r.copied.length, 'file')} to copy`);
-  run.count('files', r.copied.length);
+  const from = path.join(c.ap, ENGINES), to = path.join(c.tower, ENGINES);
+  const r = mergeMachine(run, to, [from]);
+  run.say(`  ${from} into ${to}: ${plural(r.copied.length, 'file')} to copy${r.entries ? `, ${plural(r.entries, 'entry', 'entries')} to merge in` : ''}`);
+  run.count('files', r.copied.length + r.merged.length);
   run.expects.push({ kind: 'files', what: 'the engines\' folders', target: to, items: r.expect });
+}
+
+/* The entries an entry file (ENTRY_FILES) or list file (LIST_FILES) holds: an object or an array; undefined when the
+   file is not there, null when it does not hold that. */
+function entriesOf(file, list) {
+  if (!lstatOr(file)) return undefined;
+  const d = readJson(file);
+  if (list) return Array.isArray(d) ? d : null;
+  return d && typeof d === 'object' && !Array.isArray(d) ? d : null;
+}
+/* The time an entry was written, as data-merge.js reads it: its own `at`, or the number it is. */
+const entryAt = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : v && typeof v === 'object' && Number.isFinite(Number(v.at)) ? Number(v.at) : 0);
+
+/*
+ * Brings into `target`, a folder of the engines' folders for the whole machine (ENGINES, or one engine's in it), what
+ * `sources` hold that it lacks, and replaces nothing it holds: an engine reads and writes these files as it runs, from
+ * every window and the conversation host, so what is there is the newest. A file of ENTRY_FILES that the target holds
+ * gets the entries of keys it lacks, of one key the one written last among `sources` (entryAt, else the later file); one
+ * of LIST_FILES gets the entries it lacks, each once; any other file comes in only where the target has none. A file
+ * of the target that does not parse as its kind is left as it is, and named. `skip(rel, isDir)` leaves entries of
+ * `sources` out, as walk() takes it; the engines' own merge records (MERGE_MARK) are left out too.
+ * Returns { copied: [rel], merged: [rel], entries, expect }: the files copied, the files merged into and the entries
+ * they take, and every file the target holds of `sources`.
+ */
+function mergeMachine(run, target, sources, skip = () => false) {
+  const isEntryFile = (rel) => ENTRY_FILES.includes(path.posix.basename(rel));
+  const isListFile = (rel) => LIST_FILES.includes(path.posix.basename(rel));
+  const leave = (rel, d) => skip(rel, d) || (!d && path.posix.basename(rel) === MERGE_MARK);
+  const plain = [];
+  const keyed = new Map();
+  for (const src of sources) {
+    if (!src || !isDir(src)) continue;
+    for (const e of walk(src, leave)) {
+      if (e.type !== 'file' || isTempWrite(e.rel) || !(isEntryFile(e.rel) || isListFile(e.rel))) continue;
+      const list = isListFile(e.rel);
+      const file = join(src, e.rel);
+      const d = entriesOf(file, list);
+      if (!d) { run.unparsed.push(file); continue; }
+      keyed.set(e.rel, [...(keyed.get(e.rel) || []), { d, mtimeMs: e.st.mtimeMs, list }]);
+    }
+    plain.push(src);
+  }
+  const keyedRels = new Set(keyed.keys());
+  const r = mergeFiles(run, target, plain, (rel, d) => leave(rel, d) || (!d && keyedRels.has(rel)), { keep: true });
+  const out = { copied: [...r.copied], merged: [], entries: 0, expect: [...r.expect] };
+  for (const [rel, copies] of keyed) {
+    const dst = join(target, rel);
+    const list = copies[0].list;
+    const have = entriesOf(dst, list);
+    if (have === null) { run.problem(`${dst} does not hold ${list ? 'a list' : 'a JSON object'}, so nothing is merged into it`); continue; }
+    let next, added = 0;
+    if (list) {
+      const seen = new Set((have || []).map((e) => JSON.stringify(e)));
+      next = [...(have || [])];
+      for (const c of copies) for (const e of c.d) { const k = JSON.stringify(e); if (!seen.has(k)) { seen.add(k); next.push(e); added++; } }
+    } else {
+      const best = new Map();
+      for (const c of copies) {
+        for (const [k, v] of Object.entries(c.d)) {
+          if (have && Object.prototype.hasOwnProperty.call(have, k)) continue;
+          const had = best.get(k);
+          const at = entryAt(v);
+          if (!had || at > had.at || (at === had.at && c.mtimeMs > had.mtimeMs)) best.set(k, { v, at, mtimeMs: c.mtimeMs });
+        }
+      }
+      added = best.size;
+      next = { ...(have || {}), ...Object.fromEntries([...best].map(([k, x]) => [k, x.v])) };
+    }
+    out.expect.push(rel);
+    if (!added) continue;
+    if (have === undefined) out.copied.push(rel); else out.merged.push(rel);
+    out.entries += added;
+    if (run.apply) {
+      try { writeAtomic(dst, JSON.stringify(next), lstatOr(dst) || undefined, false); run.written.add(dst); } catch (e) { run.problem(`merging into ${dst}: ${msgOf(e)}`); }
+    }
+  }
+  return out;
 }
 
 /* The entries of claude-choices.json `file`: {} when there is none, null when it is there and is not a JSON object. */
@@ -1531,31 +1625,50 @@ function plusChoices(folder) {
 }
 
 /*
- * Step 7, for the claude-choices.json of a global storage: merged conversation by conversation instead of copied, so
- * that what came from Claude Code Plus stays when finish brings Agent Plus's file again, Claude Code Plus's folder
- * being gone by then (VS Code removes an uninstalled extension's storage when it next starts). An entry of Agent
- * Plus's newer than the target's gives its fields; then each conversation's model and effort that Claude Code Plus kept
- * goes in where the target has none (a string, '' included, counts as one), and only the newest CHOICES_MAX are kept.
+ * Step 7, for the model and effort kept for each conversation, into the Claude engine's folder for the whole machine
+ * (CHOICES under ENGINES), conversation by conversation: every window and the conversation host read and write that
+ * file as they run, so a conversation it has an entry for keeps that entry as it is. Of the others, Agent Plus's entry
+ * of the global storage folders `pairs` is taken, the one written last (`at`) where two profiles have one; then each
+ * conversation's model and effort that Claude Code Plus kept beside them goes in where the entry has none (a string,
+ * '' included, counts as one), and only the newest CHOICES_MAX are kept. Finish runs it again after the uninstalls,
+ * when Claude Code Plus's folders may be gone (VS Code removes an uninstalled extension's storage when it next starts),
+ * and what came from them is in the file by then.
  */
-function gatherChoices(run, p) {
-  const target = join(p.to, CHOICES);
-  const plus = path.join(path.dirname(p.to), PLUS_STORAGE);
-  const from = join(p.from, CHOICES);
-  if (!lstatOr(from) && !isDir(plus)) return;
+function gatherChoices(run, pairs) {
+  const target = join(path.join(run.c.tower, ENGINES), CHOICES);
+  const froms = pairs.map((p) => join(p.from, CHOICES)).filter((f) => lstatOr(f));
+  const pluses = [...new Set(pairs.map((p) => path.join(path.dirname(p.to), PLUS_STORAGE)))].filter(isDir);
+  if (!froms.length && !pluses.length) return;
   const have = readChoices(target);
   if (have === null) { run.problem(`${target} is not a JSON object, so nothing is merged into it`); return; }
-  let mine = readChoices(from);
-  if (mine === null) { run.unparsed.push(from); mine = {}; }
   const all = { ...have };
-  let fromMine = 0;
-  for (const [id, e] of Object.entries(mine)) {
-    if (!e || typeof e !== 'object') continue;
-    const t = all[id] && typeof all[id] === 'object' ? all[id] : null;
-    if (t && choiceAt(e) <= choiceAt(t)) continue;
-    all[id] = t ? { ...t, ...e } : e;
-    fromMine++;
+  const theirs = new Map();
+  for (const from of froms) {
+    let mine = readChoices(from);
+    if (mine === null) { run.unparsed.push(from); mine = {}; }
+    let n = 0;
+    for (const [id, e] of Object.entries(mine)) {
+      if (!e || typeof e !== 'object' || Object.prototype.hasOwnProperty.call(have, id)) continue;
+      const t = theirs.get(id);
+      if (!t || choiceAt(e) > choiceAt(t)) theirs.set(id, e);
+      n++;
+    }
+    run.say(`  ${from}: ${plural(n, 'conversation')} Agent Tower has no entry for`);
   }
-  const { picks, left } = isDir(plus) ? plusChoices(plus) : { picks: new Map(), left: [] };
+  for (const [id, e] of theirs) all[id] = e;
+  const fromMine = theirs.size;
+  const picks = new Map();
+  const left = [];
+  for (const plus of pluses) {
+    const got = plusChoices(plus);
+    left.push(...got.left.map((l) => ({ ...l, name: `${plus}/${l.name}` })));
+    for (const [id, pick] of got.picks) {
+      const had = picks.get(id) || { at: 0 };
+      for (const [field] of PLUS_CHOICES) if (pick[field] !== undefined && (had[field] === undefined || pick.at > had.at)) had[field] = pick[field];
+      had.at = Math.max(had.at, pick.at);
+      picks.set(id, had);
+    }
+  }
   const took = new Map();
   const set = { model: 0, effort: 0 };
   for (const [id, pick] of picks) {
@@ -1579,8 +1692,8 @@ function gatherChoices(run, p) {
   for (const [id, fields] of took) { if (id in kept) for (const f of fields) n[f]++; else past++; }
   const text = JSON.stringify(kept);
   const changed = text !== (lstatOr(target) ? readText(target) : JSON.stringify({}));
-  if (isDir(plus)) {
-    run.say(`  ${plus} into ${target}: ${plural(n.model, 'model')} and ${plural(n.effort, 'effort')} of Claude Code Plus's conversations to copy`);
+  if (pluses.length) {
+    run.say(`  ${pluses.join(', ')} into ${target}: ${plural(n.model, 'model')} and ${plural(n.effort, 'effort')} of Claude Code Plus's conversations to copy`);
     const groups = new Map();
     for (const l of left) groups.set(l.why, [...(groups.get(l.why) || []), l.name]);
     const why = [...groups].map(([w, names]) => `${plural(names.length, 'file')} ${w} (${relList(names, 3)})`);
@@ -1588,30 +1701,46 @@ function gatherChoices(run, p) {
     if (past) why.push(`${plural(past, 'conversation')} past the newest ${CHOICES_MAX}`);
     if (why.length) run.say(`    left out: ${why.join('; ')}`);
   }
-  if (lstatOr(from)) run.say(`  ${from}: ${plural(fromMine, 'conversation')} to merge in`);
-  if (changed) run.count('choices', fromMine + [...took.keys()].filter((id) => id in kept).length);
-  if (changed && Object.keys(kept).length && run.apply) { writeAtomic(target, text); run.written.add(target); }
-  if (Object.keys(kept).length) run.expects.push({ kind: 'choices', what: 'the model and effort kept for each conversation', target, items: Object.keys(kept) });
+  if (changed) run.count('choices', [...theirs.keys()].filter((id) => id in kept).length + [...took.keys()].filter((id) => id in kept && !theirs.has(id)).length);
+  if (changed && Object.keys(kept).length && run.apply) { writeAtomic(target, text, lstatOr(target) || undefined, false); run.written.add(target); }
+  if (Object.keys(kept).length) run.expects.push({ kind: 'choices', what: 'the model and effort kept for each conversation', target, items: Object.keys(kept).filter((id) => !Object.prototype.hasOwnProperty.call(have, id)) });
+  return fromMine;
 }
 
-/* Step 7: VS Code's global and workspace storage of the extension, claude-choices.json merged by gatherChoices. */
+/*
+ * Step 7: VS Code's global and workspace storage of the extension. Of a global storage folder, the folders of the
+ * engines Agent Tower keeps a folder for the whole machine for (MACHINE_ENGINES) go into those (mergeMachine), and the
+ * model and effort of each conversation into the Claude engine's (gatherChoices); the rest goes into Agent Tower's
+ * storage folder beside it.
+ */
 function gatherStorage(run) {
   const { c } = run;
   let any = false;
+  const globals = [];
+  const machine = (rel) => MACHINE_ENGINES.includes(rel.split('/')[0]);
   for (const v of c.vscode) {
     for (const p of storagePairs(v)) {
       const global = path.basename(path.dirname(p.to)) === 'globalStorage';
       if (global && isDir(path.join(path.dirname(p.to), PLUS_STORAGE))) any = true;
+      if (global) globals.push(p);
       if (isDir(p.from)) {
         any = true;
-        const r = mergeFiles(run, p.to, [p.from], (rel, d) => global && !d && rel === CHOICES);
-        run.say(`  ${p.from} into ${p.to}: ${plural(r.copied.length, 'file')} to copy`);
+        const r = mergeFiles(run, p.to, [p.from], (rel) => global && machine(rel));
+        run.say(`  ${p.from} into ${p.to}: ${plural(r.copied.length, 'file')} to copy${global ? ` (the folders of ${MACHINE_ENGINES.join(' and ')} go into ${path.join(c.tower, ENGINES)})` : ''}`);
         run.count('files', r.copied.length);
         run.expects.push({ kind: 'files', what: p.label, target: p.to, items: r.expect });
       }
-      if (global) gatherChoices(run, p);
     }
   }
+  const froms = globals.map((p) => p.from).filter(isDir);
+  if (froms.length) {
+    const to = path.join(c.tower, ENGINES);
+    const r = mergeMachine(run, to, froms, (rel, d) => !machine(rel) || (!d && rel === CHOICES));
+    run.say(`  the engines' folders of ${plural(froms.length, 'global storage folder')} into ${to}: ${plural(r.copied.length, 'file')} to copy${r.entries ? `, ${plural(r.entries, 'entry', 'entries')} to merge in` : ''}`);
+    run.count('files', r.copied.length + r.merged.length);
+    run.expects.push({ kind: 'files', what: 'the engines\' folders of VS Code\'s global storage', target: to, items: r.expect });
+  }
+  if (globals.length) gatherChoices(run, globals);
   if (!any) run.say('  no storage of Agent Plus or Claude Code Plus in VS Code here');
 }
 
@@ -1877,8 +2006,9 @@ async function gatherAll(run, { shared = false } = {}) {
 }
 
 module.exports = {
-  TOWER_ID, OLD_ID, OLD_EXTENSIONS, PLUGIN, TOWER_DATA, CLAUDE_OLD, CODEX_OLD, RESCUE, CHOICES, PLUS_STORAGE, ORPHAN_MARK, SYNC_KEYS,
+  TOWER_ID, OLD_ID, OLD_EXTENSIONS, PLUGIN, TOWER_DATA, CLAUDE_OLD, CODEX_OLD, RESCUE, CHOICES, ENGINES, MACHINE_ENGINES, ENTRY_FILES, LIST_FILES, PLUS_STORAGE, ORPHAN_MARK, SYNC_KEYS,
   Blocked, makeRun, discover, oldPlaces, gatherAll, doGather, gatherSteps, gatherPaths, gatherKeys, keyEdits, newStampDir, lastGather, missingOf, goneClaudePlans,
+  gatherEngines, gatherStorage, gatherChoices, mergeMachine,
   backupRoots, backup, heldAsIs, putBack, heldPath, takeLock, stamps, towerPlaces, storagePairs, rescues, isTempWrite, syncState, sshDefaults,
   homeForms, rewritePath, rewriteText, parseJsonc, plainOf, parseLoose, stringValues, applyEdits, removeMember, settingsObject,
   groupOf, copyInto, moveInto, moveAside, walk, sha256, writeAtomic, aliveHere, readChoices, switchState, recordsIn, mergeTables, plural, listOf, relList,

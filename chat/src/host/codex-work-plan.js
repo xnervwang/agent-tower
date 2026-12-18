@@ -243,6 +243,8 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *   channels()           Codex's channels, for the opener
  *   open(fn), find, download, env, home   for tests: in place of localOpener's, python-runtime's findPython and
  *                        download, the environment, and <home>/.agent-tower
+ *   cacheStarts          for tests: in place of codex-starts.js codexStarts, for the look at Codex's cache
+ *   everyMs              for tests: in place of EVERY_MS
  *   wanted()             optional: whether the window has started or opened a Codex conversation; until it says so,
  *                        no hook is offered for trust
  *   onTrusted()          optional: once the trust dialog or command finds the hooks trusted, by its yes or already;
@@ -252,7 +254,7 @@ function localOpener({ channels = () => [], env = process.env, storage = '', hom
  *                        one this extension carries
  */
 function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '', channels = () => [], open, find = runtime.findPython,
-  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, source } = {}) {
+  download = runtime.download, env = process.env, home, wanted = () => true, onTrusted = () => {}, soonMs = SOON_MS, watchMs = WATCH_MS, everyMs = EVERY_MS, source, cacheStarts } = {}) {
   const subs = [];
   const say = (line) => log(`Codex work plan: ${line}`);
   const opener = open || localOpener({ channels, env, storage, home, log, extension: () => codexSettings.extensionPathOf(vscode) });
@@ -553,10 +555,19 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * earlier pass found is kept and nothing it went by has changed, that is taken up; otherwise Codex is looked at, and
    * what is found kept when no step failed and nothing it goes by changed while it was looked at.
    */
+  /* Codex's cache of the copies the extensions Agent Tower replaces installed, looked at from config.toml's text in
+     CODEX_HOME `at`, so that it goes once nothing runs it even while nothing here starts Codex (plugin-strays.js
+     dropOldCaches): on every pass, and on every tick, since a codex program started before may end only after a pass. */
+  function lookAtOldCaches(at) {
+    if (!at) return;
+    require('../../../src/engines/codex/plugin-strays').dropOldCaches(at, null, { starts: cacheStarts }).catch(() => { /* again on the next look */ });
+  }
+
   async function pass() {
     await locate();
     if (disposed) return;
     const before = factsNow();
+    if (before && before.home) lookAtOldCaches(before.home);
     if (before) {
       const kept = store.find(before.facts);
       if (kept.found && takeUp(kept.found)) {
@@ -772,6 +783,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
 
   function tick() {
     if (!trusted()) { note(); return; }
+    lookAtOldCaches(codexHome);
     if (!keptOnce) sync();
     else note();
   }
@@ -809,7 +821,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     started = true;
     await sync();
     watchConfig();
-    timer = setInterval(() => { tick(); watchConfig(); }, EVERY_MS);
+    timer = setInterval(() => { tick(); watchConfig(); }, everyMs);
     if (timer.unref) timer.unref();
     /* An extension that keeps another copy installed or uninstalled here: the next pass need not wait ten minutes. */
     if (vscode.extensions && typeof vscode.extensions.onDidChange === 'function') subs.push(vscode.extensions.onDidChange(passSoon));

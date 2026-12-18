@@ -2211,6 +2211,8 @@
     });
     /* How Codex is signed in, as the host last said ('cxChromeAuth'), for the Settings menu (settingsRows). */
     let auth = null;
+    /* The messages sent in any Codex conversation, as the host last gave them ('cxChromePrompts'). */
+    let prompts = [];
     gearBtn.addEventListener('click', () => openPop(gearBtn, settingsRows(auth), (r) => {
       if (r.id === 'settings') page('settings');
       else if (r.id === 'shortcuts') api.postMessage({ type: 'cxChromeShortcuts' });
@@ -3082,6 +3084,8 @@
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'copied') { const n = copiedNote(typeof m.tag === 'string' ? m.tag : '', m.ok === true); if (n) deps.showNote(n); }
       else if (m.type === 'cxChromeAuth') auth = authOf(m);
+      /* The messages sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
+      else if (m.type === 'cxChromePrompts') prompts = (Array.isArray(m.texts) ? m.texts : []).filter((t) => typeof t === 'string').slice(-100).map((t) => t.slice(0, 20000));
       else if (m.type === 'cxChromeTurnExtras') {
         for (const t of (Array.isArray(m.turns) ? m.turns : []).slice(0, 2000)) {
           if (!t || typeof t.turnId !== 'string' || !t.turnId) continue;
@@ -3349,6 +3353,8 @@
       onMessage,
       closePopups: () => closePop(false),
       channelMoving: (moving) => channelMoving($('channel'), moving),
+      /* What Up brings back in a conversation with no message of its own yet, as on Codex's new chat page. */
+      prompts: () => prompts.slice(),
     };
   }
 

@@ -16,7 +16,7 @@
  *                     [[skills.config]] entry; a name taken out of the setting gets { name, enabled: true }, which
  *                     takes that entry out again
  *
- * Only what this engine wrote is undone: what it wrote in each CODEX_HOME is kept in STATE_FILE in ctx.storageDir
+ * Only what this engine wrote is undone: what it wrote in each CODEX_HOME is kept in STATE_FILE in the engine's own folder (ctx.dataDir, else ctx.storageDir)
  * ({ [CODEX_HOME]: { maxTokens, disabled } }; in memory when there is none), so a value or an entry the user wrote into
  * config.toml by hand is left as it is. A write Codex refuses is left out of that record and tried again next time.
  *
@@ -34,7 +34,9 @@ const msgOf = (e) => String((e && e.message) || e || '');
 
 function create(api) {
   const { ctx = {}, log = () => {} } = api;
-  const file = ctx.storageDir ? path.join(ctx.storageDir, STATE_FILE) : '';
+  /* In the engine's own folder for the whole machine (index.js), else its storage folder. */
+  const own = ctx.dataDir || ctx.storageDir;
+  const file = own ? path.join(own, STATE_FILE) : '';
   let memory = {};
   const load = () => {
     if (!file) return memory;

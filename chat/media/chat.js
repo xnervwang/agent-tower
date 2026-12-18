@@ -20,7 +20,7 @@
  *               { ctrlEnter, attachFile, attachSelection }, permissionMode { shown, auto, bypass }, compose { refs, draft },
  *               prefill { id, text }, draftMessage { id, text }, ask { id, title, quote, detail, buttons }, focus, agentMap { shown, me, background, detached, runs,
  *               subagents, codexExec?, wakeups?, goal? }, stopWork { key, ok }, mapAction { key, action, ok }, view { focus,
- *               pin, toggle }, userColor { color }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
+ *               pin, toggle, sub }, userColor { color }, width { px }, paths { results: [{ path, ok }] }, supervisorBadge { mode, ui },
  *               supervisors { keys }, note { text }, earlier { ok, error }, meterInfo { plan }, parent { parent: { id, title },
  *               open }; each carries the extension
  *               host's `now`.
@@ -32,7 +32,7 @@
  *               background, stopWork { key },
  *               mapAction { key, action },
  *               openConversation { sourceId, sessionId }, setPermissionMode { mode }, checkPaths { paths },
- *               openFile { path, line, col }, setFocusView { on }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
+ *               openFile { path, line, col }, setFocusView { on }, setSubView { view }, prefilled { id, ok }, askAnswer { id, pick }, messageDrafted { id, ok, busy },
  *               openSupervisor { sourceId, sessionId, title }, planBarConversation { sourceId, sessionId, title }, held { on },
  *               dropFiles { paths }, loadEarlier, compact, meterInfo, contextUsage, setIdeContext { on }, implementPlan
  *               { plan }, savePlan { text }, branch { itemId }, showPlan { item }, planNotesKept { requestId, notes },
@@ -3117,9 +3117,16 @@
   /* The words of your messages that were not sent ('unsent'), latest last, which Up brings back first. */
   const unsentTexts = [];
   /* Your own messages in this conversation, oldest first, for Up and Down, then those that were not sent. */
-  function sentTexts() {
+  function ownTexts() {
     return userEntries.filter((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic)
       .map((u) => String(u.item.text || '')).concat(unsentTexts).filter((t) => t.trim()).slice(-200);
+  }
+  /* What Up and Down go through: a Codex conversation with no message of its own yet has the messages sent in any
+     Codex conversation before its own, as Codex's new chat page does (CH.prompts). */
+  function sentTexts() {
+    const none = !userEntries.some((u) => u.item && !u.item.sender && !u.item.supervisor && !u.item.wakeup && !u.item.synthetic);
+    const before = none && AGENT === 'Codex' && CH && typeof CH.prompts === 'function' ? CH.prompts() : [];
+    return before.length ? [...before, ...ownTexts()].slice(-200) : ownTexts();
   }
   let attSeq = 0;
   /* The open list under the input: { kind: 'slash' | 'at' | 'skill' | 'plus' | 'approve', items, index, token, loading? }. */
@@ -3226,9 +3233,10 @@
   let titleBy = new Map();
   /* The supervisors of this conversation, as lower-case `<sourceId>:<sessionId>` keys ('supervisors'). */
   let supKeys = new Set();
-  /* The list of the user's messages and the subagent filter, as the user last left them in this page. The filter is
-     'all', 'main' or a subagent's childId (C.savedSubagentView), kept as `hideSubagents` for Main and `subagentView`.
-     They are this conversation's own, which the sidebar's one saved state keeps apart from the others' (view-state.js). */
+  /* The list of the user's messages, as the user last left it in this page, the conversation's own, which the sidebar's
+     one saved state keeps apart from the others' (view-state.js). The subagent filter is 'all', 'main' or a subagent's
+     childId: the extension keeps it with the conversation and sends it in 'view' (chat/src/host/view-record.js), and
+     until then the page starts from what an older saved state held (C.savedSubagentView). */
   const kept = window.ViewState ? window.ViewState.own(api.getState(), document.body.dataset.conversation || '', AGENT) : (api.getState() || {});
   /* The plans Implement this plan? was answered for. */
   const planAnswered = new Set(Array.isArray(kept.planAnswered) ? kept.planAnswered.filter((x) => typeof x === 'string').slice(-50) : []);
@@ -5553,9 +5561,15 @@
   }
   /* The lines each file of a multi-file change adds and removes ({ added, removed }), by the words of the row naming it
      ({ k: 'f' }): its '+' and '-' rows up to the next file's row, a "Move to" row naming the same file's new place. As
-     Codex's page, none for a file the change deletes or for one where it adds and removes no lines. */
-  function fileCounts(rows) {
+     Codex's page, none for a file the change deletes or for one where it adds and removes no lines. `files`, the change's
+     own counts over all its rows (view-model.js filesOf), are taken when it has them: the rows here end at the most a
+     change shows. */
+  function fileCounts(rows, files = null) {
     const out = new Map();
+    if (files && typeof files === 'object') {
+      for (const [t, n] of Object.entries(files)) if (n && (n.added || n.removed)) out.set(t, { added: Number(n.added) || 0, removed: Number(n.removed) || 0 });
+      return out;
+    }
     let at = null;
     for (const r of Array.isArray(rows) ? rows : []) {
       if (!r) continue;
@@ -5604,7 +5618,7 @@
     const cuts = typeof DF !== 'undefined' && DF ? DF : cut;
     /* On a Codex page each file's row ends with its lines added and removed, counted in the whole change before any of
        its lines are left out below. */
-    const counts = typeof AGENT !== 'undefined' && AGENT === 'Codex' ? fileCounts(change.rows) : null;
+    const counts = typeof AGENT !== 'undefined' && AGENT === 'Codex' ? fileCounts(change.rows, change.files) : null;
     /* A whole file's text (WF), never side by side. WF is undeclared where a check runs drawChange on its own. */
     const whole = typeof WF !== 'undefined' && WF ? WF.wholeFile(change) : null;
     if (whole) { change = whole.change; split = false; }
@@ -7661,7 +7675,8 @@
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
-     compaction, or a hook that blocked the message; or nothing but your message, as a /compact reopened from its
+     compaction, a hook that blocked the message, or what a command you typed printed (/cost's figures, the model
+     /model set); or nothing but your message, as a /compact reopened from its
      record has it, its compaction drawn after the turn. The Claude Code panel's new look draws no figures for a turn
      with no reply. */
   function notesOnly(turn) {
@@ -7669,7 +7684,7 @@
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
-      if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true))))) return false;
+      if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true || it.commandResult === true))))) return false;
     }
     return true;
   }
@@ -7754,8 +7769,8 @@
     if (row && entry.achieved.parentElement !== row) row.appendChild(entry.achieved);
   }
 
-  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies; the page's
-     saved state keeps the bookmarks. A page with a header lists them in its Bookmarks panel, which Bookmarks at the
+  /* Copy and Bookmark under a turn's reply, as the Claude Code panel has them under each of its replies; the extension
+     keeps the bookmarks with the conversation, and the page's saved state a copy of those it shows ('marks'). A page with a header lists them in its Bookmarks panel, which Bookmarks at the
      right end of the header opens; a Codex page in the sidebar has none, so it lists them with your messages. */
   let marked = new Set(Array.isArray(kept.bookmarks) ? kept.bookmarks.filter((x) => typeof x === 'string').slice(-200) : []);
   /* A reply's bookmark put on or taken off, by its Bookmark or the Bookmarks panel's Remove bookmark. */
@@ -8518,6 +8533,8 @@
           HD.about(entry.summary, FR && AGENT === 'Claude Code' ? FR.escaped(on) : on, document);
           HD.together(entry.summary, entry.summary.textContent);
         }
+        /* A stopped task's id in the code font, and a wake-up's wait after its name while it runs (claude-call-says.js). */
+        if (CSAY) CSAY.paintHead(entry.name, entry.summary, own && own.says, document);
         if (entry.range) { const range = RL.headWords(item); put(entry.range, range); entry.range.hidden = !range; }
         /* After a NotebookEdit's link, the cell an inserted one goes after (NBR.head), in the range's words. */
         if (NBR) {
@@ -8736,8 +8753,11 @@
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
-        const fieldsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined ? CSAY.jsonFields(result) : '';
-        entry.el.classList.toggle('call-fields', !!fieldsOut || !!(own && own.says && (own.says.fields || own.says.opens)));
+        const listsOut = HD && CSAY && (mcp || !!(own && own.says && own.says.listsResult)) && item.state === 'done' && !declined;
+        /* A list of records is a table of them, as the panel draws one. */
+        const recordsOut = listsOut ? CSAY.records(result) : null;
+        const fieldsOut = listsOut && !recordsOut ? CSAY.jsonFields(result) : '';
+        entry.el.classList.toggle('call-fields', !!fieldsOut || !!recordsOut || !!(own && own.says && (own.says.fields || own.says.opens)));
         if (entry.copyCmd) entry.copyCmd.hidden = !(P.isShell(item.name) && P.commandOf(item.input));
         /* A change whose request waits with its card folded to its title opens too, in a dialog over the page, as the
            Claude Code panel's row does then: it has not been made, so no editor could show it (claude-diff-preview.js).
@@ -8852,12 +8872,14 @@
             if (!nameWidth) nameWidth = HD.nameWidth(document);
             HD.fields(entry.inPre, item.input, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
-          if (HD && (fieldsOut || (own && own.says && own.says.fields))) { if (!nameWidth) nameWidth = HD.nameWidth(document); }
+          if (HD && (fieldsOut || recordsOut || (own && own.says && own.says.fields))) { if (!nameWidth) nameWidth = HD.nameWidth(document); }
           if (HD && own && own.says && own.says.fields && prompt == null) {
             HD.fields(entry.inPre, own.says.fields, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'input' }) });
           }
-          if (fieldsOut) HD.fields(entry.outPre, fieldsOut, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'output' }) });
-          else if (entry.outPre.dataset.fields) { delete entry.outPre.dataset.fields; entry.outShown = null; showOutput(entry, result); }
+          if (recordsOut) CSAY.paintRecords(entry.outPre, recordsOut, { doc: document, fields: (pre, json) => HD.fields(pre, json, document, { measure: nameWidth, visible: FR && FR.visible }) });
+          else if (fieldsOut) HD.fields(entry.outPre, fieldsOut, document, { measure: nameWidth, visible: FR && FR.visible, open: () => api.postMessage({ type: 'openToolPart', itemId: item.id, part: 'output' }) });
+          if (!recordsOut && entry.outPre.dataset.records) { delete entry.outPre.dataset.records; entry.outShown = null; showOutput(entry, result); }
+          if (!recordsOut && !fieldsOut && entry.outPre.dataset.fields) { delete entry.outPre.dataset.fields; entry.outShown = null; showOutput(entry, result); }
         }
         /* A row that is a line opens nothing, so it says nothing of opening. */
         if (oneLine) { entry.head.title = ''; entry.head.removeAttribute('aria-expanded'); }
@@ -11016,7 +11038,7 @@
     /* A subagent missing from the log, after a rewind or a reload, leaves the filter at All. */
     if (drawnOnce && subView !== 'all' && subView !== 'main' && !subViews.some((v) => v.childId === subView)) {
       subView = 'all';
-      keep({ hideSubagents: false, subagentView: 'all' });
+      api.postMessage({ type: 'setSubView', view: 'all' });
     }
     const one = subView !== 'all' && subView !== 'main';
     subBtn.hidden = !subViews.length;
@@ -11086,11 +11108,12 @@
   /* Filtering shortens the log, so the place in the whole log is kept and gone back to when All shows everything
      again, at its new end if the log was at its end. */
   let wholeAt = null;
-  function setSubView(v) {
+  /* `told`: the extension sent it, as another page of the conversation set it, so it is not sent back. */
+  function setSubView(v, told) {
     if (v === subView) return;
     if (subView === 'all') wholeAt = { top: log.scrollTop, end: stick };
     subView = v;
-    keep({ hideSubagents: v === 'main', subagentView: v });
+    if (!told) api.postMessage({ type: 'setSubView', view: v });
     renderSide();
     if (v !== 'all' || !wholeAt) return;
     const at = wholeAt;
@@ -14939,7 +14962,21 @@
     documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
     renderAttachments();
     sayToReader(`Attached ${C.PASTE_NAME}`);
+    saveDraftSoon();
     return true;
+  }
+  /* The draft keeps its Pasted text cards (saveDraft's `pastes`), as Claude Code's panel keeps a draft's long pastes: one
+     taken off with its × is saved without, and those a draft kept come back as cards when the page loads again. Its
+     images and files are not kept, as on that panel. */
+  attachEl.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('button[data-remove^="doc:"]')) saveDraftSoon(); });
+  function restorePastes(list) {
+    const enc = new TextEncoder();
+    const texts = (Array.isArray(list) ? list : []).filter((t) => typeof t === 'string' && t).slice(0, 20);
+    for (const text of texts) {
+      const utf8 = enc.encode(text);
+      documents.push({ id: ++attSeq, kind: 'text', name: C.PASTE_NAME, mediaType: 'text/plain', data: base64Of(utf8), size: utf8.length, pasted: true, text });
+    }
+    if (texts.length) renderAttachments();
   }
   /* The base64 of `bytes`, a Uint8Array, a run at a time. */
   function base64Of(bytes) {
@@ -15831,7 +15868,8 @@
     draftTimer = 0;
     paintMarks();
     tellHeld();
-    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine, draftOf: document.body.dataset.conversation || '' });
+    api.setState({ ...(api.getState() || {}), draft: input.value, heldLine, draftOf: document.body.dataset.conversation || '',
+      pastes: documents.filter((d) => d.pasted && typeof d.text === 'string').map((d) => d.text).slice(0, 20) });
     /* The page's state goes with its tab; the window keeps the draft for the next page of the conversation. */
     api.postMessage({ type: 'draftKept', text: input.value });
   }
@@ -16476,6 +16514,42 @@
     log.style.overflowAnchor = 'none';
     requestAnimationFrame(() => requestAnimationFrame(() => { log.style.overflowAnchor = ''; }));
   }, true);
+  /* A Codex page keeps the place its log is read at with the page's saved state for its conversation (view-state.js
+     `reading`), a moment after the log stops moving and as the page is hidden: the row read, how far below the log's
+     top it starts and the start of its words, or null at the log's end. Shown again, as when the sidebar comes back to
+     the conversation, its log starts at that row (savedPlace), unless the row is not there or no longer the same one. */
+  const KEEPS_PLACE = AGENT === 'Codex';
+  const placeWords = (entry) => String((entry && entry.item && (entry.item.text || entry.item.title)) || '').slice(0, 120);
+  let placeTimer = 0;
+  function keepPlace() {
+    clearTimeout(placeTimer);
+    placeTimer = 0;
+    if (!KEEPS_PLACE || !drawnOnce || held) return;
+    const r = stick ? null : readingAt();
+    const entry = r && nodes.get(r.id);
+    keep({ reading: entry ? { id: String(r.id), offset: Math.round(r.offset), words: placeWords(entry) } : null });
+  }
+  if (KEEPS_PLACE) {
+    log.addEventListener('scroll', () => { clearTimeout(placeTimer); placeTimer = setTimeout(keepPlace, 400); }, { passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden && placeTimer) keepPlace(); });
+  }
+  /* The place kept for this page's conversation as its rows now stand: { entry, offset }, or null. A row whose id now
+     names other words is looked for by its words, the last row with them, as after earlier turns came in. */
+  function savedPlace() {
+    const k = KEEPS_PLACE && kept.reading && typeof kept.reading === 'object' ? kept.reading : null;
+    if (!k || typeof k.id !== 'string' || typeof k.words !== 'string' || !k.words) return null;
+    let entry = nodes.get(k.id);
+    if (!entry || placeWords(entry) !== k.words) entry = [...ordered].reverse().find((e) => placeWords(e) === k.words) || null;
+    return entry ? { entry, offset: Number.isFinite(k.offset) ? k.offset : 0 } : null;
+  }
+  /* Puts `entry`'s row `offset` below the log's top: through holdRow while it is among the rows still to go in, else
+     at once. */
+  function placeRow(entry, offset) {
+    if (holdRow(entry, offset)) return true;
+    if (!entry.el || !log.contains(entry.el)) return false;
+    log.scrollTop += entry.el.getBoundingClientRect().top - log.getBoundingClientRect().top - offset;
+    return true;
+  }
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
     /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
@@ -16857,6 +16931,8 @@
          reader is on stays where it is, and the bookmarks follow their replies. */
       const shift = Number.isInteger(m.shift) && m.shift > 0 ? m.shift : 0;
       const reading = shift && !stick ? readingAt() : null;
+      /* The page's first view of its conversation, which a Codex page shows at the place it was left (savedPlace). */
+      const firstDraw = !drawnOnce;
       if (reading && !OLDER.due && earlierEl.parentNode === log && !earlierEl.hidden) {
         reading.offset += P.olderReveal(earlierEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top, log.clientHeight);
       }
@@ -16897,10 +16973,12 @@
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
         const at = reading && nodes.get(P.shiftedId(reading.id, shift));
+        const back = !at && firstDraw ? savedPlace() : null;
         /* The date lines and Focus view's marks change the rows' heights, so they are drawn now rather than a frame
            later, when nothing would keep the row in place. */
-        if (at) renderSide();
+        if (at || back) renderSide();
         if (at && holdRow(at, reading.offset)) stick = false;
+        else if (back && placeRow(back.entry, back.offset)) stick = false;
         else {
           stick = true;
           showStaged(performance.now() + SLICE_MS);
@@ -16989,10 +17067,18 @@
       placeholder();
       renderAttachments();
     } else if (m.type === 'marks') {
-      /* The bookmarks a copy's replies had in the conversation it was made of (src/ui/fork-marks.js). */
-      for (const id of Array.isArray(m.add) ? m.add : []) if (typeof id === 'string') marked.add(id);
-      keep({ bookmarks: [...marked].slice(-200) });
-      api.postMessage({ type: 'bookmarks', ids: [...marked] });
+      /* `all`: the conversation's bookmarks that this view shows, as this machine keeps them for every tab, the sidebar
+         and every window (chat/src/host/bookmark-store.js), in place of the page's own; the extension has them, so they
+         are not sent back. `add`: those a copy's replies had in the conversation it was made of (src/ui/fork-marks.js),
+         or kept ones whose replies the view shows now. */
+      if (Array.isArray(m.all)) {
+        marked = new Set(m.all.filter((id) => typeof id === 'string').slice(-200));
+        keep({ bookmarks: [...marked] });
+      } else {
+        for (const id of Array.isArray(m.add) ? m.add : []) if (typeof id === 'string') marked.add(id);
+        keep({ bookmarks: [...marked].slice(-200) });
+        api.postMessage({ type: 'bookmarks', ids: [...marked] });
+      }
       for (const e of nodes.values()) if (e.markBtn) paintMark(e);
       renderSide();
     } else if (m.type === 'note') {
@@ -17235,7 +17321,9 @@
     } else if (m.type === 'view') {
       view = { focus: m.focus === true, pin: m.pin !== false, toggle: m.toggle === true };
       paintFocus();
-      renderSide();
+      /* The conversation's subagent filter as the extension keeps it. */
+      if (typeof m.sub === 'string' && m.sub !== subView) setSubView(m.sub, true);
+      else renderSide();
       renderStatus();
       opened('view');
     } else if (m.type === 'menuOf') {
@@ -17264,6 +17352,10 @@
       for (const e of nodes.values()) if (e.callFigures) callFiguresInto(e, e.figuresFrom || e.item);
       if (AGENT !== 'Codex') for (const e of nodes.values()) if (e.rowModel && e.item && e.item.kind === 'reasoning') thoughtModelInto(e, e.item);
       if (partsOff().includes('viewFilter') && subView !== 'all') { setSubView('all'); paintSubFilter([...nodes.values()]); }
+    } else if (m.type === 'width') {
+      /* How wide messages and the message box can get (agentTower.chat.transcriptWidth): the column every page lays out
+         its log, its pinned message, its requests and its message box in (chat.css --dock). */
+      if ([768, 960, 1280].includes(m.px)) document.body.style.setProperty('--dock', `${m.px}px`);
     } else if (m.type === 'userColor') {
       /* chat.css colours your messages' words with it; without it they keep the theme's text colour. */
       const color = P.ownColor(m.color);
@@ -17300,6 +17392,7 @@
   if (saved && typeof saved.draft === 'string' && (!saved.draftOf || saved.draftOf === (document.body.dataset.conversation || ''))) {
     input.value = saved.draft;
     if (typeof saved.heldLine === 'string') heldLine = saved.heldLine;
+    restorePastes(saved.pastes);
   }
   tellHeld();
   paintSend();

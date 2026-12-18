@@ -220,6 +220,8 @@ function main(argv) {
   t = process.hrtime.bigint();
   const codex = writeCodex({ home: path.join(o.out, '.codex'), convs: plan.codex, seed: o.seed });
   for (const c of plan.codex) { const w = codex.threads.get(c.key); add('codex', c, w.id, w.file, c.parent ? codex.threads.get(c.parent).id : ''); }
+  /* One conversation of each kind of entry Codex itself writes (codex-work-shapes.js). */
+  for (const w of require('./codex-work-shapes').write({ home: path.join(o.out, '.codex'), folder: folders[0], now })) add('codex', w, w.id, w.file, w.parent ? rows.find((x) => x.key === w.parent).id : '');
   agents.codex = { seconds: seconds(t), files: codex.files, bytes: codex.bytes };
 
   /* OpenCode */
