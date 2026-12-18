@@ -93,7 +93,8 @@
  *                              plugin's mark says it waits for a permission.
  *                              A row may have `prompt`, the conversation's first message from the user, when its title
  *                              is another (a name the user gave it, or a title its agent made): the chat pages' history
- *                              list matches a search against it too. Claude Code's rows give it (sessions.js summarize).
+ *                              list matches a search against it too. Claude Code's rows give it (sessions.js summarize),
+ *                              and so do Codex rows titled by a name (mapper.js sessionInfoOf).
  *                              A Codex row's `title` is the name Codex gave it, else its first message as Codex's page
  *                              titles one it has no name for: the words after that message's last "## My request:" when
  *                              it went with files or the IDE's context (mapper.js requestOf). The conversation's title
