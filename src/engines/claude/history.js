@@ -118,7 +118,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -1116,6 +1116,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const failing = failedCall(r);
       if (!failing) failed = null;
       const reply = replyOf(m);
+      const beside = besideWordsOf(content);
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) {
@@ -1125,7 +1126,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
         else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
           tools.set(String(b.id), String(b.name));
           if (TASK_TOOLS[b.name]) {
             const command = typeof input.command === 'string' ? input.command : '';

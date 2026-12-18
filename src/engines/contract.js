@@ -866,6 +866,9 @@
  *                    Codex's call of a dynamic tool (a tool a client gives Codex in thread/start) is named by the tool
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
+ *                    Claude Code's `besideWords` is true on a call of the conversation's own that came in one message
+ *                    with words of the model's (a record of the transcript holding a text besides the call, live and
+ *                    replayed), which Claude Code's panel draws in the row of those words and its Focus view keeps.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
  *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
  *                    characters before `delta` it left out. A page shows the end of it in the call's row until the
@@ -1064,7 +1067,7 @@
  *   { type: 'reasoning', delta: string, at?: number, durationMs?: number, replyId?: string } |
  *   { type: 'thinkingTokens', estimate: number | null } |
  *   { type: 'toolCall', id: string, name: string, input: object, at: number, namespace?: string, subagent?: { childId: string, title: string },
- *     replyId?: string } |
+ *     replyId?: string, besideWords?: boolean } |
  *   { type: 'toolOutput', id: string, delta: string, at: number, skipped?: number } |
  *   { type: 'toolResult', id: string, content: string, isError: boolean, display?: { image?: { path: string } | { url: string },
  *     patch?: { path: string, rows: Array<{ k: string, t: string, o?: number, n?: number }>, added: number, removed: number, more?: number }, [key: string]: any }, at: number,

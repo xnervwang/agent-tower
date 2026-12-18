@@ -710,6 +710,18 @@ function thoughtOf(ms, content) {
   return Array.isArray(content) && content.length === 1 && Number.isSafeInteger(ms) && ms > 0 ? { durationMs: ms } : {};
 }
 
+/*
+ * { besideWords: true } for a call in a message whose `content` also holds words of the model's (a text that is not
+ * empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
+ * row, and its Focus view keeps a row that holds words whole, with each call in it; the program sends each block of a
+ * model call as a message of its own, so that only a message written with more than one block keeps a call so.
+ */
+const NO_CONTENT = '(no content)';
+function besideWordsOf(content) {
+  const said = Array.isArray(content) && content.some((b) => b && b.type === 'text' && typeof b.text === 'string' && !!b.text.trim() && b.text.trim() !== NO_CONTENT);
+  return said ? { besideWords: true } : {};
+}
+
 /* Whether assistant message `msg` is the reply the program makes up for a model call that failed (an API error
    message): is_api_error_message in its stream-json, isApiErrorMessage in a transcript, or a reply of the <synthetic>
    model that names the failure (`error`, such as model_not_found). */
@@ -1280,6 +1292,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     if (!msg.parent_tool_use_id && hidden && (Array.isArray(m.content) ? m.content : []).some((b) => b && (b.type === 'text' || b.type === 'tool_use'))) unhide(out);
     if (!msg.parent_tool_use_id && typeof m.model === 'string' && m.model && m.model !== '<synthetic>') callModel = m.model;
     const reply = typeof m.id === 'string' && m.id ? { replyId: m.id } : {};
+    const beside = msg.parent_tool_use_id ? {} : besideWordsOf(m.content);
     for (const b of Array.isArray(m.content) ? m.content : []) {
       if (!b) continue;
       if (b.type === 'tool_use' && SCHEDULERS.has(b.name) && !msg.parent_tool_use_id && b.input && typeof b.input.prompt === 'string' && b.input.prompt) {
@@ -1309,9 +1322,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (AGENT_TOOLS.has(b.name)) {
           const title = String(input.description || input.subagent_type || 'Subagent');
           subagents.set(b.id, { title });
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
           out.push({ type: 'subagent', childId: String(b.id), title, status: 'running', toolId: String(b.id) });
-        } else out.push(wrap(msg, { type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply }));
+        } else out.push(wrap(msg, { type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside }));
         if (b.name === PLAN_TOOL && !msg.parent_tool_use_id) { const plan = planOf(String(b.id), input, at); if (plan) out.push(plan); }
       }
     }
@@ -1796,4 +1809,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };
+  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

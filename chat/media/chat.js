@@ -614,6 +614,10 @@
       if (it.kind === 'user' && !(it.sender && !it.supervisor && FROM_PROGRAM.has(it.origin))) continue;
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
       if (also.has(it.id)) continue;
+      /* A call of the conversation's own that came in one message with the model's words stays, card and all, as the
+         Claude Code panel keeps that message's row whole: it folds the messages with no words, and the program sends
+         each block of a model call as a message of its own (src/engines/contract.js toolCall besideWords). */
+      if (it.kind === 'tool' && it.besideWords === true && !it.subagent) continue;
       /* A turn's change card stays, as the plan does: it is what the turn did. */
       if (it.kind === 'other' && it.otherKind === 'turn/diff/updated' && Array.isArray(it.files) && it.files.length) continue;
       if (it.kind === 'text' && (it.phase !== 'commentary' || kept.has(it.id))) continue;
@@ -632,7 +636,8 @@
   }
   /* The rows of `items` Focus view keeps besides those focusHidden names, as the Claude Code panel keeps them: what a
      command the program ran itself said (/cost's figures, the model /model set, a note), which is no call of the
-     agent's; the line that a hook blocked a message, without which the message would look sent and unanswered; and the
+     agent's; the line that a hook blocked a message, without which the message would look sent and unanswered; the
+     calls of the conversation's own that the panel keeps in view whatever came with them (focusCall); and the
      conversation's latest todo list that has items and did not fail (a Claude Code TodoWrite of its
      own, not a subagent's), out of its run's line, after it. */
   function focusKept(items) {
@@ -641,10 +646,24 @@
     for (const it of items || []) {
       if (!it) continue;
       if (it.kind === 'other' && (it.otherKind === 'localCommand' || it.otherKind === 'promptBlocked')) out.add(it.id);
+      if (it.kind === 'tool' && !it.subagent && focusCall(it)) out.add(it.id);
       if (it.kind === 'tool' && it.name === 'TodoWrite' && !it.subagent && it.state !== 'error' && Array.isArray(it.todos) && it.todos.length) todos = it.id;
     }
     if (todos != null) out.add(todos);
     return out;
+  }
+  /* Whether `it`, a call, is one the Claude Code panel keeps in view in Focus view by itself: a file sent to you
+     (SendUserFile) and a session the panel's own tool suggests, while it runs too; a chart drawn (mcp__easel__chart) and
+     findings reported with what to show (ReportFindings whose input has a display), once each went through. */
+  function focusCall(it) {
+    const name = String(it.name || '');
+    if (name === 'SendUserFile' || name === 'suggestSession' || name === 'mcp__claude-vscode__suggestSession') return true;
+    if (it.state !== 'done') return false;
+    if (name === 'mcp__easel__chart') return true;
+    if (name !== 'ReportFindings') return false;
+    let v = null;
+    try { v = typeof it.input === 'string' ? JSON.parse(it.input) : it.input; } catch (_) { return false; }
+    return !!v && typeof v === 'object' && !!v.display && typeof v.display === 'object' && !Array.isArray(v.display);
   }
   /* Focus view's line for each run of rows it hides, as the Claude Code panel folds each run of a turn's calls between
      two of the rows it keeps into one row: by the id of the run's first row. A run is rows of one turn that Focus view
