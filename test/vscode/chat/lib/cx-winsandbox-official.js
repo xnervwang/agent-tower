@@ -153,8 +153,8 @@ async function run(t) {
   const was = await call('const i = vscode.workspace.getConfiguration("agentTower.chat.codex").inspect("channels"); return i && i.globalValue !== undefined ? i.globalValue : null;');
   let v = null;
   try {
-    // Codex's own page.
-    try {
+    // Codex's own page; where it cannot be looked at, Agent Tower's still is.
+    official: try {
       v = await instance('cx-winsandbox-official', { install: [process.env.AGENT_TOWER_TEST_CODEX_VSIX || OFFICIAL], tower: false, extra: { CODEX_HOME: offHome } });
       const frames = async () => {
         const got = [];
@@ -170,7 +170,7 @@ async function run(t) {
       const shown = chat ? chat.r : ((await frames()).find((x) => COMPOSER.test(x.r.text)) || {}).r || null;
       result.official = { banner: !!chat && shown.text.includes(BANNER), detail: !!chat && shown.text.includes(BANNER_DETAIL),
         mode: shown ? shown.buttons.find((b) => MODE_NAMES.test(b)) || '' : '' };
-      if (!check(!!chat, 'cx-winsandbox-official: Codex\'s own page opens a new chat with its Windows setup banner', { ...result.official, frames: (await frames()).map((x) => x.r.text.slice(0, 400)) })) { save(); return; }
+      if (!check(!!chat, 'cx-winsandbox-official: Codex\'s own page opens a new chat with its Windows setup banner', { ...result.official, frames: (await frames()).map((x) => x.r.text.slice(0, 400)) })) break official;
       await chat.f.locator('[contenteditable="true"], textarea').first().click({ timeout: 10000 }).catch(() => {});
       await v.page.keyboard.type(MESSAGE).catch(() => {});
       await v.page.keyboard.press('Enter').catch(() => {});
