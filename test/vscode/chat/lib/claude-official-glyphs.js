@@ -13,11 +13,17 @@
  * check, the page's own rules drawing them); and the tab's badges: none while the conversation is stopped and read, the
  * panel's orange dot once it is marked unread. Sizes within half a pixel; the drawings are compared with the panel's
  * icon table word for word.
+ * A new conversation starts in the mode used last in this window (chat/src/host/claude-settings.js), which an earlier
+ * step may leave at Auto; with none used last it starts in Auto once its channel's program has listed a model that runs
+ * auto mode (src/engines/claude/index.js autoByDefault), which an earlier step's program on the same channel name may
+ * have done. So the step has Manual as the mode used last while it opens its conversation, and puts the one before
+ * back afterwards, through the window tests' handle api.test.claudeLastMode.
  */
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const common = require('./t3-replies-common');
+const { CHAT } = require('./window');
 const { GLYPHS } = require('../helper/stand-in-turns/claude-official-glyphs');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
@@ -110,6 +116,18 @@ const fileOf = (image) => ((/\/([^/"')]+\.svg)/.exec(String(image || '')) || [])
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
+  const { call } = t;
+  const ext = (body, arg) => call(`${CHAT} ${body}`, arg);
+  const lastWas = await ext('return typeof api.test.claudeLastMode === "function" ? api.test.claudeLastMode() : null;').catch(() => null);
+  const pinned = lastWas !== null && await ext('return api.test.claudeLastMode(arg);', 'default').catch(() => false);
+  try {
+    await look(t);
+  } finally {
+    if (pinned) await ext('return api.test.claudeLastMode(arg);', lastWas).catch(() => {});
+  }
+}
+
+async function look(t) {
   const { page, call, check, shot, until, folder } = t;
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = (name) => call('await vscode.workspace.getConfiguration().update("workbench.colorTheme", arg, vscode.ConfigurationTarget.Global); return true;', name);
@@ -169,13 +187,15 @@ async function run(t) {
       await page.keyboard.press('Escape');
       await until(async () => ((await c.f.evaluate(readModeMenu)) === null) || null, 5000, 100);
 
-      /* The @ list: a folder's row and a file's row. */
+      /* The @ list: a folder's row and a file's row. The extension reads the workspace's files again only once the
+         list it read last is 30 seconds old (chat/src/host/file-search.js), which an earlier step's @ list may have read
+         before this step wrote its folder: "@glyph" is typed again, the list empty or not, until the rows show. */
       await c.f.fill('#input', '');
       await c.f.fill('#input', '@glyph');
       const list = await until(async () => {
         const x = await c.f.evaluate(readFiles);
         if (x.open && x.rows.some((r) => r.folder) && x.rows.some((r) => !r.folder)) return x;
-        if (x.open && x.rows.length) { await c.f.fill('#input', ''); await c.f.fill('#input', '@glyph'); }
+        if (x.open) { await c.f.fill('#input', ''); await c.f.fill('#input', '@glyph'); }
         return null;
       }, 40000, 500);
       if (check(!!list, `${name}: the @ list for "@glyph" lists ${FOLDER}/ and ${FILE}`, await c.f.evaluate(readFiles))) {
