@@ -361,6 +361,7 @@ const NEEDS = {
   'cx-replyimg': [],
   'replyimg-keys': [],
   'cx-reopentime': [],
+  'open-flash': [],
   'cx-jumpbar-rail': [],
   'claude-page-head': [],
   'claude-card-long-lines': [],
