@@ -873,6 +873,49 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     return { shown: shown === null ? null : r(shown), pane: p ? [r(p.x), r(p.x + p.width)] : null, frame: frame ? [r(frame.x), r(frame.x + frame.width)] : null,
       page: doc.width, edge: frame ? r(frame.x + doc.edge) : null };
   };
+  /* The status bar entry while a conversation needs the user, in a light and a dark theme: on the theme's warning
+     background, with the label in the theme's warning foreground, which VS Code gives an item with that background.
+     A close picture of the bar's right end in each theme is kept as statusbar-need-you-<theme>.png. */
+  await step('status-need-you-look', async () => {
+    needs('question-rows');
+    const read = () => page.evaluate(() => {
+      const e = document.getElementById('xnervwang.agent-tower.agentTower.conversations');
+      if (!e || !e.offsetParent) return null;
+      const probe = document.createElement('div');
+      probe.style.cssText = 'position: absolute; width: 0; height: 0; background: var(--vscode-statusBarItem-warningBackground); color: var(--vscode-statusBarItem-warningForeground);';
+      document.body.append(probe);
+      const want = { bg: getComputedStyle(probe).backgroundColor, fg: getComputedStyle(probe).color };
+      probe.remove();
+      const label = e.querySelector('.statusbar-item-label') || e;
+      return { text: e.innerText.trim(), warning: e.classList.contains('warning-kind'), bg: getComputedStyle(e).backgroundColor, fg: getComputedStyle(label).color, want };
+    });
+    try {
+      for (const [key, name] of [['light', THEMES.light], ['dark', THEMES.dark]]) {
+        await theme(name);
+        const got = await until(async () => { const r = await read(); return r && /1 conversation needs you/.test(r.text) && r.warning && r.bg === r.want.bg ? r : null; }, 15000, 300) || await read();
+        check(!!got && /1 conversation needs you/.test(got.text) && got.warning && got.bg === got.want.bg && got.fg === got.want.fg,
+          `in ${name} the entry saying 1 conversation needs you is on the theme's warning background, its words in the theme's warning foreground`, got);
+        await page.mouse.move(5, 5);
+        await clearToasts();
+        await sleep(400);
+        const box = await entryLoc('conversations').boundingBox().catch(() => null);
+        const bar = await page.locator('#workbench\\.parts\\.statusbar').boundingBox().catch(() => null);
+        if (box && bar) {
+          const vp = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+          const x = Math.max(0, Math.floor(box.x - 220)), y = Math.max(0, Math.floor(bar.y - 1));
+          const clip = { x, y, width: Math.min(vp.width, Math.ceil(box.x + box.width + 220)) - x, height: Math.min(vp.height, Math.ceil(bar.y + bar.height + 1)) - y };
+          const png = await page.screenshot({ animations: 'disabled' }).catch(() => null);
+          if (png) fs.writeFileSync(path.join(shotsDir, `statusbar-need-you-${key}.png`), cut(png, clip));
+        }
+        const said = { expect: `The status bar at the bottom right in the ${name} theme: the entry with the speech-bubble icon reads 1 conversation needs you on the theme's warning background, its icon and words in the colour the theme gives words on that background, readable and not cut off.` };
+        if (key === 'light') await look('status-need-you-light', said, page.locator('#workbench\\.parts\\.statusbar'));
+        else await look('status-need-you-dark', said, page.locator('#workbench\\.parts\\.statusbar'));
+      }
+    } finally {
+      await theme(THEMES.dark);
+    }
+  });
+
   const answers = () => src('return src.state.answers;');
   let answer = null;
 
