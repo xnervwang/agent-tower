@@ -202,7 +202,7 @@ async function modelOff(t) {
     if (!conv) return;
     ({ f } = conv);
     const next = await said(f);
-    check(!!next && next.mode === 'default' && !next.line, 'the next conversation on that model, the program having listed its models, starts in Manual too', next || await f.evaluate(readMode));
+    check(!!next && next.mode === 'default' && !next.line, 'the next conversation on that model starts in Manual too, after the program has listed its models', next || await f.evaluate(readMode));
     await conv.close();
     conv = null;
 
@@ -214,7 +214,7 @@ async function modelOff(t) {
     const plain = await said(f);
     const rows = plain ? await openMenu(f) : null;
     check(!!plain && plain.mode === 'default' && !!rows && same(rows.menu.map((r) => [r.mode, r.off]), [['default', false], ['acceptEdits', false], ['plan', false]]),
-      'where no model the program lists says it runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
+      'where no model in the program\'s list runs auto mode, the Mode menu has Manual, Accept edits and Plan, and no Auto, greyed or not', rows || plain || await f.evaluate(readMode));
     if (rows) await closeMenu(f);
   } finally {
     if (conv) await conv.close().catch(() => {});

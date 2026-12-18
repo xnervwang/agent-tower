@@ -11,7 +11,7 @@
  *   - else, for an input cut short, the file as it is now (`now`) where the call made it and its lines are the row's;
  *   - else the lines the row's change shows.
  * A Claude Code NotebookEdit's row opens the cell's new source, titled "Notebook cell", as the panel opens it: from the
- * call's input, else the lines the row's change shows (view-model.js cellChange).
+ * call's input, else from the row's change (view-model.js cellChange).
  * Null for a row that is not a write's, or one with nothing to open.
  */
 const path = require('path');

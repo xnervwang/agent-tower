@@ -879,10 +879,11 @@
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
  *                    it rather than by what the program told the model.
- *                    Claude Code's `failed: true` marks a result not marked an error whose words say the call failed as
- *                    the program writes it (a WebSearch's "Web search error: <code>" with no Links line), which a page
- *                    draws as a failed call; a WebSearch's `display.query` is the query the program's account says the
- *                    call ran, where the Claude Code panel reads it (src/engines/claude/web-search-hits.js).
+ *                    Claude Code's `failed: true` is set on a result that is not an error but whose words, as the
+ *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no Links
+ *                    line); a page draws it as a failed call. A WebSearch's `display.query` is the query the program's
+ *                    account says the call ran, where the Claude Code panel reads it
+ *                    (src/engines/claude/web-search-hits.js).
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
@@ -1266,8 +1267,9 @@
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open. With `always`, on a
- *                    question that carries a `grant`, it is its second answer: it allows with the answers given so far
- *                    and keeps what the grant names, where `destination` says when it is one of the grant's `places`.
+ *                    question that carries a `grant`, it gives the card's second answer: it accepts with the answers
+ *                    given so far and keeps what the grant names, in `destination` when that is one of the grant's
+ *                    `places`.
  *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
  *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.

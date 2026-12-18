@@ -120,8 +120,9 @@ function readForm() {
     dark: document.body.classList.contains('vscode-dark'), wellDark: /\/ 0\.19\)|0\.19\)$/.test(fill) };
 }
 
-/* Runs in the page; reads the MCP servers dialog whose servers could not be read: its failure's words and Try again,
-   Add server in its title bar, and the link that ends its contents. Returns { open: false } while none is open. */
+/* Runs in the page; reads the MCP servers dialog shown when the servers could not be listed: the failure's message and
+   Try again, Add server in its title bar, and the link that ends its contents. Returns { open: false } while none is
+   open. */
 function readUnread() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const box = [...document.querySelectorAll('.cl-dialog-box.cl-mcp-box')].find((b) => b.getClientRects().length > 0);
@@ -326,8 +327,7 @@ async function run(t) {
       check(!!await until(async () => !(await f.evaluate(readCustomize)).open || null, 5000, 100), `${cmd}: the close button closes it`, null);
     }
 
-    // TC6. Servers the program does not list: Couldn't load servers: with Try again, Add server in the title bar and
-    // Learn more about MCP at the end, as the panel's dialog has them.
+    // TC6. A second conversation, on a program that does not answer mcp_status.
     await k.close(id);
     id = '';
     const unread = path.join(root, 't1-menu-mcp-unread.jsonl');

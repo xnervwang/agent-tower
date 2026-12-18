@@ -9,7 +9,7 @@
    version, each listed by its own profile. It moves between them on set_model and says on get_settings the model it
    then applies, the resolved one of the model picked, at Medium. CLAUDE_SERVED_LABEL_LOG, when set, names a file it
    appends a JSON line to for each set_model ({ subtype, model }). With CLAUDE_SERVED_LABEL_HAIKU set it lists Haiku 5.5
-   after them, so that its list is not the one a program of the profile listed before. */
+   after them, so that its list differs from the one the profile's program listed before. */
 const fs = require('fs');
 
 const LEVELS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);

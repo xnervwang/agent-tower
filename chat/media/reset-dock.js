@@ -6,14 +6,14 @@
 /*
  * What a page clears at the message box once it is sent its whole view again ('reset'), as on a reload, after another
  * conversation is shown, or when the extension draws the page anew (media/chat.js calls it there and nowhere else).
- * The view says which requests wait, so nothing drawn for the requests of the view before it may stay:
+ * The new view lists the requests that wait, so nothing drawn for the previous view's requests may stay:
  *
  * - before(items), as the reset comes and before the page forgets its rows: each question card waiting in the dock
- *   above the message box (`.question.docked`, a Claude Code page's question and the cards a Codex page docks like it)
- *   leaves it, letting go of the room the page held for it (claude-ask-room.js, which marks the page's body while it
- *   holds a card) and of the figure on its top edge (claude-perch.js); and the states of a Claude Code page's request
- *   cards (claude-card-states.js) forget the cards they were given, keeping the state of the request that waited first
- *   only while that request is still in the view (`items`).
+ *   above the message box (`.question.docked`: a Claude Code page's question card, and the cards a Codex page docks the
+ *   same way) leaves it, letting go of the room the page held for it (claude-ask-room.js, which marks the page's body
+ *   while it holds a card) and of the figure on its top edge (claude-perch.js); and the states of a Claude Code page's
+ *   request cards (claude-card-states.js) forget the cards they were given, keeping the state of the request that
+ *   waited first only while that request is still in the view (`items`).
  * - after(), once the view's rows are drawn: the rail is measured again (rail-over.js), so that it is no longer kept
  *   off a card that is gone, nor left hidden for one.
  *
@@ -40,7 +40,7 @@
   }
 
   function create(o = {}) {
-    /* Card `el` of entry `entry` taken out of the dock, with what was held for it while it was there. */
+    /* Takes card `el` of entry `entry` out of the dock and lets go of the room and the figure held for it there. */
     function release(el, entry) {
       if (el.classList) el.classList.remove('docked', 'q-folded');
       if (o.room && typeof o.room.paint === 'function' && entry && entry.form) o.room.paint(el, entry.form, o.doc);

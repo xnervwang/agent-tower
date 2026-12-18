@@ -3566,10 +3566,10 @@
      Code page that uses that look (claude-running-rows.js). */
   const CLR = AGENT === 'Claude Code' && window.ClaudeRunningRows ? window.ClaudeRunningRows : null;
   /* A subagent's steps under its call's row while the turn that waits for it runs, as the Claude Code panel's new look
-     draws a subagent's own messages, on a Claude Code page (claude-agent-steps.js). */
+     draws a subagent's own messages (claude-agent-steps.js). */
   const CAS = AGENT === 'Claude Code' && window.ClaudeAgentSteps ? window.ClaudeAgentSteps : null;
-  /* The names the Claude Code panel's new look gives the rows of calls it draws no row of its own for, and the row of a
-     call that moves the session into a worktree or out of it, on a Claude Code page (claude-tool-names.js). */
+  /* The names the Claude Code panel's new look gives calls that have no row of their own ("Send message", "Create
+     task"), and the row of a call that moves the session into a worktree or out of it (claude-tool-names.js). */
   const TN = AGENT === 'Claude Code' && window.ClaudeToolNames ? window.ClaudeToolNames : null;
   /* A write of a whole file as the Claude Code panel's new look draws a new file, on a Claude Code or OpenCode page:
      its lines numbered, no fill, no plus sign (claude-whole-file.js, drawChange). */
@@ -5382,8 +5382,8 @@
     pick.click();
     return pick.checked;
   }
-  /* Answers question `entry` with what its form holds (`accepting`), or cancels it; `opts.always`, its second answer
-     (ClaudeAskAlways), sends what it holds as it is and keeps what the request suggests. */
+  /* Answers question `entry` with what its form holds (`accepting`), or cancels it. With `opts.always`, the card's
+     second answer (ClaudeAskAlways), it sends the form's answers as they stand and keeps what the request suggests. */
   function answerAsk(entry, accepting, opts) {
     if (!entry || !entry.values || !entry.item) return;
     const always = accepting && !!opts && opts.always === true && !!entry.askAlways;
@@ -5660,8 +5660,8 @@
     /* A NotebookEdit is named for what it does to the cell, its words the notebook's path and the cell's id, split as a
        file's are into its name and folder (NBR). */
     if (item.name === 'NotebookEdit' && NBR) { const h = NBR.head(item.input); return { name: h.name, summary: h.words, notebook: h }; }
-    /* A subagent of a kind of its own is named for that kind, "Explore agent", a dot then before its description
-       (CLR.kindName, claude-running-rows.css). */
+    /* A subagent of a type other than the default ones is named for its type, "Explore agent", with a dot between
+       that name and its description (CLR.kindName, claude-running-rows.css). */
     if ((item.name === 'Agent' || item.name === 'Task') && CLR && NEW_LOOK) {
       const kind = CLR.kindName(item);
       if (kind) return { name: kind, summary: String(item.summary || ''), agentKind: true };
@@ -5672,8 +5672,9 @@
     if (says) return { name: says.name, summary: says.summary, says };
     const mcp = mcpRow(item);
     if (mcp) return mcp;
-    /* An EnterWorktree's and an ExitWorktree's row, "Enter worktree" and its words, its box opened once the call ended,
-       listing the input's other fields and the result without the program's sentence after it (TN.worktreeRow). */
+    /* The row of an EnterWorktree or ExitWorktree call: "Enter worktree" and its words, its box opened once the call
+       ended, listing the input's other fields and the result without the program's sentence after it (TN.worktreeRow).
+       */
     const wt = TN ? TN.worktreeRow(item) : null;
     if (wt) return { name: wt.name, summary: wt.summary, worktree: wt };
     const cloud = CLOUD ? CLOUD.ownRow(item) : null;
@@ -8982,7 +8983,7 @@
         fromSubagent(entry.from, item.subagent);
         /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
         entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
-        /* A worktree call's box has its result in the text's type (claude-tool-names.css). */
+        /* A worktree call's box shows its result in the chat's text font (claude-tool-names.css). */
         entry.el.classList.toggle('worktree-row', !!own && !!own.worktree && !asking);
         entry.planFile = !!own && own.planFile === true;
         paintToolFile(entry, !!prev && prev.state === 'running' && item.state !== 'running');
@@ -9061,7 +9062,7 @@
         /* A card of findings says how many, or No findings. */
         else if (review && review.view) entry.state.textContent = review.view.label;
         else if (own && own.entered && item.state === 'done') entry.state.textContent = 'Entered';
-        /* A NotebookEdit with no cell's lines to count says what it did (NBR.head). */
+        /* A NotebookEdit's row with no cell lines to count shows in its state what the call did (NBR.head). */
         else if (own && own.notebook && own.notebook.end && item.state === 'done') entry.state.textContent = own.notebook.end;
         /* What a done Grep or Glob found (SCT). */
         else if (entry.countEnd) entry.state.textContent = entry.countEnd.words;
@@ -9177,9 +9178,9 @@
         if (listed) entry.inBox.hidden = true;
         /* Nor a wake-up's or a job's input with no field left once its row's words say them (claude-call-says.js). */
         if (own && own.says && own.says.fields === '') entry.inBox.hidden = true;
-        /* Nor a WebSearch's, whose query is in its head; its count's sites and its limits go under the head, and one that
-           lists no page opens on what it gave the model, once, as the panel shows it (claude-web-search.js; WS is
-           undeclared where a check runs this on its own). */
+        /* Nor a WebSearch's, whose query is in its head. The sites its pages are on and the sites it keeps to go under
+           the head, and a search that lists no page opens once on what it gave the model, as the panel shows it
+           (claude-web-search.js; WS is undeclared where a check runs this on its own). */
         if (typeof WS !== 'undefined' && WS && item.name === 'WebSearch') {
           entry.inBox.hidden = true;
           WS.paint(entry, item, { sites: listed ? SCT.sitesOf(entry.countEnd.hits || []) : [], declined: !!declined, newLook: NEW_LOOK, doc: document });
@@ -9187,7 +9188,7 @@
         }
         /* Nor a NotebookEdit's: its input is the cell its row shows, as the panel's has no box of it. */
         if (own && own.notebook) entry.inBox.hidden = true;
-        /* Nor a worktree call's with no field but the one its row's words say. */
+        /* Nor a worktree call's whose input holds only the field its row already shows. */
         if (own && own.worktree && !own.worktree.fields) entry.inBox.hidden = true;
         /* The fields an MCP call's result in JSON lists, and those of a wake-up's or a job's input; their box has no IN or
            OUT, as on the panel (claude-call-heads.css call-fields). */
@@ -12622,8 +12623,8 @@
     const child = item && item.child;
     const id = String((child && child.childId) || (item && item.toolId) || '');
     const sub = child && agentMap && id ? listOf(agentMap.subagents).find((x) => x && String(x.id) === id) : null;
-    /* The row's own word for how the call ended, as the row's state says it (P.outcomeOf), after which the row has none
-       of the subagent's. */
+    /* The word the row's state shows for how the call ended (P.outcomeOf), such as Declined; with it the row shows
+       nothing of what the subagent was at. */
     const blocked = CL ? CL.blockOf(item) : null;
     CLR.paintAgent(entry, item, {
       said: blocked ? '' : (P.outcomeOf(AGENT, item) || {}).label || '',
@@ -17659,7 +17660,7 @@
       }
       heard = null;
       foldWatch.disconnect();
-      /* What the view before it put at the message box goes, before its rows are forgotten (reset-dock.js). */
+      /* Clears what the previous view put at the message box, before its rows are forgotten (reset-dock.js). */
       if (resetDock) resetDock.before(m.items);
       nodes.clear();
       ordered.length = 0;
@@ -17684,7 +17685,7 @@
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();
-        /* The rail measured in the next frame, once the view is drawn where it is shown (reset-dock.js). */
+        /* The rail is measured in the next frame, once the view is laid out (reset-dock.js). */
         if (resetDock) resetDock.after();
         if (m.head) applyHead(m.head);
         noteAsks();

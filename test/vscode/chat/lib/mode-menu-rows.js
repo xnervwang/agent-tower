@@ -19,8 +19,8 @@
  * pixel wide each, and their heights are compared with those edges, within a screen pixel (screen-px.js); at one page
  * pixel to a screen pixel the comparisons are the plain ones. The Claude Code page runs the stand-in claude program,
  * whose profile (helper/stand-in-profiles/claude-look-sizes-auto.js) lists its models as ones that run auto mode, so
- * that the menu has the four modes Claude Code's panel lists then; the OpenCode page is a new conversation with the
- * OpenCode the run starts.
+ * that the menu has all four of the panel's modes; the OpenCode page is a new conversation with the OpenCode the run
+ * starts.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');

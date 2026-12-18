@@ -4762,9 +4762,9 @@ async function main() {
        the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
     if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* Failed calls' rows of every kind: Failed in the pill a failed Read has on each but a command's, which says its exit
-       code; a failed Glob's, Grep's, WebFetch's, WebSearch's and Skill's box the error's words alone; the box's edge in
-       the error text's colour in a high contrast theme, in four themes, on the stand-in claude program
+    /* Failed calls' rows of every kind: Failed in the pill a failed Read has, on every row but a command's, which says
+       its exit code; the box of a failed Glob, Grep, WebFetch, WebSearch or Skill shows the error's words alone; in a
+       high contrast theme the box's edge is in the error text's colour; in four themes, on the stand-in claude program
        (lib/claude-failed-calls.js). */
     if (!real && step('claude-failed-calls')) await require('./lib/claude-failed-calls').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The corners of the rows of a Claude Code conversation's command menu, its sections' names and the lines between
@@ -5051,9 +5051,9 @@ async function main() {
        (lib/claude-card-escape.js). */
     if (!real && step('claude-card-escape')) await require('./lib/claude-card-escape').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root, home: p.home });
     /* Esc on a waiting Claude Code question card, the focus on an option or in its Other box, on cards of one and two
-       questions, in a tab and in the secondary side bar: the program is answered as Claude Code's panel answers it, a
-       denial that asks to interrupt, with no interrupt request besides; the question's row says Declined; the turn ends
-       as the program ends it, with its reply and no Interrupted row when it goes on and one Interrupted row when it stops,
+       questions, in a tab and in the secondary side bar: the program gets the answer Claude Code's panel sends, a
+       denial that asks to interrupt, and no separate interrupt request; the question's row says Declined; the turn's
+       end follows the program, with its reply and no Interrupted row when it goes on and one Interrupted row when it stops,
        and so again once the conversation is opened from its transcript, on the stand-in claude program
        (lib/claude-ask-escape.js). */
     if (!real && step('claude-ask-escape')) await require('./lib/claude-ask-escape').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -5275,7 +5275,7 @@ async function main() {
        again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
     /* A Claude Code turn that ends in an API error shows the error's words once, in its failed row, for each kind of
-       failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a
+       failure, both in the program's own form and as an ordinary reply before the error, live and replayed from a
        transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
     if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
@@ -5803,13 +5803,13 @@ async function main() {
        page gave the model in a box with no OUT, no input box; in Dark 2026, Default High Contrast and Light 2026, on the
        stand-in claude program (lib/claude-web-search.js). */
     if (!real && step('claude-web-search')) await require('./lib/claude-web-search').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
-    /* What a Claude Code WebSearch call's row takes from the program beside its result's words, as the panel draws it: a
-       result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a plugin
-       rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in claude
-       program (lib/claude-web-search-marks.js). */
+    /* What a Claude Code WebSearch call's row takes from the program besides the words of its result, as the panel
+       draws it: a result that ends on "Web search error: <code>" is a failed call's row, and no page is listed where a
+       plugin rewrote or screened the result or a hook changed the query; live and from the transcript, on the stand-in
+       claude program (lib/claude-web-search-marks.js). */
     if (!real && step('claude-web-search-marks')) await require('./lib/claude-web-search-marks').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The card of a selection on a sent message on a Claude Code page, as the panel draws it: the editor's selection and
-       one added to the box each end with the eye, Show the text that was sent, which opens the text that went for it in an
+       one added to the box each end with the eye, Show the text that was sent, which opens the text sent for the selection in an
        editor named Attachment; the card opens its file by Enter and by a click; after a reload of the window the editor's
        selection's eye still opens its text, on the stand-in claude program (lib/claude-sent-selection-eye.js). */
     if (!real && step('claude-sent-selection-eye')) await require('./lib/claude-sent-selection-eye').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });

@@ -5,11 +5,11 @@
 'use strict';
 /*
  * What a page clears at the message box once it is sent its whole view again (media/reset-dock.js, called from the
- * reset in media/chat.js): the question cards docked over the box leave it with what was held for them (the room the
- * page's body was held for, the figure on the card), the states of a Claude Code page's request cards forget the cards
- * given before the view (media/claude-card-states.js forget) and fill none of them again, and the rail is measured
- * again once the view is drawn (media/rail-over.js measure), as is the rail beside a Claude Code page's dialog cards.
- * The window step dock-reset reads the same on the pages. The ids are made up.
+ * reset in media/chat.js): the question cards docked over the box leave it and give up what was held for them (the room
+ * the page's body kept for the card, the figure on the card), the states of a Claude Code page's request cards forget
+ * the cards given before the view (media/claude-card-states.js forget) and fill none of them again, and the rail is
+ * measured again once the view is drawn (media/rail-over.js measure), as is the rail beside a Claude Code page's dialog
+ * cards. The window step dock-reset reads the same on the pages. The ids are made up.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -65,7 +65,7 @@ function page() {
     setFolded: (id, on) => { const i = folded.indexOf(id); if (on && i < 0) folded.push(id); if (!on && i >= 0) folded.splice(i, 1); },
     say: (w) => said.push(w),
     waits: () => 'Waiting for permission',
-    /* Filled again as the page fills a card, which paints its state on it. */
+    /* Called when the states ask for a card to be filled again; the page then paints the card's state on it. */
     repaint: (c) => { filled.push(c); states.paint(c); },
   });
   /* A card of request `id` drawn, as the page fills one: during a reset (`drawing`) its state is painted and nothing
@@ -95,14 +95,14 @@ function page() {
   return { doc, box, bar, cards, said, filled, states, ask, toggle, reset };
 }
 
-test('sent a view with no request, the page fills no card it had again, and the box and the bar are as with none', () => {
+test('sent a view with no request, the page fills none of its old cards again, and the box and the bar are as with no request', () => {
   const p = page();
   const a = p.ask('dr-a1');
   assert.equal(p.states.stateOf('dr-a1'), S.OVER);
   assert.ok(p.box.hasAttribute('aria-description'), 'over the box, the box says the request waits');
   p.filled.length = 0;
   p.reset([]);
-  assert.equal(p.filled.includes(a), false, 'the card of the view before is not filled again: a question\'s would go back over the box');
+  assert.equal(p.filled.includes(a), false, 'the previous view\'s card is not filled again: a question\'s would go back over the box');
   assert.equal(p.box.hasAttribute('aria-description'), false);
   assert.equal(p.box.hasAttribute('data-under-fold'), false);
   assert.equal(p.bar.hasAttribute(S.COVERED), false);
@@ -131,7 +131,7 @@ test('sent the view with its request still waiting, the new card keeps the state
   p.filled.length = 0;
   p.reset(['dr-a3'], [['dr-a3', {}]]);
   const b = p.cards[0];
-  assert.equal(p.filled.includes(a), false, 'the card of the view before is not filled again');
+  assert.equal(p.filled.includes(a), false, 'the previous view\'s card is not filled again');
   assert.equal(b.el.getAttribute(S.STATE), S.OPENED, 'the new card is in the box\'s place, as the one before it was');
   assert.equal(p.bar.hasAttribute(S.COVERED), true);
   assert.equal(p.said.length, said, 'a screen reader hears nothing new of a request that was already waiting');
@@ -202,12 +202,12 @@ test('as a reset comes, each question card docked over the box leaves it, lettin
   });
   d.before([{ kind: 'user', id: 'i1' }, { kind: 'permission', requestId: 'dr-p1', id: 'i2' }, { kind: 'question', requestId: 'dr-q1', decision: 'accept', id: 'i3' },
     { kind: 'dialog', requestId: 'dr-m1', id: 'i4' }, { kind: 'tool', requestId: 'dr-x', id: 'i5' }]);
-  assert.deepEqual(dock.children.map((c) => c.classList.list().join(' ')), ['cl-trust-line', 'composer'], 'the docked question cards gone, what else the dock holds kept');
+  assert.deepEqual(dock.children.map((c) => c.classList.list().join(' ')), ['cl-trust-line', 'composer'], 'the docked question cards are gone and the rest of the dock is kept');
   assert.ok(ask.removed && codexForm.removed && !line.removed);
   assert.deepEqual(calls.map((c) => [c[0], c[1] === ask ? 'ask' : 'form', ...c.slice(2)]),
     [['room', 'ask', 'f1', false, false], ['perch', 'ask', false], ['room', 'form', 'f2', false, false], ['perch', 'form', false]],
     'each lets go of the room held for it once it is no longer docked, and of its figure');
-  assert.deepEqual(forgot, [['dr-m1', 'dr-p1', 'dr-q1']], 'and the states forget the cards, told the requests the view names, waiting or answered');
+  assert.deepEqual(forgot, [['dr-m1', 'dr-p1', 'dr-q1']], 'and the states forget the cards, given the ids of every request the view names, waiting or answered');
 });
 
 test('the room the page held for a question docked over the box is let go of as the reset takes the card: the body is no longer held', () => {
@@ -288,7 +288,7 @@ test('chat.js clears the dock in its reset alone, before it forgets its rows, an
   const before = reset.indexOf('if (resetDock) resetDock.before(m.items);');
   assert.ok(before > 0 && before < reset.indexOf('nodes.clear();'), 'before the rows are forgotten, which the cards are found by');
   assert.match(reset, /if \(PM\) PM\.refresh\(\);\n(\s*\/\*[^*]*\*\/\n)?\s*if \(resetDock\) resetDock\.after\(\);\n\s*if \(m\.head\) applyHead\(m\.head\);/,
-    'in the draw once the rows are made, for the next frame, by when the view is drawn where it is shown');
+    'after the rows are made, so the rail is measured in the next frame, once the view is laid out');
   assert.ok(reset.indexOf('resetDock.after()') > reset.indexOf('log.replaceChildren();'));
   assert.equal(PAGE.split('resetDock.before(').length, 2, 'and nowhere else');
   assert.doesNotMatch(PAGE, /querySelectorAll\(':scope > \.question\.docked'\)/, 'no card is taken out of the dock by a selector of its own');

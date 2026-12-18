@@ -2837,8 +2837,9 @@ ${files.scripts}
     if (msg.action === 'accept') {
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
-      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none needed, as
-         Claude Code's card does, with the place its grant is kept in when the page names one. */
+      /* The second answer of a question that offers one (`grant`) sends the answers given so far, none required, as
+         Claude Code's card does, and `destination`, where to keep the grant, when the page names one of GRANT_PLACES.
+         */
       const always = msg.always === true && !!item.grant;
       if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
@@ -3505,7 +3506,7 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
         this.settingModel = (this.settingModel || 0) + 1;
-        /* The model the list checks until the pick is set, the latest pick's (postModels). */
+        /* Until the pick is set, the list checks the latest pick (postModels). */
         this.pickingModel = model.id;
         const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
@@ -4104,8 +4105,8 @@ ${files.scripts}
       if (timer) { this.clearTimer(timer); timer = null; }
       if (this.aheadWatch === stop) this.aheadWatch = null;
     };
-    /* `now` for the check as the watch starts: only once the diff's group is known not to be the active one, so that
-       the once is kept for a hand back still to come. */
+    /* `now` is the check made as the watch starts: it reactivates only when the diff's group is known not to be the
+       active one, so that the single reactivation is not spent before VS Code hands the active place back. */
     const check = (now) => {
       if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
       if (answeredInDiff.has(right.path)) { stop(); return; }

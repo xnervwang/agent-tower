@@ -246,7 +246,7 @@ const STYLES = Object.freeze([
      questions it replaces there. */
   ['media', 'claude-ask-room.css'],
   /* The second answer under a Claude Code question card's main button, after chat.css and claude-look.css, whose rules
-     for the card's answers it replaces for it. */
+     for the card's answers this file overrides for that card. */
   ['media', 'claude-ask-always.css'],
   /* A Claude Code or OpenCode page's menus under the pointer, in a high contrast theme above all, after chat.css,
      claude-look.css and claude-extras.css, whose rules for the rows it replaces. */
@@ -661,7 +661,7 @@ const SCRIPTS = Object.freeze([
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
   /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
-     Code panel gives the rows of calls it draws no row of its own for, which chat.js reads as window.ClaudeToolNames. */
+     Code panel gives calls that have no row of their own, which chat.js reads as window.ClaudeToolNames. */
   ['media', 'claude-agent-steps.js'],
   ['media', 'claude-tool-names.js'],
   /* The output of a command the program ran itself (such as /model), drawn as a note with its time and Copy, which
