@@ -27,7 +27,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
   const section = async (name, fn) => { fs.writeFileSync(state, '{}'); fs.writeFileSync(log, ''); try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
   const watch = (conv) => { const evs = []; conv.on((ev) => evs.push(ev)); return evs; };
   const goalsFake = path.join(root, 'test', 'fake-codex', 'goals.js');
-  const engineWith = (opts = {}) => createEngine({ home, codexSettings: opts.settings ? () => opts.settings : undefined, storageDir: opts.storageDir,
+  const engineWith = (opts = {}) => createEngine({ home, codexSettings: opts.settings ? () => opts.settings : undefined, storageDir: opts.storageDir, dataDir: opts.dataDir,
     channels: () => [{ name: 'Test', program: process.execPath, args: [fake],
       env: { FAKE_CODEX_EXTRA: [extra, ...(opts.extras || [])].join(path.delimiter), FAKE_CODEX_LOG: log, FAKE_CONV_STATE: state, ...(opts.env || {}) } }],
     env: process.env });
@@ -84,6 +84,69 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       eq(lastQueue(evs), [], 'and the queue is empty again');
       conv.dispose();
     } finally { await engine.dispose(); }
+  });
+
+  await section('a queue Codex still holds as the conversation opens again', async () => {
+    const dataDir = path.join(tmp('codex-conv-paused'), 'engines', 'codex');
+    let engine = engineWith({ dataDir });
+    let id = '';
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      id = conv.id;
+      const evs = watch(conv);
+      conv.send('hold');
+      await until(() => conv.status === 'working');
+      conv.send('left by the reload');
+      await until(() => (lastQueue(evs) || []).length === 1);
+      conv.dispose();
+    } finally { await engine.dispose(); }
+    /* The window reloaded: its app-server stopped with the turn, and Codex kept the queue. */
+    engine = engineWith({ dataDir });
+    try {
+      const again = await engine.session(id, { cwd: '/w' });
+      const evs = watch(again);
+      await again.history();
+      await until(() => users(evs).includes('left by the reload') && evs.some((e) => e.type === 'turnEnd'));
+      await wait(200);
+      eq([sent('thread/queue/start').length, users(evs), evs.filter((e) => e.type === 'turnStart').length], [1, ['left by the reload'], 1],
+        'opened again with no turn running, the conversation starts the queue Codex still holds, as Codex\'s own page sends its queued follow-ups after a reload: the message goes once');
+      again.dispose();
+    } finally { await engine.dispose(); }
+
+    /* Stopped by the user, and then the window reloaded. */
+    engine = engineWith({ dataDir });
+    let stopped = '';
+    try {
+      const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
+      stopped = conv.id;
+      const evs = watch(conv);
+      const holding = conv.send('hold');
+      await until(() => conv.status === 'working');
+      conv.send('left by the stop');
+      await until(() => (lastQueue(evs) || []).length === 1);
+      conv.abort();
+      await holding;
+      await until(() => conv.queued().paused === 'interrupted');
+      conv.dispose();
+    } finally { await engine.dispose(); }
+    const startsBefore = sent('thread/queue/start').length;
+    engine = engineWith({ dataDir });
+    try {
+      const again = await engine.session(stopped, { cwd: '/w' });
+      const evs = watch(again);
+      await again.history();
+      await until(() => evs.some((e) => e.type === 'queue' && e.paused));
+      await wait(200);
+      eq([sent('thread/queue/start').length - startsBefore, again.queued().paused, again.queued().items.map((q) => q.text)], [0, 'interrupted', ['left by the stop']],
+        'one whose queue the user\'s stop paused stays paused as it opens again, its message waiting for Resume');
+      eq(await again.resumeQueue(), true, 'and Resume starts it');
+      await until(() => users(evs).includes('left by the stop'));
+      await wait(200);
+      eq(users(evs), ['left by the stop'], 'its message going once');
+      again.dispose();
+    } finally { await engine.dispose(); }
+    const paused = JSON.parse(fs.readFileSync(path.join(dataDir, 'paused-queues.json'), 'utf8'));
+    eq([paused[stopped], paused[id]], [undefined, undefined], 'and once its queue went on, no conversation is kept as paused');
   });
 
   await section('a queued message steered, stopped and opened again', async () => {

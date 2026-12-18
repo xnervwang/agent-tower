@@ -5572,6 +5572,9 @@ async function main() {
     if (!real && step('cx-judge')) await require('./lib/cx-judge').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex conversation the terminal interface opens after Stop Background Conversations is marked open there (lib/cx-elsewhere-idle.js). */
     if (!real && step('cx-elsewhere-idle')) await require('./lib/cx-elsewhere-idle').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* A Codex conversation another window of this VS Code has open: its row here, and where there is no /proc/locks the
+       Codex engine's place for it from that window's host record (lib/cx-elsewhere-window.js). */
+    if (!real && step('cx-elsewhere-window')) await require('./lib/cx-elsewhere-window').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, openWindow: w.openWindow, folder: p.folder, root });
     /* The box over a Claude Code page's log once the program quits with exit code 1 having written words to its error
        output: an ordinary error, its output open, as the Claude Code panel tells of it (lib/claude-exit-stderr.js). */
     if (!real && step('claude-exit-stderr')) await require('./lib/claude-exit-stderr').run({ page, call, check, shot, until, folder: p.folder, root });
@@ -5920,6 +5923,9 @@ async function main() {
     /* What Codex's own page shows of a few of its switches, in a VS Code of its own with only that extension, for the
        comparison with Agent Tower's Codex pages (lib/cx-scope-official.js). */
     if (!real && step('cx-scope-official')) await require('./lib/cx-scope-official').run(corpusT);
+    /* A follow-up queued while a turn runs, through a window reload, on Codex's own page and on Agent Tower's Codex page,
+       both on the codex of Codex's extension (lib/cx-queue-reload-official.js). */
+    if (!real && step('cx-queue-reload-official')) await require('./lib/cx-queue-reload-official').run({ ...corpusT, page, call, win: w });
     /* Windows only: Codex's Windows sandbox not set up, on Codex's own page and on Agent Tower's, both on the codex of
        Codex's extension (lib/cx-winsandbox-official.js). */
     if (!real && step('cx-winsandbox-official')) await require('./lib/cx-winsandbox-official').run({ ...corpusT, page, call,
