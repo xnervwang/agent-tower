@@ -83,6 +83,19 @@ function timesOf(r, start, turns, longTurns = false) {
   return out;
 }
 
+/* `times` moved back, whole, so that the last turn ends by `limit`: nothing in a corpus is newer than the time it is
+   made as of. Where that would take the first turn before `floor` (a child's, which starts within its parent's turn),
+   the turns are pressed into [floor, limit] instead. */
+function fitBefore(times, limit, floor = -Infinity) {
+  if (!times.length) return times;
+  const end = times[times.length - 1].endAt;
+  if (end <= limit) return times;
+  const shift = end - limit;
+  if (times[0].at - shift >= floor) return times.map((t) => ({ at: t.at - shift, endAt: t.endAt - shift }));
+  const from = times[0].at, k = (limit - floor) / Math.max(1, end - from);
+  return times.map((t) => ({ at: floor + (t.at - from) * k, endAt: floor + (t.endAt - from) * k }));
+}
+
 /* How many turns a shape has, drawn with `r`. */
 function turnCount(r, shape) {
   switch (shape) {
@@ -116,7 +129,7 @@ function planAgent(agent, count, opts) {
     const age = r.exp(days * DAY / 4, days * DAY);
     const turns = turnCount(r, shape);
     const start = Math.round(now - age - (shape === 'long-compacted' ? r.exp(3 * DAY, 10 * DAY) : 0));
-    const times = timesOf(r, start, turns, shape === 'long-compacted');
+    const times = fitBefore(timesOf(r, start, turns, shape === 'long-compacted'), now - 60e3);
     const first = rng(seed, agent, n, 'first');
     const prompt = promptOf(first, true);
     const hasAi = agent === 'claude' && !['print-run', 'commands-only', 'empty'].includes(shape) && r.chance(0.7);
@@ -131,7 +144,7 @@ function planAgent(agent, count, opts) {
       titleFrom: renamed ? 'custom' : hasAi ? 'ai' : shape === 'commands-only' || shape === 'empty' ? '' : 'prompt',
       archivedAt: 0, times, size,
     };
-    if (shape === 'archived') conv.archivedAt = conv.updatedAt + Math.round(r.exp(DAY, 5 * DAY));
+    if (shape === 'archived') conv.archivedAt = Math.min(now - 30e3, conv.updatedAt + Math.round(r.exp(DAY, 5 * DAY)));
     out.push(conv);
     if ((shape === 'subagent' || shape === 'bg-job') && times.length) {
       const at = r.int(0, times.length - 1);
@@ -139,7 +152,7 @@ function planAgent(agent, count, opts) {
       const span = times[at];
       const cstart = span.at + Math.round((span.endAt - span.at) * 0.2);
       const cr = rng(seed, agent, n, 'child');
-      const ctimes = timesOf(cr, cstart, kind === 'background' ? cr.int(1, 2) : 1);
+      const ctimes = fitBefore(timesOf(cr, cstart, kind === 'background' ? cr.int(1, 2) : 1), now - 30e3, span.at);
       if (kind === 'subagent') ctimes[0].endAt = Math.min(ctimes[0].endAt, span.endAt - 1000);
       const child = {
         agent, key: `${key}-${kind === 'subagent' ? 'sub' : 'bg'}`, n, shape: kind === 'subagent' ? 'subagent-child' : 'bg-session', kind, parent: key, spawn: at,

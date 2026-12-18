@@ -10,6 +10,7 @@
  * page of the list not answered within PAGE_MS).
  *
  *   node test/corpus/list-probe.js --corpus <dir> --out <dir> [--vsix <file>] [--vscode <exe>] [--watch <s>] [--background] [--load <n>]
+ *                                  [--cold] [--window-first]
  *
  * First the Claude Code engine lists the corpus's first folder in a Node process of its own, the way the window's
  * engine does, twice: the first with nothing read before, the second with what the first kept. Then one VS Code window
@@ -20,6 +21,12 @@
  * tests. --load <n> keeps n busy programs running while the window is up, as on a machine with other work. With CI=true
  * and no --vscode, VS Code VSCODE_VERSION is downloaded with @vscode/test-electron, found through NODE_PATH like
  * playwright-core. --engine-only stops after the engine's listing.
+ *
+ * A corpus just made is in the system's file cache, and read from there a listing takes a fraction of the time it takes
+ * where the transcripts have to come from the disk, as on a machine whose transcripts outgrow its memory. --cold
+ * (Linux, python3) writes the corpus's files out and drops them from the cache before each listing (evictCorpus: a
+ * fsync and posix_fadvise DONTNEED per file, which needs no root). --window-first lists in the window before the
+ * engine's own listing, which would otherwise have read the files into the cache for it.
  *
  * <out>/probe.json: { corpus, engine: { firstMs, secondMs, rows }, window: { warnings: [{ text, firstAt, lastAt }],
  * firstRowAt, settledAt, rows: { <source>: n }, samples: [[t, rows, warnings]] } }, times in ms from when the view was
@@ -43,6 +50,32 @@ const WATCH = Number(flag('--watch', '150')) * 1000;
 const BACKGROUND = has('--background');
 const ENGINE_ONLY = has('--engine-only');
 const LOAD = Math.max(0, Number(flag('--load', '0')) || 0);
+const COLD = has('--cold');
+const WINDOW_FIRST = has('--window-first');
+
+/* Drops the files of folder `dir` from the system's file cache: { files, ms } or { error }. */
+const EVICT = `import os, sys, time
+t = time.time(); n = 0
+for root, dirs, files in os.walk(sys.argv[1]):
+    for f in files:
+        p = os.path.join(root, f)
+        try:
+            fd = os.open(p, os.O_RDONLY)
+        except OSError:
+            continue
+        try:
+            os.fdatasync(fd)
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            n += 1
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+print('{"files": %d, "ms": %d}' % (n, (time.time() - t) * 1000))`;
+function evictCorpus(dir) {
+  const r = cp.spawnSync('python3', ['-c', EVICT, dir], { encoding: 'utf8', timeout: 600000 });
+  try { return JSON.parse(r.stdout.trim()); } catch (_) { return { error: `${r.stderr || r.stdout || r.error}`.slice(0, 500) }; }
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /* The Claude Code engine's listing of `folder` in a process of its own: { firstMs, secondMs, rows }. */
@@ -74,8 +107,14 @@ async function main() {
   const folder = m.folders[0];
   const result = { corpus: { dir: CORPUS, claude: m.agents.claude.conversations, codex: m.agents.codex.conversations, opencode: m.agents.opencode.conversations,
     bytes: m.agents.claude.bytes + m.agents.codex.bytes + m.agents.opencode.bytes, seconds: m.seconds }, background: BACKGROUND };
-  result.engine = engineListing(folder);
-  console.log(`engine listing of ${folder}: ${JSON.stringify(result.engine)}`);
+  result.cold = COLD;
+  result.evicted = [];
+  const engineNow = () => {
+    if (COLD) result.evicted.push(evictCorpus(CORPUS));
+    result.engine = engineListing(folder);
+    console.log(`engine listing of ${folder}: ${JSON.stringify(result.engine)}`);
+  };
+  if (!WINDOW_FIRST || ENGINE_ONLY) engineNow();
   if (ENGINE_ONLY) { fs.writeFileSync(path.join(OUT, 'probe.json'), JSON.stringify(result, null, 1)); return; }
 
   const playwright = require('playwright-core');
@@ -101,6 +140,7 @@ async function main() {
   fs.writeFileSync(path.join(profile.user, 'User', 'settings.json'), JSON.stringify({ 'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false,
     'extensions.autoCheckUpdates': false, 'update.mode': 'none', 'workbench.startupEditor': 'none', 'security.workspace.trust.enabled': false, 'chat.disableAIFeatures': true,
     'git.enabled': false, 'window.dialogStyle': 'custom', 'agentTower.webviewRequestLimit': 'leave', 'agentTower.chat.runInBackground': BACKGROUND }, null, 2));
+  if (COLD) result.evicted.push(evictCorpus(CORPUS));
   const busy = [];
   for (let i = 0; i < LOAD; i++) busy.push(cp.spawn(process.execPath, ['-e', 'for (;;) {}'], { stdio: 'ignore' }));
   result.load = LOAD;
@@ -141,6 +181,7 @@ async function main() {
     fs.rmSync(root, { recursive: true, force: true });
   }
   result.window = win;
+  if (WINDOW_FIRST) engineNow();
   fs.writeFileSync(path.join(OUT, 'probe.json'), JSON.stringify(result, null, 1));
   console.log(`window: first row at ${win.firstRowAt} ms, settled at ${win.settledAt} ms, rows ${JSON.stringify(win.rows)}, warnings ${JSON.stringify(win.warnings)}`);
 }
