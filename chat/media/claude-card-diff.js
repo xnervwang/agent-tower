@@ -632,7 +632,7 @@
     const session = SESSION_FENCES.has(name) || (SHELL_FENCES.has(name) && text.startsWith('$ '));
     if (session || SHELL_FENCES.has(name)) name = 'bash';
     const shown = session ? promptLines(lines) : null;
-    /* A session's other lines go to highlight.js as spaces, so that they colour nothing and change no line's place. */
+    /* A session's other lines go to highlight.js as spaces, so that they get no colour and no line moves. */
     const source = shown ? lines.map((l, i) => (shown[i] ? l : ' '.repeat(l.length))).join('\n') : text;
     let html;
     let language;

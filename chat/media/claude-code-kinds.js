@@ -137,7 +137,6 @@
 
   /* ---------- a shell's line ---------- */
 
-  /* The kinds of the shell's keywords. */
   const SHELL_KEYWORDS = new Map([
     ...['if', 'then', 'do', 'else', 'elif', 'while', 'until', 'for', 'esac', 'fi', 'done', 'export'].map((w) => [w, 'control']),
     ['in', 'wordOperator'], ['function', 'declaration'], ...['exit', 'set', 'unset', 'fin', 'fil'].map((w) => [w, 'keyword']),

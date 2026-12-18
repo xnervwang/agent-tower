@@ -46,7 +46,7 @@
   const OWN_ROWS = new Set(['AskUserQuestion', 'ToolSearch', 'SandboxNetworkAccess', 'TaskOutput', 'AgentOutputTool', 'Search']);
   /* A name made of two or more capitalised words run together. */
   const RUN_TOGETHER = /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/;
-  /* Names the panel gives rows of tools that are not among TOOLS. */
+  /* Row names the panel uses for tools outside TOOLS. */
   const OTHER_ROWS = /^(?:\w+ notebook cell|Claude in .+|Chrome\b.*)$/i;
 
   const KNOWN = new Set(TOOLS);
@@ -63,7 +63,7 @@
   const TAKEN = new Set([...TOOLS, ...TOOLS.map(words), ...OTHER_NAMES, ...Object.values(OWN_NAMES)].map((n) => n.toLowerCase()));
   const taken = (n) => TAKEN.has(n.toLowerCase()) || OTHER_ROWS.test(n);
 
-  /* The panel's name of tool `name` (rowName() leaves out the names that are the tool's own). */
+  /* The panel's name for tool `name`; rowName() gives '' where that is the tool's own name. */
   function panelName(name) {
     const n = String(name || '');
     if (!n) return '';

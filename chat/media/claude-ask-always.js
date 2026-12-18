@@ -39,8 +39,8 @@
     return b;
   }
 
-  /* Where the grant of question `item` is saved: of the places its request offers (ChatPage.grantPlaces), the one last
-     chosen for a grant (`kept`), else the one it suggests, picked by `P.firstPlace`; '' when it offers none. */
+  /* Where the grant of question `item` is saved (ChatPage.grantPlaces, ChatPage.firstPlace; `kept` is the place last
+     chosen); '' when its request offers no places. */
   function placeOf(item, P, kept) {
     const g = item && item.grant;
     if (!g || !P) return '';

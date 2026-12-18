@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A WebSearch call's row on a Claude Code page, as the Claude Code panel's new look draws it (media/chat.js fill(),
- * claude-web-search.css). Its count of the pages it found, which folds their list under the row, is
- * claude-search-count.js's; this file draws the rest:
+ * claude-web-search.css). Its count of the pages it found, which folds their list under the row, comes from
+ * claude-search-count.js; this file draws the rest:
  *
  * - The row has no input box in any state: its query is in its head.
  * - A search that ended without a list of pages (the program's record of the call lists none) shows what it gave the model in its
@@ -94,7 +94,7 @@
   /* Whether call `item`'s row opens by itself once it ends: a finished WebSearch whose count folds no list
      (`listed`) and that was not declined. */
   const opensAtOnce = (item, o = {}) => isSearch(item) && item.state === 'done' && !o.listed && !o.declined;
-  /* Whether a click on call `item`'s output box opens its whole result in an editor, however much of it shows. */
+  /* Whether a click on call `item`'s output box opens the whole result in an editor, even when it shows only part. */
   const boxOpens = (item) => isSearch(item) && item.state === 'done';
 
   /* Writes sites `sites` into line `line` under a folded row. */
