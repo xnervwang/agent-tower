@@ -102,7 +102,7 @@ test('the page hides a quiet reply, and the figures of a quiet turn, and puts no
   assert.match(PAGE, /entry\.row\.classList\.toggle\('quiet', item\.quiet === true \|\| notesOnly\(item\.turn\)\);/);
   assert.match(CSS, /\.msg\.reply\.quiet,\s*\.figures-row\.quiet,\s*\.tool\.tl\.quiet \{\s*display: none;\s*\}/);
   assert.match(PAGE, /entry\.el\.classList\.toggle\('quiet', item\.quietTurn === true\);/, 'and the calls of a quiet turn');
-  assert.match(PAGE, /!hidden\.has\(it\.id\) \|\| it\.quietTurn === true\) continue;/, 'which Focus view\'s line does not count');
+  assert.match(PAGE, /if \(!it \|\| it\.hidden === true \|\| it\.quiet === true \|\| it\.quietTurn === true \|\| it\.kind === 'figures'\) continue;/, 'which Focus view\'s line does not count');
 });
 
 function manager(looking = false) {
