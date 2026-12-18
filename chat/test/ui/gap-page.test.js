@@ -568,9 +568,40 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   const { at } = require('./page-order');
   assert.ok(at('claude-pin-place.css') > at('chat.css'), 'its sheet loads after chat.css, whose place for the pin it replaces');
   assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
-  assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0\);/);
-  assert.match(PAGE, /const at = AGENT !== 'Codex' && entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : 8;\n\s*scrollLogTo\(entry\.el, false, at\);/,
-    'a jump to your message leaves it where the pin would stand, so that it is not pinned over itself');
+  assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*below = parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, below\);/);
+  assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
+    'a jump to your message leaves it where the pin would stand, so that it is not pinned over itself, and one to another row clear of the pin');
+  const clear = /function clearOfPin\(row\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
+  assert.match(clear, /scrollLogTo\(row, false, 8\);\s*updatePin\(\);\s*if \(pinEl\.hidden\) return 8;/, 'the pin is placed for the row 8px below the top first; with none there the row stays there');
+  assert.match(clear, /return Math\.max\(8, pinEl\.getBoundingClientRect\(\)\.bottom - log\.getBoundingClientRect\(\)\.top \+ below\);/, "else it lands under the pin's foot and the room kept under it");
+  const pin = /function updatePin\(\) \{([\s\S]*?)\n  \}\n  log\.addEventListener\('scroll', schedulePin/.exec(PAGE)[1];
+  assert.match(pin, /if \(!codex\) \{\s*const room = `\$\{Math\.ceil\(pinTop \+ pinEl\.getBoundingClientRect\(\)\.height \+ below\)\}px`;\s*if \(log\.style\.scrollPaddingTop !== room\) log\.style\.scrollPaddingTop = room;\s*\}/,
+    "what the browser brings into view lands under the room of the pin last shown, written only when it changes");
+});
+
+test('the pin of a Claude Code or OpenCode page is placed again when its rows are laid out again with no scroll', () => {
+  /* A theme or a font of VS Code's changes the rows' heights with no scroll and no change of the log's size: the pin
+     would go on showing the message it showed, whose turn is no longer the one under it. */
+  const looks = /if \(typeof MutationObserver === 'function'\) \{\n\s*const looks = new MutationObserver\(([^\n]*)\);\n([^\n]*)\n([^\n]*)\n\s*\}/.exec(PAGE);
+  assert.ok(looks, 'an observer of the theme and fonts');
+  assert.equal(looks[1], '() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); })', 'a log at its end stays there and the pin is placed again, once laid out');
+  assert.match(looks[2], /looks\.observe\(document\.documentElement, \{ attributes: true, attributeFilter: \['style', 'class'\] \}\);/);
+  assert.match(looks[3], /looks\.observe\(document\.body, \{ attributes: true, attributeFilter: \['class', 'data-vscode-theme-id', 'data-vscode-theme-kind'\] \}\);/);
+  assert.match(PAGE, /log\.addEventListener\('load', schedulePin, true\);/, 'an image that comes in');
+  assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);/, 'a row opened or closed');
+  assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
+});
+
+test("a folded message of yours never shows its words scrolled inside its fold: a scroll into the fold opens the message, the words it went to kept in place", () => {
+  const guard = /log\.addEventListener\('scroll', \(e\) => \{\n\s*const clip = e\.target;([\s\S]*?)\n  \}, true\);/.exec(PAGE);
+  assert.ok(guard, 'a listener of the scrolls inside the log, in the capture phase, as a scroll event does not bubble');
+  const body = guard[1];
+  assert.match(body, /if \(clip === log \|\| !clip\.classList \|\| !clip\.classList\.contains\('fold-clip'\) \|\| !clip\.classList\.contains\('folded'\)\) return;/, 'only a folded message\'s fold');
+  assert.match(body, /const was = clip\.getBoundingClientRect\(\)\.top - by;\s*entry\.unfolded = true;\s*paintFold\(entry\);\s*clip\.scrollTop = 0;/, 'opened as Show more opens it');
+  assert.match(body, /let off = clip\.getBoundingClientRect\(\)\.top - was;/);
+  assert.match(body, /box\.scrollTop = from \+ off;\s*off -= box\.scrollTop - from;/, 'the opened box scrolls first, when it scrolls');
+  assert.match(body, /if \(Math\.abs\(off\) >= 0\.5\) log\.scrollTop \+= off;/, 'then the log by the rest');
+  assert.match(CSS, /\.msg\.user \.fold-clip\.folded \{\s*overflow: hidden;/, 'the fold stays a box that clips its words and measures them whole (measureFold reads its scrollHeight)');
 });
 
 test('a long message of yours or a supervisor\'s folds at agentTower.chat.foldedMessageLines lines, and the page gets the setting again whenever it changes', async () => {
@@ -685,8 +716,10 @@ test('in high contrast the context ring and a supervisor\'s marked sentences sta
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned \{\s*border-width: 1px 1px 1px 3px;/,
     'your pinned message keeps its frame, as your messages in the log keep theirs');
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::before \{\s*top: -9px;/, 'the strip over it starts above the frame');
-  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #pinned \{\n\s*box-shadow: 0 2px 8px var\(--vscode-widget-shadow, rgba\(0, 0, 0, 0\.3\)\), 0 0 0 5px var\(--page-bg\);/,
-    'no row scrolling under the pinned message shows past its round corners');
+  assert.match(CSS, /\nbody #pinned \{\n\s*box-shadow: 0 2px 8px var\(--vscode-widget-shadow, rgba\(0, 0, 0, 0\.3\)\), 0 0 0 5px var\(--page-bg\);/,
+    'no row scrolling under the pinned message shows past its round corners, on every agent\'s page');
+  assert.match(CSS, /body:not\(\.vscode-high-contrast\)\[data-agent="Codex"\] #pinned::before \{\s*top: -9px;\s*height: 9px;\s*\}/,
+    "on a Codex page the strip over it reaches the log's top past the pin's 1px top edge");
   assert.match(CSS, /body\.vscode-high-contrast:not\(\[data-agent="Codex"\]\) #pinned::after \{\s*top: calc\(100% \+ 1px\);/, 'the band under it below the frame');
   assert.match(PANEL, /<button id="send" class="send-btn empty" type="submit"/, 'dimmed before the page script has run');
   assert.match(PAGE, /sendBtn\.classList\.toggle\('empty', !typed\);/);

@@ -170,7 +170,7 @@ The handle on the rail at the right edge of the page lists your messages. In the
 
 `/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them. The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it. `/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
 
-To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab.
+To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab. A match in the folded part of a long message opens the message.
 
 ![The find bar at the top of a chat tab](../images/shots/chat-find.png)
 
@@ -294,7 +294,7 @@ These settings apply to the chat pages of all three agents; for settings specifi
 | `agentTower.chat.respectGitIgnore` | `true` | Leaves the files git ignores out of the `@` list. Files git tracks are listed either way |
 | `agentTower.chat.showFixActions` | `true` | Shows **Fix with Agent Tower** among the quick fixes on an error or a warning, and on a failed test |
 | `agentTower.chat.foldedMessageLines` | `8` | How many lines of your messages, and of those a [supervisor](supervisor.md) sends for you, show before the rest folds behind **Show more**. A folded message hides its blank lines until it is opened |
-| `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply |
+| `agentTower.chat.pinPrompt` | `true` | Keeps your message pinned at the top while you scroll through its reply. In Claude Code and OpenCode, a reply or tool call you go to, such as from the **Bookmarks** panel, appears below the pinned message |
 | `agentTower.chat.transcriptWidth` | `wide` | How wide messages and the message box can get: up to 768 pixels with `narrow`, 960 with `medium`, 1280 with `wide` |
 | `agentTower.chat.focusView` | `false` | Focus view for a new conversation: your messages and every reply, with one line in place of each run of tool calls. Each conversation keeps its own; the **Focus** button and Ctrl+Alt+F switch the one in front |
 | `agentTower.chat.userMessageColor` | empty | The text colour of your own messages, as a CSS colour such as `#4fc1ff` or a theme colour such as `var(--vscode-textLink-foreground)`. Empty keeps the theme's colour |

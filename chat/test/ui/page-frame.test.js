@@ -118,7 +118,7 @@ test('the button back to the end shows once the log leaves its end, round over t
   assert.match(PAGE, /if \(atBottom\(\)\) newBelow = false;\n {4}const news = newBelow && !toBottom\.hidden;\n {4}toBottom\.classList\.toggle\('has-new', news\);\n {4}toBottom\.title = news \? 'Jump to bottom: new messages' : 'Jump to bottom';/);
   assert.match(PAGE, /const noteBelow = \(\) => \{\n {4}if \(stick\) return;\n {4}newBelow = true;/, 'on every agent\'s page');
   assert.match(PAGE, /if \(wasAtBottom\) scheduleEnd\(\);\n {6}else if \(\(m\.items \|\| \[\]\)\.length\) noteBelow\(\);/, 'rows of an update that came while the log did not follow its end');
-  assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => paintToBottom\(\), true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(paintToBottom\)\);/,
+  assert.match(PAGE, /log\.addEventListener\('toggle', \(\) => \{ paintToBottom\(\); schedulePin\(\); \}, true\);\n {2}log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/,
     'and again when a row opened or closed moves the log off its end with no scroll');
 });
 

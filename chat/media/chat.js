@@ -5817,6 +5817,32 @@
   /* A message is folded once it is laid out; a page drawn again from scratch folds all of its messages here, after
      one layout. */
   const foldWatch = new ResizeObserver((list) => paintFolds(list.map((r) => foldOf.get(r.target)).filter(Boolean)));
+  /* A folded message's words never scroll inside its fold. The wheel cannot scroll them, but a find (VS Code's find
+     box over the page), the focus moving into them or a script bringing them into view can, which would leave the
+     message's first line cut at the top of its box and its start and time out of sight. Such a scroll opens the
+     message instead, as the page's own find opens one for a match past its fold (claude-find.js reveal), and the words
+     it went to stay where it brought them: the opened box, which scrolls when it is taller than its room, then the log
+     move by what opening it moved them. The scroll comes as an event of its own before the frame is drawn, so the
+     fold is never drawn scrolled. */
+  log.addEventListener('scroll', (e) => {
+    const clip = e.target;
+    if (clip === log || !clip.classList || !clip.classList.contains('fold-clip') || !clip.classList.contains('folded')) return;
+    const entry = foldOf.get(clip.querySelector(':scope > .bubble'));
+    const by = clip.scrollTop;
+    if (!entry || entry.clip !== clip || by <= 0) return;
+    const was = clip.getBoundingClientRect().top - by;
+    entry.unfolded = true;
+    paintFold(entry);
+    clip.scrollTop = 0;
+    let off = clip.getBoundingClientRect().top - was;
+    const box = entry.box;
+    if (box && off > 0 && box.scrollHeight > box.clientHeight + 1) {
+      const from = box.scrollTop;
+      box.scrollTop = from + off;
+      off -= box.scrollTop - from;
+    }
+    if (Math.abs(off) >= 0.5) log.scrollTop += off;
+  }, true);
   /* Show more or Show less, its words and the Claude Code panel's caret in lines (thoughtCaret), turned up on Show less
      (claude-own-message.css), on every page. */
   function foldButton(entry, cls, text) {
@@ -10887,13 +10913,15 @@
     };
     let place = null;
     let pinTop = 0;
+    let below = 0;
     if (codex) {
       const i = P.pinIndex(rects, height);
       if (i >= 0) place = { index: i, up: 0 };
     } else {
       const css = getComputedStyle(pinEl);
       pinTop = parseFloat(css.top) || 0;
-      place = P.pinPlace(rects, height, pinTop, parseFloat(css.getPropertyValue('--pin-below')) || 0);
+      below = parseFloat(css.getPropertyValue('--pin-below')) || 0;
+      place = P.pinPlace(rects, height, pinTop, below);
     }
     if (!place) { pinEl.hidden = true; pinnedId = ''; pinOpen = false; return; }
     const e = users[place.index];
@@ -10902,6 +10930,13 @@
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
+    /* On a Claude Code or OpenCode page, what the browser brings into view in the log (a find in VS Code's find box,
+       the focus moving, a script) lands under the room of the pin last shown, as it lands above the bottom bar
+       (floatH), so that the pin covers none of it. */
+    if (!codex) {
+      const room = `${Math.ceil(pinTop + pinEl.getBoundingClientRect().height + below)}px`;
+      if (log.style.scrollPaddingTop !== room) log.style.scrollPaddingTop = room;
+    }
     /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows. */
     const up = Math.round(place.up * 100) / 100;
     const shift = up > 0 ? `translateY(${-up}px)` : '';
@@ -10936,12 +10971,24 @@
       showStaged(undefined, row);
     }
     /* On a Claude Code or OpenCode page your message lands where the pin would show it, as the Claude Code panel's
-       Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself. */
-    const at = AGENT !== 'Codex' && entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : 8;
+       Previous Prompt leaves a message at the top of its turn, so that it is not pinned over itself; another row, a
+       call's card or a reply, lands clear of the message pinned over its turn (clearOfPin). */
+    const at = AGENT === 'Codex' ? 8 : entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
     scrollLogTo(entry.el, false, at);
     holdAt(entry.el, at);
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
+  }
+  /* How far below the log's top a row other than your message lands on a Claude Code or OpenCode page, so that the
+     message pinned once the row is 8px below the top covers none of the row's head: the pin's foot and the room it keeps
+     under it (--pin-below, claude-pin-place.css), or 8px when no message is pinned there. The log is left with the row
+     8px below its top. */
+  function clearOfPin(row) {
+    scrollLogTo(row, false, 8);
+    updatePin();
+    if (pinEl.hidden) return 8;
+    const below = parseFloat(getComputedStyle(pinEl).getPropertyValue('--pin-below')) || 0;
+    return Math.max(8, pinEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top + below);
   }
   /* A jump keeps its row where it put it for about a second: rows put
      back from the staging, drawn again or grown while the view moves can push it away. Every LAND_MS the row's place in
@@ -16650,9 +16697,9 @@
   if (toBottom) toBottom.addEventListener('click', () => { scrollEnd(); stick = true; paintToBottom(); });
   log.addEventListener('scroll', () => paintToBottom(), { passive: true });
   /* A row opened or closed moves the log away from its end, or back to it, with no scroll: a details row's toggle, a
-     call's row opened by a click. */
-  log.addEventListener('toggle', () => paintToBottom(), true);
-  log.addEventListener('click', () => requestAnimationFrame(paintToBottom));
+     call's row opened by a click. It moves the rows under the pinned message too, which is placed again. */
+  log.addEventListener('toggle', () => { paintToBottom(); schedulePin(); }, true);
+  log.addEventListener('click', () => requestAnimationFrame(() => { paintToBottom(); schedulePin(); }));
   /* A row you open or close with a click keeps its head where it was, under the pointer. The browser would keep the row
      after it in place instead (scroll anchoring), so that a row opened at the log's end moved its head up by all it
      grew; the log comes back to its end with the next update, as when it grows by itself. */
@@ -16790,6 +16837,16 @@
      and the observer above reports nothing while the page is hidden. So a log that followed its end goes back to it
      as soon as the frame is resized, and the scroll event that comes after finds it at endTop and keeps following. */
   window.addEventListener('resize', () => { if (stick) scrollEnd(); });
+  /* A change of theme or of the page's fonts (VS Code's classes and theme on the body, its variables on the page's
+     root) lays the rows out again with no scroll and no change of the log's size: a log at its end stays there, and the
+     pinned message is placed again, as after a resize, so that it is not left showing a message whose turn is no longer
+     the one under it. An image that comes in lays them out again too. */
+  if (typeof MutationObserver === 'function') {
+    const looks = new MutationObserver(() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); }));
+    looks.observe(document.documentElement, { attributes: true, attributeFilter: ['style', 'class'] });
+    looks.observe(document.body, { attributes: true, attributeFilter: ['class', 'data-vscode-theme-id', 'data-vscode-theme-kind'] });
+  }
+  log.addEventListener('load', schedulePin, true);
 
   /* ---------- the plan bar ---------- */
 
