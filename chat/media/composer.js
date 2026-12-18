@@ -744,11 +744,12 @@
   }
   /* The note for files the page did not attach, '' for none. `empty` and `unsupported` are said as Claude Code's panel
      says them, its list of the files that work keeping only those this agent takes (`takes`: { images, pdf, text,
-     files }, files meaning the agent reads files named with an @); `tooMany`, `tooLarge` and `overTotal` are the
-     documents past the limits above; `more` the page's own sentences for images past its limits, each said once. */
+     anyFile, files }, files meaning the agent reads files named with an @, anyFile that it takes a file of any type);
+     `tooMany`, `tooLarge` and `overTotal` are the documents past the limits above; `more` the page's own sentences for
+     images past its limits, each said once. */
   function attachRefusal({ empty = [], unsupported = [], tooMany = [], tooLarge = [], overTotal = [], more = [] } = {}, takes = {}) {
     const they = (list) => (list.length === 1 ? 'it’s' : 'they’re');
-    const docs = takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
+    const docs = takes.anyFile ? 'files' : takes.pdf && takes.text ? 'PDF and text files' : takes.pdf ? 'PDF files' : 'text files';
     const works = [...(takes.images ? ['PNG', 'JPG', 'GIF', 'WebP'] : []), ...(takes.pdf ? ['PDF'] : []), ...(takes.text ? ['common text files'] : [])];
     if (works.length && !takes.text) works[works.length - 1] += ' files';
     const listed = works.length < 3 ? works.join(' and ') : `${works.slice(0, -1).join(', ')}, and ${works[works.length - 1]}`;

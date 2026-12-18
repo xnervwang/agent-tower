@@ -529,6 +529,8 @@ Type `/feedback` to open Codex's **Share feedback** dialog. After you choose **S
 
 When you use a model outside Codex's list, the model button shows its name and effort, for example `openai.gpt-oss-120b-1:0 Light`. Codex's page shows `Custom` for that model. Agent Tower's button shortens names that are too long to fit. Hover over it to see the full name.
 
+A file you drop on the page or paste into the message box goes with your message as a file you add with **+** > **Files and folders** does, as a square in the message box. The Codex extension takes only images that way. Agent Tower keeps a copy of the file in the conversation's own folder under `CODEX_HOME` and sends Codex its path. A file that is already in the message box is added only once, as **+** adds a file only once.
+
 Agent Tower has no sketch, no dictation and no choice of interface language. Codex sessions do not appear in VS Code's Chat view.
 
 **Local** is the only option under **Work locally**. Conversations do not run in the cloud.

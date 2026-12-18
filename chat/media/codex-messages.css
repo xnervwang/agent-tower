@@ -286,6 +286,16 @@ body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover::after {
 body[data-agent="Codex"] #attachments .att-card.cx-file-tile .cx-res-remove {
   z-index: 1;
 }
+/* A file dropped or pasted is the same square (chat.js renderAttachments), with no file of its own for a click to open:
+   the pointer stays an arrow over it. */
+body[data-agent="Codex"] #attachments .att-card.cx-file-tile.cx-tile-still {
+  cursor: default;
+}
+/* The page's own 24px chips (a picture, a text an editor command attached) in a row with a file's square: raised by half
+   of what the square's 32px bar is taller, so that their words are on the line of the square's name. */
+body[data-agent="Codex"] #attachments:has(> .cx-file-tile) > .att-chip {
+  margin-bottom: 4px;
+}
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-name,
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {
   display: none;

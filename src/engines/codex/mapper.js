@@ -376,7 +376,7 @@ function wordsOf(text) {
   return peer ? peer.body : supervisorLine.bodyOf(t);
 }
 /* A file a message named, as the card the chat page draws for it: a selection named with its lines, a long paste as a
-   paste named by its start, as Codex's page draws it on the message, and a text document the message was sent with
+   paste named by its start, as Codex's page draws it on the message, and a document the message was sent with
    (documents.js) as a 'document' by the name the line gives it, which its file's name may differ from (documents.js
    fileNameOf), with none of the file. A document's line is read again whole for its path, the name before it being
    any text: "## a: b.txt: <path>" is the document "a: b.txt". */
@@ -386,7 +386,7 @@ function documentCardOf(f) {
   const line = `${f.name}: ${f.path}`;
   for (let at = line.indexOf(': '); at >= 0; at = line.indexOf(': ', at + 1)) {
     const d = documents.documentOf(line.slice(at + 2));
-    if (d) return { kind: 'document', name: line.slice(0, at) || d.name, mediaType: 'text/plain', ...(d.size !== undefined ? { size: d.size } : {}) };
+    if (d) return { kind: 'document', name: line.slice(0, at) || d.name, mediaType: d.text ? 'text/plain' : 'application/octet-stream', ...(d.size !== undefined ? { size: d.size } : {}) };
   }
   return null;
 }
