@@ -352,12 +352,16 @@ function requestOf(text) {
   return parts.length <= 1 ? t : parts[parts.length - 1].trim();
 }
 /* The words of a message without the line that names who sent it, as a Claude Code conversation takes its title from
-   them: a message another conversation sent (src/message-line.js), or one a supervisor passed on for the user
-   (src/supervisor-line.js). Any other message as it is. */
+   them: a message another conversation sent (src/message-line.js), one a supervisor passed on for the user
+   (src/supervisor-line.js), or a hand-off Agent Tower passed on to a supervisor (src/supervisors/relay.js handoffText),
+   whose words are what that conversation wrote, as the chat page draws it. Any other message as it is. */
 const { messageFrom } = require('../../message-line');
 const supervisorLine = require('../../supervisor-line');
+const HANDOFF_WROTE = /^\s*Handoff from (?:"[^"\n]*"|a conversation you (?:manage|lead)) \([^)\s]+\), passed on by [^\n]*?What it wrote:\r?\n/;
 function wordsOf(text) {
   const t = String(text == null ? '' : text);
+  const handed = HANDOFF_WROTE.exec(t);
+  if (handed) return t.slice(handed[0].length);
   const peer = messageFrom(t.replace(/^\s+/, ''));
   return peer ? peer.body : supervisorLine.bodyOf(t);
 }
