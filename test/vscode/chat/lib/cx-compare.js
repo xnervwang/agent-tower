@@ -553,6 +553,44 @@ async function pair(t, c, dir) {
 }
 
 /* t: { page, call, check, shot, out, prepared } */
+/*
+ * The Recent sessions of a new Codex conversation's empty page (chat/media/chat.js paintRecent), which lists the folder's
+ * latest conversations of every agent: a row of another agent names it in its label, and once the agents mix every row
+ * starts with the mark of its own agent, a Codex row's Codex's; with Codex's rows alone, none has a mark. Its picture is
+ * <out>/compare/recent-sessions.png.
+ */
+const READ_RECENT = () => {
+  const box = document.getElementById('recent');
+  if (document.body.dataset.agent !== 'Codex' || !box || box.hidden) return null;
+  const rows = [...box.querySelectorAll('.recent-row')].map((b) => {
+    const label = b.getAttribute('aria-label') || '';
+    const named = ['Claude Code', 'OpenCode'].find((a) => label.includes(`, ${a}`)) || 'Codex';
+    const mark = b.querySelector('[data-agent]');
+    return { label, agent: named, mark: mark ? mark.getAttribute('data-agent') : '' };
+  });
+  return rows.length ? rows : null;
+};
+async function recentMarks(t) {
+  await close(t);
+  await t.call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+  let frame = null;
+  const rows = await until(async () => {
+    await dismissDialogs(t.page);
+    for (const f of t.page.frames()) {
+      const r = await f.evaluate(READ_RECENT).catch(() => null);
+      if (r) { frame = f; return r; }
+    }
+    return null;
+  }, 30000, 500);
+  if (!t.check(!!rows, "a new Codex conversation's empty page lists the folder's recent sessions")) { await close(t); return; }
+  const mixed = rows.some((r) => r.agent !== 'Codex');
+  t.check(rows.every((r) => (mixed ? r.mark === r.agent : r.mark === '')),
+    "Recent sessions on a Codex page: once agents mix, each row starts with its own agent's mark, a Codex row with Codex's; Codex's rows alone have none", rows);
+  console.log(`  note  cx-compare: Recent sessions of a new Codex page: ${rows.map((r) => `${r.agent}/${r.mark || 'no mark'}`).join(', ')}`);
+  await picture(t, path.join(t.out, 'compare', 'recent-sessions.png'), frame);
+  await close(t);
+}
+
 async function run(t) {
   const { check, shot, out, prepared } = t;
   if (!prepared) {
@@ -574,6 +612,7 @@ async function run(t) {
   const both = index.cases.filter((g) => g.official.start && g.tower.start).length;
   check(both === index.cases.length, `each case shows in both Codex's own page and Agent Tower's (${both} of ${index.cases.length})`,
     index.cases.filter((g) => g.missing.length).map((g) => ({ case: g.case, missing: g.missing })));
+  await recentMarks(t);
   await shot('cx-compare-last', { features: ['codex compare'], part: EDITOR,
     expect: 'The editor area after the last comparison closed its tabs: no editor open, the window otherwise as the step found it.' });
 }
