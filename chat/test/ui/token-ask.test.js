@@ -85,7 +85,7 @@ test('the pages answer it with their buttons, and only with those three', async 
   assert.deepEqual(c.answers, ['more'], 'an answer that is not one of its buttons is not passed on');
   one.say({ type: 'tokenAskAnswer', pick: 'later' });
   await tick();
-  assert.deepEqual([c.answers, one.ask(), two.ask()], [['more', 'later'], null, null], 'Not now answers it, and the card goes from every page');
+  assert.deepEqual([c.answers, one.ask(), two.ask()], [['more', 'later'], null, null], 'Not now answers it, and every page drops the card');
   c.up = true;
   c.change();
   two.say({ type: 'tokenAskAnswer', pick: 'choose' });
