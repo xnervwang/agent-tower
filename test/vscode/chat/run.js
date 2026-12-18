@@ -4853,6 +4853,9 @@ async function main() {
        panel's hover fill, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-ask-picked-fill.js). */
     if (!real && step('claude-ask-picked-fill')) await require('./lib/claude-ask-picked-fill').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The second answer under the main button of Claude Code's question card, "Yes, and don't ask again", and what it
+       tells the program (lib/claude-ask-always.js). */
+    if (!real && step('claude-ask-always')) await require('./lib/claude-ask-always').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A message a claude-* step sends with send() of lib/t1-menu.js goes once while the extension host takes longer than
        three seconds to have the page draw it, the stand-in claude program slow to start, and words the box lost just
        before Enter are typed again and go once; the same words sent twice show twice (lib/claude-send-once.js). */

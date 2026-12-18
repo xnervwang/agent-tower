@@ -861,10 +861,22 @@ function offersAllowSession(req) {
  */
 function permissionOf(req) {
   const out = requestOf(req);
-  if (!offersAllowSession(req)) {
+  const offer = grantOffer(req);
+  if (!offer) {
     out.noAllowSession = true;
     return out;
   }
+  return Object.assign(out, offer);
+}
+
+/*
+ * What the second answer of can_use_tool request `req` grants, as permissionOf() and the question of an AskUserQuestion
+ * request (conversation.js askPermission()) carry it: { allowSession?, places? }, `allowSession` absent for a grant it cannot name; null when
+ * the panel offers no second answer (offersAllowSession()).
+ */
+function grantOffer(req) {
+  if (!offersAllowSession(req)) return null;
+  const out = {};
   const allowSession = allowSessionOf(req.permission_suggestions);
   if (allowSession) out.allowSession = allowSession;
   if (allowSession && (allowSession.rules.length || allowSession.directories.length)) {
@@ -1794,6 +1806,6 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

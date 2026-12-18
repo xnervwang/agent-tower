@@ -324,6 +324,7 @@ const NEEDS = {
   'claude-ask-switch-scroll': [],
   'claude-ask-tab-enter': [],
   'claude-ask-picked-fill': [],
+  'claude-ask-always': [],
   'claude-send-once': [],
   'claude-hc-box-ring': [],
   'claude-card-folder-runs': [],

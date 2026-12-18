@@ -5115,6 +5115,8 @@
     }
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
+    /* Under the main button, the card's second answer when its request suggests something to keep (ClaudeAskAlways). */
+    if (AGENT === 'Claude Code' && window.ClaudeAskAlways) entry.askAlways = window.ClaudeAskAlways.make(el, entry, () => answerAsk(entry, true, { always: true }));
     put(entry.hint, 'Esc to cancel');
     /* Once an answer is picked, the line says Enter sends it, as the Claude Code panel's new look writes it. */
     /* On the new look Other picked with nothing in its box is no answer yet, and words typed into it are one. */
@@ -5205,17 +5207,22 @@
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
     return null;
   }
-  /* Answers question `entry` with what its form holds (`accepting`), or cancels it. */
-  function answerAsk(entry, accepting) {
+  /* Answers question `entry` with what its form holds (`accepting`), or cancels it; `opts.always`, its second answer
+     (ClaudeAskAlways), sends what it holds as it is and keeps what the request suggests. */
+  function answerAsk(entry, accepting, opts) {
     if (!entry || !entry.values || !entry.item) return;
-    if (accepting && entry.ccTabs && entry.submit.disabled) return;
+    const always = accepting && !!opts && opts.always === true && !!window.ClaudeAskAlways;
+    if (always && (entry.sent || !entry.askAlways || entry.askAlways.hidden || entry.askAlways.disabled)) return;
+    if (accepting && !always && entry.ccTabs && entry.submit.disabled) return;
     /* With another question unanswered, the main button and Enter go on to it. */
-    if (accepting && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
+    if (accepting && !always && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
     entry.submit.disabled = true;
     entry.cancel.disabled = true;
+    if (entry.askAlways) entry.askAlways.disabled = true;
     const values = accepting ? entry.values() : {};
     if (accepting) entry.answerText = answerText(entry.item, values);
-    api.postMessage({ type: 'question', requestId: entry.item.requestId, action: accepting ? 'accept' : 'cancel', values });
+    const kept = always ? window.ClaudeAskAlways.sent(entry.item, P, keptPlace()) : {};
+    api.postMessage({ type: 'question', requestId: entry.item.requestId, action: accepting ? 'accept' : 'cancel', values, ...kept });
     entry.sent = true;
     noteAsks();
   }
@@ -9385,6 +9392,7 @@
           if (entry.paintAskState) entry.paintAskState();
           if (entry.paintPages && !decided) entry.paintPages();
           else put(entry.submit, many ? 'Submit answers' : 'Submit answer');
+          if (entry.askAlways) window.ClaudeAskAlways.paint(entry.askAlways, entry, item, { P, agent: AGENT, kept: keptPlace() });
           /* Answered, its row in the log shows every question with its answer. */
           if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);
@@ -17521,6 +17529,7 @@
         entry.errors.textContent = (m.errors || []).join(' ');
         entry.submit.disabled = false;
         entry.cancel.disabled = false;
+        if (entry.askAlways) entry.askAlways.disabled = false;
         entry.sent = false;
       }
       noteAsks();

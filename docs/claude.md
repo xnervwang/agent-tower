@@ -221,6 +221,8 @@ Pick an answer and the card moves to the next question after 0.3 seconds. Select
 
 Use Left and Right to move between questions. **Next question** takes you to one you haven't answered yet. The card shows your progress, for example `1 of 2 answered`. When you're ready to send your answers, select **Submit answers** at the end of the card.
 
+When Claude Code includes a suggested permission with its questions, the card shows **Yes, and don't ask again** below **Submit answers**. For suggestions that name rules, the button text says what it allows and where the permission is kept, for example `Yes, allow AskUserQuestion for this project (just you)`. Selecting the button sends the answers you've picked so far and keeps the suggested permission.
+
 After you submit, the conversation row takes its name from the questions, showing `2 questions` if you had two. It holds the form with your answers ticked. If you close the card with its **x**, the row says `Dismissed`. Reloading doesn't change the row.
 
 ## Permission modes
