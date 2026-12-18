@@ -38,8 +38,8 @@
  *                           codex on this machine: a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing
  *                           answers) when config.toml names none; and openai_base_url at 127.0.0.1:9 (for conversations
  *                           whose rollout recorded the built-in openai provider: they keep using it when resumed),
- *                           analytics off, the metrics exporter none and the plugins feature off, each only where the
- *                           file does not set it. Returns the file.
+ *                           analytics turned off, no metrics exporter and the plugins feature turned off, each only
+ *                           where the file does not set it. Returns the file.
  *   wrap(real, at, guard)   writes a bash script at `at`. The script runs checkConfig with the CODEX_HOME, working
  *                           directory and arguments codex would use. If the check fails, the script records the
  *                           refusal, prints the reason to stderr and exits with status 1. Otherwise it runs `real` with

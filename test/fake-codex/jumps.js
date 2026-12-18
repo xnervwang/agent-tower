@@ -30,8 +30,8 @@
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
- * reply going on in deltas once the conversation is resumed. thread/turns/list pages them newest first as Codex 0.177
- * does (test/fake-codex/longhist.js).
+ * reply still streaming in deltas once the conversation is resumed. thread/turns/list pages them newest first as Codex
+ * 0.177 does (test/fake-codex/longhist.js).
  */
 const fs = require('fs');
 
