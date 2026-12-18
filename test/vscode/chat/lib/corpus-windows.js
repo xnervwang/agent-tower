@@ -105,6 +105,18 @@ async function run(t) {
   const seen = (id) => rows.find((x) => x.id === id) || { rows: rows.length, id };
   check(!!openRow, 'corpus-windows: window A\'s session list has the conversation open in window B, dimmed as open in another window', openRow || seen(side.open));
   check(!!bgRow, 'corpus-windows: and the one working in the conversation host with no tab, with the working dot', bgRow || seen(side.background));
+  /* Pinned in window B, it has its pin in window A at once: the windows of a project share its record. */
+  if (side.open && side.b) {
+    const hb = sessionList.create({ page: side.b.page, call: side.b.call, until, sleep });
+    if (await hb.show()) {
+      const row = hb.sl.locator(`.sl-section:not([data-key="closed"]) .sl-row[data-key='${JSON.stringify(['claude-code', side.open])}']`).first();
+      await row.hover().catch(() => {});
+      await row.locator('.sl-act[data-act="pin"]').click().catch(() => {});
+      await side.b.page.mouse.move(5, 5).catch(() => {});
+    }
+    const pinned = await until(async () => { const r = ((await listRows(t, a.page, a.call)) || []).find((x) => x.id === side.open && x.section !== 'closed'); return r && r.pinned ? r : null; }, 15000, 500);
+    check(!!pinned, 'corpus-windows: pinned in window B, the conversation has its pin in window A\'s session list within seconds', pinned || seen(side.open));
+  }
   await t.shot('corpus-windows-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-windows'],
     expect: 'Window A of a user\'s VS Code on the corpus home, its Agent Tower conversation list in the side bar: many conversations, one dimmed as open in another window, one with a working dot. Not: an empty list, an error.' });
   return side;

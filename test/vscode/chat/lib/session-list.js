@@ -53,7 +53,8 @@ function create({ page, call, until, sleep }) {
     const sec = r.closest('.sl-section');
     return { source: key[0] || '', id: key[1] || '', title: r.querySelector('.sl-title').textContent, section: sec ? sec.dataset.key : '',
       dot: r.dataset.dot, stripe: r.dataset.stripe, dim: r.classList.contains('sl-elsewhere'), shown: !!r.offsetParent && !r.closest('.sl-hidden'),
-      marks: r.querySelector('.sl-marks').textContent, time: (r.querySelector('.sl-time') || {}).textContent || '' };
+      marks: r.querySelector('.sl-marks').textContent, time: (r.querySelector('.sl-time') || {}).textContent || '',
+      pinned: !!r.querySelector('.sl-pinned') && !r.querySelector('.sl-pinned').classList.contains('sl-hidden') };
   }));
   h.wait = (fn, ms = 15000) => until(async () => { const r = await h.rows().catch(() => null); return r && fn(r) ? r : null; }, ms);
   h.find = (rs, id, section) => (rs || []).find((r) => r.id === id && (!section || r.section === section));
