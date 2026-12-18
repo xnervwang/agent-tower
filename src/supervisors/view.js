@@ -58,8 +58,8 @@ const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
    conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
-   box and its session id on its row, as Claude Code Plus's panel does. One that has had no message yet (the session
-   table's `empty`, src/supervisors/window.js) is named New conversation there instead: its id is all it would show. */
+   box and its session id on its row, as Claude Code Plus's panel does. The row of one that has had no message yet (the
+   session table's `empty`, src/supervisors/window.js) is named New conversation instead: its id is all it would show. */
 const PLACEHOLDER = 'New conversation';
 const titled = (t) => { const s = plain(t); return s === PLACEHOLDER ? '' : s; };
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
@@ -116,7 +116,7 @@ function subjectsOf(svc, list, t, isOpen) {
   for (const c of list) {
     if (seen.has(c.key) || !(t[c.key] || (c.supervises === true && isOpen(c)))) continue;
     seen.add(c.key);
-    out.push({ key: c.key, name: titled(c.title) || titled(svc.titleOf(c.key)) || (c.empty === true ? PLACEHOLDER : c.key), agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
+    out.push({ key: c.key, name: titled(c.title) || titled(svc.titleOf(c.key)) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
   }
   for (const k of Object.keys(t)) if (!seen.has(k) && keys.parse(k)) out.push({ key: k, name: titled(svc.titleOf(k)) || k, agent: agentOf(k, null), at: 0 });
   return out.filter((o) => t[o.key] || !table.stewardsOf(t, o.key).length)
