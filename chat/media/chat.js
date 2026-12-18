@@ -3642,6 +3642,9 @@
      says of the call: Not applied, Failed or none for a call declined where the program did not say why, a failed
      command's exit code only from its result's first line (claude-end-words.js). */
   const CEW = AGENT === 'Claude Code' && window.ClaudeEndWords ? window.ClaudeEndWords : null;
+  /* Why the settings, a hook, a mode, auto mode or the program turned a call down, in the sentence the panel writes in
+     its box, on a Claude Code page (claude-refusal-words.js). */
+  const RW = AGENT === 'Claude Code' && window.ClaudeRefusalWords ? window.ClaudeRefusalWords : null;
   /* The working line's words and the note under it while the agent retries a model call, on a Claude Code or OpenCode
      page, as the Claude Code panel's new look writes them (retry-note.js). */
   const RN = AGENT !== 'Codex' && window.ChatRetryNote ? window.ChatRetryNote : null;
@@ -5573,8 +5576,10 @@
     if (fold && CF && entry.outPresses && (!fold.tail || fold.diff)) { fold = fold.hints || fold.diff ? null : CF.unfold(fold, entry.outPresses); if (!fold) entry.outAll = true; }
     /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
        ink (window.ClaudeFailedOut). Not the result of one you declined or stopped, which did not fail and whose words,
-       where they show (P.endedOut), are in the box's own ink, as the panel draws them. */
-    const ended = !!P.outcomeOf(AGENT, it);
+       where they show (P.endedOut), are in the box's own ink, as the panel draws them; nor that of one the engine words
+       otherwise on a Claude Code page (CEW.heldWord: Blocked, Not run and the like; CEW is undeclared where a check runs
+       this on its own). */
+    const ended = !!P.outcomeOf(AGENT, it) || (typeof CEW !== 'undefined' && !!CEW && !!CEW.heldWord(it));
     const FO = AGENT !== 'Codex' && it.state === 'error' && !ended && window.ClaudeFailedOut
       && window.ClaudeFailedOut.takes(it.name, shell && (entry.exitAtEnd || entry.exitKept), result) ? window.ClaudeFailedOut : null;
     if (!FO && window.ClaudeFailedOut) window.ClaudeFailedOut.clear(entry);
@@ -9078,15 +9083,23 @@
         if (TN && own && own.files) TN.paintSent(entry.summary, own);
         /* A shell command that ended with a non-zero exit code says which at the end of its row, in red; on a Claude
            Code page only where its result's first line names it, as the panel reads it (CEW.leadCode), the output then
-           keeping a line elsewhere that names it (exitKept). */
+           keeping a line elsewhere that names it (exitKept), a PowerShell's or a TaskOutput's too, and not where the
+           result is only what the program wrote for the model (CEW.muted). There a Bash command whose output is that
+           line alone says how it ended by the code (Killed · exit 137), and one the user's stop killed says Stopped in
+           its place (CEW.exitWord, killedByStop). */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
-        const shown = code != null && given == null && CEW ? CEW.leadCode(item.name, item.result) : code;
+        const lead = CEW && item.state === 'error' && given == null && !CEW.muted(item) ? CEW.leadCode(item.name, item.result) : null;
+        const exitAs = CEW && lead != null ? CEW.exitWord(item, lead, P.commandOf(item.input)) : null;
+        const killedByStop = !!exitAs && !exitAs.failed;
+        const shown = killedByStop ? null : code != null && given == null && CEW ? lead : code != null ? code : lead;
         entry.exitKept = code != null && shown == null;
         entry.exit.hidden = shown == null;
         put(entry.exit, shown == null ? '' : `Exit code ${shown}`);
         /* The row's words keep room for the exit code at the right of their first line (HD.beside). */
         if (HD) HD.beside(entry.lead, shown == null ? '' : `Exit code ${shown}`);
+        /* How a Bash command ended by its code alone is written in place of the code (CEW.exitWord). */
+        if (exitAs && shown != null) { put(entry.exit, exitAs.word); if (HD) HD.beside(entry.lead, exitAs.word); }
         /* That code is not written again in the output (showOutput), unless the row does not say it (exitKept). */
         entry.exitAtEnd = code != null;
         if (entry.exitKept) entry.exitAtEnd = false;
@@ -9103,7 +9116,16 @@
            (P.endedOut). A call auto mode's classifier refused says why in a line, as the Claude Code panel words it. */
         const blocked = CL ? CL.blockOf(item) : null;
         const declined = blocked ? null : P.outcomeOf(AGENT, item);
-        const result = blocked ? `Auto mode: ${blocked}` : declined ? P.endedOut(AGENT, item, declined) : own && own.worktree ? own.worktree.said : P.resultShown(AGENT, item, null);
+        /* On a Claude Code page a call that ended in an error no answer of the user's ended says the engine's word for
+           it at the right of its row (CEW.heldWord): Blocked as a call auto mode refused, Not run, Withheld and Stopped
+           in the pill of a declined call; so does a command the user's stop killed (killedByStop). */
+        const held = CEW && !blocked && !declined ? (killedByStop ? { word: 'Stopped', declined: true } : CEW.heldWord(item)) : null;
+        /* Its box says why it was turned down in the panel's sentence for that, in place of the program's words, which
+           the sentence folds where it stands for them (RW.refusalOf); one auto mode refused has the line under its
+           reason that says which permission rule would let it run (RW.autoFoot). */
+        const refusal = RW && !blocked && !declined ? RW.refusalOf(item, P.commandOf(item.input) || (P.isShell(item.name) ? '' : null)) : null;
+        const autoFoot = RW && blocked ? RW.autoFoot(item) : '';
+        const result = blocked ? `Auto mode: ${blocked}` : declined ? P.endedOut(AGENT, item, declined) : refusal ? refusal.text : own && own.worktree ? own.worktree.said : P.resultShown(AGENT, item, null);
         /* A plan kept with comments shows them as a list, as the Claude Code panel's new look reads them back: with the
            words the user gave (`reason`), or after the program's own sentence when the user gave only comments, which
            is not shown. */
@@ -9119,6 +9141,7 @@
            command when that sentence is all that is left without its exit code (exitAtEnd). */
         const silentWords = P.isShell(item.name) ? SILENT_SHELL[AGENT] : null;
         const silent = !!silentWords && item.state === 'done' && silentWords.test(String(result || '').trim());
+        const quietWord = silent && CEW ? CEW.quietWords(item, P.commandOf(item.input)) : '';
         const output = entry.exitAtEnd ? P.exitLess(item.name, result) : result;
         const quiet = !!silentWords && entry.exitAtEnd && silentWords.test(output.trim());
         /* In the new look a command's row shows what it ran and what it printed, as the Claude Code panel's new look shows
@@ -9141,13 +9164,19 @@
            already says how it ended. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
+        /* Not where it ends in the engine's word instead (held). */
+        if (held) entry.state.classList.remove('ef-word');
         /* On a Claude Code page a Bash call whose row says no exit code says Failed there when it failed of its own, and
            a call declined where the program did not say why says what the panel says then (CEW): Failed for an MCP
            call, drawn as a failed call's. */
-        const shellWord = CEW && EF && !declined && !blocked ? CEW.shellFailed(item, shown, EF.ownError) : '';
+        const shellWord = CEW && EF && !declined && !blocked && !held && !killedByStop ? CEW.shellFailed(item, shown, EF.ownError) : '';
         const declinedWord = declined ? (CEW ? CEW.declinedWord(item, declined.label) : declined.label) : '';
         const declinedFailed = !!CEW && !!declined && declinedWord === CEW.FAILED;
         if (shellWord || declinedFailed) entry.state.classList.add('ef-word');
+        /* A Bash command that did not fail says Failed or Tests failed there where the program's account says it failed
+           all the same (CEW.doneWord), drawn as a failed call's. */
+        const ranFailed = CEW && !declined ? CEW.doneWord(item) : '';
+        if (ranFailed) entry.state.classList.add('ef-word');
         /* A Read's lines at its row's right (claude-read-lines.js). */
         entry.readLines = RL ? RL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
@@ -9162,6 +9191,7 @@
         if (declined) entry.state.textContent = declinedWord;
         /* One auto mode refused says Blocked there, its dot in the warning mark (claude-call-says.css). */
         else if (blocked) entry.state.textContent = 'Blocked';
+        else if (held) entry.state.textContent = held.word;
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
            the panel's button that shows the command does; not on the row the card folded to its title opened (heldShut),
            as the panel's has no word then. */
@@ -9172,10 +9202,13 @@
         /* A command that ran on in the background until a TaskStop stopped it says Stopped, as on the panel. */
         else if (bgStopped) entry.state.textContent = 'Stopped';
         else if (shellWord) entry.state.textContent = shellWord;
+        else if (ranFailed) entry.state.textContent = ranFailed;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
            its lines as the panel's does then (HR.freed, HR.answered). */
         else if ((freed || unasked) && change) changeLabel(entry.state, change);
         else if (item.state === 'error' || waiting) entry.state.textContent = '';
+        /* A silent Bash command says what the program makes of its exit code where it says so (CEW.quietWords). */
+        else if (silent && quietWord) entry.state.textContent = quietWord;
         else if (silent) entry.state.textContent = 'No output';
         /* A web fetch says whether it got the page (the engine's `fetched`); Fetched opens what it got. */
         else if (typeof item.fetched === 'boolean' && item.state === 'done') entry.state.textContent = item.fetched ? 'Fetched' : 'Not fetched';
@@ -9402,7 +9435,10 @@
         entry.state.classList.toggle('declined', !!declined);
         /* Not where its words are Failed, which are a failed call's (CEW.declinedWord). */
         if (declinedFailed) entry.state.classList.remove('declined');
+        /* The engine's word in the pill of a declined call or of one auto mode refused (CEW.heldWord). */
+        if (held && held.declined) entry.state.classList.add('declined');
         entry.el.classList.toggle('auto-blocked', !!blocked);
+        if (held && held.word === 'Blocked') entry.el.classList.add('auto-blocked');
         const opensPage = item.fetched === true && item.state === 'done' && !declined;
         entry.state.classList.toggle('fetched-open', opensPage);
         entry.state.title = declined ? String(item.result || '').trim() : opensPage ? 'Open the page it got in an editor' : '';
@@ -9416,6 +9452,7 @@
           else showOutput(entry, result);
           /* "Auto mode:" stands out before why auto mode refused the call, as on the panel (claude-call-says.css). */
           if (blocked) blockedLead(entry.outPre);
+          if (RW) RW.paint(entry, refusal, { foot: autoFoot, refill: () => fill(entry, entry.item) });
           /* A search's count that folds its list of files has the list in the OUT box in place of that output
              (SCT.paintList), and the output back once it has none (SCT.clearList); SCT is undeclared where a check runs
              this on its own. */
