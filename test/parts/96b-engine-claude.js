@@ -1900,7 +1900,7 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
-    /* The list of a folder: the transcripts in it and below it, under its own name and its real path's, up to LIST_MAX
+    /* The list of a folder: the transcripts in it, under its own name and its real path's, up to LIST_MAX
        of them however many other folders hold, and its background sessions counted apart */
     const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
     const { LIST_MAX } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
@@ -1937,9 +1937,9 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const rows = await e12.listSessions({ folders: [linked] });
       const row = (sid) => rows.find((r) => r.id === sid);
       eq([!!row(appOne), row(appOne) && row(appOne).cwd, !!row(subOne), row(subOne) && row(subOne).cwd, !!row(oldOne), rows.length],
-        [true, linked, true, path.join(linked, 'sub'), false, 2 + LIST_MAX],
-        'a folder\'s list has its conversations and those of the folders below it, found under its real path and named in its own form, and not a folder beside it whose name begins the same');
-      eq(rows.filter((r) => r.kind !== 'background').length, 2, 'its background sessions are rows of their own, marked background');
+        [true, linked, false, null, false, 1 + LIST_MAX],
+        'a folder\'s list has its conversations, found under its real path and named in its own form, and not those of a folder below it or of a folder beside it whose name begins the same');
+      eq(rows.filter((r) => r.kind !== 'background').length, 1, 'its background sessions are rows of their own, marked background');
       const both = await e12.listSessions({ folders: [linked, elsewhere] });
       const legacy = (await e12.listSessions()).map((r) => r.id);
       eq([both.some((r) => r.id === appOne), both.filter((r) => others.includes(r.id)).length, legacy.includes(appOne), legacy.length],

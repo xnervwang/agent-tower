@@ -22,6 +22,31 @@ module.exports = async ({ eq, tmp, root }) => {
     message: { role: 'user', content }, uuid, timestamp: when, origin: { kind: 'human' }, ...head });
   const reply = (id, uuid, parent, text, when, cwd, head = {}) => line({ parentUuid: parent, isSidechain: false, cwd, sessionId: id, version: '2.1.346', entrypoint: 'cli',
     type: 'assistant', message: { role: 'assistant', model: 'claude-fake-1', content: [{ type: 'text', text }], stop_reason: 'end_turn' }, uuid, timestamp: when, ...head });
+  /* A conversation of two records started in `cwd`, in the project folder Claude Code files it under in `config`. */
+  const conversation = (config, cwd, id, when, head = {}, text = 'Hello') => {
+    const dir = path.join(config, 'projects', S.projectName(cwd));
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${id}.jsonl`);
+    fs.writeFileSync(file, user(id, `${id.slice(0, 8)}-aaaa-4aaa-8aaa-000000000001`, text, when, cwd, head)
+      + reply(id, `${id.slice(0, 8)}-aaaa-4aaa-8aaa-000000000002`, `${id.slice(0, 8)}-aaaa-4aaa-8aaa-000000000001`, 'Done.', when, cwd, head));
+    const d = new Date(Date.parse(when));
+    fs.utimesSync(file, d, d);
+    return file;
+  };
+  /* An engine over a Claude Code folder of its own, whose channel's program is never started. */
+  const { createEngine } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
+  const engines = [];
+  const setup = (name, more = {}) => {
+    const config = tmp(`cclist-config-${name}`);
+    fs.mkdirSync(path.join(config, 'sessions'), { recursive: true });
+    const work = fs.realpathSync(tmp(`cclist-work-${name}`));
+    const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+    for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
+    const storageDir = tmp(`cclist-storage-${name}`);
+    const engine = createEngine({ env, storageDir, channels: () => [{ name: 'Fake', program: process.execPath, args: ['-e', ''], env: {} }], log: () => {}, ...more });
+    engines.push(engine);
+    return { config, work, env, engine, storageDir };
+  };
 
   /* ---------- Claude Code's panel of another window ---------- */
   {
@@ -54,4 +79,21 @@ module.exports = async ({ eq, tmp, root }) => {
     eq([iso(s.lastActiveAt), iso(s.lastUserAt), iso(s.lastReplyAt)], [at(9), at(9), at(1)],
       'when the tail holds no whole message, the transcript is read further back: the last activity and the user\'s last message are the long record\'s, the last reply the one before it');
   }
+
+  /* ---------- the folders a list reads ---------- */
+  {
+    const t = setup('scope');
+    const app = path.join(t.work, 'app');
+    const sub = path.join(app, 'sub'), tree = path.join(app, '.claude', 'worktrees', 'wt'), beside = path.join(t.work, 'app-old');
+    for (const d of [sub, tree, beside]) fs.mkdirSync(d, { recursive: true });
+    const ids = { app: ID(40), sub: ID(41), tree: ID(42), beside: ID(43) };
+    conversation(t.config, app, ids.app, at(1));
+    conversation(t.config, sub, ids.sub, at(2));
+    conversation(t.config, tree, ids.tree, at(3));
+    conversation(t.config, beside, ids.beside, at(4));
+    const rows = await t.engine.listSessions({ folders: [app] });
+    eq(rows.map((r) => [r.id, r.cwd, r.worktree || '']).sort(), [[ids.app, app, ''], [ids.tree, tree, 'wt']],
+      'a folder\'s list has the conversations started in it and in the worktrees Claude Code makes in it, not those of a folder below it or beside it');
+  }
+  for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };

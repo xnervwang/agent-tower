@@ -9,8 +9,9 @@
  * (sessions.js).
  *
  * listSessions({ folders }) lists, for each folder, at most LIST_MAX of the transcripts most recently written there or
- * below it (sessions.js folderProjects): the project folders named after the folder and after its real path are read,
- * and a transcript whose cwd is in neither does not count. A row found under the real path is given the cwd in the
+ * in the worktrees Claude Code makes in it, not in the folders below it (sessions.js folderProjects): the project
+ * folders named after the folder and after its real path are read, and a transcript whose cwd is in neither does not
+ * count. A row found under the real path is given the cwd in the
  * form of the folder asked for, so that the folder's list keeps it. Without folders the list holds the LIST_MAX
  * transcripts written most recently in any project folder. A transcript is read again only when its size or
  * modification time changed. A conversation the engine runs reports its own status and times. In a folder's list,
@@ -926,6 +927,7 @@ function createEngine(ctx = {}) {
      startFolderOf), where Claude Code files the conversation, whatever folder its shell moved to; else, where that is
      not found, the folder its last record was written in. */
   const rowFolder = (t, s) => sessions.startFolderOf(t.file, { hints: [s.cwd, s.startCwd] }) || s.cwd;
+  const sameFolder = (a, b) => sessions.inside(a, b) && sessions.inside(b, a);
   /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose row
      folder (rowFolder) is in the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf;
      `keep(id)`'s are the user's).
@@ -935,6 +937,7 @@ function createEngine(ctx = {}) {
   const inFolder = (folder, h, keep) => {
     const projects = sessions.folderProjects(folder, { env: h.env });
     const forms = [...new Set(projects.map((p) => p.folder))];
+    const cut = new Set(projects.filter((p) => p.cut).map((p) => p.dir));
     const out = [];
     const counted = { user: 0, background: 0 };
     const copies = sessions.duplicatesOf({ env: h.env });
@@ -948,6 +951,9 @@ function createEngine(ctx = {}) {
       const at = rowFolder(t, s);
       const real = sessions.inside(at, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(at, f));
       if (!real) continue;
+      /* A project folder found by a cut name holds the folders below one too: only the folder itself and its worktrees
+         count. */
+      if (cut.has(path.dirname(found.file)) && !sameFolder(at, real) && !sessions.worktreeOf(at, real)) continue;
       counted[kind]++;
       const cwd = real === folder ? at : path.join(folder, path.relative(real, at));
       out.push({ t, kind, cwd, worktree: sessions.worktreeOf(cwd, folder) });
@@ -1103,7 +1109,7 @@ function createEngine(ctx = {}) {
       let ids = null;
       if (folders.length) {
         ids = new Set();
-        for (const h of homes()) for (const f of folders) for (const t of sessions.transcriptsIn(sessions.folderProjects(f, { env: h.env }).map((p) => p.dir), { skipped })) ids.add(t.id);
+        for (const h of homes()) for (const f of folders) for (const t of sessions.transcriptsIn(sessions.folderProjects(f, { env: h.env, below: true }).map((p) => p.dir), { skipped })) ids.add(t.id);
       }
       const got = await earlierLists.read({ storageDir: ctx.storageDir, folders, ids });
       if (!got) { log(`import: not read within ${earlierLists.WAIT_MS} ms`); return null; }

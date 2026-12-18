@@ -17,9 +17,10 @@
  * model only (isMeta) and the messages the user did not type (history.js originOf) are not prompts of the conversation.
  * Its replay is history.js's.
  *
- * The list of a folder is read from the project folders of that folder and of the folders below it (folderProjects),
- * under the name Claude Code gives the folder and under the one it gives the folder's real path, since a process
- * started in a folder reached through a symbolic link names its project folder after the real path.
+ * The list of a folder is read from the project folders of that folder and of the worktrees Claude Code makes in it
+ * (folderProjects), not of the folders below it, under the name Claude Code gives the folder and under the one it gives
+ * the folder's real path, since a process started in a folder reached through a symbolic link names its project folder
+ * after the real path.
  *
  * Claude Code resumes a conversation only from the project folder of the folder its process starts in, so a
  * conversation continued from another folder has a copy of its transcript in each, and the one it left falls behind.
@@ -212,12 +213,18 @@ function inside(dir, folder, platform = process.platform) {
 }
 
 /*
- * The project folders that may hold conversations started in `folder` or below it: the one named after it and those
- * whose names start with that name and a dash, for the folder and for its real path. A name says nothing of where a
- * path's separators were, so a folder beside it whose name begins the same way (`app` and `app-old`) comes too; the
- * transcripts' own cwd tells them apart. [{ dir, folder }], `folder` the form of the path its name is from.
+ * The project folders that may hold conversations started in `folder` itself or in one of the worktrees Claude Code
+ * makes in it (<folder>/.claude/worktrees/<name>, worktreeOf): the one named after it and those whose names start with
+ * that name and WORKTREES_NAME, for the folder and for its real path. The folders below it are not looked in: a folder
+ * such as a home folder holds thousands of projects below it, which its window does not open. A name longer than
+ * NAME_MAX is cut there and followed by a hash, which says nothing of what was cut, so for such a folder every project
+ * folder whose name starts with the cut name and a dash comes, and the transcripts' own folder tells them apart
+ * (`cut` true on those entries). With `below`, the project folders of the folders below it come too, by the same
+ * test on a name with a dash after it in place of WORKTREES_NAME. [{ dir, folder, cut? }], `folder` the form of the
+ * path its name is from.
  */
-function folderProjects(folder, { env = process.env, platform = process.platform, realpath } = {}) {
+const WORKTREES_NAME = '--claude-worktrees-';
+function folderProjects(folder, { env = process.env, platform = process.platform, realpath, below = false } = {}) {
   const root = projectsDir(env);
   const r = rootFolders(root);
   if (!r) return [];
@@ -232,8 +239,9 @@ function folderProjects(folder, { env = process.env, platform = process.platform
     for (const e of entries) {
       if (taken.has(e.name)) continue;
       const n = e.key;
-      const match = name.length <= NAME_MAX ? n === name || n.startsWith(name + '-') : n.startsWith(head + '-');
-      if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form }); }
+      const cut = name.length > NAME_MAX;
+      const match = cut ? n.startsWith(head + '-') : n === name || n.startsWith(name + (below ? '-' : WORKTREES_NAME));
+      if (match) { taken.add(e.name); out.push({ dir: path.join(root, e.name), folder: form, ...(cut ? { cut: true } : {}) }); }
     }
   }
   return out;
