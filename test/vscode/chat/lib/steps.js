@@ -460,6 +460,7 @@ const NEEDS = {
   'cx-mapquiet': [],
   'cx-configopen': [],
   'opencode-map-me-dot': [],
+  'opencode-steady': [],
   'cx-upgrade': [],
   'cx-hostreopen': [],
   'cx-hostreopen-off': [],
