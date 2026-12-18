@@ -23,6 +23,13 @@ body[data-agent="Codex"] .md a.cx-file:hover .cx-file-name {
   text-decoration: underline;
 }
 
+/* A list inside a list's item that ends the item keeps no room under it (chat.css gives every list 8px under it): the
+   next item of the outer list starts as far under the inner list's last item as the items of either list are apart, as
+   on Codex's page, and an item that goes on after its inner list keeps the 8px over what follows. */
+body[data-agent="Codex"] .md li > :is(ul, ol):last-child {
+  margin-bottom: 0;
+}
+
 /* The larger view of an image: over an almost black cover, with round buttons, the alt text and the zoom in pills. */
 body[data-agent="Codex"] #imageView {
   background: rgba(0, 0, 0, 0.88);
