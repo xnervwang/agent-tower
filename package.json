@@ -1740,7 +1740,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, amazon-bedrock/us.xai.grok-4.7 for OpenCode. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, amazon-bedrock/us.xai.grok-4.7 for OpenCode. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, Claude Code and Codex use their default, and OpenCode asks for a model at a conversation's first message."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -2158,7 +2158,7 @@
           "type": "boolean",
           "default": false,
           "scope": "application",
-          "markdownDescription": "Focus view: show only your messages and the last reply of each turn, hiding tool calls, thinking, subagents and the work in progress. Requests waiting for you still show. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
+          "markdownDescription": "Focus view: fold each run of tool calls, with their output, thinking and subagents' work, into one line, and keep your messages, every reply and the requests waiting for you in view. Each conversation keeps its own Focus view; this setting is how a new conversation starts. Toggle it with the Focus button under the message box or Ctrl+Alt+F in a chat tab."
         },
         "agentTower.chat.timestamps": {
           "type": "boolean",
@@ -2299,7 +2299,7 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window stops OpenCode and Codex turns while a Claude Code turn finishes. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window lets a Claude Code turn finish and stops Codex and OpenCode turns. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
@@ -2331,6 +2331,22 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "Keep your message pinned at the top of the conversation while you scroll through the reply to it. Click it to go back to the message."
+        },
+        "agentTower.chat.transcriptWidth": {
+          "type": "string",
+          "enum": [
+            "narrow",
+            "medium",
+            "wide"
+          ],
+          "enumDescriptions": [
+            "Up to 768 pixels.",
+            "Up to 960 pixels.",
+            "Up to 1280 pixels."
+          ],
+          "default": "wide",
+          "scope": "application",
+          "description": "How wide messages and the message box can get on the chat pages."
         },
         "agentTower.chat.conversationBrief": {
           "type": "boolean",
@@ -2443,7 +2459,13 @@
       {
         "command": "agentTower.chat.toggleFocusView",
         "key": "ctrl+alt+f",
-        "when": "activeCustomEditorId == 'agentTower.chat.chat' || focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary'"
+        "when": "activeCustomEditorId == 'agentTower.chat.chat' && focusedView != 'agentTower.chat.sidebar' && focusedView != 'agentTower.chat.sidebarSecondary'"
+      },
+      {
+        "command": "agentTower.chat.toggleFocusView",
+        "args": { "where": "sidebar" },
+        "key": "ctrl+alt+f",
+        "when": "isWorkspaceTrusted && (focusedView == 'agentTower.chat.sidebar' || focusedView == 'agentTower.chat.sidebarSecondary')"
       },
       {
         "command": "agentTower.chat.focusInput",

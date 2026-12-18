@@ -125,6 +125,8 @@ const { createSupervisorMarks } = require('./src/host/supervisor-marks');
 const { createUnwatched } = require('./src/host/unwatched');
 const unreading = require('./src/host/unread-marks');
 const { createUnseenRecord } = require('./src/host/unseen-record');
+const { createViewRecord } = require('./src/host/view-record');
+const { createBookmarkStore } = require('./src/host/bookmark-store');
 const { createRetitles } = require('./src/host/retitle');
 const { createMessageChecks } = require('./src/host/messages');
 const { createSuperviseChecks } = require('./src/host/supervise');
@@ -861,11 +863,47 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`${brand.prefix}.promptSuggestions`)) for (const c of chats) c.pauseSuggestions(true); }));
 
   /* Focus view, the pinned prompt and the colour of your own messages (agentTower.chat.focusView, .pinPrompt,
-     .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning. */
+     .userMessageColor) go to every chat page as they change; a value set for the colour that is none gets a warning.
+     Each conversation keeps its own Focus view once it has been turned on or off in it, and its own subagent filter
+     (src/host/view-record.js); agentTower.chat.focusView is what one with no Focus view kept shows. setFocus(on, id,
+     from) and setSub(view, id, from) keep them for conversation `id` and show them on that conversation's other pages,
+     all but `from`, the page that changed them. */
+  const viewRecord = createViewRecord({ memo });
+  /* Each conversation's bookmarks, kept for every tab, the sidebar and every window as Claude Code's panel keeps its
+     own (src/host/bookmark-store.js); set() gives them to that conversation's other pages. */
+  const bookmarkStore = createBookmarkStore({ dir: path.join(context.globalStorageUri.fsPath, 'session-bookmarks'), log });
+  const bookmarks = {
+    get: (id) => bookmarkStore.get(id),
+    set: (id, list, from) => {
+      if (JSON.stringify(bookmarkStore.get(id)) === JSON.stringify(list)) return true;
+      if (!bookmarkStore.set(id, list)) return false;
+      const kept = bookmarkStore.get(id);
+      for (const c of chats) if (c !== from && c.conversation && c.conversation.id === id) c.postKeptMarks(kept);
+      return true;
+    },
+  };
+  const showElsewhere = (id, from) => { for (const c of chats) if (c !== from && c.conversation && c.conversation.id === id) c.postView(); };
   const view = {
-    focus: () => vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true,
+    focus: (id) => {
+      const kept = viewRecord.focus(id);
+      return kept !== undefined ? kept : vscode.workspace.getConfiguration(brand.prefix).get('focusView', false) === true;
+    },
     pin: () => vscode.workspace.getConfiguration(brand.prefix).get('pinPrompt', true) !== false,
-    setFocus: (on) => vscode.workspace.getConfiguration(brand.prefix).update('focusView', on === true, vscode.ConfigurationTarget.Global),
+    /* How wide messages and the message box can get, in pixels (agentTower.chat.transcriptWidth), as Claude Code's
+       panel takes claudeCode.transcriptWidth. */
+    width: () => ({ narrow: 768, medium: 960 })[vscode.workspace.getConfiguration(brand.prefix).get('transcriptWidth', 'wide')] || 1280,
+    setFocus: (on, id, from) => {
+      if (!viewRecord.setFocus(id, on === true)) return false;
+      showElsewhere(id, from);
+      return true;
+    },
+    sub: (id) => viewRecord.sub(id),
+    setSub: (v, id, from) => {
+      if (viewRecord.sub(id) === v) return true;
+      if (!viewRecord.setSub(id, v)) return false;
+      showElsewhere(id, from);
+      return true;
+    },
     userColor: () => vscode.workspace.getConfiguration(brand.prefix).get('userMessageColor', ''),
     /* The parts of the page a setting turns off (PAGE_PARTS), which the page hides. */
     partsOff: () => PAGE_PARTS.filter((k) => vscode.workspace.getConfiguration(brand.prefix).get(k, true) === false),
@@ -885,7 +923,7 @@ function start(context, log, gate, channel, core) {
   subs.push(vscode.workspace.onDidChangeConfiguration((e) => {
     const color = e.affectsConfiguration(`${brand.prefix}.userMessageColor`);
     if (color || e.affectsConfiguration(`${brand.prefix}.focusView`) || e.affectsConfiguration(`${brand.prefix}.pinPrompt`)) for (const c of chats) c.postView();
-    else if ([...PAGE_PARTS, 'spinnerVerbs'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
+    else if ([...PAGE_PARTS, 'spinnerVerbs', 'transcriptWidth'].some((k) => e.affectsConfiguration(`${brand.prefix}.${k}`))) for (const c of chats) c.postView();
     const typed = color ? String(view.userColor() || '').trim() : '';
     if (typed && !require('./src/ui/chat-panel').ownColor(typed)) {
       noticeTime.warning(vscode, `Agent Tower: "${typed}" is not a CSS colour (use for example #90EE90, lightgreen, rgb(144,238,144) or var(--vscode-charts-green)); the colour of your own messages is left as the page draws it.`);
@@ -1191,6 +1229,7 @@ function start(context, log, gate, channel, core) {
       info: () => infoRows(entry.id),
       sound,
       view,
+      marks: bookmarks,
       loadImage: (src, o) => loadImage(src, o),
       replyImages,
       /* OpenCode's sign-in to a model provider, which only an OpenCode conversation's model list offers. */
@@ -1321,6 +1360,7 @@ function start(context, log, gate, channel, core) {
       supervisor,
       foldLines,
       view,
+      marks: bookmarks,
       log,
       vscode,
     }),
@@ -2842,13 +2882,15 @@ function start(context, log, gate, channel, core) {
     unwatched.forget(id);
     interrupted.forget(id);
     unsent.forget(id);
+    viewRecord.drop(id);
+    bookmarkStore.drop(id);
     try {
       if (workplan.removeScratch(id)) log(`deleted the scratch folder of ${id}`);
     } catch (e) { log(`could not delete the scratch folder of ${id}: ${e.message}`); }
     nudge();
   });
   /* What this window keeps in memory for a temporary conversation it has deleted, of any engine. */
-  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); nudge(); };
+  const forgetDeleted = (id) => { drafts.delete(id); draftRecord.set(id, ''); made.delete(id); titles.delete(id); folders.delete(id); autoEdit.set(id, false); unwatched.forget(id); viewRecord.drop(id); bookmarkStore.drop(id); nudge(); };
   /* The conversations a reply can link to are read again when an open conversation or OpenCode's list changes. */
   const listChanged = new vscode.EventEmitter();
   let soon = null;
@@ -3123,7 +3165,14 @@ function start(context, log, gate, channel, core) {
       c.pageKey({ type: 'focusLast' });
       return true;
     }),
-    vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, () => Promise.resolve(view.setFocus(!view.focus())).then(() => view.focus())),
+    /* Toggle Focus View (Ctrl+Alt+F) turns it on or off in the conversation of the page meant, and in no other; the
+       answer is whether it is on there now, undefined with no conversation to turn it in. */
+    vscode.commands.registerCommand(`${brand.prefix}.toggleFocusView`, (arg) => {
+      const c = pageMeant(arg);
+      const id = c && c.conversation && typeof c.conversation.id === 'string' ? c.conversation.id : '';
+      if (!id || !view.setFocus(!view.focus(id), id)) return undefined;
+      return view.focus(id);
+    }),
     vscode.commands.registerCommand(`${brand.prefix}.connectProvider`, () => connectProvider()),
     vscode.commands.registerCommand(`${brand.prefix}.signIn`, (engineId, channelName, how) => signIn(engineId, channelName, how)),
     /* From the Command Palette with no argument; a Claude Code page's /terminal names its folder and channel. */
@@ -3835,6 +3884,8 @@ function start(context, log, gate, channel, core) {
            window forgets of one it has deleted. */
         temporary: (engine) => temporaries.of(engine),
         forget: (id) => forgetDeleted(id),
+        /* A conversation deleted from the list, with the sub-agents deleted with it: how they were looked at goes too. */
+        dropped: (ids) => { viewRecord.drop(ids); bookmarkStore.drop(ids); },
         folders: () => (vscode.workspace.workspaceFolders || []).filter((f) => f.uri.scheme === 'file').map((f) => f.uri.fsPath),
         messages: {
           madeRequest: (id, kind, text, details) => messageChecks.madeRequest(id, kind, text, details),
