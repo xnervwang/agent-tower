@@ -1502,7 +1502,7 @@ function leftRunning(s, id, status, at, outcome) {
    kept as such a data: URL too. A PDF or text file sent with the message (a 'document') is named Document when the
    agent gives it no name. A selection's `startLine` and `endLine` are kept when the agent gives them
    (Claude's, whose card names them as name#from-to), and `opened` for what went with the message from the editor by
-   itself; a Pasted text's words and the text that went for a selection, as `text`. */
+   itself; and as `text`, the words of a Pasted text or the text sent for a selection. */
 const ATTACHMENT_DATA_MAX = 12e6;
 const lineOf = (n) => (Number.isInteger(n) && n > 0 && n < 1e7 ? n : 0);
 function urlOf(a) {
@@ -1522,8 +1522,7 @@ function attachmentsOf(list) {
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
       ...(a.opened === true ? { opened: true } : {}),
-      /* A Pasted text's words, and the text that went for a selection, which the engine gives with them
-         (src/engines/contract.js Attachment), for its card to open. */
+      /* Kept as `text` for the card to open, where the engine gives it (src/engines/contract.js Attachment). */
       ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
@@ -2713,7 +2712,7 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
-        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+        /* A call that came in one message with the model's words: Focus view keeps it, as Claude Code's panel keeps
            that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
         ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
@@ -3424,8 +3423,8 @@ function head(s) {
      answer, and runs from the moment the message goes (runs()). */
   const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
   /* A Codex conversation gives the user's message back before the turn that answers it starts (its userMessage, then
-     turnStart), and the message belongs to that turn (loose): its page is busy from the message given back on, as a
-     Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
+     turnStart), and the message belongs to that turn (loose): its page is busy from the moment the message comes back,
+     as a Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
      update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
      given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
   const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'

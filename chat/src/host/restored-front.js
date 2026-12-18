@@ -11,19 +11,19 @@
  * give a restored custom editor the title its page last gave it, as it gives a restored webview panel, such as the
  * Claude Code panel's, its own. The resource keeps the title the conversation had when the tab opened, "New
  * conversation" for one that was new then, so after a reload such a tab would show that name until its page is made,
- * about a second on a machine that starts the extension in that time. A tab restored behind another has no page until
- * it is shown, and is put under its title in the background (src/host/restored-names.js). This is for the one VS Code
- * asks this extension host to resolve, a tab in front of its group or one shown before it was renamed: rather than
- * make its page there, a tab of the same conversation whose resource carries the title opens in the same group and
- * place, pinned or a preview and sticky as it was, in front of its group, the focus where it was, and the old tab
- * closes; the new one gets the page, so the page is made once. What the restored tab's saved state held for its
- * conversation, read from it first by a page of a few lines that is not the chat page, goes to the new tab's page. Both tabs are in the group from the moment the new one
- * opens until the old one closes, the old one under the name its resource carries and the new one under the title;
- * how long is logged. From then on the tab's resource carries the title, and the next reload shows it from the first
- * frame. A tab is looked at the first time this extension host is asked to resolve its resource, which for one it
- * did not open itself is one VS Code restored, and once only; one whose resource carries the title already, or whose
- * title is not known, gets its page where it is, and so does one the new tab could not be put in place of. A tab
- * this extension host opens has its title in its resource already, or is a new conversation's, which has none yet.
+ * about a second on a fast machine. A tab restored behind another has no page until it is shown, and is put under its
+ * title in the background (src/host/restored-names.js). This is for the one VS Code asks this extension host to
+ * resolve, a tab in front of its group or one shown before it was renamed: rather than make its page there, a tab of
+ * the same conversation whose resource carries the title opens in the same group and place, with the restored tab's
+ * pinned, preview and sticky state, in front of its group and with the focus left where it was, and the old tab closes;
+ * only the new one ever gets a page. What the restored tab's saved state held for its conversation, read from it first
+ * by a stub page, not the chat page, goes to the new tab's page. Both tabs are in the group from the moment the new one
+ * opens until the old one closes, the old one under the name its resource carries and the new one under the title; how
+ * long is logged. From then on the tab's resource carries the title, and the next reload shows it from the first frame.
+ * A tab is looked at the first time this extension host is asked to resolve its resource, which for one it did not open
+ * itself is one VS Code restored, and once only; one whose resource carries the title already, or whose title is not
+ * known, gets its page where it is, as does one the new tab could not replace. A tab this extension host opens has its
+ * title in its resource already, or is a new conversation's, which has none yet.
  *
  * deps:
  *   vscode               the API: window.tabGroups (all, close), commands.executeCommand
@@ -31,7 +31,7 @@
  *   sessionOf(uri)       the conversation of a chat tab's resource, or ''
  *   nameOf(uri)          the name a chat tab's resource gives it
  *   titleOf(id)          the conversation's title, or '' when not known
- *   tabName(title)       the name a tab of that title has
+ *   tabName(title)       the tab name shown for that title
  *   uriOf(id, title)     a chat tab's resource for the conversation and title, named so
  *   carry(id, state)     optional: called before the new tab opens with the restored tab's saved state, read from it
  *                        (take's readState), or null: its new page starts from what that held, as the saved state
@@ -43,14 +43,14 @@
 const SETTLE_MS = 1000;
 /* VS Code's EditorActivation.PRESERVE: the group with the focus keeps it. */
 const PRESERVE = 3;
-/* How long after a tab is put in place the focus is watched, for it going to that tab's group. */
+/* How long after a tab is put in place the focus is watched, in case VS Code moves it to that tab's group. */
 const FOCUS_WATCH_MS = 2000;
 
 function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Promise((r) => setTimeout(r, ms)), now = Date.now } = {}) {
   const { vscode } = deps;
   const log = (line) => { try { if (deps.log) deps.log(line); } catch (_) { /* not logged */ } };
   const key = (uri) => String(uri && typeof uri.toString === 'function' ? uri.toString() : uri);
-  /* The resources this extension host was asked to resolve a tab of, and the chat tabs there were as it started. */
+  /* The tab resources this extension host was asked to resolve, and the chat tabs that were open when it started. */
   const seen = new Set();
   const atStart = new Set();
   try {
@@ -71,8 +71,8 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
     const uri = deps.uriOf(id, title);
     const nk = key(uri);
     const focused = group.isActive === true;
-    /* The group with the focus as the tab is put in place: VS Code can give the focus to the group the new tab opens in
-       even when told to leave it where it is. */
+    /* The group that has the focus when the tab is put in place: VS Code can give the focus to the new tab's group even
+       when told to leave it where it is. */
     const focusAt = (vscode.window.tabGroups.activeTabGroup || {}).viewColumn || 0;
     let state = null;
     try { state = readState ? await readState() : null; } catch (_) { state = null; }
@@ -112,14 +112,14 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
   return {
     /*
      * Whether the tab of `uri`, which VS Code asks this extension host to resolve, is a restored one to put under its
-     * title: true when it is, and its page is not to be made there; keep() is called should the new tab not open, and
-     * then makes the page where it is. readState(), optional, resolves with the restored tab's saved state, or null.
+     * title: true when it is, and its page is not to be made there; if the new tab does not open, keep() is called and
+     * makes the page where it is. readState(), optional, resolves with the restored tab's saved state, or null.
      * False for every other tab, and for each restored one after its first look.
      */
     take(uri, keep, readState) {
       const k = key(uri);
       const restored = atStart.has(k);
-      /* Why a tab that was there as the window opened gets its page where it is. */
+      /* The reason logged when a tab that was open as the window opened gets its page in place. */
       const left = (why) => { if (restored) log(`the restored tab of ${deps.sessionOf(uri) || k} gets its page under ${JSON.stringify(deps.nameOf(uri))}: ${why}`); return false; };
       if (seen.has(k)) return false;
       seen.add(k);
@@ -142,9 +142,9 @@ function createRestoredFront(deps, { settleMs = SETTLE_MS, wait = (ms) => new Pr
   };
 }
 
-/* The title a tab restored as the window opens is named by: `live`, the one the window knows, unless that is only
-   "New conversation", as a list or a record read before the conversation's own title can say, else `recorded`, the
-   one the record of the window's chat tabs kept (src/host/tab-record.js). */
+/* The title for a tab restored as the window opens: `live`, the title the window knows, unless that is only "New
+   conversation", as a list or a record read before the conversation's own title can say; else `recorded`, the title
+   kept in the record of the window's chat tabs (src/host/tab-record.js). */
 const NO_TITLE = 'New conversation';
 function titleFor(live, recorded) {
   const t = String(live || '');

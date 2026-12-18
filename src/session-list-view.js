@@ -131,7 +131,7 @@ class SessionListView {
       case 'renameGroup': return list.renameGroup(str(msg.groupId), str(msg.name));
       case 'move': return list.moveTo(keys, str(msg.section));
       case 'create': {
-        /* The page starts no other conversation from its New bar until it hears this one has started. */
+        /* Tells the page once this conversation has started ('created'); until then its New bar starts no other. */
         try { return await list.create(str(msg.sourceId), str(msg.where), '', { temporary: msg.temporary === true }); } finally {
           if (Number.isInteger(msg.id)) this.tell({ type: 'created', id: msg.id });
         }

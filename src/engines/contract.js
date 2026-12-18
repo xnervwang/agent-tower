@@ -867,7 +867,7 @@
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *                    Claude Code's `besideWords` is true on a call of the conversation's own that came in one message
- *                    with words of the model's (a record of the transcript holding a text besides the call, live and
+ *                    with words of the model's (a transcript record that holds text alongside the call, live and
  *                    replayed), which Claude Code's panel draws in the row of those words and its Focus view keeps.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
  *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
@@ -1170,9 +1170,9 @@
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
  * A 'selection' carries the `text` that went to the agent for it, for its card's Show the text that was sent, where
- * the engine has it: Claude Code's the words of its <ide_selection> block, live and replayed, or, live, the lines it
- * sent after the message's words; OpenCode's the selection as it sent it, live and replayed; none of Codex's, whose
- * panel sends no selection's text.
+ * the engine has it: Claude Code's, the words of its <ide_selection> block, live and replayed, or the lines it sent
+ * after the message's words (live only); OpenCode's, the selection as it sent it, live and replayed; none of Codex's,
+ * whose panel sends no selection's text.
  * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 

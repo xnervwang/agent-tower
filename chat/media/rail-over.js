@@ -24,14 +24,14 @@
  * whole view it was sent again (measure), which can take away a request without painting it; and as a request's figure
  * is drawn or hidden.
  *
- * Every length is the layout's own in CSS pixels, as getBoundingClientRect gives it: a window drawn at a scale that is
+ * Every length is a layout length in CSS pixels, as getBoundingClientRect returns it: a window drawn at a scale that is
  * not a whole number (a zoomed-out or scaled screen) lays some edges on whole screen pixels, so that a box can be a
  * fraction of a pixel off its whole height, which offsetHeight would round away. Where the request starts is given to
  * the rail at the whole screen pixel at or above it, so that the rail ends no less than 4px over it at any scale.
  *
  * The page loads this file as window.RailOver before codex-timeline.js and chat.js. A page makes one with create() and
  * calls request(entry) for each request it paints ({ el }); the entry keeps railAsk while its request is open. The
- * functions read the page's document as they run, so the tests give them stand-ins of its parts.
+ * functions read the page's document as they run, so the tests can give them stand-ins for its parts.
  */
 (function (root, factory) {
   const api = factory();
@@ -44,8 +44,9 @@
   /* Whether `e` is drawn where it is laid out: claude-perch.css hides the figure, keeping its box, while the page is too
      short for it (data-off), while less of it is in sight than it needs (data-cut) and in a high contrast theme. */
   const drawn = (e) => typeof getComputedStyle !== 'function' || getComputedStyle(e).visibility !== 'hidden';
-  /* Where a request starts, with the figure on its top edge where it stands there and is drawn (claude-perch.js puts it
-     right before the request and draws it in .cc-perch-stage); a figure hidden leaves the request's own top. */
+  /* Where a request starts, counting the figure on its top edge while the figure stands there and is drawn
+     (claude-perch.js puts it right before the request and draws it in .cc-perch-stage); with the figure hidden, the
+     request's own top. */
   function topOf(c) {
     let top = c.getBoundingClientRect().top;
     const perch = c.previousElementSibling;
@@ -56,9 +57,8 @@
     }
     return top;
   }
-  /* The rail's height as laid out, a fraction of a pixel too. */
   const heightOf = (rail) => (typeof rail.getBoundingClientRect === 'function' ? rail.getBoundingClientRect().height : rail.offsetHeight) || 0;
-  /* `v` CSS pixels down to a whole screen pixel of the page (devicePixelRatio of them to a CSS pixel). */
+  /* `v` CSS pixels down to a whole screen pixel of the page (devicePixelRatio screen pixels to a CSS pixel). */
   function onDots(v) {
     const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
     return Math.round(Math.floor(v * dpr + 1e-4) / dpr * 1000) / 1000;
@@ -101,10 +101,10 @@
         if (at) rail.style.setProperty('--rail-ask-top', at);
         else rail.style.removeProperty('--rail-ask-top');
       }
-      /* No room: less than the rail's height and 4px over and under it above the request, measured from where it starts
-         rather than the screen pixel the rail is given, which is never below it: where the rail has room, its place
-         from that pixel keeps it no lower than 4px over the request, and the least top the page's #rail rules give it
-         no higher than 4px under the log's top. */
+      /* No room: less than the rail's height and 4px over and under it above the request. That is measured from where
+         the request starts, not from the screen pixel the rail is given, which is never below it: where the rail has
+         room, its place from that pixel keeps it at least 4px over the request, and the least top the page's #rail
+         rules give it keeps it at least 4px under the log's top. */
       const h = rail.hidden ? 0 : heightOf(rail);
       const by = top !== null && h > 0 && top < h + 8;
       for (const c of asks) if (c.classList.contains('rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('rail-by');
@@ -124,7 +124,8 @@
         if (rail.classList && rail.classList.contains('rail-by') !== (by || low)) rail.classList.toggle('rail-by');
       } else if (rail.classList && rail.classList.contains('rail-by') !== by) rail.classList.toggle('rail-by');
     }
-    /* The request of `entry` painted: measured in the next frame while it is open, and once more as it settles or goes. */
+    /* Called once the request of `entry` is painted: the rail is measured in the next frame while the request is open,
+       and once more as it settles or goes. */
     function request(entry) {
       if (!entry || !entry.el || typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
       const open = !entry.el.classList.contains('settled');
@@ -144,7 +145,8 @@
           }, { passive: true });
         }
       }
-      /* A figure drawn or hidden, and the theme (a high contrast one hides it), change no size the watch above sees. */
+      /* A figure drawn or hidden, and the theme (a high contrast one hides the figure), change no size that the
+         ResizeObserver above sees. */
       if (!shown && typeof MutationObserver === 'function') {
         shown = new MutationObserver((list) => { if (list.some((m) => m.target === document.body || isFigure(m.target))) measure(); });
         for (const id of ['log', 'dock']) { const n = document.getElementById(id); if (n) shown.observe(n, { subtree: true, attributes: true, attributeFilter: FIGURE }); }

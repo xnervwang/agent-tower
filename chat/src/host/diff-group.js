@@ -16,9 +16,10 @@
  *   - With the conversation in front, pickGroup() from its group, and for BESIDE the group with a terminal in front
  *     if there is one, else Beside.
  *   - Behind: with a plan, a diagram or a picture tab of this extension in front of the active group, pickGroup()
- *     from the conversation's group, failing that the active group; with the conversation or a terminal in front
- *     there, pickGroup() from the active group, failing that the active group for a terminal, and for the conversation
- *     a group with a terminal in front, else Beside; with anything else or nothing in front there, the active group.
+ *     from the conversation's group, or the active group where that finds none. With the conversation or a terminal
+ *     in front there, pickGroup() from the active group; where that finds none, the active group for a terminal, and
+ *     for the conversation a group with a terminal in front, else Beside. With anything else or nothing in front
+ *     there, the active group.
  *   - When the main window's layout has fewer groups than VS Code lists (groups of other windows), Beside, or the active
  *     group when a terminal is in front of a group or, with `lock`, the conversation's group holds chat tabs alone.
  *     With a single group in the layout and the conversation's (not the first) holding chat tabs alone, Beside when

@@ -653,8 +653,9 @@
     return out;
   }
   /* Whether `it`, a call, is one the Claude Code panel keeps in view in Focus view by itself: a file sent to you
-     (SendUserFile) and a session the panel's own tool suggests, while it runs too; a chart drawn (mcp__easel__chart) and
-     findings reported with what to show (ReportFindings whose input has a display), once each went through. */
+     (SendUserFile) and a session the panel's own tool suggests, even while the call runs; a chart drawn
+     (mcp__easel__chart) and findings reported for display (ReportFindings with a `display` in its input), once the call
+     went through. */
   function focusCall(it) {
     const name = String(it.name || '');
     if (name === 'SendUserFile' || name === 'suggestSession' || name === 'mcp__claude-vscode__suggestSession') return true;
@@ -762,24 +763,24 @@
   }
 
   /* Where your message is pinned on a Claude Code or OpenCode page, as the Claude Code panel's new look pins it: each
-     of your messages heads its turn and sticks `top` below the top of the log. The pin comes once the message's box
-     has scrolled up past where the pin stands; a box taller than the pin, once no more of it is left in sight than the
-     pin covers. It stays while the turn goes on in sight, and the next message pushes it up: its bottom keeps `below`
-     above where the next message's turn begins, `top` above that message's row (its `head`, the top of a message from
-     another conversation, whose sender's name is over its box, or else its box's `top`), or for the last message,
-     `below` above the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects`
-     and `height` are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message.
-     A box at most PIN_SNAP taller than the pin is as tall as it: in a zoomed window the box's edges and the pin's land
+     of your messages heads its turn and sticks `top` below the top of the log. The pin comes once the message's box has
+     scrolled up past where the pin stands; a box taller than the pin, once no more of it is left in sight than the pin
+     covers. It stays while the turn goes on in sight, and the next message pushes it up: its bottom keeps `below` above
+     where the next message's turn begins, `top` above that message's row (its `head`, the top of a message from another
+     conversation, whose sender's name is over its box, or else its box's `top`), or for the last message, `below` above
+     the end of its turn. Returns { index, up }, `up` how far it is pushed up, or null for none. `rects` and `height`
+     are as for pinIndex(), `height` the pin's own height; end(i) is called only for the last message. A box no more
+     than PIN_SNAP taller than the pin counts as the same height: in a zoomed window the box's edges and the pin's land
      on screen pixels apart, which can leave the box a screen pixel taller than the pin showing the same words, and a
      screen pixel is up to 2 CSS pixels (a zoom of 0.5). */
   const PIN_SNAP = 2;
   function pinPlace(rects, height, top, below) {
     const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
-    /* A box past the pin by no more than the rounding of its place is not past it. A jump to your message leaves its box
-       no higher than where the pin stands (landClear), so a box past it by any more has been scrolled past it: in a
-       zoomed window, where the log scrolls by whole screen pixels, a scroll of a CSS pixel can leave it only a fraction
-       of a pixel past. */
+    /* A box that is past the pin only by the rounding of its position does not count as past it. A jump to your message
+       leaves its box no higher than where the pin stands (landClear), so a box any further past it has been scrolled
+       there: in a zoomed window, where the log scrolls by whole screen pixels, a scroll of a CSS pixel can leave it only
+       a fraction of a pixel past. */
     const past = top - 0.05;
     const out = pinPast(list, n, (r) => r.top < past);
     if (!out) return null;
@@ -795,10 +796,9 @@
   }
 
   /* Whether your message has the room to be pinned, as the Claude Code panel's new look decides it on every agent's page:
-     the pin's reach, its height closed and PIN_REACH more, is at most the room the log shows above the message box less
-     PIN_ROOM_LINES lines of the log's type and PIN_ROOM_PX more. With less, in a short window or over a tall message box,
-     the message is not pinned and scrolls away with its turn, as the panel's does, rather than covering most of what
-     shows of that turn. */
+     `closed` is the pin's height closed, `room` the height the log shows above the message box and `font` the size of
+     the log's type. With less room, in a short window or over a tall message box, the message is not pinned and
+     scrolls away with its turn, as the panel's does, so that it does not cover most of what shows of that turn. */
   const PIN_REACH = 20, PIN_ROOM_LINES = 4.5, PIN_ROOM_PX = 50;
   function pinHasRoom(closed, room, font) {
     return closed + PIN_REACH <= room - PIN_ROOM_LINES * font - PIN_ROOM_PX;
@@ -1429,7 +1429,7 @@
     if (!card.contains(active) || inTextField(active)) return false;
     return active === card || typeof active.closest !== 'function' || !active.closest(CARD_CONTROLS);
   }
-  /* Whether a press on `target` on a request's card `card` leaves the keyboard's focus where it was, as a click on the
+  /* Whether a press on `target` in request card `card` leaves the keyboard's focus where it was, as a click on the
      Claude Code panel's card leaves it in the message box: anywhere on the card but on one of its controls, a label of
      one, a text field or a part that takes the focus itself (one with a tabindex), which take the press themselves. */
   function pressKeepsFocus(target, card) {
@@ -1591,12 +1591,12 @@
     return out.reverse();
   }
   /* Of `rows`, the log's rows in order as { reply, ends, acts, user, row } (acts: a reply that ends its turn, with Copy
-     and Bookmark under it; user: a message of the user's not still queued; row: a row the log shows, not the working line nor a message
-     still queued), the room each reply with Copy and Bookmark keeps for them, by index, as the Claude Code panel's new
-     look keeps their row: under a reply lastReplies picks, 'last' when no row follows it, as under the last row of the
-     resting turn, and 'last-later' when one does (the line saying the model switched); under any other, 'turn-end'
-     when your next message comes right after it, as under the last row of a turn, and 'in-turn' when another row
-     comes first, as under a reply that other rows of its turn follow; '' for any other row. */
+     and Bookmark under it; user: a message of the user's not still queued; row: a row the log shows, not the working
+     line nor a message still queued), the room each reply with Copy and Bookmark keeps for them, by index, as the
+     Claude Code panel's new look keeps their row: under a reply lastReplies picks, 'last' when no row follows it, as
+     under the last row of the resting turn, and 'last-later' when one does (the line saying the model switched); under
+     any other, 'turn-end' when your next message comes right after it, as under the last row of a turn, and 'in-turn'
+     when another row comes first, as under a reply that other rows of its turn follow; '' for any other row. */
   function replyRooms(rows) {
     const last = new Set(lastReplies(rows));
     return rows.map((r, i) => {
@@ -2252,15 +2252,15 @@
     });
   }
 
-  /* The name the larger view of an image heads it with on a Claude Code or OpenCode page, as the Claude Code panel names
-     its preview: `name`, the file's, unless it is a pasted picture's (image.png, image or image <n>) or none, which is
-     Image, or Image <at + 1> where the image is one of `count` that went together. */
+  /* The heading of an image's larger view on a Claude Code or OpenCode page, as the Claude Code panel names its
+     preview: `name`, the file's name, except that a pasted picture's name (image.png, image or image <n>) or no name
+     gives Image, or Image <at + 1> where the image is one of `count` that went together. */
   function pictureName(name, at = 0, count = 1) {
     const n = String(name || '').trim();
     if (n && !/^image(?:\.png| \d+)?$/i.test(n)) return n;
     return count > 1 ? `Image ${Math.max(0, Math.floor(Number(at) || 0)) + 1}` : 'Image';
   }
-  /* Whether that view's Open in editor opens image `src` in an editor of its own, as the panel opens one: a PNG, JPEG,
+  /* Whether the view's Open in editor can open image `src` in an editor of its own, as the panel's can: a PNG, JPEG,
      GIF or WebP given as base64 in a data: URL, of PICTURE_MAX characters at most. */
   const PICTURE_MAX = 41943040;
   const opensAsPicture = (src) => typeof src === 'string' && src.length <= PICTURE_MAX && /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/i.test(src);
@@ -2825,8 +2825,8 @@
     return m ? { head: m[0], rest: s.slice(m[0].length) } : { head: '', rest: s };
   }
   /* `text` as its runs of words and its web addresses, each { text } or { text, href }, as Codex's own page links an
-     address in a turn's error: an http or https address up to the next space, quote or angle bracket, the stops that
-     end a sentence and a closing bracket it does not open left after it. */
+     address in a turn's error: an http or https address up to the next space, quote or angle bracket, without the stops
+     that end a sentence or a closing bracket the address has not opened. */
   const WEB_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
   function webRuns(text) {
     const s = String(text == null ? '' : text);
@@ -3124,7 +3124,7 @@
     window.requestAnimationFrame(tick);
   }
   const showing = new Set();
-  /* Whether the conversation's first rows have been drawn, which the page says once they are (rowsDrawn). */
+  /* Set once the conversation's first rows have been drawn (rowsDrawn). */
   let rowsIn = false;
   function rowsDrawn() {
     rowsIn = true;
@@ -3139,8 +3139,8 @@
       else delete document.body.dataset.opening;
       if (part === 'tools' && rowsIn) opened('rows');
     };
-    /* A Codex page's whole page ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and the message
-       box's row with them, or `late`, when OPENING_MS have passed whatever came. */
+    /* On a Codex page the page as a whole ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and
+       the message box's row with them, or `late`, when OPENING_MS have passed whatever came. */
     if (part === 'rows' && !late && (!rowsIn || opening.has('tools'))) return;
     if (part !== 'tools') { show(); return; }
     showing.add(part);
@@ -3151,7 +3151,7 @@
   const OPENING_WORKTREE_MS = 6000;
   if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
   if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part, true); }, OPENING_MS);
-  /* The second answer on the Claude Code panel when the request names nothing it grants. */
+  /* The second answer on the Claude Code panel when the request names nothing to grant. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
@@ -3289,7 +3289,7 @@
   let CF = null;
   /* A Codex page's log in Codex's words, with its Worked for lines and groups of calls (codex-timeline.js). */
   const CT = AGENT === 'Codex' && window.CodexTimeline ? window.CodexTimeline.create({ el, icon, api, entries: () => ordered, head: () => head, now: () => hostNow(), inFolder: (t) => inFolder(t), menuOpen: () => !!menu, lines: () => markLines() }) : null;
-  /* The rail kept off an open request on a Claude Code or OpenCode page, as a Codex page's timeline keeps it
+  /* Keeps the rail off an open request on a Claude Code or OpenCode page, as a Codex page's timeline does
      (rail-over.js). */
   const RO = !CT && window.RailOver ? window.RailOver.create() : null;
   /* The rail of a narrow Claude Code or OpenCode page, which keeps no room beside the log there, drawn while it is in
@@ -3330,8 +3330,8 @@
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
-  /* A Codex page's sign-in page, which a new conversation's page in a tab shows over it while Codex wants a sign-in, as
-     Codex's own page in a tab shows its sign-in page (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
+  /* Codex's sign-in page, shown over a new Codex conversation's page in a tab while Codex wants a sign-in, as Codex's
+     own page in a tab shows it (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
   const CSI = AGENT === 'Codex' && window.CodexSignIn ? window.CodexSignIn.create({ api }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
@@ -3361,8 +3361,8 @@
   const SQ = AGENT === 'Claude Code' && window.SideQuestion ? window.SideQuestion.create({ api, el, icon, dock, before: form,
     render: (target, text) => renderMarkdown(target, text), ctrlEnter: () => composerSet.ctrlEnter === true }) : null;
   const asksAside = () => !!SQ && caps.sideQuestion === true;
-  /* Every chat page's card over the message box asking which features may add to the agent's context, which the first
-     message a chat page of the window sends puts up (media/token-ask.js). */
+  /* Every chat page's card over the message box asking which features may add to the agent's context, put up by the
+     first message sent from any chat page of the window (media/token-ask.js). */
   const TA = window.TokenAsk ? window.TokenAsk.create({ api, el, icon, dock, form }) : null;
   /* That card, and the other cards over the message box that ask about a setting, out of the page while a request waits
      on it (media/dock-yield.js). */
@@ -3679,9 +3679,10 @@
   const SRM = AGENT !== 'Codex' && window.ClaudeStatusRoom ? window.ClaudeStatusRoom : null;
   /* The "plan" of a row of Claude's plan file, a link of its own with its tip on the keys (claude-plan-link.js). */
   const PL = AGENT === 'Claude Code' && window.ClaudePlanLink ? window.ClaudePlanLink : null;
-  /* Show less under a command's whole output that no other fold of the page draws, as the Claude Code panel's new look
-     has it, and what a press of it does there (claude-out-less.js): on every page, so that an output shown whole can
-     be folded again; a Codex page's, which folds a long output to its first lines over a count, has no other. */
+  /* Show less under a command's whole output where no other fold of the page draws one, as the Claude Code panel's new
+     look has it, and what clicking it does (claude-out-less.js): on every page, so that an output shown whole can be
+     folded again. On a Codex page it is also the only Show less of a long output, which that page folds to its first
+     lines over a count. */
   const OF = window.ClaudeOutLess ? window.ClaudeOutLess : null;
   /* Any other call's file name, a link of its own that Tab reaches (claude-name-link.js). */
   const NL = AGENT !== 'Codex' && window.ClaudeNameLink ? window.ClaudeNameLink : null;
@@ -4197,11 +4198,11 @@
       paintThought(e);
     }
   }
-  /* A thinking row that came in the same update as its turn's start was drawn before the head that says the turn runs
-     (an update's rows are drawn before its head): it is drawn again with head `h`, so that it says Thinking… while the
-     model thinks, as the Claude Code panel's new look writes a thought still coming, and has its time once it ends; on a
-     Codex page it is open meanwhile (liveThought). On a Claude Code or OpenCode page only a row that began in the turn
-     `h` says runs: the thought a turn before ended on is not the model's thinking now. */
+  /* A thinking row that came in the same update as its turn's start was drawn before the head that says the turn runs:
+     it is drawn again with head `h`, so that it says Thinking… while the model thinks, as the Claude Code panel's new
+     look labels a thought still coming in, and has its time once it ends; on a Codex page it is open meanwhile
+     (liveThought). On a Claude Code or OpenCode page only a row that began in the turn `h` says runs: the thought a turn
+     before ended on is not the model's thinking now. */
   function thoughtWithHead(h) {
     if (!h || h.status === 'idle') return;
     const last = ordered[ordered.length - 1];
@@ -4355,9 +4356,9 @@
     if (before) next(before, '');
     close();
     closeSteps();
-    /* The replies a page shows Copy and Bookmark under at rest (P.lastReplies, chat.css .last-reply; on a Claude Code or
-       OpenCode page, where every block of a reply has them, only a reply that ends its turn), marked here,
-       where each change to the log's rows ends up. A style rule that asked each reply about the rows after it would
+    /* The replies a page shows Copy and Bookmark under at rest are marked here, where each change to the log's rows ends
+       up (P.lastReplies, chat.css .last-reply); on a Claude Code or OpenCode page, where every block of a reply has
+       them, only a reply that ends its turn is marked. A style rule that asked each reply about the rows after it would
        have the browser ask every reply of the log again each time a row goes in. A Codex page marks them the same way,
        since Codex shows a turn's actions at rest under the latest turn alone; there a row of a turn that the page keeps
        out of sight (the rows of a review's folded work, among others) ends no reply. On the other pages a step ends the
@@ -4380,8 +4381,8 @@
         return { fail: c.contains('turn-error'), later: shown(n) && n !== statusEl && n !== queuedEl && (ends(c, n) || (c.contains('msg') && c.contains('reply'))) };
       }));
       for (const n of kids) if (n.classList.contains('turn-error')) n.classList.toggle('last-fail', n === kids[latest]);
-      /* And the room of the panel's row that Copy and Bookmark keep under a reply that ends its turn (replyActions'
-         turn-tail, P.replyRooms, claude-reply-room.css); the other blocks of a reply keep their time line's row. */
+      /* And under a reply that ends its turn, the room of the panel's row of Copy and Bookmark (replyActions' turn-tail,
+         P.replyRooms, claude-reply-room.css); the other blocks of a reply keep their time line's row. */
       const rooms = P.replyRooms(kids.map((n) => {
         const c = n.classList, reply = c.contains('msg') && c.contains('reply');
         return { reply, ends: ends(c, n),
@@ -4449,9 +4450,9 @@
     return true;
   }
   /* After a reset the rows at the end of the log go in first, LATEST_ROWS at a time until they are twice as tall as the
-     log or the slice's time is up; the rows above them go in over the frames after (drawFrame). Put in at once, a long
-     conversation's rows would all be laid out before its first frame, most of them out of sight. A log of no height (a
-     page not shown) takes them by the slice's time alone. */
+     log or the slice's time is up; the rows above them go in over the following frames (drawFrame). Put in at once, a
+     long conversation's rows would all be laid out before its first frame, most of them out of sight. A log of no
+     height (a page not shown) takes them by the slice's time alone. */
   const LATEST_ROWS = 40;
   function showLatest() {
     const until = performance.now() + SLICE_MS;
@@ -4628,8 +4629,8 @@
   /* A row's time, or `shown` in its place, then its delay after the turn's message. On a Claude Code or OpenCode page a
      row whose time is the span from its start to its end (`shown`, as 08:41:47→08:42:48 for a call or an answered
      request) has no delay after it (class `spans`): a figure after a span reads as its length, and the Claude Code
-     panel's new look writes a length only with words that say so, as Thought for 12s. A Codex page hides it on an
-     answered request's row (codex-timeline.css .cx-ranged). */
+     panel's new look labels a length in words, as in Thought for 12s. A Codex page hides it on an answered request's
+     row (codex-timeline.css .cx-ranged). */
   function stampIn(target, item, shown) {
     put(target, shown || stamp(item.at));
     const spans = !!shown && AGENT !== 'Codex';
@@ -4685,8 +4686,8 @@
       entry.time.parentNode.appendChild(entry.callFigures);
     }
     P.figuresInto(entry.callFigures, { text, durationMs: 0 }, partsOff());
-    /* A reply's, on its one time line, has its words in its hover: in a narrow log the line leaves out the cost and the
-       model (chat.css). */
+    /* A reply's figures, on its single time line, carry their full text in their hover: in a narrow log the line leaves
+       out the cost and the model (chat.css). */
     const tip = item && item.kind === 'text' ? [...entry.callFigures.children].map((c) => c.textContent).join('') : '';
     if (entry.callFigures.title !== tip) entry.callFigures.title = tip;
   }
@@ -5444,16 +5445,16 @@
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
     return null;
   }
-  /* The answers of a Codex question's one question that can be picked, its own words' row (Other) left out: [] for any
-     other card, and for one of several questions, whose card goes from one to the next as each is answered. */
+  /* The answers that can be picked on a Codex card of one question, without the row for the user's own words (Other):
+     [] for any other card, and for a card of several questions, which goes from one to the next as each is answered. */
   function cxFirstAnswers(ask) {
     if (AGENT !== 'Codex' || !ask || !ask.form || !ask.el.classList.contains('q-one')) return [];
     const field = ask.form.querySelector('.q-field');
     return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
   }
-  /* Enter on a Codex question with nothing picked, as Codex's card takes it: the card starts with the first answer of
-     each question of one answer picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first;
-     false, picking nothing, where there is none to pick. */
+  /* Enter on a Codex question with nothing picked: Codex's card starts with the first answer of each single-choice
+     question picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first; false when there
+     is none to pick. */
   function cxPickFirst(ask, at) {
     const answers = cxFirstAnswers(ask);
     if (!answers.length || answers.some((i) => i.checked)) return false;
@@ -5607,8 +5608,8 @@
        has the Show less at its foot (ClaudeOutLess.foot). */
     if (window.ClaudeOutLines && window.ClaudeOutLines.less) window.ClaudeOutLines.less(entry, !!CF && !tailed && !live && ((!!entry.outAll && !!foldOf(result) && !foldOf(result).diff) || (fold && entry.outPresses > 0 && !fold.tail)));
     if (FO) FO.paint(entry, { text: fold ? fold.head : result, all: result, folded: !!fold, whole: !!entry.outAll, opens: FO.opens(it.result) });
-    /* Under the whole output of any other command, a short listing's or a failed one's, and of every long one on a Codex
-       page, the count's button says Show less (ClaudeOutLess.foot). */
+    /* Under the whole output of any other command (a short listing, a failed command, and on a Codex page every long
+       output), the count's button says Show less (ClaudeOutLess.foot). */
     if (OF && shell) OF.foot(entry, !!entry.outAll && !tailed && !(entry.outLess && entry.outLess.isConnected));
   }
   /* What keep planning sent, in the OUT box of the plan call's row (planFeedbackParts): its words, then "Comments (N)",
@@ -6116,11 +6117,12 @@
   /* A folded message's words never scroll inside its fold. The wheel cannot scroll them, but the focus moving into them
      or a script bringing them into view can, which would leave the message's first line cut at the top of its box and
      its start and time out of sight. Such a scroll opens the message instead, as the page's own find opens one for a
-     match past its fold (claude-find.js reveal), and the words it went to stay in sight: the log moves by what opening
-     it moved them as far as the message's top stays in sight below the log's scroll padding (the pinned message's
-     room); when the words the fold showed are then not all in sight, in the opened box (which scrolls when it is
-     taller than its room) or above the bottom bar, the box and then the log move by the rest, back to where they were.
-     The scroll comes as a scroll event of the fold, before the frame is drawn, so the fold is never drawn scrolled. */
+     match past its fold (claude-find.js reveal), and the words it went to stay in sight: the log moves by as much as
+     opening the message moved them, as far as the message's top stays in sight below the log's scroll padding (the
+     pinned message's room); when the words the fold showed are then not all in sight, in the opened box (which scrolls
+     when it is taller than its room) or above the bottom bar, the box and then the log move by the rest, back to where
+     they were. The browser sends the scroll as a scroll event of the fold before it draws the next frame, so a
+     scrolled fold is never drawn. */
   function openScrolledFold(clip) {
     const entry = foldOf.get(clip.querySelector(':scope > .bubble'));
     const by = clip.scrollTop;
@@ -6197,7 +6199,7 @@
     const full = height + hidden * line;
     const long = P.folds(full, line, foldAt, line / 2);
     const folded = long && !entry.unfolded;
-    /* Opened, a fold drops what it was scrolled by first: the browser keeps it while the fold is open and gives it back
+    /* An opened fold first drops what it was scrolled by: the browser keeps it while the fold is open and gives it back
        when it folds again, where the message would then open again by itself (openScrolledFold). */
     if (!folded && entry.clip.classList.contains('folded') && entry.clip.scrollTop) entry.clip.scrollTop = 0;
     entry.clip.classList.toggle('folded', folded);
@@ -6209,8 +6211,8 @@
   }
   /* The extension says the length with every view it sends. The same length again changes nothing: the rows in the log
      were folded at it as they went in (showStaged), and the property holds it, or is not set while the length is the
-     default the style sheet falls back to. Set again, it would have the whole page's style worked out anew and every
-     folded message measured again, before a long conversation's rows are drawn. */
+     default the style sheet falls back to. Setting it again would have the browser work out the whole page's style
+     anew and measure every folded message again, before a long conversation's rows are drawn. */
   function setFold(lines) {
     const next = P.foldLines(lines);
     if (next === foldAt) return;
@@ -7890,7 +7892,8 @@
       }
       case 'permission': {
         entry.el = el('div', 'permission');
-        /* The card takes the focus as claude-card-states.js gives it, not from a click (keepFocusOnPress). */
+        /* The card gets the focus from claude-card-states.js only; a click leaves the focus where it was
+           (keepFocusOnPress). */
         entry.el.tabIndex = -1;
         keepFocusOnPress(entry);
         const { meta, time } = metaRow();
@@ -7918,7 +7921,7 @@
         };
         /* The Claude Code panel's words for the three answers: Yes, Yes and don't ask again (or what it grants), No.
            OpenCode's and Codex's say how far each lets the agent go, as OpenCode Agent Plus words OpenCode's once,
-           always and reject: Allow once, Allow in this project (OpenCode keeps an always for the project) and Deny. */
+           always and reject: Allow once, Allow in this project (OpenCode's always applies to the project) and Deny. */
         const ccWords = AGENT === 'Claude Code';
         entry.decide = [
           button('allowOnce', ccWords ? 'Yes' : 'Allow once', 'primary'),
@@ -9867,8 +9870,8 @@
         const named = AGENT === 'Claude Code' ? item.model || item.modelId : item.modelId;
         if (named) parts.push(`Model: ${named}`);
         if (item.effort) parts.push(`Effort: ${item.effort}`);
-        /* Every page's figures have it, a Codex page's too: in a narrow log the line leaves out the cost and the model
-           (chat.css), and the hover still names them. */
+        /* The figures get this hover on every page, Codex's included: in a narrow log the line leaves out the cost and
+           the model (chat.css), and the hover still names them. */
         entry.el.title = parts.join('\n');
         placeFigures(entry, item);
         endedTurns.add(item.turn);
@@ -10382,9 +10385,9 @@
   /* Your words as your message draws them: `code` in backquotes as code, and on a page other than Codex's each file
      they name with an @ as the Claude Code panel's chip (P.userMentions), which opens the file. A message you typed
      (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block, every
-     character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css), on every page: Codex's
-     own page draws a message's markdown too; not while a screen reader is in use, as the panel reads it out as typed
-     then. */
+     character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css). That holds on every page,
+     since Codex's own page draws a message's markdown too, but not while a screen reader is in use: the panel then
+     reads the message out as typed. */
   /* Your messages drawn before the page knew the agent's commands, as in a conversation opened again in a new tab: each
      whose words start with one of them now has its name in the command font, as one drawn after they came has. */
   function nameSentCommands() {
@@ -10579,9 +10582,9 @@
       drawAttImage(img);
     } else card.append(icon(c.icon));
     card.append(el('span', 'att-name', c.name), ...(c.label ? [el('span', 'att-type', c.label)] : []));
-    /* A selection that came with the text that went for it has the Claude Code panel's eye at its end, Show the text
-       that was sent, which opens that text in an editor named Attachment, as the panel's does (openPasted); the card
-       itself still opens the file. */
+    /* A selection sent with its text has the Claude Code panel's eye at its end, Show the text that was sent, which
+       opens that text in an editor named Attachment, as the panel's does (openPasted); the card itself still opens the
+       file. */
     if (a.kind === 'selection' && typeof a.text === 'string' && a.text) {
       const eye = el('button', 'att-sent');
       eye.type = 'button';
@@ -10592,7 +10595,7 @@
       eye.addEventListener('keydown', (e) => e.stopPropagation());
       card.append(eye);
     }
-    /* A card that opens a file opens it by Enter or Space too, a button as the panel's chip is. */
+    /* A card that opens a file also opens it on Enter or Space, as the panel's chip is a button. */
     if (c.path && !(a.kind === 'document' && typeof a.text === 'string' && a.text)) {
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
@@ -10602,8 +10605,8 @@
         api.postMessage({ type: 'openFile', path: c.path, line: c.line || 0, col: 0 });
       });
     }
-    /* A picture's card is a button that opens the picture in the page's viewer, by a click (the log's) or Enter or
-       Space, as the Claude Code panel's chip of a sent picture opens its preview. */
+    /* A picture's card is a button that opens the picture in the page's viewer on a click, which the log handles, or on
+       Enter or Space, as the Claude Code panel's chip of a sent picture opens its preview. */
     if (c.dataUrl || c.thumb) {
       card.setAttribute('role', 'button');
       card.tabIndex = 0;
@@ -10635,18 +10638,16 @@
     setTimeout(() => imageLate(id), IMAGE_WAIT_MS);
   }
 
-  /* A click on an image of a reply shows it over the page, as large as the panel allows; it
-     keeps the data: URL the image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons
-     closes it, and the focus goes back to where it was. On a Claude Code or OpenCode page the
-     view is the Claude Code panel's preview: a box over the page, headed by the image's name (P.pictureName,
-     viewerName) with Open in editor, which opens the image in an editor tab of its own beside the conversation where
-     it is a data: URL the panel opens (P.opensAsPicture), and Close preview (Esc), the image under them; a click
-     outside the box closes it, one in it does not, Tab goes between its buttons, and the focus starts on Close. On a
-     Codex page, as on Codex's own, it also has, each a
-     button that takes the click for itself: Download image (to a file the user picks), - and + with the zoom between
-     them (the view opens fitted to the panel), the image's alt text under it, and Previous and Next image when its reply
-     has more than one (also the arrow keys). While it is open the page's own keys do nothing, and its Esc does not stop
-     the turn. */
+  /* A click on an image of a reply shows it over the page, as large as the panel allows; it keeps the data: URL the
+     image has, so the page's policy is unchanged. Esc or a click anywhere but on its buttons closes it, and the focus
+     goes back to where it was. On a Claude Code or OpenCode page the view is the Claude Code panel's preview: a box
+     over the page, headed by the image's name (P.pictureName, viewerName) with Open in editor, which opens the image in
+     an editor tab of its own beside the conversation where it is a data: URL the panel opens (P.opensAsPicture), and
+     Close preview (Esc), the image under them; a click outside the box closes it, one in it does not, Tab goes between
+     its buttons, and the focus starts on Close. On a Codex page, as on Codex's own, it also has, each a button that
+     takes the click for itself: Download image (to a file the user picks), - and + with the zoom between them (the view
+     opens fitted to the panel), the image's alt text under it, and Previous and Next image when its reply has more than
+     one (also the arrow keys). While it is open the page's own keys do nothing, and its Esc does not stop the turn. */
   let imageView = null;
   let imageBack = null;
   function ivButton(cls, name, label, run) {
@@ -10731,9 +10732,9 @@
   function whenLaidOut(img) {
     if (zoomSizes) zoomSizes.observe(img);
   }
-  /* The name the box of the larger view heads image `img` with: an image in the message box by its file's name, one
-     sent with a message as Image, numbered among the images of that message as the Claude Code panel numbers them, any
-     other by its alt text (P.pictureName). */
+  /* The heading the larger view's box gives image `img`: an image in the message box by its file's name, one sent with
+     a message as Image, numbered among the images of that message as the Claude Code panel numbers them, any other by
+     its alt text (P.pictureName). */
   function viewerName(img) {
     const chip = img.closest('#attachments .att-chip.att-image');
     const card = chip ? null : img.closest('.att-card.att-image');
@@ -10753,9 +10754,9 @@
     showImageAt(Math.max(0, imageView.list.indexOf(img)));
     (imageView.close || imageView.box).focus({ preventScroll: true });
   }
-  /* Open in editor: the image shown, at the size it has on a screen of the window's density (the panel halves one 2000
-     pixels wide or more on a screen of twice the density), in an editor tab beside the conversation named as the box
-     is (src/host/diagram-tab.js openPicture); the box closes. */
+  /* Open in editor: the image shown, at its size for the window's pixel density (the panel halves one 2000 pixels wide
+     or more on a screen of twice the density), in an editor tab beside the conversation named as the box is
+     (src/host/diagram-tab.js openPicture); the box closes. */
   function openShownPicture() {
     const img = imageView && imageView.shown;
     const src = img ? img.getAttribute('src') || '' : '';
@@ -10834,7 +10835,8 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeImage(); }
     else if (e.key === 'Tab') {
       e.preventDefault();
-      /* The box's buttons in turn where it has them, the last after the first going back; else the view keeps it. */
+      /* Tab goes through the box's buttons where it has them, from the last back to the first; otherwise the focus
+         stays on the view. */
       const buttons = imageView.card ? [imageView.open, imageView.close].filter((b) => !b.hidden) : [];
       const at = buttons.indexOf(document.activeElement);
       const to = buttons.length ? buttons[(at + (e.shiftKey ? buttons.length - 1 : 1) + (at < 0 && e.shiftKey ? 1 : 0)) % buttons.length] : imageView.box;
@@ -11354,8 +11356,8 @@
   log.after(pinEl);
   let pinFrame = 0;
   let pinnedId = '';
-  /* The height the pin had closed for the message it showed last, which an opened pin keeps for P.pinHasRoom(): opening
-     it does not take its message away. */
+  /* The pin's closed height for the last message it showed. An opened pin keeps it for P.pinHasRoom(), since opening
+     the pin does not take its message away. */
   let pinClosed = { id: '', h: 0 };
   const PIN_TURN_ROOM = 24;
   /* The room the log shows above the bottom bar, which floats over the log's foot (floatH); none while a question waits
@@ -11444,8 +11446,8 @@
     fill(e);
     if (pinEl.dataset.item !== e.item.id) pinEl.dataset.item = e.item.id;
     pinEl.hidden = false;
-    /* Where the log has no room for it the message is not pinned, unless the pointer or the keyboard's focus is on the pin,
-       which then stays, as the Claude Code panel keeps its pinned message; nothing is then kept clear of it at the top. */
+    /* Where the log has no room for it the message is not pinned, unless the pointer or the keyboard's focus is on the
+       pin: then the pin stays, as the Claude Code panel's does, and the log keeps no room clear of it at the top. */
     const open = pinEl.classList.contains('open');
     const closed = open && pinClosed.id === e.item.id ? pinClosed.h : pinEl.getBoundingClientRect().height;
     if (!open) pinClosed = { id: e.item.id, h: closed };
@@ -11455,7 +11457,7 @@
       return;
     }
     /* On a Claude Code or OpenCode page, what the browser brings into view in the log (the focus moving, a script's
-       scrollIntoView) lands under the room of the pin last shown, as it lands above the bottom bar (floatH), so that
+       scrollIntoView) lands below the room of the pin last shown, as it lands above the bottom bar (floatH), so that
        the pin covers none of it. */
     if (!codex) {
       const room = `${Math.ceil(pinTop + pinEl.getBoundingClientRect().height + below)}px`;
@@ -11476,7 +11478,7 @@
     pinMore.setAttribute('aria-expanded', pinOpen ? 'true' : 'false');
   }
   log.addEventListener('scroll', schedulePin, { passive: true });
-  /* A pin kept while the pointer or the focus was on it is placed again once they leave it (P.pinHasRoom()). */
+  /* A pin that stayed while the pointer or the focus was on it is placed again once they leave it (P.pinHasRoom()). */
   pinEl.addEventListener('pointerleave', schedulePin);
   pinEl.addEventListener('focusout', schedulePin);
   pinEl.addEventListener('click', () => jumpTo(nodes.get(pinnedId)));
@@ -11511,9 +11513,9 @@
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
   }
   /* How far below the log's top a row other than your message lands on a Claude Code or OpenCode page, so that the
-     message pinned once the row is 8px below the top covers none of the row's head: the pin's foot and the room it keeps
-     under it (--pin-below, claude-pin-place.css), or 8px when no message is pinned there. The log is left with the row
-     8px below its top. */
+     message pinned once the row is 8px below the top covers none of the row's head: the bottom of the pin and the gap
+     it keeps under it (--pin-below, claude-pin-place.css), or 8px when no message is pinned there. The log is left with
+     the row 8px below its top. */
   function clearOfPin(row) {
     scrollLogTo(row, false, 8);
     updatePin();
@@ -11521,9 +11523,9 @@
     const below = parseFloat(getComputedStyle(pinEl).getPropertyValue('--pin-below')) || 0;
     return Math.max(8, pinEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top + below);
   }
-  /* Your message jumped to on a Claude Code or OpenCode page has its box no higher than `at`, where the pin stands, so
-     that it is not pinned over itself (pinPlace): a zoomed window scrolls by whole screen pixels, which can leave the
-     box a fraction of a pixel above the place asked for; the log then goes back by that much, and by a screen pixel
+  /* On a Claude Code or OpenCode page a jump to your message leaves its box no higher than `at`, where the pin stands,
+     so that it is not pinned over itself (pinPlace): a zoomed window scrolls by whole screen pixels, which can leave
+     the box a fraction of a pixel above the place asked for; the log then goes back by that much, and by a screen pixel
      more where that is not enough. */
   function landClear(entry, at) {
     const box = entry.box || entry.el;
@@ -11564,7 +11566,7 @@
   /* The keyboard's focus in the message box, as Focus the Message Box asks. VS Code gives the page the focus only after
      it has brought the tab forward, and a page that has not got it yet cannot take it: then the box takes it once the
      page has it, if that comes within BOX_FOCUS_MS and nothing on the page has the focus by then. */
-  /* The keyboard given back to the message box as a bar or a dialog over the page closes, or, while the box is hidden,
+  /* When a bar or a dialog over the page closes, the keyboard goes back to the message box or, while the box is hidden,
      to what is in its place: on a Codex page the suggestion of Approve for me, whose card hides the box
      (codex-composer.js focusInPlace). */
   function boxBack() {
@@ -11994,11 +11996,11 @@
   let queuedNow = [];
   /* Codex's own queue (head.agentQueue), at the end of the log as the Claude Code panel draws the messages its program
      holds for a turn (heldRows): your message's box with its time, its words and Queued at its top right, which gives
-     way on hover to its buttons, Delete (the message goes, the message box as it was), Edit message (as on Codex's own
-     page, the message comes out of the queue into the message box, to be sent again only by you), Steer (Codex's own:
-     sent into the turn in progress) and a … with Turn off queueing (Turn on queueing while messages join the turn in
-     progress, so that only the other key queued this one); after a stop, the line saying the queue waits, with Resume,
-     over them. */
+     way on hover to its buttons, Delete (removes the message and leaves the message box as it was), Edit message (as on
+     Codex's own page, the message comes out of the queue into the message box, to be sent again only by you), Steer
+     (Codex's own: sent into the turn in progress) and a … with Turn off queueing (Turn on queueing while messages join
+     the turn in progress, so that only the other key queued this one); after a stop, the line saying the queue waits,
+     with Resume, over them. */
   let agentQueueNow = null;
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
@@ -13805,7 +13807,7 @@
       box.push(row);
     }
     /* On an OpenCode page Copy all at the box's bottom right copies every row at once (C.infoCopyAll), as OpenCode
-       Agent Plus has it; the other pages' boxes have none, as Claude Code Plus's and Codex Plus's. */
+       Agent Plus has it; the boxes of the other pages have none, as in Claude Code Plus and Codex Plus. */
     if (rows.length && AGENT === 'OpenCode') {
       const all = el('button', 'secondary info-all', 'Copy all');
       all.type = 'button';
@@ -13876,9 +13878,9 @@
      focus where it was, most often in the message box, as a click on the Claude Code panel's card does: Esc there stops
      a running turn, and Enter in the empty box answers the request (P.enterAnswers). The card keeps its tabindex of -1
      for the focus claude-card-states.js gives it (Shift+Tab from the box, a card opened in the box's place) but has
-     none while the press lasts, so that the press puts the focus on the log, as a press on another row does. A press
-     that ends with words selected leaves it there, the words still selected; any other gives the focus back to where it
-     was. */
+     none while the press lasts, so that pressing it puts the focus on the log as pressing another row does. If the
+     press ends with words selected, the focus stays on the log and the words stay selected; otherwise it goes back to
+     where it was. */
   function keepFocusOnPress(entry) {
     const card = entry.el;
     let from = null;
@@ -14124,7 +14126,6 @@
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
       const reach = !!ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at));
-      /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
       if (reach && (can || cxPickFirst(ask, at))) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
@@ -15393,10 +15394,10 @@
        and the page does not have the keyboard, the box says the keys that bring them in instead (C.suggestionShows). */
     if (C.suggestionShows({ suggestion, busy, selection: !!editorCtx.selection, pageFocused: document.hasFocus() })) input.placeholder = suggestion;
     if (!busy && T.planOn(lastOptions)) input.placeholder = T.PLAN_PLACEHOLDER;
-    /* A Codex page's box reads as Codex's composer has it (codex-chrome.js placeholderOf), while a turn works too: plan
-       mode's words, a follow-up's once the conversation has begun (a page that opens on messages has, before they are
-       drawn), with how to tag a background agent while they show, and a new conversation's, Codex's home page's in the
-       sidebar. */
+    /* A Codex page's box shows the placeholder Codex's composer shows (codex-chrome.js placeholderOf), while a turn works
+       too: plan mode's in plan mode; a follow-up's once the conversation has begun (as a page that opens on messages has
+       before they are drawn), with how to tag a background agent while they show; else a new conversation's, which in
+       the sidebar is Codex's home page's. */
     if (CH) {
       input.placeholder = CH.placeholder({ plan: T.planOn(lastOptions), started: userEntries.length > 0 || welcomeHeld,
         home: document.documentElement.dataset.place === 'sidebar' });
@@ -16233,8 +16234,8 @@
         row.title = it.description || '';
         row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
       } else if (menu.kind === 'slash') {
-        /* On a Codex page every row is led by an icon, as on Codex's own page: Codex's own commands by the icons
-           codex-chrome.js has for them (slashIcon), and one it has none for by a blank as wide. */
+        /* On a Codex page, as on Codex's own, every row starts with an icon: the one codex-chrome.js has for each of
+           Codex's own commands (slashIcon), or a blank as wide for a command it has none for. */
         const lead = it.page ? it.icon || 'symbol-event' : CH ? CH.slashIcon(it) : '';
         if (grouped || it.page || CH) row.append(lead ? icon(lead) : el('span', 'menu-icon-space'));
         /* On a Codex page the rows that Codex's own panel shows by title (IDE context, Branch chat) are named by their
@@ -16963,7 +16964,7 @@
     if (e.key === 'Enter' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !attached()) {
       const waiting = openPermission();
       if (waiting && P.enterAnswers(input, input, waiting.el, !!(menu && menu.items.length)) && answerFirst(waiting)) { e.preventDefault(); return; }
-      /* On a Codex page the empty box's Enter answers the question over it the same way: with what is picked, or with
+      /* On a Codex page, Enter in the empty box answers the question over it the same way: with what is picked, or with
          its first answer (cxPickFirst). */
       const asked = AGENT === 'Codex' && !waiting && !String(input.value || '').trim() && !(menu && menu.items.length) ? dockedAsk() : null;
       if (asked && !asked.askFolded && (asked.form.querySelector('input:checked') || cxPickFirst(asked, null))) { e.preventDefault(); answerAsk(asked, true); return; }
@@ -17276,7 +17277,7 @@
     if (more) {
       const entry = nodes.get(more.closest('[data-id]').dataset.id);
       if (entry && entry.item) {
-        /* Show less under a whole output folds it again, the button kept in place (ClaudeOutLess). */
+        /* Show less under a whole output folds it again and keeps the button where it was (ClaudeOutLess). */
         if (OF && OF.isLess(more) && !('whole' in more.dataset)) {
           OF.fold(entry, more, e.detail === 0, () => {
             entry.outAll = false;
@@ -17561,7 +17562,7 @@
      rows out again with no scroll and no change of the log's size: a log at its end stays there, and the pinned message
      is placed again, as after a resize, so that it is not left showing a message whose turn is no longer the one under
      it. The page's own classes on the body are left out: what toggles them (Focus view, the subagent filter) keeps the
-     log's place itself. An image that comes in lays the rows out again too. */
+     log's place itself. An image that loads moves the rows, so the pin is placed again. */
   if (typeof MutationObserver === 'function') {
     const looks = new MutationObserver(() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); }));
     looks.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] });
@@ -17892,8 +17893,8 @@
         log.replaceChildren();
         if (loadBar && !loadBar.hidden) log.prepend(loadBar);
         keepQueuedLast();
-        /* A page held back until its rows were drawn (opened 'rows') shows with them: the rest of this, its place in
-           the log among it, is done before the page is next drawn. */
+        /* A page held back until its rows were drawn (opened 'rows') shows now; the rest of this function, which puts
+           the log at its place, runs before the page is next drawn. */
         rowsDrawn();
         drawnOnce = true;
         paintHookWarning();
@@ -18066,7 +18067,7 @@
       }
       if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);
       input.value = text;
-      /* Pasted text cards a restored tab's draft held, given to the page of the tab put in its place. */
+      /* The Pasted text cards a restored tab's draft held, for the page of the tab that replaced it. */
       if (Array.isArray(m.pastes) && m.pastes.length) restorePastes(m.pastes);
       saveDraft();
       paintSend();
@@ -18335,11 +18336,11 @@
   }
   tellHeld();
   paintSend();
-  /* The message box takes the keyboard's focus as the page loads only when the page has it already, as the Claude Code
-     panel's page moves the focus only while it has it. A page that loads where the focus is not, as a tab restored in
-     front of another editor group when the window reloads, would otherwise take the focus from the group that has it,
-     and VS Code would then make the page's group the active one. When VS Code gives the page the focus, as it does for
-     a tab opened in front, the box takes it then (focusBack). */
+  /* The message box takes the keyboard's focus as the page loads only when the page already has the focus, as the
+     Claude Code panel's page does. Otherwise a page that loads without the focus, as a tab restored in front of another
+     editor group when the window reloads, would take the focus from the group that has it, and VS Code would then make
+     the page's group the active one. When VS Code gives the page the focus, as it does for a tab opened in front, the
+     box takes it then (focusBack). */
   if (document.hasFocus()) input.focus();
   let tz = '';
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { tz = ''; }

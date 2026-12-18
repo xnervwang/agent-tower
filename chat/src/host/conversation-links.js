@@ -168,10 +168,10 @@ function createConversationLinks(deps) {
       try { sub = core.onDidChangeAllConversations(() => { if (!closed && enabled()) fromCore(); }); } catch (e) { sub = null; log(`conversation links: ${(e && e.message) || e}`); }
       if (sub) fromCore();
     }
-    /* The session list's rows are read in a task of their own rather than now: the first page to open follows the list,
-       and the list, which its opening has just changed, builds every row again. Made in the page's own task, that would
-       hold back the page, which goes to the webview once that task ends; the page asks for its view only after it has
-       loaded, by which time the rows are read. The changes of the list meanwhile are read with them. */
+    /* The session list's rows are read in a task of their own rather than now: the first page to open starts following
+       the list, which then builds every row again, since that opening has just changed it. Made in the page's own task,
+       that would hold back the page, which goes to the webview once that task ends; the page asks for its view only
+       after it has loaded, by which time the rows are read, along with any change the list made meanwhile. */
     if (usesHistory() && !historySub) {
       try { historySub = core.sessionHistory.onDidChange(() => { if (!closed && enabled()) historySoon(); }); } catch (e) { historySub = null; log(`conversation links: ${(e && e.message) || e}`); }
       if (historySub) historySoon(0);
