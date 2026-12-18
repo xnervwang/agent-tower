@@ -15,7 +15,7 @@
  * A case is a made-up conversation, written by a module of test/vscode/chat/compare/ (every .js file there; each
  * exports cases({ cwd, now }) returning a list of cases):
  *
- *   { name, rollouts: [{ id, lines }, ...], ready, marks: [{ name, text }, ...], live: [...], note }
+ *   { name, rollouts: [{ id, lines }, ...], ready, marks: [{ name, text }, ...], live: [...], checks: [...], note }
  *
  * `name` is lower-case letters, digits and hyphens. `rollouts` are Codex rollout files, each an id and its lines (the
  * objects of each JSONL line); the first is the conversation opened, any others are conversations it names (the one it
@@ -23,7 +23,7 @@
  * UUID in it changed (towerId()) for Agent Tower's, so that neither app-server holds a conversation the other opens and
  * the two copies share no turn or item id. `ready` is a text the conversation shows once drawn, by default the text of its first user message; each
  * mark's `text` is a text to scroll to before a picture named after the mark; `live` are steps done on each page after
- * that, as the user would (live() below). Anything else of the conversation that
+ * that, as the user would (live() below); `checks` what Agent Tower's page has to show (checksAt() below). Anything else of the conversation that
  * has to be on disk (an image a message names) the module writes itself, under `cwd`, the window's folder, which every
  * conversation's cwd should be.
  *
@@ -450,7 +450,8 @@ async function boxOf(frame, side) {
  *                          { official, tower }, each page's keys for the same thing
  *   { requests: n }        waits until the model stand-in has had n requests since the steps began
  *   { press: key }         presses a key with the focus in the message box
- *   { click: text }        moves the pointer onto the last element on the page that says `text` and clicks it
+ *   { click: text }        moves the pointer onto the last element on the page that says `text` and clicks it; `text`
+ *                          may be { label } for a button that is an icon (its aria-label), or { official, tower }
  *   { hold: true }         keeps the model stand-in's next replies back; { release: true } lets them go
  *   { respond: [...] }     what the model stand-in answers the next requests with (startModel())
  *   { wait: text }         waits until the page shows `text`
@@ -465,37 +466,78 @@ async function live(t, frame, side, steps, dir, got) {
     if (s.respond) model.state.queue.push(...s.respond);
     if (s.hold) model.hold();
     if (s.release) model.release();
-    if (s.send !== undefined || s.press) {
+    if (s.send !== undefined) {
       /* Codex's own page makes its message box editable a moment after the conversation shows. */
       const box = await until(() => boxOf(frame, side), 20000, 300);
-      if (!box) { missing.push(`${side}: no message box for ${JSON.stringify(s.send || s.press)}`); continue; }
+      if (!box) { missing.push(`${side}: no message box for ${JSON.stringify(s.send)}`); continue; }
       await frame.click(box, { timeout: 10000 }).catch(() => {});
-      if (s.send !== undefined) await t.page.keyboard.type(String(s.send), { delay: 5 });
+      await t.page.keyboard.type(String(s.send), { delay: 5 });
       const keys = s.keys && !Array.isArray(s.keys) ? s.keys[side] : s.keys;
-      for (const k of s.press ? [s.press] : (keys || ['Enter'])) await t.page.keyboard.press(k);
+      for (const k of keys || ['Enter']) await t.page.keyboard.press(k);
     }
-    if (s.click) {
-      const target = frame.getByText(s.click, { exact: true }).last();
-      const hit = await target.hover({ timeout: 10000 }).then(() => target.click({ timeout: 5000 })).then(() => true, () => false);
-      if (!hit) missing.push(`${side}: nothing to click that says ${JSON.stringify(s.click)}`);
+    /* A key pressed where the focus is, the message box after a message was sent: a click into the box first would
+       undo what the key before did (the first Esc that arms the stop). */
+    if (s.press) await t.page.keyboard.press(s.press);
+    const click = s.click && typeof s.click === 'object' && !s.click.label ? s.click[side] : s.click;
+    if (click) {
+      /* By its words, or by its label ({ label }) for a button that is an icon alone, shown while the pointer is over its row. */
+      const target = typeof click === 'object' ? frame.locator(`[aria-label=${JSON.stringify(click.label)}]`).last() : frame.getByText(click, { exact: true }).last();
+      const hit = await target.hover({ timeout: 10000, force: typeof click === 'object' }).then(() => target.click({ timeout: 5000, force: typeof click === 'object' })).then(() => true, () => false);
+      if (!hit) missing.push(`${side}: nothing to click that says ${JSON.stringify(click)}`);
     }
     if (s.wait && !(await until(() => frame.evaluate((x) => document.body.innerText.includes(x), s.wait), 30000, 300))) missing.push(`${side}: no ${JSON.stringify(s.wait)} on the page`);
     if (s.requests && !(await until(() => model.turns() - base >= s.requests, 90000, 300))) missing.push(`${side}: the model stand-in had ${model.turns() - base} of ${s.requests} requests`);
-    if (s.picture) { await settled(frame, 8000); got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame)); }
+    if (s.picture) {
+      await settled(frame, 8000);
+      got[side][s.picture] = path.relative(dir, await picture(t, path.join(dir, `${side}-${s.picture}.png`), frame));
+      if (side === 'tower') await checksAt(t, frame, s.picture);
+    }
   }
   model.release();
   model.state.queue.length = 0;
   return missing;
 }
 
+/*
+ * A case's checks of Agent Tower's page, each { what, at, has, hasNot, count, title }, made where the picture `at`
+ * (by default 'start', the first) is taken: `has` texts the log shows, `hasNot` texts it does not show (its visible
+ * text, innerText, so a folded or hidden row's words do not count), `count` { <selector>: n } elements on screen in
+ * the log, `title` texts the page's header does not show. Each is a check of the run, named after the case.
+ */
+const CHECK_PAGE = ({ has, hasNot, count, title }) => {
+  const log = document.getElementById('log');
+  const text = log ? log.innerText : '';
+  const shown = (e) => !!e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden';
+  const counts = {};
+  for (const sel of Object.keys(count || {})) counts[sel] = log ? [...log.querySelectorAll(sel)].filter(shown).length : 0;
+  const head = (document.querySelector('.cx-head-title, .chat-title, header') || {}).innerText || '';
+  return { missing: (has || []).filter((x) => !text.includes(x)), present: (hasNot || []).filter((x) => text.includes(x)),
+    counts, wrong: Object.keys(count || {}).filter((sel) => counts[sel] !== count[sel]), inTitle: (title || []).filter((x) => head.includes(x)) };
+};
+async function checksAt(t, frame, at) {
+  for (const k of (t.current && t.current.checks) || []) {
+    if ((k.at || 'start') !== at) continue;
+    const r = await frame.evaluate(CHECK_PAGE, { has: k.has, hasNot: k.hasNot, count: k.count, title: k.title }).catch((e) => ({ error: e.message }));
+    const ok = !r.error && !r.missing.length && !r.present.length && !r.wrong.length && !r.inTitle.length;
+    t.check(ok, `cx-compare ${t.current.key}: ${k.what}`, r);
+  }
+}
+
 /* Both pictures of case `c`, of each of its marks and of its live steps; returns what was written and what did not
-   come. */
+   come. Agent Tower's page is checked as the case says (checksAt). */
 async function pair(t, c, dir) {
+  t.current = c;
   const got = { case: c.key, note: c.note || '', official: {}, tower: {}, missing: [] };
   for (const [side, open, id] of [['official', openOfficial, c.officialId], ['tower', openTower, c.towerId]]) {
     const frame = await open(t, id, c.ready);
-    if (!frame) { got.missing.push(`${side}: the page did not show ${JSON.stringify(c.ready)} within ${OPEN_MS / 1000} s`); await picture(t, path.join(dir, `${side}.png`)); continue; }
+    if (!frame) {
+      got.missing.push(`${side}: the page did not show ${JSON.stringify(c.ready)} within ${OPEN_MS / 1000} s`);
+      await picture(t, path.join(dir, `${side}.png`));
+      if (side === 'tower' && (c.checks || []).length) t.check(false, `cx-compare ${c.key}: Agent Tower's page shows the conversation`, c.ready);
+      continue;
+    }
     got[side].start = path.relative(dir, await picture(t, path.join(dir, `${side}.png`), frame));
+    if (side === 'tower') await checksAt(t, frame, 'start');
     for (const m of c.marks || []) {
       if (!(await scrollToText(t, frame, m.text))) { got.missing.push(`${side}: ${m.name}: no ${JSON.stringify(m.text)} on the page`); continue; }
       got[side][m.name] = path.relative(dir, await picture(t, path.join(dir, `${side}-${m.name}.png`), frame));
