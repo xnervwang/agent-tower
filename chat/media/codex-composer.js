@@ -715,10 +715,14 @@
   /*
    * deps: { api (the webview's), input, dock, form, el(tag, cls, text), icon(name), matchName(lead, name, query),
    * showNote(text), images() (whether the conversation takes images), attachImages(), refresh(kind) (draws the open
-   * menu of that kind again) }.
+   * menu of that kind again), RailOver (rail-over.js; the page's own by default) }.
    */
   function create(deps) {
     const { api, el, icon } = deps;
+    /* The rail kept off the suggestion of Approve for me, which waits in the message box's place as a request there
+       does (rail-over.js counts it as one). */
+    const RO = deps.RailOver || (typeof self !== 'undefined' ? self.RailOver : null);
+    const railOver = RO && typeof RO.create === 'function' ? RO.create() : null;
     /* The Undo on the card of a turn's edits (codex-undo.js). */
     const undo = typeof self !== 'undefined' && self.CodexUndo ? self.CodexUndo.create(deps) : null;
     /* The prompt to reconnect an MCP server whose sign-in expired (codex-mcp-reauth.js). */
@@ -1455,10 +1459,14 @@
       let latest = null;
       for (const e of nudges) if (!e.buffering && !letGo(e)) latest = e;
       const show = latest && !latest.cxChoice && !nudgeOff && mode !== 'auto-review' ? latest : null;
-      if (nudgeShown && nudgeShown !== show) nudgeShown.card.remove();
-      if (show && show !== nudgeShown) deps.dock.insertBefore(show.card, deps.form);
+      const was = nudgeShown;
+      if (was && was !== show) was.card.remove();
+      if (show && show !== was) deps.dock.insertBefore(show.card, deps.form);
       nudgeShown = show;
       paintForm();
+      /* The rail measured again once the card comes or goes: with no room for it over the card, the bottom bar leaves
+         its column, as for a request in the box's place. */
+      if (railOver && show !== was) for (const e of [was, show]) if (e) railOver.request(e.rail || (e.rail = { el: e.card }));
     }
     const paintNudges = () => {
       for (const e of nudges) if (e.buffering && !letGo(e)) paintBuffering(e);

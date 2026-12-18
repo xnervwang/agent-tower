@@ -262,7 +262,7 @@ To allow one retry, type `/approve` and choose an action from the ten latest den
 
 If automatic review denies too many requests in one turn, Codex ends the turn. The log shows `Turn ended by Auto-review` and `This turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.`
 
-In **Ask for approval**, the chat page asks `Want fewer approval prompts?` once per conversation, after your third manual approval. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question in every conversation.
+In **Ask for approval**, the chat page asks `Want fewer approval prompts?` once per conversation, after your third manual approval. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question in every conversation. Until you choose, the card takes the message box's place, as in Codex's own panel. The rail on the right edge of the page stays above the card, as above a waiting request, and is hidden while the window is too short for it there.
 
 ### The Windows sandbox
 
