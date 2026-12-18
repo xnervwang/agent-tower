@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Reading a work plan: what one conversation still has to do, from a file the conversation itself maintains at the path
- * its source gives (planPath()). It holds none of what
- * belongs to Claude Code's own source (where its plans live, and deleting those of conversations that are gone).
+ * its source gives (planPath()). It holds none of what belongs to Claude Code's own source (where its plans live, and
+ * deleting those of conversations that are gone).
  *
  * Nothing here writes those files, and nothing here deletes them. The shape below is the whole contract between this
  * extension and whatever writes them:

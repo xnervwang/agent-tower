@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The word of a Claude Code page's working line keeps the room of the widest of Claude Code's own verbs, so that the
+ * On a Claude Code page, the working line's word gets the width of the widest of Claude Code's own verbs, so that the
  * time after it stays put as the verb changes during a turn (chat.js picks another at each of the turn's slots), and a
- * longer word, one the settings add, is cut short in that room rather than pushing the time further off (chat.css
+ * longer word (one added in the settings) is cut to that width instead of pushing the time to the right (chat.css
  * #status .st-word).
  *
  *   widest(words, measure)        the widest of `words` by `measure(text)`, 0 for none

@@ -4,11 +4,10 @@
 
 'use strict';
 /*
- * The texts Agent Tower typed into a conversation for someone else:
- * an answer from the Answer view, a message sent through deliver(), a supervisor's
- * message, a handoff. Such a text reaches the conversation as a message the user typed, so a request only the user may
- * make (src/supervisors/relay.js USER_ONLY) is refused when the latest message typed in the asking conversation is one of
- * these.
+ * The texts Agent Tower typed into a conversation for someone else: an answer from the Answer view, a message sent
+ * through deliver(), a supervisor's message, a handoff. Such a text reaches the conversation as a message the user
+ * typed, so a request only the user may make (src/supervisors/relay.js USER_ONLY) is refused when the latest message
+ * typed in the asking conversation is one of these.
  *
  *   <dir>/typed/<hash>   when a text with that hash (table.js textHash) was typed, in ms; kept KEEP_MS
  *   <dir>/arrived/<hash> when a supervisor's latest message reached the conversation with that key, in ms; kept KEEP_MS
@@ -18,8 +17,7 @@
  * moduleApi onEvent, a window's src/supervisors/window-events.js) for the messages each one gets:
  *   of(k)              { text, at } of the latest message typed there, or null
  *   latest(k, before)  { at, why } of the latest message there at or before `before`, of any kind: `why` '' for a typed
- *                      one, else why it does not count as typed;
- *                      null for none
+ *                      one, else why it does not count as typed; null for none
  *   typedAt(k, at)     { text, at } of a message typed there in the same second as `at`, give or take SAID_SLACK_MS (the
  *                      time steward-peek.py --said prints, from the transcript), or null
  *   knows(k, at)       whether it has followed the conversation since before `at`, so that typedAt() can tell
@@ -80,8 +78,7 @@ function typedForOthers(dir, text, now = Date.now()) {
   return now - at < KEEP_MS;
 }
 
-/* Why a message that reached a conversation does not count as typed by the user there; ''
-   when it does. */
+/* Why a message that reached a conversation does not count as typed by the user there; '' when it does. */
 function whyNotTyped(ev, text) {
   if (ev.synthetic === true) {
     if (ev.origin === 'scheduled') return 'it is a scheduled prompt';

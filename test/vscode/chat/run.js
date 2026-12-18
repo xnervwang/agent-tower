@@ -1374,7 +1374,7 @@ async function main() {
             { id: 'zz5', kind: 'subagent', at: now, childId: 'ses_childfake11111111111111', title: 'Second helper', status: 'running', entries: [], dropped: 0, last: 'Reading notes.txt' },
           ] }, '*');
         }, SUB);
-        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'All · 2' ? v : null; }, 5000);
+        const subShown = await until(async () => { const v = await subagentView(chat); return v.button && v.text === 'Agents · 2' ? v : null; }, 5000);
         /* A place in the middle of the whole log, to come back to once the subagents show again. */
         const placeBefore = await chat.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = Math.floor((l.scrollHeight - l.clientHeight) / 2); return { top: l.scrollTop, room: l.scrollHeight - l.clientHeight }; });
         /* Scrolled away from the end, the subagent's open request stays right above the message box, over the rows the
@@ -1609,7 +1609,7 @@ async function main() {
             part: '#workbench\\.parts\\.editor' });
           // 3z3. On OpenCode 1 the outline and the Subagents button behave as on OpenCode 2.
           await outlineStep(chat, () => shot('04z3-v1-outline', { features: ['conversation outline'], part: '#workbench\\.parts\\.editor',
-            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no subagent filter pill ("All · n") under the message box.' }));
+            expect: 'The chat page of OpenCode 1.19.6 with the framed list of its user messages open over the top right, each with its time, and its date only for another day; the middle button of the rail on the right edge is pressed; no subagent filter pill ("Agents · n") under the message box.' }));
           const v1Subs = await subagentView(chat);
           check(!v1Subs.button, 'with no subagent in the conversation there is no subagent filter', v1Subs);
         }
@@ -2932,8 +2932,9 @@ async function main() {
             /* A drive path in a link reaches the page with forward slashes (driveSlashes in chat/media/composer.js). */
             const shownSquare = process.platform === 'win32' ? square.replace(/\\/g, '/') : square;
             check(!!off && /red square/.test(off) && off.includes(shownSquare), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
-            /* The reply's time and figures come first on its first line of words: a box in the image's place starts under
-               them, and a paragraph's second line starts at the edge of the reply again. */
+            /* The reply's words come first and its time and figures are a line under them (chat.js puts the time line
+               after the words): a box in the image's place starts the reply, at the edge of its words, with the time line
+               under it, and a paragraph's second line starts at the edge of the reply again. */
             const placed = await chat.evaluate(() => {
               const at = (e) => e.getBoundingClientRect();
               const r = [...document.querySelectorAll('#log .msg.reply')].pop();
@@ -2944,13 +2945,17 @@ async function main() {
                  whose top lies a few pixels off the words' on the same line, while two lines overlap by a pixel or two. */
               const lines = (p) => { const g = document.createRange(); g.selectNodeContents(p); const out = []; for (const q of g.getClientRects()) { if (!q.height) continue; const x = out.find((y) => Math.min(y.bottom, q.bottom) - Math.max(y.top, q.top) > Math.min(y.bottom - y.top, q.height) / 2); if (x) { x.left = Math.min(x.left, q.left); x.top = Math.min(x.top, q.top); x.bottom = Math.max(x.bottom, q.bottom); } else out.push({ top: q.top, bottom: q.bottom, left: q.left }); } return out.sort((a, b) => a.top - b.top); };
               const wrapped = [...document.querySelectorAll('#log .msg.reply > .md > p:first-child')].filter((p) => !p.querySelector('img, .image-missing')).map((p) => ({ p, l: lines(p) })).filter((x) => x.l.length > 1);
-              return box && meta ? { boxTop: Math.round(at(box).top), metaBottom: Math.round(at(meta).bottom), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
+              const md = r && r.querySelector(':scope > .md');
+              return box && meta && md ? { boxTop: Math.round(at(box).top), boxBottom: Math.round(at(box).bottom), boxLeft: Math.round(at(box).left), boxMargin: parseFloat(getComputedStyle(box).marginTop) || 0, mdTop: Math.round(at(md).top), mdLeft: Math.round(at(md).left),
+                metaTop: Math.round(at(meta).top), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
                 seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)), wrapped: wrapped.map((x) => x.p.textContent.slice(0, 40)) } : null;
             });
-            check(!!placed && placed.boxTop >= placed.metaBottom - 1 && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
-              "the box in the image's place starts under the reply's time line, its two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
+            /* Nothing over the box in the reply's words but the box's own margin, whether or not it collapses through them. */
+            check(!!placed && placed.boxTop >= placed.mdTop - 1 && placed.boxTop <= placed.mdTop + placed.boxMargin + 1 && Math.abs(placed.boxLeft - placed.mdLeft) <= 1 && placed.metaTop >= placed.boxBottom - 1
+              && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
+              "the box in the image's place starts the reply at the edge of its words, the reply's time line under it, the box's two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
             await shot('18c-reply-image-off', { features: ['images in replies'],
-              expect: 'The last reply shows, under its time line, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge.',
+              expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge; the reply\'s small time line is under the box, not over it.',
               part: '#workbench\\.parts\\.editor' });
             await setting('agentTower.chat.replyImages', undefined);
             const back = await until(() => chat.evaluate(() => {
@@ -4155,9 +4160,10 @@ async function main() {
       await require('./lib/host-autostop').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeA, folder: p.folder, env: qEnv, log: standInLog,
         termLog: path.join(root, 'autostop-terminal.jsonl'), out: OUT });
     }
-    /* A message the window sends a Codex conversation while the trust dialog of the work plan hooks is open: its page says what
-       it waits for over the message box, on the stand-in app-server (lib/cx-trustwait.js). */
-    if (!real && step('cx-trustwait')) await require('./lib/cx-trustwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
+    /* The work plan hooks waiting for trust in Codex: nothing asks as the window loads the plugin or a Codex page opens; a
+       message the window sends has the page ask over its message box and goes unanswered, and Trust them there trusts
+       them, on the stand-in app-server (lib/cx-trustask.js). */
+    if (!real && step('cx-trustask')) await require('./lib/cx-trustask').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The images a running Codex turn looks at from one script stay one gallery as the script ends, on the stand-in app-server. */
     if (!real && step('cx-tl-gallery-live')) await require('./lib/cx-timeline-rows').galleryLive({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
     if (!real && step('host-autostop-reload')) {
@@ -4671,9 +4677,9 @@ async function main() {
        new look has them: the row under the pointer lit, the keys moving on from it, Enter and Space picking it, in a
        dark, a light and a high contrast theme (lib/claude-place-menu-rove.js). */
     if (!real && step('claude-place-menu-rove')) await require('./lib/claude-place-menu-rove').run({ page, call, check, shot, until, folder: p.folder, root });
-    /* The Codex page's own message while it waits for the trust dialog of the work plan hooks: the page says what it
-       waits for over the message box until the dialog is answered, and the message then goes or comes back to the box,
-       on the stand-in app-server (lib/cx-hookwait.js). */
+    /* The Codex page's own message while the work plan hooks wait for trust: it goes at once, the page asks over its
+       message box, Show the hooks lists them and Not now puts the ask away, on the stand-in app-server
+       (lib/cx-hookwait.js). */
     if (!real && step('cx-hookwait')) await require('./lib/cx-hookwait').run({ page, call, ext, check, shot, until, sleep, frameWith, out: OUT });
     /* The model button's name once a reply came from another model than the one picked: that model, until another is
        picked, on the stand-in claude program (lib/claude-served-label.js). */
@@ -4861,6 +4867,9 @@ async function main() {
        panel's hover fill, in a dark, a light and a high contrast theme, on the stand-in claude program
        (lib/claude-ask-picked-fill.js). */
     if (!real && step('claude-ask-picked-fill')) await require('./lib/claude-ask-picked-fill').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The second answer under the main button of Claude Code's question card, "Yes, and don't ask again", and what it
+       tells the program (lib/claude-ask-always.js). */
+    if (!real && step('claude-ask-always')) await require('./lib/claude-ask-always').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A message a claude-* step sends with send() of lib/t1-menu.js goes once while the extension host takes longer than
        three seconds to have the page draw it, the stand-in claude program slow to start, and words the box lost just
        before Enter are typed again and go once; the same words sent twice show twice (lib/claude-send-once.js). */
@@ -5175,9 +5184,16 @@ async function main() {
        at the start of the words' line at 600 and 500 pixels, a heading-first reply's time in the strong ink and an image's
        4px corner, in a dark and a light theme, on the stand-in claude program (lib/claude-reply-tail.js). */
     if (!real && step('claude-reply-tail')) await require('./lib/claude-reply-tail').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The same room between running and ended call rows of one and two lines, and one caret after an Agent row's title,
+       on a Claude Code page, from view-model items (lib/claude-tail-rows.js). */
+    if (!real && step('claude-tail-rows')) await require('./lib/claude-tail-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
        again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* A Claude Code turn that ends in an API error shows the error's words once, in its failed row, for each kind of
+       failure, given as the program gives it and as an ordinary reply before the error, live and replayed from a
+       transcript, on the stand-in claude program (lib/claude-api-error-once.js). */
+    if (!real && step('claude-api-error-once')) await require('./lib/claude-api-error-once').run({ page, call, check, shot, until, folder: p.folder, root, home: p.home });
     /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
        (lib/error-links.js). */
     if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
@@ -5404,6 +5420,11 @@ async function main() {
        lists it again and the parent shows no turn at work; after Stop all the panel goes and the parent still runs
        nothing (lib/cx-bgstop.js). */
     if (!real && step('cx-bgstop')) await require('./lib/cx-bgstop').run({ page, call, check, shot, until, sleep, frameWith });
+    /* What a Codex conversation's page has round its log and message box, as Codex's own page has it: the message box's
+       placeholder in a new conversation's tab, during a turn and in a new one in the side bar; an approval that comes in
+       taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
+       ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
+    if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
     /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
        says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
     if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
@@ -5764,7 +5785,7 @@ async function main() {
        the auto mode line keeping the focus once pressed, and Add server in the MCP servers dialog opening its form with
        the focus in the Name box, on the stand-in claude program (lib/claude-keyboard-stops.js). */
     if (!real && step('claude-keyboard-stops')) await require('./lib/claude-keyboard-stops').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
-    /* A subagent's parts on a Claude Code page once it has ended: the filter's button "All · 1", with no fill, 26px
+    /* A subagent's parts on a Claude Code page once it has ended: the filter's button "Agents · 1", with no fill, 26px
        tall and its focus ring 1px outside it; the Agent call's row, which opens to just its prompt after the word
        Prompt, with a caret after its description and no box for the call's result; and in the agent map, this
        conversation's 3px ring and the subagent's second line unwrapped. In a dark and a light theme, on the stand-in
@@ -5839,6 +5860,10 @@ async function main() {
        file's, an MCP server's form and Codex's suggestion of settings, in a tab and in the secondary side bar, no button
        of the card under the rail (lib/cx-railcard.js). */
     if (!real && step('cx-railcard')) await require('./lib/cx-railcard').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The rail of a Claude Code and an OpenCode page beside the log's scrollbar and beside an open request right above
+       the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
+       rail clear of the scrollbar and of the card (lib/rail-clear.js). */
+    if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the
        stand-in claude program (lib/claude-command-lifted.js). */
