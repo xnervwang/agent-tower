@@ -67,8 +67,9 @@ const LOG = ['log.lastGap'];
    enough that the page draws frames between the message given back and the turn's start on every machine. */
 const QUEUE_LAG_MS = 150;
 /* How late the list of background terminals asked for as a stopped turn ends is answered (test/fake-codex/jumps.js
-   slowlist): long enough to span several frames, short enough that what it would bring and take away again does so
-   within JW.BACK_MS on a Windows runner too, where the rest of the way to the page adds some 450 ms. */
+   slowlist): long enough to span several frames, and short enough that what it would bring and take away again does
+   so within JW.BACK_MS on Linux. On a Windows runner that takes some 850 ms however late the list is, past JW.BACK_MS:
+   there the pill's words, read at each change, are what tell it. */
 const STOP_LIST_LAG_MS = 150;
 
 /* ---- in the page ---- */
