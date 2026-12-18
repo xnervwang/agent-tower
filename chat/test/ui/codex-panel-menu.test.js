@@ -119,9 +119,7 @@ function page({ head = true, post = () => {}, state = { head: { status: 'idle', 
   if (head) {
     const pageHead = mk('header', 'pageHead');
     const acts = mk('div', '', 'page-acts');
-    const history = mk('button', 'headHistory', 'head-btn');
-    history.append(mk('i', '', 'codicon codicon-history'));
-    acts.append(mk('button', 'headMarks', 'head-btn'), history, mk('button', 'headNew', 'head-btn'));
+    acts.append(mk('button', 'headMarks', 'head-btn'));
     pageHead.append(mk('h1', '', 'page-title'), acts);
     doc.body.append(pageHead);
   }

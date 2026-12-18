@@ -6,8 +6,9 @@
 /*
  * Parts of the chat page that Claude Code and OpenCode pages share, for test/vscode/chat/run.js on the fake backend,
  * each in a conversation of its own:
- *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and its
- *     buttons keep to the right; the send button is named and hovered Send message;
+ *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and
+ *     Bookmarks, its one button, ends at the column's right edge as the header lays it out at any width of the editor;
+ *     the send button is named and hovered Send message;
  *   - an empty page left open lists under Recent sessions a conversation sent its first message after the page opened,
  *     as the Claude Code panel lists it at once;
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
@@ -143,7 +144,7 @@ async function run(t) {
   const menuGone = () => page.waitForFunction(() => ![...document.querySelectorAll('.context-view .monaco-menu, .context-view-block')].some((e) => e.getClientRects().length > 0),
     null, { timeout: 5000 }).catch(() => {});
 
-  // PT1. A new conversation: its header has no heading until it has a title, its buttons stay at the right end, and the
+  // PT1. A new conversation: its header has no heading until it has a title, Bookmarks stays at the right end, and the
   // send button is Send message.
   await part('the header and send button checks', async () => {
     const { f } = await openNew();
@@ -156,20 +157,29 @@ async function run(t) {
       const acts = h && h.querySelector('.page-acts');
       const send = document.getElementById('send');
       const shown = (e) => !!e && getComputedStyle(e).display !== 'none' && e.getClientRects().length > 0 && getComputedStyle(e).opacity !== '0';
+      /* The column's side, as claude-page-head.css lays the header out: the page's edge, or on an editor wider than the
+         dock half of what the dock leaves; the last button ends 7px past it. */
+      const k = h ? getComputedStyle(h) : null;
+      const col = h ? Math.max(parseFloat(k.getPropertyValue('--chat-edge')) || 16, (h.clientWidth - (parseFloat(k.getPropertyValue('--dock')) || 1280)) / 2) : null;
       return { head: shown(h), title: title ? (button && !title.hasAttribute('data-named') ? '' : title.textContent) : null, titleShown: shown(title),
         headings: [...document.querySelectorAll('h1, h2, [role="heading"]')].filter(shown).length,
+        width: h ? h.clientWidth : null, col, wantRight: col === null ? null : Math.round(col - 7),
         actsRight: h && acts ? Math.round(h.getBoundingClientRect().right - acts.getBoundingClientRect().right) : null,
         buttons: acts ? [...acts.querySelectorAll('button')].filter(shown).map((b) => b.getAttribute('aria-label') || b.title) : [],
         send: send ? { title: send.title, label: send.getAttribute('aria-label') } : null };
     });
-    check(head.head && head.title === '' && !head.titleShown && head.headings === 0 && head.actsRight !== null && head.actsRight >= 0 && head.actsRight <= 24 && head.buttons.length === 3,
-      'before a conversation has a title its header shows no heading, empty or not, nor its "Untitled" title, and its three buttons stay at its right end', head);
+    /* The room the steps before left this one: the header's width follows whether the primary side bar is shown. */
+    const sideBar = await page.evaluate(() => { const s = document.getElementById('workbench.parts.sidebar'); return !!s && s.offsetWidth > 0; }).catch(() => null);
+    console.log(`  note  the header is ${head.width}px wide with the primary side bar ${sideBar ? 'shown' : 'closed'}; Bookmarks ends ${head.actsRight}px from its right, the column's side ${head.col}px`);
+    check(head.head && head.title === '' && !head.titleShown && head.headings === 0 && head.actsRight !== null && head.wantRight !== null && Math.abs(head.actsRight - head.wantRight) <= 1
+      && head.buttons.join() === 'Bookmarks',
+      'before a conversation has a title its header shows no heading, empty or not, nor its "Untitled" title, and Bookmarks, its one button, ends 7px past the column\'s right edge', head);
     await f.fill('#input', 'Words to send.');
     const typed = await f.evaluate(() => { const s = document.getElementById('send'); return { title: s.title, label: s.getAttribute('aria-label') }; });
     check(!!head.send && head.send.title === 'Send message' && head.send.label === 'Send message' && typed.title === 'Send message' && typed.label === 'Send message',
       'the send button is named and hovered Send message, with the box empty and with words in it, as in the Claude Code panel\'s new look', { empty: head.send, typed });
     await shot('pt01-untitled-header', { features: ['untitled page header'], part: EDITOR,
-      expect: 'A new, empty conversation in a tab. Its header line at the top of the page has no title and no empty heading box: only three icon buttons (a bookmark, a clock for history, and a plus) at the right end. The message box at the bottom holds "Words to send." and its send button, an arrow in a filled square, is no longer dimmed.' });
+      expect: 'A new, empty conversation in a tab. Its header line at the top of the page has no title and no empty heading box: only one icon button, a bookmark, at the right end, over the right edge of the message box, with no clock or plus beside it and no gap where they were. The message box at the bottom holds "Words to send." and its send button, an arrow in a filled square, is no longer dimmed.' });
     await f.fill('#input', '');
 
     // PT2. "/" alone and Enter: nothing is sent and the list stays open.

@@ -134,3 +134,14 @@ test('a kept model OpenCode no longer lists is not used, so the first message as
   await bare.m.list();
   assert.strictEqual(bare.m.keptListed(), null, 'nothing kept, or no global state');
 });
+
+test("Choose Model lists Claude Code's models first, then Codex's, then OpenCode's, whatever order the engines list them in", async () => {
+  const opus = { id: 'claude/opus', invokeId: 'opus', providerId: 'claude', vendor: 'Anthropic', name: 'Opus' };
+  const gpt = { id: 'codex/gpt-5.5', invokeId: 'gpt-5.5', providerId: 'codex', vendor: 'openai', name: 'GPT-5.5' };
+  const grok = { ...GROK, vendor: 'Amazon Bedrock' };
+  const s = setup({ models: [grok, opus, gpt] });
+  await s.m.pick();
+  const listed = s.control.state.picks[0].list;
+  assert.deepStrictEqual(listed.map((i) => (i.model ? i.description : `# ${i.label}`)),
+    ['# Anthropic', 'claude/opus', '# openai', 'codex/gpt-5.5', '# Amazon Bedrock', 'amazon-bedrock/us.xai.grok-4.7']);
+});

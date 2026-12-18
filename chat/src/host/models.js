@@ -11,6 +11,7 @@
 const brand = require('../brand');
 const noticeTime = require('../shared/notice-time');
 const { engineOfModel } = require('../../../src/engines/index');
+const { ORDER } = require('./new-engine');
 
 const SECTION = brand.prefix;
 const fullId = (m) => (String(m.id).includes('/') || !m.providerId ? m.id : `${m.providerId}/${m.id}`);
@@ -35,6 +36,8 @@ function visibleModels(list, mode, current) {
 const KEPT_KEY = 'agentTower.chat.openCodeModel';
 
 const groupOf = (m) => (providerOf(m) === OPENCODE ? "OpenCode's free models (opencode.ai)" : (m && (m.vendor || m.providerId)) || 'Other');
+/* `list` with Claude Code's models first, then Codex's, then OpenCode's (new-engine.js ORDER), each agent's as listed. */
+const byAgent = (list) => list.map((m, i) => [m, i]).sort((a, b) => ORDER.indexOf(engineOfModel(a[0])) - ORDER.indexOf(engineOfModel(b[0])) || a[1] - b[1]).map(([m]) => m);
 const matches = (m, name) => !!name && (fullId(m) === name || m.id === name || m.invokeId === name);
 
 /*
@@ -72,7 +75,7 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
       return null;
     }
     const groups = new Map();
-    for (const m of l) {
+    for (const m of byAgent(l)) {
       const g = groupOf(m);
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(m);
@@ -141,4 +144,4 @@ function createModels({ vscode, listModels, defaultModel, memo }) {
   };
 }
 
-module.exports = { createModels, fullId, visibleModels, groupOf, KEPT_KEY };
+module.exports = { createModels, fullId, visibleModels, groupOf, KEPT_KEY, byAgent };

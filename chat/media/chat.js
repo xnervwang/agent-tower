@@ -2822,7 +2822,6 @@
   const pageHead = $('pageHead');
   const headTitle = pageHead ? pageHead.querySelector('.page-title') : null;
   const headMarks = $('headMarks');
-  const headHistory = $('headHistory');
   /* The settings shown next to the model, by the id the conversation's options() gives them. */
   const optionSels = { mode: $('mode'), effort: $('effort'), channel: $('channel') };
   /* Codex's Plan and IDE context toggles beside the model, and its question once a plan is proposed. */
@@ -10415,19 +10414,6 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
-  /* The header's buttons: Bookmarks opens the Bookmarks panel (MP), the history button the folder's other conversations
-     under the header, its right edge at the buttons', and New conversation runs /new. Without the history list's script
-     the host's /history opens it. A header in the sidebar has Bookmarks alone, the view's title bar the other two. */
-  if (headHistory) {
-    headHistory.addEventListener('click', () => {
-      const H = window.ChatHistory;
-      if (!H) { api.postMessage({ type: 'pageCommand', name: 'history' }); return; }
-      if (H.isOpen()) { H.close(); return; }
-      const acts = headHistory.parentElement.getBoundingClientRect();
-      H.open('top', { top: Math.round(pageHead.getBoundingClientRect().bottom + 4), right: Math.max(8, Math.round(window.innerWidth - acts.right)) });
-    });
-    $('headNew').addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'new' }));
-  }
   /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
      before the conversation has one. */
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the
@@ -14455,6 +14441,13 @@
     const chips = [];
     for (const img of images) {
       const chip = el('span', 'att-chip att-image');
+      /* A click on it anywhere but on its ×, or Enter or Space on it, opens the image in the page's viewer, as an image
+         in the conversation opens (openImage), on every agent's page; Tab stops on it as on a reply's image, and a
+         screen reader names it as the Pasted text card. */
+      chip.classList.add('zoomable');
+      chip.setAttribute('role', 'button');
+      chip.setAttribute('aria-label', imageLabel(img));
+      chip.tabIndex = 0;
       const thumb = el('img');
       thumb.src = img.url;
       thumb.alt = img.name;
@@ -14624,8 +14617,9 @@
     const opens = !x && e.target.closest('.att-document[data-open]');
     const shown = opens ? documents.find((d) => String(d.id) === opens.dataset.open) : null;
     if (shown) { api.postMessage({ type: 'openAttachment', text: shown.text }); return; }
-    /* On Codex's page an image going with the message opens in the page's viewer, as Codex's composer opens it. */
-    const pic = !x && AGENT === 'Codex' && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
+    /* An image going with the message opens in the page's viewer, as an image in the conversation does, on every
+       agent's page. */
+    const pic = !x && e.target.closest('.att-image') ? e.target.closest('.att-image').querySelector('img') : null;
     if (pic && pic.getAttribute('src')) { e.preventDefault(); openImage(pic); return; }
     if (!x) return;
     const [kind, id] = x.dataset.remove.split(':');
@@ -14635,6 +14629,19 @@
     if (i >= 0) list.splice(i, 1);
     renderAttachments();
     input.focus();
+  });
+  /* A press on an image's card anywhere but on its × leaves the focus where it is, as a press on a reply's image does,
+     so that closing the viewer gives it back there: to the box the image was pasted into. */
+  attachEl.addEventListener('mousedown', (e) => {
+    if (e.button === 0 && !e.target.closest('button[data-remove]') && e.target.closest('.att-image')) e.preventDefault();
+  });
+  /* Enter or Space on an image's card opens it, as on a reply's image (the log's keydown). */
+  attachEl.addEventListener('keydown', (e) => {
+    const chip = e.target && e.target.classList && e.target.classList.contains('att-image') ? e.target : null;
+    const pic = chip && (e.key === 'Enter' || e.key === ' ') ? chip.querySelector('img') : null;
+    if (!pic || !pic.getAttribute('src')) return;
+    e.preventDefault();
+    openImage(pic);
   });
   /* A Pasted text card, clicked anywhere but on its ×, or Enter or Space on it, opens its words (openPasted). */
   attachEl.addEventListener('click', (e) => {

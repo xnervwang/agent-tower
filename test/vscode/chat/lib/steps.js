@@ -363,6 +363,7 @@ const NEEDS = {
   'opencode-request-escape': [],
   'cx-replyimg': [],
   'replyimg-keys': [],
+  'composer-image-view': [],
   'cx-reopentime': [],
   'open-flash': [],
   'cx-jumpbar-rail': [],
