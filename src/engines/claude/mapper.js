@@ -119,7 +119,7 @@ const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { callReport, handedReport } = require('./subagent-report');
-const { callEnd } = require('./call-end');
+const { callEnd, agentStopped } = require('./call-end');
 const { resumeFailure } = require('./channel-pin');
 
 const PROVIDER = 'claude';
@@ -1428,10 +1428,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
         else {
           /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though the
-             program gives its call an error for a result. */
+             program gives its call an error for a result; so does one whose call the user declined or that did not get
+             to its end (agentStopped()), as the Claude Code panel's agent map counts it. */
           const how = work.endOf(id);
           const stopped = !!how && how.outcome === 'stopped';
-          const status = stopped ? 'stopped' : b.is_error === true ? 'failed' : 'done';
+          const status = stopped || (b.is_error === true && agentStopped(ev.content)) ? 'stopped' : b.is_error === true ? 'failed' : 'done';
           const done = { type: 'subagent', childId: id, title: subagents.get(id).title, status, toolId: id };
           if (stopped) done.summary = how.summary || subagents.get(id).title;
           /* One that finished ends with its report: the call's result, else a report it handed back as a message. */

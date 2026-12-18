@@ -386,6 +386,8 @@ function dimShare(fg, bg, least) {
      redraw. */
   let held = false;
   const still = () => body.matches(':hover') || !!cm || (!!hl && document.hasFocus() && root.contains(document.activeElement));
+  /* Open, as the rules count it (isOpen in src/session-rules.js): the rows with a stripe other than a closed one's. */
+  const isOpenRow = (row) => !!row && (row.stripe === 'here' || row.stripe === 'elsewhere' || row.stripe === 'live');
   function letRowsMove() {
     if (!held || still() || !model) return;
     held = false;
@@ -412,7 +414,11 @@ function dimShare(fg, bg, least) {
       se._p.head._ctx = sec.kind === 'group' ? { group: true, made: !!sec.made, first: !!sec.first, last: !!sec.last } : null;
       se._p.head._groupId = sec.groupId || '';
       const rows = sec.rows || [];
-      const drawn = hold ? heldOrder(se._p.list, rows) : rows;
+      /* A row that opened or closed since it was drawn takes its place among the open rows or the closed ones even while
+         the rows are held, and its section the new order with it: held, the row's stripe would change where it stands,
+         among rows of the other kind. */
+      const turned = hold && rows.some((row) => { const r = se._p.rows.get(row.key); return !!r && !!r._row && isOpenRow(r._row) !== isOpenRow(row); });
+      const drawn = hold && !turned ? heldOrder(se._p.list, rows) : rows;
       if (drawn.some((row, j) => row !== rows[j])) held = true;
       reconcile(se._p.list, se._p.rows, drawn, sec.key);
       const at = body.children[i];

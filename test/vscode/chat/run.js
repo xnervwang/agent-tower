@@ -4687,6 +4687,11 @@ async function main() {
        the program's words folded in one box above the change's lines, a read of a folder's sentence, in a dark, a light
        and a high contrast theme, on the stand-in claude program (lib/claude-edit-failure.js). */
     if (!real && step('claude-edit-failure')) await require('./lib/claude-edit-failure').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Failed calls' rows of every kind: Failed in the pill a failed Read has on each but a command's, which says its exit
+       code; a failed Glob's, Grep's, WebFetch's, WebSearch's and Skill's box the error's words alone; the box's edge in
+       the error text's colour in a high contrast theme, in four themes, on the stand-in claude program
+       (lib/claude-failed-calls.js). */
+    if (!real && step('claude-failed-calls')) await require('./lib/claude-failed-calls').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The corners of the rows of a Claude Code conversation's command menu, its sections' names and the lines between
        them, and the version row at its foot, as Claude Code's panel draws them in its new look, in a dark, a light and
        two high contrast themes, on the stand-in claude program (lib/claude-command-sections.js). */
@@ -5116,6 +5121,10 @@ async function main() {
        page: Esc on the card denies the request, the other two stop the turn, on the fake backend
        (lib/opencode-request-escape.js). */
     if (!real && step('opencode-request-escape')) await require('./lib/opencode-request-escape').run({ page, call, check, shot, until });
+    /* Esc on an OpenCode request card the mouse gave the focus to, by a click on its title, by a press on an answer let
+       go off it, and by a click on its box for other words, as by the keyboard on its first answer: the request is
+       denied and its command not run, on the fake backend (lib/opencode-request-escape-focus.js). */
+    if (!real && step('opencode-request-escape-focus')) await require('./lib/opencode-request-escape-focus').run({ page, call, check, shot, until });
     /* A reply's local images on a Codex page held to the 8 MB limit of the other pages (lib/cx-replyimg.js). */
     if (!real && step('cx-replyimg')) await require('./lib/cx-replyimg').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder });
     /* A reply's image that opens larger reached from the keyboard: Tab with the focus ring, Enter and Space open it, Esc
@@ -5194,6 +5203,9 @@ async function main() {
        OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
        (lib/own-message-fold-room.js). */
     if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The buttons shown on pointing at your message, over none of its words and each on one line, on a Claude Code, a
+       Codex and an OpenCode page in the chat's side bar 300 and 520 pixels wide (lib/own-message-buttons-room.js). */
+    if (!real && step('own-message-buttons-room')) await require('./lib/own-message-buttons-room').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
@@ -5373,6 +5385,10 @@ async function main() {
        left in the background runs, and the pill kept, grey, once nothing runs, on the stand-in claude program
        (lib/claude-ended-subagents.js). */
     if (!real && step('claude-ended-subagents')) await require('./lib/claude-ended-subagents').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* A subagent whose Agent call the user declined counts as declined, not failed: "1 agent failed" for the one that
+       failed, Declined alone on the declined call's row, while the conversation runs and once its tab is opened again
+       from the transcript, on the stand-in claude program (lib/claude-agent-declined.js). */
+    if (!real && step('claude-agent-declined')) await require('./lib/claude-agent-declined').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* A started Monitor's line: Show output while the watch runs, opening the agent map on its task, the words opening
        the call's whole text, on the stand-in claude program (lib/claude-monitor-started.js). */
     if (!real && step('claude-monitor-started')) await require('./lib/claude-monitor-started').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -5757,6 +5773,10 @@ async function main() {
     /* The Supervisor panel while a new Claude Code conversation with no message yet is in front: it shows "Managed by
        this new conversation". On the stand-in claude program (lib/claude-supervisor-untitled.js). */
     if (!real && step('claude-supervisor-untitled')) await require('./lib/claude-supervisor-untitled').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* The Supervisor panel's rows at 300 and 500 pixels: a ticked row's state and "a supervisor" drawn whole, on a line
+       of their own where the panel is narrow, and the Supervisor box naming a conversation with no message yet as its
+       row does (lib/supervisor-narrow.js). */
+    if (!real && step('supervisor-narrow')) await require('./lib/supervisor-narrow').run({ page, call, check, shot, until, sleep, out: OUT });
     /* A Claude Code page's right-click menu, matching the Claude Code panel's: on the conversation, Cut, Copy and Paste,
        then Mark as Unread, Rename Conversation, Add to Group... and Fork Conversation; on a link to a web page or a
        file, only the link's two items; on words selected in a reply, Quote Reply Text between the two groups. The
@@ -5925,7 +5945,7 @@ async function main() {
       };
       return { ...v, close, ext: ext2, code: tool, profile: q, env: qEnv, home };
     };
-    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix, real,
+    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir, instance, env, folder: p.folder, home: p.home, vsix, real,
       note: (what) => console.log(`  note  ${what}`) };
     let side = null, switched = null;
     try {

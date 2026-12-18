@@ -6,9 +6,9 @@
 /*
  * A conversation that has had no message yet in the conversation host (host.js unspoken), as New Conversation starts
  * one in a window: while a window shows it, the host lists it as a new conversation (module-api.js sessions() and
- * state.json `empty`); once no window shows it, it is in none of the host's lists of the user's conversations, though
- * the host still has it open (alive.js has()); its first message lists it as any other. A conversation with messages
- * is listed with no window, as before. A supervisor's message, carried out or refused, starts no conversation.
+ * state.json `empty`); once no window shows it, the host closes it (host.js leftUnspoken), and neither its state file
+ * nor alive.js names it; opened again, its first message lists it as any other. A conversation with messages is listed
+ * with no window, as before. A supervisor's message, carried out or refused, starts no conversation.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -52,13 +52,12 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq([r1 && r1.empty, r1 && r1.shown, r1 && r1.title, shownRow && shownRow.empty, (alive.list().find((x) => x.sessionId === id) || {}).empty],
     [true, true, '', true, true], 'a new conversation a window shows, with no message yet, is listed as one that is empty: in the session table and the state file');
 
-  /* ── Its tab closed before its first message: in no list, still open in the host ── */
+  /* ── Its tab closed before its first message: closed in the host ── */
   c.dispose();
-  const leftRow = await until(() => { const s = stateRow(id); return s && s.attached === 0 ? s : null; });
-  eq([tableRow(id), leftRow && leftRow.empty, alive.has(sid, id), host.records.has(`opencode:${id}`)], [null, true, true, true],
-    'closed before its first message, it leaves the session table; the state file marks it empty with no window, and the host still has it open');
-  const listed = alive.list().find((x) => x.sessionId === id);
-  eq([!!listed, listed && listed.empty, listed && listed.attached], [true, true, 0], 'alive.js still names it, empty and shown nowhere, for the lists to leave out');
+  const closed = await until(() => !host.records.has(`opencode:${id}`));
+  await until(() => !stateRow(id));
+  eq([!!closed, stateRow(id), alive.has(sid, id), (tableRow(id) || {}).open === true], [true, null, false, false],
+    'closed before its first message, the host closes it: the state file and alive.js no longer name it, and the session table has no open row of it');
 
   /* ── Its first message lists it, also with no window ── */
   const w2 = window();

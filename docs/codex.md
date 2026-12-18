@@ -122,6 +122,8 @@ On a sub-agent's page, click the back arrow, the sub-agent's dot or its name in 
 
 Under each reply are **Copy** and **Bookmark**. They stay visible under the last reply. Under an earlier reply, they appear only while your pointer is over that reply. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
 
+When your pointer is over one of your messages, a row of buttons appears under it: **Copy message**, **Edit message** on your latest message, and **Fork from here** and **Rewind to here** when no turn is running. In a narrow page, such as a narrow sidebar, **Fork from here** and **Rewind to here** show only their icons. Hover over an icon to see its name.
+
 Open **More** to see which Codex memories the reply cited, or choose **Auto-review stats** for the actions Codex's [automatic review](#automatic-review) approved or denied in that turn. If the turn ran hooks, **Hook stats** in the same menu lists them.
 
 ### The message box
