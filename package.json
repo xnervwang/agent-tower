@@ -1707,7 +1707,7 @@
           "default": 10,
           "minimum": 0,
           "maximum": 50,
-          "markdownDescription": "The number of conversations closed in this window that the **Recently closed** section of the **Conversations** list shows. 0 hides the section."
+          "markdownDescription": "The number of recently closed conversations, closed in this window or another on this machine, that the **Recently closed** section of the **Conversations** list shows. 0 hides the section."
         },
         "agentTower.sessions.hideBackground": {
           "type": "boolean",

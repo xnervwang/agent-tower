@@ -4135,8 +4135,22 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     check(!!await until(() => sl.evaluate(() => { const s = document.querySelector('.sl-section[data-key="closed"]'); return !s || s.classList.contains('sl-hidden'); }), 8000, 300),
       'with agentTower.sessions.recentlyClosed 0 the section goes');
     await setting('agentTower.sessions.recentlyClosed', null);
+    /* Another window, of another project, closes a conversation this list has, later: it is in Recently closed here too.
+       That window is a line in the machine's history (src/closed-history.js). */
+    const history = path.join(profile.shared, 'session-list', 'closed.json');
+    const putHistory = (edit) => { const d = JSON.parse(fs.readFileSync(history, 'utf8')); d.closed = edit(d.closed); fs.writeFileSync(`${history}.tmp`, JSON.stringify(d)); fs.renameSync(`${history}.tmp`, history); };
+    const otherKey = JSON.stringify(['codex', 'sl-month']);
+    check(fs.existsSync(history) && JSON.parse(fs.readFileSync(history, 'utf8')).closed.some((c) => c.k === JSON.stringify(['codex', 'sl-quiet'])),
+      'the closing is in the machine\'s history in the shared folder', fs.existsSync(history) ? fs.readFileSync(history, 'utf8').slice(0, 400) : 'no file');
+    putHistory((list) => [{ k: otherKey, at: Date.now(), where: 'tab', p: 'another-project' }, ...list]);
+    const both = await slWait((r) => slFind(r, SLT.month, 'closed') && slFind(r, SLT.quiet, 'closed'), 10000);
+    check(!!both && both.filter((r) => r.section === 'closed').map((r) => r.title).slice(0, 2).join('|') === `${SLT.month}|${SLT.quiet}`
+      && (both.find((r) => r.title === SLT.month && r.section !== 'closed') || {}).stripe === 'closed',
+    'a conversation another window closed later is in Recently closed too, first, with the grey stripe on its own row', both && both.filter((r) => [SLT.month, SLT.quiet].includes(r.title)));
     await exec('agentTower.reopenClosedConversation');
-    check(!!await frontIs(SLT.quiet), 'Reopen Closed Conversation opens it again in a tab');
+    check(!!await frontIs(SLT.quiet), 'Reopen Closed Conversation opens again the one closed in this project\'s window, though the other window closed one later');
+    putHistory((list) => list.filter((c) => c.k !== otherKey));
+    check(!!await slWait((r) => !slFind(r, SLT.month, 'closed'), 10000), 'and the other window\'s closing leaves Recently closed when the history drops it');
   });
 
   /* A conversation its agent still runs with no tab open (a Session's `live`), as the conversation host keeps one whose
@@ -5956,7 +5970,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
      sources registered. Before the window opens, lib/cc-earlier.js writes the conversations' transcripts into the
      window's Claude Code folder, Claude Code Plus's title colours and pins into its global storage folder, and Claude
      Code's archive, the project's groups (one folded) and its unread marks into its global state in VS Code's state
-     database. Claude Code Plus itself is not installed; only its files are there. */
+     database; and into the project folder's workspace state, the conversations Agent Plus's list and Claude Code
+     Plus's listed as recently closed there. Claude Code Plus itself is not installed; only its files are there. */
   if (!picked || picked.has('cc-earlier-lists')) {
     const ccEarlier = require('./lib/cc-earlier');
     const CCW = path.join(path.dirname(profile.folder), 'cc-earlier-project');
@@ -5966,7 +5981,8 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await step('cc-earlier-lists', async () => {
       await showSessions('agentTower.sessions');
       const { ids, titles } = seeded;
-      const rows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
+      /* A row of Recently closed repeats one of another section, so only those of the other sections are looked at here. */
+      const rows = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section:not([data-key="closed"]) .sl-row')].filter((r) => r._row).map((r) => ({ s: r._row.s, id: r._row.id, title: r._row.title,
         color: r._row.color || '', pinned: !!r._row.pinned, archived: !!r._row.archived, unread: !!r._row.unread,
         group: r.closest('.sl-section').querySelector('.sl-head-label').textContent }))).catch(() => []);
       const sections = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section')].map((x) => ({ label: (x.querySelector('.sl-head-label') || {}).textContent || '',
@@ -5997,6 +6013,19 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       check(!changed.length, 'Claude Code Plus\'s files are left as they were', changed);
       await page.mouse.move(5, 5);
       await look('cc-earlier-lists', { expect: `The Conversations side bar of Agent Tower with Claude Code conversations of the project. A group named ${seeded.group} holds ${titles.grouped}; a group named ${seeded.folded} is folded, its conversation not shown; under Ungrouped, ${titles.coloured} has its title in red, ${titles.pinned} has the pin mark, ${titles.unread} has the orange dot of an unread reply and ${titles.renamed} shows that title, not its first prompt (titles cut short in a narrow side bar); ${titles.archived} is not among those rows, and Archived counts 1.` }, sidebarBox());
+      /* The closings the earlier lists kept in this workspace, newest first, in Recently closed. */
+      if (!seeded.closed.by) note('cc-earlier-lists: nothing here could write VS Code\'s workspace state database; the carry of Recently closed is not checked');
+      else {
+        const closedIds = () => sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="closed"] .sl-row')].filter((r) => r._row).map((r) => r._row.id)).catch(() => []);
+        const carried = await until(async () => { const ids = await closedIds(); return ids.length === seeded.closed.ids.length ? ids : null; }, 20000, 500) || await closedIds();
+        const used = ccEarlier.storageOf(profile.user, CCW);
+        check(JSON.stringify(carried) === JSON.stringify(seeded.closed.ids),
+          'the conversations Agent Plus\'s list and Claude Code Plus\'s listed as recently closed in this workspace are in Recently closed, the latest first',
+          { carried, want: seeded.closed.ids, storage: used, seeded: seeded.closed.dirs, seededHere: seeded.closed.dirs.includes(used) });
+        await slOpen('Recently closed');
+        const times = await sl.evaluate(() => [...document.querySelectorAll('.sl-section[data-key="closed"] .sl-row .sl-time')].map((t) => t.textContent)).catch(() => []);
+        check(times.length === 2 && times.every((t) => /^closed \d+m$/.test(t)), 'each says how long ago it was closed then', times);
+      }
     });
     await shut();
   }

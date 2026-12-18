@@ -85,7 +85,7 @@ To create a group first, click **New Group**, the button after **New Session** i
 
 ## Sections of the list
 
-You'll find each conversation in one section: its group, **Ungrouped** or **Archived**. From top to bottom, the list shows **Account & usage**, **Recently closed**, your groups in the order you set, **Ungrouped** and **Archived**. Each conversation you closed in this window has a second row in **Recently closed**.
+You'll find each conversation in one section: its group, **Ungrouped** or **Archived**. From top to bottom, the list shows **Account & usage**, **Recently closed**, your groups in the order you set, **Ungrouped** and **Archived**. A conversation in this window's list has a second row in **Recently closed** if you closed it in any VS Code window on this machine, unless a window still shows it or its agent still runs it in the background.
 
 Section names appear in capital letters, such as `UNGROUPED`. The count in each header tells you how many rows in that section match your filter, your search and the agents you've chosen to show.
 
@@ -99,7 +99,7 @@ Once you narrow the list with a filter or search, you see only sections with mat
 
 | Part | What it tells you |
 | --- | --- |
-| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. Muted blue, halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the last 50 conversations closed in this window, and not open anywhere now |
+| Stripe at the start | Solid blue: open in this window. Blue outline: open somewhere else: another VS Code window, a terminal or another program. Muted blue, halfway between the solid blue and grey: no tab or window shows it, but its agent still runs it in the background; it counts as open, stays out of `Recently closed`, and clicking it opens it in this window again. Grey: one of the 50 conversations in this list closed most recently in any VS Code window on this machine, and not open anywhere now |
 | Agent logo | The agent the conversation runs in |
 | Dot on the logo | Red: it waits for you: a dialog, a message from another conversation held for you to review, or a question in its plan asked after your last message. Red ring: such a plan question while a turn or background work still runs. Green: a turn is running. Green ring: only background work is running. No dot: none of these |
 | Title | Bold, on a tinted row, for the conversation in front; in the title colour you picked |
@@ -260,11 +260,13 @@ Look in `Recently closed` for conversations you closed in this window, either in
 
 `Recently closed` shows up to 10 conversations by default. Set `agentTower.sessions.recentlyClosed` to change the number, or set it to 0 to hide the section. The most recently closed conversation comes first, and each row shows `closed <age>`.
 
-This section leaves out conversations that are open in this window or that their agent still runs in the background.
+Agent Tower records a conversation as closed when its chat tab or the sidebar showing it closes. `Recently closed` includes conversations in this window's list that you closed in any VS Code window on this machine. For example, if you close a conversation in a window on one Git worktree, it also appears in `Recently closed` in a window on another worktree of the same repository (see [What the list shows](#what-the-list-shows)).
 
-In the other sections, a grey stripe marks the last 50 conversations you closed in this window. Reloading the window keeps the history used by both `Recently closed` and the grey stripes. Temporary conversations don't appear in that history.
+This section leaves out a conversation while it's open in this window, while another VS Code window on this machine shows it, or while its agent still runs it in the background.
 
-Run **Agent Tower: Reopen Closed Conversation** from the view's **...** menu or the Command Palette to reopen the most recently closed conversation that isn't open in this window. It opens where you had it. If there's no conversation to reopen, VS Code's **Reopen Closed Editor** runs instead.
+In the other sections, a grey stripe marks the 50 conversations in this window's list that you closed most recently. Every VS Code window on this machine reads the same history from `~/.agent-work-plan/session-list/closed.json`. Reloading or closing a window keeps the history used by both `Recently closed` and the grey stripes. Temporary conversations don't appear in that history.
+
+Run **Agent Tower: Reopen Closed Conversation** from the view's **...** menu or the Command Palette. Of those 50 conversations, the command reopens the one you closed most recently in a window of this [project](#what-the-list-shows). The project is the saved workspace file or the first workspace folder. If you closed none of those conversations in a window of this project, the command reopens the one you closed most recently in any window. It opens where you had it, in a tab or the sidebar. If there's no conversation to reopen, VS Code's **Reopen Closed Editor** runs instead.
 
 ## Organize, archive and delete conversations
 
@@ -300,7 +302,7 @@ Above the list, you see `Restricted Mode: the list shows conversations and chang
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `agentTower.sessions.recentlyClosed` | `10` | How many conversations closed in this window [Recently closed](#reopen-a-closed-conversation) lists, 0 to 50; 0 hides the section |
+| `agentTower.sessions.recentlyClosed` | `10` | How many recently closed conversations [Recently closed](#reopen-a-closed-conversation) lists, 0 to 50; 0 hides the section |
 | `agentTower.sessions.hideBackground` | `true` | Hides [background runs, sub-agents and empty conversations](organize-conversations.md#show-background-runs-sub-agents-and-empty-conversations) |
 | `agentTower.chat.reopenClosedSessionShortcut` | `true` | Ctrl+Shift+T (Cmd+Shift+T on macOS) [reopens the conversation closed last](#reopen-a-closed-conversation) when the last editor tab you closed in the window was a conversation tab |
 
