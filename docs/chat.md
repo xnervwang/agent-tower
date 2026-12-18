@@ -184,7 +184,7 @@ While a command is running, select **Run in background** under the line to move 
 
 On a Claude Code or OpenCode page, a thinking row shows `Thinking…`, then how long the model thought, such as `Thought for 12s`. Click the row to read the reasoning. With focus outside a text field, press Ctrl+O (also on macOS) to open all thinking rows, or to close them if they're all open.
 
-If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
+A long command output shows some of its lines and a count of the others, such as `395 more lines`. Select the count, or **Show more** under a box with a line cut short, to see more of it, and **Show less** to fold it again. If a tool call's **IN** or **OUT** box cuts off text, contains a line wider than the box or folds long command output, click the box to read the full text in a read-only editor tab. In Claude Code and OpenCode, select **Open diff** on a successful edit or write to see the change in VS Code's diff editor. The diff opens in the same group as a [request's diff](#where-a-requests-diff-opens) would.
 
 Use the subagent filter under the message box to show all rows, just the main agent's rows (**Main**), or one subagent's rows.
 

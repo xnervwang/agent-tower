@@ -944,9 +944,39 @@
       (node.cxMarks || (node.cxMarks = {}))[cls] = !!on;
     }
     const marksBack = (node) => { for (const [cls, on] of Object.entries(node.cxMarks || {})) node.classList.toggle(cls, on); };
+    /* The width of the scroll bar of a command's output box `pre` while its lines scroll in it: 0 while they do not, or
+       where the box is not laid out. */
+    function barOf(pre) {
+      const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
+      if (!win || typeof win.getComputedStyle !== 'function' || !(pre.offsetWidth > 0)) return 0;
+      const cs = win.getComputedStyle(pre);
+      return Math.max(0, pre.offsetWidth - pre.clientWidth - (parseFloat(cs.borderLeftWidth) || 0) - (parseFloat(cs.borderRightWidth) || 0));
+    }
+    /* Copy output kept clear of the scroll bar of the box under it (`entry.outPre`), which shows once the whole output
+       scrolls in the box: moved left by the bar's width (--cx-out-bar), measured once the box is laid out and again
+       whenever it changes size, not as each row is drawn. One observer for the page. */
+    const barButtons = new WeakMap();
+    let barWatch = null;
+    function offBar(pre, b) {
+      if (!b.style || typeof b.style.setProperty !== 'function') return;
+      const w = barOf(pre);
+      const v = w > 0 ? `${w}px` : '';
+      if (b.style.getPropertyValue('--cx-out-bar') === v) return;
+      if (v) b.style.setProperty('--cx-out-bar', v);
+      else b.style.removeProperty('--cx-out-bar');
+    }
+    function watchBar(entry) {
+      const pre = entry.outPre;
+      const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
+      if (!win || typeof win.ResizeObserver !== 'function' || barButtons.get(pre) === entry.cxCopyOut) return;
+      if (!barWatch) barWatch = new win.ResizeObserver((list) => { for (const r of list) { const b = barButtons.get(r.target); if (b) offBar(r.target, b); } });
+      barButtons.set(pre, entry.cxCopyOut);
+      barWatch.observe(pre);
+    }
     /* The Copy output button over a command's output (`entry.outBox`), shown while the pointer is over the output or the
        button has the focus, which copies what the command printed, without the line the engine adds after it (its exit
-       code, or that it was declined), as Codex's Shell card copies its output. */
+       code, or that it was declined), as Codex's Shell card copies its output. It keeps clear of the box's scroll bar
+       (watchBar). */
     function copyOutput(entry, item) {
       if (!entry.cxCopyOut) {
         const b = el('button', 'cx-copy-out');
@@ -964,6 +994,7 @@
       }
       if (entry.cxCopyOut.parentNode !== entry.outBox) entry.outBox.append(entry.cxCopyOut);
       entry.cxCopyOut.hidden = declinedCommand(item);
+      if (entry.outPre) watchBar(entry);
     }
     /* A file change whose lines Codex does not give says why under its row, as Codex's page writes it (DIFF_EMPTY): Diff
        too large to preview for a change that went through with no diff to show, Contents deleted for a file it deleted
