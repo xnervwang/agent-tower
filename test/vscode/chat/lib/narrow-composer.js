@@ -142,6 +142,18 @@ function roughNow() {
   return { problems, cut, lines: rows.map((r) => r.parts.map(name)) };
 }
 
+/* Runs in the page; touches a class on the model's pill and puts it back, which composer-fit.js's MutationObserver
+   takes as a change to the row, so that it works the row out again from none on its next frame. Resolves with
+   'frames' once two frames have passed, or with 'no frame' if none came within a second. */
+function refitRow() {
+  const model = document.querySelector('#tools .model-pill');
+  if (!model) return Promise.resolve('no model pill');
+  model.classList.add('nc-refit');
+  model.classList.remove('nc-refit');
+  const frames = new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done('frames'))));
+  return Promise.race([frames, new Promise((done) => setTimeout(() => done('no frame'), 1000))]);
+}
+
 /* t: { page, call, check, shot, until, sleep, frameWith, folder } */
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith, folder } = t;
@@ -178,7 +190,8 @@ async function run(t) {
       send: box(document.getElementById('send')), first: box(shown.find((e) => !e.matches('.model-pill, .ctx-pill')) || null),
       fit: tools.dataset.fit || '', squeeze: tools.dataset.squeeze || '', rows: document.getElementById('composer').dataset.fit || '',
       modelCut: (() => { const m = document.getElementById('model'); return !!m && m.scrollWidth > m.clientWidth + 1; })(),
-      words: btn && !btn.hidden ? btn.innerText.trim() : '' };
+      words: btn && !btn.hidden ? btn.innerText.trim() : '', lowered: tools.dataset.lowered || '',
+      labelWidths: btn ? [btn.scrollWidth, btn.clientWidth] : null };
   });
   const pillLook = () => chat.evaluate(pillLookNow);
   const same = (a, b) => !!a && !!b && Math.abs(a.mid - b.mid) <= 4;
@@ -194,6 +207,16 @@ async function run(t) {
   if (narrow) {
     await picture('n01-narrow-selection', { features: ['narrow message box with a selection'], part: EDITOR,
       expect: 'The chat on the left, about 400 pixels wide, a little over a third of the editor area, with narrow-rules.txt on the right, lines 3 to 5 selected. Under the chat\'s message box: on one line the model\'s name and, after it, a pill "3 lines selected" with its lines icon and a ×, the words whole; on the line under it the buttons (+, /, the context ring, information, Focus view, sound) and, at the right end, the mode and the send button. No third line, and nothing cut short with an ellipsis.' });
+  }
+  /* What the row's fitting took (composer-fit.js data-lowered) and what is rough in it as the check read it, then the
+     same once the row has been worked out again, which tells a fit that went stale from one that lays the row out so. */
+  if (chat) {
+    const rough = await chat.evaluate(roughNow).catch(() => null);
+    const refit = await chat.evaluate(refitRow).catch((e) => `failed: ${e.message}`);
+    const again = await rowNow().catch(() => null);
+    const roughAgain = await chat.evaluate(roughNow).catch(() => null);
+    const brief = (r, g) => (r ? { lowered: r.lowered, words: r.words, whole: r.whole, label: r.labelWidths, pill: r.pill, cut: g && g.cut, lines: g && g.lines } : null);
+    console.log(`  note  narrow composer: about 360 pixels wide, as read ${JSON.stringify(brief(n, rough))}; worked out again (${refit}) ${JSON.stringify(brief(again, roughAgain))}`);
   }
 
   // N3. From just over 400 pixels to wide: one line with every part whole, squeezed where only that fits (the pill
