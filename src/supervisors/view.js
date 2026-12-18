@@ -58,7 +58,8 @@ const plain = (t) => titleMarks.withoutMarks(String(t || '')).trim();
 /* The placeholder title the Claude Code and OpenCode sources give an untitled conversation
    (chat/src/host/engine-source.js untitledOf, chat/src/host/agenttower-source.js toConversation). The panel names a
    conversation with this title as one with no title: "this new conversation" in its heading, its key in the Supervisor
-   box and its session id on its row, as Claude Code Plus's panel does. */
+   box and its session id on its row, as Claude Code Plus's panel does. One that has had no message yet (the session
+   table's `empty`, src/supervisors/window.js) is named New conversation there instead: its id is all it would show. */
 const PLACEHOLDER = 'New conversation';
 const titled = (t) => { const s = plain(t); return s === PLACEHOLDER ? '' : s; };
 const DOT = { working: 'working', background: 'background', waiting: 'waiting' };
@@ -115,7 +116,7 @@ function subjectsOf(svc, list, t, isOpen) {
   for (const c of list) {
     if (seen.has(c.key) || !(t[c.key] || (c.supervises === true && isOpen(c)))) continue;
     seen.add(c.key);
-    out.push({ key: c.key, name: titled(c.title) || titled(svc.titleOf(c.key)) || c.key, agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
+    out.push({ key: c.key, name: titled(c.title) || titled(svc.titleOf(c.key)) || (c.empty === true ? PLACEHOLDER : c.key), agent: agentOf(c.key, c), at: Number(c.lastActiveAt) || 0 });
   }
   for (const k of Object.keys(t)) if (!seen.has(k) && keys.parse(k)) out.push({ key: k, name: titled(svc.titleOf(k)) || k, agent: agentOf(k, null), at: 0 });
   return out.filter((o) => t[o.key] || !table.stewardsOf(t, o.key).length)
@@ -195,13 +196,13 @@ function model(svc, front, opts = {}) {
     const procs = processLines.processLines(label, c.procs, stampOf);
     const plan = ticked ? planOf(c.plan) : null;
     const old = procs.length ? processStop.oldOne(c.procs, opts.windows, c.key) : null;
-    rows.push({ key: c.key, title: titled(c.title) || c.sessionId, label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
+    rows.push({ key: c.key, title: titled(c.title) || (c.empty === true ? PLACEHOLDER : c.sessionId), label, dot: DOT[c.activity] || '', ticked, role, supervisor: !!t[c.key],
       lead: lead && lead !== key ? { key: lead, name: nameOf(lead) } : null, pending,
       eyes: table.stewardsOf(t, c.key).filter((s) => s !== key).map((s) => ({ key: s, name: nameOf(s), lead: s === lead })),
       at: activeAt(c), ago: agoOf(nowMs - activeAt(c), activeAt(c)), unseen: c.unseen === true, state: ticked ? stateOf(c) : '',
       doing: plan && Array.isArray(plan.doing) ? plan.doing.slice() : [], questions: plan && Array.isArray(plan.asks) ? plan.asks.length : 0,
       processes: procs.length ? procs.length - 1 : 0, processesText: procs.join('\n'),
-      old, stoppable: !!old && canStop(c.sourceId) });
+      old, stoppable: !!old && canStop(c.sourceId), ...(c.empty === true ? { empty: true, cwd: String(c.cwd || '') } : {}) });
   }
   /* The windows' entries, by the conversations they show; the one that shows the conversation in front first. A Claude
      Code conversation goes in the group of the window that shows it, another agent's in the group of its agent, as in
@@ -209,8 +210,11 @@ function model(svc, front, opts = {}) {
   const wins = (Array.isArray(opts.windows) ? opts.windows : []).filter((w) => w && Array.isArray(w.sessions));
   const frontWin = wins.find((w) => w.sessions.includes(key));
   const groups = new Map();
+  /* A new conversation no window's entry names yet, as one whose window has not written its entry since: the window
+     whose first folder is its folder. */
+  const firstIn = (cwd) => (cwd ? wins.find((x) => Array.isArray(x.folders) && x.folders[0] && path.resolve(String(x.folders[0])) === path.resolve(cwd)) : null);
   for (const r of rows) {
-    const w = keys.isClaude(r.key) ? wins.find((x) => x.sessions.includes(r.key)) : null;
+    const w = keys.isClaude(r.key) ? wins.find((x) => x.sessions.includes(r.key)) || (r.empty ? firstIn(r.cwd) : null) : null;
     const gk = w ? `w:${w.pid}` : `s:${r.label}`;
     if (!groups.has(gk)) groups.set(gk, { key: gk, name: w ? windowLabel(w) : r.label, rank: w ? (w === frontWin ? 0 : 1) : 2, rows: [] });
     groups.get(gk).rows.push(r);
@@ -220,7 +224,7 @@ function model(svc, front, opts = {}) {
     out.groups.push(g);
   }
   out.groups.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
-  for (const g of out.groups) delete g.rank;
+  for (const g of out.groups) { delete g.rank; for (const r of g.rows) delete r.cwd; }
   return out;
 }
 

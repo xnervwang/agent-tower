@@ -144,6 +144,8 @@ function create(deps) {
         work: had.work || workOf(sourceId, sessionId),
         /* Archived in the session list: a supervisor that is gives up its leads at once (service.js). */
         archived: had.archived === true || archivedOf(sourceId, sessionId),
+        /* It has had no message yet, as the conversation host says (src/agent-host/state.js `empty`): a new conversation. */
+        empty: (c && c.empty === true) || had.empty === true,
       }));
       /* The background work it started that ended without finishing (the notices' `ended`), as this window's chat pages,
          the other windows (their attention files) and the conversation host (its state file, below) heard of it. */
@@ -166,9 +168,13 @@ function create(deps) {
         c.endedAt = Math.max(c.endedAt, Number(h.quietAt) || 0);
         const ended = mergeEnded(c.endedWork, h.endedWork);
         if (ended.length) c.endedWork = ended;
+        if (h.empty === true) c.empty = true;
         continue;
       }
-      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '' },
+      /* One that has had no message yet, which no window shows, is no conversation of the user's: a New Conversation
+         tab closed before its first message, kept by the host for a while as any conversation no window shows. */
+      if (h.empty === true && !(Number(h.attached) > 0)) continue;
+      add(h.sourceId, h.sessionId, { title: h.title, cwd: h.cwd, lastActiveAt: h.lastActiveAt, label: HOST_LABELS[h.engine] || '', empty: h.empty === true },
         { activity: h.state, waitingFor: h.waitingFor || null, lastReplyAt: h.lastReplyAt || 0, quietAt: h.quietAt || 0, lastActiveAt: h.lastActiveAt, endedWork: h.endedWork });
     }
     return [...out.values()];
