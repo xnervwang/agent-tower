@@ -54,7 +54,7 @@ const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
    request, the header's title and its padding, whether the log scrolls, and the body's classes. */
 function readColumn(has) {
   const q = (n) => Math.round(n * 100) / 100;
-  const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: q(b.left), right: q(b.right) }; };
+  const box = (e) => { if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { left: q(b.left), right: q(b.right), top: q(b.top), bottom: q(b.bottom) }; };
   const log = document.getElementById('log');
   const cs = getComputedStyle(log);
   const lb = log.getBoundingClientRect();
@@ -96,6 +96,7 @@ function readColumn(has) {
     pinned: pin && !pin.hidden ? box(pin) : null, composer: box(document.getElementById('composer')),
     ink: pinWords ? { words: paint(getComputedStyle(pinWords).color), strong: paint(probe('var(--at-ink-strong)')) } : null,
     card: box(document.querySelector('#log .permission:not(.settled)')),
+    railShown: (() => { const r = document.getElementById('rail'); return !!r && r.getClientRects().length > 0 && getComputedStyle(r).visibility !== 'hidden'; })(),
     look: pin && !pin.hidden ? pinLook(pin, paint, probe) : null,
     head: title && title.getClientRects().length ? { title: box(title).left, padLeft: parseFloat(getComputedStyle(head).paddingLeft), padRight: parseFloat(getComputedStyle(head).paddingRight), cc: head.classList.contains('cc-head') } : null,
   };
@@ -245,6 +246,9 @@ async function run(t) {
     const waiting = await until(async () => { const v = await read(); return v && v.card && v.composer ? v : null; }, 10000, 300) || await read();
     check(!!waiting && !!waiting.card && near(waiting.card.left, waiting.composer.left) && near(waiting.card.right, waiting.composer.right),
       `a page ${waiting ? waiting.vw : '?'} pixels wide: the Edit's open request is as wide as the message box, over it`, waiting);
+    const railMeets = !!waiting && !!waiting.rail && waiting.railShown && !!waiting.card && waiting.rail.right > waiting.card.left + NEAR && waiting.rail.left < waiting.card.right - NEAR
+      && waiting.rail.bottom > waiting.card.top + NEAR && waiting.rail.top < waiting.card.bottom - NEAR;
+    check(!!waiting && !railMeets, 'the rail does not meet the waiting card', waiting && { rail: waiting.rail, card: waiting.card });
     const allow = `#log .permission:not(.settled) button[data-decision="allowOnce"][data-request="${card.request}"]`;
     await noHooksAsk();
     await C.tap(f, allow);

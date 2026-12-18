@@ -5,10 +5,10 @@
 'use strict';
 /*
  * A minute after the window starts, the plans of Codex conversations that no longer exist are deleted from Agent
- * Tower's plan folder in Codex's home, with the files beside them. A conversation whose
- * rollout is gone can never be resumed, so its plan is a file nothing reaches; left alone they only accumulate.
- * Deleting a conversation here removes its files at once (src/workplan removeThreadPlan); this catches the ones deleted
- * elsewhere, as by Codex itself or a terminal.
+ * Tower's plan folder in Codex's home, with the files beside them. A conversation whose rollout is gone can never be
+ * resumed, so its plan is a file nothing reaches; left alone they only accumulate. Deleting a conversation here removes
+ * its files at once (src/workplan removeThreadPlan); this catches the ones deleted elsewhere, as by Codex itself or a
+ * terminal.
  *
  *   live      the thread ids that have a rollout under sessions/ or archived_sessions/, read by file name. A folder
  *             there that cannot be read leaves the set unknown, and then nothing is deleted.

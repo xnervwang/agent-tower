@@ -12,8 +12,8 @@
 .code[data-diagram="source"] > .diagram-picture {
   display: none;
 }
-/* While the picture is drawn, "Drawing diagram…" stands over the code, which keeps its room unseen, so that the block
-   changes its height once, when the picture comes, rather than first shrinking to the line of words. */
+/* While the picture is drawn, "Drawing diagram…" stands over the code, which is hidden but keeps its height, so that
+   the block changes its height once, when the picture comes, rather than first shrinking to that one line of text. */
 .code[data-diagram="waiting"] {
   position: relative;
 }

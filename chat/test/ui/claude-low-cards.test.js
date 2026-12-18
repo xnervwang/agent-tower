@@ -265,7 +265,7 @@ test('a question card under 330 at least 868px wide has its answers\' words besi
   A.besideMarks(two, 245);
   assert.deepEqual([...two.card.attrs.keys()].sort(), ['data-holds-height', 'data-notes-beside', 'data-takes-room']);
   const rules = sheet('claude-ask-room.css');
-  assert.equal(of(rules, `${ASK}[data-holds-height] .q-form`).height, 'var(--room)');
+  assert.equal(of(rules, `${ASK}[data-holds-height] .q-form`).height, 'calc(var(--room) - var(--always-row, 0px))');
   const field = of(rules, `${ASK}[data-notes-beside] .q-field`);
   assert.deepEqual([field.display, field['grid-template-columns'], field['row-gap']],
     ['grid', '8px max(16px, .7em) 6px var(--q-mark) 6px fit-content(30%) 6px minmax(0, 1fr) 8px', '2px']);
@@ -297,7 +297,7 @@ test('under 330 a box that scrolls takes the hint\'s place while that makes it t
   assert.ok(!same.card.attrs.has('data-no-hint'), 'nor one that would not grow');
   const rules = sheet('claude-ask-room.css');
   assert.equal(of(rules, `${ASK}[data-no-hint] .prompt-hint`).display, 'none');
-  assert.equal(of(rules, `${ASK}[data-view-under~="330"][data-no-hint] .q-form`)['max-height'], 'max(4 * var(--q-em), var(--room) - 5.8 * var(--q-em))');
+  assert.equal(of(rules, `${ASK}[data-view-under~="330"][data-no-hint] .q-form`)['max-height'], 'calc(max(4 * var(--q-em), var(--room) - 5.8 * var(--q-em)) - var(--always-row, 0px))');
 });
 
 /* ---------- the rest of a waiting card ---------- */

@@ -6,7 +6,8 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-call-entries]`, for the window test of
  * the ways into a call's result or file a Claude Code page's rows give (lib/claude-call-entries.js): the model greps a
- * folder for lines, greps it for files, globs it, edits a cell of a notebook in it, and runs a command in the
+ * folder for lines, greps it for files, globs it, edits a cell of a notebook that is not there, which fails, edits a
+ * cell of a notebook in it, and runs a command in the
  * background, then ends its turn. The command runs on until the step opens the gate ENTRIES.end (t7-bg-kit.js), when its
  * task ends. Each file is written first; the results are as the program gives them, with its account of each call. The
  * ids and words are made up.
@@ -20,6 +21,10 @@ const ENTRIES = Object.freeze({
   files: Object.freeze({ 'sum.py': 'def total(rows):\n    return sum(rows)\n\ndef total_by(kind):\n    return 0\n', 'cli.py': 'from sum import total\n', 'notes.md': 'Totals by month.\n' }),
   notebook: 'entries/books/calc.ipynb',
   cell: 'c1',
+  /* A notebook the turn edits that is not there, and what the program says then. */
+  gone: 'entries/books/gone.ipynb',
+  goneSource: 'plot(sizes)',
+  goneSaid: 'Notebook file does not exist.',
   serve: Object.freeze({ command: 'python3 -m http.server 8765', description: 'Serve the books folder', run_in_background: true }),
   task: 'b4wq7n2kx',
   printed: 'Serving HTTP on 0.0.0.0 port 8765\n',
@@ -47,6 +52,9 @@ async function play(ctx) {
   const s = searches(at(ENTRIES.folder));
   for (const k of ['lines', 'files']) ctx.result(call('Grep', s[k].input), s[k].text, s[k].meta);
   ctx.result(call('Glob', s.glob.input), s.glob.text, s.glob.meta);
+  const gone = call('NotebookEdit', { notebook_path: at(ENTRIES.gone), cell_id: ENTRIES.cell, new_source: ENTRIES.goneSource });
+  ctx.out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: gone, content: ENTRIES.goneSaid, is_error: true }] },
+    parent_tool_use_id: null, ...ctx.base() });
   ctx.result(call('NotebookEdit', { notebook_path: at(ENTRIES.notebook), cell_id: ENTRIES.cell, new_source: 'x = 2' }), `Updated cell ${ENTRIES.cell} with x = 2`,
     { new_source: 'x = 2', cell_id: ENTRIES.cell, cell_type: 'code', language: 'python', edit_mode: 'replace' });
   const serve = call('Bash', ENTRIES.serve);

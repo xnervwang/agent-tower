@@ -20,9 +20,8 @@
  *
  *   asked     the user asked for this rename: the latest message here before the call that speaks for the user is one
  *             the user typed, at most ASKED_MS old, else it is refused. One a supervisor passed on for the user speaks
- *             for the user but is not the user asking, so it refuses the rename too; one a
- *             plugin added or another conversation sent is passed over. Only the width is checked, and the rename is
- *             recorded as the user's.
+ *             for the user but is not the user asking, so it refuses the rename too; one a plugin added or another
+ *             conversation sent is passed over. Only the width is checked, and the rename is recorded as the user's.
  *   suggest   nothing is renamed: a title that passes the width and stale-word checks goes into the conversation's
  *             suggestions (outcome `suggested`), and one already there is refused.
  *   neither   the record of who set the current title (not the user's, and not renamed by the conversation or a
@@ -33,13 +32,12 @@
  * the plugin makes, is read every second while a conversation is open here, and Codex's every half second all the
  * time; any file there older than ten minutes is removed.
  *
- * With the transcriptOf dependency described below, a window can take a rename request for a Claude Code
- * conversation running in a terminal or under claude --bg even if no window shows it. The window confirms the
- * call from the conversation's transcript instead of its own events. If another process has the conversation
- * open, the Claude Code engine refuses the rename because that process would write the old title back. The window
- * replies with the reason without waiting for a timeout. With rolloutOf, the same holds for a Codex conversation no
- * window shows, confirmed from its rollout: a set_title call, or a shell command that runs
- * retitle.py with the title.
+ * With the transcriptOf dependency described below, a window can take a rename request for a Claude Code conversation
+ * running in a terminal or under claude --bg even if no window shows it. The window confirms the call from the
+ * conversation's transcript instead of its own events. If another process has the conversation open, the Claude Code
+ * engine refuses the rename because that process would write the old title back. The window replies with the reason
+ * without waiting for a timeout. With rolloutOf, the same holds for a Codex conversation no window shows, confirmed
+ * from its rollout: a set_title call, or a shell command that runs retitle.py with the title.
  */
 const fs = require('fs');
 const path = require('path');

@@ -14,8 +14,8 @@
  * An assistant message carries `cost` (USD) and `tokens` { input, output, reasoning, cache: { read, write } } in both.
  * Replayed chunks name the message they belong to (2.x `msg_X`, `msg_X:reasoning:0`; 1.x a message or a part id) and
  * tool calls their call id, which is what the lookup is keyed by. A reasoning part has its own `time` { created,
- * completed } (start and end on 1.x), how long the model thought; 2.x numbers a message's reasoning parts among
- * themselves, from 0, in the `:reasoning:<n>` of their chunks.
+ * completed } (start and end on 1.x); 2.x numbers a message's reasoning parts among themselves, from 0, in the
+ * `:reasoning:<n>` of their chunks.
  *
  * The model an assistant message came from is 2.x's `model` { id, providerID, variant } and 1.x's `providerID`,
  * `modelID` and `variant`, the variant being the effort chosen ('default' for none). How a turn ended is 2.x's `idle`
@@ -62,12 +62,11 @@ function usedOf(tokens) {
 /*
  * { messages: Map<id, { created, done }>, calls: Map<call id, { created, done }>, users: [{ id, text, at }],
  *   assistants: Map<id, { id, order, cost, tokens, model, effort, error }>, owners: Map<part id, message id>,
- *   thoughts: Map<chunk id, { created, done }>, after: Map<user id,
- *   [assistant id]>, ends: Map<user id, { outcome, error }> } from an export, or null when it is not one. `thoughts`
+ *   thoughts: Map<chunk id, { created, done }>, after: Map<user id, [assistant id]>, ends: Map<user id,
+ *   { outcome, error }> } from an export, or null when it is not one. `thoughts`
  * holds the reasoning parts that say when they started and ended, under the id their chunks name (2.x
  * `<message>:reasoning:<n>`, or the part's own id). `after` lists the assistant messages between a user message and
- * the next, `ends` the last idle message between them (2.x), and an assistant's `error` is errorOf() its error, null
- * when it has none.
+ * the next, and `ends` the last idle message between them (2.x).
  */
 function lookupOf(exported) {
   const list = exported && Array.isArray(exported.messages) ? exported.messages : null;
@@ -198,11 +197,10 @@ function fillTurns(events, metas, lookup) {
  * { mid, call }. A user message names its own id (messageId); a turn starts when its user message was written and ends
  * when the last reply it holds was completed; text and reasoning take their message's time, tool calls their own, and
  * no event is dated earlier than the one before it.
- * Events that cannot be placed keep the time of the one before (src/host/history.js). A reasoning event whose part
- * says when it started and ended gets `durationMs`, how long the model thought, as a live one's thought is timed
- * (mapper.js): from the start of the first part of the thinking row it is part of (the reasoning events right before
- * it of the same reply) to the end of its own, so that the row says "Thought for Ns" as it did live. Returns a new
- * array.
+ * Events that cannot be placed keep the time of the one before (src/host/history.js). A reasoning event whose part says
+ * when it started and ended gets `durationMs`, timed as a live thought is (mapper.js): from the start of the first
+ * reasoning event of its thinking row (the reasoning events of the same reply right before it) to the end of its own,
+ * so that the row says "Thought for Ns" as it did live. Returns a new array.
  */
 function fillTimes(events, metas, lookup) {
   if (!lookup || !Array.isArray(events)) return Array.isArray(events) ? events.slice() : [];
@@ -217,7 +215,7 @@ function fillTimes(events, metas, lookup) {
     if (at) { ev.at = Math.max(at, cur); cur = ev.at; } else if (cur && 'at' in ev) ev.at = cur;
   };
   const thoughts = lookup.thoughts || new Map();
-  /* When the thinking row the reasoning events so far belong to began, and the reply it is of; null for none. */
+  /* The start time and reply of the thinking row the reasoning events so far belong to; null when there is none. */
   let row = null;
   for (let i = 0; i < out.length; i++) {
     const ev = out[i];
@@ -260,7 +258,7 @@ function fillTimes(events, metas, lookup) {
   return out;
 }
 
-/* A usage event of `tokens` (an assistant message's) and `cost` (null for none), or null when there is neither. */
+/* A usage event of an assistant message's `tokens` and `cost`, or null when it has neither. */
 function usageEvent(tokens, cost) {
   const used = usedOf(tokens);
   if (!used && cost === null) return null;

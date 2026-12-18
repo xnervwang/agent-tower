@@ -11,8 +11,9 @@
  * NotebookEdit's row of such a file, the file's name starts a space of the name's font and 3px after the name's last
  * letter, on the name's line, as on the Read's row of a file in a folder, the name's words still only the tool's name
  * (a NotebookEdit's "Edit notebook cell", its words the notebook's name and the cell's id);
- * the file's name is where it was first drawn once the file is found to exist and is linked; in a dark theme and then a
- * light one. The channel setting, the theme, the layout and the tab are put back as they were.
+ * the file's name is a link from the row's first drawing, as the panel links each of those four, and stays where it was
+ * first drawn; in a dark theme and then a light one. The channel setting, the theme, the layout and the tab are put back
+ * as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -124,7 +125,8 @@ async function run(t) {
     check(linked(settled), 'the Read\'s, the Edit\'s and the Write\'s file names become links once their files are found', settled.rows.map((r) => [r.tool, r.file, r.link]));
     const firsts = await c.f.evaluate(() => window.__rootGapFirst || []);
     const tops = settled.rows.filter((r) => !r.folder);
-    check(firsts.length >= 4 && firsts.some((x) => !x.link), 'the rows that draw no folder were seen as first drawn, some before their file\'s name was a link', firsts);
+    check(firsts.length >= 4 && TOP_ROWS.every(([tool]) => firsts.some((x) => x.tool === tool && x.link)),
+      'the rows that draw no folder were seen as first drawn, each file\'s name a link from the start, the NotebookEdit\'s too', firsts);
     const moved = firsts.map((x) => { const r = tops.find((y) => y.tool === x.tool && y.file === x.file); return { ...x, now: r ? r.fileStart : null }; })
       .filter((x) => x.now === null || Math.abs(x.now - x.fileStart) > SLACK);
     check(firsts.length >= 4 && !moved.length, 'each of those file names is where it was first drawn, linked or not', { firsts, now: tops.map((r) => [r.tool, r.file, r.fileStart]) });

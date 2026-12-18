@@ -16,12 +16,12 @@
  *              conversation next opens; the model file says what it will use, with `told: false` so that the window that
  *              opens it tells the user
  *
- * A model is named as the picker shows it, <provider>/<model> or the model part alone; for one the picker does not list,
- * the refusal names the models it does. A Claude Code or Codex conversation's answer and refusal name its models as
- * that agent does, without the engine's prefix (codex/<model> is <model>), as its model file does. Each change writes the model file with `change` (src/host/model-file.js), tells
- * the user in the window that shows the conversation, and writes a line to the output channel. A Claude Code
- * conversation's model or effort is not changed while the setting that keeps such a pick to its conversation is off
- * (rememberRefusal).
+ * A model is named as the picker shows it, <provider>/<model> or the model part alone; for one the picker does not
+ * list, the refusal names the models it does. A Claude Code or Codex conversation's answer and refusal name its models
+ * as that agent does, without the engine's prefix (codex/<model> is <model>), as its model file does. Each change
+ * writes the model file with `change` (src/host/model-file.js), tells the user in the window that shows the
+ * conversation, and writes a line to the output channel. A Claude Code conversation's model or effort is not changed
+ * while the setting that keeps such a pick to its conversation is off (rememberRefusal).
  *
  * No editor API here.
  */
@@ -67,8 +67,8 @@ const asNamed = (engine, model) => {
 
 /* Why a supervisor may not change a Claude Code conversation's model or effort while `remember` ({ model, effort }, the
    settings rememberModelPerConversation and rememberEffortPerConversation under `section`) keeps a pick for every
-   conversation; '' when it may. With either setting off, a pick becomes Claude Code's own
-   default (src/engines/claude/index.js setRemember). */
+   conversation; '' when it may. With either setting off, a pick becomes Claude Code's own default
+   (src/engines/claude/index.js setRemember). */
 function rememberRefusal(remember, { model = '', effort = '' } = {}, section = 'agentTower.chat') {
   const r = remember && typeof remember === 'object' ? remember : {};
   if (model && r.model === false) {
@@ -80,8 +80,8 @@ function rememberRefusal(remember, { model = '', effort = '' } = {}, section = '
   return '';
 }
 
-/* The models a refusal names: the first MAX_LISTED, and how many more there are. A
-   listing longer than LIST_ROOM ends at the last whole model that fits, and the rest are counted. */
+/* The models a refusal names: the first MAX_LISTED, and how many more there are. A listing longer than LIST_ROOM ends
+   at the last whole model that fits, and the rest are counted. */
 const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   const shown = [];
   let used = 0;
@@ -94,8 +94,8 @@ const listing = (models, agent = 'OpenCode', engine = 'opencode') => {
   return shown.length ? `it can switch to: ${shown.join(', ')}${models.length > shown.length ? `, and ${models.length - shown.length} more` : ''}` : `${agent} lists no models yet`;
 };
 const AGENT_NAMES = Object.freeze({ opencode: 'OpenCode', claude: 'Claude Code', codex: 'Codex' });
-/* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to; other words for a
-   Codex conversation. */
+/* Why a conversation of `engine` cannot take `model`, `list` being the models it can switch to. A Codex
+   conversation's reason has its own wording. */
 const notOffered = (engine, model, list) => {
   if (engine === 'codex') return `Codex has no model ${model} for this conversation; it can switch to ${list.slice(0, MAX_LISTED).map((m) => asNamed(engine, fullId(m))).join(', ')}`;
   const agent = AGENT_NAMES[engine] || 'OpenCode';
@@ -122,7 +122,7 @@ const notOffered = (engine, model, list) => {
  *                      window showing it; Promise of opening it here with no page (src/host/session-manager.js
  *                      openUnshown), resolving { ok }; and letting go of it here again once the change is made
  *   planOn()           optional: whether the work plan runs in Codex here; while it does not, a Codex conversation's
- *                      change is refused, since it keeps no model file then
+ *                      change is refused, since there is no model file then
  *   language()         optional: 'zh', 'zh-tw' or 'en'
  *   now(), log(line)
  */
