@@ -2156,109 +2156,91 @@
         "agentTower.chat.timestamps": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The time above each of your messages and each block of a reply in the chat page, in the time zone the page runs in. Changes take effect at once."
         },
         "agentTower.chat.turnFigures": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "Beside the time on a turn's last reply: how long the turn took, its share of the context window, its cost where the agent reports one, and its model and effort; over each tool call, the context share, cost and model at that call. Changes take effect at once."
         },
         "agentTower.chat.replyDuration": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "How long a turn took, at the front of its figures (`agentTower.chat.turnFigures`). Changes take effect at once."
         },
         "agentTower.chat.conversationNavigation": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The rail on the right edge of the chat page that moves between your messages, and the list of them its middle button opens. Changes take effect at once."
         },
         "agentTower.chat.userMessageEdge": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "A bar down the leading edge of **your own messages** in the theme's focus colour, and a light fill of its blue (no fill in a high contrast theme). Off leaves a plain outlined box. Changes take effect at once."
         },
         "agentTower.chat.infoButton": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The information button in the message box's toolbar, which shows the conversation's session id, process id, the directory it started in, where its transcripts are kept, their size, and the token mode; in an OpenCode conversation, also the version of OpenCode running it. Turning this setting off hides the information button on chat pages and on Codex's home page. When new conversations start with Codex, the chat sidebar shows Codex's home page whenever no conversation is open in the sidebar. On that home page, the information button and the note button stay together inside the message box and move to their own line below the toolbar row if they do not fit. Changes take effect at once."
         },
         "agentTower.chat.contextMeter": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The context meter in the message box's toolbar: a ring with the share of the context window in use, its details on hover. Off, the toolbar has no meter. Changes take effect at once."
         },
         "agentTower.chat.contextShare": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The share of the context window in a turn's figures (`agentTower.chat.turnFigures`), such as `ctx 5%`. Changes take effect at once."
         },
         "agentTower.chat.cost": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The cost in a turn's figures (`agentTower.chat.turnFigures`), such as `cost $0.19`, where the agent reports one. Changes take effect at once."
         },
         "agentTower.chat.modelName": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The model and effort in a turn's figures (`agentTower.chat.turnFigures`). Changes take effect at once."
         },
         "agentTower.chat.subAgentTags": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The name of the subagent a row of the conversation came from, beside the row. Changes take effect at once."
         },
         "agentTower.chat.focusViewButton": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The Focus view button in the message box's toolbar (`agentTower.chat.focusView`). Off hides the button; Ctrl+Alt+F and Toggle Focus View still work. Changes take effect at once."
         },
         "agentTower.chat.viewFilter": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The subagent filter in the message box's toolbar, which shows the conversation's own rows or one subagent's. Off hides it and shows every row. Changes take effect at once."
         },
         "agentTower.chat.detachedCommands": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The commands a conversation left running detached (with `nohup` or `setsid`), in its agent map and in the count on the background pill. Off, the map leaves them out; they still keep the conversation's dot green. Changes take effect at once."
         },
         "agentTower.chat.backgroundSessions": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The `claude --bg` sessions and `claude -p` workers a Claude Code conversation started, in its agent map and in the count on the background pill. Off, the map leaves them out; they still keep the conversation's dot green. Changes take effect at once."
         },
         "agentTower.chat.lockEditorGroups": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "Open a new chat tab in an editor group of its own: one that holds only chat tabs, else an empty one, else a new group beside the one you are in, which is then locked so that files open in the others. Off, a chat tab opens in a group that has chat tabs, else in the first group, and no group is locked."
         },
         "agentTower.chat.openSessionsInActiveGroup": {
           "type": "boolean",
           "default": false,
-          "scope": "application",
           "markdownDescription": "Open a conversation you pick in the **Conversations** list or the history list in the editor group you are in, instead of where `#agentTower.chat.lockEditorGroups#` puts a chat tab. If a group already has chat tabs, the conversation opens there."
         },
         "agentTower.chat.spinnerVerbs": {
           "type": "object",
           "default": { "mode": "append", "verbs": [] },
-          "scope": "application",
           "properties": {
             "mode": { "type": "string", "enum": ["append", "replace"], "default": "append" },
             "verbs": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 40 }, "maxItems": 100, "default": [] }
@@ -2275,19 +2257,16 @@
         "agentTower.chat.lowContextOutline": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "An outline round the context meter once little of the context window is left: 15% or less, or for an agent that says where it compacts, less than 15% of the window before that point. Changes take effect at once."
         },
         "agentTower.chat.chime": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "A short sound in a chat tab when a turn finishes, or when it stops for your permission or for an answer to a question it asked. The note button in the message box's toolbar turns it on and off. Changes take effect at once."
         },
         "agentTower.chat.chimeButton": {
           "type": "boolean",
           "default": true,
-          "scope": "application",
           "markdownDescription": "The note button in the message box's toolbar that turns the chimes (`agentTower.chat.chime`) on and off. Off hides the button and leaves the chimes as they are. When new conversations start with Codex, turning this setting off also hides the note button on Codex's home page in the empty chat sidebar. Changes take effect at once."
         },
         "agentTower.chat.workPlanOfferMinTurns": {

@@ -73,28 +73,28 @@ Every Agent Tower setting and command, with the chapter that explains it. Search
 | `agentTower.chat.tabBarButton` | `tab` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.openOnStartup` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.userMessageColor` | empty | User or Workspace | [Chat pages](chat.md#settings) |
-| `agentTower.chat.timestamps` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.turnFigures` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.replyDuration` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.conversationNavigation` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.userMessageEdge` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.infoButton` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.lowContextOutline` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.contextMeter` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.contextShare` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.cost` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.modelName` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.subAgentTags` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.focusViewButton` | `true` | User | [Chat pages](chat.md#settings), [Claude Code](claude.md#focus-view) |
-| `agentTower.chat.viewFilter` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.detachedCommands` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.backgroundSessions` | `true` | User | [Claude Code](claude.md#work-left-running) |
-| `agentTower.chat.lockEditorGroups` | `true` | User | [Chat pages](chat.md#open-a-conversation) |
-| `agentTower.chat.openSessionsInActiveGroup` | `false` | User | [Chat pages](chat.md#open-a-conversation) |
+| `agentTower.chat.timestamps` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.turnFigures` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.replyDuration` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.conversationNavigation` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.userMessageEdge` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.infoButton` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.lowContextOutline` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextMeter` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.contextShare` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.cost` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.modelName` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.subAgentTags` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.focusViewButton` | `true` | User or Workspace | [Chat pages](chat.md#settings), [Claude Code](claude.md#focus-view) |
+| `agentTower.chat.viewFilter` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.detachedCommands` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.backgroundSessions` | `true` | User or Workspace | [Claude Code](claude.md#work-left-running) |
+| `agentTower.chat.lockEditorGroups` | `true` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
+| `agentTower.chat.openSessionsInActiveGroup` | `false` | User or Workspace | [Chat pages](chat.md#open-a-conversation) |
 | `agentTower.chat.scrollToBottomOnSend` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.chime` | `true` | User | [Chat pages](chat.md#settings) |
-| `agentTower.chat.chimeButton` | `true` | User | [Chat pages](chat.md#settings) |
+| `agentTower.chat.spinnerVerbs` | `{"mode": "append", "verbs": []}` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chime` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
+| `agentTower.chat.chimeButton` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.reopenDroppedTabs` | `true` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.enableNewConversationShortcut` | `false` | User or Workspace | [Chat pages](chat.md#settings) |
 | `agentTower.chat.promptSuggestions` | `true` | User or Workspace | [Claude Code](claude.md#side-questions-and-suggestions) |
