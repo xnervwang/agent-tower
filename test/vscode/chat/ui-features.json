@@ -1688,4 +1688,16 @@
   "steps": ["host-window-settings"], "looks": ["host-window-settings-01"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "state-stores", "what": "What Agent Tower keeps in VS Code's global and workspace state: every key in the store the table of states gives it, the Amazon Bedrock key in neither, and the work plan plugin's copies in one folder for the whole machine",
   "steps": ["state-stores"], "looks": ["state-stores-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-list-worktree", "what": "A Claude Code conversation started in another working tree of the window folder's Git repository, beside the folder, is in the folder's session list with the tree's name as its badge, as Codex and OpenCode conversations of such a tree are",
+  "steps": ["claude-list-worktree"], "looks": ["claude-list-worktree-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-list-sent-old", "what": "A Claude Code conversation made in Agent Tower is listed as the user's however many were made after it: a message in a new conversation, which rewrites the record of them, does not turn an old one into a hidden background run",
+  "steps": ["claude-list-sent-old"], "looks": ["claude-list-sent-old-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-list-long-tail", "what": "A Claude Code conversation whose last message carries a large image has that message's time in the session list, not the time it started",
+  "steps": ["claude-list-long-tail"], "looks": ["claude-list-long-tail-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-list-bg-parent", "what": "With background runs shown, a claude --bg session that a Claude Code conversation of the window started is indented directly below that conversation in the session list",
+  "steps": ["claude-list-bg-parent"], "looks": ["claude-list-bg-parent-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-list-other-panel", "what": "A Claude Code conversation that Claude Code's own panel has open in another VS Code window is drawn open in another window: the window icon at its end, its hover naming another VS Code window and its folder",
+  "steps": ["claude-list-other-panel"], "looks": ["claude-list-other-panel-01"], "settings": [], "commands": [], "views": [] }
+,{ "id": "claude-list-data-dir", "what": "The Claude Code engine keeps its files in one folder for the whole machine: what the storage folders of two VS Code profiles held comes into it once, as the engine first starts, so that the conversations made in Agent Tower in either profile are listed as the user's, and after a reload the same",
+  "steps": ["claude-list-data-dir"], "looks": ["claude-list-data-dir-01"], "settings": [], "commands": [], "views": [] }
 ]
