@@ -586,7 +586,6 @@ async function tabWords(t) {
       const good = (r) => r && Math.abs(r.page - want) <= 3 && !!r.share && rowClean(r) && wordsWhole(r);
       const got = (await until(async () => { const r = await chat.evaluate(readWords); return good(r) ? r : null; }, 8000)) || await chat.evaluate(readWords);
       const sa = got && got.shareAt;
-      /* Fails for the share cut short, run over the ring's circle, or riding high or low of it. */
       check(!!got && !!got.share && got.share.words === '2%' && !!sa && !sa.cut && sa.circleRight !== null && sa.left >= sa.circleRight - 0.5 && Math.abs(sa.mid - sa.circleMid) <= 1
         && rowClean(got) && wordsWhole(got),
         `${want} pixels wide with 2% of the window in use, the context ring has "2%" after it in full, clear of the ring's circle and level with it, and the row's parts are clear of each other`, got);

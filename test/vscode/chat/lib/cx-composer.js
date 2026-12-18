@@ -611,7 +611,7 @@ async function pageStep(t) {
   check(!!markOf && markOf.same && looks.markContent === '""' && looks.markBox && looks.markBox[0] <= looks.iconW && looks.markBox[1] <= looks.iconH,
     "the icon is Codex's pasted-text mark, four corners round two lines, inside its square in place of the codicon's glyph", { look: brief(looks), markOf });
   check(!!looks && looks.nameSize === looks.bodySize && looks.nameColor === looks.page && (!looks.nameCut || looks.nameEllipsis === 'ellipsis') && !looks.showCut,
-    'its first words are in the page\'s own size and colour, cut only with an ellipsis, and Show in text field is whole', looks);
+    'its first words are in the page\'s own size and colour, cut only with an ellipsis, and Show in text field shows in full', looks);
   check(!!looks && looks.x === '0' && looks.xPointer === 'none', 'its × is out of sight while the pointer is off the card, and the pointer goes through it', brief(looks));
   await chat.hover('#dock .att-paste .att-name, #composer .att-paste .att-name', { timeout: 5000 }).catch(() => {});
   const hovered = await pasteLook();
