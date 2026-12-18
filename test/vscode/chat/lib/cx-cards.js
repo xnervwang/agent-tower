@@ -14,7 +14,10 @@
  *                   dialog, as the approval menu's Full access does, not in VS Code's; Esc there leaves the mode as it
  *                   was and gives the message box the focus back
  *   /status         a card over the message box, not a dialog over the page; Context the last call's whole count
- *   the menu        with the approval mode menu open the page has no other dialog laid out
+ *   the menu        with the approval mode menu open, a command left running in a background terminal, every other
+ *                   dialog laid out in the page either shows with words or is content the page skips, which a screen
+ *                   reader does not reach: the agent map's, in the closed background pill; the menu then sets the mode
+ *                   back to Ask for approval, which Shift+Tab moved on, for the steps after this one
  *   a subagent's    command request asks "Do you want <subagent> to run this command?", with no tag after it
  *   a file's row    the file's name stays whole before a long folder
  *   the plan card   its box to say what to do instead names Codex and is cut with an ellipsis in a narrow page
@@ -26,7 +29,10 @@ const cx = require('./cx-timeline-rows');
 
 const REPO = path.join(__dirname, '..', '..', '..', '..');
 const EXTRA = [path.join(REPO, 'test', 'fake-codex', 'cl-cards.js'), require.resolve('./cx-timeline-rows'),
-  ...['account', 'status'].map((n) => path.join(REPO, 'test', 'fake-codex', `${n}.js`))];
+  ...['account', 'status', 'background'].map((n) => path.join(REPO, 'test', 'fake-codex', `${n}.js`))];
+/* The turn of the stand-in (test/fake-codex/background.js) that leaves a command running in a background terminal,
+   which ends by itself that long after the turn. */
+const LEAVE = 'leave for 15000';
 const CHANNEL = 'Cards stand-in';
 const EDITOR = '#workbench\\.parts\\.editor';
 const QUESTION = 'Which environment should I deploy to?';
@@ -84,11 +90,15 @@ function readStatus() {
   return { inDock: !!dock && dock.contains(s), overPage: !!s.closest('.cl-cover'), role: s.getAttribute('role'), modal: s.getAttribute('aria-modal'),
     rows, box: document.activeElement === document.getElementById('input') };
 }
-/* In the page: every element that says it is a dialog and has a box laid out, but for those of the approval menu. */
+/* In the page: every element that says it is a dialog and has a box laid out, but for those of the approval menu, with
+   whether it is drawn (checkVisibility: false within content the page skips, such as a closed details element's,
+   which is kept from screen readers too) and how many words it shows. */
 function readDialogs() {
-  return [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getClientRects().length > 0 && !d.closest('.cx-pop'))
-    .map((d) => { const r = d.getBoundingClientRect(); return { cls: String(d.className), id: d.id, label: d.getAttribute('aria-label') || '', box: [r.left, r.top, r.width, r.height].map(Math.round),
-      words: (d.innerText || '').trim().length, seen: typeof d.checkVisibility === 'function' ? d.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : null }; });
+  const bg = document.getElementById('background');
+  return { pill: !!bg && !bg.hidden && bg.getClientRects().length > 0, open: !!bg && bg.open,
+    dialogs: [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.getClientRects().length > 0 && !d.closest('.cx-pop'))
+      .map((d) => { const r = d.getBoundingClientRect(); return { cls: String(d.className), id: d.id, label: d.getAttribute('aria-label') || '', box: [r.left, r.top, r.width, r.height].map(Math.round),
+        words: (d.innerText || '').trim().length, seen: typeof d.checkVisibility === 'function' ? d.checkVisibility({ opacityProperty: true, visibilityProperty: true }) : null }; }) };
 }
 /* In the page: the open request's question and whether its tag of the subagent shows. */
 function readRequest() {
@@ -112,8 +122,13 @@ function readPlanBox() {
   const w = document.querySelector('.cx-impl-words');
   if (!ask || ask.hidden || !w) return null;
   const cs = getComputedStyle(w);
+  /* How wide the box's words are in its own font, against the room inside it. */
+  const ink = document.createElement('canvas').getContext('2d');
+  ink.font = cs.font;
+  const words = ink.measureText(w.placeholder).width;
+  const room = w.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   return { page: innerWidth, placeholder: w.placeholder, overflow: cs.textOverflow, wrap: cs.whiteSpace, width: Math.round(w.getBoundingClientRect().width),
-    right: Math.round(w.getBoundingClientRect().right), card: Math.round(ask.getBoundingClientRect().right) };
+    right: Math.round(w.getBoundingClientRect().right), card: Math.round(ask.getBoundingClientRect().right), words: Math.round(words), room: Math.round(room) };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith } */
@@ -225,14 +240,23 @@ async function run(t) {
       check(!!gone && gone.box, 'Esc closes it and the message box has the focus', gone);
     }
 
-    /* ── the approval mode menu open: no other dialog laid out ── */
+    /* ── the approval mode menu open, a command left running: no other dialog a reader reaches; the mode set back ── */
+    await chat.fill('#input', LEAVE);
+    await chat.press('#input', 'Enter');
+    const left = await until(() => chat.evaluate(readDialogs).then((r) => (r.pill ? r : null)), 15000) || await chat.evaluate(readDialogs);
+    check(left.pill && !left.open, 'the turn leaves a command running: the background pill shows under the message box, closed', left);
     await chat.click('#tools .cx-mode');
     const menu = await until(() => chat.evaluate(() => (document.querySelector('.cx-pop.cx-modes') ? true : null)), 5000);
     if (check(!!menu, 'the approval mode button opens its menu')) {
-      const dialogs = await chat.evaluate(readDialogs);
-      check(dialogs.length === 0, 'with the approval mode menu open the page lays out no other dialog, empty or not', dialogs);
-      await page.keyboard.press('Escape');
+      const seen = await chat.evaluate(readDialogs);
+      console.log(`    dialogs laid out with the approval menu open: ${JSON.stringify(seen)}`);
+      check(seen.dialogs.every((d) => d.seen === false || d.words > 0),
+        'with the approval mode menu open every other dialog laid out in the page shows with words, or is content the page skips, kept from a screen reader', seen);
+      await chat.evaluate(() => { const b = [...document.querySelectorAll('.cx-pop.cx-modes .cx-pop-item')].find((x) => /^Ask for approval/.test((x.querySelector('.cx-pop-name') || x).textContent.trim())); if (b) b.click(); });
     }
+    const reset = await until(() => chat.evaluate(readMode).then((r) => (/Ask for approval/.test(r.mode) ? r : null)), 5000) || await chat.evaluate(readMode);
+    check(/Ask for approval/.test(reset.mode), 'the menu sets the approval mode back to Ask for approval', reset);
+    await until(() => chat.evaluate(readDialogs).then((r) => (!r.pill ? true : null)), 30000);
 
     /* ── made-up turns on a second page: a subagent's request, a file's row, the plan card ── */
     const second = await cx.codexPage(t, env, CHANNEL);
@@ -287,8 +311,8 @@ async function run(t) {
           if (got && Math.abs(got.page - 345) <= 3) break;
           share = Math.min(0.85, Math.max(0.08, share + (345 - (got ? got.page : 0)) / area));
         }
-        check(!!got && Math.abs(got.page - 345) <= 6 && got.overflow === 'ellipsis' && got.wrap === 'nowrap' && got.right <= got.card,
-          'in a page about 345 pixels wide the box keeps inside the card, its words cut with an ellipsis rather than at its edge', got);
+        check(!!got && got.page <= 400 && got.words > got.room && got.overflow === 'ellipsis' && got.wrap === 'nowrap' && got.right <= got.card,
+          'in a narrow page, where its words are wider than the box, the box keeps inside the card and its words are cut with an ellipsis rather than at its edge', got);
         await cx.pointerAway(c2);
         await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
           expect: 'A narrow Codex conversation, about 345 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with "1 Yes, implement this plan" highlighted and under it "2" and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
