@@ -2219,11 +2219,9 @@ function createConversation(opts) {
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
     /* As Claude Code's panel offers Thinking in its command menu: unless the model's row says supportsThinkingOff:
-       false, so also before the program has listed its models. The panel's model menu has no Thinking; the page's
-       lists it there only for a row that says true (`modelMenu`). */
-    if (!now_ || now_.supportsThinkingOff !== false) {
-      out.push({ ...toggle('thinking', !thinkingOff), ...(now_ && now_.supportsThinkingOff === true ? { modelMenu: true } : {}) });
-    }
+       false, so also before the program has listed its models. The panel's model menu has no Thinking, nor has the
+       page's. */
+    if (!now_ || now_.supportsThinkingOff !== false) out.push(toggle('thinking', !thinkingOff));
     if (info) out.push(toggle('switchModelsOnFlag', applied.switchModelsOnFlag));
     return out;
   };

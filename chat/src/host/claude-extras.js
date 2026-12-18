@@ -141,9 +141,11 @@ const SKIPPED = Object.freeze({ tooLarge: ' because it’s too large', binary: '
  * names the panel takes it by, and `program` the program's command it stands in for, offered only while the program
  * lists one of that name. A `bare` command stands in for the program's only without words: typed with words it goes to
  * the program, as the panel sends /model <name> and /effort <level>. `words` marks the ones that take what is typed after
- * them, when the page hands it over (createClaudeExtras' passesWords). A `hiddenBy` command is offered but while the
- * conversation's field of that name says `productDisabled: true`: /feedback, which the page lists as Report a problem,
- * as Claude Code's panel lists it but where a turn said the organization refuses feedback (feedback.js). An
+ * them, when the page hands it over (createClaudeExtras' passesWords). A `rowHiddenBy` command is given `slashOnly`
+ * while the conversation's field of that name says `productDisabled: true`: /feedback, which the page lists as Report a
+ * problem and as /feedback, and where a turn said the organization refuses feedback as /feedback alone, as Claude Code's
+ * panel takes Report a problem out of its menu then and keeps /feedback and /bug, which say so when picked (feedback.js
+ * offNotice). An
  * `engineCall` one only while the engine has that call: /usage, whose dialog reads the engine's accountInfo(). An
  * `account` one only while Claude Code's panel would list it, by how the engine says the program signs in
  * (claude-account.js accountActionsOffered): /login (Switch account) and /logout (Sign out); otherwise it is given
@@ -168,10 +170,10 @@ const COMMANDS = Object.freeze([
   { name: 'effort', kind: 'model', page: 'effort', call: '', program: 'effort', bare: true, description: "Set the model's effort level", icon: 'dashboard' },
   { name: 'context', kind: 'context', call: '', program: 'context', bare: true, description: 'Show current context usage', icon: 'pie-chart' },
   { name: 'usage', kind: 'usage', call: '', engineCall: 'accountInfo', bare: true, description: 'View account info and usage', icon: 'graph' },
-  { name: 'feedback', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
+  { name: 'feedback', kind: 'feedback', call: 'submitFeedback', rowHiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
   /* /bug gets a row of its own that opens the same box, listed only once words are typed (`filterOnly`), as on the
      panel. */
-  { name: 'bug', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
+  { name: 'bug', kind: 'feedback', call: 'submitFeedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' },
   { name: 'terminal', kind: 'terminal', call: '', description: 'Open a new Claude instance in the Terminal', icon: 'terminal' },
   { name: 'login', kind: 'login', call: '', account: true, bare: true, description: 'Sign in to Claude with another account', icon: 'account' },
   { name: 'logout', kind: 'logout', call: '', account: true, bare: true, description: 'Sign out of Claude on this computer', icon: 'sign-out' },
@@ -792,14 +794,15 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   /* The names of the program's commands, as it lists them now. */
   const programCommands = () => new Set((Array.isArray(read('commands')) ? read('commands') : []).filter((c) => c && typeof c.name === 'string').map((c) => c.name));
   /* Whether the conversation's field `name` says `productDisabled: true` now: a turn said the organization refuses
-     feedback, on which Claude Code's panel takes Report a problem out of its menu. Before the program has said anything,
-     and while it refuses reports for another cause, the command is listed, to say so when picked. */
+     feedback, on which Claude Code's panel takes Report a problem out of its menu and keeps /feedback and /bug, to say
+     so when picked. Before the program has said anything, and while it refuses reports for another cause, Report a
+     problem is listed too. */
   const hidden = (name) => { const v = read(name); return !!v && typeof v === 'object' && v.productDisabled === true; };
   /* `rows`: whether the menu lists the account's commands now (accountRows). */
   const shown = (rows = accountRows()) => {
     const theirs = programCommands();
     const e = eng();
-    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program)) && (!c.hiddenBy || !hidden(c.hiddenBy))
+    return COMMANDS.filter((c) => (!c.call || has(c.call)) && (!c.program || theirs.has(c.program))
       && (!c.engineCall || (e && typeof e[c.engineCall] === 'function')) && (!c.account || rows));
   };
   /* The account's commands while the menu does not list them, which the page takes only typed in full, to say they
@@ -1151,7 +1154,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
       accountGiven = accountKey(rows);
       const give = (c) => ({ name: c.name, description: c.description, icon: c.icon, over: true,
         ...(c.aliases ? { aliases: c.aliases.slice() } : {}), ...(c.words && passesWords ? { args: true } : {}), ...(c.bare ? { bare: true } : {}),
-        ...(c.filterOnly ? { filterOnly: true } : {}) });
+        ...(c.filterOnly ? { filterOnly: true } : {}), ...(c.rowHiddenBy && hidden(c.rowHiddenBy) ? { slashOnly: true } : {}) });
       return [...shown(rows).map(give), ...unlistedNow(rows).map((c) => ({ ...give(c), unlisted: true }))];
     },
     /* /export too, which the page's Export session runs (media/claude-export.js). */

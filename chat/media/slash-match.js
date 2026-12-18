@@ -11,7 +11,9 @@
  *                  (composer.js) both use them
  *   Claude Code    claudeMenu filters and orders sections of commands as the command menu of Claude Code's panel does
  *                  in its new look; the pages of Claude Code's and OpenCode's conversations use it (composer.js), and
- *                  matchIn to mark the words typed in the rows of their / and @ lists
+ *                  matchIn to mark the words typed in the rows of their / and @ lists. claudeMenuRegrouped does it from
+ *                  the sections the panel registers its rows in, and lists them in those of its new look, as the panel
+ *                  does with words typed; a Claude Code conversation's page uses it
  *
  * No DOM, so the tests can require it. The pages load it as window.SlashMatch.
  */
@@ -406,11 +408,11 @@
   }
 
   /* With a good match first, the menu leaves out the commands the search only came near: it keeps those that are a
-     good match or whose name, id, description or alias holds q. */
+     good match or whose name, id, description, alias or words beside it in the menu (`hint`) hold q. */
   function withoutNearMisses(sections, q) {
     const first = sections.length ? sections[0][1][0] : undefined;
     if (!first || !claudeGood(q, first)) return sections;
-    const keeps = (c) => claudeGood(q, c) || [c.label, String(c.id || '').replace('slash-command-', ''), c.description, c.menuDescription, ...aliasesOf(c)]
+    const keeps = (c) => claudeGood(q, c) || [c.label, String(c.id || '').replace('slash-command-', ''), c.description, c.menuDescription, c.hint, ...aliasesOf(c)]
       .some((s) => typeof s === 'string' && s.toLowerCase().includes(q));
     return sections.map(([section, list]) => [section, list.filter(keeps)]).filter(([, list]) => list.length);
   }
@@ -427,6 +429,32 @@
     const given = (Array.isArray(sections) ? sections : []).map(([section, list]) => [section, (Array.isArray(list) ? list : [])
       .filter((c) => c && typeof c.label === 'string')]).filter(([, list]) => list.length);
     return q ? withoutNearMisses(claudeOrder(given, q), q) : given;
+  }
+
+  /*
+   * Claude Code's command menu for the words typed after the "/" (`query`, not empty) as its panel matches them in its
+   * new look: `sections` [[name, commands]] are the sections the panel registers its rows in, each in the order the
+   * panel keeps it, each command as there (claudeMenu). The commands are searched and ordered as claudeOrder does, then
+   * listed in the sections of the new look: each in its `group` (else its own section's name), the sections in the
+   * order their first command comes in, going through the ordered sections and their commands in turn, a command
+   * keeping that place in its new section; a command with `shown` ({ label, aliases }) is listed by those, the name
+   * its new look gives it and the one it is registered by. withoutNearMisses then leaves out the near misses.
+   */
+  function claudeMenuRegrouped(sections, query) {
+    const lower = String(query || '').toLowerCase();
+    const q = lower.startsWith('/') ? lower.slice(1) : lower;
+    const given = (Array.isArray(sections) ? sections : []).map(([section, list]) => [section, (Array.isArray(list) ? list : [])
+      .filter((c) => c && typeof c.label === 'string')]).filter(([, list]) => list.length);
+    if (!q) return given;
+    const out = new Map();
+    for (const [section, list] of claudeOrder(given, q)) {
+      for (const c of list) {
+        const group = typeof c.group === 'string' && c.group ? c.group : section;
+        if (!out.has(group)) out.set(group, []);
+        out.get(group).push(c.shown ? { ...c, ...c.shown } : c);
+      }
+    }
+    return withoutNearMisses([...out], q);
   }
 
   /*
@@ -476,5 +504,5 @@
     return [...out];
   }
 
-  return { codexMatcher, codexScore, CODEX_IDS, grade, claudeGood, claudeMenu, matchIn };
+  return { codexMatcher, codexScore, CODEX_IDS, grade, claudeGood, claudeMenu, claudeMenuRegrouped, matchIn };
 }));

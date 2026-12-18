@@ -14402,6 +14402,16 @@
   }
   modelSel.addEventListener('pointerenter', pillTipNow);
   modelSel.addEventListener('focus', pillTipNow);
+  /* The newest reply's model, as the button and the command menu's Switch model name a model after it, unless a model
+     was picked since (activateModelRow); null for none. */
+  const servedNow = () => (MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null);
+  /* The name a Claude Code page's command menu writes beside Switch model, as the panel's menu writes it: the name of
+     the row the model menu checks ("Default" while that is the choice), or after a reply from a model of another
+     family, that model's (claude-model-name.js menuName). */
+  const switchModelTrail = () => {
+    const id = menuCurrent();
+    return MN.menuName(models.list.find((x) => x.id === id) || null, models.list, servedNow(), modelSel.dataset.current || '');
+  };
   function paintModelBtn(loading) {
     const current = modelSel.dataset.current || '';
     const known = models.list.find((x) => x.id === current) || models.list.find((x) => x.id === C.listedCurrent(models.list, current));
@@ -14409,7 +14419,7 @@
     /* After a reply from another model, the model it came from, as the Claude Code panel's pill names it then, unless a
        model was picked since (activateModelRow). */
     if (MN) modelSel.dataset.served = MN.servedKey(head && head.served);
-    const served = MN && head && head.served && modelSel.dataset.served !== (modelSel.dataset.servedOff || '') ? head.served : null;
+    const served = servedNow();
     const named = MN ? MN.servedName(row, models.list, served, current) || MN.pillName(row) : '';
     /* Before a Claude Code conversation runs a model, the one its pick names (media/claude-start-pills.js). */
     const unset = !loading && !current && !models.error && MN && SP
@@ -14519,10 +14529,10 @@
 
   /* Claude Code's switches: Ultracode, Thinking and Switch models when a message is flagged, each with its words and an
      on/off switch, flipped without closing the menu. Only those the conversation offers, as on/off options. The model
-     menu has those of MENU_SWITCH_IDS under the efforts, as the Claude Code panel's new look has them; Switch models
-     when a message is flagged is in the command menu only, as there. */
+     menu has those of MENU_SWITCH_IDS under the efforts, as the Claude Code panel's new look has them: Ultracode alone;
+     Thinking and Switch models when a message is flagged are in the command menu only, as there. */
   const SWITCH_IDS = Object.freeze(['ultracode', 'thinking', 'switchModelsOnFlag']);
-  const MENU_SWITCH_IDS = Object.freeze(['ultracode', 'thinking']);
+  const MENU_SWITCH_IDS = Object.freeze(['ultracode']);
   /* The switches the command menu lists too, by the name it filters them by. */
   const SLASH_SWITCHES = Object.freeze({ ultracode: { name: 'ultracode', icon: 'rocket' }, thinking: { name: 'thinking', icon: 'lightbulb' },
     switchModelsOnFlag: { name: 'switch-models', icon: 'arrow-swap' } });
@@ -14539,9 +14549,7 @@
   }
   /* A Codex page has Codex's speed control there in a row of its own (codex-chrome.js speedRow). */
   function renderSwitches() {
-    /* Thinking where the conversation lists it for the model menu too (`modelMenu`); the command menu has it for
-       every model whose thinking can be turned off. */
-    const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id) && (o.id !== 'thinking' || o.modelMenu === true));
+    const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));
     const speed = CH ? CH.speedRow() : null;
     switchBox.hidden = !list.length && !speed;
     switchBox.replaceChildren(...(speed ? [speed] : []), ...list.map((o) => {
@@ -15889,7 +15897,8 @@
   function pageCommands() {
     /* One the host gives `unlisted` stays out of the menu and runs typed in full (composer.js slashItems, bareOver). */
     const list = hostCommands.map((c) => ({ name: c.name, description: c.description, icon: c.icon, ...(c.filterOnly === true ? { filterOnly: true } : {}),
-      ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}), ...(c.unlisted === true ? { unlisted: true } : {}),
+      ...(c.over === true ? { over: true } : {}), ...(c.args === true ? { args: true } : {}), ...(c.slashOnly === true ? { slashOnly: true } : {}),
+      ...(c.unlisted === true ? { unlisted: true } : {}),
       run: () => api.postMessage({ type: 'pageCommand', name: c.name }) }));
     const own = (c) => { const i = list.findIndex((x) => x.name === c.name); if (i >= 0) list.splice(i, 1); list.push(c); };
     /* Codex's own / list has none of the page's buttons but Plan mode and IDE context. */
@@ -15899,7 +15908,7 @@
     };
     const cc = AGENT === 'Claude Code';
     button('model', 'Choose the model', 'sparkle', modelSel, cc);
-    if (cc && asksAside()) own({ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
+    if (cc && asksAside()) own({ name: 'btw', description: 'Ask a quick side question without interrupting Claude', icon: 'comment-discussion', over: true, run: () => SQ.open() });
     if (cc && !modelSel.hidden && !modelSel.disabled && effortNow()) own({ name: 'effort', description: 'Set how hard the model tries', icon: 'dashboard', section: 'Model', over: true, run: () => { if (modelMenu.hidden) openModels(); } });
     if (cc) own({ name: 'context', description: 'Show current context usage', icon: 'pie-chart', over: true, run: () => openUsage(null) });
     /* Claude Code's command menu has the model's switches in its Model section, as its panel's has them: Thinking and
@@ -15952,11 +15961,11 @@
     button('ide', T.ideToggle(ideState).on ? `Stop telling ${AGENT} the state of the editor with each message`
       : `Tell ${AGENT} the editor's file, selection and the files opened last with each message`, 'code', ideBtn);
     /* As Claude Code's panel lists them, on an OpenCode page too: Switch model with the model in use at its right, Focus
-       view as a switch. A Claude Code page's names the model alone, its effort being the Effort row's. */
+       view as a switch. A Claude Code page's names the model as the panel's menu does (switchModelTrail), its effort
+       being the Effort row's. */
     if (AGENT !== 'Codex') {
       const model = list.find((c) => c.name === 'model');
-      const modelName = AGENT === 'Claude Code' ? modelSel.querySelector('.model-name') : null;
-      if (model) model.trail = ((modelName || modelSel).textContent || '').trim();
+      if (model) model.trail = MN ? switchModelTrail() : (modelSel.textContent || '').trim();
       const focus = list.find((c) => c.name === 'focus');
       if (focus) Object.assign(focus, { toggle: !!view.focus, label: 'Focus view' });
     }

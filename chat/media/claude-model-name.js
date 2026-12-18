@@ -19,6 +19,13 @@
  *                          the one the conversation was on then and the reply's count (view-model head().served),
  *                          `current` the one it is on now; '' where the reply leaves the name
  *                          pillName() gives, and once the conversation is on another model than `on`
+ *   menuName(model, list, served, current)
+ *                          the name Claude Code's command menu writes beside its Switch model row, as the panel writes
+ *                          it: the name of row `model` of `list`, the one the model menu checks (null where it checks
+ *                          none), as the menu lists it ("Default"); after a reply from a model of another family than
+ *                          the row's (`served` and `current` as servedName takes them), the name of that model; with no
+ *                          row, the name of the model the conversation is on by its id, '' for an id that names no
+ *                          Claude model
  *   servedKey(served)      `served` as one string, '' for none, for the page to tell when it changed and which reply a
  *                          pick left out: a pick, of the row in use too, leaves the reply before it out of the name
  *                          until the next one, as the panel's pick does
@@ -234,6 +241,19 @@
     return by ? rowName(by, reply, run) : looked;
   }
 
+  function menuName(model, list, served, current) {
+    const reply = served && typeof served.model === 'string' ? served.model.trim().replace(/^claude\//, '') : '';
+    const now = String(current || '').replace(/^claude\//, '');
+    const bare = (id) => String(id || '').replace(/^claude\//, '').replace(/\[[^\]]*\]$/, '');
+    /* A reply counts while the conversation is on the model it was on then, as for the button (servedName). */
+    const counted = reply && now && bare(served.on) === bare(now) ? reply : '';
+    const rows = (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map(rowOf);
+    const value = model ? valueOf(model) : now;
+    if (!value) return '';
+    const named = pickedName(value, counted, rows);
+    return named !== undefined ? named : fromId(value, '');
+  }
+
   /* `served` of servedName() as one string, to tell when it changed: another reply (its count `n`) changes it. */
   const servedKey = (served) => (served && typeof served.model === 'string' && served.model ? `${served.model}\n${served.on || ''}\n${served.n || 0}` : '');
 
@@ -254,5 +274,5 @@
     return set ? fromId(set[2] || '', '') || fromId(set[1], '') : '';
   }
 
-  return { pillName, servedName, servedKey, fromId, defaultFor, switchName, setName };
+  return { pillName, servedName, menuName, servedKey, fromId, defaultFor, switchName, setName };
 }));

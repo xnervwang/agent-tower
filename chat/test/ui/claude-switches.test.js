@@ -31,9 +31,9 @@ test('the page draws each of the three on/off options as a row with its name and
     assert.ok(PAGE.includes(words), words);
   }
   assert.ok(PAGE.indexOf('modelMenu.appendChild(effortBox);') < PAGE.indexOf('modelMenu.appendChild(switchBox);'), 'under the efforts');
-  assert.ok(PAGE.includes("const MENU_SWITCH_IDS = Object.freeze(['ultracode', 'thinking']);")
-    && PAGE.includes("const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id) && (o.id !== 'thinking' || o.modelMenu === true));"),
-  'the model menu leaves Switch models when a message is flagged to the command menu, as the Claude Code panel\'s new look does, and has Thinking where the option says modelMenu');
+  assert.ok(PAGE.includes("const MENU_SWITCH_IDS = Object.freeze(['ultracode']);")
+    && PAGE.includes('const list = switchesNow().filter((o) => MENU_SWITCH_IDS.includes(o.id));'),
+  'the model menu leaves Thinking and Switch models when a message is flagged to the command menu, as the Claude Code panel\'s new look does');
   assert.match(CSS, /\.switch-track \{[^}]*width: 32px;[^}]*height: 18px;[^}]*border-radius: 9px;/);
   assert.match(CSS, /\.switch-thumb \{[^}]*width: 14px;[^}]*height: 14px;/);
   assert.match(CSS, /\.switch-track\.on \.switch-thumb \{\n\s*left: 16px;/);
