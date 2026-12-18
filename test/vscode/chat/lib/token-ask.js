@@ -204,8 +204,8 @@ async function run(t) {
     /* Without a request, the card and the box in the bottom bar: the rail, which the bar stands over, ends 4px over the
        bar's top, out of its fading strip. */
     const calm = await yieldOf(fa);
-    check(!!calm && (!calm.rail || calm.railBottom <= calm.barTop - 4 + 0.5),
-      'with the card over the box and no request, the rail, where it shows, ends 4px over the bottom bar\'s top, its last button whole', calm);
+    check(!!calm && !!calm.rail && calm.railBottom <= calm.barTop - 4 + 0.5,
+      'with the card over the box and no request, the rail shows and ends 4px over the bottom bar\'s top, its last button whole', calm);
     await fa.fill('#input', CX_ASK);
     await fa.press('#input', 'Enter');
     const fq = await frameWith(page, 'body[data-agent="Codex"] #dock > .question:not(.settled) .q-option', 30000);
