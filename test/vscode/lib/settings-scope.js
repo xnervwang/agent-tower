@@ -38,6 +38,7 @@ const APPLICATION = Object.freeze([
   'agentTower.chat.workPlanOfferMinToolCalls',
   'agentTower.chat.workPlanQuietWhenReplyMatches',
   'agentTower.chat.pinPrompt',
+  'agentTower.chat.transcriptWidth',
   'agentTower.chat.conversationBrief',
   'agentTower.chat.tellOpenCodeYourTimeZone',
   'agentTower.chat.tellClaudeYourTimeZone',

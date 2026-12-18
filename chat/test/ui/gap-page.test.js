@@ -383,6 +383,8 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
   const made = setup({ view: { focus: (id) => { asked.push(id); return focus; }, pin: () => false, setFocus: (on, id, from) => { set.push([on, id, from === made.chat]); focus = on; } } });
   const { panel, conversation } = made;
   conversation.id = 'ses_focusview00000000000001';
+  /* The panel read it once while it built its page, before the test gave the conversation its id. */
+  asked.length = 0;
   try {
     panel.fromPage({ type: 'ready' });
     assert.deepEqual(panel.posted.filter((m) => m.type === 'view').map(({ now, ...m }) => m), [{ type: 'view', focus: false, pin: false, toggle: true }]);
@@ -392,6 +394,18 @@ test('Focus view and the pinned prompt: their settings, the command and its key,
     /* The first ask is while the page is built, before this test gives the conversation its id. */
     assert.ok(asked.some(Boolean) && asked.filter(Boolean).every((id) => id === conversation.id), 'the page shows its own conversation\'s Focus view');
   } finally { panel.dispose(); }
+  /* A page opening on a conversation with its own Focus view on, the setting off, holds its log back until the page has
+     it on, as it does when the setting is on (data-opening 'view'). */
+  const opened = (on) => {
+    const conv = createFakeConversation({ turns: [] });
+    conv.id = 'ses_focusview00000000000002';
+    const p = createFakePanel();
+    const c = new ChatPanel({ vscode: createFakeVscode(), panel: p, extensionUri: Uri.file(ROOT), conversation: conv, listModels: async () => [], respond: () => {},
+      view: { focus: (id) => id === conv.id && on, pin: () => true, setFocus: () => true } });
+    try { return (/data-opening="([^"]*)"/.exec(p.webview.html) || [])[1] || ''; } finally { c.dispose(); }
+  };
+  assert.deepEqual([opened(true).split(' ').includes('view'), opened(false).split(' ').includes('view')], [true, false],
+    'by its own conversation\'s Focus view');
   const bare = setup();
   try {
     bare.panel.fromPage({ type: 'ready' });
