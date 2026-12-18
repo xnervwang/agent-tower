@@ -594,6 +594,7 @@ const NEEDS = {
   'cx-compare': [],
   'cx-jumps-compare': [],
   'cx-row-fold': [],
+  'cx-approval-typed': [],
   'cc-compare': [],
   'cc-compare-side': [],
   'cc-compare-mid': [],
