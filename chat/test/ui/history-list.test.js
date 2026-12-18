@@ -172,12 +172,12 @@ test('archived conversations are listed last, under an Archived sessions heading
     archivedTotal: 2, sources: [{ id: 'codex', label: 'Codex' }, { id: 'claude-code', label: 'Claude Code' }] };
   const part = (q, folded = true) => L.archivedPart(arch, q, false, folded);
   assert.deepEqual(L.shown(arch, '').map((r) => r.key), ['a'], 'with the heading folded, only the rows that are not archived show');
-  assert.deepEqual([part('').rows, part('').head], [[], { count: 2, folded: true, toggles: true }], 'folded, the heading counts them');
-  assert.deepEqual([part('', false).rows.map((r) => r.key), part('', false).head], [['z', 'y'], { count: 2, folded: false, toggles: true }], 'unfolded, they show');
+  assert.deepEqual([part('').rows, part('').head], [[], { count: 2, folded: true, toggles: true }], 'folded, the heading shows how many there are');
+  assert.deepEqual([part('', false).rows.map((r) => r.key), part('', false).head], [['z', 'y'], { count: 2, folded: false, toggles: true }], 'unfolded, the archived rows show');
   assert.deepEqual([part('panel').rows.map((r) => r.key), part('panel').head], [['z'], { count: 1, folded: false, toggles: false }],
     'a search shows the matching archived rows whether or not the heading was folded, and the heading cannot be toggled during a search');
   assert.deepEqual(part('claude').rows.map((r) => r.key), ['y'], 'matched by the agent\'s name too');
-  assert.deepEqual([part('nothing like it').rows, part('nothing like it').head], [[], null], 'none that match, no heading');
+  assert.deepEqual([part('nothing like it').rows, part('nothing like it').head], [[], null], 'with no matches there is no heading');
   assert.deepEqual(L.archivedPart({ rows: [], sources: [] }, '').head, null, 'with no archived rows there is no heading');
   assert.deepEqual(L.archivedPart({ ...arch, archivedTotal: 40 }, '').head.count, 40, 'the count covers all archived rows, including those not sent');
   assert.equal(L.emptyWords(arch, [], false, part('panel')), '', 'a search that only archived rows match does not say No sessions found');
