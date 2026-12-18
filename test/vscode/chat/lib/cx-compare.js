@@ -590,37 +590,45 @@ function differ(a, b, box, holes = []) {
 }
 
 /*
- * In a page: marks with data-cx-compare-moving each element on screen that runs an animation with no end, as a spinner
- * turns or a shimmer runs over a running turn's words, and resolves to what each one is, the mark of each its place in
- * that list. An animation that ends (a row fading in, a fold opening) is not one of them: the picture waits for it.
+ * In a page: the boxes in the page ({ x, y, width, height, what }) of what runs an animation with no end, as a spinner
+ * turns, a running call's dot pulses or a shimmer runs over a running turn's words. An animation of an element's
+ * ::before or ::after placed absolutely in it at a size in pixels is the box of that alone, the element's box
+ * otherwise. An animation that ends (a row fading in, a fold opening) is not one of them: the picture waits for it.
  */
 const MOVING = () => {
-  for (const e of document.querySelectorAll('[data-cx-compare-moving]')) e.removeAttribute('data-cx-compare-moving');
   const out = [];
+  const done = [];
   for (const a of typeof document.getAnimations === 'function' ? document.getAnimations() : []) {
     const e = a.effect && a.effect.target;
+    const pseudo = (a.effect && a.effect.pseudoElement) || '';
     const timing = a.effect && typeof a.effect.getComputedTiming === 'function' ? a.effect.getComputedTiming() : null;
     if (a.playState !== 'running' || !timing || timing.endTime !== Infinity) continue;
-    if (!e || typeof e.getClientRects !== 'function' || !e.getClientRects().length || e.hasAttribute('data-cx-compare-moving')) continue;
-    e.setAttribute('data-cx-compare-moving', String(out.length));
+    if (!e || typeof e.getBoundingClientRect !== 'function' || !e.getClientRects().length) continue;
+    if (done.some(([x, p]) => x === e && p === pseudo)) continue;
+    done.push([e, pseudo]);
+    const r = e.getBoundingClientRect();
+    let box = { x: r.left, y: r.top, width: r.width, height: r.height };
+    if (pseudo) {
+      const cs = getComputedStyle(e, pseudo);
+      const [l, t, w, h] = [cs.left, cs.top, cs.width, cs.height].map((v) => (/^-?[\d.]+px$/.test(v) ? parseFloat(v) : NaN));
+      if (cs.position === 'absolute' && getComputedStyle(e).position !== 'static' && [l, t, w, h].every(Number.isFinite)) {
+        box = { x: r.left + e.clientLeft + l, y: r.top + e.clientTop + t, width: w, height: h };
+      }
+    }
     const cls = String((e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className) || '').trim();
-    out.push(`${a.animationName || 'animation'}${a.effect.pseudoElement || ''} on ${e.tagName.toLowerCase()}${cls ? `.${cls.split(/\s+/).slice(0, 3).join('.')}` : ''}`);
+    out.push({ ...box, what: `${a.animationName || 'animation'}${pseudo} on ${e.tagName.toLowerCase()}${cls ? `.${cls.split(/\s+/).slice(0, 3).join('.')}` : ''}` });
   }
   return out;
 };
 
-/* The boxes in the window, 2 pixels wider all round, of the elements of `frame` that keep moving (MOVING), each with
-   what it is: [{ x, y, width, height, what }]. */
+/* The boxes in the window, 2 pixels wider all round, of what keeps moving in `frame` (MOVING), each with what it is:
+   [{ x, y, width, height, what }]. A page in a webview is placed in the window by its frame's element. */
 async function movingIn(frame) {
-  const what = frame ? await frame.evaluate(MOVING).catch(() => []) : [];
-  if (!what.length) return [];
-  const out = [];
-  for (const el of await frame.$$('[data-cx-compare-moving]').catch(() => [])) {
-    const b = await el.boundingBox().catch(() => null);
-    const at = Number(await el.getAttribute('data-cx-compare-moving').catch(() => ''));
-    if (b && b.width > 0 && b.height > 0) out.push({ x: b.x - 2, y: b.y - 2, width: b.width + 4, height: b.height + 4, what: what[at] || '' });
-  }
-  return out;
+  const found = frame ? await frame.evaluate(MOVING).catch(() => []) : [];
+  if (!found.length) return [];
+  const at = await frame.frameElement().then((h) => h.boundingBox()).catch(() => null);
+  const dx = at ? at.x : 0, dy = at ? at.y : 0;
+  return found.map((b) => ({ x: dx + b.x - 2, y: dy + b.y - 2, width: b.width + 4, height: b.height + 4, what: b.what }));
 }
 const boxWords = (b) => `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}`;
 /* The boxes `holes` of one and the same thing (`what`) joined into one, the smallest box round them all. */

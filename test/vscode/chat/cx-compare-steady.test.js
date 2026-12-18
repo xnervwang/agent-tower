@@ -5,7 +5,7 @@
 'use strict';
 /*
  * How lib/cx-compare.js picture() tells a page at rest: two pictures of the editor area in a row the same, the boxes of
- * what keeps moving in the page left out (MOVING marks them, areaOf leaves them out) and nothing else; and where two
+ * what keeps moving in the page left out (MOVING finds them, areaOf leaves them out) and nothing else; and where two
  * pictures differ when they are not the same (differ), which the step's log names.
  */
 const test = require('node:test');
@@ -38,30 +38,26 @@ test('where two pictures differ: the box round the pixels that differ, those ins
 });
 
 test('what keeps moving: an element on screen running an animation with no end, not one that ends, is paused or is not shown', () => {
-  const made = [];
-  const el = (tag, cls, shown = true) => {
-    const e = { tagName: tag.toUpperCase(), className: cls, attrs: {}, getClientRects: () => (shown ? [{}] : []),
-      setAttribute(k, v) { this.attrs[k] = String(v); }, hasAttribute(k) { return k in this.attrs; }, removeAttribute(k) { delete this.attrs[k]; } };
-    made.push(e);
-    return e;
-  };
-  const anim = (target, name, endTime, playState = 'running') => ({ animationName: name, playState, effect: { target, getComputedTiming: () => ({ endTime }) } });
-  const spinner = el('svg', { baseVal: 'animate-spin size-4' });
-  const fading = el('div', 'row fade-in');
-  const paused = el('span', 'dots');
-  const hidden = el('i', 'shimmer', false);
-  const stale = el('div', 'old');
-  stale.attrs['data-cx-compare-moving'] = '3';
-  const shimmer = el('span', 'loading-shimmer');
+  const el = (tag, cls, rect, shown = true, position = 'static') => ({ tagName: tag.toUpperCase(), className: cls, clientLeft: 1, clientTop: 1, position,
+    getClientRects: () => (shown ? [rect] : []), getBoundingClientRect: () => rect });
+  const anim = (target, name, endTime, playState = 'running', pseudoElement = null) => ({ animationName: name, playState, effect: { target, pseudoElement, getComputedTiming: () => ({ endTime }) } });
+  const spinner = el('svg', { baseVal: 'animate-spin size-4' }, { left: 1340, top: 70, width: 20, height: 20 });
+  const fading = el('div', 'row fade-in', { left: 0, top: 0, width: 900, height: 40 });
+  const paused = el('span', 'dots', { left: 10, top: 10, width: 6, height: 6 });
+  const hidden = el('i', 'shimmer', { left: 0, top: 0, width: 0, height: 0 }, false);
+  const row = el('div', 'tool tl state-running', { left: 300, top: 480, width: 1016, height: 44 }, true, 'relative');
+  const shimmer = el('span', 'loading-shimmer', { left: 30, top: 600, width: 120, height: 18 });
+  const styles = new Map([[row, { '::before': { position: 'absolute', left: '9px', top: '19px', width: '7px', height: '7px' } }]]);
+  global.getComputedStyle = (e, pseudo) => (pseudo ? (styles.get(e) || {})[pseudo] || { position: 'static', left: 'auto', top: 'auto', width: 'auto', height: 'auto' } : { position: e.position });
   global.document = {
-    querySelectorAll: () => made.filter((e) => 'data-cx-compare-moving' in e.attrs),
     getAnimations: () => [anim(spinner, 'spin', Infinity), anim(fading, 'fade', 300), anim(paused, 'dots', Infinity, 'paused'),
-      anim(hidden, 'shimmer', Infinity), anim(spinner, 'pulse', Infinity), anim(shimmer, 'shimmer', Infinity)],
+      anim(hidden, 'shimmer', Infinity), anim(spinner, 'pulse', Infinity), anim(row, 'pulse', Infinity, 'running', '::before'), anim(shimmer, 'shimmer', Infinity)],
   };
-  try {
-    assert.deepEqual(MOVING(), ['spin on svg.animate-spin.size-4', 'shimmer on span.loading-shimmer']);
-  } finally { delete global.document; }
-  assert.equal(spinner.attrs['data-cx-compare-moving'], '0', 'each marked with its place in the list');
-  assert.equal(shimmer.attrs['data-cx-compare-moving'], '1');
-  for (const e of [fading, paused, hidden, stale]) assert.ok(!('data-cx-compare-moving' in e.attrs), `${e.className} is not marked`);
+  let found;
+  try { found = MOVING(); } finally { delete global.document; delete global.getComputedStyle; }
+  assert.deepEqual(found, [
+    { x: 1340, y: 70, width: 20, height: 20, what: 'spin on svg.animate-spin.size-4' },
+    { x: 310, y: 500, width: 7, height: 7, what: 'pulse::before on div.tool.tl.state-running' },
+    { x: 30, y: 600, width: 120, height: 18, what: 'shimmer on span.loading-shimmer' },
+  ], "a spinner's box once, a running row's pulsing dot by its own box and not the row's, a shimmer's box");
 });
