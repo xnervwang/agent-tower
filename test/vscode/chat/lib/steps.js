@@ -249,6 +249,8 @@ const NEEDS = {
   'claude-focus-ring': [],
   'claude-menu-switch-ring': [],
   'cx-channel-options': [],
+  'stop-claude-relaunch': [],
+  'stop-codex-relaunch': [],
   'claude-column': [],
   'claude-row-dot': [],
   'claude-row-waits': [],
@@ -484,6 +486,12 @@ const NEEDS = {
   'cx-cx101shared4': [],
   'claude-search-list': [],
   'claude-other-process': [],
+  'claude-list-worktree': [],
+  'claude-list-sent-old': [],
+  'claude-list-long-tail': [],
+  'claude-list-bg-parent': [],
+  'claude-list-other-panel': [],
+  'claude-list-data-dir': [],
   'claude-start-pills': [],
   'claude-plan-deny-key': [],
   'claude-exit-details': [],
@@ -527,6 +535,8 @@ const NEEDS = {
   'corpus-empty-rows': ['corpus-windows'],
   'corpus-switch': [],
   'corpus-closed-carry': ['corpus-switch'],
+  'corpus-switch-shells': [],
+  'shells-upgrade': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];
