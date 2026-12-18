@@ -6,8 +6,7 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js), `[turn:claude-focus-text]`, used by the window test of
  * Focus view with a reply between two runs of calls (lib/claude-focus-text.js). Before the last command's result it
- * waits for the step's gate named by `gate=<name>` in the message (t7-bg-kit.js gate()), so that the step can read the
- * page while that command runs.
+ * waits for the step's `gate=<name>` gate (t7-bg-kit.js), so that the step can read the page while that command runs.
  *
  * `[turn:claude-focus-text] notice` answers with one short line instead (FOCUS.started), and once that turn has ended
  * reports a background command that finished, as Claude Code does between two turns: a task_notification, then a result

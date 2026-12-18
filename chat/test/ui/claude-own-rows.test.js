@@ -58,7 +58,6 @@ test('a typed command\'s output is its result: a box of its lines, and the model
   /* Any other one-line output is a line across the log too, and an error a command printed is a box. */
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Set effort level to high', state: 'done' }), 'switch');
   assert.equal(O.otherStyle({ otherKind: 'localCommand', commandResult: true, text: 'Unknown command', state: 'error' }), 'result');
-  /* An answer the program gives as a note (noteForm) is still drawn as a note line. */
   assert.equal(O.otherStyle({ otherKind: 'localCommand', noteForm: 'note', text: 'Session renamed to: x' }), 'line');
   /* The page draws the box's lines as printed, and a switch line that names no model shows its whole text, without the
      short "Switched model" label. */

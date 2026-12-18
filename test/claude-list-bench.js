@@ -59,7 +59,7 @@ function writeTranscript(cwd, n, { background = false, renamed = false } = {}) {
   if (renamed) push({ type: 'custom-title', customTitle: `Renamed ${n}`, sessionId: id });
   while (size < want) {
     const a = uuid();
-    /* A tool call and its result, 2 to 32 KB, like those long turns write. */
+    /* A tool call and its result, 2 to 32 KB. */
     const body = 'x'.repeat(2000 + Math.floor(rand() * 30000));
     push({ parentUuid: parent, isSidechain: false, cwd, sessionId: id, type: 'assistant', message: { role: 'assistant', model: 'claude-x', content: [{ type: 'tool_use', id: `t${i}`, name: 'Bash', input: { command: 'ls' } }] }, uuid: a, timestamp: ts() });
     const u = uuid();
