@@ -73,7 +73,7 @@ function plusChoice(folder, id) {
 }
 
 /* dir: the engine's folder; without one nothing is kept. plus: Claude Code Plus's storage folder, '' for none; by
-   default the one beside `dir`, which index.js replaces with the one beside the engine's storage folder. */
+   default the one beside `dir`. */
 function createChoices({ dir = '', now = Date.now, log = () => {}, plus = plusFolderOf(dir), takePlus = () => true } = {}) {
   const file = dir ? path.join(dir, FILE) : '';
   /* The conversations whose first model or effort came from Claude Code Plus, each logged once. */

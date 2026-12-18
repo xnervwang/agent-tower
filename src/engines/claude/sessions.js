@@ -617,7 +617,7 @@ function titlesBack(fd, from, to) {
  * What olderTitles() found is also kept in a file of the engine's folder (setOlderFile), so that an engine started
  * again reads back only what a transcript gained since, not every long transcript again: the file is read once, at the
  * first read back after it is named, and written OLDER_SAVE_MS after a change, with what other processes wrote in it
- * meanwhile kept. Up to OLDER_KEPT transcripts' readings are kept while a file is named, and 500 without one.
+ * meanwhile kept.
  */
 const OLDER_KEPT = 20000;
 const OLDER_SAVE_MS = 2000;
@@ -648,7 +648,6 @@ function saveOlder() {
     require('../../files').writeAtomic(older.file, JSON.stringify({ format: 1, files }));
   } catch (_) { /* read back again next time */ }
 }
-/* As the engine stops: writes at once a save that still waits for its timer. */
 function flushOlder() {
   if (!older.timer) return;
   clearTimeout(older.timer);
@@ -761,8 +760,8 @@ function summarize(file) {
       if (len < size) more.shift();
       out.lastReplyAt = lastShownReplyAt(more);
     }
-    /* No rename in the tail: the record of it Claude Code keeps beside the transcript names the conversation
-       (sidecarTitleOf), else one before the tail. */
+    /* No rename in the tail: the conversation is named by the rename record Claude Code keeps beside the transcript
+       (sidecarTitleOf), else by a rename before the tail. */
     if (!custom) custom = sidecarTitleOf(file);
     if (!custom && tailLen < size) {
       const older = olderTitles(fd, file, size - tailLen, fs.fstatSync(fd));
@@ -1436,8 +1435,7 @@ function placeOf(p, { drivenElsewhere = () => false, background = () => false, t
   if (e === 'claude-vscode') {
     const pids = Array.isArray(hostPids) ? hostPids.filter((x) => Number.isInteger(x) && x > 1) : [];
     if (pids.length && descends(p.pid, pids)) return { ...at('other', 'Claude Code\'s panel in this window'), pid: p.pid, official: 'claude', thisWindow: true };
-    /* A panel in another window: the session list asks that window to bring the conversation forward, as for Codex's
-       panel there (src/engines/codex/holders.js placeOf), and names it by the folder its process runs in. */
+    /* As for Codex's panel in another window (src/engines/codex/holders.js placeOf). */
     const named = folder && `${OTHER_WINDOW} in ${folder}`.length <= LABEL_MAX ? `${OTHER_WINDOW} in ${folder}` : OTHER_WINDOW;
     const place = at('vscode', named);
     if (named !== OTHER_WINDOW) place.detail = place.detail.filter((d) => d !== `in ${folder}`);

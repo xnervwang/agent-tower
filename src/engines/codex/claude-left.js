@@ -250,7 +250,7 @@ function signature(e, live, now) {
 }
 
 /*
- * When the change signature() names happened, as early as it may have: an end at its record's end time; a wait for an
+ * When the change signature() names happened, as early as it may have: an end at the record's `endedAt`; a wait for an
  * answer, or a process gone, which the record does not date, at `since`, the last look that saw the session otherwise,
  * or for a session not seen before at its start. 0 when not known.
  */

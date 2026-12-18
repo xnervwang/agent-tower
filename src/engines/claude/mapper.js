@@ -380,7 +380,7 @@ const localText = (raw) => String(raw || '').replace(/<\/?local-command-(?:stdou
  * which Claude Code's panel draws it as a note), its outcome when the program gives one (`outcome`, its kind, such as
  * 'unavailable_headless'), and `plugin` true for a command a plugin started; status 'failed' for what it wrote to
  * stderr. `typed` marks the output a transcript keeps in a record of its own after a command typed in a message
- * (`commandResult`), which Claude Code's panel draws under the command as the command's result. null for none.
+ * (`commandResult`), which Claude Code's panel draws under the command. null for none.
  */
 const NOTE_FORMS = new Set(['note', 'note_and_more', 'columns']);
 function localCommandOf(raw, { command = '', args = '', form = '', outcome = null, plugin = '', id = '', at, typed = false } = {}) {

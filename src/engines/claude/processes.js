@@ -474,8 +474,8 @@ function createLaunches({ dir = '', now = Date.now, log = () => {} } = {}) {
     },
     /* Whether any job is noted. */
     any: () => Object.keys(read()).length > 0,
-    /* Every job noted: [{ jobId, session, sessionId }], `session` the conversation that started it and `sessionId` the
-       session's own id once its process was seen, else ''. */
+    /* Every job noted: [{ jobId, session, sessionId }], `sessionId` the session's own id once its process was seen,
+       else ''. */
     jobs: () => Object.entries(read()).filter(([k, e]) => JOB_ID.test(k) && e && typeof e === 'object' && SESSION_ID.test(String(e.session || '')))
       .map(([jobId, e]) => ({ jobId, session: String(e.session), sessionId: SESSION_ID.test(String(e.sessionId || '')) ? String(e.sessionId) : '' })),
   };

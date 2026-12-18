@@ -7,11 +7,10 @@
  * The Claude engine's files as they come into its folder for the whole machine (src/engines/data-dir.js) from the
  * storage folders of the VS Code profiles. mergeOnce() copies a file the folder does not have yet and, of two profiles
  * that hold one, the newer: for the files that hold an entry per conversation, job, channel or model (KEYED), and the
- * list of the processes the engine started (LISTED), that would lose what the other profile kept. So before it, each of
- * those files found in two or more of the folder and the profiles not merged yet is merged into the folder entry by
- * entry: of one key, the entry written last (by its own time, its `at` or the entry itself when it is a number, and by
- * its file's modification time when neither entry has one), and every entry of the lists once. mergeOnce then leaves
- * those files as they are, and copies the rest.
+ * list of the processes the engine started (LISTED), that would lose what the other profile kept. So before it, those
+ * files are merged into the folder entry by entry (mergeEntries): of one key, the entry written last (stampOf, then the
+ * file's modification time), and every entry of the lists once. mergeOnce then leaves those files as they are, and
+ * copies the rest.
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,7 +35,6 @@ function unmerged(to, from) {
   return [...new Set((Array.isArray(from) ? from : []).filter(Boolean).map((f) => path.resolve(f)))].filter((f) => f !== target && !mark.includes(f) && isDir(f));
 }
 
-/* Merges the KEYED and LISTED files of the folders unmerged() gives into `to`; returns how many files it wrote. */
 function mergeEntries({ to, from = [], log = () => {} } = {}) {
   if (!to) return 0;
   const sources = unmerged(to, from);

@@ -6,10 +6,10 @@
 /*
  * Finds the other working trees of the Git repositories that hold a window's folders, so that the Claude Code list
  * shows their conversations as the Codex and OpenCode lists show theirs (src/engines/codex/session-list.js scopeOf,
- * chat/src/host/session-source.js scope): the main tree and every linked one `git worktree add` made, wherever it is,
- * read from the files under .git rather than by running git. A linked tree's .git is a file naming its folder under the
- * repository's .git/worktrees/, whose commondir names the repository's .git; each folder there has a gitdir file naming
- * the tree's .git file. A tree that is one of the folders, or holds one, is not another tree. Trees are real paths.
+ * chat/src/host/session-source.js scope), reading the files under .git rather than running git. A linked tree's .git is
+ * a file naming its folder under the repository's .git/worktrees/, whose commondir file points to the repository's
+ * .git; each folder there has a gitdir file that points to the tree's .git file. Trees that are one of the folders, or
+ * hold one, are left out. Trees are real paths.
  *
  * otherTrees(folders) gives [{ dir, name }], `name` the tree's folder name, read again at most every TREES_MS for the
  * same folders: a list asks for them each time it is read.
@@ -65,7 +65,6 @@ function treesOf(common) {
   return out.filter((d) => { try { return fs.statSync(d).isDirectory(); } catch (_) { return false; } }).map(realPath);
 }
 
-/* What otherTrees() gives, read afresh: [{ dir, name }]. */
 function treesBeside(folders, { trees: readTrees = treesOf, commonDir = commonDirOf, platform = process.platform } = {}) {
   const real = [...new Set((Array.isArray(folders) ? folders : []).filter((f) => typeof f === 'string' && f).map(realPath))].slice(0, MAX_FOLDERS);
   const out = [];
