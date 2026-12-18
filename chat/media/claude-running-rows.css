@@ -193,6 +193,10 @@ body[data-agent="Claude Code"] .tool.agent-row > .agent-times {
 body[data-agent="Claude Code"]:not(.one-subagent) .tool.agent-row:not(.open) > .child {
   display: none;
 }
+/* Nor for a call the user declined, open or not: its subagent never ran, and the row says Declined already. */
+body[data-agent="Claude Code"] .tool.agent-row.agent-declined > .child {
+  display: none;
+}
 /* The arrow after the title shows only while the row is pointed at or the title has keyboard focus; the page's focus
    ring then goes round the title and its arrow, 2px inside the title's box, and the head's own arrow is hidden. */
 body[data-agent="Claude Code"] .tool.agent-row > .tool-head > .chev {
