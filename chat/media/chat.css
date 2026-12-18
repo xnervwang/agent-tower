@@ -265,6 +265,15 @@ body.vscode-high-contrast[data-agent="Codex"] {
 html, body {
   height: 100%;
 }
+/* The page itself never scrolls; the log and the lists in it do. A part that reaches past the page's frame for a while
+   would give the page room to scroll: where scroll bars take room the page would grow one and narrow, and where they
+   float over it, as on macOS, a sideways swipe, scrollIntoView() or focus() would shift the whole page a few pixels
+   until that part went away. The root's overflow is hidden, so that the body keeps its own, and the body clips what
+   reaches past it, which leaves nothing for a script to scroll to either: an element that hides its overflow can
+   still be scrolled by a script, one that clips it cannot. */
+html {
+  overflow: hidden;
+}
 
 /* The page's text is in its font (--at-page-font), which a rule takes again inside code. A Codex page's is the
    workbench's font and size, as Codex's own page has. */
@@ -272,6 +281,7 @@ body {
   position: relative;
   margin: 0;
   padding: 0;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   --at-page-font: var(--vscode-font-family);

@@ -9,6 +9,8 @@
  *                         word by word, announces a retry as the program does, and ends with the last answer's words
  *   the judging           a turn whose edges stay within a pixel and whose page never scrolls passes; one whose box's
  *                         left edge moves or whose page scrolls sideways fails, and says by how much
+ *   the page's own room   chat.css, which every agent's page loads, hides the root's overflow and clips the body's, so
+ *                         that nothing past the page's frame gives the page room to scroll, by hand or by a script
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -17,6 +19,13 @@ const os = require('os');
 const path = require('path');
 const TURN = require('./helper/stand-in-turns/claude-page-steady');
 const PS = require('./lib/claude-page-steady');
+
+const CSS = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'chat', 'media', 'chat.css'), 'utf8');
+/* The declarations of the first rule whose selector is `sel` alone, by property. */
+const rule = (sel) => {
+  const m = new RegExp(`(?:^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`).exec(CSS);
+  return m ? Object.fromEntries(m[1].split(';').map((d) => d.split(':').map((x) => x.trim())).filter(([k, v]) => k && v)) : null;
+};
 
 test('the stand-in turn streams an answer word by word, announces a retry and ends once the step says so', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'page-steady-test-'));
@@ -72,4 +81,12 @@ test('a box whose left edge moves, or a page that scrolls sideways, fails and sa
   PS.judge((ok, what) => { again.push([ok, what]); return ok; }, 'page', scrolled);
   assert.deepEqual(again.map(([ok]) => ok), [false, false]);
   assert.match(again[1][1], /it scrolled 6px sideways, 0px down/);
+});
+
+test('the page hides the root\'s overflow and clips the body\'s, so nothing past its frame lets it scroll', () => {
+  assert.equal((rule('html') || {}).overflow, 'hidden', 'html: overflow hidden, which keeps the body\'s overflow its own');
+  const body = rule('body') || {};
+  assert.equal(body.overflow, 'clip', 'body: overflow clip, which no script can scroll either');
+  assert.equal(body.position, 'relative', 'the body still holds what it places');
+  assert.equal((rule('html, body') || {}).height, '100%', 'and the page is as high as its frame');
 });
