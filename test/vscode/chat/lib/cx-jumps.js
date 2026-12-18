@@ -67,8 +67,9 @@ const LOG = ['log.lastGap'];
    enough that the page draws frames between the message given back and the turn's start on every machine. */
 const QUEUE_LAG_MS = 150;
 /* How late the list of background terminals asked for as a stopped turn ends is answered (test/fake-codex/jumps.js
-   slowlist): long enough to span several frames. */
-const STOP_LIST_LAG_MS = 400;
+   slowlist): long enough to span several frames, short enough that what it would bring and take away again does so
+   within JW.BACK_MS on a Windows runner too, where the rest of the way to the page adds some 450 ms. */
+const STOP_LIST_LAG_MS = 150;
 
 /* ---- in the page ---- */
 
@@ -687,10 +688,15 @@ async function run(t) {
            word nor for its first state. */
         if (got) {
           const idle = JW.spanOf(got, ['opening', 'side idle']);
+          /* Each frame's value of part `k` from the first frame shown: the value it had then, carried from the frame
+             it was last read to change on, and each change after it. */
           const none = (k, words) => {
-            const last = [...got.moves].reverse().find((m) => m.k === k);
+            const tr = got.moves.filter((m) => m.k === k);
+            const last = tr[tr.length - 1];
             if (!idle || (last && last.v !== null)) return;
-            const shown = got.moves.filter((m) => m.k === k && m.v !== null && m.f >= Math.max(idle[0], from) && m.f <= idle[1]);
+            const a = Math.max(idle[0], from), b = idle[1];
+            const then = [...tr].reverse().find((m) => m.f <= a);
+            const shown = [...(then && then.v !== null ? [{ ...then, f: a, since: then.f }] : []), ...tr.filter((m) => m.f > a && m.f <= b && m.v !== null)];
             check(!shown.length, `side bar: a new conversation ${words} on any frame shown`, { from, shown: shown.slice(0, 5) });
           };
           none('over>cx-where.height', 'outside git shows no Work locally row');
