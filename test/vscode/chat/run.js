@@ -5167,6 +5167,11 @@ async function main() {
        stand-in claude program and an OpenCode page on the fake backend (lib/claude-row-steady.js). */
     if (!real && step('claude-row-steady')) await require('./lib/claude-row-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('claude-subview-first')) await require('./lib/claude-subview-first').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* On a corpus, a Claude Code conversation with subagents opened 393 pixels wide and as wide as the editor area: no
+       part of the row under the message box and not the box moves up or down as it opens, the page's frame is shown
+       with its styles in, the agent map's and the filter's pills sit by the spacer, and the filter on a subagent the
+       corpus names moves no other part of the row (lib/claude-corpus-row.js). */
+    if (!real && step('claude-corpus-row')) await require('./lib/claude-corpus-row').run({ page, call, check, shot, until, sleep, corpus, home: p.home, folder: p.folder, root });
     /* The In worktree bar of a Claude Code conversation that moved into a worktree with EnterWorktree, shown once that
        turn ends and gone after a turn that left it, on the stand-in claude program (lib/claude-worktree-follow.js). */
     if (!real && step('claude-worktree-follow')) await require('./lib/claude-worktree-follow').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });

@@ -408,6 +408,7 @@ const NEEDS = {
   'claude-subagent-only-rows': [],
   'claude-row-steady': [],
   'claude-subview-first': [],
+  'claude-corpus-row': [],
   'claude-worktree-follow': [],
   'claude-card-asks': [],
   'claude-diff-preview': [],
