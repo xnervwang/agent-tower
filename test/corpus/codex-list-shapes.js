@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Codex conversations in the shapes that the Codex rows of the conversation list depend on, written as rollouts (Codex's own
- * transcript format: a session_meta line, then a user message and a reply) into a Codex home, for the window step
- * corpus-cx-list (test/vscode/chat/lib/corpus-cx-list.js). All made up, and the same for the same arguments:
+ * Codex conversations in the shapes that the Codex rows of the conversation list depend on, written as rollouts
+ * (Codex's own transcript format: a session_meta line, then a user message and a reply) into a Codex home, for the
+ * window step corpus-cx-list (test/vscode/chat/lib/corpus-cx-list.js). All made up, and the same for the same arguments:
  *
  *   many      `many` conversations of the first folder, newer than the sub-agents, so that the list reads the newest
  *             SYNC_READS of them before it answers and the others after it (src/engines/codex/session-list.js)

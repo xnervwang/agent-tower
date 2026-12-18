@@ -18,9 +18,9 @@
  *
  * The step puts back what it changes: agentTower.chat.codex.channels, the colour theme and config.toml.
  *
- * The channel's program is the one test/vscode/lib/codex-net-guard.js puts in place of that codex (t.codexGuard, from
- * run.js), made once config.toml is written: it checks that configuration before codex starts and sends codex's
- * connections to the guard's proxy. On Windows that program is codex itself, and the channel's env carries the proxy.
+ * Once config.toml is written, test/vscode/lib/codex-net-guard.js (t.codexGuard, from run.js) makes the channel's
+ * program in place of that codex: it checks that configuration before codex starts and sends codex's connections to the
+ * guard's proxy. On Windows that program is codex itself, and the channel's env carries the proxy.
  */
 const fs = require('fs');
 const http = require('http');
@@ -42,10 +42,10 @@ const REPLY = `Changing the ${PICK} config.`;
 const BROKEN = /Something went wrong|Couldn.t show this part|Error rendering content/;
 
 /*
- * The model behind Codex: POST .../responses is answered with a streamed response of the Responses API. A request of a
- * turn (one that gives the model tools) takes the first entry of `state.queue`, the output items to stream or a
- * function of the request's body that returns them; any other request, and any turn request once the queue is empty, gets the
- * message Done. Every request is kept in `seen`. Anything else gets 404.
+ * The model behind Codex answers POST .../responses with a streamed Responses API reply. A request of a turn (one that
+ * gives the model tools) takes the first entry of `state.queue`, the output items to stream or a function of the
+ * request's body that returns them; any other request, and any turn request once the queue is empty, gets the message
+ * Done. Every request is kept in `seen`. Anything else gets 404.
  */
 function startModel() {
   const seen = [];
@@ -140,8 +140,7 @@ function config(model, folder) {
   ].join('\n');
 }
 
-/* In the page: the question card over the message box and any text matching `broken`, with the log's end, the page's
-   width and its theme. */
+/* In the page. */
 function readAsk(broken) {
   const text = (document.body && document.body.innerText) || '';
   const bad = new RegExp(broken).exec(text);
@@ -182,8 +181,8 @@ async function run(t) {
   try {
     fs.mkdirSync(home, { recursive: true });
     fs.writeFileSync(file, config(model, where.folder || folder));
-    /* The config.toml is read by the app-server as it starts: the channel's own name keeps the step's app-server
-       apart from one an earlier step left running. */
+    /* The app-server reads config.toml only as it starts, so the channel has a name of its own: an app-server an
+       earlier step left running is not reused. */
     const guarded = t.codexGuard ? t.codexGuard.program(program, { codexHome: home, cwd: where.folder || folder }) : program;
     await call(`await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global);
       return vscode.workspace.getConfiguration("agentTower.chat").get("codex.channels");`, [{ name: CHANNEL, program: guarded, args: [], env: t.codexGuard ? t.codexGuard.env() : {} }]);
@@ -246,11 +245,10 @@ async function ask(t, model, chat, where, n) {
       expect: `Right above the message box a question card: "${QUESTION}", the options Staging and Production with their descriptions, Submit answer, and a line saying Codex answers this itself if you do not. Nothing in the log says "Something went wrong" or "Couldn't show this part".` });
   } else {
     await shot('cx-ask-live-side', { features: ['codex-question-live'],
-      expect: `In the side bar, light theme, right above the message box the same question card: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
+      expect: `The side bar in the light theme, with the same question card right above the message box: "${QUESTION}", Staging and Production, Submit answer. Neither "Something went wrong" nor "Couldn't show this part" appears.` });
   }
   const answered = () => model.seen.some((s) => s.turn && outputOf(s.body, callId));
   await chat.click(`#dock .question .q-option:has-text("${PICK}")`, { timeout: 8000 }).catch(() => {});
-  /* Picking an option may send the answer by itself; Submit answer is clicked when it has not. */
   const sent = await until(async () => {
     if (answered()) return true;
     const r = await read();

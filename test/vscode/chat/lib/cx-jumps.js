@@ -27,8 +27,7 @@
  *   queue      a message is sent while a turn runs, then the turn ends
  *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn
  *   loadingbar the page a few pixels over and under the width at which its row just fits on one line with the model's
- *              name, and the model pill replaced by the loading bar it shows while the models load: the row takes as
- *              many lines as with the name
+ *              name, and the model pill replaced by its loading bar: the row takes as many lines as with the name
  *   open       conversations opened, read from the page's first frame: a short one, a long one, a compacted one and
  *              one whose turn is still running; and a tab of another file shown over the long one and then the long
  *              one again
@@ -55,7 +54,7 @@ const CASES = ['turn', 'cards', 'agent', 'leftover', 'goal', 'model', 'attach', 
 /* The parts that must not move in any case, unless the case itself moves them. */
 const STILL = ['box.', 'text.', 'row.', 'row>', 'foot.', 'over>', 'log.left', 'log.right', 'log.inner', 'log.rowLeft', 'log.rowWidth', 'head>'];
 /* And the part that a reader sees move in the log: the last row against the bar under it. (How far the log is from
-   its end is read too, but a log scrolled by half pixels, as on a screen of two pixels to one, is a pixel or so off
+   its end is read too, but a log scrolled by half pixels, as on a screen with a device pixel ratio of 2, is a pixel or so off
    its end while its last row stays where it was.) */
 const LOG = ['log.lastGap'];
 
@@ -114,7 +113,6 @@ function typeText(text) {
   return input.value;
 }
 const pillWords = () => { const m = document.getElementById('model'); return m ? m.innerText.trim() : ''; };
-/* Opens the model popup and returns whether it is open. */
 function openModels() {
   const menu = document.getElementById('modelMenu');
   if (menu && !menu.hidden) return true;
@@ -132,7 +130,6 @@ function pickRow(name) {
   row.click();
   return true;
 }
-/* Picks the first effort stop in the model popup that is not the current one. */
 function pickEffort() {
   const menu = document.getElementById('modelMenu');
   const stops = menu ? [...menu.querySelectorAll('.cx-effort-stop, .effort-stop, [data-effort]')].filter((x) => x.getClientRects().length > 0) : [];
@@ -222,7 +219,7 @@ async function run(t) {
       if (at < 0) return false;
       return !!(await until(() => f.evaluate(JW.frames).then((c) => (c >= at + n ? c : null)).catch(() => null), Math.max(5000, n * 200)));
     };
-    /* Marks the next phase of the case and lets `n` frames pass in it, once `shows` is in the log when given. */
+    /* Marks the next phase of the case and lets `n` frames pass in it. */
     const phase = async (name, { shows = '', n = 30, f = chat } = {}) => {
       if ((await f.evaluate(JW.mark, name).catch(() => -1)) < 0) return false;
       const ok = !shows || !!(await until(() => f.evaluate((w) => (document.getElementById('log').textContent.includes(w) ? true : null), shows).catch(() => null), 20000));
@@ -230,7 +227,6 @@ async function run(t) {
     };
     /* Checks the readings `got` of case `name`: no part of `only` jumps back in any mark but those in `skip`; the
        first 60 jumps of any part are logged as notes, and the readings are kept.
-       `marks` picks the marks whose frames are checked (by default every mark of the case); `as` names the check.
        Where `back` is false the jumps back are only noted: a case that makes the page narrower and wider again moves
        its parts and brings them back by the widths it goes through, and is checked by its shape at each width instead
        (sameShapes). */
@@ -248,9 +244,9 @@ async function run(t) {
       if (unasked) check(!loose.length, `${as}: no part moves while nothing on the page changed`, { count: loose.length, jumps: loose.slice(0, 20).map(JW.say) });
       return every;
     };
-    /* JW.shapes measures the box and its row from the box and the page's bottom, so that VS Code making the page
-       taller or shorter at its top, as its tab bar takes a second line or gives it up, moves none of it; `marks` picks
-       the frames. */
+    /* The box and its row have one shape at each width the frames of `marks` show the page at, from its first frame at
+       that width (JW.shapes): measured from the box and the page's bottom, so that VS Code making the page taller or
+       shorter at its top, as its tab bar takes a second line or gives it up, moves none of it. */
     const sameShapes = (as, got, marks = null) => {
       if (!got) return;
       const d = JW.shapes(got, marks);
@@ -459,7 +455,7 @@ async function run(t) {
         /* The pill's words must not shrink for a frame and grow back as the turn ends. */
         if (got) pillEnds.push(...JW.jumps(got, { only: ['row>background.width'], marks: ['turn ended'] }).map((j) => `${label}: ${JW.say(j)}`));
       }
-      check(!pillEnds.length, "leftover: as a turn that leaves a command running ends, the agent map's pill keeps its words, at every width", pillEnds);
+      check(!pillEnds.length, "leftover: at every width, the pill's words stay as the turn that left a command running ends", pillEnds);
     }
 
     if (doing('goal')) {
@@ -701,7 +697,7 @@ async function run(t) {
         ok.push(['gone', !!(await OB.hide(chat, until))]);
         ok.push(['after', await framesMore(60)]);
         const got = await watchOff();
-        check(ok.every(([, x]) => x), `${label}: the plan bar comes, changes and goes`, ok);
+        check(ok.every(([, x]) => x), `${label}: the plan bar appears, changes its counts and disappears`, ok);
         judge(label, got, { only: [...STILL, ...LOG], unasked: false });
       }
     }
@@ -781,7 +777,7 @@ async function run(t) {
       if (check(!!edge, 'loadingbar: the row under the box is on one line just under the editor area\'s width and not at 420px', { w })) {
         await watchOn('name');
         /* The pill drawn as codex-chrome.js modelPillState draws it while the models load, 6px over and 6px under that
-           width; the pill's own words are put back after each. */
+           width. */
         const reads = [];
         for (const x of [edge + 6, edge - 6]) {
           await chat.evaluate(JW.mark, `loading bar at ${x}px`);
