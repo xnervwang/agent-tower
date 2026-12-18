@@ -859,12 +859,14 @@ async function run(t) {
            once its history comes (the bottom bar growing by the row's height). */
         if (got) {
           const span = JW.spanOf(got, [...new Set(got.marks.map((m) => m.name))].filter((m) => m !== 'unseen'));
-          if (span) {
+          /* From the first frame the box itself shows on (the page is kept hidden until its style sheets are in). */
+          const boxAt = span ? got.moves.find((m) => m.k === 'box.top' && m.v !== null && m.f >= span[0] && m.f <= span[1]) : null;
+          if (span && boxAt) {
             let at = null;
             const later = [];
             for (const m of got.moves) {
               if (m.k !== 'over>cx-where.height') continue;
-              if (m.f <= span[0]) at = m.v;
+              if (m.f <= boxAt.f) at = m.v;
               else if (m.f <= span[1]) later.push([m.f, m.v]);
             }
             const moves = later.filter(([, v]) => (v === null) !== (at === null) || (v !== null && Math.abs(v - at) > JW.EPS));

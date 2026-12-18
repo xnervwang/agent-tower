@@ -77,7 +77,10 @@ function watch(cfg) {
   const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], cap: cfg.cap || 200000 };
   window.__jw = st;
   const r2 = (v) => Math.round(v * 100) / 100;
-  const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
+  /* Shown: laid out and not hidden, by display or by visibility, as a page holds its row of buttons back while it
+     opens (chat.css body[data-opening]): a part kept hidden is not read, so that what it does before it shows is not
+     taken for a jump the reader saw. */
+  const shown = (e) => { if (!e || e.hidden || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden'; };
   const nameOf = (e) => e.id || [...e.classList].filter((c) => !/^(codicon|pill|tool-btn)$/.test(c)).slice(0, 2).join('.') || e.tagName.toLowerCase();
   /* What changed on the page since the frame before: kinds, as the observers below heard them. */
   let heard = new Set();
