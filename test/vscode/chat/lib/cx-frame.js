@@ -26,7 +26,10 @@ const NEW_TAB = 'Ask Codex anything. @ to use plugins or mention files';
 const NEW_SIDE = 'Do anything';
 const FOLLOW_UP = 'Ask for follow-up changes';
 const FIND_KEY = process.platform === 'darwin' ? 'Meta+F' : 'Control+F';
-const LONG_TITLE = 'Ask me which config to change before the release goes out, and say why each of the others can stay as it is';
+/* Longer than the widest side bar takes on one line: a title that fits is not cut, and has no ellipsis to show. */
+const LONG_TITLE = ['Ask me which config to change before the release goes out, and say why each of the others can stay as it is;',
+  'then list the settings each of them reads, which of those the release changes, and what a user who set one by hand',
+  'sees once the new defaults are in, with the files to look at for each'].join(' ');
 
 /* In the page: where the keyboard is, the open request cards' commands and first answers, the box's placeholder and
    whether a turn works. */
