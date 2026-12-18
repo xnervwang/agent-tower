@@ -12,8 +12,8 @@
  * sRGB a canvas paints it in, over the page's ground where it lets the ground through, and compared, a channel off by
  * two at most, with the colour the page's colours give it:
  *
- *   the page's mark       Claude's orange #d97757 (its clay #c6613f in a light theme), the icon's green #3dd68c
- *                         (#147f4e), the icon's blue #5aa9ff (#3f94ed): your message's bar, the message box's edge with
+ *   the page's mark       the icon's orange #ff8a5b (#c35422 in a light theme), its green #3dd68c (#147f4e), its
+ *                         blue #5aa9ff (#2a78cc): your message's bar, the message box's edge with
  *                         the focus in it, the context ring's arc and its outline once the context runs low, a running
  *                         call's dot and ring, the working line's dots, a checked box, an answered option, the box of a
  *                         message you edit and the flash of one you jump to, Compacting and a todo in progress
@@ -21,13 +21,14 @@
  *                         fill (the text colour 10%, 7% in a light theme, into the page's ground): your message's fill;
  *                         none in high contrast
  *   the box at rest       the page's mark 30% into the box's raised surface
- *   the main fill         the send and stop buttons, a switch that is on and the effort's steps: Claude's clay, the
- *                         green (its deep green in a light theme), the deeper blue; a main button with words on it keeps
+ *   the main fill         the send and stop buttons, a switch that is on and the effort's steps: the deeper orange,
+ *                         the green (its deep green in a light theme), the deeper blue; a main button with words on it keeps
  *                         the theme's button colour, on which its words can be read
  *   a toggle that is on   the page's mark 25% over the button's ground
  *
  * The words of your message are read against its fill, at 4.5 to 1 at least. What keeps the theme's own colour is read
- * to be the same on the three pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures. With
+ * to be the same on the three pages: links, the rail's buttons, a menu's chosen row, a badge, a change's figures and the
+ * keyboard's focus ring, the theme's own on a Codex page too. With
  * agentTower.chat.userMessageEdge off, your message has no bar and its own fill alone. Some parts are not on the page
  * at rest; they are put in for the reading with the classes the page's script gives them and taken out after. The
  * values read are written to agent-colors.json in the run's results; the themes, the channels and the setting are put
@@ -47,9 +48,9 @@ const ASKS = { claude: 'Look around the project.', codex: 'Say hello.', opencode
 const THEMES = { dark: 'Default Dark Modern', light: 'Default Light Modern', hc: 'Default High Contrast', hclight: 'Default High Contrast Light' };
 const WORKBENCH = { dark: 'vs-dark', light: 'vs', hc: 'hc-black', hclight: 'hc-light' };
 const BODY = { dark: 'vscode-dark', light: 'vscode-light', hc: 'vscode-high-contrast', hclight: 'vscode-high-contrast-light' };
-const MARK = { claude: { dark: '#d97757', light: '#c6613f' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#5aa9ff', light: '#3f94ed' } };
+const MARK = { claude: { dark: '#ff8a5b', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#5aa9ff', light: '#2a78cc' } };
 const LOGO = { claude: '#ff8a5b', codex: '#3dd68c', opencode: '#5aa9ff' };
-const FILL = { claude: { dark: '#c6613f', light: '#c6613f' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#3f94ed', light: '#3f94ed' } };
+const FILL = { claude: { dark: '#c35422', light: '#c35422' }, codex: { dark: '#3dd68c', light: '#147f4e' }, opencode: { dark: '#3f94ed', light: '#2a78cc' } };
 /* The mark of a theme: a light one's, high contrast light included, is the deeper one. */
 const markOf = (agent, which) => MARK[agent][which === 'light' || which === 'hclight' ? 'light' : 'dark'];
 
@@ -130,7 +131,8 @@ function readColors(want) {
   const ring = document.getElementById('ring') || document.querySelector('.ring');
   if (ring) {
     const fillEl = ring.querySelector('.fill');
-    put('ringArc', fillEl ? paint(cs(fillEl).stroke, raised) : '', want.mark);
+    /* A Claude Code page's ring in high contrast is still drawn in Claude's own orange (claude-composer-footer.css). */
+    put('ringArc', fillEl ? paint(cs(fillEl).stroke, raised) : '', hc && want.agent === 'Claude Code' ? undefined : want.mark);
     const wasLow = ring.classList.contains('low');
     ring.classList.add('low');
     put('ringFrame', cs(ring).outlineStyle === 'none' ? 'none' : paint(cs(ring).outlineColor, raised), want.mark);
@@ -373,7 +375,7 @@ async function run(t) {
     }
     /* What keeps the theme's colour is the same on the three pages. */
     for (const which of ['dark', 'light']) {
-      for (const key of ['link', 'mention', 'rail', 'menuActive', 'badge', 'nAdd', 'nDel', 'modelPill']) {
+      for (const key of ['link', 'mention', 'rail', 'menuActive', 'badge', 'nAdd', 'nDel', 'modelPill', 'focusRing']) {
         const vals = AGENTS.map((a) => seen[`${a} ${which}`] && seen[`${a} ${which}`].got && seen[`${a} ${which}`].got[key]);
         if (vals.some((v) => !v)) continue;
         check(vals.every((v) => near(v, vals[0])), `agent colours (${THEMES[which]}): ${key} is the same on the three pages`, Object.fromEntries(AGENTS.map((a, i) => [a, vals[i]])));

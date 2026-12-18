@@ -159,7 +159,9 @@ async function run(t) {
         `${tag}: "Running" sits at the right end of the command's row, ${b.small}px at weight 500, in ${tag === 'light' ? 'the strong ink on 15%' : tag === 'hc' ? 'the primary ink, no fill' : 'the reading ink on 17%'} of itself, its ends round`, b);
       if (tag === 'hc') check(b.pill.outline === 'solid' && b.pill.edge === b.contrast && b.pill.padBlock === '1px', 'hc: the pill is outlined in the contrast border, 1px above and below its words', b.pill);
       // RR2. The command's ring in the mark of work.
-      const want = { dark: 'rgb(217, 119, 87)', light: 'rgb(198, 97, 63)', hc: 'rgb(217, 119, 87)' }[tag];
+      /* The page's orange, its deeper orange in a light theme; in high contrast Claude's own orange still
+         (claude-running-rows.css). */
+      const want = { dark: 'rgb(255, 138, 91)', light: 'rgb(195, 84, 34)', hc: 'rgb(217, 119, 87)' }[tag];
       check(b.ring.color === b.mark && b.mark === want && b.ring.fill === 'rgba(0, 0, 0, 0)' && (tag !== 'hc' || SP.isEdge(b.ring.width, 2, PX)),
         `${tag}: the command's dot is a hollow ring in the mark of work, ${want}${tag === 'hc' ? ', 2px wide' : ''}`, { ring: b.ring, mark: b.mark });
       // RR3. Its box says "Started in the background", the id in the words' hover.
