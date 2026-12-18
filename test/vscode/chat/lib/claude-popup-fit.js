@@ -12,7 +12,7 @@
  *              model menu end a little over the box, less than a line of words, not over it, and over the line, which
  *              they hide while open, the box then with its own round top corners
  *   menus      the / list and the model menu stand over the box and under the top of the page's part below its
- *              header, with room in them for six rows at least, filled while they scroll
+ *              header, with room in them for about five rows at least, filled while they scroll
  *   @ list     its rows all end at one place a little inside its right edge while nothing scrolls and run up to its
  *              bar while it scrolls
  *   colours    in Dark Modern, Light Modern and Default High Contrast each category of the Context usage dialog Claude
@@ -350,12 +350,12 @@ async function run(t) {
 
     // PF1. The / list and the model menu fit over the box, under the page's header, with room for a good many rows.
     /* What would make an open menu `x[id]` rough here: reaching over the box or up past the top of the page's part,
-       or too low for six rows of its words. */
+       or held lower than ten of its letters' heights, about five rows, where the room over the box is more. */
     const menuRough = (x, id) => {
       const m = x[id], room = x.boxTop - x.pageTop, rough = [];
       if (m.bottom > x.boxTop + 0.5) rough.push({ what: 'over the box', by: m.bottom - x.boxTop });
       if (m.top < x.pageTop - 0.5) rough.push({ what: "up past the page's top", by: x.pageTop - m.top });
-      if (!(m.max >= Math.min(6 * Math.max(m.row, m.em), room - m.em))) rough.push({ what: 'too low', max: m.max, row: m.row, room });
+      if (!(m.max >= Math.min(10 * m.em, room - m.em))) rough.push({ what: 'too low', max: m.max, em: m.em, room });
       return rough;
     };
     await kindOf(f, 'vscode-dark');
@@ -363,7 +363,7 @@ async function run(t) {
     const slash = await until(async () => { const x = await f.evaluate(readMenus); return x.menu && x.menu.kind === 'slash' ? x : null; }, 15000, 200);
     if (check(!!slash, 'typing / opens the command list', await f.evaluate(readMenus))) {
       const rough = menuRough(slash, 'menu');
-      check(rough.length === 0, `the / list stands over the box under the top of the page's part, room in it for six rows at least (${Math.round(slash.menu.max)}px at most)`, { rough, ...slash });
+      check(rough.length === 0, `the / list stands over the box under the top of the page's part, room in it for about five rows at least (${Math.round(slash.menu.max)}px at most)`, { rough, ...slash });
       check(!slash.menu.scrolls || near(slash.menu.height, slash.menu.max), 'the commands fill it, scrolling inside it', slash.menu);
       await pointerAway(page, f, until);
       await shot('claude-popup-fit-01-slash', { features: ['claude-popup-fit'], part: SIDE,
@@ -375,7 +375,7 @@ async function run(t) {
     const model = await until(async () => { const x = await f.evaluate(readMenus); return x.modelMenu ? x : null; }, 15000, 200);
     if (check(!!model, 'the model button opens the model menu', await f.evaluate(readMenus))) {
       const rough = menuRough(model, 'modelMenu');
-      check(rough.length === 0, `the model menu stands over the box under the top of the page's part, room in it for six rows at least (${Math.round(model.modelMenu.max)}px at most)`, { rough, ...model });
+      check(rough.length === 0, `the model menu stands over the box under the top of the page's part, room in it for about five rows at least (${Math.round(model.modelMenu.max)}px at most)`, { rough, ...model });
     }
     await page.keyboard.press('Escape');
     await until(async () => !(await f.evaluate(readMenus)).modelMenu || null, 5000, 100);

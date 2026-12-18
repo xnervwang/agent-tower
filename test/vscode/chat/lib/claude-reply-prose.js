@@ -55,12 +55,17 @@ function readProse() {
   const pre = code ? code.querySelector('pre') : null;
   const copy = code ? code.querySelector(':scope > .copy') : null;
   const chat = parseFloat(cs(md).fontSize);
-  /* Whether the copy button lies over any of the code's words. */
+  /* Whether the copy button lies over any of the code's words: the boxes of its text alone, not of the elements that
+     hold it. */
   const overText = (() => {
     if (!copy || !pre) return false;
-    const c = box(copy), r = document.createRange();
-    r.selectNodeContents(pre);
-    return [...r.getClientRects()].some((x) => x.width > 0 && Math.min(x.right, c.right) - Math.max(x.left, c.left) > 0.5 && Math.min(x.bottom, c.bottom) - Math.max(x.top, c.top) > 0.5);
+    const c = box(copy), walk = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT), r = document.createRange();
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      if (!n.data.trim()) continue;
+      r.selectNodeContents(n);
+      if ([...r.getClientRects()].some((x) => x.width > 0 && Math.min(x.right, c.right) - Math.max(x.left, c.left) > 0.5 && Math.min(x.bottom, c.bottom) - Math.max(x.top, c.top) > 0.5)) return true;
+    }
+    return false;
   })();
   return {
     chat, line: p ? parseFloat(cs(p).lineHeight) : null, hair, read: ink('--cc-ink-read'), primary: ink('--cc-primary'), quiet: ink('--cc-quiet'), strongInk: ink('--cc-ink-strong'), dark: document.body.classList.contains('vscode-dark'),
