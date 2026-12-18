@@ -9,8 +9,8 @@
  * (as lib/opencode-steady.js and lib/open-flash.js read theirs). What is checked is that nothing moves, overlaps or
  * leaves the page, never a length of its own: the page's header, the worktree bar, the read-only banner, the log and
  * the foot keep their order and their place, a log at its end stays within NEAR pixels of it (a page read on the
- * frame a change lands can be one frame behind it, so only two frames in a row off the end count), and what floats
- * over the log stays inside the page.
+ * frame a change lands can be one frame behind it, so only two frames in a row off the end, or with its last row under
+ * the foot, count), and what floats over the log stays inside the page.
  *   LA1  a new conversation's empty page in a folder with conversations: from its first frame seen the wordmark stays
  *        where it is and the page does not swap its hint for the list of the latest conversations; the header keeps
  *        its height and its buttons their place as the title comes late
@@ -207,7 +207,13 @@ function flowProblems(s) {
   for (const id of ['menu', 'modelMenu', 'toBottom', 'rail', 'outline', 'infoBox', 'ctxBox', 'pinned']) if (s[id] && out(s[id])) bad.push(`#${id} leaves the page`);
   return bad;
 }
-const flowOf = (samples) => samples.map((s) => ({ t: s.t, bad: flowProblems(s) })).filter((x) => x.bad.length);
+/* The frames of `samples` with something wrong in them. A row under the foot counts only where the frame before or after
+   has it too: on the frame a change lands the page can be read before it has followed it, as with the log's end. */
+function flowOf(samples) {
+  const all = samples.map((s) => ({ t: s.t, bad: flowProblems(s) }));
+  const cut = (x) => !!x && x.bad.some((b) => /under the foot/.test(b));
+  return all.map((x, i) => ({ t: x.t, bad: x.bad.filter((b) => !/under the foot/.test(b) || cut(all[i - 1]) || cut(all[i + 1])) })).filter((x) => x.bad.length);
+}
 /* The runs of frames among `samples` with the log more than NEAR pixels off its end: [the first's time, how many]. */
 function offRuns(samples) {
   const runs = [];
