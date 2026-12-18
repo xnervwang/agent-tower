@@ -1,0 +1,42 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * The step corpus-closed-carry of test/vscode/chat/run.js, after lib/corpus-switch.js: what Agent Plus's session list had
+ * under Recently closed before the switch is under Recently closed in Agent Tower's list after it, in the same window.
+ *
+ * Passes when, in window S-A after the old extensions were uninstalled and the window reloaded:
+ *   - Agent Tower's session list draws a Recently closed section (data-key "closed"); and
+ *   - each conversation Agent Plus listed there before Agent Tower was installed is a row of it.
+ * Groups, pins and colours, which Agent Plus and Agent Tower keep in the same shared file, are read too and written to
+ * <out>/corpus-closed-carry.json beside what was compared.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const TOWER = 'xnervwang.agent-tower';
+
+/* t: run.js's corpus steps' fields, with `switched` from lib/corpus-switch.js. */
+async function run(t) {
+  const { check, until, switched } = t;
+  if (!t.corpus) { t.note('corpus-closed-carry: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
+  if (!switched || !switched.a) { check(false, 'corpus-closed-carry: corpus-switch left its windows open', 'corpus-switch gave none'); return; }
+  const { a, old, listOf } = switched;
+  const had = (old.agentPlusClosed || []).map((k) => k[1]);
+  await a.call('await vscode.commands.executeCommand("workbench.view.extension.agentTowerSessions"); return true;').catch(() => {});
+  const list = await until(async () => { const l = await listOf(a.page, TOWER); return l && had.every((id) => (l.sections.closed || []).some((k) => k[1] === id)) ? l : null; }, 20000)
+    || await listOf(a.page, TOWER);
+  const closed = ((list && list.sections.closed) || []).map((k) => k[1]);
+  const missing = had.filter((id) => !closed.includes(id));
+  const groupKey = list ? Object.keys(list.sections).find((k) => k.startsWith('group:')) : null;
+  fs.writeFileSync(path.join(t.out, 'corpus-closed-carry.json'), JSON.stringify({ agentPlusClosed: old.agentPlusClosed, towerClosed: closed, missing, labels: list && list.labels,
+    group: groupKey ? list.sections[groupKey] : null }, null, 2));
+  check(!!list && Object.prototype.hasOwnProperty.call(list.sections, 'closed'), 'corpus-closed-carry: Agent Tower\'s session list draws a Recently closed section after the switch', list && list.labels);
+  check(had.length > 0 && !missing.length, 'corpus-closed-carry: every conversation Agent Plus had under Recently closed is under Recently closed in Agent Tower\'s list', { had, towerClosed: closed, missing });
+  await t.shot('corpus-closed-carry-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-closed-carry'],
+    expect: 'Agent Tower\'s conversation list in window S-A after the switch, with a Recently closed section at the top holding the conversations closed in the official panels before the switch. Not: no Recently closed section, an empty one.' });
+}
+
+module.exports = { run };
