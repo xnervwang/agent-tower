@@ -209,6 +209,8 @@ const STYLES = Object.freeze([
   ['media', 'claude-command-rows.css'],
   /* The line about a folder Claude Code does not trust, docked on top of the message box, after the rules it replaces. */
   ['media', 'claude-trust-line.css'],
+  /* The ask for a token mode over the message box of every chat page, after chat.css, whose button rules it replaces. */
+  ['media', 'token-ask.css'],
   /* The context ring, the editor's pill and the squeezed row under the message box of a Claude Code or OpenCode page,
      after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
   ['media', 'claude-composer-footer.css'],
@@ -495,6 +497,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-signin.js'],
   ['media', 'send-blocked.js'],
   ['media', 'side-question.js'],
+  ['media', 'token-ask.js'],
   ['media', 'claude-find.js'],
   ['media', 'effort-slider.js'],
   ['media', 'model-menu-focus.js'],
