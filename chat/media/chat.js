@@ -7511,17 +7511,17 @@
     return last && last.item && last.item.kind === 'text' && last.item.quiet !== true && last.meta ? last : null;
   }
   /* Whether turn `turn` holds nothing but your message, its figures and lines that say what happened to it: a
-     compaction, or a hook that blocked the message. The Claude Code panel's new look draws no figures for such a turn. */
+     compaction, or a hook that blocked the message; or nothing but your message, as a /compact reopened from its
+     record has it, its compaction drawn after the turn. The Claude Code panel's new look draws no figures for a turn
+     with no reply. */
   function notesOnly(turn) {
     if (turn == null) return false;
-    let said = false;
     for (const e of nodes.values()) {
       const it = e.item;
       if (!it || it.turn !== turn || it.kind === 'user' || it.kind === 'figures') continue;
       if (it.kind !== 'compaction' && !(it.kind === 'other' && (it.otherKind === 'promptBlocked' || (it.otherKind === 'localCommand' && (!!it.noteForm || it.commandAnswer === true))))) return false;
-      said = true;
     }
-    return said;
+    return true;
   }
   /* A turn that ended in an error, the agent's program quitting included, has no figures in the Claude Code panel's new
      look: its error row carries its time and delay (fillTurnError), and a reply it cut short has no line under it. Nor
