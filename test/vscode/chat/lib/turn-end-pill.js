@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The agent map's pill as a turn ends with a command it started still running, for test/vscode/chat/run.js, on each
- * agent's page, in Dark 2026 and in Light 2026. The page is read on every frame (lib/frame-rows.js) from the moment the
- * pill shows the command until a second after the turn has ended, and the pill keeps its words all along: on no frame
- * does it lose the command or go, to come back on a later frame. As the turn ends, the page's head stops counting the
- * turn's own commands and the agent map lists the command left running; the host sends the two in one message
- * (chat/src/ui/chat-panel.js flush), which the page draws together (chat/media/chat.js), where two messages left a frame
- * between them with neither. Then the command ends and the pill goes.
+ * The agent map's pill when a turn ends while a command it started is still running, for test/vscode/chat/run.js, on each
+ * agent's page, in the Dark 2026 and Light 2026 themes. The page is read on every frame (lib/frame-rows.js) from the
+ * moment the pill shows the command until a second after the turn has ended, and the pill keeps its words all along: on
+ * no frame does it drop the command or disappear, even for a frame. As the turn ends, the page's head stops
+ * counting the turn's own commands and the agent map lists the command left running; the host sends the two in one
+ * message (chat/src/ui/chat-panel.js flush), which the page draws together (chat/media/chat.js), where two messages
+ * left a frame between them with neither. Then the command ends and the pill goes.
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js): a
  *              turn starts a command through unified exec that runs on after the turn's end (its `keep`), which the
@@ -87,7 +87,7 @@ async function readEnd(t, f, end, idle) {
   return (await f.evaluate(FR.rowsStop).catch(() => null)) || null;
 }
 
-/* Checks the readings `got` of the page of `who` and says what the pill showed. */
+/* Checks what was read from `who`'s page (`got`) and notes what the pill showed. */
 function judge(t, who, got, words) {
   const { check } = t;
   if (!check(!!got && got.length > AFTER, `${who}: the page is read on every frame as the turn ends`, got && got.length)) return;
@@ -132,7 +132,7 @@ async function codex(t, theme, look, setting) {
        turn runs, and as the host's after. */
     if (!check(await send(`${WORD}, leave a command running`), `${who}: a second message starts a turn`)) return;
     say('keep tep1');
-    if (!check(!!(await pillIs(/^1 terminal$/)), `${who}: the turn's command that runs on is counted on the pill while the turn runs`)) return;
+    if (!check(!!(await pillIs(/^1 terminal$/)), `${who}: while the turn runs, the pill counts the command it started`)) return;
     judge(t, `${who}, the command alone`, await readEnd(t, f, async () => say('end'), idle), /^1 terminal$/);
     /* Another turn leaves a second command running while the first still runs: the pill has the host's own count as
        the turn ends, which the head alone would leave one short for a frame. */
@@ -170,7 +170,7 @@ async function claude(t, theme, look) {
     const got = await readEnd(t, c.f, async () => { check(await c.send('[turn:t7-bg-task] Run the build in the background.'), `${who}: the message goes`); }, idle);
     judge(t, who, got, /^1 task\b/);
     if (look === 'dark') await shot('turn-end-pill-03-claude-dark', { features: ['turn-end-pill'], part: kit.EDITOR,
-      expect: 'A Claude Code chat tab in a dark theme: your message "[turn:t7-bg-task] Run the build in the background.", the reply with a Bash row "Build in the background" whose dot is a hollow ring, and "The build runs in the background." Under the message box the agent map\'s pill counts the build\'s task, its words whole.' });
+      expect: 'A Claude Code chat tab in a dark theme: your message "[turn:t7-bg-task] Run the build in the background.", the reply with a Bash row "Build in the background" whose dot is a hollow ring, and "The build runs in the background." Under the message box the agent map\'s pill counts the build\'s task, its text not cut off.' });
     else await shot('turn-end-pill-04-claude-light', { features: ['turn-end-pill'], part: kit.EDITOR,
       expect: 'The same Claude Code conversation in a light theme: the Bash row "Build in the background" with its hollow ring, and under the message box the agent map\'s pill counting the build\'s task.' });
     c.open('task-end-1', 'completed');
@@ -198,7 +198,7 @@ async function opencode(t, theme, look) {
     }, idle);
     judge(t, who, got, /^1 command$/);
     if (look === 'dark') await shot('turn-end-pill-05-opencode-dark', { features: ['turn-end-pill'], part: EDITOR,
-      expect: `An OpenCode chat tab in a dark theme: your message asking to start "${OC_COMMAND}" in the background, the bash row for it and the reply "started". Under the message box the agent map's pill counts the command, its words whole.` });
+      expect: `An OpenCode chat tab in a dark theme: your message asking to start "${OC_COMMAND}" in the background, the bash row for it and the reply "started". Under the message box the agent map's pill counts the command, its text not cut off.` });
     else await shot('turn-end-pill-06-opencode-light', { features: ['turn-end-pill'], part: EDITOR,
       expect: `The same OpenCode conversation in a light theme: the bash row for "${OC_COMMAND}" and "started", and under the message box the agent map's pill counting the command.` });
     const ended = await until(() => f.evaluate((w) => { const b = document.getElementById('background'); return document.getElementById('log').textContent.includes(w) && (!b || b.hidden || b.classList.contains('solo')) ? true : null; }, word).catch(() => null), (OC_SECONDS + 30) * 1000);

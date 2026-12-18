@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Another Claude Code session's message in a Claude Code conversation, for test/vscode/chat/run.js on the stand-in
- * claude program (helper/stand-in-turns/t6-asks-peer.js), which gives two the way Claude Code gives a message sent
- * with SendMessage: one the program takes up while a turn runs, replayed in that turn after the call it came with, and
+ * claude program (helper/stand-in-turns/t6-asks-peer.js), which sends two such messages the way Claude Code delivers
+ * one sent with SendMessage: one the program takes up while a turn runs, replayed in that turn after the call it came with, and
  * one that comes while the conversation is idle and begins a turn of its own. The engine reads them from the stream
  * and the page draws each as a message of its sender's, not the user's, as the Claude Code panel's new look draws another
  * session's message: one line, its time, "Message from" the name the envelope gives and the words inside the envelope,
@@ -23,7 +23,7 @@ function readLog() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const log = document.getElementById('log');
   const rows = [...log.querySelectorAll(':scope > .msg, :scope > .tool')].filter((r) => !r.hidden && r.getClientRects().length).map((r) => {
-    /* Folded to one line, as the Claude Code panel's new look draws another session's message (media/line-msg.js). */
+    /* Folded to one line (media/line-msg.js). */
     if (r.matches('.msg.user.line-msg')) {
       return { kind: 'member', line: true, label: text(r.querySelector('.line-label')), words: text(r.querySelector('.line-preview')),
         time: !!r.querySelector('.line-time') && r.querySelector('.line-time').getClientRects().length > 0, box: !!r.querySelector('.user-box') && r.querySelector('.user-box').getClientRects().length > 0 };

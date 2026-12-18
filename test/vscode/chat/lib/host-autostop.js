@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * The conversation host's stop by itself of an old process once a VS Code window is closed, on Linux.
+ * The conversation host stopping an old process on its own once a VS Code window is closed, on Linux.
  * A window of its own, with agentTower.chat.runInBackground on, runs two Claude Code conversations in the conversation
  * host on the stand-in claude program (helper/claude-stand-in.js): "Release notes", and "Autostop lead", which the
  * supervisors' table makes its lead. A terminal (script(1) gives one) runs the stand-in with --resume on Release notes,
  * named by a session record as Claude Code names its own process. Once both processes have been idle long enough
  * (AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS shortens that) VS Code quits, which ends the window and its extension host; the
  * host stays and, once the window has been gone that long too (a window that reloads is back sooner), stops the
- * window's process of Release notes as an old one whose window is gone, and tells Autostop lead.
+ * process of Release notes that the window started, since its window is gone, and tells Autostop lead.
  * The terminal's process goes on. The window opens again: Autostop lead's page has the notice, once, and the Supervisor
  * panel's row of Release notes no longer says it runs in two processes, nor offers to stop the old one. The window, its
  * home and its processes are this step's own; its host is stopped at the end.

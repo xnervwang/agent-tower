@@ -25,7 +25,7 @@ const path = require('path');
 const IDS = Object.freeze(['xnervwang.agent-plus', 'xnervwang.claude-code-plus', 'xnervwang.codex-plus', 'xnervwang.opencode-agent-plus']);
 const OFFICIAL = Object.freeze(['anthropic.claude-code', 'openai.chatgpt']);
 const TIMEOUT_MS = 30000;
-/* The last full release of each of IDS (see the top of this file). */
+/* The last full release of each extension in IDS (see the top of this file). */
 const FULL = Object.freeze({ 'xnervwang.agent-plus': '1.27.0', 'xnervwang.claude-code-plus': '1.34.1', 'xnervwang.codex-plus': '1.28.1',
   'xnervwang.opencode-agent-plus': '1.22.0' });
 
@@ -87,7 +87,7 @@ function given(env) {
   return { versions, markets: {}, from: 'AGENT_TOWER_OLD_VERSIONS' };
 }
 
-/* The last full release of each of IDS, in latest()'s form. */
+/* FULL, or the versions the environment gives, in the form latest() returns. */
 function full(env = process.env) {
   return given(env) || { versions: { ...FULL }, markets: {}, from: 'the last full releases' };
 }

@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * A supervisor's message, delivered through the source's deliverAnswer() as Agent Tower delivers one. It goes into the
- * conversation without the message box, whose draft stays as it was; during a turn it waits in the queue under the words
- * that name the supervisor and comes once the turn is over. It is the user's message: the page draws it in the user's
- * own box, with a purple bar down its left edge in place of the blue one, which stays with
+ * A supervisor's message, delivered the way Agent Tower delivers one: through the source's deliverAnswer(). It goes
+ * into the conversation without the message box, whose draft stays as it was; during a turn it waits in the queue under
+ * the words that name the supervisor and comes once the turn is over. It is the user's message: the page draws it in
+ * the user's own box, with a purple bar down its left edge in place of the blue one, which stays with
  * agentTower.chat.userMessageEdge off, small grey words under it, "Sent by <supervisor>", whose name opens the
- * supervisor's conversation, and the sentences the supervisor added of its own on a purple patch. Those words follow VS
- * Code's display language unless the setting names one. The light theme is checked too, then a high contrast theme, where
- * the text keeps the theme's own colour and the supervisor's sentences their purple fill, and a narrow log, where the
- * words wrap. The supervisor here is
- * another of this extension's conversations, so that its link can be followed in this window. A message of the user's
- * own sent during a turn is held at the end of the conversation the same way, with Remove from queue, Edit and Send now
- * on hover as on Claude Code's panel; each is pressed, and Esc drops one with its words back in the box.
+ * supervisor's conversation, and, on a purple patch, the sentences the supervisor added itself. Those words follow VS
+ * Code's display language unless the setting names one. The light theme is checked too, then a high contrast theme,
+ * where the text keeps the theme's own colour and the supervisor's sentences their purple fill, and a narrow log, where
+ * the words wrap. The supervisor here is another of this extension's conversations, so that its link can be followed in
+ * this window. A message of the user's own sent during a turn is held at the end of the conversation the same way, with
+ * Remove from queue, Edit and Send now on hover as on Claude Code's panel; each is pressed, and Esc drops one with its
+ * words back in the box.
  */
 const SCHEME = 'agenttowerchat-session:';
 const EDITOR = '#workbench\\.parts\\.editor';
@@ -187,13 +187,13 @@ async function run(t) {
   check(!!s1 && s1.byShown && s1.byUnder && s1.byFg === after1.grey,
     "small grey words under it name the supervisor", s1);
   /* The colours of the user's own messages on this OpenCode page: the bar in the page's mark, OpenCode's blue, the
-     fill 18% of the icon's blue over the panel's fill for a message in a dark theme. */
+     fill mixing 18% of the icon's blue into the panel's message fill in a dark theme. */
   /* rgb(r, g, b) from 0 to 255, or color(srgb r g b) from 0 to 1 as a color-mix() resolves to. */
   const rgb = (c) => { const n = (String(c).match(/[\d.]+/g) || []).slice(0, 3).map(Number); return /^color\(srgb/.test(String(c)) ? n.map((x) => x * 255) : n; };
   const mixed = (a, b, share) => rgb(a).map((x, i) => x * share + rgb(b)[i] * (1 - share));
   const near = (c, want) => rgb(c).length === 3 && want.length === 3 && rgb(c).every((x, i) => Math.abs(x - want[i]) <= 2);
   check(!!mine && mine.bar === after1.focus && near(mine.tint, mixed(after1.blue, after1.panelFill, 0.18)),
-    "the user's own message has the page's blue for its bar and a fill of 18% of the icon's blue over the panel's fill for a message",
+    "the user's own message has the page's blue for its bar and a fill that mixes 18% of the icon's blue into the panel's message fill",
     { mine, focus: after1.focus, blue: after1.blue, fill: after1.panelFill, want: mixed(after1.blue, after1.panelFill, 0.18), sup: s1 && s1.tint });
   /* A supervisor's message folds as the user's do: at two lines, the three lines of this one fold behind Show more. */
   const foldTo = (n) => helpers.setting('agentTower.chat.foldedMessageLines', n);
@@ -224,7 +224,7 @@ async function run(t) {
     && waiting.queued[0].bar === PURPLE && waiting.queued[0].barWidth === waiting.bar3,
   "during a turn a supervisor's message waits at the end of the conversation, a dashed box with its purple bar and Queued naming the supervisor, and is not yet one of its messages", { r2, waiting });
   await picture('sm2-supervisor-queued-dark', { features: ['supervisor message', 'queue'],
-    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Sent by Fleet lead", and under that the line that shows the turn working. Nothing of it shows over the message box, which holds "${DRAFT2}".` });
+    expect: `A turn is running (a stop button at the right end of the message box). After the conversation's last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Sent by Fleet lead", and under that the line that shows the turn working. Nothing of it shows over the message box, which holds "${DRAFT2}".` });
   const after2 = await until(async () => { const l = await look(chat); return l.sups.length === 2 && l.status === 'idle' && l.replies.some((r) => /four/.test(r.text)) ? l : null; }, turnMs);
   const three = after2 && after2.replies.find((r) => /three/.test(r.text));
   check(!!after2 && !!three && after2.sups[1].at > three.at && after2.queued.length === 0 && after2.input === DRAFT2,
@@ -266,7 +266,7 @@ async function run(t) {
     ['send', 'Send now', 'Send now. OpenCode may stop what it’s doing.']]),
   "on hover Queued gives way to Remove from queue, Edit and Send now, as on Claude Code's panel", hovered || await heldRows(chat));
   await shot('sm2b-own-queued-hover', { part: EDITOR, features: ['queue', 'queued message buttons'],
-    expect: 'A turn is running (a stop button at the right end of the message box). At the end of the conversation, after its last row, the user\'s own message "Reply with only the word six." in the user\'s box with a blue bar and a dashed edge; at its top right, in place of "Queued", three small grey icon buttons in a row: a bin, a pencil and an up arrow. The message box is empty and reads "Queue another message…".' });
+    expect: 'A turn is running (a stop button at the right end of the message box). After the conversation\'s last row, the user\'s own message "Reply with only the word six." in the user\'s box with a blue bar and a dashed edge; at its top right, in place of "Queued", three small grey icon buttons in a row: a bin, a pencil and an up arrow. The message box is empty and reads "Queue another message…".' });
   await press('edit');
   const edited = await heldGone();
   const editedBox = await chat.evaluate(() => document.getElementById('input').value);
@@ -351,7 +351,7 @@ async function run(t) {
   await theme(LIGHT);
   const light = await until(async () => { const l = await look(chat); return l.light && l.sups.length === 3 ? l : null; }, 15000);
   check(!!light && light.own.length > 0 && light.own.every((o) => o.bar === light.focus && near(o.tint, mixed(light.blue, light.panelFill, 0.12))),
-    "in the light theme the user's own messages have the page's deeper blue for their bar and a fill of 12% of the icon's blue over the panel's fill for a message",
+    "in the light theme the user's own messages have the page's deeper blue for their bar and a fill that mixes 12% of the icon's blue into the panel's message fill",
     light && { own: light.own.map((o) => [o.bar, o.tint]), focus: light.focus, want: mixed(light.blue, light.panelFill, 0.12) });
   check(!!light && light.sups.every((s) => s.bar === PURPLE_LIGHT && s.barWidth === light.bar3 && s.tint === light.own[0].tint) && light.sups[2].ownTint !== light.sups[2].tint,
     'in the light theme it keeps the user\'s own fill with the light purple bar, and the supervisor\'s sentence a purple patch', light && light.sups.map((s) => [s.bar, s.tint, s.ownTint]));

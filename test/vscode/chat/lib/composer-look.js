@@ -23,11 +23,12 @@
  *                   mode with edits allowed as edits accepted
  *   no shadow, corners of 12px, on every page.
  *
- * And the context ring with 6% of the window in use: on a Claude Code or OpenCode page as the panel's new look draws its
- * ring, strokes of 1.75px on a circle 6px across, the track the text colour at 16% (the contrast border 0.75px in high
- * contrast), the share 6 hundredths of the circle from the top with flat ends in the panel's working mark: Claude's
- * orange (its clay in a light theme) half into the faint light that lifts a middling dark page, OpenCode's blue (a
- * deeper blue in a light theme) on an OpenCode page, in high contrast the plain orange or blue. A Codex page's ring is not told of any use here.
+ * And the context ring with 6% of the window in use, on a Claude Code or OpenCode page, as the panel's new look draws
+ * its ring: strokes of 1.75px on a circle 6px across; the track in the text colour at 16% (the contrast border, 0.75px,
+ * in high contrast); the used share, 6% of the circle from the top with flat ends, in the panel's working mark. That
+ * mark is Claude's orange (its clay in a light theme) mixed half with the white overlay the panel puts on a mid-dark
+ * page, or OpenCode's blue (a deeper blue in a light theme) on an OpenCode page, and the plain orange or blue in high
+ * contrast. The Codex page's ring is left out: this test sends it no usage.
  */
 const fs = require('fs');
 const os = require('os');
@@ -112,8 +113,8 @@ function readBox(arg) {
 }
 
 /* The context ring after the page is told that `arg` (a head) holds: its circles' strokes, as 8-bit sRGB with alpha, their
-   widths and radius, the share's dash, and the page's own ground, which the faint light that lifts a middling dark page
-   is worked out from. */
+   widths and radius, the share's dash, and the page's own ground, which the white overlay for a mid-dark page is worked
+   out from. */
 function readRing(arg) {
   const paint4 = (c) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
     x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
@@ -182,7 +183,7 @@ function boxWant(v, which, agent, mode = 'default') {
  */
 function ringWant(v, r, which, agent) {
   const { accent, primary } = boxParts(v, which);
-  /* The faint light that lifts a middling dark page: white at an alpha from the page's lightness. */
+  /* The white overlay the panel puts on a mid-dark page: white at an alpha that depends on the page's lightness. */
   const L = oklab(r.page)[0];
   const lift = clamp(0, (L - 0.245) * 8, 0.3) * clamp(0, (0.6 - L) * 20, 1);
   const brand = which === 'hc' && agent === 'claude' ? CLAUDE_HC_RING : brandOf(agent, which) || accent;
@@ -315,7 +316,7 @@ async function run(t) {
       }
       if (!check(!!f && Math.abs(vw - LOOK_WIDTH) <= LOOK_SLACK, `composer look: the new ${NAMES[agent]} conversation's page is about ${LOOK_WIDTH} pixels wide`, { vw })) { await closeTab(id); continue; }
       const said = await f.evaluate(() => document.body.dataset.agent || '').catch(() => '');
-      check(said === NAMES[agent], `composer look: its page is a ${NAMES[agent]} conversation's`, said);
+      check(said === NAMES[agent], `composer look: the page shows a ${NAMES[agent]} conversation`, said);
 
       for (const which of ['dark', 'light', 'hc']) {
         await theme(which);
@@ -333,7 +334,7 @@ async function run(t) {
         const rest = await read(false);
         const restWant = rest && boxWant(rest, which, agent);
         check(!!rest && !boxOff(rest, restWant, which, false).length,
-          `composer look, ${where}, ${rest ? rest.vw : '?'} pixels wide: the box at rest is the page's raised surface edged with the page's mark 30% into it (the contrast border in high contrast), 12px corners, no shadow`,
+          `composer look, ${where}, ${rest ? rest.vw : '?'} pixels wide: the box at rest has the raised surface, the edge tinted with the page's mark, 12px corners and no shadow`,
           { off: rest ? boxOff(rest, restWant, which, false) : null, seen: rest, want: restWant });
         const focused = await read(true);
         const focusWant = focused && boxWant(focused, which, agent);

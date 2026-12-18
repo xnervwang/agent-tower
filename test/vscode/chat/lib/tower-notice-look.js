@@ -6,7 +6,7 @@
 /*
  * Agent Tower's notices to a supervisor on each agent's page, for test/vscode/chat/run.js: a Claude Code page (the
  * stand-in claude of lib/t3-replies-common.js), a Codex page (the stand-in app-server of lib/cx-timeline-rows.js) and an
- * OpenCode page are each drawn, as the view model gives them for that agent, a conversation a supervisor leads: a notice
+ * OpenCode page each show a conversation that a supervisor leads, as the view model gives it for that agent: a notice
  * that comes while it is idle and one that comes while a turn runs, of the three kinds a supervisor is told of (a
  * conversation's turn ended, one waits for the user, one no longer asks a question), beside a message the supervisor
  * passed on and one another conversation sent. In Dark Modern and Light Modern each notice is drawn as another
@@ -140,7 +140,7 @@ async function run(t) {
           check(n.length === 3 && NOTICES.every((want, i) => n[i].words.includes(`"${want.name}"`) && n[i].words.includes(want.what) && !/claude:0000/.test(n[i].words)),
             `${p.agent}, ${tag}: each notice's line says which conversation and what happened: its turn ended, it waits for the user, it no longer asks a question`, n.map((x) => x.words));
           check(n.length === 3 && !!r.lineHeight && n.every((x) => x.lineHeight <= r.lineHeight * 1.2 + 12),
-            `${p.agent}, ${tag}: each notice's line is one line, as tall as one of the other conversation's message's lines in its bubble`, r && { lines: n.map((x) => x.lineHeight), lineHeight: r.lineHeight });
+            `${p.agent}, ${tag}: each notice is a single line, the same height as a line of the other conversation's message bubble`, r && { lines: n.map((x) => x.lineHeight), lineHeight: r.lineHeight });
           check(n.length === 3 && !!r.peerFont && n.every((x) => x.wordsFont === r.peerFont && x.nameFont === r.peerHeadFont),
             `${p.agent}, ${tag}: the notice's words and its name in the type of another conversation's message and its sender's line`, r && { notice: n.map((x) => [x.wordsFont, x.nameFont]), peer: [r.peerFont, r.peerHeadFont] });
           if (tag === 'dark') {

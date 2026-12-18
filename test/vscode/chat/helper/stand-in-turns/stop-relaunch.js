@@ -3,11 +3,12 @@
 // All rights reserved.
 
 'use strict';
-/* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:stop-relaunch]`, for the window test of a
+/* What the stand-in claude program (../claude-stand-in.js) does for `[turn:stop-relaunch]`, in the window test of a
    channel changed while a conversation has something to do (lib/stop-claude-relaunch.js). `long <ms>`: the model says
    it runs a long command, calls Bash on it, and its result, LONG.output, comes `ms` milliseconds later; then the turn
    ends with LONG.done. `ask`: the model asks ASK.question with AskUserQuestion, waits for the answer and ends the turn
-   with ASK.done and the answer. Like the program, the stand-in runs a turn it has begun to its end when its input closes. */
+   with ASK.done and the answer. When its input closes, the stand-in finishes the turn it started, as the real program
+   does. */
 const LONG = Object.freeze({ said: 'Running the long command.', command: 'sleep 8 && echo LONG-DONE', description: 'Wait for the long job',
   output: 'LONG-DONE', done: 'The long command finished.' });
 const ASK = Object.freeze({

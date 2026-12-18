@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * From Agent Tower 1.1.0 beside full releases of two of the extensions it replaces, Keep Them for Now picked, to this
- * build with those two updated to their last releases, which depend on Agent Tower alone and contribute only their
- * settings (src/old-extensions.js): this build warns about them once, though 1.1.0 kept them quiet, without the second
- * conversation list the full releases drew, and Don't Show Again keeps the next window quiet. In a VS Code of its own on
- * a home of its own (run.js instance()), with no Marketplace, so that nothing puts a release from there in place of the
- * stand-ins. Agent Tower 1.1.0 is the one Open VSX has.
+ * An upgrade from Agent Tower 1.1.0, installed beside full releases of two of the extensions it replaces with Keep Them
+ * for Now picked, to this build with those two updated to their last releases, which depend on Agent Tower alone and
+ * contribute only their settings (src/old-extensions.js): this build warns about them once (1.1.0 had stayed silent
+ * about them), without the second conversation list the full releases drew, and Don't Show Again keeps the next window
+ * quiet. In a VS Code of its own on a home of its own (run.js instance()), with no Marketplace, so that nothing puts a
+ * release from there in place of the stand-ins. Agent Tower 1.1.0 is the one Open VSX has.
  *
  * Then, on another home, 1.1.0 beside the full releases records in the workspace that it asked about the official
  * panels' tabs (it does so with none open), and the full releases are uninstalled before this build first starts: this
@@ -39,7 +39,7 @@ const toasts = (page) => page.evaluate(() => [...document.querySelectorAll('.not
   text: (n.querySelector('.notification-list-item-message') || n).innerText.replace(/\s+/g, ' ').trim(),
   buttons: [...n.querySelectorAll('.monaco-button')].map((b) => b.innerText.trim()).filter(Boolean),
 }))).catch(() => []);
-/* Clicks button `label` of the notification whose text `match` matches. */
+/* Clicks the `label` button on the notification whose text matches `match`. */
 async function press(page, match, label) {
   const item = page.locator('.notification-list-item').filter({ hasText: match }).first();
   await item.locator('.monaco-button', { hasText: label }).first().click().catch(() => {});
@@ -93,14 +93,14 @@ async function run(t) {
   try {
     const listed = a.code(['--list-extensions', '--show-versions']).out;
     keep('installed', listed.split('\n'));
-    check(/xnervwang\.agent-plus@1\.99\.0/i.test(listed) && /xnervwang\.claude-code-plus@1\.99\.0/i.test(listed), 'shells-upgrade: the two are their last releases now, beside this build', listed);
+    check(/xnervwang\.agent-plus@1\.99\.0/i.test(listed) && /xnervwang\.claude-code-plus@1\.99\.0/i.test(listed), 'shells-upgrade: both old extensions are now at their last releases, installed beside this build', listed);
     await until(async () => { const l = (await toasts(a.page)).filter((x) => WARN.test(x.text)); return l.length ? l : null; }, 60000, 1000);
     await sleep(5000);
     const all = await toasts(a.page);
     keep('warned', { all, record: readRecord() });
     const said = all.filter((x) => WARN.test(x.text));
     check(said.length === 1 && !all.some((x) => ASK.test(x.text)),
-      'shells-upgrade: this build warns about them once, though 1.1.0 kept them quiet, and does not ask its question about what came over again', all);
+      'shells-upgrade: one warning about the two old extensions, and no second question about what was carried over', all);
     check(said.length === 1 && !/second conversation list/.test(said[0].text) && said[0].buttons.join('|') === 'Uninstall Them|Don\'t Show Again',
       'shells-upgrade: the warning names them without the second conversation list, which their last releases do not draw, with Uninstall Them and Don\'t Show Again', said);
     await t.shot('shells-upgrade-01-warned', { on: a.page, features: ['shells-upgrade'],
@@ -144,7 +144,7 @@ async function run(t) {
     const said = await until(() => { logs.length = 0; walk(path.join(b.profile.user, 'logs')); return logs.some((f) => /asked by an earlier release while the extensions Agent Tower replaces were on this machine/.test(fs.readFileSync(f, 'utf8'))) || null; }, 60000, 1000);
     keep('tabs', { state: st, said: !!said, logs, gathers: gathers() });
     check(!!st && st.asked && !st.oldSeen && !!said,
-      'shells-upgrade: this build, first started after the full releases went, takes 1.1.0\'s record of the official tabs question for one made beside them and asks once more (with no tab open, asked at once)', { st, said: !!said, logs });
+      'shells-upgrade: this build, first started after the full releases went, treats 1.1.0\'s record of the official tabs question as one made beside them and asks again, at once since no tab is open', { st, said: !!said, logs });
   } finally { await b.close().catch(() => {}); }
 }
 

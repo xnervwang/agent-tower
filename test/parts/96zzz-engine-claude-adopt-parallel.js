@@ -8,19 +8,19 @@
  * conversation.js takeOver()), and the reading of their output that it waits for (protocol.js, and the runner's
  * connection, src/agent-host/runners.js connectRunner()).
  *
- * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed
- * over. A next engine that takes their programs on one at a time and one that takes them on at its default number at
- * once give back the same conversations, in the order given, in the same state, which is the state the first engine
- * handed over; the program whose output cannot be asked for is not killed but has its input closed, to finish what it
- * runs by itself, and the others are taken on all the same. With
- * each program's output held until the check lets it go, the order of what the engine does shows that it reads several
- * programs again at once, no more than that number, and starts on the next as one is done. Each turn then ends there
- * under the id the first engine gave it.
+ * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed over.
+ * A next engine that takes their programs on one at a time and one that takes them on at its default number at once
+ * give back the same conversations, in the order given and in the state the first engine handed over; the program whose
+ * output cannot be asked for is not killed but has its input closed, to finish what it runs by itself, and the others
+ * are taken on all the same. With each program's output held until the check lets it go, the order of what the engine
+ * does shows that it reads several programs again at once, no more than that number, and starts on the next as one is
+ * done. Each turn then ends there under the id the first engine gave it.
  *
  * A line of megabytes that comes in many chunks is read whole, by the protocol and by the runner's connection, as are
  * several lines in one chunk, each as JSON reads it. A runner that sends a program's output again (runner.js follow)
- * answers what else it is asked meanwhile, and the output comes whole, what the program wrote meanwhile after it. The
- * programs of the engine part are stand-ins in this process, the runner's a node script; ids and words are made up.
+ * still answers other requests while it does, and the output arrives whole, followed by anything the program wrote in
+ * the meantime. The programs of the engine part are stand-ins in this process, the runner's a node script; ids and
+ * words are made up.
  */
 const net = require('net');
 const path = require('path');

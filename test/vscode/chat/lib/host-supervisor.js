@@ -6,7 +6,7 @@
 /*
  * A supervisor's own message in a conversation that runs in the conversation host (agentTower.chat.runInBackground,
  * src/agent-host/), on the fake backend, which then runs in the host. The rest of the run has the setting off, so this
- * step turns it on and reloads. A stand-in for Claude Code Plus's source is registered as lib/messages.js registers it:
+ * step turns it on and reloads. A stand-in for Claude Code Plus's source is registered, as in lib/messages.js:
  * its conversation "Fleet lead" supervises this extension's conversations. Fleet lead sends a conversation in the host a
  * message by writing a request into Agent Tower's request folder, the way the shared messaging.py does. The page draws
  * it as its supervisor's, not as another conversation's: its round mark in the supervisor's purple rather than a palette colour, and

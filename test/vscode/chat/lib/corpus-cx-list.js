@@ -12,15 +12,15 @@
  * holding one are made with script, flock and python3. The engines run in the window (agentTower.chat.runInBackground
  * off), and background runs and sub-agents are shown (agentTower.sessions.hideBackground off).
  *
- *   rows not read yet    the conversations of the window's folder past the newest the list reads before it answers are
- *                        listed while their reading is kept back, with no dot, the place they have once read and the
- *                        time Codex last wrote them (a few minutes at most from the one they have once read); once it
- *                        goes on, the list reads again
+ *   rows not read yet    the conversations of the window's folder beyond the newest ones the list reads before it
+ *                        answers are listed while their reading is held back: with no dot, already in the place they
+ *                        take once read, and with the time Codex last wrote them (within a few minutes of the time they
+ *                        get once read); once the reading goes on, the list reads again
  *   other folders        the newest conversations of the machine, other folders', which Codex gives with the
  *                        window's, are read for nothing more: every request about one conversation is about a row the
  *                        window lists, and none of them is listed
- *   sub-agents           a sub-agent whose conversation is not there is listed at the top of its section, and one whose
- *                        conversation is listed right under it, indented
+ *   sub-agents           a sub-agent whose parent conversation is not in the list is listed unindented in its section,
+ *                        and one whose parent is listed sits right under it, indented
  *   held elsewhere       a conversation a terminal holds is dimmed, its hover naming the terminal, with no process
  *                        count; held by two processes, its row says "2 processes" and its hover names each; then held by
  *                        one while a second window's Agent Tower page asks for it, neither window counts two processes
@@ -130,7 +130,7 @@ async function run(t) {
     for (const x of heldNow) lastBefore[x] = await lastActive(x);
     await list.away();
     check(heldNow.length > 0 && heldNow.every((x) => shown.has(x) && !shown.get(x).dot),
-      'corpus-cx-list: the list gives the rows whose turns it reads after it answers while that reading is kept back, with no dot', seen.held);
+      'corpus-cx-list: rows whose turns the list reads after answering are listed with no dot while that reading is held back', seen.held);
     const releasedAt = Date.now();
     fs.writeFileSync(gate, '');
     /* Every reading kept back has its answer, and the list has read Codex again since the last of them. */
@@ -159,7 +159,7 @@ async function run(t) {
     await list.away();
     const lagOk = seen.held.shifted.every((s) => Math.abs(minuteOf(s.before[1]) - minuteOf(s.after[1])) <= LAG_MS);
     check(JSON.stringify(seen.held.after.order) === JSON.stringify(seen.held.before.order) && seen.held.after.times.every(Boolean) && lagOk,
-      'corpus-cx-list: while not read, those rows have the place they have once read, and the time Codex last wrote them, which moves by a few minutes at most once read', seen.held);
+      'corpus-cx-list: before their turns are read, those rows already have their final place, and the time Codex last wrote them, which changes by a few minutes at most after the read', seen.held);
 
     /* ── other folders ── */
     const listedNow = await rows();
@@ -173,7 +173,7 @@ async function run(t) {
     check(notMine.length > 0 && made.other.some((x) => givenIds.has(x)),
       'corpus-cx-list: Codex gives conversations of other folders with the window\'s, as the newest of the machine', seen.other);
     check(notMine.length > 0 && askedAbout.length > 0 && !strays.length,
-      'corpus-cx-list: every request about one conversation is about a row the window lists: nothing is asked about another folder\'s', seen.other);
+      'corpus-cx-list: no request is about another folder\'s conversation', seen.other);
     check(!made.other.some((x) => mine.has(x)), 'corpus-cx-list: no conversation of another folder is listed', made.other.filter((x) => mine.has(x)));
 
     /* ── sub-agents ── */
@@ -184,9 +184,9 @@ async function run(t) {
     const kid = subs && byId(subs).get(made.kid), orphan = subs && byId(subs).get(made.orphan);
     seen.subagents = { kid, orphan, orphans: orphans.map((x) => subs && byId(subs).get(x)), parentAt: subOrder.indexOf(made.parent), kidAt: subOrder.indexOf(made.kid) };
     check(!!orphan && orphans.every((x) => byId(subs).get(x) && !byId(subs).get(x).indent),
-      'corpus-cx-list: a sub-agent whose conversation is not there is listed, at the top of its section', seen.subagents);
+      'corpus-cx-list: a sub-agent whose parent conversation is not in the list is listed, unindented', seen.subagents);
     check(!!kid && !!kid.indent && subOrder.indexOf(made.kid) === subOrder.indexOf(made.parent) + 1,
-      'corpus-cx-list: a sub-agent whose conversation is listed is right under it, indented', seen.subagents);
+      'corpus-cx-list: a sub-agent whose parent is listed sits right under it, indented', seen.subagents);
     await rowAt(made.orphan).scrollIntoViewIfNeeded().catch(() => {});
     await t.shot('corpus-cx-list-01-subagents', { on: a.page, part: SIDEBAR, features: ['corpus-cx-list'],
       expect: 'The conversation list in the side bar with background runs and sub-agents shown: "Kepler" indented right under "Split the parser into two passes.", and "Hubble" at the left edge like any other row. Not: a row cut off or two rows drawn over each other.' });

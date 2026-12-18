@@ -27,7 +27,7 @@ const STOPPED = /stopped unexpectedly/i;
 const ask = (word) => `Answer with the single word ${word}`;
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return !!e && e.code === 'EPERM'; } };
 
-/* What the page shows: its status, its log's words, and whether a question card waits. */
+/* What the page shows: its status, the text of its log, and whether a question card is open. */
 function readPage() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const status = document.getElementById('status');
@@ -44,7 +44,7 @@ async function run(t) {
   fs.mkdirSync(work, { recursive: true });
   const log = path.join(work, 'stand-in.jsonl');
   let mark = 0;
-  /* The one channel, its variables changed each time: the program starts otherwise from then on. */
+  /* The one channel; each change to its variables changes how the program starts from then on. */
   const change = () => k.setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
     env: { CLAUDE_STAND_IN_LOG: log, STOP_MARK: String(++mark) } }]);
   /* The pid of the stand-in that read message `words` last, and of the newest start. */
@@ -72,14 +72,14 @@ async function run(t) {
     const ended = await until(async () => { const r = await f.evaluate(readPage); return r.idle && r.log.includes(LONG.done) ? r : null; }, 40000, 500);
     const seen = ended || await f.evaluate(readPage);
     check(!!ended && seen.log.includes(LONG.output) && !STOPPED.test(seen.log),
-      'the command runs to its end, its output shows, the turn ends with its last reply, and the page does not say Claude Code stopped unexpectedly', { log: seen.log.slice(-1500) });
+      'the long command finishes and its output shows, the turn ends with its last reply, and no "Claude Code stopped unexpectedly" appears', { log: seen.log.slice(-1500) });
     await shot('stop-claude-relaunch-01-long', { features: ['stop-claude-relaunch'], part: EDITOR,
       expect: `A Claude Code chat tab: the message "${longWords}", the reply "${LONG.said}", a Bash row "${LONG.description}" done, with "${LONG.output}" under its command, and the last reply "${LONG.done}". No red card saying "Claude Code stopped unexpectedly" anywhere.` });
     await until(() => !alive(longPid), 20000);
     const next1 = ask('AFTERLONG');
     await k.send(f, log, next1);
     await until(async () => (await f.evaluate(readPage)).idle && readerOf(next1) > 0, 30000);
-    check(!alive(longPid) && readerOf(next1) > 0 && readerOf(next1) !== longPid, 'once the turn has ended its program goes, and the next message goes to a program started as the channel now says',
+    check(!alive(longPid) && readerOf(next1) > 0 && readerOf(next1) !== longPid, 'once the turn has ended its program exits, and the next message is sent to a program started with the new channel settings',
       { before: longPid, after: readerOf(next1) });
 
     // SR2. A question waiting for the answer: the channel changes, the program goes on; answered, the turn ends there.
@@ -90,7 +90,7 @@ async function run(t) {
     check(!!asking && askPid > 0, 'the question card waits for an answer', { pid: askPid });
     await change();
     await sleep(2500);
-    check(alive(askPid) && (await f.evaluate(readPage)).asking, 'with the channel changed while it waits, its program goes on and the question still waits', { pid: askPid, alive: alive(askPid) });
+    check(alive(askPid) && (await f.evaluate(readPage)).asking, 'with the channel changed while the question is open, its program keeps running and the question stays shown', { pid: askPid, alive: alive(askPid) });
     await f.locator('.question.cc-ask.docked:not(.settled) label.q-option', { hasText: 'Left' }).first().click();
     const submit = f.locator('.question.cc-ask.docked:not(.settled) .perm-actions button.q-submit').first();
     if (await submit.count().catch(() => 0)) await submit.click().catch(() => {});
@@ -100,7 +100,7 @@ async function run(t) {
     const next2 = ask('AFTERASK');
     await k.send(f, log, next2);
     await until(async () => (await f.evaluate(readPage)).idle && readerOf(next2) > 0, 30000);
-    check(!alive(askPid) && readerOf(next2) > 0 && readerOf(next2) !== askPid, 'then that program goes, and the next message goes to one started anew', { before: askPid, after: readerOf(next2) });
+    check(!alive(askPid) && readerOf(next2) > 0 && readerOf(next2) !== askPid, 'then that program exits, and the next message is sent to a newly started one', { before: askPid, after: readerOf(next2) });
 
     // SR3. Nothing to do: the program stops at once.
     const idlePid = lastStart();

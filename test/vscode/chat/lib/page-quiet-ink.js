@@ -7,7 +7,7 @@
  * The grey of each agent's page (--at-ink-quiet, chat/media/chat.css) in the Claude Code panel's quiet ink, for
  * test/vscode/chat/run.js. A Codex page (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the
  * stand-in claude of lib/t3-replies-common.js) and an OpenCode page, each about 393 pixels wide beside an editor, the
- * width the panel was measured at, are drawn a turn with a thinking row, a file read, a command, a reply and an Agent
+ * width the panel was measured at, show a turn with a thinking row, a file read, a command, a reply and an Agent
  * Tower notice; the command prints 30 lines, so its box folds them under a count and Open in editor, and the turn reads
  * the editor's problems with getDiagnostics, whose box lists one. In Dark 2026, whose text colour is light enough that
  * the page's ground shows through the quiet ink, Light 2026 and Default High Contrast:
@@ -163,7 +163,7 @@ function readQuiet() {
   const stampSize = parseFloat(getComputedStyle(sizer).fontSize);
   sizer.remove();
   /* Each time: its colour, opacity and size as drawn, the ink the panel draws its row's words in, and how it shows. Its
-     opacity is the one it is drawn at, its own and that of the boxes it is in up to its row: a reply's time line fades
+     opacity is the effective one: its own times that of each box around it up to its row: a reply's time line fades
      as a whole, so that its ellipsis fades with it. */
   const faded = (e) => { let o = 1; for (let n = e; n && !n.matches('.tl, .msg, #log'); n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
   const stamp = (time, want) => {

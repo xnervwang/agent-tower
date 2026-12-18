@@ -4,14 +4,14 @@
 
 'use strict';
 /*
- * What an OpenCode page draws while a turn comes in leaves in its place what was drawn before, for
+ * While a turn comes in, what an OpenCode page draws does not move what it drew before, for
  * test/vscode/chat/run.js, on the run's fake backend (lib/opencode-turns.js), read on every animation frame of the page:
- *   - a reply's one line, once written out, keeps its words and its time line where they are when a call of its reply
+ *   - a one-line reply, once written out, keeps its words and its time line in place when a call of the same reply
  *     comes after it: it stays a reply, with no dot (chat.js markLines);
  *   - a code block still being written names its fence's language in its head from its second line on, and its first
  *     line of code does not move from then on, nor when the block closes (chat.js markdownHtml's data-lang);
  *   - a Mermaid block, once closed, changes its height at most once, from its code to its picture, never down to the
- *     line that says it is being drawn, and a log that was at its end is at its end once the picture is in
+ *     line that says it is being drawn, and a log scrolled to its end is still there once the picture is in
  *     (media/mermaid-view.js);
  *   - a shell command whose result says it exited with a non-zero code is a failed call naming the code at its row's
  *     end (OpenCode gives the code in its result's metadata; chat/src/opencode/mapper.js gives it as display.exitCode);
@@ -32,7 +32,7 @@ const FILLER = Array.from({ length: 40 }, (_, i) => `- Note ${i + 1} about the d
 const NOTHING_TO_FORK = 'There is nothing to fork yet.';
 const MERMAID = 'flowchart TD\n  A[Start] --> B[Read]\n  B --> C[Write]\n  C --> D[Done]';
 
-/* In the page: reads, on every animation frame from now on into window.__steady, what `what` names. */
+/* In the page: reads what `what` names on every later animation frame, into window.__steady. */
 function watch(what) {
   const read = {
     line: (words) => {
@@ -95,7 +95,7 @@ async function run(t) {
     const moved = written.filter((s) => JSON.stringify([s.v.words, s.v.meta]) !== JSON.stringify([last.v.words, last.v.meta]));
     const before = written.filter((s) => !s.v.calls), after = written.filter((s) => s.v.calls > 0);
     check(before.length > 0 && after.length > 0 && !moved.length && !last.v.remark && last.v.dot === 'none',
-      "a reply's one line keeps its words and its time line where they are when a call of its reply comes after it, and stays a reply with no dot",
+      "a one-line reply keeps its words and time line in place when a call comes after it, and stays a reply with no dot",
       { before: before.length, after: after.length, moved: moved.slice(0, 2), last: last && last.v });
     await t.page.mouse.move(2, 450);
     await shot('os1-line-before-call', { features: ['reply before a call'], part: oc.EDITOR,
@@ -113,7 +113,7 @@ async function run(t) {
     const two = blocks.filter((s) => s.v.lines >= 2);
     const lastBlock = blocks[blocks.length - 1];
     check(named.length > 0 && named.every((s) => s.v.head === 'JavaScript') && !!lastBlock && lastBlock.v.head === 'JavaScript',
-      'a code block being written names its language in its head as soon as it has one, never Text, and keeps it once closed', { heads: [...new Set(blocks.map((s) => s.v.head))] });
+      'a code block being written shows its language in its head as soon as it has one, keeps it after it closes, and never shows Text', { heads: [...new Set(blocks.map((s) => s.v.head))] });
     check(two.length > 0 && two.every((s) => s.v.y === lastBlock.v.y),
       'from its second line on, its first line of code stays where it is, as more lines come and when the block closes', { ys: [...new Set(two.map((s) => s.v.y))], last: lastBlock && lastBlock.v });
 
@@ -133,10 +133,10 @@ async function run(t) {
     const finalDia = shots[shots.length - 1];
     check(!!drawn && heights.length <= 2 && waiting.every((s) => s.v.height === codeHeight),
       'a Mermaid block changes its height at most once, from its code to its picture, and keeps its code\'s height while its picture is drawn', { states: [...new Set(shots.map((s) => s.v.state))], heights });
-    check(!!finalDia && finalDia.v.end !== null && finalDia.v.end <= 2, 'a log that was at its end is at its end once the picture is in', finalDia && finalDia.v);
+    check(!!finalDia && finalDia.v.end !== null && finalDia.v.end <= 2, 'a log scrolled to its end is still at its end once the picture is in', finalDia && finalDia.v);
     await t.page.mouse.move(2, 450);
     await shot('os3-diagram', { features: ['Mermaid diagram'], part: oc.EDITOR,
-      expect: 'An OpenCode conversation scrolled to its end: the end of a list of notes, then a diagram of four boxes Start, Read, Write and Done joined top to bottom, in a box with Show source and Open diagram in editor at its top right, then nothing cut off under it above the message box.' });
+      expect: 'An OpenCode conversation scrolled to its end: the end of a list of notes, then a diagram of four boxes Start, Read, Write and Done joined top to bottom, in a box with Show source and Open diagram in editor at its top right; nothing between it and the message box is cut off.' });
 
     // OS4. A shell command that exited with a non-zero code.
     await c.play([{ type: 'toolCall', id: 'os-false', name: 'bash', input: { command: 'false', description: 'Run false' } }, { wait: 200 },
@@ -161,7 +161,7 @@ async function run(t) {
     await t.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', c.id);
     const back = await c.again();
     const reopened = back ? await t.until(async () => { const x = await label(); return x || null; }, 20000) : null;
-    check(live === 'Thought for 3s' && reopened === 'Thought for 3s', 'a thinking row says how long the model thought, and still does when the conversation is opened again', { live, reopened });
+    check(live === 'Thought for 3s' && reopened === 'Thought for 3s', 'a thinking row shows how long the model thought, also after the conversation is opened again', { live, reopened });
 
     // OS6. Focus view on an OpenCode page: every text stays and the calls go; in a new conversation the grey line the
     //      host writes for /fork with nothing to fork yet stays too.

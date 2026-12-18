@@ -5,13 +5,13 @@
 'use strict';
 /*
  * A conversation host that a window of a newer build asks to hand over while its conversations are busy, with the fake
- * engine of test/fake-host-engine.js, given suspend() or not, in this process on one set of folders for each case:
+ * engine of test/fake-host-engine.js, with and without suspend(), in this process, each case on its own set of folders:
  *
  *   - its engine leaves its programs to the next host (suspend()) and work is left running once the turn is over (a
  *     timer, a detached command): the host hands over at once, and the conversation goes on in the next host, of the
  *     newer build, a message sent there running once;
- *   - the same engine, a turn running or waiting for its user's answer: the host hands over at once, the window's send
- *     of the message whose turn runs answered as sent, once;
+ *   - the same engine, a turn running or waiting for its user's answer: the host hands over at once, and the window's
+ *     send of the message whose turn runs is answered as sent, once;
  *   - its engine cannot leave its programs (no suspend()): the host waits while a turn runs or work is left running,
  *     and hands over once that is over;
  *   - its engine leaves its programs but not the messages a conversation holds back behind its turn (suspendDropsHeld,
@@ -59,7 +59,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const subs = new Set();
       w.on = (fn) => { subs.add(fn); const off = conv.on(fn); return () => { subs.delete(fn); off(); }; };
       const emit = (ev) => { for (const fn of [...subs]) fn(ev); };
-      /* A message held back behind the turn, as an engine says one (userMessage `held`), and the same message taken up. */
+      /* A message held back behind the turn, as an engine reports it (userMessage `held`), and the same message taken up. */
       w.holdBack = (messageId) => emit({ type: 'userMessage', text: 'held', messageId, held: true, at: Date.now() });
       w.takeUp = (messageId) => emit({ type: 'userMessage', text: 'held', messageId, at: Date.now() });
       w.send = (text, extra) => {
@@ -193,7 +193,7 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
     } finally { await k.tearDown(); }
   }
 
-  /* ── An engine that leaves its programs but not the messages held back behind a turn: the host waits for those ── */
+  /* ── suspendDropsHeld: a message held back behind a turn ── */
   {
     const k = setUp('keeps-held', true, { dropsHeld: true });
     try {

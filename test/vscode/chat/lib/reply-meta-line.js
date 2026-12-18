@@ -15,7 +15,7 @@
  *             as the Claude Code panel's new look draws a call, and an Agent row whose subagent has ended shows no
  *             line of its start and end times under it, so that its time shows at most once
  *   headings  a reply that starts with a heading of each level, h1 to h6: its time line is still under its words, in
- *             the reading ink with no letter spacing of the heading's, clear of the words and level with Copy and
+ *             the reading ink without the heading's letter spacing, clear of the words and level with Copy and
  *             Bookmark; and on a Claude Code and an OpenCode page a remark (a one-line reply before the call it
  *             tells of, which never starts with a heading) has its time line before its words, in the reading ink
  *             with no letter spacing
@@ -79,7 +79,7 @@ function turnOf(engine, t0) {
   return { head, words, tail };
 }
 
-/* The events of a turn that holds nothing but your /compact, after the turn `turn` gives, and its compaction after it,
+/* The events of a turn with only your /compact in it, placed after the turn `turn` gives, and then its compaction,
    outside the turn. */
 function compactAfter(engine, t0) {
   return [
@@ -297,14 +297,14 @@ async function run(t) {
       { first: r.first && r.first.left, user: r.user && r.user.left, tool: r.tool && r.tool.left });
     check(!!r.meta && !!r.md && r.meta.top >= r.md.bottom - 4, `on the ${p.agent} page the reply's time line is under its words`, { meta: r.meta, md: r.md });
     check(!!r.info && r.buttons.length === 2 && r.buttons.every((b) => near(b.mid, r.info.mid)),
-      `on the ${p.agent} page the time line, Copy and Bookmark are on one line, their middles level within a page pixel`, { info: r.info, buttons: r.buttons });
+      `on the ${p.agent} page the time line, Copy and Bookmark are on one line, vertically centred within a page pixel of each other`, { info: r.info, buttons: r.buttons });
     check(r.calls.length >= 2 && r.calls.every((x) => x.over <= 0.5), `on the ${p.agent} page no call's row has a line of times over its name`, r.calls);
     const agentRow = r.calls.find((x) => x.sub);
     check(!!agentRow && agentRow.times <= 1, `on the ${p.agent} page the Agent row of an ended subagent shows its time at most once`, r.calls);
     await putAway();
     await page.mouse.move(2, 450);
     await p.wide({ features: ['reply time line'], part: EDITOR,
-      expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"), neither with a line of grey times over its name nor the Agent row with one under it, then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. Under the reply's last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn's duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.` });
+      expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"); neither row has a line of grey times over its name and the Agent row has none under it; then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. Under the reply's last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn's duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.` });
 
     /* A reply starting with a heading of each level, and a remark before a call. */
     for (let level = 1; level <= 6; level++) {
@@ -314,7 +314,7 @@ async function run(t) {
         || await chat.evaluate(readHeaded).catch(() => null);
       const mid = (b) => (b.top + b.bottom) / 2;
       check(!!h && h.heading === `H${level}` && !!h.meta && h.meta.top >= h.md.bottom - 4 && h.color === h.read && h.spacing === 'normal',
-        `on the ${p.agent} page a reply that starts with an h${level} has its time line under its words, in the reading ink with no heading spacing`, h);
+        `on the ${p.agent} page a reply that starts with an h${level} has its time line under its words, in the reading ink without the heading's letter spacing`, h);
       check(!!h && !!h.meta && h.buttons.length === 2 && h.buttons.every((b) => Math.abs(mid(b) - mid(h.meta)) <= 1),
         `on the ${p.agent} page that time line is level with Copy and Bookmark`, h && { meta: h.meta, buttons: h.buttons });
       /* No page draws a short reply before a call as a remark: a Codex page's timeline is its own, and on a Claude Code or
@@ -329,7 +329,7 @@ async function run(t) {
     await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), alone);
     const a = await until(async () => { const x = await chat.evaluate(readAlone).catch(() => null); return x && x.compactions > 0 ? x : null; }, 15000, 300)
       || await chat.evaluate(readAlone).catch(() => null);
-    check(!!a && a.compactions > 0 && a.rows.length === 0, `on the ${p.agent} page a turn of nothing but /compact draws no line of its figures`, a);
+    check(!!a && a.compactions > 0 && a.rows.length === 0, `on the ${p.agent} page a turn with only /compact shows no line of figures`, a);
 
     /* Narrow: at each width and theme, the time line and the buttons apart and inside the column. */
     for (const [name, kind] of THEMES) {
@@ -341,7 +341,7 @@ async function run(t) {
           await laidOut(t, find, async () => layout(await share(w)));
         } else await single();
         chat = await find();
-        if (!chat) { check(false, `the ${p.agent} page is found ${w || 'as wide as the editor area'} wide`); continue; }
+        if (!chat) { check(false, `the ${p.agent} page is found ${w ? `${w} pixels wide` : 'as wide as the editor area'}`); continue; }
         await chat.evaluate((x) => window.postMessage({ type: 'reset', items: x.items, head: x.head, now: Date.now() }, '*'), whole);
         r = await drawn() || await chat.evaluate(readLine).catch(() => null);
         const where = `${w ? `${w}px` : 'editor-wide'}, ${kind}`;

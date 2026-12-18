@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The guard every codex a test starts goes through (test/vscode/lib/codex-net-guard.js), on made-up configurations and
- * programs: checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or the
- * command line selects it, and takes 127.0.0.1, localhost and ::1; writeLocalConfig() makes a configuration it takes,
- * keeping what was there; the proxy refuses and records a connection to another host and passes one to this machine on;
- * refuseIfFar() records a refusal before a window starts; as on Windows, codex.exe and a codex on Path are left as they
- * are; and on Linux and macOS the program put in place of codex refuses to start it on a configuration checkConfig
- * refuses, and otherwise runs it under its own name with the proxy's variables.
+ * The guard that every codex a test starts goes through (test/vscode/lib/codex-net-guard.js), on made-up configurations
+ * and programs. checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or the
+ * command line selects it, and accepts 127.0.0.1, localhost and ::1. writeLocalConfig() writes a configuration it
+ * accepts and keeps what was already there. The proxy refuses and records a connection to another host and forwards one
+ * to this machine. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe and a codex on Path
+ * are left as they are. On Linux and macOS the program put in place of codex refuses to start it on a configuration
+ * checkConfig() refuses, and otherwise runs it under its own name with the proxy's variables.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -29,7 +29,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   eq([none.ok, /model_provider \(not set, so openai\)/.test(none.problems[0] || ''), /api\.openai\.com/.test(none.problems[0] || '')], [false, true, true],
     'no config.toml: the built-in openai provider, at api.openai.com, is refused');
   eq(['http://127.0.0.1:9/v1', 'http://localhost:4000/v1', 'http://[::1]:4000/v1'].map((u) => check(home('guard-local', local(u))).ok), [true, true, true],
-    'a provider at 127.0.0.1, localhost or ::1 is taken');
+    'a provider at 127.0.0.1, localhost or ::1 is accepted');
   const far = check(home('guard-far', local('https://api.example.invalid/v1')));
   eq([far.ok, /model_providers\.t\.base_url/.test(far.problems[0] || ''), /api\.example\.invalid/.test(far.problems[0] || ''), /config\.toml/.test(far.problems[0] || '')],
     [false, true, true, true], 'a provider elsewhere is refused, naming the key, the address and the file');
@@ -123,7 +123,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   server.close();
   await wait(300);
   eq([tunnel.status, through, own.status, seen.length, guard.events().map((e) => e.kind).filter((k) => k === 'local' || k === 'window')], [200, 'here', 200, 2, ['local', 'window']],
-    'a CONNECT to 127.0.0.1, and one VS Code itself makes, are passed on and not handed on as failures');
+    'a CONNECT to 127.0.0.1 and one VS Code itself makes are forwarded and not reported as failures');
   /* refuseIfFar: the check a window gets before it starts where codex is not stood in for (Windows). */
   const beforeIt = guard.events().length;
   const farWin = G.refuseIfFar({ codexHome: home('guard-far-window'), cwd: tmp('guard-far-cwd'), env: {} }, guard);
@@ -197,7 +197,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const named = G.guardProgram(process.execPath, guard);
     const viaNamed = cp.spawnSync(named, ['-e', 'console.log(process.env.HTTPS_PROXY)'], { env: { ...process.env, CODEX_HOME: good }, encoding: 'utf8', cwd: tmp('guard-named-cwd') });
     eq([path.dirname(path.dirname(named)), fs.readFileSync(named, 'utf8').includes(G.MARK), viaNamed.status, viaNamed.stdout.trim(), G.guardProgram(named, guard)],
-      [path.join(guard.dir, 'programs'), true, 0, guard.url, named], 'guardProgram gives a wrapper of a codex a test names itself, which runs it with the proxy, and leaves a wrapper as it is');
+      [path.join(guard.dir, 'programs'), true, 0, guard.url, named], 'guardProgram wraps a codex a test names itself so that it runs with the proxy, and leaves an existing wrapper as it is');
 
     /* guardPath */
     const tools = tmp('guard-tools');

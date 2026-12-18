@@ -8,28 +8,28 @@
  * (agentTower.chat.showHistory) lists the corpus's renamed Codex conversation with a sub-agent of the window's folder,
  * which Codex's own View all lists, and finds it by its name and by its first message.
  *
- * Such a conversation is the newest one of the corpus's conversations.jsonl with agent codex, shape subagent, kind user
- * and a title of its own (titleFrom custom) in the folder the window opens. A renamed Claude Code conversation of the
- * folder is looked for by its first message too, which the Claude Code engine gives beside its title
+ * Such a conversation is the newest one of the corpus's conversations.jsonl with agent `codex`, shape `subagent`, kind
+ * `user` and a title of its own (titleFrom custom) in the folder the window opens. A renamed Claude Code conversation
+ * of the folder is looked for by its first message too, which the Claude Code engine gives beside its title
  * (src/engines/contract.js listSessions `prompt`).
  *
- * The step has a copy of the corpus of its own, without Agent Tower's record of the folders' session lists
- * (.agent-work-plan/session-list), as the first window of a project after installing has it: the list then archives on
+ * The step works on its own copy of the corpus, without Agent Tower's record of the folders' session lists
+ * (.agent-work-plan/session-list), as the first window of a project has it after installing: the list then archives on
  * its own each conversation inactive for ARCHIVE_DAYS (agentTower.sessions.archiveAfterDays' default) and in no group,
  * and the corpus's record would have put the conversation in a group. One the corpus made with seed 1 and --now at the
  * run's day is two weeks old, so the history has it under Archived sessions.
  *
- * In a VS Code of its own with OpenAI's Codex extension, whose codex program Agent Tower lists Codex's conversations
- * with, and Codex for new conversations: a new conversation in the sidebar, then Session History; the history's rows
+ * In a VS Code of its own with OpenAI's Codex extension (Agent Tower lists Codex's conversations through its codex
+ * program) and Codex for new conversations: a new conversation in the sidebar, then Session History; the history's rows
  * are read from Agent Tower's core (sessionHistory.snapshot()) until the conversation is among them, archived when it
  * is that old, then from the box.
  *
  * Passes when:
- *   - the history holds the Codex conversation, under its name, among the archived ones when it is that old;
+ *   - the history has the Codex conversation, under its name, archived if it is older than ARCHIVE_DAYS;
  *   - with nothing typed the box lists it, among the rows or, when it is archived, under Archived sessions, folded at
  *     first and shown once the heading is clicked;
- *   - typing its name shows it; typing the first words of its first message shows it, when its row gives that message
- *     (Codex's rows give none until the Codex engine does, which the step then says rather than checks);
+ *   - typing its name shows it, and so do the first words of its first message when its row gives that message
+ *     (Codex's rows give none until the Codex engine does; until then the step notes this instead of checking it);
  *   - typing the first words of the Claude Code conversation's first message shows that one.
  * What was read is written to <out>/corpus-history.json.
  */
@@ -39,7 +39,8 @@ const corpusHome = require('../../lib/corpus');
 
 /* How many words of a first message are typed. */
 const WORDS = 6;
-/* agentTower.sessions.archiveAfterDays' default, in ms, and how near it a conversation's age leaves its state open. */
+/* agentTower.sessions.archiveAfterDays' default, in ms, and how close to it a conversation's age can be with either
+   state accepted. */
 const ARCHIVE_MS = 14 * 86400e3;
 const NEAR_MS = 3600e3;
 /* The dialog Codex's work plan hooks bring up over the window, which takes the clicks while it is open: put away with
@@ -100,7 +101,7 @@ function readBox(frame) {
 async function run(t) {
   const { check, until, sleep, corpus, corpusDir } = t;
   if (!corpus) { t.note('corpus-history: no corpus given (--corpus or AGENT_TOWER_TEST_CORPUS); not run'); return; }
-  /* A copy of its own, without the record of the folders' lists. */
+  /* The step's own copy of the corpus. */
   const home = path.join(t.root, 'home-history');
   const copy = corpusHome.install(corpusDir, home);
   fs.rmSync(path.join(home, '.agent-work-plan', 'session-list'), { recursive: true, force: true });

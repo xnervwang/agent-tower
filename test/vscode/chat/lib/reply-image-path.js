@@ -8,8 +8,8 @@
  * agent (chat.js imageLink): a link that opens the file in the editor, as the Claude Code panel opens it. On a Claude
  * Code page it reads "[Image: <its words>]" with no hover, as the panel's new look draws it; on an OpenCode or Codex
  * page its words, its path the hover; on none the hover that web images are not loaded.
- * An image at a path that is no image file's is on a Claude Code page no link, "[Image: <its words>]" with the hover
- * "Image blocked: <path>", as the panel draws it, and on another page the same link as the image file's. The reply is a
+ * A path that is not an image file is no link on a Claude Code page: it reads "[Image: <its words>]" with the hover
+ * "Image blocked: <path>", as the panel draws it. On another page it is the same link as an image file's. The reply is a
  * made-up turn posted to the page the way the extension posts one, after the page's own checks.
  */
 const fs = require('fs');

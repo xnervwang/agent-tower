@@ -6,8 +6,8 @@
 /*
  * Tests lib/focus-back.js awayAndBack against VS Code dropping its hand-off of the focus into a webview's page (the
  * focus left on the webview's outer frame, the page with none): the editor group is focused a second time then, and
- * only then, and only once. The window is stood in for by a page frame and its outer frame whose focus each command
- * moves as a scene says; until() asks its question a few times with no wait.
+ * only then, and only once. A page frame and its outer frame stand in for the window, and each command moves their
+ * focus as the scene says; until() polls a few times without waiting.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -74,7 +74,7 @@ test('the focus left on the outer frame: the editor group is focused once more, 
   assert.match(r.notes[0], /^ {2}note {2}focus back: VS Code kept the focus on the webview's outer frame/);
 });
 
-test('the focus left on the outer frame twice: one more focus of the editor group only, and back is false', async () => {
+test('the focus left on the outer frame twice: the editor group is focused only once more, and back is false', async () => {
   const r = await run(['outer', 'outer', 'page']);
   assert.equal(r.got.back, false);
   assert.equal(r.got.hasFocus, false);
@@ -89,7 +89,7 @@ test('the focus neither on the page nor on its outer frame: no second focus of t
   assert.deepEqual(r.notes, []);
 });
 
-test('handOffDropped: only the outer frame with the focus and the page without it is a dropped hand-off', async () => {
+test('handOffDropped is true only when the outer frame has the focus and the page has none', async () => {
   const frameWith = (page, outer) => ({ parentFrame: () => (outer === null ? null : { evaluate: async () => outer }), evaluate: async () => page });
   assert.equal(await FB.handOffDropped(frameWith(false, true)), true);
   assert.equal(await FB.handOffDropped(frameWith(true, true)), false);

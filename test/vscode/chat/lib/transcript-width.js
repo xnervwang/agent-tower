@@ -60,7 +60,7 @@ async function run(t) {
       }
       const ok = ['narrow', 'medium', 'wide'].every((v) => seen[v].dock === `${LIMITS[v]}px` && seen[v].box > 0 && seen[v].box <= LIMITS[v]);
       check(ok && seen.narrow.box < seen.medium.box && seen.medium.box < seen.wide.box && seen.wide.agent === label,
-        `transcript width: on a ${label} page the message box is at most 768 pixels wide with narrow, 960 with medium and 1280 with wide, each wider than the one before`, seen);
+        `transcript width: on a ${label} page the message box is at most 768, 960 and 1280 pixels wide with narrow, medium and wide, and wider at each step`, seen);
     }
   } finally {
     await setting('agentTower.chat.transcriptWidth', was && was.width).catch(() => {});

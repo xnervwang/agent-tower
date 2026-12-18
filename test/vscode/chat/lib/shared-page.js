@@ -8,15 +8,15 @@
  * each in a conversation of its own:
  *   - a new conversation's header has no heading before it has a title, its "Untitled" title button not drawn, and
  *     Bookmarks, its one button, ends at the column's right edge as the header lays it out at any width of the editor;
- *     the send button is named and hovered Send message;
+ *     the send button's name and hover text are Send message;
  *   - an empty page left open lists under Recent sessions a conversation sent its first message after the page opened,
  *     as the Claude Code panel lists it at once;
  *   - "/" alone and Enter sends nothing and leaves the list open; the list floats over the conversation, the bottom
- *     bar as high as before, its foot 7px over the box and its left end on the box's (lib/menu-float.js);
+ *     bar as high as before, its bottom 7px above the box and its left end level with the box's (lib/menu-float.js);
  *   - a long paste: past the message's limit (a model with a small context window) it adds nothing and the banner says
  *     why; within it (Fake Large) it becomes a Pasted text card, which opens its words in an editor named Attachment
  *     and goes with the message, whose card opens them too (the fake backend gives a Pasted text its words, as an
- *     engine that gives them does); a short paste stays the box's; the × of the cards says Remove attachment and
+ *     engine that gives them does); a short paste stays in the box as text; the × of the cards says Remove attachment and
  *     shows with the pointer away;
  *   - the drop cover as the Claude Code panel's new look draws it, and a folder dropped from the Explorer as @src/;
  *   - Fix with Agent Tower on a problem whose words have a slash: the card and the sent message keep its whole name, as
@@ -168,7 +168,7 @@ async function run(t) {
         buttons: acts ? [...acts.querySelectorAll('button')].filter(shown).map((b) => b.getAttribute('aria-label') || b.title) : [],
         send: send ? { title: send.title, label: send.getAttribute('aria-label') } : null };
     });
-    /* The room the steps before left this one: the header's width follows whether the primary side bar is shown. */
+    /* The width earlier steps left for this one: the header's width depends on whether the primary side bar is shown. */
     const sideBar = await page.evaluate(() => { const s = document.getElementById('workbench.parts.sidebar'); return !!s && s.offsetWidth > 0; }).catch(() => null);
     console.log(`  note  the header is ${head.width}px wide with the primary side bar ${sideBar ? 'shown' : 'closed'}; Bookmarks ends ${head.actsRight}px from its right, the column's side ${head.col}px`);
     check(head.head && head.title === '' && !head.titleShown && head.headings === 0 && head.actsRight !== null && head.wantRight !== null && Math.abs(head.actsRight - head.wantRight) <= 1
@@ -177,7 +177,7 @@ async function run(t) {
     await f.fill('#input', 'Words to send.');
     const typed = await f.evaluate(() => { const s = document.getElementById('send'); return { title: s.title, label: s.getAttribute('aria-label') }; });
     check(!!head.send && head.send.title === 'Send message' && head.send.label === 'Send message' && typed.title === 'Send message' && typed.label === 'Send message',
-      'the send button is named and hovered Send message, with the box empty and with words in it, as in the Claude Code panel\'s new look', { empty: head.send, typed });
+      'the send button\'s name and hover text are Send message, with the box empty and with words in it, as in the Claude Code panel\'s new look', { empty: head.send, typed });
     await shot('pt01-untitled-header', { features: ['untitled page header'], part: EDITOR,
       expect: 'A new, empty conversation in a tab. Its header line at the top of the page has no title and no empty heading box: only one icon button, a bookmark, at the right end, over the right edge of the message box, with no clock or plus beside it and no gap where they were. The message box at the bottom holds "Words to send." and its send button, an arrow in a filled square, is no longer dimmed.' });
     await f.fill('#input', '');
@@ -581,7 +581,7 @@ async function run(t) {
       const went = await replied(next.f, 'again');
       const askedAgain = await picker();
       check(!!onModel && !!went && !askedAgain && (await users(next.f)) === 1,
-        'the next new OpenCode conversation starts on the model picked before, and its first message goes without asking', { onModel, went: !!went, askedAgain });
+        'the next new OpenCode conversation uses the model picked before and sends its first message without asking again', { onModel, went: !!went, askedAgain });
     } finally {
       if (await picker()) await page.keyboard.press('Escape');
       await setting('agentTower.chat.engine', engineWas === undefined ? null : engineWas);

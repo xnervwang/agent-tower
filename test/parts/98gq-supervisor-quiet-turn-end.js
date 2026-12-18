@@ -14,8 +14,8 @@
  *   - A window's session table takes a turn's end as the later of the reported lastReplyAt and quietAt, and the
  *     conversation host's quietAt for one whose agent goes on there (src/supervisors/window.js, src/agent-host/alive.js).
  *   - So in a window, a quiet turn that the supervisor's message started and that ran between two passes is told to the
- *     supervisor, as a turn that said something is, and the conversation stays read. In the conversation host, the
- *     quiet turn's turnEnd gives its end as any turn's does (src/supervisors/turn-ends.js).
+ *     supervisor, as a turn that said something is, and the conversation stays read. In the conversation host, turnEnd
+ *     reports a quiet turn's end like any other turn's (src/supervisors/turn-ends.js).
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -182,7 +182,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     fire({ type: 'text', delta: '[[quiet]]' });
     fire({ type: 'turnEnd', turnId: 'turn-1', reason: 'endTurn', at: 6000 });
     const rows = ends.annotate([{ sessionId: CX, endedAt: 4321 }], (r) => `codex:${r.sessionId}`);
-    eq(rows[0].endedAt, 7000, "in the conversation host, a quiet turn's turnEnd gives its end as any turn's does");
+    eq(rows[0].endedAt, 7000, "in the conversation host, turnEnd reports a quiet turn's end like any other turn's");
     ends.dispose();
   }
 };

@@ -7,25 +7,23 @@
  * Records how the parts of a chat page move from frame to frame, for the window steps that check a page does not jump:
  * a part that moves and comes back within a moment, or moves while nothing on the page changed.
  *
- * In the page, watch() reads on every frame, after the frame's layout and before it is painted (a 1px probe off the
- * page changes its width on each animation frame, and its ResizeObserver reads the page then, as
- * lib/cx-composer-steady.js reads it), the place and size of each part the page's layout names (LAYOUTS): the message
- * box, the text area in it, the row of buttons under the text and each button in that row, the room under the buttons'
- * line inside the box and under the box, what sits over the box, the log's sides and width, how far the log is
- * scrolled and from its end, and the bars at the top. Only changes are kept: a value is kept with the frame it changed
- * on, so that a long watch stays small. What changed on the page is kept too, as the frames it changed on: the log's
- * rows and words, what sits over the box, the row's parts, the text in the box, the page's classes and status, and the
- * window's size, and the parts of the bottom bar. The step names what it is doing with mark(); each frame is kept with
- * the name it had.
+ * In the page, watch() reads the place and size of each part the page's layout names (LAYOUTS) on every frame, after
+ * the frame's layout and before it is painted: a 1px probe off the page changes its width on each animation frame, and
+ * its ResizeObserver reads the page then, as lib/cx-composer-steady.js reads it. The parts are the message box, the
+ * text area in it, the row of buttons under the text and each button in that row, the room under the buttons' line
+ * inside the box and under the box, what sits over the box, the log's sides and width, how far the log is scrolled and
+ * from its end, and the bars at the top. Only changes are kept: a value is kept with the frame it changed on, so that a
+ * long watch stays small. It also keeps the frames on which these changed: the log's rows and words, what sits over the
+ * box, the row's parts, the text in the box, the page's classes and status, the window's size, and the parts of the
+ * bottom bar. The step names what it is doing with mark(); each frame is kept with the name it had.
  *
  * In the test, jumps() reads those back as three kinds of jump:
  *   back      a part moves from a value and comes back to it within BACK_MS, as a row of buttons that goes up while a
  *             command runs for a moment and back down after it
  *   flicker   a part moves one way and then, within BACK_MS, the other way, without coming back to where it was, as a
  *             pill that widens for a few frames while its words load and then narrows to less than it was
- *   unasked   a part moves on a frame when nothing on the page changed in the frames before it and the window kept its
- *             size: neither the log, nor what is over the box, nor the row's parts, nor the box's text, nor the page's
- *             classes
+ *   unasked   a part moves on a frame when none of the changes kept above came in the frames before it and the
+ *             window kept its size
  * and steady() and oneWay() check a mark's frames: a part did not move at all, or moved in one direction only.
  *
  * install() puts watch() in every frame the window loads from then on (Playwright's addInitScript), so that a page
@@ -68,10 +66,10 @@ const LAYOUTS = Object.freeze({
    page. Idempotent: a page that has a watch keeps it. */
 function watch(cfg) {
   if (typeof window === 'undefined' || location.protocol === 'vscode-file:') return false;
-  /* A watch put in the frames a window loads stops putting itself in after `until`, and each stops itself `maxMs`
-     after it starts, so that the frames of later steps are not read. */
+  /* The watch install() adds to the frames a window loads is no longer added after `until`, and each watch stops
+     itself `maxMs` after it starts, so that the frames of later steps are not read. */
   if (cfg.until && Date.now() > cfg.until) return false;
-  /* With `layouts`, the layout is the one whose box the page turns out to have. */
+  /* With `layouts`, the layout used is the one whose box is found in the page. */
   let L = cfg.layout || cfg.layouts.tower;
   if (window.__jw && window.__jw.on) return true;
   const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], cap: cfg.cap || 200000 };
@@ -82,7 +80,7 @@ function watch(cfg) {
      taken for a jump the reader saw. */
   const shown = (e) => { if (!e || e.hidden || !e.getClientRects().length) return false; const c = getComputedStyle(e); return c.display !== 'none' && c.visibility !== 'hidden'; };
   const nameOf = (e) => e.id || [...e.classList].filter((c) => !/^(codicon|pill|tool-btn)$/.test(c)).slice(0, 2).join('.') || e.tagName.toLowerCase();
-  /* What changed on the page since the frame before: kinds, as the observers below heard them. */
+  /* The kinds of change the observers below saw since the frame before. */
   let heard = new Set();
   const hear = (kind) => { heard.add(kind); };
   let mo = null;
@@ -238,8 +236,8 @@ function watch(cfg) {
     requestAnimationFrame(flip);
   };
   /* The page may not have its box yet: a webview's frame starts empty and VS Code writes the page into it with
-     document.open(), which drops what was asked of the empty one (lib/claude-mode-line-kept.js). So the wait is asked
-     again the first time the page adds a listener of its own, which it does once it is written. */
+     document.open(), which drops whatever was registered on the empty one (lib/claude-mode-line-kept.js). So the wait
+     is set up again the first time the page adds a listener of its own, which it does once it is written. */
   let started = false;
   /* The frames inside this one, each by the order it was first seen: when each was shown or hidden, by the clock that
      the page frames' readings use (performance.timeOrigin + performance.now()). */
@@ -357,7 +355,7 @@ const among = (key, only) => !only || !only.length || only.some((p) => key === p
  * the farthest it went), `frames` and `ms` how long it stayed away (for 'back'), `at` the time of the move in ms from
  * the watch's start, `mark` what the step was doing, and `heard` what changed on the page in the frames before.
  * `only` limits the parts to those whose names start with one of its prefixes; `from` and `to` limit the frames to
- * those of the marks named (a frame range from the first frame of the first such mark to the last of the last).
+ * those of the marks named (the frames from the start of the first such mark to the end of the last).
  */
 function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } = {}) {
   const out = [];
@@ -428,7 +426,7 @@ function spanOf(got, names) {
   return a === null ? null : [a, b];
 }
 /* Each part's values over the frames of the marks named: { key: { first, last, min, max, turns } }, `turns` the times
-   it changed direction by more than `eps`. A part shown only in some of those frames is counted over those. */
+   it changed direction by more than `eps`. A part shown in only some of those frames is measured over the frames that show it. */
 function paths(got, names, { only = null, eps = EPS } = {}) {
   const span = spanOf(got, names);
   if (!span) return {};
@@ -519,7 +517,7 @@ function shapes(got, names = null, { eps = EPS } = {}) {
 /* A line for a shape that differs at a width (shapes), for the notes. */
 const sayShape = (d) => `at ${d.w}px ${d.key}: ${d.now} for ${d.frames} frame${d.frames === 1 ? '' : 's'} from ${d.at}ms while "${d.mark}", ${d.settled} once laid out`;
 
-/* A line for a jump, for the notes. */
+/* Describes a jump in one line for the run's notes. */
 function say(j) {
   const how = j.kind === 'back' ? `${j.from} -> ${j.to} and back in ${j.frames} frames (${j.ms}ms)`
     : j.kind === 'flicker' ? `${j.from} -> ${j.to} -> ${j.then} within ${j.frames} frames (${j.ms}ms)` : `${j.from} -> ${j.to} with nothing changed on the page`;

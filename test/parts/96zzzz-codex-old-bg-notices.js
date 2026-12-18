@@ -10,8 +10,9 @@
  *   - opening an old conversation tells it nothing of its sessions: one that finished days ago, one whose record still
  *     says it works with its process long gone, one that waits for an answer with its process alive, one that finished
  *     half a minute before it was opened;
- *   - a session it launches while it is open that then finishes is told once, and not again when it is opened again;
- *   - one it launches while it is open that has already failed when it is first found is told.
+ *   - a session it launches while open is reported once when it finishes, and not again when the conversation is
+ *     reopened;
+ *   - one it launches while open that has already failed when first found is reported.
  * Ids, pids and times are made up.
  */
 const fs = require('fs');
@@ -88,7 +89,7 @@ module.exports = async ({ eq, tmp, root }) => {
     opened(O);
     for (let i = 0; i < 4; i++) await scan(bg.BATCH_QUIET_MS + 1000);
     await scan(bg.BATCH_MS);
-    eq(bgNotices(O), [], 'opening an old conversation tells it nothing of the claude --bg sessions it launched: finished days ago, still working by a record whose process is long gone, waiting for an answer, finished half a minute before it was opened');
+    eq(bgNotices(O), [], 'opening an old conversation reports none of the four claude --bg sessions it launched earlier');
     shut(O);
     opened(O);
     await scan(bg.BATCH_QUIET_MS + 1000);
@@ -104,7 +105,7 @@ module.exports = async ({ eq, tmp, root }) => {
     job('0d1e0007', { state: 'done', output: { result: 'All 40 links work.' }, createdAt: iso(clock - 10e3), updatedAt: iso(clock), lastTerminalAt: iso(clock) });
     await scan(10e3);
     await scan(bg.BATCH_QUIET_MS + 1000);
-    eq(bgNotices(P).filter((n) => n.includes('(0d1e0007) finished')).length, 1, 'a session the conversation launched while open that then finishes is told once');
+    eq(bgNotices(P).filter((n) => n.includes('(0d1e0007) finished')).length, 1, 'a session the conversation launched while open is reported once when it finishes');
     shut(P);
     opened(P);
     await scan(bg.BATCH_QUIET_MS + 1000);

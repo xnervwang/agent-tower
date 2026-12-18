@@ -5,9 +5,9 @@
 'use strict';
 /*
  * The window step new-once, on the fake backend: one click on the session list's New bar starts one conversation of the
- * chat's source. New in tab clicked once adds one conversation; clicked twice in a row, as a double click, it still adds
- * one, not a second that opens over the first and leaves the first empty. Counted from the conversations the backend
- * lists, a moment after the tab opened. The conversations made are deleted at the end.
+ * chat's source. New in tab clicked once adds one conversation; double-clicked, it still adds one, not a second that
+ * opens over the first and leaves the first empty. Counted from the conversations the backend lists, a moment after the
+ * tab opened. The conversations made are deleted at the end.
  */
 const sessionList = require('./session-list');
 

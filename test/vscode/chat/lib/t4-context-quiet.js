@@ -13,13 +13,13 @@
  * First a reply with words: once its turn ends behind the editor, the conversation's row in the session list has the
  * envelope of a reply not read, and the engine's row its time as the last reply; with the tab in front again the
  * envelope goes. Then a reply that is only a dash, and one that runs ls and then answers only [[quiet]]: behind the
- * editor too, the row keeps no envelope, the tab's title none, and the engine's row the time of the reply with words,
- * while its time of last activity moves on. The page shows neither quiet reply.
+ * editor too, the row gets no envelope, the tab's title gets none, and the engine's row keeps the time of the reply
+ * with words, while its time of last activity moves on. The page shows neither quiet reply.
  *
  * Each turn is let past its gate only once the list draws the row with the dot of a turn running, and each check of
  * the row is made once the list has drawn the turn's end, the dot gone, and the row's envelope agrees with the
- * conversation's own record of a reply nobody has read (its snapshot's `unseen`): what is read then is what the list made
- * of the turn's end, not a row it has not drawn again yet. A failed check gives each change of the row, that record,
+ * conversation's unread-reply record (its snapshot's `unseen`), so the row read is the one the list drew for the turn's
+ * end, not one it has yet to redraw. A failed check gives each change of the row, that record,
  * the tab and the window's focus since the turn ended.
  */
 const fs = require('fs');
@@ -59,7 +59,7 @@ async function run(t) {
   };
   const focused = () => call('return vscode.window.state.focused;').catch(() => null);
   /*
-   * Reads, until `done(state)` holds or `ms` passes, the row, the conversation's own record of a reply nobody has read
+   * Reads, until `done(state)` holds or `ms` passes, the row, the conversation's unread-reply record
    * (its snapshot's `unseen`), whether its tab is the active one and whether the window has the focus. The state that
    * held, or null, and `trail`: each change of these after `since`, in milliseconds since then, for a failed check.
    */

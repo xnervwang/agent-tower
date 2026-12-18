@@ -50,7 +50,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   const shownRow = await until(() => { const s = stateRow(id); return s && s.attached === 1 ? s : null; });
   const r1 = tableRow(id);
   eq([r1 && r1.empty, r1 && r1.shown, r1 && r1.title, shownRow && shownRow.empty, (alive.list().find((x) => x.sessionId === id) || {}).empty],
-    [true, true, '', true, true], 'a new conversation a window shows, with no message yet, is listed as one that is empty: in the session table and the state file');
+    [true, true, '', true, true], 'a new conversation shown in a window, with no message yet, is listed as empty in the session table and the state file');
 
   /* ── Its tab closed before its first message: in no list, still open in the host ── */
   c.dispose();
@@ -77,9 +77,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   await until(() => stateRow('ses_withhistory1'));
   const r3 = tableRow('ses_withhistory1');
   eq([old && old.key, !!r3, r3 && r3.empty, (stateRow('ses_withhistory1') || {}).empty], ['opencode:ses_withhistory1', true, undefined, undefined],
-    'a conversation opened from a history with messages is listed though no window shows it');
+    'a conversation with a history is listed with no window');
 
-  /* ── A supervisor's message, carried out or refused, starts no conversation ── */
+  /* ── Supervisor messages ── */
   const S = (await api.create(base, {})).id, C = (await api.create(base, {})).id;
   for (const x of [S, C]) await api.send(`opencode:${x}`, 'hello');
   const kS = `${sid}:${S}`, kC = `${sid}:${C}`;

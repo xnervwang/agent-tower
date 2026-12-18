@@ -15,7 +15,7 @@ const path = require('path');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 
-/* What the page shows of what it keeps for its conversation, and whether it is the page marked before a reload. */
+/* The views the page keeps for its conversation, and whether it is the page marked before a reload. */
 function readViews() {
   const o = document.getElementById('outline');
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0;
@@ -65,14 +65,14 @@ async function run(t) {
     await f.click('#subMenu .sub-view[data-view="main"]');
     await f.click('#navBtn');
     const set = await until(async () => { const r = await f.evaluate(readViews); return r.outline && r.marks === 1 && r.main ? r : null; }, 10000, 150);
-    if (!check(!!set, 'views across the first reload: the list of your messages opens, the reply takes a bookmark and the filter shows Main', set || await f.evaluate(readViews))) return;
+    if (!check(!!set, 'views across the first reload: the list of your messages is open, the reply is bookmarked and the filter is on Main', set || await f.evaluate(readViews))) return;
 
     // V2. The first reload: the tab is opened again under its title, with a page of its own that keeps all three.
     for (const n of [1, 2]) {
       await f.evaluate(() => { window.__viewsMark = true; }).catch(() => {});
       await reload();
       await until(() => ext('return !!(api && api.test);').catch(() => false), 60000);
-      /* The page VS Code restored with the tab, shown; the extension that started anew has the reopening off until the
+      /* The page VS Code restored with the tab, shown. The restarted extension keeps the tab reopening off until the
          step turns it on, which reopens the tab in front under its title once its page is ready. */
       const restored = await until(async () => {
         const x = ((await tabs()) || []).find((y) => y.id === id);

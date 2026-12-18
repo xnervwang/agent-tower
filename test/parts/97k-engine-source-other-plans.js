@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The plans of Claude Code and Codex conversations while another extension's copy of the work plan plugin keeps them
- * in Agent Tower's place, as when this copy is not loaded and that one is: the window's pass finds that copy
+ * in Agent Tower's place, as when the other copy is loaded and this one is not: the window's pass finds the other copy
  * (chat/src/host/claude-work-plan.js and codex-work-plan.js plansFrom), the chat pages' sources point planPath() into its data folder and name it in planReadDirs()
  * (chat/src/host/engine-source.js), and the core draws the plan from there in the plan summary, the Work plan view and
  * the questions, watching that folder. Nothing is written in that folder, a plan there this build cannot read gives no
@@ -150,7 +150,7 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
     await codex.sync();
     await codex.whenIdle();
     eq([codex.plansFrom(), fake.calls.includes('installPlugin'), (codex.planNotice() || {}).title], [[codexOther], true, 'Another work plan plugin is loaded in Codex'],
-      'Codex: this copy is installed whatever else Codex loads; while Codex loads the plugin from another marketplace and not this copy, the row says so and the plans are read from that copy\'s folder');
+      'Codex: this copy stays installed; while Codex loads the plugin from another marketplace instead, the row says so and the plans are read from that copy\'s folder');
     check(/the plans shown are the ones that copy keeps/.test((codex.planNotice() || {}).detail || ''), 'and the row says the plans shown are that copy\'s', codex.planNotice());
     eq([cxSource.planPath(CX), cxSource.planReadDirs()], [path.join(codexOther, `${CX}.json`), [codexOther]], 'the Codex source points planPath() into that folder');
     check(watched().includes(codexOther), 'and the core watches it', watched());

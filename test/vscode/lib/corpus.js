@@ -5,12 +5,12 @@
 'use strict';
 /*
  * A conversation corpus as the home folder of a window test (test/vscode/run.js and test/vscode/chat/run.js): a folder
- * made beforehand that holds what a user's home folder holds of the agents and of Agent Tower (Claude Code's
+ * prepared beforehand with the agents' and Agent Tower's parts of a user's home folder (Claude Code's
  * .claude/projects, Codex's .codex/sessions, OpenCode's data folder, Agent Tower's and the work plan's folders), and a
  * manifest.json that says what is in it. The run copies it into its own temporary root and uses the copy as the window's
  * home, so the folder given is never changed and two runs can use it at once.
  *
- * Given with --corpus <folder> or AGENT_TOWER_TEST_CORPUS=<folder> (given()); with neither, a run goes as before.
+ * Given with --corpus <folder> or AGENT_TOWER_TEST_CORPUS=<folder> (given()); with neither, the run uses no corpus.
  *
  * manifest.json, at the corpus folder's top (it is not copied into the home folder):
  *   format      1
@@ -168,7 +168,7 @@ function movedPath(c, p) {
   return c.from && under(p, c.from) ? path.join(c.home, path.relative(c.from, p)) : path.resolve(p);
 }
 
-/* The manifest's `listed` counts of folder `folder` of copy `c`, or null when it gives none. */
+/* The `listed` counts the manifest of copy `c` gives for `folder`, or null. */
 function listedIn(c, folder) {
   const l = c.manifest && c.manifest.listed;
   if (!l || typeof l !== 'object') return null;

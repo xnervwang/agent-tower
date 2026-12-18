@@ -4,20 +4,19 @@
 
 'use strict';
 /*
- * The status line of a turn that OpenCode is about to retry, for test/vscode/chat/run.js after its other steps. Only
- * the fake backend runs it: a real provider is not made to fail on purpose. Its turn reports attempt 2 with a wait and
- * a rate limit, clears it when the attempt starts, then replies; meanwhile the working line says "Server overloaded"
- * in place of the turn's word, as the Claude Code panel's new look names that reason on its spinner row, and has a note
- * under it with the wait and the attempt, the error's own words not written. A second turn's retry follows an error
- * that names none of the panel's reasons, a token that expired: the working line keeps the turn's word, and the note
- * ends with the error's words. Then the turns that fail, as the Claude Code panel's new
- * look tells of them: one the provider fails is a row with a red dot, its time, its first words in red, Copy and
- * Switch model, and no figures (Switch model opens the model list with no ring round its lit row until a key moves
- * it, even though the message was just sent with Enter); one whose program quits is a red box over the log with
- * Details, Show logs and ×, gone
- * with the next message. Last, a click on the log's empty room gives the log the focus, as the Claude Code panel's list
- * of messages takes it, a letter typed then going to the message box; one on a reply's words does not put the focus in
- * the box.
+ * The status line of a turn that OpenCode is about to retry, for test/vscode/chat/run.js, which runs it after its other
+ * steps. Only the fake backend runs it: a real provider is not made to fail on purpose. Its turn reports attempt 2 with
+ * a wait and a rate limit, clears it when the attempt starts, then replies; meanwhile the working line says "Server
+ * overloaded" in place of the turn's word, as the Claude Code panel's new look shows that reason on its spinner row,
+ * and has a note under it with the wait and the attempt, but not the error's own words. A second turn's retry follows
+ * an error that names none of the panel's reasons, a token that expired: the working line keeps the turn's word, and
+ * the note ends with the error's words. Then the turns that fail, as the Claude Code panel's new look tells of them: a
+ * turn the provider fails is a row with a red dot, its time, its first words in red, Copy and Switch model, and no
+ * figures (Switch model opens the model list with no ring round its lit row until a key moves it, even though the
+ * message was just sent with Enter); one whose program quits is a red box over the log with Details, Show logs and ×,
+ * gone with the next message. Last, a click on the log's empty room gives the log the focus, as the Claude Code panel's
+ * list of messages takes it, a letter typed then going to the message box; one on a reply's words does not put the
+ * focus in the box.
  */
 
 /* t: { page, call, check, shot, until, sleep, frameWith, real } */
@@ -76,7 +75,7 @@ async function run(t) {
   const worded = await until(async () => { const s = await status(); return s && s.note ? s : null; }, 15000, 100);
   check(!!worded && worded.cls === 'working' && /…$/.test(worded.word) && !worded.retry
     && /^Retrying in \d+s · attempt 2 · The security token included in the request is expired \(fake backend\)$/.test(worded.note),
-  "while OpenCode waits to retry after an error it names no reason for, the working line keeps its word and the note under it ends with the error's words", worded);
+  "while OpenCode waits to retry after an error with no named reason, the working line keeps the turn's word and the note under it ends with the error's text", worded);
   const onward = await until(() => chat.evaluate(() => (document.querySelector('#log').textContent.split('onward').length > 2 ? true : null)), 20000);
   check(!!onward, 'once that attempt starts, the reply arrives');
 
@@ -179,7 +178,7 @@ async function run(t) {
   const log = await chat.$('#log');
   await log.click({ position: { x: 6, y: 120 } });
   const onLog = await until(async () => ((await focused()) === 'log' ? true : null), 3000, 100);
-  check(!!onLog, "a click on the log's empty room gives the log the focus", await focused());
+  check(!!onLog, "a click on the log's empty room focuses the log", await focused());
   await page.keyboard.press('q');
   const typedIn = () => chat.evaluate(() => ({ at: (document.activeElement && document.activeElement.id) || '', value: document.getElementById('input').value }));
   const inBox = await until(async () => { const x = await typedIn(); return x.at === 'input' && x.value === 'q' ? x : null; }, 3000, 100);

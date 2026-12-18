@@ -38,7 +38,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const first = await mergeOnce({ to, from: profileStorageDirs(own), log: (l) => lines.push(l) });
   const read = (rel) => fs.readFileSync(path.join(to, rel), 'utf8');
   eq([read('choices/a.json'), read('choices/b.json'), read('shared.json')], ['already here', 'p1 b', 'p1 shared, newer'],
-    'a file the folder had stays, the others come in, and of two copies the newer one');
+    'a file already in the folder stays, the others are copied in, and of two copies the newer one is taken');
   eq([first.copied, first.merged], [2, [own, work]], 'two files, from both folders');
   eq([fs.existsSync(path.join(own, 'shared.json')), fs.existsSync(path.join(work, 'choices', 'b.json'))], [true, true], 'nothing is deleted from them');
   write(own, 'later.json', 'written after the merge');
@@ -56,5 +56,5 @@ module.exports = async ({ eq, tmp, root }) => {
   const d = dirs(path.join(base, 'tower'));
   const c = createContexts({ d });
   c.update({ engines: { claude: { channels: [], storageDir: own } }, env: {} });
-  eq([c.contexts().claude.dataDir, c.contexts().claude.storageDir], [to, own], "and so does the conversation host, with the first window's storage folder beside it");
+  eq([c.contexts().claude.dataDir, c.contexts().claude.storageDir], [to, own], "the conversation host gives its engines the same folder, with the first window's storage folder beside it");
 };

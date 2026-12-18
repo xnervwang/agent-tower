@@ -7,20 +7,21 @@
  * Made-up Claude Code transcripts for the comparison of Claude Code's own panel and Agent Tower's Claude Code page
  * (lib/cc-compare.js), written where Claude Code keeps them (projects/<cwd with every character but letters and digits
  * made "-">/<id>.jsonl under the home's .claude), each record as Claude Code 2.1.35x writes it from the panel
- * (entrypoint claude-vscode, a typed message with origin human, so that both lists take it for one the user had).
+ * (entrypoint claude-vscode, and a typed message with origin human, so that both session lists count it as the
+ * user's own conversation).
  *
- *   entries(at)   every kind of entry a conversation's log draws that a transcript can hold: messages with an image, a
+ *   entries(at)   every kind of entry that a transcript can hold and the log draws: messages with an image, a
  *                 file and a selection, a slash command, markdown with headings, lists, a table, code and a long line,
- *                 thinking, each tool's call ending well, failing and refused, a subagent, a command in the background,
+ *                 thinking, tool calls that succeed, fail or are refused, a subagent, a command in the background,
  *                 a todo list, an MCP tool, a plan, an interruption and an error (no compaction: a page shows a
  *                 compacted conversation from its last compaction on)
- *   tools(at)     each tool's call ending well, failing and refused, one tool after another (TOOLS)
+ *   tools(at)     for each tool a successful, a failed and a refused call, one tool after another (TOOLS)
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
  *
  * write(home, cwd, id, records) writes one, dated by its records; copyAs(home, cwd, from, to) copies conversation
  * `from` (and its folder of subagent transcripts) as `to`, every id in it changed; towerId(id) is the id of Agent Tower's
- * copy of a conversation, so that each page opens a conversation of its own and neither holds one the other opens;
+ * copy of a conversation, so that the two pages never open the same one;
  * officialSideId(id) the copy Claude Code's side bar opens.
  */
 const fs = require('fs');
@@ -143,7 +144,7 @@ function entries(id, cwd, at) {
   return chain(id, cwd, at, items);
 }
 
-/* Each tool as its call is made in tools(): its input, what it gives when it ends well and when it fails. */
+/* Each tool as tools() calls it: its input, its result on success and its result on failure. */
 const REFUSED = 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.';
 function toolsOf(cwd) {
   const f = (name) => path.join(cwd, name);
@@ -206,7 +207,7 @@ function long(id, cwd, at, n = 120) {
   return chain(id, cwd, at, items, 3);
 }
 
-/* Writes conversation `id` of folder `cwd` under `home`, its file dated by its last record; returns its path. */
+/* Writes `records` as conversation `id` of `cwd` under `home` and dates the file by its last record. Returns the path. */
 function write(home, cwd, id, records) {
   const dir = projectDir(home, cwd);
   fs.mkdirSync(dir, { recursive: true });

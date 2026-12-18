@@ -4,19 +4,20 @@
 
 'use strict';
 /*
- * The / list and the model menu of each agent's page in a chat 392px wide, for test/vscode/chat/run.js, in Dark
- * Modern, Light Modern and High Contrast: each menu floats over the conversation as the Claude Code panel's new look
- * stands its menus over its message box (lib/menu-float.js), the bottom bar as high as before and the log keeping its
- * room under its last row; the / list's foot 7px over the box's panel and its left end on the box's; the model menu's
+ * The / list and the model menu of each agent's page in a chat 392px wide, for test/vscode/chat/run.js, in Dark Modern,
+ * Light Modern and High Contrast: each menu floats over the conversation as the Claude Code panel's new look stands its
+ * menus over its message box (lib/menu-float.js), the bottom bar as high as before and the log keeping its room under
+ * its last row; the / list's bottom 7px above the box's panel and its left end level with the box's; the model menu's
  * foot 8px over the inside of the box's edge on a Claude Code or OpenCode page and 4px over the panel on a Codex page,
- * whose panel has Work locally joined to the top of the box. The pages: a Claude Code conversation on the
- * stand-in claude program after one turn (the claude-look-sizes profile and turn), an OpenCode conversation on the fake
- * backend after one turn, and a Codex conversation with an earlier turn on the stand-in app-server
+ * whose panel has Work locally joined to the top of the box. The pages: a Claude Code conversation on the stand-in
+ * claude program after one turn (the claude-look-sizes profile and turn), an OpenCode conversation on the fake backend
+ * after one turn, and a Codex conversation with an earlier turn on the stand-in app-server
  * (test/fake-codex/hidden-model.js). Each reading is noted with the page's width. Then, in Dark Modern, with Agent
  * Tower's plan bar over the message box (lib/menu-over-bar.js): the / list, the model menu and the mode menu (the
- * approval mode menu on a Codex page) each cover the bar's capsules they overlap, the element on top there theirs and
- * their surface hiding the capsule. Then, with the chat as wide as the editor again, which parts of the bar open a hover
- * list (lib/plan-bar-hover.js). The theme, the layout, the channels and the tabs are put back as they were.
+ * approval mode menu on a Codex page) each cover the bar's capsules they overlap: where they overlap, the topmost
+ * element is the menu's, and its surface hides the capsule. Then, with the chat as wide as the editor again, which
+ * parts of the bar open a hover list (lib/plan-bar-hover.js). The theme, the layout, the channels and the tabs are put
+ * back as they were.
  */
 const path = require('path');
 const { kit } = require('./t1-menu');

@@ -12,7 +12,7 @@
  *   - each conversation Agent Plus listed there before Agent Tower was installed is a row of it; and
  *   - the group Agent Plus's store took is a group of Agent Tower's list (the two keep groups, pins and colours in the
  *     same shared file).
- * The list is judged once it has every one of those conversations, or once each agent they are of has listed its rows
+ * The list is judged once it has every one of those conversations, or once the agent of each has listed its rows
  * there (some rows of it, and no line over the list saying it did not list its conversations in time) and some are
  * still missing; an agent that did not answer in time is read again RELIST_MS later (src/session-list.js), and the wait
  * leaves room for that reading. What was compared is written to <out>/corpus-closed-carry.json, with the list's lines. Run with `step` 'corpus-switch-shells' after that
@@ -24,7 +24,7 @@ const path = require('path');
 
 const TOWER = 'xnervwang.agent-tower';
 const { RELIST_MS, PAGE_MS } = require(path.join(__dirname, '..', '..', '..', '..', 'src', 'session-list.js'));
-/* Room for an agent's list that did not answer in time to be read again and answer. */
+/* Time for an agent whose list did not answer in time to be asked again and answer. */
 const WAIT_MS = RELIST_MS + PAGE_MS + 15000;
 const IN_TIME = /did not list its conversations in time/;
 

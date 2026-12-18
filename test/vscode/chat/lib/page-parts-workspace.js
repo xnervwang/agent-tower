@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The chat pages' look settings in a workspace's settings, for test/vscode/chat/run.js on the stand-in claude program
+ * Chat page display settings set at workspace level, for test/vscode/chat/run.js on the stand-in claude program
  * (lib/t3-replies-common.js). agentTower.chat.timestamps and agentTower.chat.turnFigures are window settings, as the
- * extensions they replace had them: set to false in this workspace's settings, with the user settings saying nothing,
+ * extensions they replace had them: set to false in this workspace's settings, with the user settings not setting them,
  * a Claude Code page leaves out those parts (the page's body names them in data-off), and taken out of the workspace's
  * settings the page shows them again. agentTower.chat.escapeStops, which the chat pages take from the user settings
  * alone as Claude Code does, is refused in the workspace's settings. The folder's settings file is put back as it was.
@@ -40,7 +40,7 @@ async function run(t) {
       expect: 'A Claude Code chat page with no message yet, its message box at the foot. Nothing on the page is cut off or drawn over another part. No error.' });
     const users = [];
     for (const p of PARTS) users.push(await user(`agentTower.chat.${p}`));
-    check(users.every((v) => v === null), 'the user settings still say nothing of them', users);
+    check(users.every((v) => v === null), 'the user settings still do not set them', users);
     for (const p of PARTS) await inWorkspace(`agentTower.chat.${p}`, undefined);
     const back = await until(async () => { const o = await off(); return o && PARTS.every((p) => !o.includes(p)) ? o : null; }, 15000);
     check(!!back, "taken out of the workspace's settings, both parts show again", await off());

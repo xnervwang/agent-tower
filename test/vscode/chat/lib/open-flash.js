@@ -4,13 +4,14 @@
 
 'use strict';
 /*
- * Opening a conversation that has messages shows no new conversation's empty page first, for test/vscode/chat/run.js:
+ * Opening a conversation that has messages does not flash a new conversation's empty page first, for
+ * test/vscode/chat/run.js:
  * an OpenCode conversation on the fake backend, a Codex one on the stand-in app-server (test/fake-codex-app-server.js,
  * the conversation lib/cx-reopentime.js opens) and a Claude Code one on the stand-in claude program
  * (lib/t3-replies-common.js), each with a message and its reply, opened with agentTower.chat.openConversation while no
  * tab shows it. From the command on, the window is recorded frame by frame (the DevTools screencast) and the chat page,
  * from the first of its frames a script can reach, is read on every animation frame. On each page:
- *   - the page is read before its messages are drawn, and once they are it shows them;
+ *   - the page is read before its messages are drawn, and then shows them;
  *   - on no frame does it show its empty page (#welcome: the agent's wordmark, its hint and the latest conversations),
  *     which a page drawn as a new conversation's shows until its messages come (chat/src/ui/chat-panel.js html, held
  *     until the first reset is drawn, media/chat.js letWelcomeShow);
@@ -40,7 +41,8 @@ const EDITOR = '#workbench\\.parts\\.editor';
 /* How long the page is read after its log has its rows, and how long it has to show them. */
 const AFTER_MS = 1500;
 const OPEN_MS = 20000;
-/* The most room under the message box of a page laid out as a conversation's: its foot's padding and margin. */
+/* The most space allowed under the message box when the page has a conversation's layout: the foot's padding and
+   margin. */
 const FOOT_ROOM = 40;
 
 /* In the page: what it shows now. Times are the page's performance.now(). */
@@ -90,7 +92,8 @@ async function watch(t, id, go) {
   const t0 = Date.now();
   let found = null;
   let foundAt = 0;
-  /* The page is looked for from before the command, so that it is read from as early as a script can reach it. */
+  /* The search for the page starts before the command, so that the page is read from the earliest frame a script can
+     reach. */
   const finder = (async () => {
     while (!found && Date.now() - t0 < OPEN_MS) {
       for (const f of page.frames()) {
@@ -160,11 +163,11 @@ function judge(check, kind, tl) {
   const firstRows = s.findIndex((x) => x.rows > 0);
   check(s.length > 0 && firstRows >= 0, `${kind}: the conversation opened from its id shows its messages`, { found: tl.found, opened: tl.opened, last: s[s.length - 1] });
   check(firstRows > 0, `${kind}: its page is read before its messages are drawn`, { first: s[0] });
-  check(s.length > 0 && !s.some((x) => x.welcome), `${kind}: on no frame from its first does the page show a new conversation's empty page`,
+  check(s.length > 0 && !s.some((x) => x.welcome), `${kind}: no frame, from the first one on, shows a new conversation's empty page`,
     { empty: s.filter((x) => x.welcome).slice(0, 3), frames: s.length });
   const painted = (tl.paint.find(([n]) => n === 'first-paint') || [])[1];
   const low = s.filter((x) => painted !== undefined && x.t >= painted && x.seen !== false && x.composer && x.view[1] - (x.composer[1] + x.composer[3]) > FOOT_ROOM);
-  check(painted !== undefined && !low.length, `${kind}: from its first paint its message box is at the foot of the page, as a conversation's is`,
+  check(painted !== undefined && !low.length, `${kind}: the message box is at the bottom of the page from the first paint, as in a conversation`,
     { painted, low: low.slice(0, 3) });
 }
 
@@ -187,7 +190,7 @@ function judgeSteady(check, kind, tl) {
     const grew = seen.filter((x) => !same(where(x.foot), where(last.foot)));
     console.log(`  note  open-flash ${kind}: its foot changed in ${grew.length} of ${seen.length} frames seen${grew.length ? ` (${JSON.stringify(grew[0].foot)} at ${grew[0].t} ms, ${JSON.stringify(last.foot)} at the end)` : ''}`);
     const box = seen.filter((x) => !same(x.composer && [x.composer[0], x.composer[1] + x.composer[3]], last.composer && [last.composer[0], last.composer[1] + last.composer[3]]));
-    check(box.length <= 1, `${kind}: from the first frame it is seen, its message box's foot stays where it is`, { moved: box.slice(0, 2).map((x) => ({ t: x.t, composer: x.composer })), last: last.composer });
+    check(box.length <= 1, `${kind}: the bottom of its message box does not move once the page is seen`, { moved: box.slice(0, 2).map((x) => ({ t: x.t, composer: x.composer })), last: last.composer });
   }
   const withTools = seen.filter((x) => x.tools.length);
   const toolsMoved = withTools.filter((x) => !same(x.tools, last.tools));
@@ -195,7 +198,7 @@ function judgeSteady(check, kind, tl) {
     { first: withTools[0] && { t: withTools[0].t, tools: withTools[0].tools }, moved: toolsMoved.slice(0, 2).map((x) => ({ t: x.t, tools: x.tools })), last: last.tools });
   const named = seen.filter((x) => x.model !== null);
   check(named.length > 0 && named.every((x) => x.model === last.model && !/Loading models/.test(x.model)),
-    `${kind}: its model's button names the model from the first frame it shows, never Loading models…`, { names: [...new Set(named.map((x) => x.model))] });
+    `${kind}: the model button shows the model name on every frame, never Loading models…`, { names: [...new Set(named.map((x) => x.model))] });
   const idle = seen.filter((x) => (x.status || 'idle') === 'idle');
   check(idle.every((x) => x.words === last.words), `${kind}: its empty message box's words do not change as it opens`, { words: [...new Set(idle.map((x) => x.words))] });
 }

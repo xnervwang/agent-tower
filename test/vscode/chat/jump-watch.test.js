@@ -19,7 +19,7 @@ const watch = (n, moves, changes = [], marks = [[1, 'start']]) => ({
   px: 1,
 });
 
-test('a row that goes up while a command runs for a moment and comes back down jumped back', () => {
+test('back: a row that goes up while a command runs for a moment and comes back down', () => {
   const got = watch(100, [[1, 'row.top', 500], [20, 'row.top', 480], [30, 'row.top', 500]], [[20, ['log']], [30, ['log']]]);
   const j = JW.jumps(got);
   assert.strictEqual(j.length, 1);
@@ -27,12 +27,12 @@ test('a row that goes up while a command runs for a moment and comes back down j
   assert.match(JW.say(j[0]), /row\.top: 500 -> 480 and back in 10 frames/);
 });
 
-test('one that comes back after more than a moment did not jump back, and a move after a change was asked', () => {
+test('no jump: a part that comes back after more than a moment, and a move right after a change on the page', () => {
   const got = watch(200, [[1, 'row.top', 500], [20, 'row.top', 480], [90, 'row.top', 500]], [[20, ['log']], [90, ['log']]]);
   assert.deepStrictEqual(JW.jumps(got), []);
 });
 
-test('a part that moves while nothing on the page changed moved unasked', () => {
+test('unasked: a part that moves while nothing on the page changed', () => {
   const got = watch(100, [[1, 'box.top', 600], [40, 'box.top', 590]], [[10, ['log']]]);
   const j = JW.jumps(got);
   assert.strictEqual(j.length, 1);
@@ -61,7 +61,7 @@ test('only the marks asked for are read', () => {
   assert.strictEqual(JW.jumps(got, { marks: ['typing'] }).length, 1);
 });
 
-test('a pill that widens for a few frames and then narrows to less than it was flickered', () => {
+test('flicker: a pill that widens for a few frames and then narrows to less than it was', () => {
   const got = watch(100, [[1, 'row>model-pill.width', 110], [7, 'row>model-pill.width', 156], [9, 'row>model-pill.width', 107]], [[7, ['row']], [9, ['row']]]);
   const j = JW.jumps(got);
   assert.strictEqual(j.length, 1);

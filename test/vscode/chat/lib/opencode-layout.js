@@ -20,13 +20,13 @@
  *        Copy and Bookmark and its usage, the reply's first line stays where it is and the log at its end
  *   LA3  a turn while the log is scrolled up: the row read keeps its place as the working line comes and goes
  *   LA4  the plan bar coming, changing and going, and a note over the message box: each in the foot above the box, the
- *        bar one line high, the log at its end; Implement this plan?, a Codex page's, never shows on an OpenCode page
+ *        bar one line high, the log at its end; Codex's Implement this plan? never shows on an OpenCode page
  *   LA5  the / list, the @ list and the model menu: each over the box, inside the page, nothing under it moving
  *   LA6  images pasted into the box: their strip grows the box once, on one line, and shrinks it once when the last
  *        goes
  *   LA7  an image in a reply drawn once it has been read: the log at its end after it
- *   LA8  a call's card near the end of a log at its end, opened: its head stays under the pointer, and the next update
- *        brings the log back to its end
+ *   LA8  a call's card near the end of the log, opened while the log is at its end: its head stays under the pointer,
+ *        and the next update brings the log back to its end
  *   LA9  what floats over the log: Jump to the latest message, the list of your messages, the pinned message of
  *        yours, the context box: none moves the log or a row of it, each inside the page
  *   LA10 an edit's change of a dozen lines as the log's last row, in a tab and in the sidebar: its height does not
@@ -53,9 +53,9 @@ const { VIEWS } = require('./sidebar');
 
 const EDITOR = oc.EDITOR;
 const SIDE_PARTS = { [VIEWS[0]]: '#workbench\\.parts\\.sidebar', [VIEWS[1]]: '#workbench\\.parts\\.auxiliarybar' };
-/* How far a log at its end may be from it, in pixels. */
+/* How far from its end a log can be and still count as at its end, in pixels. */
 const NEAR = 2;
-/* How far two places may be apart and still be the same, in pixels. */
+/* How far apart two places can be and still count as the same, in pixels. */
 const SAME = 0.5;
 /* Lines enough to make a log longer than its view. */
 const FILLER = Array.from({ length: 50 }, (_, i) => `- Layout note ${i + 1}, a line to fill the log.`).join('\n');
@@ -164,7 +164,7 @@ function partsNow(arg) {
   return out;
 }
 
-/* In the page: reads it with `read` now and on every animation frame from now on, into window.__lay. */
+/* In the page: reads the page with `read` now and on every later animation frame, into window.__lay. */
 function startWatch([src, arg]) {
   const read = new Function(`return (${src})`)();
   const S = window.__lay = { samples: [], stop: false };
@@ -200,7 +200,7 @@ function flowProblems(s) {
   for (const [n, x] of [...stack, ['foot', s.foot]]) if (x && x[3] > 0 && out(x)) bad.push(`the ${n} leaves the page`);
   if (s.box) {
     for (const [n, x] of [['note', s.note], ['plan bar', s.plan]]) if (x && bottomOf(x) > s.box[1] + SAME) bad.push(`the ${n} is over the message box`);
-    if (s.foot && bottomOf(s.box) > bottomOf(s.foot) + SAME) bad.push('the message box leaves the foot');
+    if (s.foot && bottomOf(s.box) > bottomOf(s.foot) + SAME) bad.push('the message box sticks out below the foot');
     const top = Math.min(...[s.note, s.plan, s.box].filter(Boolean).map((x) => x[1]));
     const last = Math.max(...[s.last, s.workIn === 'log' ? s.work : null].filter(Boolean).map(bottomOf));
     if (s.midSeen && typeof s.end === 'number' && s.end <= NEAR && Number.isFinite(last) && last > top + SAME) bad.push(`the log's last row, at ${Math.round(last)}, is under the foot, from ${Math.round(top)}`);
@@ -215,7 +215,7 @@ function flowOf(samples) {
   const cut = (x) => !!x && x.bad.some((b) => /under the foot/.test(b));
   return all.map((x, i) => ({ t: x.t, bad: x.bad.filter((b) => !/under the foot/.test(b) || cut(all[i - 1]) || cut(all[i + 1])) })).filter((x) => x.bad.length);
 }
-/* The runs of frames among `samples` with the log more than NEAR pixels off its end: [the first's time, how many]. */
+/* The runs of frames among `samples` with the log more than NEAR pixels off its end: [time of the first frame, frame count]. */
 function offRuns(samples) {
   const runs = [];
   let at = null;
@@ -251,8 +251,8 @@ async function run(t) {
      that sending it does not bring the log to its end as the page's own box does (agentTower.chat.scrollToBottomOnSend). */
   const sendFromHost = (id, steps, words) => ext('await api.test.send(arg.id, arg.text); return true;', { id, text: `${words}\nPlay: ${JSON.stringify(steps)}` });
 
-  /* Reads the page of the conversation `which` names from the first frame a script reaches it, while `go()` opens it,
-     until it has shown its log for `after` ms, or `ms` went by: { f, samples, opened }. `which` is { test, arg }, run
+  /* While `go()` opens the conversation `which` names, reads its page from the first frame a script can reach, until
+     it has shown its log for `after` ms, or `ms` went by: { f, samples, opened }. `which` is { test, arg }, run
      in each frame. */
   async function recordOpen(which, go, { ms = 30000, after = 1500, arg = {}, rows = true } = {}) {
     const t0 = Date.now();
@@ -282,7 +282,7 @@ async function run(t) {
   /* The frames of an opening the user sees: the page shown, its log too. */
   const seenLog = (samples) => samples.filter((s) => s && !s.error && s.midSeen);
   /* Reloads the window and reads the page of conversation `id` it builds, with the reader `src` (partsNow, or
-     open-flash.js readNow), from the first frame a script reaches it until `shown(last)` has held for 1500 ms: { f,
+     open-flash.js readNow), from the first frame a script can reach until `shown(last)` has held for 1500 ms: { f,
      samples, paint, up }. The pages from before the reload are marked, so that only the new one is read. */
   async function recordReload(id, src, arg, shown) {
     for (const f of page.frames()) await f.evaluate(() => { window.__layBefore = true; }).catch(() => {});
@@ -311,7 +311,7 @@ async function run(t) {
     return { f: found, samples, paint, up: await back };
   }
 
-  /* An edit of a dozen lines as the last row of the conversation on page `f`, played by `play`, watched. */
+  /* Plays (with `play`) an edit of a dozen lines as the last row of the conversation on page `f`, and watches it. */
   const editRow = async (f, play, ended, what, picture) => {
     const file = path.join(folder, 'lay-table.txt');
     fs.writeFileSync(file, `${TABLE.join('\n')}\n`);
@@ -328,8 +328,8 @@ async function run(t) {
     const drawn = s.filter((x) => x.diff);
     const last = lastOf(drawn);
     const heights = [...new Set(drawn.map((x) => x.diff))];
-    check(!!last && heights.length === 1, `${what}: an edit's change of a dozen lines as the log's last row keeps its height from the frame it is drawn`, { heights, frames: drawn.length });
-    check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: and the log at its end stays within ${NEAR}px of it`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
+    check(!!last && heights.length === 1, `${what}: the edit's row keeps its height from the frame it is first drawn`, { heights, frames: drawn.length });
+    check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: and the log stays within ${NEAR}px of its end`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
     check(!flowOf(s).length, `${what}: nothing overlaps or leaves the page`, flowOf(s).slice(0, 3));
     if (picture) await picture();
   };
@@ -360,7 +360,7 @@ async function run(t) {
          it, never show the hint first or lose the list again. */
       const listed = seen.findIndex((s) => s.recent);
       const swapped = seen.filter((s, i) => s.hint || (listed >= 0 && i > listed && !s.recent) || (!s.recent && !/\brecent\b/.test(s.opening || '')));
-      check(!!last && last.welcome && last.recent, 'a new conversation in a folder with conversations shows its empty page with the list of the latest ones', last);
+      check(!!last && last.welcome && last.recent, 'a new conversation in a folder that has others shows its empty page with the latest conversations listed', last);
       check(seen.length > 0 && !swapped.length, "from the first frame it is seen, the empty page does not swap its hint for the list of the latest conversations",
         { frames: seen.length, swaps: [...new Set(seen.map((s) => JSON.stringify(shows(s))))], first: seen[0] && { t: seen[0].t, shows: shows(seen[0]), opening: seen[0].opening }, lastChange: swapped.pop() });
       const marks = seen.filter((s) => s.mark && last.mark && !near(s.mark, last.mark));
@@ -398,7 +398,7 @@ async function run(t) {
       const idleAt = (s.find((x, i) => i > 0 && x.status === 'idle' && s[i - 1].status !== 'idle') || {}).t;
       const after = s.filter((x) => x.status === 'idle' && x.reply && idleAt !== undefined && x.t >= idleAt + 300);
       const offDuring = seenOff(during);
-      check(during.length > 0 && !offDuring.length, `as a reply streams into a log at its end, the log stays within ${NEAR}px of its end, as its markdown is laid out again`,
+      check(during.length > 0 && !offDuring.length, `while a reply streams in and its markdown is laid out again, the log stays within ${NEAR}px of its end`,
         { frames: during.length, off: offRuns(during).slice(0, 5), seen: offDuring.slice(0, 3) });
       const working = during.filter((x) => x.work);
       check(working.length > 0 && working.every((x) => x.workIn === 'log' && x.workLast) && after.length > 0 && after.every((x) => !x.work),
@@ -408,7 +408,7 @@ async function run(t) {
       const moved = lines.filter((x) => Math.abs(x.reply.off - lastLine.reply.off) > SAME);
       check(!!lastLine && lastLine.reply.acts && !moved.length, "as the turn ends with the reply's Copy and Bookmark and its usage, the reply's first line stays where it is in the log",
         { moved: moved.slice(0, 2).map((x) => ({ t: x.t, off: x.reply.off })), last: lastLine && lastLine.reply });
-      check(!!lastLine && !seenOff(s.filter((x) => x.reply && x.reply.acts)).length && lastLine.end <= NEAR, `and the log at its end stays within ${NEAR}px of it`, { last: lastLine && lastLine.end, off: offRuns(s.filter((x) => x.reply && x.reply.acts)) });
+      check(!!lastLine && !seenOff(s.filter((x) => x.reply && x.reply.acts)).length && lastLine.end <= NEAR, `and the log stays within ${NEAR}px of its end`, { last: lastLine && lastLine.end, off: offRuns(s.filter((x) => x.reply && x.reply.acts)) });
       check(!flowOf(s).length, 'nothing on the page overlaps or leaves it meanwhile', flowOf(s).slice(0, 3));
       check(!s.some((x) => x.implement), 'Implement this plan? never shows on an OpenCode page', s.filter((x) => x.implement).length);
       await away();
@@ -436,7 +436,7 @@ async function run(t) {
       const last = lastOf(s);
       const moved = s.filter((x) => !near(x.anchor, last.anchor));
       check(!!last && !!last.anchor && last.end > NEAR && s.some((x) => x.work) && !moved.length,
-        'with the log scrolled up, the row read keeps its place as the working line comes and goes and the reply comes in',
+        'with the log scrolled up, the row being read keeps its place while the working line appears and disappears and the reply arrives',
         { moved: moved.slice(0, 2).map((x) => ({ t: x.t, anchor: x.anchor })), last: last && { anchor: last.anchor, end: last.end }, working: s.filter((x) => x.work).length });
       await c.f.evaluate(() => { const a = document.querySelector('[data-lay-anchor]'); if (a) a.removeAttribute('data-lay-anchor'); });
     });
@@ -466,7 +466,7 @@ async function run(t) {
       const want = { bar: (x) => !!x.plan && !x.note, changed: (x) => !!x.plan && !x.note, note: (x) => !!x.plan && !!x.note, 'no note': (x) => !!x.plan && !x.note, 'no bar': (x) => !x.plan && !x.note };
       check(settled.every(([what, x]) => !!x && want[what](x) && x.end <= NEAR), `the plan bar and the note come and go above the message box, and the log stays within ${NEAR}px of its end each time`,
         settled.map(([what, x]) => [what, x && { plan: x.plan, note: x.note, end: x.end }]));
-      check(!seenOff(s).length, 'on no two frames in a row is the log off its end meanwhile', offRuns(s).slice(0, 5));
+      check(!seenOff(s).length, 'the log is never off its end for two frames in a row while the bar and the note change', offRuns(s).slice(0, 5));
       const heights = [...new Set(s.filter((x) => x.plan).map((x) => x.plan[3]))];
       check(heights.length === 1, 'the plan bar is one line high, and stays so as what it says changes', heights);
       check(!flowOf(s).length, 'neither overlaps the log or the message box, nor leaves the page', flowOf(s).slice(0, 3));
@@ -497,8 +497,8 @@ async function run(t) {
           `${what} opens over the message box and moves neither the log, its scroll nor the box`, { shown, before: { log: before.log, box: before.box, top: before.top }, open: { log: x.log, box: x.box, top: x.top, end: x.end, menu: x.menu, modelMenu: x.modelMenu } });
       }
       const moved = s.filter((x) => !near(x.log, before.log) || !near(x.box, before.box) || Math.abs(x.top - before.top) > SAME);
-      check(!moved.length, 'on no frame meanwhile does the log or the box move', moved.slice(0, 2).map((x) => ({ t: x.t, log: x.log, box: x.box, top: x.top })));
-      check(!flowOf(s).length, 'and each list stays inside the page', flowOf(s).slice(0, 3));
+      check(!moved.length, 'neither the log nor the box moves on any frame while a list is open', moved.slice(0, 2).map((x) => ({ t: x.t, log: x.log, box: x.box, top: x.top })));
+      check(!flowOf(s).length, 'each list stays inside the page', flowOf(s).slice(0, 3));
     });
 
     // LA6. Images pasted into the box.
@@ -527,7 +527,7 @@ async function run(t) {
       const full = await c.f.evaluate(partsNow, { att: true });
       await away();
       await shot('lay-03-attachments', { features: ['images in the box'], part: EDITOR,
-        expect: 'An OpenCode conversation at its end; in the message box, above where you type, one row of eight small image chips side by side, each a coloured thumbnail, its name cut short and its remove button, not wrapping onto a second row.' });
+        expect: 'An OpenCode conversation at its end; in the message box, above where you type, a single row of eight small image chips side by side, each with a coloured thumbnail, its name cut short and a remove button.' });
       const removed = [];
       for (let i = colours.length; i > 0; i--) {
         await c.f.evaluate(() => { const x = [...document.querySelectorAll('#attachments button[data-remove^="img:"]')].pop(); if (x) x.click(); });
@@ -539,13 +539,13 @@ async function run(t) {
       const heights = [];
       for (const x of s) if (x.box && (!heights.length || Math.abs(heights[heights.length - 1] - x.box[3]) > SAME)) heights.push(x.box[3]);
       check(added.every(Boolean) && removed.every(Boolean), 'eight pasted images show in the box one after the other, and each goes with its remove button', { added, removed });
-      check(heights.length <= 3 && heights[0] === heights[heights.length - 1], 'the box grows once as the first image comes and shrinks once as the last goes, not as each one comes',
+      check(heights.length <= 3 && heights[0] === heights[heights.length - 1], 'the box grows once when the first image is added and shrinks once when the last is removed, not for each image',
         { heights });
       const rows = s.filter((x) => x.chips && x.chips.length > 1).filter((x) => new Set(x.chips.map((r) => r[1])).size > 1);
       check(!!full && full.chips.length === 8 && !rows.length && full.chips.every((r) => r[0] >= full.att[0] - SAME),
         'the images keep to one line, side by side, their names cut short where they do not fit', { full: full && { att: full.att, chips: full.chips, scroll: full.attScroll }, wrapped: rows.slice(0, 1) });
-      check(!seenOff(s).length && lastOf(s).end <= NEAR, `the log at its end stays within ${NEAR}px of it as the box grows and shrinks`, offRuns(s).slice(0, 5));
-      check(!flowOf(s).length, 'and nothing overlaps or leaves the page', flowOf(s).slice(0, 3));
+      check(!seenOff(s).length && lastOf(s).end <= NEAR, `the log stays within ${NEAR}px of its end as the box grows and shrinks`, offRuns(s).slice(0, 5));
+      check(!flowOf(s).length, 'nothing overlaps or leaves the page', flowOf(s).slice(0, 3));
       await require('./window').pickModel(c.f, 'fake/fake-small').catch(() => {});
     });
 
@@ -564,12 +564,12 @@ async function run(t) {
       keep('la7-reply-image', s);
       const shown = s.filter((x) => x.imgDone);
       const last = lastOf(s);
-      check(!!drawn && shown.length > 0 && !seenOff(shown).length && last.end <= NEAR, `once the reply's image is drawn, the log at its end is within ${NEAR}px of it`,
+      check(!!drawn && shown.length > 0 && !seenOff(shown).length && last.end <= NEAR, `once the reply's image is drawn, the log is within ${NEAR}px of its end`,
         { drawn, off: offRuns(shown).slice(0, 3), last: last && { end: last.end, img: last.img } });
       check(!!last && !!last.img && last.img[2] <= last.log[2] + SAME, 'and the image is not wider than the log', last && { img: last.img, log: last.log });
     });
 
-    // LA8. A call's card near the end of the log, opened while the log is at its end.
+    // LA8. Opening a call's card at the end of the log.
     await part('LA8', async () => {
       const lines = Array.from({ length: 30 }, (_, i) => `file-${i + 1}.txt`).join('\n');
       await c.play([{ type: 'toolCall', id: 'la-ls', name: 'bash', input: { command: 'ls', description: 'List the files' } }, { wait: 100 },
@@ -599,7 +599,7 @@ async function run(t) {
       const untilNext = s.filter((x) => x.t <= opened.t);
       const headMoved = untilNext.filter((x) => x.cardHead && before && Math.abs(x.cardHead[1] - before[1]) > SAME);
       check(marked && !!head && !!first && opened.card && opened.card[3] > first.card[3] + 50 && !headMoved.length,
-        "a call's card near the end of the log, opened, grows below its head, which stays where it was", { before: first && first.card, opened: opened.card, moved: headMoved.slice(0, 2).map((x) => ({ t: x.t, head: x.cardHead })) });
+        "opening a call's card near the end of the log grows it below its head, which stays where it was", { before: first && first.card, opened: opened.card, moved: headMoved.slice(0, 2).map((x) => ({ t: x.t, head: x.cardHead })) });
       const last = lastOf(s);
       check(!!last && last.end <= NEAR, `and the next update brings the log back to within ${NEAR}px of its end`, last && { end: last.end });
       await c.f.evaluate(() => { const r = document.querySelector('[data-lay-card]'); if (r) r.removeAttribute('data-lay-card'); });
@@ -650,7 +650,7 @@ async function run(t) {
           { shown, log: [base.log, x.log], height: [base.sh, x.sh], anchor: [base.anchor, x.anchor], top: [base.top, x.top] });
       }
       const moved = s.filter((x) => x.t <= ctx.t && (!near(x.anchor, base.anchor) || !near(x.log, base.log) || x.sh !== base.sh));
-      check(!moved.length, 'on no frame meanwhile does the log or the row read move', moved.slice(0, 2).map((x) => ({ t: x.t, anchor: x.anchor, log: x.log, height: x.sh })));
+      check(!moved.length, 'neither the log nor the row being read moves on any frame while what floats over the log comes and goes', moved.slice(0, 2).map((x) => ({ t: x.t, anchor: x.anchor, log: x.log, height: x.sh })));
       check(!flowOf(s).length, 'and what floats stays inside the page', flowOf(s).slice(0, 3));
       await c.f.evaluate(() => { const a = document.querySelector('[data-lay-anchor]'); if (a) a.removeAttribute('data-lay-anchor'); });
       await toEnd(c.f);
@@ -766,10 +766,10 @@ async function run(t) {
       const s = seenLog(rec.samples);
       const last = lastOf(s);
       check(!!last && !!last.wt && /In worktree/.test(last.wtText) && last.wtText.includes(WORKTREE), 'a conversation in a worktree opens with the In worktree bar naming it', last && { wt: last.wt, text: last.wtText });
-      check(rec.samples.some((x) => x && /\bworktree\b/.test(x.opening || '')), 'its page holds its log back while git is asked', [...new Set(rec.samples.map((x) => x && x.opening))]);
+      check(rec.samples.some((x) => x && /\bworktree\b/.test(x.opening || '')), 'its page keeps the log hidden while it asks git about the worktree', [...new Set(rec.samples.map((x) => x && x.opening))]);
       const without = s.filter((x) => !x.wt);
       const moved = s.filter((x) => !near(x.mid, last.mid) || x.firstOff !== last.firstOff);
-      check(s.length > 0 && !without.length && !moved.length, 'from the first frame its log is seen, the bar is above it, and the log does not move',
+      check(s.length > 0 && !without.length && !moved.length, 'the In worktree bar is above the log from the first frame it is seen, and the log does not move',
         { frames: s.length, without: without.slice(0, 2).map((x) => ({ t: x.t, mid: x.mid })), moved: moved.slice(0, 2).map((x) => ({ t: x.t, mid: x.mid, first: x.firstOff })), last: last && { mid: last.mid, first: last.firstOff } });
       check(!flowOf(s).length, 'the bar and the log do not overlap, nor leave the page', flowOf(s).slice(0, 3));
       await away();
@@ -805,10 +805,10 @@ async function run(t) {
       const s = seenLog(rec.samples);
       const last = lastOf(s);
       check(!!last && !!last.held, "the restored tab of a conversation the host is busy with shows its history under the read-only banner", last && { held: last.held, opening: last.opening, rows: last.rows });
-      check(rec.samples.some((x) => x && /\bheld\b/.test(x.opening || '')), 'its page holds its log back until the banner is in place', [...new Set(rec.samples.map((x) => x && x.opening))]);
+      check(rec.samples.some((x) => x && /\bheld\b/.test(x.opening || '')), 'its page keeps the log hidden until the banner is in place', [...new Set(rec.samples.map((x) => x && x.opening))]);
       const without = s.filter((x) => !x.held);
       const moved = s.filter((x) => !near(x.mid, last.mid) || x.firstOff !== last.firstOff);
-      check(s.length > 0 && !without.length && !moved.length, 'from the first frame its log is seen, the banner is above it, and the log does not move',
+      check(s.length > 0 && !without.length && !moved.length, 'the read-only banner is above the log from the first frame it is seen, and the log does not move',
         { frames: s.length, without: without.slice(0, 2).map((x) => ({ t: x.t, mid: x.mid })), moved: moved.slice(0, 2).map((x) => ({ t: x.t, mid: x.mid, first: x.firstOff })), last: last && { mid: last.mid, first: last.firstOff } });
       check(!flowOf(s).length, 'the banner and the log do not overlap, nor leave the page', flowOf(s).slice(0, 3));
       await away();

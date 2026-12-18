@@ -80,7 +80,7 @@ test('install() refuses a home that overlaps the corpus or is not empty, and a m
   assert.throws(() => corpus.install(dir, path.join(root, 'h2')), /format 2/);
 });
 
-test('a folder without a manifest is copied as a home folder as it is', () => {
+test('a folder without a manifest is copied unchanged as a home folder', () => {
   const root = tmp();
   const dir = path.join(root, 'plain');
   fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });

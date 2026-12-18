@@ -18,7 +18,7 @@
  *   approval   the same call of LIVE.approval.command, for which the program asks the page for permission; the turn
  *              ends once the page answers or the program's input closes
  *   question   an AskUserQuestion call with the one question of LIVE.question, waiting for its answer the same way
- *   plan       an ExitPlanMode call with the plan of LIVE.plan, for which the program asks the page to approve the plan
+ *   plan       an ExitPlanMode call with LIVE.plan, which the program asks the page to approve
  *   retrying   the program retries its model call (api_retry, attempts 1 and 2 of 10, an overloaded provider) until
  *              gate `retrying` opens, then ends the turn in LIVE.error
  *   error      the model's answer is LIVE.error and the turn ends as an error

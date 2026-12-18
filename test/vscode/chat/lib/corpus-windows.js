@@ -6,7 +6,7 @@
 /*
  * The step corpus-windows of test/vscode/chat/run.js: a user's VS Code on a conversation corpus (test/vscode/lib/corpus.js),
  * with three windows, Agent Tower's settings as a user has them (the conversation host on) and OpenAI's Codex extension,
- * whose codex program Agent Tower lists the corpus's Codex conversations with:
+ * through whose codex program Agent Tower lists the corpus's Codex conversations:
  *
  *   A   the corpus's first folder
  *   B   the same folder, through a workspace file of its own (lib/window.js openWindow())
@@ -53,7 +53,7 @@ async function run(t) {
   const folderA = t.folder;
   const folderC = corpus.folders[1] || path.join(path.dirname(folderA), `${path.basename(folderA)}-other`);
   fs.mkdirSync(folderC, { recursive: true });
-  /* With OpenAI's Codex extension, whose codex program Agent Tower lists Codex's conversations with. */
+  /* With OpenAI's Codex extension installed: Agent Tower lists Codex's conversations through its codex program. */
   const a = await t.instance('user', { settings: { 'agentTower.chat.engine': 'auto' }, install: ['openai.chatgpt'] });
   const wins = { a };
   const side = { a, b: null, c: null, open: '', background: '', convs: [],
@@ -126,7 +126,7 @@ async function run(t) {
     check(!!inB, 'corpus-windows: pinned from window B\'s session list, the conversation has its pin there within seconds', inB || seen(side.open));
     await sleep(3000);
     const inA = ((await listRows(t, a.page, a.call)) || []).find((x) => x.id === side.open && x.section !== 'closed');
-    check(!!inA && !inA.pinned, 'corpus-windows: window A, another project as B opens the folder through a workspace file of its own, keeps its own pins: its row of that conversation has none', inA || seen(side.open));
+    check(!!inA && !inA.pinned, 'corpus-windows: window A keeps its own pins, since B opens the folder through its own workspace file as another project: A\'s row of that conversation is not pinned', inA || seen(side.open));
   }
   await t.shot('corpus-windows-01', { on: a.page, part: '#workbench\\.parts\\.sidebar', features: ['corpus-windows'],
     expect: 'Window A of a user\'s VS Code on the corpus home, its Agent Tower conversation list in the side bar: many conversations, one dimmed as open in another window, one with a working dot. Not: an empty list, an error.' });

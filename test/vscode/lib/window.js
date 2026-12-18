@@ -9,7 +9,7 @@
  * `dev` lists the development extensions to load besides the helper.
  *
  * The DevTools port is 0, so two runs on one machine do not collide; Chromium writes the port it took to
- * DevToolsActivePort in the user data folder. openWindow() opens one more window of the same VS Code.
+ * DevToolsActivePort in the user data folder. openWindow() opens another window of the same VS Code.
  */
 const fs = require('fs');
 const path = require('path');
@@ -100,9 +100,9 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
     out.end();
   };
   /*
-   * One more window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
+   * Another window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
    * window's: the same user data and extensions, as a user's second window. VS Code reloads the window of an extension
-   * development path it has already rather than open another, so the window loads a copy of the helper of its own
+   * development path it has already rather than open another, so the window loads its own copy of the helper
    * (helper/control.json names its control folder) and has its own call(). A folder another window of the run has open
    * is opened through a workspace file of its own, <control>/../<name>.code-workspace. Resolves with { name, page, call,
    * hostUp, close, folder, workspace }; close() closes that window alone.

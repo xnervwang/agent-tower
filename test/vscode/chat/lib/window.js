@@ -11,9 +11,9 @@
  * (xvfb-run, when it is used) leads a process group of its own, which close() ends as a whole; on Windows close() ends
  * the window's process tree.
  *
- * openWindow() opens one more window in the same VS Code: the same user data and extensions, so the same global state
+ * openWindow() opens another window in the same VS Code: the same user data and extensions, so the same global state
  * and the same installed Agent Tower, as a user's second window has them. VS Code reloads the window of an extension
- * development path it already has rather than open another, so each such window loads a copy of the helper of its own
+ * development path it already has rather than open another, so each such window loads its own copy of the helper
  * (helper/control.json names that copy's control folder), and through it its own call(). VS Code does not open a folder
  * or workspace that a window has open already, so a window on the first window's folder opens a workspace file of its
  * own with that one folder in it.
@@ -115,11 +115,11 @@ async function open({ exe, profile, env = process.env, playwright, log, size = '
     out.end();
   };
   /*
-   * One more window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
-   * window's. A folder another window of the run has open is opened through a workspace file of its own,
-   * <control>/../<name>.code-workspace, with that one folder in it, unless `workspace` is false, when a window on it
-   * fails. Resolves with { name, page, call, callNext, hostUp, reload, close, folder, workspace }, its own handles; close()
-   * closes that window alone.
+   * Another window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
+   * window's. When another window of the run already has the folder open, this one opens it through its own workspace
+   * file, <control>/../<name>.code-workspace, with that one folder in it; with `workspace` false, a window on that
+   * folder fails. Resolves with { name, page, call, callNext, hostUp, reload, close, folder, workspace }, its own
+   * handles; close() closes that window alone.
    */
   const taken = new Set([path.resolve(profile.folder)]);
   const openWindow = async ({ name, folder = profile.folder, workspace = true, ms = 90000 } = {}) => {

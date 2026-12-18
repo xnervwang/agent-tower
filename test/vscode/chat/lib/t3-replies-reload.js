@@ -5,15 +5,15 @@
 'use strict';
 /*
  * A Claude Code conversation in the conversation host (agentTower.chat.runInBackground), on the stand-in claude program
- * (lib/t3-replies-common.js), across a window reload. Its turn answers seconds after the message: a short line said in
+ * (lib/t3-replies-common.js), across a window reload. Its turn answers seconds after the message: a short line in
  * the same answer as a Read call, a short line alone, then a command in a later answer of the same turn, and a last
  * reply. Each row has a time of its own, later than the message's, and neither line is drawn as a remark on a call (a
- * dot on the line of the calls): a reply's text stays a reply, though a call of its answer or its turn follows it.
+ * dot on the line of the calls): a reply's text stays a reply even when a call from the same answer or turn follows it.
  * After a reload the window draws the turn again from the events the host kept, with each row's time and delay as
  * they were, and still no remark. Then the tab is closed, the setting goes back off and the host is stopped.
  *
- * The stand-in starts slowly (CLAUDE_STAND_IN_START_MS), so it records the message seconds after the page sent it, as
- * a program slow to start does: the message's row shows the time the program recorded it at, which its replay gives,
+ * The stand-in starts slowly (CLAUDE_STAND_IN_START_MS), so it records the message seconds after the page sent it:
+ * the message's row shows the time the program recorded it at, which its replay gives,
  * as the Claude Code panel shows it, before the reload as after it, and each reply's delay is counted from that time.
  */
 const fs = require('fs');
@@ -82,13 +82,13 @@ async function run(t) {
     const secs = (r) => (r && /^\d+s$/.test(r.elapsed) ? Number(r.elapsed.slice(0, -1)) : -1);
     check(!!user && !!remark && !!last && remark.time !== user.time && secs(remark) >= Math.floor(FIRST_WAIT_MS / 1000) - 1 && secs(last) > secs(remark),
       "each reply row has its own time, seconds after the message's, and its delay after it", before);
-    check(!!remark && !remark.remark, 'the short line said in the same answer as the Read call stays a reply, not a remark on it', remark);
+    check(!!remark && !remark.remark, 'the short line from the same answer as the Read call is drawn as a reply, not as a remark on the call', remark);
     check(!!alone && !alone.remark, 'the short line of an answer of its own is not a remark, though a call of its turn follows it', alone);
     common.drewCleanly(check, await c.state(), 'the turn in the host before the reload');
     await c.f.evaluate(() => { const l = document.getElementById('log'); if (l) l.scrollTop = 0; });
     const timesOf = (rows) => rows.filter((r) => r.kind !== 'user').map((r) => `"${r.words}" ${r.time} ${r.elapsed}`).join('; ');
     await shot('t3-reload-before', { features: ['claude-reply-times', 'claude-message-recorded-time'], part: common.EDITOR,
-      expect: `A Claude Code chat tab: the message "[turn:t3-replies-reload]" at ${user ? user.time : '?'}, the time the stand-in recorded it at, which a slow start made ${read ? Math.round((read.at - sentAt) / 1000) : '?'}s after the page sent it, then "${REMARK}" at the column's left edge with no dot, as a reply's words are, the call rows "Read" (README.md) and "Bash" (${BASH.description}) each with a green dot, the line "${ALONE}" with no dot, and the reply "${CLOSING}". Over each row its time and delay from the message's time: ${timesOf(before)}. No red error card.` });
+      expect: `A Claude Code chat tab: the message "[turn:t3-replies-reload]" at ${user ? user.time : '?'} (the time the stand-in recorded it, ${read ? Math.round((read.at - sentAt) / 1000) : '?'}s after the page sent it), then "${REMARK}" at the column's left edge with no dot, as a reply's words are, the call rows "Read" (README.md) and "Bash" (${BASH.description}) each with a green dot, the line "${ALONE}" with no dot, and the reply "${CLOSING}". Over each row its time and delay from the message's time: ${timesOf(before)}. No red error card.` });
 
     // L3. A reload: the page drawn again from the events the host kept.
     await reloaded();

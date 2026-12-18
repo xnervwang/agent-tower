@@ -31,7 +31,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   const kinds = (c) => c.rollouts[0].lines.filter((l) => l.type === 'event_msg' && l.payload.type === 'item_completed').map((l) => l.payload.item.type);
   eq([...byName.keys()].filter((n) => !n.startsWith('live-')), ['warm-up', 'reasoning', 'replies', 'plan', 'proposal', 'commands', 'files', 'mcp', 'web-images', 'agents', 'agent-transcript', 'questions', 'context'], 'a case for each kind of entry');
   eq(a.filter((c) => c.name.startsWith('live-')).every((c) => Array.isArray(c.live) && c.live.some((s) => s.respond) && c.live.some((s) => s.picture)), true, 'each live case has the model answer its message and pictures the page');
-  eq([...new Set(kinds(byName.get('web-images')))], ['UserMessage', 'WebSearch', 'ImageView', 'ImageGeneration', 'AgentMessage'], 'the web and image case keeps searches, looks and a made image as items');
+  eq([...new Set(kinds(byName.get('web-images')))], ['UserMessage', 'WebSearch', 'ImageView', 'ImageGeneration', 'AgentMessage'], 'the web and image case keeps web searches, image views and a generated image as items');
   eq([...new Set(kinds(byName.get('agents')))], ['UserMessage', 'AgentMessage', 'CollabAgentToolCall', 'SubAgentActivity', 'Extension'], 'the sub-agent case keeps the sub-agent calls, their activity and a sleep');
   let numbered = true;
   for (const c of a) for (const r of c.rollouts) if (r.lines.some((l, i) => l.ordinal !== i)) numbered = false;

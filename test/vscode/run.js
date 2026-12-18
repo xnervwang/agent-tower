@@ -22,7 +22,7 @@
  * line fails the run, whatever its exit status (lib/stage.js).
  *
  * AGENT_TOWER_UI_STEPS, a regular expression of step names, runs only the steps it picks (ui.js). One that picks none of
- * them runs nothing, fetches no VS Code and passes, with its summary line all the same.
+ * them runs nothing and fetches no VS Code, and still passes with its summary line.
  *
  * --corpus <folder> (or AGENT_TOWER_TEST_CORPUS) gives a conversation corpus (lib/corpus.js): it is copied into the
  * temporary root as the home folder, and moved to that path, before VS Code starts; Claude Code's, Codex's and Agent

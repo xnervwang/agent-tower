@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * The room a long message of yours takes under its last words when it is folded and when it is opened, on every
- * agent's page (chat/media/claude-own-message.css, chat.js foldButton), for test/vscode/chat/run.js on the stand-ins:
- * a Claude Code conversation on the stand-in claude (lib/t3-replies-common.js), a Codex one on the stand-in app-server
+ * The space under the last words of a long message of yours, folded and opened, on every agent's page
+ * (chat/media/claude-own-message.css, chat.js foldButton), for test/vscode/chat/run.js on the stand-ins: a Claude Code
+ * conversation on the stand-in claude (lib/t3-replies-common.js), a Codex one on the stand-in app-server
  * (lib/cx-timeline-rows.js) and an OpenCode one on the fake backend, each in a tab in turn, posted a made-up
  * conversation the way the extension posts one (chat/src/ui/view-model.js). In a dark and a light theme:
  *
  *   folded   the box ends at most one line under the last words that show, Show more lying on that last line, which
  *            fades out, at the box's right, over no word of the lines above it
  *   opened   with the box scrolled to its foot, the box ends at most one line under the message's last words, Show
- *            less lying on that last line, clear of its words (8px clear, where its fade starts)
+ *            less lying on that last line, clear of its words by 8px where its fade starts
  *   blank    a message whose fold hides only runs of blank lines, its words all shown, has Show more over none of them
  *   clicks   Show more opens the message and Show less folds it again as it was; with the keyboard, Enter on Show more
  *            opens it and gives Show less the focus, and Space on Show less folds it and gives Show more the focus
@@ -39,7 +39,7 @@ const LONG = [
     : `Line ${i + 2} of a long message about the October rows.`)),
   'That is all.',
 ].join('\n');
-/* A message whose fold hides only its runs of blank lines: its three lines of words all show when it is folded. */
+/* A message whose fold hides only runs of blank lines. */
 const BLANK_START = 'First line of words';
 const BLANK = [`${BLANK_START}.`, '', '', '', '', '', 'Second line of words.', '', '', '', '', 'Third line of words.'].join('\n');
 
@@ -56,8 +56,8 @@ function viewFor(engine) {
   return vm.toView(vm.reduceAll(events, vm.initialState(), t0 + 40000));
 }
 
-/* In the page: your message whose words start with `start`, its box and fold, the rectangles of its words that show
-   (in its fold and, where the box scrolls, in the box), its last line of them, and Show more and Show less. */
+/* In the page: your message whose words start with `start`, its box and fold, the rectangles of its visible words
+   (in its fold and, where the box scrolls, in the box), the last line of those words, and Show more and Show less. */
 function readFold(start) {
   const m = [...document.querySelectorAll('#log > .msg.user')].find((n) => ((n.querySelector('.bubble') || {}).textContent || '').startsWith(start));
   if (!m) return null;
@@ -190,7 +190,7 @@ async function run(t) {
               o && { gap: o.gap, last: o.last, box: o.box, less: o.less && o.less.rect });
             check(!!o && !!o.less && !!o.last && mid(o.less.rect) >= o.last.top - 0.5 && mid(o.less.rect) <= o.last.bottom + 0.5 + o.line / 4 && o.less.rect.bottom <= o.box.bottom + 0.5,
               `${at}: opened, Show less lies on the message's last line, in the box`, o && { less: o.less && o.less.rect, last: o.last, box: o.box });
-            check(!!o && !!o.less && o.less.overWords === 0, `${at}: opened, Show less is clear of the message's words, 8px clear where its fade starts`, o && o.less);
+            check(!!o && !!o.less && o.less.overWords === 0, `${at}: opened, Show less overlaps none of the message's words, with 8px to spare where its fade starts`, o && o.less);
             await picture(`${p.engine} ${tag} opened`, { features: ['own message fold room'], part: EDITOR,
               expect: `The same tab with the long message opened and its box scrolled to its foot: the last line "That is all." at the bottom of the box and "Show less" with a small up arrow at the right end of that same line, the box ending just under it. Not: an empty strip under "That is all." with Show less alone in it, or Show less over any words.` });
             await long().locator('.fold-less').click();

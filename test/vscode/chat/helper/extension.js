@@ -9,9 +9,9 @@
  * an async function of (vscode, require, arg) and writes <id>.res.json. Files rather than a socket, because the window
  * is reloaded during a run and a request left in the folder waits for the next extension host, which announces itself
  * in host-<pid>.json. A request written as <id>.next.json is run only by an extension host that starts after it was
- * written, as it activates, for what has to happen as the window comes back from a reload. Agent Tower's own
- * activation events activate this too, so that such a request starts while Agent Tower activates. A copy of this folder
- * with a control.json in it serves one more window of the same VS Code on a control folder of its own (lib/window.js
+ * written, as it activates, for what has to happen as the window comes back from a reload. This extension has Agent
+ * Tower's activation events too, so such a request starts while Agent Tower is activating. A copy of this folder with a
+ * control.json in it serves another window of the same VS Code on a control folder of its own (lib/window.js
  * openWindow()); host-<pid>.json names the window's folders and workspace file.
  */
 const fs = require('fs');
@@ -19,9 +19,9 @@ const path = require('path');
 
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
 
-/* The control folder of this copy of the helper: the one control.json beside it names, for a copy lib/window.js made for
-   one more window of the same VS Code (each window loads its own copy and so answers its own requests), else the one
-   AGENT_TOWER_CHAT_UI_CONTROL names. */
+/* The control folder of this copy of the helper. A copy that lib/window.js made for another window of the same VS Code
+   has a control.json beside it that names the folder (each window loads its own copy and so answers its own requests);
+   otherwise it is the folder AGENT_TOWER_CHAT_UI_CONTROL names. */
 function controlDir() {
   try {
     const d = JSON.parse(fs.readFileSync(path.join(__dirname, 'control.json'), 'utf8'));

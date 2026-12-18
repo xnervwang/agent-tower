@@ -13,7 +13,7 @@
  * its height, whether the send button is off the buttons' line, the parts whose words are cut short, the steps the
  * row's fitting took (composer-fit.js data-lowered) and whether the sub-agent filter is shown.
  *
- * In the test, pillBreaks() and shapeBreaks() read the readings back.
+ * In the test, pillBreaks() and shapeBreaks() go through what was recorded.
  */
 
 /* ---- in the page ---- */
@@ -93,8 +93,8 @@ function rowsStop() {
 const shapeOf = (s) => `${s.lines} lines, ${s.height}px high, the box ${s.box}px${s.off ? ', the send button off its line' : ''}${s.cut ? `, cut: ${s.cut}` : ''}${s.lowered ? `, steps: ${s.lowered}` : ''}`;
 
 /*
- * The frames on which the pill, from the first frame it was drawn on in `samples`, is drawn otherwise than on the frames
- * before and after it: with other words or not at all, and then again as it was. Each is { at, mark, was, then, back }.
+ * The frames in `samples`, from the pill's first drawn frame on, where the pill differs from the frames before and
+ * after it (other words, or not drawn) and then goes back to how it was. Each is { at, mark, was, then, back }.
  */
 function pillBreaks(samples) {
   const runs = [];
