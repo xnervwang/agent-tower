@@ -52,7 +52,7 @@ const made = [];
 const ready = ChatPanel.prototype.postKeptMarks;
 ChatPanel.prototype.postKeptMarks = function (...a) { if (!made.includes(this)) made.push(this); return ready.apply(this, a); };
 
-test("a conversation's last tab closed and opened again: its bookmarks come from its file once, whole, and none goes into VS Code's state", async () => {
+test("a conversation's last tab closed and opened again: all its bookmarks come from its file in one message, and none goes into VS Code's state", async () => {
   control.state.config['agentTower.chat.model'] = 'fake/fake-small';
   const api = extension.activate(context);
   await api.test.registered;
@@ -88,7 +88,7 @@ test("a conversation's last tab closed and opened again: its bookmarks come from
 
   page = await tabOf(uri);
   await settle(300);
-  assert.deepStrictEqual(marksTold(page), [{ type: 'marks', all: replies }], 'the page opened again is told them once, whole, and given none on top');
+  assert.deepStrictEqual(marksTold(page), [{ type: 'marks', all: replies }], 'the reopened page is sent all of them in one message, and nothing more');
   page.fromPage({ type: 'bookmarks', ids: replies });
   await settle(100);
   assert.strictEqual((api.test.keptBookmarks(id) || []).length, 2, 'reported back, they are still two');

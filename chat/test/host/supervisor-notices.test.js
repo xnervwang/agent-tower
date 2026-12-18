@@ -18,7 +18,7 @@ const fake = require('./fake-vscode');
 
 const { vscode } = fake.create();
 fake.install(vscode);
-const { isNotice, notTyped, NOTICE_HEADS } = require('../../src/notices');
+const { isNotice, notTyped, noticeParts, NOTICE_HEADS } = require('../../src/notices');
 const { createSessionManager } = require('../../src/host/session-manager');
 const { createReplyState } = require('../../src/host/reply-file');
 const vm = require('../../src/ui/view-model');
@@ -39,7 +39,12 @@ const KEYS = [
 ];
 
 test('notices and hand-offs are recognized by how they begin, after any leading white space; the user\'s words and a supervisor\'s message for the user are not', () => {
-  assert.deepEqual(NOTICE_HEADS, ['Supervisor notice from ', 'Steward notice from ', 'Handoff from ']);
+  assert.deepEqual(NOTICE_HEADS, ['Supervisor notice from ', 'Steward notice from ', 'Handoff from ', 'Codex Plus notice, ']);
+  const plus = 'Codex Plus notice, not a message from the user: work this conversation left running has ended.\n- npm run build (pid 31337) ended after 4 minutes.';
+  assert.equal(isNotice(plus), true, 'a notice Codex Plus left in a Codex conversation');
+  assert.deepEqual(noticeParts(plus), { label: 'Codex Plus notice', text: 'work this conversation left running has ended.\n- npm run build (pid 31337) ended after 4 minutes.',
+    line: 'work this conversation left running has ended. · npm run build (pid 31337) ended after 4 minutes.' }, 'named after Codex Plus, its words without the line that says it is not the user\'s');
+  assert.equal(isNotice('Codex Plus is installed'), false, 'words that only name Codex Plus are the user\'s');
   for (const [why, text] of NOTICES) {
     assert.equal(isNotice(text), true, why);
     assert.equal(isNotice(`\n  ${text}`), true, `${why}, after white space`);

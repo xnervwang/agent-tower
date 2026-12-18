@@ -35,10 +35,10 @@ test('a Claude Code conversation with no message is listed as New conversation i
   const claude = regs.find((s) => s.id === 'claude-code');
   const rows = (await claude.listSessions({ folders: ['/w'] })).sessions;
   assert.deepStrictEqual(rows.map((r) => [r.sessionId, r.title, r.cwd]), [[SHOWN, 'New conversation', '/w']],
-    'the one shown here is New conversation in its folder; the host copy with no time and no page here is left out');
+    'the host copy with no time and no page here is left out');
   shown = [];
   engineRows = [];
   assert.deepStrictEqual((await claude.listSessions({ folders: ['/w'] })).sessions.map((r) => r.sessionId), [],
-    'once no page here shows it, and with no transcript, it is in the list no more');
-  assert.ok(!rows.some((r) => r.sessionId === CLOSED), 'one closed before its first message, which no list gives, is not listed');
+    'once no page here shows it and it has no transcript, it drops out of the list');
+  assert.ok(!rows.some((r) => r.sessionId === CLOSED), 'one closed before its first message is not listed: no engine list gives it');
 });

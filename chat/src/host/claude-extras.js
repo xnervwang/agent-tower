@@ -52,7 +52,10 @@
  *     Status dialog words them;
  *   - auto mode: the engine's autoMode() ('claudeAuto'), sent again whenever it changes, with `closed`, the auto mode
  *     lines the user closed on this computer (claude-mode-line-kept.js), which the page's close of one keeps
- *     ('claudeAutoNoticeClosed' { kind }); the page's answer to the offer ('claudeAutoAnswer') and to a Continue /
+ *     ('claudeAutoNoticeClosed' { kind }). Whether it changed is asked on the events that may change it only once the
+ *     page is up: a long conversation's replay gives thousands of them before its page has loaded, and each asking
+ *     reads the conversation's options, which read the window's Claude Code settings. The page's answer to the offer
+ *     ('claudeAutoAnswer') and to a Continue /
  *     Stop card ('claudeRespondDialog', a closable card closed with no choice,
  *     an MCP form's accept with its `content`). Each page that loads tells the engine that pages draw those cards and
  *     the cards of held messages (setUserDialogs, showHeldMessages), so that the programs started after it put them to
@@ -374,6 +377,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const eng = () => { try { const e = engine(); return e && typeof e === 'object' ? e : null; } catch (_) { return null; } };
   let disposed = false;
   let lastAuto = '';
+  /* Whether the page has said it is up ('claudeReady'), which it is sent the auto mode message on in full. */
+  let pageUp = false;
   let opened = 0;
 
   acquire(vscode);
@@ -383,7 +388,8 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const totals = (t) => ({ count: t && Number(t.count) > 0 ? Number(t.count) : t && Array.isArray(t.files) ? t.files.length : 0,
     added: (t && Number(t.added)) || 0, removed: (t && Number(t.removed)) || 0 });
   const modeNow = () => {
-    const o = (Array.isArray(read('options')) ? read('options') : []).find((x) => x && x.id === 'mode');
+    const list = read('options');
+    const o = (Array.isArray(list) ? list : []).find((x) => x && x.id === 'mode');
     return o ? String(o.value || '') : '';
   };
   const closedLines = modeLineKept.createReader(modeLineFile);
@@ -391,8 +397,9 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   const autoNow = () => {
     const auto = read('autoMode');
     const closed = closedLines();
-    return { key: JSON.stringify([auto, modeNow(), closed]),
-      msg: { type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode: modeNow(), ...(closed.length ? { closed } : {}) } };
+    const mode = modeNow();
+    return { key: JSON.stringify([auto, mode, closed]),
+      msg: { type: 'claudeAuto', auto: auto && typeof auto === 'object' ? auto : null, mode, ...(closed.length ? { closed } : {}) } };
   };
   function postAuto(force) {
     const { key, msg } = autoNow();
@@ -417,6 +424,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
   function ready() {
     say({ type: 'claudeChanges', ...totals(read('sessionChanges')) });
     say({ type: 'claudeCache', record: read('promptCache'), opened: true });
+    pageUp = true;
     postAuto(true);
     tellDialogs();
     postHeld();
@@ -1220,7 +1228,7 @@ function createClaudeExtras({ vscode, conversation, engine = () => null, post, t
         if (signInFailed && signInClosed) { signInClosed = false; signInShown = false; }
         paintSignIn();
       }
-      if (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage') postAuto(false);
+      if (pageUp && (ev.type === 'options' || ev.type === 'turnEnd' || ev.type === 'turnStart' || ev.type === 'usage')) postAuto(false);
     },
     /* True for a message of this part's, which it takes. */
     onMessage(msg) {

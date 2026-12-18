@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Tests for `fast` after the model and effort in a reply's figures and over its calls,
- * when the usage of the reply says it came in fast mode; without that field the figures are as before.
+ * when the reply's usage marks it as fast mode; without that field the figures have no `fast`.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

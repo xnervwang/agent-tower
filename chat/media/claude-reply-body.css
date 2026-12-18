@@ -81,17 +81,12 @@ body.vscode-high-contrast:not([data-agent="Codex"]) .msg.reply > .reply-acts > .
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-/* In a page no wider than 380px the buttons narrow and the row starts 3px left of the words, as on the panel at that
-   width, and the time line beside them 6px after them, 43px from the words' edge. Naming the class twice gives these
-   rules the specificity of claude-reply-room.css's rules for a reply's row, which this sheet comes after, without
-   matching their mark. */
+/* In a page no wider than 380px the buttons narrow, as on the panel at that width, and the time line beside them ends
+   6px before them, 46px short of the row's right end. Naming the class twice gives these rules the specificity of
+   claude-reply-room.css's rules for a reply's row, which this sheet comes after, without matching their mark. */
 @media (max-width: 380px) {
   body:not([data-agent="Codex"]) .msg.reply.tl.tl {
-    --meta-start: 43px;
-  }
-  body:not([data-agent="Codex"]) .msg.reply > .reply-acts,
-  body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts {
-    margin-left: -3px;
+    --meta-end: 46px;
   }
   body:not([data-agent="Codex"]) .msg.reply > .reply-acts > .reply-act,
   body:not([data-agent="Codex"]) .msg.reply.tl.tl > .reply-acts > .reply-act {

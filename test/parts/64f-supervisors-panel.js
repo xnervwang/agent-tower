@@ -58,7 +58,7 @@ module.exports = async ({ eq, tmp, root }) => {
   }
   eq([m0.count, m0.closed], [1, 1], 'a ticked one that is not open is counted, not listed');
   const h0 = view.body(m0);
-  eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown"> 👑<\/span><\/b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
+  eq([/Managed by <\/span><b><span class="t">Lead desk<\/span><span class="crown" role="img" aria-label="supervisor"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 12\.5h10"\/><path d="[^"]+"\/><\/svg><\/span><\/b><span>: 1, <span class="not-open" data-why="1 of the 1 conversations on this list is not open and not listed below\. They still count toward the list&#39;s limit of 100\.">1 not open<\/span><\/span>/.test(h0),
     /1 ticked conversation is not open, so it is not listed below\. <button data-act="untickClosed">Untick it<\/button>/.test(h0)], [true, true],
   'the heading names the supervisor with its crown and counts the list, how many are not open with why that still counts; a line unticks them');
   eq([/title="Ticks every conversation listed and every one opened later\. Supervisors are never ticked\."><input type="checkbox" data-switch="all">/.test(h0),
@@ -84,8 +84,12 @@ module.exports = async ({ eq, tmp, root }) => {
     /<label class="ghead" data-why="Every conversation here is a supervisor"><input type="checkbox" data-group="s:Codex" disabled>/.test(hs1)], [true, true],
   'a group\'s box with its count, part ticked, and greyed out when every conversation in it is a supervisor');
   eq([/<span class="box" data-why="This conversation is a supervisor, and a supervisor is not managed by another"><input type="checkbox" data-key="codex:O2" disabled/.test(h1),
-    /data-open="codex:O2"[^>]*>[^<]*<\/a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
+    /data-open="codex:O2"[^>]*>Other supervisor<span class="crown" role="img" aria-label="supervisor"><svg [^>]*>(?:<path [^>]*\/>){2}<\/svg><\/span><\/a><span class="by" data-why="This conversation is a supervisor, and a supervisor is not managed by another">a supervisor<\/span>/.test(h1)], [true, true],
   'a supervisor\'s box is greyed out, its hover on a wrapper, and its row says "a supervisor" after the title, with the same hover');
+  /* The crown and the envelope are drawn, not the emoji: a machine without a colour emoji font draws those as boxes. */
+  const MARK_EMOJI = /[\u{1F451}\u{1F4E9}\u{1F6CE}\u2709\u23F3]/u;
+  eq([h0, h1, view.body(view.model(svc(tbl1), front, { windows, unreadOf: (rows) => new Set(rows.map((c) => c.key)) }))].map((h) => MARK_EMOJI.test(h)), [false, false, false],
+    'the panel draws no crown, envelope or hourglass emoji, in the heading, a supervisor\'s row or an unread row');
 
   /* ── A ticked row ── */
   list.find((c) => c.key === 'codex:A1').plan = planFile('A1', [{ title: 'Port the lexer', state: 'doing' }, { title: 'Pick a name', state: 'waiting', waitingOn: 'user', question: 'Which name?' }]);
@@ -98,7 +102,7 @@ module.exports = async ({ eq, tmp, root }) => {
     /<span class="doing">Port the lexer<\/span><span class="questions">1 question for you<\/span>/.test(h2),
     /<span class="role observer" data-why="Led by &quot;Other supervisor&quot;; this supervisor only observes it and does not act on it">Observer<\/span>/.test(h2),
     /<span class="take" data-why="Makes this supervisor its lead once you confirm; &quot;Other supervisor&quot; then observes it"><button data-lead="codex:A2">Lead it from here<\/button><\/span>/.test(h2),
-    /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'a ticked row shows its doing row, its questions, Lead or Observer and Lead it from here with their hovers, and the count of the observed');
+    /: 2, 1 observed<\/span>/.test(h2)], [true, true, true, true, true], 'a ticked row shows its doing row, its questions, Lead or Observer and Lead it from here, each with its hover');
   eq(/<span class="eyes"[^>]*>.*<span class="pophead">Also managed by 1 other supervisor<\/span><span class="poplead"><a href="#" data-open="codex:O2">Other supervisor<\/a><span class="tag">lead<\/span><\/span>/.test(h2), true,
     'the eye lists the other supervisors, the lead first and marked, each a link');
   const pending = view.model(svc({ 'codex:S1': sup(['codex:A2']), 'codex:O2': sup(['codex:A2']) }, { 'codex:A2': { lead: 'codex:O2', term: 1, pending: { to: 'codex:S1', at: NOW } } }), front, { windows });
@@ -207,7 +211,7 @@ module.exports = async ({ eq, tmp, root }) => {
   eq([said.length, said[0], said[1][0], said[1][1].replace(stamp, ''), stamp.test(said[1][1])],
     [2, ['warn', 'Have "Lead desk" lead "Alpha open"? It is led by "Other supervisor" now; that one becomes an observer.'],
       'info', '"Other supervisor" hands "Alpha open" over first; the lead changes once its note is sent, or in 10 minutes.', true],
-  'Lead it from here asks before the lead changes, and says when the lead hands it over first, with the time before it as other notices have');
+  'Lead it from here asks for confirmation, then says when the current lead will hand the conversation over, with a [hh:mm] time in front as other notices have');
   said.length = 0;
   acting.panel.tick = async () => ({ outcome: 'full', reason: 'this list is full' });
   await panel.act({ type: 'tick', key: 'codex:A1', on: true });

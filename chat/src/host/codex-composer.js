@@ -41,6 +41,9 @@
  *                message box (src/host/codex-agents.js)
  *   hooks        Review hooks in the message box's tools, while the folder has hooks waiting for the user's trust
  *                (src/host/codex-hooks.js)
+ *   first message  a new conversation's page holds its first message back while Codex has not given the requirements
+ *                and permission profiles of its folder (the conversation's holdsFirstMessage()), as Codex's composer
+ *                holds a new chat's: the page hears whether it does each time that may have changed
  *
  * The page says 'codexReady' once it has loaded, asks with 'codexSkills', 'codexPlugins', 'codexFeedback',
  * 'codexSpeed', 'codexOpenUrl', 'codexNudgeOff', 'codexApproveDenied', 'codexStopAll', 'codexUpgradeDecided',
@@ -48,7 +51,7 @@
  * 'codexPlugins', 'codexStatus', 'codexFeedbackOpen', 'codexFeedbackDone', 'codexStale' (Codex's skills or plugins
  * changed, so a list it holds is to be read again), 'codexSpeeds', 'codexUpgrade', 'codexUpsell', 'codexNudge',
  * 'codexBuffering', 'codexDenials', 'codexApproveDone', 'codexPersistent', 'codexPersistentModels', 'codexMemoriesOpen',
- * 'codexMemoriesDone', 'codexToast' and 'codexStopAllDone'; the prompt to reconnect an MCP server whose sign-in
+ * 'codexMemoriesDone', 'codexToast', 'codexStopAllDone' and 'codexFirstHold' { on }; the prompt to reconnect an MCP server whose sign-in
  * expired is src/host/codex-mcp-reauth.js's, and the banner of Codex's Windows sandbox setup src/host/codex-winsandbox.js's.
  */
 const fs = require('fs');
@@ -510,6 +513,16 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
     if (!disposed) say({ type: 'codexResumeEnd' });
   }
 
+  /* Whether the page holds the conversation's first message back (holdsFirstMessage()), as last said; null before. */
+  let holdSaid = null;
+  function sayHold() {
+    let on = false;
+    try { on = typeof conversation.holdsFirstMessage === 'function' && conversation.holdsFirstMessage() === true; } catch (_) { on = false; }
+    if (on === holdSaid) return;
+    holdSaid = on;
+    say({ type: 'codexFirstHold', on });
+  }
+
   /* The conversation's model changed: its banner and its place in Persistent mode are read again. */
   let offConv = null;
   if (conversation && typeof conversation.on === 'function') {
@@ -521,6 +534,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
           if (upsell) sendUpsell();
           /* The approval mode may have changed, which /approve goes with. */
           if (ev.type === 'options' && shownKey !== null) tellCommands();
+          /* So may whether the first message is held back. */
+          if (ev.type === 'options' && holdSaid !== null) sayHold();
         }
         /* A suggestion of Approve for me the user has turned off holds no turn back. */
         if (ev && ev.type === 'other' && ev.kind === 'autoReviewNudge' && nudgeOff()) dismissNudge();
@@ -748,6 +763,8 @@ function createCodexComposer({ conversation, engine, post, vscode, log = () => {
         say({ type: 'codexBuffering', retry: typeof conversation.retrySafetyBuffered === 'function', off: bufferingOff() });
         readDenials();
         say({ type: 'codexResumeOffer', on: canResume() });
+        holdSaid = null;
+        sayHold();
         return true;
       }
       /* The retiring model's banner closed by its × or left by Switch now: not shown again for that pair of models. */

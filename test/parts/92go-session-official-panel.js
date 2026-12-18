@@ -4,10 +4,10 @@
 
 'use strict';
 /*
- * A conversation that the official Claude Code or Codex panel in this window has open (a place with `official` and
- * `thisWindow`): the session list draws it open somewhere else, with the hollow stripe, but the icon at the row's end
- * names that panel and the row keeps the usual pointer, since a click on it brings the panel's tab to the front
- * (src/session-list.js opening), unlike a row open in a terminal, which a click only says where it is.
+ * A conversation open in this window's official Claude Code or Codex panel (a place with `official` and `thisWindow`):
+ * the session list draws it as open elsewhere, with the hollow stripe, but the icon at the row's end names that panel
+ * and the row keeps the usual pointer, since a click on it brings the panel's tab to the front (src/session-list.js
+ * opening). For a row open in a terminal, a click only says where it is open.
  */
 const path = require('path');
 
@@ -53,13 +53,13 @@ module.exports = async ({ eq, tmp, root }) => {
   for (const [id, label] of [['claude-code', 'Claude Code'], ['codex', 'Codex']]) {
     const panel = by(`${label} in its panel`), term = by(`${label} in a terminal`);
     eq([panel.stripe, panel.elsewhere, panel.away, panel.awayWhere], ['elsewhere', true, 'panel', PANELS[id]],
-      `${label}: a conversation its official panel in this window has open is drawn open somewhere else, its icon at the end marking that panel`);
+      `${label}: the row is drawn as open elsewhere, with the panel's icon at its end`);
     eq([Row.awayWords(panel), Row.rowName(panel).startsWith(`Open in ${PANELS[id]}`)], [`Open in ${PANELS[id]}`, true],
-      `${label}: the icon's hover and the row's name for a screen reader name the panel, not a terminal`);
-    eq([term.away, Row.awayWords(term)], ['terminal', 'Open in a terminal or another program'], `${label}: a row open in a terminal keeps the terminal icon and its words`);
+      `${label}: the icon's hover and the row's accessible name say it is the panel, not a terminal`);
+    eq([term.away, Row.awayWords(term)], ['terminal', 'Open in a terminal or another program'], `${label}: a row open in a terminal keeps the terminal icon and its hover`);
     calls.length = 0;
     const out = await list.open(panel.key);
-    eq([out, calls], ['here', [[id, 'reveal', [`${id}-panel`]]]], `${label}: clicking it brings the panel's tab to the front, asking its agent to open nothing`);
+    eq([out, calls], ['here', [[id, 'reveal', [`${id}-panel`]]]], `${label}: clicking it brings the panel's tab to the front`);
   }
   list.dispose();
 };

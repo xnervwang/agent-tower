@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The plan of the test corpus (test/corpus/generate.js): which conversations each agent gets, of which shape, in which
- * folder, when, with which title, as one model that the writers of each agent (claude.js, codex.js, opencode.js) turn
- * into that agent's own files.
+ * The plan of the test corpus (test/corpus/generate.js): the conversations each agent gets, with their shapes, folders,
+ * times and titles, as one model that the writers of each agent (claude.js, codex.js, opencode.js) turn into that
+ * agent's own files.
  *
  * A conversation's header is made at once for the whole corpus (planAgent): { agent, key, n, shape, kind, parent,
  * children, folder, createdAt, updatedAt, title, titleFrom, archivedAt, times }. Its turns, which hold the text, are
@@ -21,7 +21,7 @@
  *   { type: 'text', text }                         a reply
  *   { type: 'tool', tool, input, output, endAt }   a call: tool 'bash' | 'read' | 'edit' | 'grep'; `output` its result
  *   { type: 'interject', text }                    a message the user typed while the turn ran, taken up mid-turn
- *   { type: 'hook', text }                         what a Stop hook said after the reply, which sent the model on
+ *   { type: 'hook', text }                         a Stop hook's message after the reply, which made the model go on
  *   { type: 'agent', childKey, description, prompt, report, endAt }   a subagent the model started, with the child's
  *                                                                     description and prompt
  *   { type: 'background', childKey, command, prompt }                 a background session the model started
@@ -35,7 +35,7 @@ const DAY = 86400e3;
 
 /* Each agent's shapes and their default share of its conversations. A shape names what a conversation looks like on
    disk; generate.js documents each one. Children (a subagent's transcript, a background session) come with their
-   parents and are not counted here. A shape whose share is 0 comes only when --mix gives it one. */
+   parents and are not counted here. A shape with a share of 0 appears only if --mix sets one for it. */
 const SHAPES = Object.freeze({
   claude: { plain: 0.5, 'print-run': 0.14, 'prose-tool-tail': 0.08, 'stop-hook-tail': 0.07, 'mid-turn': 0.05, subagent: 0.05, 'compacted': 0.04,
     'bg-job': 0.03, 'commands-only': 0.02, empty: 0.02, long: 0 },
@@ -58,8 +58,8 @@ function apportion(total, mix) {
   return out;
 }
 
-/* The folder a conversation starts in: one of the window's folders (`folders`), at times a folder below it or a
-   Claude Code worktree of it, else one of `others`. */
+/* The folder a conversation starts in: one of `folders` (the window's), at times a folder below it or a Claude Code
+   worktree of it, else one of `others`. */
 function folderOf(r, folders, others, inFolders) {
   if (folders.length && (r.chance(inFolders) || !others.length)) {
     const f = folders.length > 1 && r.chance(0.25) ? folders[1 + r.int(0, folders.length - 2)] : folders[0];
@@ -71,7 +71,7 @@ function folderOf(r, folders, others, inFolders) {
   return r.pick(others);
 }
 
-/* How a conversation's turns are laid out in time: [{ at, endAt }], from `start`, with the turn count `turns`. */
+/* How a conversation's turns are laid out in time: [{ at, endAt }]. */
 function timesOf(r, start, turns, longTurns = false) {
   const out = [];
   let t = start;
@@ -96,7 +96,7 @@ function fitBefore(times, limit, floor = -Infinity) {
   return times.map((t) => ({ at: floor + (t.at - from) * k, endAt: floor + (t.endAt - from) * k }));
 }
 
-/* How many turns a shape has, drawn with `r`. */
+/* How many turns a shape has, picked with `r`. */
 function turnCount(r, shape) {
   switch (shape) {
     case 'compacted': return r.int(40, 140);
@@ -116,7 +116,7 @@ function planAgent(agent, count, opts) {
   const { seed, now, folders, others, inFolders = 0.75, days = 30, size = 1 } = opts;
   const mix = opts.mix || SHAPES[agent];
   const counts = apportion(count, mix);
-  /* The shapes in a drawn order, so that each kind of conversation is spread through time. */
+  /* The shapes shuffled, so that each kind of conversation is spread through time. */
   const order = [];
   for (const k of Object.keys(counts)) for (let i = 0; i < counts[k]; i++) order.push(k);
   const shuffle = rng(seed, agent, 'order');
@@ -134,7 +134,7 @@ function planAgent(agent, count, opts) {
     const first = rng(seed, agent, n, 'first');
     const prompt = promptOf(first, true);
     const hasAi = agent === 'claude' && !['print-run', 'commands-only', 'empty'].includes(shape) && r.chance(0.7);
-    /* A conversation never sent a message has no title, but for Codex, which writes one down only once it is named. */
+    /* A conversation with no messages has no title, except in Codex, which records one only when it is named. */
     const renamed = shape === 'empty' ? agent === 'codex' : !['print-run', 'commands-only'].includes(shape) && r.chance(0.12);
     const named = renamed ? first.title() : hasAi ? first.title() : '';
     const conv = {
@@ -161,8 +161,8 @@ function planAgent(agent, count, opts) {
         prompt: promptOf(cr, true), title: '', titleFrom: 'prompt', archivedAt: 0, times: ctimes, size, nickname: cr.pick(['Bolt', 'Ivy', 'Moss', 'Rook', 'Juniper', 'Wren']),
       };
       child.description = cr.title().split(' ').slice(0, 4).join(' ');
-      /* What the agent's list calls a subagent: Codex its nickname, OpenCode the task's description; a Claude Code
-         subagent is no row of the list, and a background session is named by its prompt. */
+      /* What the agent's list calls a child: Codex uses a subagent's nickname and OpenCode the task's description; a
+         Claude Code subagent has no row in the list, and a background session is named by its prompt. */
       child.title = kind === 'subagent' && agent === 'codex' ? child.nickname : kind === 'subagent' && agent === 'opencode' ? child.description : child.prompt.split('\n')[0];
       conv.children.push({ key: child.key, kind, turn: at, description: child.description, prompt: child.prompt });
       out.push(child);
@@ -174,12 +174,13 @@ function planAgent(agent, count, opts) {
 /* A first message: a sentence or two, at times with a short code block. */
 function promptOf(r, first = false) {
   const s = r.chance(0.3) ? `${r.sentence(5, 12)} ${r.sentence(4, 10)}` : r.sentence(4, 14);
-  /* A later message may carry code; a first one is one line, so that the title a list makes of it is the message. */
+  /* A later message may carry code; a first message stays on one line, so that a list titles the conversation with the
+     whole message. */
   return !first && r.chance(0.12) ? `${s}\n\n\`\`\`\n${r.code()}\`\`\`` : s;
 }
 
 const TOOLS = ['bash', 'read', 'edit', 'grep'];
-/* A tool call drawn with `r`, its output of about `bytes` bytes. */
+/* A random tool call from `r`, with about `bytes` bytes of output. */
 function toolOf(r, seed, bytes) {
   const tool = r.pick(TOOLS);
   const file = r.file();
@@ -190,7 +191,7 @@ function toolOf(r, seed, bytes) {
   return { tool, input, output };
 }
 
-/* The turns of conversation `conv` (see the top of this file), made from the seed. */
+/* Makes the turns of `conv` from the seed; the top of this file describes them. */
 function turnsOf(conv, seed) {
   const r = rng(seed, conv.agent, conv.n, conv.kind === 'user' || conv.kind === 'background' && !conv.parent ? 'turns' : `turns-${conv.kind}`);
   const first = rng(seed, conv.agent, conv.n, conv.parent ? 'child' : 'first');

@@ -40,7 +40,7 @@ const claude = [{ type: 'ui.agent', engine: 'claude' }, { type: 'turnStart', tur
 const rows = (events) => vm.reduceAll([...claude, ...events], vm.initialState(), 9000).items
   .filter((it) => ['text', 'reasoning', 'tool', 'question'].includes(it.kind));
 
-test('a row keeps the reply it came from, and every row of words or thinking has the model', () => {
+test('a row keeps the reply it came from, and every text or thinking row names the model', () => {
   const got = rows([
     { type: 'reasoning', delta: 'Let me look.', at: 1100, replyId: 'msg_1' },
     { type: 'text', delta: 'Checking the folder now.', at: 1200, replyId: 'msg_1' },

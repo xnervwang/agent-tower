@@ -7,7 +7,7 @@
  * The time line over a call that waited on a permission request: the time the call was made and the time its result
  * came back, joined by an arrow, so the wait is
  * inside them; then how long after the turn's message the call was made, which is not how long it ran nor how long it
- * waited. The reply after it says how long after the message it came. The same on every agent's page: the line is
+ * waited. The next reply shows its own time since the message. The same on every agent's page: the line is
  * written by one piece of the page (chat.js stampIn) from the call's `at` and `doneAt` (view-model toolCall,
  * toolResult), which a request in between does not move.
  */

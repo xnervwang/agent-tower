@@ -5,12 +5,12 @@
 'use strict';
 /*
  * A Codex conversation that more than one other process holds (src/engines/codex/holders.js holdersOfThread,
- * src/engines/codex/elsewhere.js): its listed row has a place for each of them, PLACES_MAX at most, with `processes`
- * and `procs` as Claude Code's engine gives them, so that the session list draws "2 processes" and names each one in
- * the hover; one holder gives one place and one process and no count. The same holds for the rows given again with no
- * app-server read and for those a window gives while the conversation host is stopped. A process of Codex's panel under
- * the window asking is that window's own panel in `procs` as in `elsewhere`. Processes are stand-ins under a folder in
- * place of /proc, as in 96h-codex-elsewhere.js.
+ * src/engines/codex/elsewhere.js): its listed row has a place for each of them (up to PLACES_MAX), with `processes` and
+ * `procs` as Claude Code's engine gives them, so that the session list draws "2 processes" and names each one in the
+ * hover; with only one holder there is one place and one process, and no count. The same holds for rows reused without
+ * an app-server read, and for rows a window gives while the conversation host is stopped. A process of Codex's panel in
+ * the asking window counts as that window's own panel, in `procs` as in `elsewhere`. Processes are stand-ins under a
+ * folder in place of /proc, as in 96h-codex-elsewhere.js.
  */
 const fs = require('fs');
 const path = require('path');
@@ -80,10 +80,10 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const hs = H.holdersOfThread(L, { codexHome: home, proc, hostPid: FP(10), hosts, home: userHome, text });
     eq(hs.map((h) => [h.pid, h.kind, h.leaving, h.place && h.place.label, h.startedAt, h.host, h.record]),
       [[FP(4801), '', false, TERM, at(9000), 0, false], [FP(4701), 'agentTower', false, OTHER, at(6000), FP(4700), false]],
-      'every process holding a conversation\'s lock is named, in the lock list\'s order, with its start and, for another window\'s app-server, that window\'s extension host');
+      'every process holding a conversation\'s lock is named, in the lock list\'s order, with its start, and with the extension host of the window whose app-server it is');
     const first = H.holderOfThread(L, { codexHome: home, proc, hostPid: FP(10), hosts, home: userHome, text });
-    eq([first && first.pid, first && first.kind], [FP(4801), ''], 'the first of them is the holder holderOfThread() names, as before');
-    eq(H.holdersOfThread(L, { codexHome: home, proc, hostPid: FP(10), hosts, home: userHome, text: '' }), [], 'with no process holding it, there is none');
+    eq([first && first.pid, first && first.kind], [FP(4801), ''], 'the first of them is the one holderOfThread() returns');
+    eq(H.holdersOfThread(L, { codexHome: home, proc, hostPid: FP(10), hosts, home: userHome, text: '' }), [], 'a conversation no process holds has no holders');
     /* No lock list: two live windows' records have it open, a third let it go a moment ago. */
     const offHosts = tmp('ehe-hosts-off');
     const X = '01a2abcd-0000-7000-8000-0000000000f1';
@@ -93,7 +93,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const off = H.holdersOfThread(X, { proc: tmp('ehe-proc-off'), hostPid: 10, hosts: offHosts, alive: () => true });
     eq(off.map((h) => [h.pid, h.kind, h.leaving, h.record, h.host]).sort((a, b) => a[0] - b[0]),
       [[701, 'agentTower', false, true, 701], [702, 'agentTower', false, true, 702], [703, 'agentTowerLeaving', true, true, 0]],
-      'with no lock list, every window whose record has the conversation open is named, and one letting it go too');
+      'with no lock list, every window whose record has the conversation open is named, including one that is letting it go');
   } catch (e) { bad(`holdersOfThread: ${(e && e.stack) || e}`); }
 
   /* ── forWindow ── */
@@ -106,7 +106,7 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     eq([there.procs, here.procs],
       [[{ pid: FP(4901), startedAt: at(7000), kind: 'vscode', label: OTHER, host: FP(4900) }],
         [{ pid: FP(4901), startedAt: at(7000), kind: 'other', label: PANEL }]],
-      'a process of Codex\'s panel keeps its window\'s extension host for another window, and is this window\'s own panel for the window it runs under, as its place is');
+      'seen from another window, a process of Codex\'s panel keeps its window\'s extension host; seen from the window it runs under, it is that window\'s own panel, as in `elsewhere`');
   } catch (e) { bad(`forWindow: ${(e && e.stack) || e}`); }
 
   /* ── the engine's rows ── */
@@ -126,30 +126,30 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
   try {
     /* Two other processes: the terminal interface and Agent Tower in another window. */
     locks(lockLine(1, FP(4801), L), lockLine(2, FP(4701), L));
-    /* Each listing reads Codex and the lock list again, not what the one before it kept. */
+    /* Each listing reads Codex and the lock list afresh rather than reusing the previous listing's result. */
     const e = make({ listReuseMs: 0, quietListMs: 0, snapshotMs: 0 });
     const two = (await e.listSessions({ hostPid: FP(10) })).find((r) => r.id === L);
     eq(shape(two), { places: [['terminal', TERM], ['vscode', OTHER]], processes: 2,
       procs: [[FP(4701), 'vscode', OTHER, at(6000), FP(4700)], [FP(4801), 'terminal', TERM, at(9000), undefined]] },
-    'a conversation two other processes hold has a place for each, "2 processes", and each process with its start, the oldest first, another window\'s with that window\'s extension host');
+    'a conversation held by two other processes has a place for each, "2 processes", and each process with its start, the oldest first, another window\'s with that window\'s extension host');
     /* One of them lets go. */
     locks(lockLine(1, FP(4801), L));
     const one = (await e.listSessions({ hostPid: FP(10) })).find((r) => r.id === L);
     eq(shape(one), { places: [['terminal', TERM]], processes: undefined, procs: [[FP(4801), 'terminal', TERM, at(9000), undefined]] },
-      'one holder gives one place and one process, and no count, as Claude Code\'s engine gives one');
-    /* Codex's panel in the window asking, with the terminal interface. */
+      'with only one holder the row has one place and one process and no count, as Claude Code\'s engine gives such a row');
+    /* Codex's panel in the asking window, with the terminal interface. */
     locks(lockLine(1, FP(4801), L), lockLine(2, FP(4901), L));
     const panel = (await e.listSessions({ hostPid: FP(4900) })).find((r) => r.id === L);
     eq(shape(panel), { places: [['terminal', TERM], ['other', PANEL]], processes: 2,
       procs: [[FP(4901), 'other', PANEL, at(7000), undefined], [FP(4801), 'terminal', TERM, at(9000), undefined]] },
-    'Codex\'s panel under the window asking is that window\'s own panel, in the places and the processes alike');
+    'Codex\'s panel in the asking window is that window\'s own panel, in both the places and the processes');
     locks();
     const none = (await e.listSessions({ hostPid: FP(10) })).find((r) => r.id === L);
     eq(shape(none), { places: [], processes: undefined, procs: [] }, 'once nothing else holds it, the row has no place, count or process');
   } catch (e) { bad(`listed rows: ${(e && e.stack) || e}`); }
 
   try {
-    /* Given again by a background listing with no app-server running (keptRows). */
+    /* Reused by a background listing with no app-server running (keptRows). */
     locks();
     const e = make({ serverIdleMs: 200, listReuseMs: 0 });
     await e.listSessions();
@@ -158,9 +158,9 @@ module.exports = async ({ eq, bad, note, tmp, root, wait }) => {
     const kept = (await e.listSessions({ background: true })).find((r) => r.id === L);
     eq([idle, shape(kept), e.appServers().length], [true, { places: [['terminal', TERM], ['vscode', OTHER]], processes: 2,
       procs: [[FP(4701), 'vscode', OTHER, at(6000), FP(4700)], [FP(4801), 'terminal', TERM, at(9000), undefined]] }, 0],
-    'a row given again with no app-server running has a place for each holder, the count and the processes as well');
+    'a row reused with no app-server running still has a place for each holder, the count and the processes');
     locks();
-  } catch (e) { bad(`rows given again: ${(e && e.stack) || e}`); }
+  } catch (e) { bad(`reused rows: ${(e && e.stack) || e}`); }
 
   try {
     /* A window's rows while the conversation host is stopped. */

@@ -220,7 +220,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const a = noticeHost({ config: { 'agentTower.tokenMode': 'custom' }, answers: [[choice.ASK_HEAD, 'Learn More']] });
     await until(logged(a, 'is set already, so nothing is asked'));
     eq([a.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length, a.memento.get(choice.START_KEY)], [0, 'asked'],
-      'a first install whose user settings hold a mode already does not ask for one');
+      'a first install does not ask for a mode when the user settings already hold one');
     a.close();
   }
   {
@@ -246,6 +246,15 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([listed.control.state.quickPicks.length, listed.control.state.configWrites], [1, []], 'closing the list it opens changes nothing either');
     eq(listed.control.state.quickPicks[0].placeholder, 'What Claude Code Plus may add to the agent\'s context', 'the list names the extension that adds to the context');
     listed.close();
+  }
+  {
+    /* VS Code cuts a quick pick's placeholder at the box's edge with no ellipsis, so the words stay short enough for it. */
+    const said = [['Agent Tower'], ['Codex', 'Agent Tower'], ['Claude Code Plus', 'Agent Tower'], ['Agent Tower window test source', 'Agent Tower'], ['A', 'B', 'C']]
+      .map((names) => choice.placeholderOf(names));
+    eq([said[0], said[1], said.every((p) => p.length <= choice.PLACEHOLDER_MAX), said[3], said[4]],
+      ['What Agent Tower may add to the agent\'s context', 'What Codex and Agent Tower may add to the agent\'s context', true,
+        'What each extension may add to the agent\'s context', 'What each extension may add to the agent\'s context'],
+      'the list\'s box names the extensions while that is at most 60 characters, and says each extension otherwise');
   }
   {
     const home = tmp('shared-two');
@@ -566,7 +575,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.changeConfig(['agentTower.chat.tellClaudeYourTimeZone']);
     eq(item.tooltip.split('\n').slice(1, 3), ['Adds to the agent\'s context: work plan, time-zone note (Agent Tower for Codex, Agent Tower for OpenCode), conversation brief, wake-ups, '
       + 'notices when a detached command stops, image note, supervisor note, skill search (auto)',
-    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named by agent, Claude Code, Codex, OpenCode in that order');
+    'Left out: time-zone note (Agent Tower for Claude Code)'], 'in Custom, the chat pages\' time-zone settings, when they differ, are named per agent in the order Claude Code, Codex, OpenCode');
     a.control.state.config['agentTower.tokenMode'] = 'all';
     a.control.changeConfig(['agentTower.tokenMode']);
     const lines2 = await a.control.state.handlers['agentTower.showStatus']();

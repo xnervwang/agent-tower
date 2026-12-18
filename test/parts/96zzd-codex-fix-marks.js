@@ -63,8 +63,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
     const channel = { name: 'Test', program: process.execPath, args: [fake], env: { FAKE_CODEX_EXTRA: extra, CODEX_HOME: codexHome, FAKE_CODEX_MARKS: JSON.stringify(listed) } };
     const e = createEngine({ listReuseMs: 0,  channels: () => [channel], env: process.env, waitingPollMs: 0, now: () => clock });
     const waitingOf = async () => {
-      /* The stand-in's thread/read answers that a conversation whose folder is not there went on in /w, so /w is one of the
-         window's folders too: the engine lists only the rows of the window's folders. */
+      /* The stand-in's thread/read says a conversation whose folder is gone went on in /w, and the engine lists only rows
+         in the window's folders. */
       const rows = await e.listSessions({ folders: ['/marks-project', '/w'] });
       const of = (x) => { const r = rows.find((row) => row.id === x); return r ? (r.status === 'waiting' ? r.waitingFor : null) : 'not listed'; };
       return { auto: of(auto), running: of(running), next: of(next), other: of(other), packed: of(packed) };
