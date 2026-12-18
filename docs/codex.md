@@ -138,7 +138,9 @@ The plan switch appears under the message box while [plan mode](#plan-mode) is o
 
 To see where Codex runs, open the menu in the **Work locally** row above the message box. The menu heading is **Work in** before the conversation starts and **Continue in** after it starts; the only item is **Local**. Hover over **Local** to see which branch is checked out. The **Work locally** row is hidden when you set [`agentTower.chat.codex.conversationDetailMode` to `STEPS_PROSE`](#how-much-of-each-turn-the-log-shows). It is also hidden before the conversation starts if the folder is outside any git repository.
 
-When the row under the message box runs out of room, five controls move to the next line: the [information, **Focus** and note buttons](chat.md#finding-your-way-in-a-conversation), the [context ring](#the-context-ring) and the [background pill](chat.md#context-and-background-work). As the page narrows further, the approval mode menu, **Plan** and [**Goal**](#goals) show only their icons. At a still narrower width, **IDE context** also shows only its icon.
+The [background pill](chat.md#context-and-background-work) sits after **IDE context**, at the end of the controls on the left, so nothing else in the row moves when it appears or disappears, as it does each time the turn starts or ends a command. In a narrow message box, where the model has a line of its own above the buttons, the pill goes at the end of the model's line, or on a line of its own above it when the model's line is full. The buttons stay at the bottom of the box either way.
+
+When the row under the message box runs out of room, five controls move to the next line: the [information, **Focus** and note buttons](chat.md#finding-your-way-in-a-conversation), the background pill and the [context ring](#the-context-ring), which stays at the right end of that line. As the page narrows further, the approval mode menu, **Plan** and [**Goal**](#goals) show only their icons. At a still narrower width, **IDE context** also shows only its icon.
 
 ### Find a command
 
