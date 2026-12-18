@@ -64,11 +64,13 @@ Select **Don't Show Again** to stop the warning for those extensions in this pro
 
 If you used Claude Code Plus, Agent Tower copies the user settings you changed to its own equivalents the next time it starts. For example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Agent Tower copies each setting once, and only if you have not set its new setting yourself. A setting you later put back to its default stays there, and Claude Code Plus keeps its own values.
 
-Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`.
+Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`. Each `agentPlus.*` setting goes to the setting of the same name under `agentTower`: `agentPlus.tokenMode` becomes `agentTower.tokenMode`.
 
 Five OpenCode settings apply to the machine: `opencode.path`, `opencode.askPermissions`, `opencode.environment`, `bedrock.profile` and `bedrock.region`. In a Remote - SSH window, Agent Tower copies the OpenCode Agent Plus values to the matching `agentTower.chat` settings once per machine. Both sets of settings are in the remote machine's Remote settings. It copies these values from your local user settings only in a local window.
 
-If more than one old extension set a value for a setting the chat pages share, such as the [plan bar](plan-bar.md) (`agentTower.chat.planBar`), Agent Tower uses the first value it finds. It checks Claude Code Plus first, then Codex Plus, then OpenCode Agent Plus.
+If more than one old extension set a value for a setting the chat pages share, such as the [plan bar](plan-bar.md) (`agentTower.chat.planBar`), Agent Tower uses the first value it finds. It checks Claude Code Plus first, then Codex Plus, then OpenCode Agent Plus. When the extensions had different values, a notice names each such setting, the extension whose value Agent Tower took and the values the others had. You don't need to do anything.
+
+A workspace's settings can hold values of the old extensions too, in the folder's `.vscode/settings.json` or the `.code-workspace` file. The first time Agent Tower starts in that workspace, it writes the matching Agent Tower settings into the same file, unless the workspace already sets them, and leaves the old settings there. Before it writes, it copies the file to `~/.agent-tower-migration/workspace-settings-<time>/`. A notice names the file and the copy. Settings that only your user settings can hold, and values set for one folder of a multi-root workspace, are not copied.
 
 The sections below list each extension's old settings, what each became, and the ones that are not carried over.
 

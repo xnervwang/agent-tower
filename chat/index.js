@@ -359,8 +359,9 @@ function start(context, log, gate, channel, core) {
     const own = createChannels({ vscode, section: brand.prefix, engine: { id, label }, log });
     /* Claude Code's channels start with the variables set for it in its official extension (src/host/official-env.js). */
     const ch = id === 'claude' ? overOfficialEnv(vscode, own) : own;
+    /* dataDir is the engine's folder for the whole machine, the same one the conversation host gives it (src/engines/data-dir.js). */
     return { log: (line) => log(`${label}: ${line}`), channels: ch.channels, onDidChangeChannels: ch.onDidChangeChannels,
-      storageDir: path.join(context.globalStorageUri.fsPath, id), env: process.env };
+      storageDir: path.join(context.globalStorageUri.fsPath, id), dataDir: require('../src/engines/data-dir').dataDirOf(id), env: process.env };
   };
   /* agentTower.chat.runInBackground, read once: the engines run in the conversation host (src/agent-host/), and a
      conversation goes on when this window reloads or closes. Changing it takes effect at the next reload. */
@@ -751,7 +752,7 @@ function start(context, log, gate, channel, core) {
   let pageHeardAt = 0;
   noticeTime.setReaderZone(() => timeZone);
   /* The settings a user chose in Claude Code Plus, carried over once (src/host/plus-settings.js). */
-  takePlusSettings({ vscode, state: context.globalState, log }).catch(() => {});
+  takePlusSettings({ vscode, state: context.globalState, workspaceState: context.workspaceState, log, tell }).catch(() => {});
   /* Claude Code's work plan plugin (src/host/claude-work-plan.js). */
   /* The Supervisor panel's Stop the old process, while the Claude Code engine can stop one of its processes
      (src/host/claude-process-stop.js). */
@@ -3987,6 +3988,8 @@ function start(context, log, gate, channel, core) {
       moveOfficialTabs: () => offerOfficialTabs(true),
       /* What this workspace's state says of the offer: asked, and the replaced extensions seen at a start since. */
       officialTabsState: () => ({ asked: context.workspaceState.get(officialTabs.ASKED) === true, oldSeen: context.workspaceState.get(officialTabs.OLD_SEEN) === true }),
+      /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
+      storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),
       retitleTabs: (on) => {
         retitling = on !== false;
         if (retitling) for (const t of vscode.window.tabGroups.all.flatMap((g) => g.tabs)) if (ap.isChatTab(t) && t.isActive) retitleSoon(ap.sessionOfUri(t.input.uri));

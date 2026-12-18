@@ -121,6 +121,8 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 | `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom [token mode](token-costs.md) |
 
+Set `agentTower.chat.openCodeModels` and `agentTower.chat.todoList` in your user settings. While conversations run in the background, one OpenCode process serves every VS Code window on the machine and starts with these two settings, so a workspace can't have values of its own. OpenCode Agent Plus started an OpenCode process in each window.
+
 ## Commands
 
 In the **Command Palette**, each command title starts with `Agent Tower: `.

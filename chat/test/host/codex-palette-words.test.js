@@ -40,5 +40,5 @@ test('a Codex conversation\'s rename box asks for a new title for this Codex con
 
 test('the reply images setting is kept for the whole machine', () => {
   assert.equal(PROPS['agentTower.chat.replyImages'].scope, 'application');
-  assert.equal(PROPS['agentTower.chat.timestamps'].scope, 'application', 'as the other settings of the page\'s look');
+  assert.equal(PROPS['agentTower.chat.timestamps'].scope, undefined, 'the page\'s look may be set for a workspace, as Codex Plus\'s was');
 });
