@@ -311,7 +311,7 @@ function turnEnd(got, keep = () => true) {
  * `turn(k, phase, f)` plays (k counts the turns; phase(name, ms, shows) names the readings that follow and waits `ms`,
  * after the log shows the words `shows` where they are given; f the page's frame), then judged. `d` is the page's
  * driver: { f() the page's frame now, again() the page found again, turn, shot(label) the step's picture on the first
- * page read }.
+ * page read, working(label) its picture while the working line stands at the end of the first page's status phase }.
  */
 async function eachPage(t, d, name) {
   const { page, call, check, until, sleep } = t;
@@ -350,7 +350,7 @@ async function eachPage(t, d, name) {
     }
     return w;
   };
-  let k = 0, shotTaken = false, endsPinned = 0;
+  let k = 0, shotTaken = false, workingShot = false, endsPinned = 0;
   for (const [theme, kind] of THEMES) {
     await setTheme(theme);
     await d.again();
@@ -374,6 +374,8 @@ async function eachPage(t, d, name) {
         const left = ms - (Date.now() - from);
         if (left > 0) await sleep(left);
         phases.push([p, ok]);
+        /* The page's picture with the working line under the turn's last row, at the end of the first status phase. */
+        if (p === 'status' && !workingShot && d.working) { workingShot = true; await d.working(label); }
         return ok;
       };
       await phase('rest', REST_MS);
@@ -445,6 +447,8 @@ async function run(t) {
         await phase('ending');
         return statusIs(until, () => c.f, 'idle');
       },
+      working: (label) => shot('claude-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
+        expect: `A Claude Code chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-m1.", and a line under them the working line, three dots and a verb ending in "…" with how long the turn has worked, its words clear of the faded strip over the message box and not touching the reply's words.` }),
       shot: (label) => shot('claude-page-steady-01', { features: ['page-steady'], part: EDITOR,
         expect: `A Claude Code chat tab (${label}) after a turn: your message "Hold steady, turn 1", then the reply's rows of words such as "word0 word1", ending with "done-m1.", and the empty message box under them; the log and the box start at the page's left side room and nothing is cut off at the page's right edge.` }),
     };
@@ -507,6 +511,8 @@ async function runCodex(t) {
         await phase('ending');
         return statusIs(until, () => f, 'idle');
       },
+      working: (label) => shot('cx-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
+        expect: `A Codex chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's rows of words ending with "done-m1.", a row for the command "npm test" that is still running, and under it the working line, its green dots and "Working…", its words clear of the faded strip over the message box.` }),
       shot: (label) => shot('cx-page-steady-01', { features: ['page-steady'], part: EDITOR,
         expect: `A Codex chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-m1.", a finished command row for "npm test", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };
@@ -544,6 +550,8 @@ async function runOpenCode(t) {
         await phase('ending');
         return statusIs(until, () => c.f, 'idle');
       },
+      working: (label) => shot('opencode-page-steady-02-working', { features: ['page-steady'], part: EDITOR,
+        expect: `An OpenCode chat tab (${label}) while a turn runs: your message "Hold steady, turn 1", the reply's rows of words ending with "done-o1.", the reply's time line under them, and a line under that the working line, its blue dots and "Working…", its words clear of the faded strip over the message box and not touching the time line.` }),
       shot: (label) => shot('opencode-page-steady-01', { features: ['page-steady'], part: EDITOR,
         expect: `An OpenCode chat tab (${label}) after a turn: your message "Hold steady, turn 1", the reply's rows of words such as "word0 word1" ending with "done-o1.", and the empty message box under them; nothing is cut off at the page's right edge.` }),
     };
