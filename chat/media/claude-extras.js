@@ -2335,7 +2335,9 @@
       }
       if (kind === 'usage') box.classList.add('cl-usage-box');
       if (kind === 'status') box.classList.add('cl-status-box');
-      if (dialog.mcp) { box.classList.add('cl-mcp-box'); content.append(mcpFoot()); }
+      if (dialog.mcp) box.classList.add('cl-mcp-box');
+      /* Learn more about MCP under the words while the servers load, as the panel's dialog has it. */
+      if (dialog.mcp) content.append(mcpFoot());
       /* Sandbox scrolls inside, as Status does (media/claude-look.css). */
       if (kind === 'sandbox') box.classList.add('cl-sandbox-box');
       if (kind === 'sandbox' || (kind === 'status' && !dialog.mcp)) box.addEventListener('keydown', scrollInsideOnKey);
