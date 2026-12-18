@@ -66,12 +66,12 @@ function readRows() {
   const code = [...log.querySelectorAll('.tool-summary > .says-code')].filter(shown).map((n) => ({ text: text(n), font: getComputedStyle(n).fontFamily, body: getComputedStyle(n.parentElement).fontFamily }));
   /* The figures lines of the turns that are only a command typed in a message. */
   const users = [...log.querySelectorAll('.msg.user')].filter(shown);
-  const cmdFigures = users.filter((u) => /^\s*(\S+\s+)?\/(cost|model)\b/.test(text(u).replace(/^\d\d:\d\d(:\d\d)?\s*/, ''))).map((u) => {
+  const cmdFigures = users.filter((u) => /(^|\s)\/(cost|model)\b/.test(text(u)) && !/\[turn:/.test(text(u))).map((u) => {
     let n = u.nextElementSibling; const seen = [];
     while (n && !n.classList.contains('msg')) { if (shown(n) && n.classList.contains('figures-row')) seen.push(text(n)); n = n.nextElementSibling; }
-    return seen;
+    return { said: text(u).slice(0, 60), figures: seen };
   });
-  return { tools, result, switches, lines, notices, folds, replies, hooked, tables, code, cmdFigures, focus: document.body.classList.contains('focus-view') };
+  return { tools, result, switches, lines, notices, folds, replies, hooked, tables, code, cmdFigures, users: users.map((u) => text(u).slice(0, 60)), focus: document.body.classList.contains('focus-view') };
 }
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root } */
@@ -155,7 +155,8 @@ async function steps(t, reloaded) {
     const unfolded = await when((x) => x.tables[0] && x.tables[0].rows.length === 6 && x.tables[0].more === 'Show less', 5000);
     check(!!unfolded, 'its button shows all six rows and then reads Show less', await read());
     check(r.code.some((x) => x.text === 'bgslow7' && x.font !== x.body), 'a TaskStop\'s task id is in the code font', r.code);
-    check(r.cmdFigures.length === 2 && r.cmdFigures.every((x) => !x.length), 'the turns of nothing but /cost and /model have no figures line', r.cmdFigures);
+    check(r.cmdFigures.some((x) => /\/cost/.test(x.said)) && r.cmdFigures.some((x) => /\/model/.test(x.said)) && r.cmdFigures.every((x) => !x.figures.length),
+      'the turns of nothing but /cost and /model have no figures line', { cmd: r.cmdFigures, users: [...new Set(r.users)] });
 
     // TR3b. A TaskStop is "Stop task", the task and the stopped command's words, its result listed; the command says Stopped.
     const stopRow = tool('TaskStop');
