@@ -60,8 +60,7 @@
  *                            of the writes above ('mcpServers', 'hooks', 'plugins', 'memories', 'instructions', 'account',
  *                            'serviceTier' with tier), or once a channel's app-server has read config.toml again
  *                            (config-reload.js, which calls this part's configReloaded(channel)): 'hooks', since the trust
- *                            in them may have been written by another app-server, as the work plan's trust dialog writes
- *                            it
+ *                            in them may have been written by another app-server, as the work plan writes it
  *
  * `o` is { sessionId, channel, cwd }: a conversation open in this window, whose app-server, folder and thread are used,
  * or else the channel (the default one when not named) and the folder given. A channel's app-server is started for it.

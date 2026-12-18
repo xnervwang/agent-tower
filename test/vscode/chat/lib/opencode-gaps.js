@@ -18,7 +18,8 @@
  *   OG3  a message sent while a turn runs waits at the end of the log, as high on every frame while what it says is the
  *        same, over the message box, the log at its end staying at it until the message's own turn has ended
  *   OG4  a permission request coming to a log at its end, then answered with Yes: its card keeps its height on every frame
- *        while what it says stays the same, and the log stays at its end before the answer and after it
+ *        while what it says stays the same, and the log stays at its end before the answer and after it, read as each
+ *        frame draws it (the call's row and the card can come on two frames in a row)
  *   OG5  a thinking row: its head keeps its place in the log as its words go from Thinking… to how long it thought, and
  *        stays under the pointer on every frame as a click opens the row and another closes it
  *   OG6  a log scrolled up with the wheel while a reply streams into it stays where it was on every frame after, never
@@ -191,15 +192,41 @@ function pasteImage(b64) {
 }
 
 /* In the page: reads it with `read` now and on every animation frame from now on, into window.__gaps; with `post`, each
-   frame once it has been drawn, from a task queued in the frame's callback, so that what is read is what was drawn. */
+   frame once it has been drawn, from a task queued in the frame's callback, so that what is read is what was drawn.
+   With `post` 'drawn', each frame after its layout and before it is painted, from the ResizeObserver of a 1px probe off
+   the page whose width changes on each animation frame (as lib/jump-watch.js reads): after the page's own frame
+   callbacks and its observers, which keep a log at its end there, so that a row that comes on a frame is read with the
+   log as that frame draws it. Each such reading also has `early`, how far the log was from its end at the start of the
+   frame's callbacks, where a frame read without `post` reads it. */
 function startWatch([src, arg, post]) {
   const read = new Function(`return (${src})`)();
   const S = window.__gaps = { samples: [], stop: false };
+  let early = null;
   const take = () => {
     let v;
     try { v = read(arg); } catch (e) { v = { error: String((e && e.message) || e) }; }
+    if (post === 'drawn' && v && typeof v === 'object') v.early = early;
     S.samples.push(v);
   };
+  if (post === 'drawn') {
+    const log = document.getElementById('log');
+    const probe = document.createElement('div');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:fixed;left:-20px;top:0;width:1px;height:1px;pointer-events:none;visibility:hidden';
+    document.documentElement.append(probe);
+    const ro = new ResizeObserver(() => { if (!S.stop) take(); });
+    ro.observe(probe);
+    let w = 1;
+    const flip = () => {
+      if (S.stop || S.samples.length >= 6000) { ro.disconnect(); probe.remove(); return; }
+      early = log ? Math.round(log.scrollHeight - log.scrollTop - log.clientHeight) : null;
+      w = 3 - w;
+      probe.style.width = `${w}px`;
+      requestAnimationFrame(flip);
+    };
+    requestAnimationFrame(flip);
+    return true;
+  }
   const ch = post ? new MessageChannel() : null;
   if (ch) ch.port1.onmessage = take;
   const tick = () => {
@@ -484,7 +511,9 @@ async function run(t) {
     // OG4. A permission request at the end of the log, answered with Yes.
     await part('OG4', async () => {
       await toEnd(a.f);
-      await watch(a.f, withParts(askNow));
+      /* Read as each frame draws it: the call's row and the request's card can come on two frames in a row, and a frame
+         read at the start of its callbacks has each new row before the page keeps the log at its end on that frame. */
+      await watch(a.f, withParts(askNow), {}, 'drawn');
       await a.play(asking('og4'), 'The edit is made.', 'Ask to edit at the end of the log.');
       const yes = await until(() => a.f.$('#log .permission:not(.settled) button[data-decision="allowOnce"]'), 15000);
       await sleep(1500);
@@ -501,6 +530,7 @@ async function run(t) {
       const before = s.filter((x) => x.t < clickAt);
       const after = s.filter((x) => x.t >= clickAt);
       console.log(`  note  opencode-gaps: the request's card ${JSON.stringify(Object.values(heights).map((hs) => [...hs]))}px high over ${asked.length} frames; after Yes the log ${JSON.stringify(after.map((x) => x.end).filter((e, i, l) => i === 0 || e !== l[i - 1]).slice(0, 12))}px from its end`);
+      console.log(`  note  opencode-gaps: while the request comes, read at the start of each frame's callbacks the log was off its end ${JSON.stringify(offRuns(before.map((x) => ({ t: x.t, end: x.early }))).slice(0, 5))}, read as each frame draws it ${JSON.stringify(offRuns(before).slice(0, 5))}`);
       check(!!yes && asked.length > 0 && !changed.length, "a permission request coming to a log at its end keeps its card's height on every frame while what it says stays the same", { frames: asked.length, changed });
       check(before.length > 0 && !seenOff(before).length, `while it waits, the log at its end stays within ${NEAR}px of it`, offRuns(before).slice(0, 5));
       check(!!ended && after.length > 0 && !seenOff(after).length && lastOf(after).end <= NEAR, `once it is answered with Yes, the log stays within ${NEAR}px of its end, on no two frames in a row off it`,

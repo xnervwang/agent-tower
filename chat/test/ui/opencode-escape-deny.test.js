@@ -5,7 +5,7 @@
 'use strict';
 /*
  * Esc on an OpenCode request card that waits denies the request, and OpenCode is told reject, wherever the focus on
- * the card is (its answers, the card itself after a click on its title, its box for other words):
+ * the card is (its answers, the card itself as the keyboard puts it there, its box for other words):
  *   - the page: the card's Esc (escapeFromDeny) answers deny without the box's words, and the message the page posts
  *     is a plain deny, with no words and nothing that says Esc, on an OpenCode page;
  *   - the panel and the engine: that message, handed to the chat panel of an OpenCode conversation the way the
@@ -58,9 +58,10 @@ test('Esc on an OpenCode card posts a plain deny: no words, nothing that says Es
   assert.deepEqual(worded.posted, [{ type: 'permission', requestId: 'r1', decision: 'deny' }], 'with words in the box, still a plain deny');
   assert.equal(worded.input, 'use the other file', 'the words go to the message box, not with the answer');
   /* The card's Esc is taken wherever the focus is on the card but in a text field, the card itself among them, where
-     a click on its title puts it (chat.js: the card has tabIndex -1). */
+     the keyboard can put it (chat.js: the card has tabIndex -1); a click on its title leaves the focus where it was
+     (keepFocusOnPress, chat/test/ui/card-press-focus.test.js). */
   assert.equal(RC.cardEscape({ onCard: true }), 'decline');
-  assert.match(PAGE, /case 'permission': \{\n\s*entry\.el = el\('div', 'permission'\);\n\s*\/\* A click on the card puts the focus on it, for Enter to answer it \(P\.enterAnswers\)\. \*\/\n\s*entry\.el\.tabIndex = -1;/);
+  assert.match(PAGE, /case 'permission': \{\n\s*entry\.el = el\('div', 'permission'\);\n\s*\/\*[^\n]*\*\/\n\s*entry\.el\.tabIndex = -1;\n\s*keepFocusOnPress\(entry\);/);
   assert.match(PAGE, /const onCard = CESC && NEW_LOOK && \(act === 'abort' \|\| act === 'deny'\) \? openPermission\(document\.activeElement\) : null;/);
 });
 

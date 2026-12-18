@@ -13,9 +13,11 @@
  * In the window's dark theme as it is, and then with the theme's text colour made a middling grey (#8c8c8c, a lightness
  * of about .64, which the panel lifts to .79 in a dark theme and holds to .5 in a light one) in a dark and a light theme,
  * the hairline, the strong hairline and a quiet button's edge are the panel's, and not the grey's 11%; the line under
- * the page's header is the hairline and the message box's edge at rest the strong one. In a dark and a light high
- * contrast theme both are the contrast border. The colours wanted are worked out in the page from the theme's colours
- * as the panel works its own out. The theme and the colour customizations are put back as they were.
+ * the page's header is the hairline. The message box's edge at rest is not a hairline: it is the page's mark, the
+ * orange of a Claude Code page's part of the extension's icon (#ff8a5b, the deeper #c35422 in a light theme), 30% into
+ * the box's own ground (chat.css #composer, --box-at-rest). In a dark and a light high contrast theme the lines and the
+ * box's edge are the contrast border. The colours wanted are worked out in the page from the theme's colours as the
+ * panel works its own out. The theme and the colour customizations are put back as they were.
  */
 const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');
@@ -29,8 +31,8 @@ const SAME_INK = 0.004;
 const NEAR = 0.5;
 
 /* The page's thin lines as drawn and as the panel would draw them with this theme: { theme, fg, agent, place, want: {
-   hairline, strong, rawHairline }, got: { hairline, strong, quiet, line }, head: { color, width }, box: { color, width,
-   focused, mode } }. */
+   hairline, strong, rawHairline, box }, got: { hairline, strong, quiet, line }, head: { color, width }, box: { color,
+   width, focused, mode } }. */
 function readLines() {
   const b = document.body.classList;
   const theme = b.contains('vscode-high-contrast') ? (b.contains('vscode-high-contrast-light') ? 'hc-light' : 'hc') : b.contains('vscode-light') ? 'light' : 'dark';
@@ -45,10 +47,13 @@ function readLines() {
   const box = document.getElementById('composer');
   const mode = document.getElementById('mode');
   const k = (e) => e && getComputedStyle(e);
+  /* The box's edge at rest: a Claude Code page's mark 30% into the box's ground, the contrast border in high contrast. */
+  const mark = theme === 'light' ? '#c35422' : '#ff8a5b';
+  const boxRest = theme.startsWith('hc') ? of(19) : box ? `color-mix(in srgb, ${mark} 30%, ${k(box).backgroundColor})` : 'transparent';
   return {
     theme, fg: getComputedStyle(document.documentElement).getPropertyValue('--vscode-foreground').trim().toLowerCase(),
     agent: document.body.dataset.agent || '', place: document.documentElement.dataset.place || '',
-    want: { hairline: probe(of(11)), strong: probe(of(19)), rawHairline: probe('color-mix(in srgb, var(--vscode-foreground) 11%, transparent)') },
+    want: { hairline: probe(of(11)), strong: probe(of(19)), rawHairline: probe('color-mix(in srgb, var(--vscode-foreground) 11%, transparent)'), box: probe(boxRest) },
     got: { hairline: probe('var(--at-hairline)'), strong: probe('var(--at-hairline-strong)'), quiet: probe('var(--at-quiet-button-border)'), line: probe('var(--line)') },
     head: head && head.offsetHeight ? { color: k(head).borderBottomColor, width: parseFloat(k(head).borderBottomWidth) || 0, style: k(head).borderBottomStyle } : null,
     box: box ? { color: k(box).borderTopColor, width: parseFloat(k(box).borderTopWidth) || 0, focused: box.matches(':focus-within'), mode: mode ? mode.value : '' } : null,
@@ -78,7 +83,8 @@ function linesAre(check, r, tag, grey) {
   check(sameInk(r.got.line, r.got.hairline), `${tag}: the line the older rules draw is the hairline`, { line: r.got.line, hairline: r.got.hairline });
   if (grey) check(!sameInk(r.got.hairline, r.want.rawHairline), `${tag}: and not 11% of the theme's grey text colour, ${r.want.rawHairline}`, { got: r.got.hairline, grey: r.want.rawHairline });
   check(near(r.head.width, 1) && r.head.style === 'solid' && sameInk(r.head.color, r.want.hairline), `${tag}: the line under the header is 1px of the hairline`, r.head);
-  check(!r.box.focused && near(r.box.width, 1) && sameInk(r.box.color, r.want.strong), `${tag}: the message box's edge at rest is 1px of the strong hairline`, r.box);
+  check(!r.box.focused && near(r.box.width, 1) && sameInk(r.box.color, r.want.box),
+    `${tag}: the message box's edge at rest is 1px of ${hc ? 'the contrast border' : "the page's orange 30% into the box's ground"}`, { box: r.box, want: r.want.box });
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */

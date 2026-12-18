@@ -12,8 +12,8 @@
  * selection too. One toggle for every chat page, on until the user turns it off, kept in the extension's global state.
  * The global state is one for every window, but VS Code tells a window nothing when another one changes it, and the
  * change reaches this window's copy of the state a moment after the other window wrote it: when the window comes to the
- * front, and every RECHECK_MS while it has the focus, the switch is read again and its pages are told when it changed
- * meanwhile, so that what a page shows is what its next message carries.
+ * front, and every RECHECK_MS while it has the focus, it rereads the switch and tells its pages if the value changed,
+ * so that what a page shows matches what its next message carries.
  *
  * The chat settings attachOpenFile and attachSelection (under `section`) each keep their part out on their own: the
  * first the file in front and the open tabs (the lines selected in a file still go, named by it), the second the
@@ -28,7 +28,7 @@ const path = require('path');
 /* Codex's panel sends at most this much of a selection, and the files activated last up to TABS. */
 const MAX_SELECTION = 200000;
 const TABS = 5;
-/* How often a window with the focus reads the switch again for a change another window made. */
+/* How often a focused window rereads the switch (see the top of the file). */
 const RECHECK_MS = 2000;
 
 /* `file`, relative to the folder of `roots` it is in (the first that holds it), else as it is. */
@@ -73,7 +73,6 @@ function createIdeContext({ vscode, memo, key = 'agentTower.chat.ideContext', fo
   };
   const switched = () => { try { return !memo || memo.get(key, true) !== false; } catch (_) { return true; } };
   const on = () => { const a = attach(); return switched() && (a.file || a.selection); };
-  /* What the pages were told last (on() as the window had it). */
   let told = on();
   const tell = () => { const v = on(); told = v; for (const fn of [...listeners]) { try { fn(v); } catch (_) { /* the others still run */ } } };
   /* Files activated last, the latest first. */

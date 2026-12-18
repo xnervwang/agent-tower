@@ -73,7 +73,7 @@ const SWEEP_LOCK_STALE_MS = 15 * 60e3;
 /* Where a window kept the conversations it closed before the machine's history (src/closed-history.js) held them: a
    window moves them there once and empties it. */
 const CLOSED_KEY = 'agentTower.sessions.closed';
-/* Set once the closings the replaced extensions kept in this workspace (src/earlier-closed.js) are in the history. */
+/* Set once carryEarlier() has put the replaced extensions' closings in the history. */
 const CARRIED_KEY = 'agentTower.sessions.closedCarried';
 /* How many of the conversations a window lists count as closed lately: Recently closed shows the newest of them, and
    their rows have the grey stripe. */
@@ -82,9 +82,8 @@ const CLOSED_KEEP = 50;
 const LAST_NEW_KEY = 'agentTower.sessions.lastNew';
 /* The agent the New bar starts with when none is picked in its menu: the first of these that is registered and can
    start conversations, then any other source that can, in the registry's order. The ids are the agents'
-   source ids. The New bar's menu, the title bar's filter, Account & usage, the problems and notices above the list and
-   Show Status's lines of the sources (src/views.js) name the agents in this order too, any other source after them in
-   the registry's order. */
+   source ids. Every list of the agents in a window uses this order too (byAgent), any other source after them in the
+   registry's order. */
 const NEW_ORDER = ['claude-code', 'codex', ...sourceIds.OPENCODE_IDS];
 const agentRank = (id) => { const i = NEW_ORDER.indexOf(id); return i < 0 ? NEW_ORDER.length : i; };
 /* `list` (entries or sources, each with its `id`) in NEW_ORDER, the others after them as they were. */
@@ -95,8 +94,7 @@ const CHAT_SOURCES = ['claude-code', 'codex'];
    figures (chat/src/host/claude-account.js). */
 const IN_PLACE = Object.freeze({ 'agentTower.chat.openClaudeAccountUsage': 'agentTower.chat.claudeAccountUsageView' });
 const KINDS = ['user', 'background', 'subagent', 'empty'];
-/* The theme colour of each title colour: VS Code has no chart colour for
-   pink or cyan. */
+/* The theme colour of each title colour: VS Code has no chart colour for pink or cyan. */
 const THEME_COLOR = { red: 'charts.red', blue: 'charts.blue', green: 'charts.green', yellow: 'charts.yellow', purple: 'charts.purple',
   orange: 'charts.orange', pink: 'terminal.ansiBrightMagenta', cyan: 'terminal.ansiCyan' };
 const ELSEWHERE_KINDS = ['vscode', 'terminal', 'desktop', 'exec', 'other'];
@@ -289,9 +287,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /*
    * The conversation in front is the active tab's, unless the source of that tab says it is not (isFocused) and a
    * source says another conversation that is not in a tab is, that source first: as the chat pages do for their
-   * sidebar, which shows a conversation of any of their agents. Another
-   * tab cannot be in front while this one is the active tab, whatever a source still says. With no conversation tab
-   * active, the one a source says is focused.
+   * sidebar, which shows a conversation of any of their agents. Another tab cannot be in front while this one is the
+   * active tab, whatever a source still says. With no conversation tab active, the one a source says is focused.
    */
   /* shows() alone does not tell a sidebar from a tab that sessionForTab could not match, such as one behind
      another tab. */
@@ -358,8 +355,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   const rekey = (k) => { try { const [s, id] = JSON.parse(k); return keyOf(localId(s), id); } catch (_) { return k; } };
   /* The machine's history, newest first, with each conversation keyed as this window's list keys it. */
   const closedList = () => history.list().map((c) => Object.assign({}, c, { k: rekey(c.k) }));
-  /* Puts in the machine's history, once the window may write to the shared folder, what this window kept of its closings
-     before the history held them, and empties that. */
+  /* Once the window may write to the shared folder, moves what CLOSED_KEY holds into the machine's history and empties
+     it. */
   let keptMoved = false;
   function moveKept() {
     if (keptMoved || !host.memento || (host.trusted && !host.trusted())) return;
@@ -373,9 +370,9 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
     Promise.resolve(host.memento.update(CLOSED_KEY, undefined)).catch(() => {});
   }
   /*
-   * Once for this workspace, the closings that the extensions Agent Tower replaces kept here (src/earlier-closed.js), put
-   * in the machine's history as closed in this window at the times they were: a conversation the history has a later
-   * closing for keeps that one. A database that is there and cannot be read is tried again at the next start.
+   * Once for this workspace, puts the closings that the replaced extensions recorded here (src/earlier-closed.js) into
+   * the machine's history, as closed in this window at their own times; where the history has a later closing for a
+   * conversation, that one stays. A database that is there and cannot be read is tried again at the next start.
    */
   let carrying = false;
   function carryEarlier() {
@@ -1105,7 +1102,7 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   /* With `temporary`, a source that cannot tell the new id yet answers '' and registers the conversation itself once
      it knows it (addTemporary), so the list does not guess which new conversation it was. The same create asked for
      again while it still runs, as by a double click on the New bar (actions on a source run one after another, so the
-     second would start once the first had its tab), starts no other: it answers as the first does. */
+     second would start once the first had its tab), starts no second conversation: it gets the first one's answer. */
   const creating = new Map();
   function create(sourceId, where, groupId, { temporary = false } = {}) {
     const k = JSON.stringify([String(sourceId || ''), String(where || ''), String(groupId || ''), temporary === true]);
@@ -1293,8 +1290,8 @@ function createSessionList(host, { now = Date.now, pageMs = PAGE_MS, actionMs = 
   }
   /*
    * Tells the user of the conversations not deleted, [[row, reason]]. One is told as the Claude Code panel tells each,
-   * "Couldn't delete <title>: <reason>"; several in one error that counts them, with each
-   * and its reason in the Agent Tower output channel, so that the notification stays short.
+   * "Couldn't delete <title>: <reason>"; several in one error that counts them, with each and its reason in the Agent
+   * Tower output channel, so that the notification stays short.
    */
   function notDeleted(failed) {
     const each = failed.map(([r, why]) => `${quoted(r)}: ${why}`);

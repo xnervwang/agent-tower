@@ -11,7 +11,7 @@
  * Agent call, its subagent's reply and a last answer), with the cache's record a cold one so that the clock shows, and
  * then on an OpenCode page on the fake backend's subagent demo (chat/test/vscode/fake-backend.js):
  *   first         the pill is the first part shown after the spacer, and on a Claude Code page left of the clock
- *   steady        the pill shows "All · 1", then "Main", then the subagent's title, then "All · 1" again: every other
+ *   steady        the pill shows "Agents · 1", then "Main", then the subagent's title, then "Agents · 1" again: every other
  *                 part of the row keeps its left and right edges within a page pixel, while the pill's own words
  *                 change its width
  *   menu          each time its menu opens, the menu's right edge is at the pill's right edge, within a page pixel
@@ -200,9 +200,9 @@ async function run(t) {
         await c.f.evaluate((at) => window.postMessage({ type: 'claudeCache', record: { anchorAt: at, ttl: '5m' } }, '*'), Date.now() - 20 * 60000);
         const cold = await until(() => c.f.evaluate(() => { const k = document.querySelector('#tools .cl-cache'); return (!!k && !k.hidden && k.dataset.cacheWindow === 'cold') || null; }), 10000);
         check(!!cold, "Claude Code: the prompt cache's clock shows, cold", await c.f.evaluate(readRow));
-        await steady(t, c.f, [{ view: 'all', label: 'All · 1' }, { view: 'main', label: 'Main' }, { view: 'child', label: AGENT.description }, { view: 'all', label: 'All · 1' }], 'Claude Code', true);
+        await steady(t, c.f, [{ view: 'all', label: 'Agents · 1' }, { view: 'main', label: 'Main' }, { view: 'child', label: AGENT.description }, { view: 'all', label: 'Agents · 1' }], 'Claude Code', true);
         await shot('claude-subview-first-01-menu', { features: ['claude-subview-first'], part: EDITOR,
-          expect: 'A Claude Code chat tab after a turn with one subagent. In the row under the message box, right of its middle, the filter\'s pill "All · 1" comes first of the right-hand buttons, then a grey watch icon (the prompt cache\'s clock), the information and sound buttons, then the mode and the send button at the right end. The pill\'s menu is open just above it, its right edge level with the pill\'s, listing All (checked), Main and "Look for the README". Not: the watch icon or the information button left of the pill.' });
+          expect: 'A Claude Code chat tab after a turn with one subagent. In the row under the message box, right of its middle, the filter\'s pill "Agents · 1" comes first of the right-hand buttons, then a grey watch icon (the prompt cache\'s clock), the information and sound buttons, then the mode and the send button at the right end. The pill\'s menu is open just above it, its right edge level with the pill\'s, listing All (checked), Main and "Look for the README". Not: the watch icon or the information button left of the pill.' });
         await c.f.evaluate(() => { const m = document.getElementById('subMenu'); if (m && !m.hidden) document.getElementById('subBtn').click(); });
         common.drewCleanly(check, await c.state(), 'the Claude Code conversation with its subagent filter');
       }
@@ -227,7 +227,7 @@ async function run(t) {
     const went = await until(async () => ((await users()) > before ? true : null), 20000);
     const idle = went && await until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && !!document.getElementById('subBtn') && !document.getElementById('subBtn').hidden) || null).catch(() => null), 30000);
     if (check(!!idle, 'OpenCode: the subagent demo plays and the filter\'s pill shows', await f.evaluate(readRow).catch(() => null))) {
-      await steady(t, f, [{ view: 'all', label: 'All · 1' }, { view: 'main', label: 'Main' }, { view: 'child', label: OC_CHILD }, { view: 'all', label: 'All · 1' }], 'OpenCode', false);
+      await steady(t, f, [{ view: 'all', label: 'Agents · 1' }, { view: 'main', label: 'Main' }, { view: 'child', label: OC_CHILD }, { view: 'all', label: 'Agents · 1' }], 'OpenCode', false);
       await f.evaluate(() => { const m = document.getElementById('subMenu'); if (m && !m.hidden) document.getElementById('subBtn').click(); });
     }
   } finally {

@@ -7,15 +7,14 @@
  * Focus view's words and rows, on every agent's page. The page loads it as window.FocusView before chat.js; the tests
  * require it.
  *
- * Each run of calls Focus view hides, between two of the rows it keeps, gets one row in its place, worded as the
- * Claude Code panel words its folded row: while a call runs, what it does ("Running a command…"), and the number of
- * calls once there is more than that one; while the model thinks between two calls, "Thinking…" and the number of
- * calls; once neither, what they did ("Read 2 files, ran a command" and the lines an edit added and removed, "Started
- * a command" for one still running in the background), then how many failed, auto mode blocked, were declined or
- * were stopped. A turn with text between its calls has one such row for each run. A click shows the run's calls
- * under it, and a Collapse row after them folds them again. While a call that can move to the background runs, a
- * Run in background button stays under the row, as the panel keeps one there, and says beside it why a move did not
- * happen.
+ * Focus view puts one row in place of each run of calls it hides, worded as the Claude Code panel words its folded row:
+ * while a call runs, what it does ("Running a command…"), and the number of calls once there is more than that one;
+ * while the model thinks between two calls, "Thinking…" and the number of calls; once neither, what they did ("Read 2
+ * files, ran a command" and the lines an edit added and removed, "Started a command" for one still running in the
+ * background), then how many failed, were blocked by auto mode, were declined or were stopped. A turn with text between
+ * its calls has one such row for each run. A click shows the run's calls under it, and a Collapse row after them folds
+ * them again. While a call that can move to the background runs, a Run in background button stays under the row, as the
+ * panel keeps one there, and says beside it why a move did not happen.
  *
  * The working line's right end says which call runs and since when (clockWords), and the Focus button says what is on
  * screen and what a click does (buttonLabel).
@@ -144,7 +143,7 @@
     return `Running ${toolPhrase(it)}…`;
   }
 
-  /* How a call that ended went: '' when it went through, else 'failed', 'blocked', 'declined' or 'stopped'.
+  /* The outcome of a call that ended: '' when it succeeded, else 'failed', 'blocked', 'declined' or 'stopped'.
      `declined(it)` says whether you declined it, `blocked(it)` whether auto mode refused it. */
   function outcome(it, declined, blocked) {
     if (it.state === 'aborted' || it.outcome === 'interrupted') return 'stopped';
@@ -153,13 +152,12 @@
     if (it.state === 'error') return 'failed';
     return '';
   }
-  /* The ended calls' failures, refusals, declines and stops, as [count, word] in the panel's order, for those there
-     are. */
+  /* The ended calls' failures, refusals, declines and stops, as [count, word] in the panel's order, leaving out
+     those with none. */
   function statesOf(calls, declined, blocked) {
     const n = { failed: 0, blocked: 0, declined: 0, stopped: 0 };
     for (const it of calls) {
       if (it.state === 'running') continue;
-      /* A command that went on in the background until it was stopped ran, and is counted as stopped. */
       const o = outcome(it, declined, blocked) || (it.backgroundOutcome === 'stopped' ? 'stopped' : '');
       if (o) n[o] += 1;
     }
@@ -184,10 +182,10 @@
    * that ran and failed with an exit code ran. Past four kinds, the three first in rank are named and the rest counted
    * as tools used. null when none of the calls says anything, for the count of calls in its place.
    *
-   * `opts.declined(it)` says whether you declined a call, `opts.blocked(it)` whether auto mode refused it, which is a
-   * try too, `opts.exitCode(it)` whether a failed command gave an exit
-   * code, `opts.goOn` the ids of the calls whose command or agent still runs in the background: a kind of those whose
-   * every call does was started, not done ("Started a command").
+   * `opts.declined(it)` says whether you declined a call, `opts.blocked(it)` whether auto mode refused it (a refused
+   * call still counts as tried), `opts.exitCode(it)` whether a failed command gave an exit code, `opts.goOn` the ids of
+   * the calls whose command or agent still runs in the background: a kind of those whose every call does was started,
+   * not done ("Started a command").
    */
   function foldWords(calls, opts = {}) {
     const did = new Map();
@@ -257,7 +255,7 @@
   }
 
   /*
-   * The words of a run's row for its calls `calls` (the conversation's own, a subagent's left out), in parts:
+   * The words of the row for a run of calls `calls` (the conversation's own, a subagent's left out), in parts:
    *   live    what the call running now does ("Running a command…", "Waiting for permission…"), "Thinking…" with none
    *           running while `opts.thinking` says the model thinks, or '';
    *   rest    after `live`, the number of calls and how many failed, once there is more than the one call running, and
@@ -265,7 +263,7 @@
    *   words   with none running, what they did (foldWords), or null;
    *   lines   the lines its edits added and removed, or null;
    *   states  [count, word] of the calls that failed, were blocked, declined or stopped, each written after the words with
-   *           " · ": the word alone for a run of one call that did, else the count and the word;
+   *           " · ": the word alone when the run is that one call, else the count and the word;
    *   count   the number of calls, the row's words when there are no others;
    *   state   'running', 'error' or 'done', for the row's dot, and `waiting` while the call waits for you; `goesOn`
    *           while a command it started still runs in the background (`opts.goOn`), for a dot drawn as a ring;
@@ -308,10 +306,10 @@
   }
 
   /*
-   * The working line's right end in Focus view: the call
-   * running, or how many, how long and since when; else the last call and how long ago it ended; else that the turn has
-   * made none yet. { long, short }: the short for a line with no room for the long. `calls` are the turn's own calls,
-   * `turnAt` when your message went, `dur` writes a span of milliseconds, `clock` a time of day, `nameOf` a call's name.
+   * The working line's right end in Focus view: the call running, or how many, how long and since when; else the last
+   * call and how long ago it ended; else that the turn has made none yet. { long, short }: the short for a line with no
+   * room for the long. `calls` are the turn's own calls, `turnAt` when your message went, `dur` writes a span of
+   * milliseconds, `clock` a time of day, `nameOf` a call's name.
    */
   function clockWords(calls, turnAt, now, dur, clock, nameOf = (it) => str(it.name) || 'tool') {
     const list = (calls || []).filter((it) => it && Number(it.at) > 0);
@@ -339,23 +337,23 @@
   const buttonLabel = (on, opened) => (!on ? BUTTON.off : opened ? BUTTON.opened : BUTTON.on);
 
   /*
-   * The rows Focus view puts in the log for the runs of calls it hides. `doc` makes elements, `entry(id)` gives a
-   * row's { el, item } by its item's id, `isOpen(key)` whether the calls of the run under `key` are shown,
-   * `toggle(key)` shows or folds them, `post(message)` sends the host a message; `declined` and `exitCode` as
-   * foldWords takes them; `thinking(key)` whether the model thinks now on that run's row, and `goOn()` the ids of the
-   * calls whose work still runs in the background, as lineWords takes them.
+   * The rows Focus view puts in the log for the runs of calls it hides. `doc` makes elements, `entry(id)` gives a row's
+   * { el, item } by its item's id, `isOpen(key)` whether the calls of the run under `key` are shown, `toggle(key)`
+   * shows or folds them, `post(message)` sends the host a message; `declined`, `blocked` and `exitCode` as foldWords
+   * takes them; `thinking(key)` whether the model thinks now on that run's row, and `goOn()` the ids of the calls whose
+   * work still runs in the background, as lineWords takes them.
    *
    * place(lines) puts each run's row in front of the run's first row, a Run in background row under it while folded,
    * and a Collapse row after the run's last row while open; lines are the page's focusLines(), by key:
-   * { before, last, ids }, `ids` the run's own calls. paint(key) words a run's row again from its calls as they are
-   * now, for a call that changed, and paintAll() every row, for what the turn in progress does that changed.
-   * answer(toolId, outcome) takes the host's answer to a Run in background of the row's (the engine's 'moved',
-   * 'notFound', 'disabled' or 'failed'), which the row then says beside its button until its calls change.
-   * clear() takes them all out. `refused()`, whether the session has turned moving to the background off (an answer
-   * 'disabled' to any call), keeps the Run in background row away while the row has no answer of its own, as the
-   * Claude Code panel keeps its row away; paintAll() once it changes. A Run in background button that goes while it
-   * holds the keyboard's focus hands it to the run's row (handFocus), as does a Collapse row that goes once its run
-   * folds, and a row place() moves keeps the focus it or its button holds.
+   * { before, last, ids }, `ids` the run's own calls. paint(key) redraws a run's row from its calls as they are now,
+   * for a call that changed, and paintAll() every row, for what the turn in progress does that changed. answer(toolId,
+   * outcome) takes the host's answer to a Run in background of the row's (the engine's 'moved', 'notFound', 'disabled'
+   * or 'failed'), which the row then says beside its button until its calls change. clear() takes them all out.
+   * `refused()`, whether the session has turned moving to the background off (an answer 'disabled' to any call), keeps
+   * the Run in background row away while the row has no answer of its own, as the Claude Code panel keeps its row away;
+   * paintAll() once it changes. A Run in background button that goes while it holds the keyboard's focus hands it to
+   * the run's row (handFocus), as does a Collapse row that goes once its run folds, and a row place() moves keeps the
+   * focus it or its button holds.
    */
   function rows({ doc, entry, isOpen, toggle, post, declined, blocked, exitCode, thinking = () => false, goOn = () => null, refused = () => false }) {
     const byKey = new Map();
@@ -503,18 +501,17 @@
           if (r.bg.previousElementSibling !== r.el) r.bg.before(r.el);
           const last = isOpen(key) ? entry(line.last) : null;
           if (last && last.el.parentNode) { if (last.el.nextElementSibling !== r.end) last.el.after(r.end); } else if (r.end.parentNode) {
-            /* The run folded: its Collapse row goes, and hands the focus it holds to the run's row, as the Claude Code
-               panel focuses the folded row once Collapse is pressed. */
+            /* The Claude Code panel focuses the folded row once Collapse is pressed. */
             handFocus(doc, r.end, r.el);
             r.end.remove();
           }
         });
       }
     }
-    /* Runs `move`, which puts run row r's rows in place, and gives the keyboard's focus back to the element of theirs
-       that held it: one taken out and put back loses it, as a run's row is once the row before the run moves. Given back without scrolling, as the Claude Code panel's
-       page gives the focus back once it has drawn the log again, and only while the window has the focus, so that
-       the editor's is never taken (handFocus). */
+    /* Runs `move`, which puts the rows of r in place, and gives the keyboard's focus back to whichever of them held
+       it: an element taken out and put back loses the focus, as a run's row does when the row before the run moves.
+       Given back without scrolling, as the Claude Code panel's page gives the focus back once it has drawn the log
+       again, and only while the window has the focus, so that the editor's is never taken (handFocus). */
     function keepingFocus(r, move) {
       const had = doc.activeElement;
       const ours = !!had && [r.el, r.bg, r.end].some((x) => x.contains(had));

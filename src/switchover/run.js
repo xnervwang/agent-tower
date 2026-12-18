@@ -27,7 +27,7 @@
  *   blocked      another gather holds the lock (`why`)
  *
  * A gather is final when none of the old extensions is installed, here or in any extensions folder of the home folder:
- * a final gather that goes through without a problem makes the record done. They are known by their ids alone, as
+ * a final gather that goes through without a problem marks the record done. They are known by their ids alone, as
  * old-extensions.js knows them, whatever they depend on. A final gather also rewrites the paths in
  * the shared folder and brings OpenCode Agent Plus's downloads of OpenCode over, as the migration script's finish does, unless
  * Agent Plus's conversation host still runs; then the record stays as it is and the next start tries again. `sync` is
@@ -60,8 +60,9 @@ function oldHostRunning(c) {
 
 /*
  * The key bindings step alone, for a machine whose record was done before it existed: under the migration's lock, the
- * files it would change backed up into a backup of their own, then renamed; the record notes it ran, and a gather of
- * the bindings it renamed, so that the window says so. Resolves to `out` filled in.
+ * files it would change copied into a backup of their own, then renamed; the record notes that it ran and adds a
+ * gather of the bindings it renamed, so that the window says so. Resolves to `out` with its outcome, counts, problems
+ * and stamp set.
  */
 async function keysAlone(c, out) {
   const dry = gather.makeRun(c, 'key bindings (Agent Tower, read only)', false);

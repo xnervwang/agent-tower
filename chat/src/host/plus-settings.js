@@ -31,30 +31,31 @@
  * writes them into config.toml, where that extension left the same values, and keeps them as its own
  * (src/engines/codex/skill-settings.js), so that putting them back from here takes them out again.
  *
- * OpenCode Agent Plus named its settings opencodeAgentPlus.*, and each it had but two is carried to Agent Tower's of the
- * same name under agentTower.chat (OPENCODE_TAKEN): not loadRestoredTabs, which Agent Tower has no setting for, nor its
- * model. A page setting more than one of the three had is carried from the first of Claude Code Plus, Codex Plus and
- * OpenCode Agent Plus that set it: with OpenCode Agent Plus last, a user whose other settings were carried before its own
- * were looked for ends with the same values as one who starts now. Its model, the one its new conversations started
- * with, is carried as the OpenCode model picked last, which only new OpenCode conversations take (OPENCODE_MODEL,
- * src/host/models.js KEPT_KEY), not to agentTower.chat.model: there, with agentTower.chat.engine at auto, an OpenCode
- * model would make New Conversation start OpenCode (src/host/new-engine.js chosen). It is carried only as an OpenCode
- * model, only while Agent Tower has none for new OpenCode conversations (none was picked, and the model setting names
- * none of OpenCode's), and once, kept in KEPT under that key.
+ * OpenCode Agent Plus named its settings opencodeAgentPlus.*. All of them but two are carried to the Agent Tower
+ * setting of the same name under agentTower.chat (OPENCODE_TAKEN); the two left out are loadRestoredTabs, which Agent
+ * Tower has no setting for, and its model. A page setting more than one of the three had is carried from the first of
+ * Claude Code Plus, Codex Plus and OpenCode Agent Plus that set it: with OpenCode Agent Plus last, a user whose other
+ * settings were carried before its own were looked for ends with the same values as one who starts now. Its model, the
+ * one its new conversations started with, becomes the OpenCode model picked last, which only new OpenCode conversations
+ * take (OPENCODE_MODEL, src/host/models.js KEPT_KEY). It does not go to agentTower.chat.model: there, with
+ * agentTower.chat.engine at auto, an OpenCode model would make New Conversation start OpenCode (src/host/new-engine.js
+ * chosen). The model is carried at most once (recorded in KEPT under that key), only if it is an OpenCode model, and
+ * only while Agent Tower has none for new OpenCode conversations (none was picked, and the model setting names none of
+ * OpenCode's).
  *
- * Agent Plus, which the other three depend on, named the core's settings agentPlus.*, and each is carried to Agent
- * Tower's of the same name under agentTower (AGENTPLUS_TAKEN), before the others: two of them the older Claude Code
- * Plus prefixes also had (OLD_ONLY), and Agent Plus's is the newer value.
+ * The core settings of Agent Plus, which the other three depend on, were agentPlus.*. Each goes to the Agent Tower
+ * setting of the same name under agentTower (AGENTPLUS_TAKEN), ahead of the others: two of them also exist under the
+ * older Claude Code Plus prefixes (OLD_ONLY), and Agent Plus holds the newer value.
  *
  * Where the extensions set one shared setting to different values, the first one's is taken, and `tell` says once which
- * settings those were, whose value was taken and what the others had: the user need do nothing, but can see it.
+ * settings those were, whose value was taken and what the others had.
  *
- * A value the old extensions' window settings held in this workspace's settings (a folder's .vscode/settings.json or the
- * .code-workspace file) is carried too, once per workspace (KEPT_HERE, in the workspace state), into the same file as
- * the setting of Agent Tower that is a window setting too, where this workspace has not set it: before the first such
- * write the file is copied into ~/.agent-tower-migration/workspace-settings-<time>/, as the migration keeps everything
- * it changes, and `tell` names the file and the copy. The old keys stay in the file. A folder's own value in a
- * multi-root workspace is not carried.
+ * Values the old extensions' window settings have in this workspace's settings (a folder's .vscode/settings.json or the
+ * .code-workspace file) are carried too, once per workspace (recorded in KEPT_HERE, in the workspace state). Each goes
+ * into the same file under its Agent Tower name, when that Agent Tower setting is also a window setting and this
+ * workspace has not set it. Before the first such write the file is copied into
+ * ~/.agent-tower-migration/workspace-settings-<time>/, as the migration keeps everything it changes, and `tell` names
+ * the file and the copy. The old keys stay in the file. A folder's own value in a multi-root workspace is not carried.
  *
  * Agent Tower's machine settings (the OpenCode path, the permission switch, the environment, the Bedrock profile and
  * Region) are, in a remote window, read from the remote machine's settings and written there, never to or from the local
@@ -152,18 +153,18 @@ const OPENCODE_TAKEN = Object.freeze(Object.fromEntries(['openCodeModels', 'auto
   'bedrock.region', 'workPlan', 'planBar', 'conversationLinks', 'supervisorBadgeLanguage', 'foldedMessageLines', 'focusView', 'pinPrompt',
   'conversationBrief', 'tellOpenCodeYourTimeZone'].map((name) => [name, `agentTower.chat.${name}`])));
 
-/* OpenCode Agent Plus's model, by the name after its prefix; carried to the global state's OPENCODE_MODEL_KEY. */
+/* The name of OpenCode Agent Plus's model setting, without the prefix; its value goes to OPENCODE_MODEL_KEY in the
+   global state. */
 const OPENCODE_MODEL = 'model';
 
 const AGENTPLUS_PREFIX = 'agentPlus.';
 
-/* Agent Tower's setting for each of Agent Plus's, by the name after its prefix: the same name under agentTower. */
+/* Agent Plus's settings, named without the prefix, each carried to the setting of the same name under agentTower. */
 const AGENTPLUS_TAKEN = Object.freeze(Object.fromEntries(['tokenMode', 'skillSearch', 'workPlanView', 'conversationsView', 'notifications.enabled',
   'notifications.finished', 'notifications.waiting', 'webviewRequestLimit', 'sessions.archiveAfterDays', 'sessions.deleteArchived',
   'sessions.deleteAfterDays', 'sessions.recentlyClosed', 'sessions.hideBackground', 'temporaryConversations.deleteAfterMinutes',
   'messages.maxInARow'].map((name) => [name, `agentTower.${name}`])));
 
-/* The extension a prefix is of, as the notices name it. */
 const LABELS = Object.freeze({ claudeCodePlus: 'Claude Code Plus', claudeCodeWorkPlan: 'Claude Code Plus', claudeCodeExtras: 'Claude Code Plus',
   codexPlus: 'Codex Plus', codexExtras: 'Codex Plus', opencodeAgentPlus: 'OpenCode Agent Plus', agentPlus: 'Agent Plus' });
 const labelOf = (key) => LABELS[String(key).split('.')[0]] || String(key).split('.')[0];
@@ -224,8 +225,8 @@ function workspaceSettingsFile(vscode) {
   return f && f.uri && f.uri.scheme === 'file' ? path.join(f.uri.fsPath, '.vscode', 'settings.json') : '';
 }
 
-/* Copies `file` into a new folder under `home`/.agent-tower-migration, under its own path there, and returns the copy's
-   path; '' when the file does not exist. Throws when the copy cannot be made. */
+/* Copies `file` into a new folder under `home`/.agent-tower-migration, keeping the file's full path inside it, and
+   returns the copy's path; '' when the file does not exist. Throws when the copy cannot be made. */
 function backUp(file, home) {
   if (!fs.existsSync(file)) return '';
   const base = path.join(home, '.agent-tower-migration', `workspace-settings-${new Date().toISOString().replace(/[:.]/g, '-')}`);
@@ -236,10 +237,10 @@ function backUp(file, home) {
 }
 
 /**
- * Carries the settings over. `state` is the extension's global state (get, update), `workspaceState` the workspace's,
- * without which no workspace value is carried; `tell(text)` shows a notice. Resolves to what it set, as
- * [[from, to, value]], `to` a setting of Agent Tower's or, for OpenCode Agent Plus's model, OPENCODE_MODEL_KEY in the
- * global state, those it set in the workspace's settings with `workspace: true` added; never rejects.
+ * Carries the settings over. `state` is the extension's global state (get, update) and `workspaceState` the
+ * workspace's; without it no workspace value is carried. `tell(text)` shows a notice. Resolves to what it set, as
+ * [[from, to, value]]: `to` is an Agent Tower setting, or OPENCODE_MODEL_KEY in the global state for OpenCode Agent
+ * Plus's model, and an entry set in the workspace's settings has a fourth item, { workspace: true }. Never rejects.
  */
 async function takePlusSettings({ vscode, state, workspaceState = null, log = () => {}, tell = () => {}, props = propsOf(vscode), host = os.hostname(),
   home = os.homedir() }) {
@@ -264,7 +265,7 @@ async function takePlusSettings({ vscode, state, workspaceState = null, log = ()
       ...Object.entries(CODEX_TAKEN).map(([name, to]) => [name, to, CODEX_PREFIXES]),
       ...Object.entries(OLD_ONLY).map(([name, to]) => [name, to, CODEX_PREFIXES.slice(1)]),
       ...Object.entries(OPENCODE_TAKEN).map(([name, to]) => [name, to, [OPENCODE_PREFIX], OPENCODE_ID])];
-    /* The values each extension set for each setting not carried before, for the notice of those that differ. */
+    /* For each setting not carried before, the values the extensions had, so the notice can list those that differ. */
     const offered = new Map();
     const keptBefore = new Set(kept);
     for (const [name, to, prefixes, ext] of all) {
@@ -333,7 +334,7 @@ async function takePlusSettings({ vscode, state, workspaceState = null, log = ()
   return done;
 }
 
-/* The workspace's values of the old extensions' settings, carried into the same settings file (see the top). */
+/* Copies this workspace's values of the old extensions' settings into the same settings file (see the top). */
 async function takeWorkspaceValues({ vscode, conf, workspaceState, all, props, log, tell, home }) {
   const done = [];
   const file = workspaceSettingsFile(vscode);
