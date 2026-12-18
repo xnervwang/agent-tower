@@ -15,14 +15,14 @@
  * 393 pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
  * context ring has gone up to that line too, the pill has a line of its own under the buttons, at its right end
  * (media/composer-fit.js, data-map-up). Where the pill ends a line, its right edge is level with the send button's.
- * Nothing runs past the row; no word in it is cut short: the model's name whole, the approval mode its icon alone at
- * 440 and below and its words whole from 500, IDE context its icon alone at 346 and below and its words whole from 393,
- * as the official footer; the pill's dot is the map's idle grey; the context ring has after it the share in use its
- * name for a screen reader gives, whole, level with the ring and not over it, and nothing while it gives none. Then,
- * the window itself as wide as each page, Work locally shows its icon alone on a page 346 pixels wide and its words on
- * pages 393 and 440 wide, as the official footer gives up its smallest controls' words where it is no wider than 300px.
- * The goal is cleared with its bar's Clear goal, whose fill under the pointer is read first (another fill than at rest,
- * one that shows), the channel setting goes back as it was, and the tab closes.
+ * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
+ * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
+ * and its words from 393; the pill's dot is the map's idle grey; the context ring is followed by the share in use its
+ * name for a screen reader gives, whole, level with the ring and clear of it, or by nothing while the name gives none.
+ * Then, the window itself as wide as each page, Work locally shows its icon alone on a page 346 pixels wide and its
+ * words on pages 393 and 440 wide, as the official footer gives up its smallest controls' words where it is no wider
+ * than 300px. The goal is cleared with its bar's Clear goal, whose fill under the pointer is read first (a visible
+ * fill other than the one at rest), the channel setting goes back as it was, and the tab closes.
  */
 const fs = require('fs');
 const os = require('os');
@@ -137,8 +137,8 @@ function placed(m) {
   return last.length === 1 && last[0] === 'background' && at('model') < at('send') && at('send') === at('attach') && atEnd;
 }
 /* Where the pill ends a line of the row under lines that end with the send button (every layout but one line), its
-   right edge level with the send button's within 3px, so that the row's right ends line up: the pill's round end a
-   couple of pixels in from the button's corner still reads as level. */
+   right edge within 3px of the send button's: the pill's round end a couple of pixels in from the button's corner
+   still reads as level. */
 const pillLevel = (m) => !!m && (m.layout === 'row' || (m.pillRight > 0 && Math.abs(m.pillRight - m.sendRight) <= Math.max(3, m.px || 1)));
 /* The words of the row whole, as the official footer has them at that width. */
 function wordsAsOfficial(m) {
@@ -210,14 +210,14 @@ async function run(t) {
         check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         if (m.layout !== 'row') {
-          check(pillLevel(m), `${w}px, ${word}: the pill's right edge is level with the send button's, so that the row's right ends line up`,
+          check(pillLevel(m), `${w}px, ${word}: the pill's right edge is level with the send button's`,
             { pillRight: m.pillRight, sendRight: m.sendRight, lines: m.lines });
         }
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
         check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
         check(m.dot === 'idle' && !!m.grey && m.dotColour === m.grey, `${w}px, ${word}: the pill's dot is the map's idle grey, a goal alone (${m.dotColour})`, m);
         check(m.ring.share === m.ring.said && (!m.ring.said || (!m.ring.cut && m.ring.after && typeof m.ring.off === 'number' && m.ring.off <= Math.max(1, m.px || 1))),
-          `${w}px, ${word}: the context ring has after it the share in use it is named with, whole, level with the ring and not over it, and nothing while it is named with none (${m.ring.said || 'none'})`, m.ring);
+          `${w}px, ${word}: the context ring is followed by the share in use its name gives, whole, level with the ring and clear of it, or by nothing while its name gives none (${m.ring.said || 'none'})`, m.ring);
         console.log(`  note  ${w}px, ${word}: ${m.layout}, lines ${JSON.stringify(m.lines)}, model "${m.model.words}", approval "${m.mode.words}", IDE context "${m.ide.words}", dot ${m.dotColour}, pill ${m.pillRight}px and send ${m.sendRight}px from the row's right edge`);
       }
     }
@@ -250,8 +250,8 @@ async function run(t) {
     }
   } finally {
     /* The goal cleared with its bar's Clear goal before the tab closes, so that a Codex conversation a later step starts
-       does not come with it. Under the pointer first, the button takes another fill than at rest, one that shows, so
-       that it shows it can be clicked. */
+       does not come with it. Under the pointer first, the button should take a visible fill other than the one at
+       rest, which tells the user it can be clicked. */
     const f = chat ? ((await frame()) || chat) : null;
     if (f && await f.evaluate(() => !!document.querySelector('.goal-bar:not([hidden])')).catch(() => false)) {
       await page.mouse.move(2, 450);
@@ -263,7 +263,7 @@ async function run(t) {
         return { got: getComputedStyle(b).backgroundColor, disabled: b.disabled };
       }).catch(() => null), 5000);
       check(!!fill && !fill.disabled && !!rest && fill.got !== rest && !/^rgba\(\d+, \d+, \d+, 0\)$|^transparent$/.test(fill.got),
-        'Clear goal under the pointer takes another fill than at rest, one that shows', { rest, ...fill });
+        'Clear goal under the pointer takes a visible fill other than the one at rest', { rest, ...fill });
       await f.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
       const gone = await until(() => f.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
       check(!!gone, 'Clear goal on the goal bar removes the conversation\'s goal, so the steps after this one start without one');

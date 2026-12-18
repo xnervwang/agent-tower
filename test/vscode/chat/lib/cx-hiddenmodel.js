@@ -9,8 +9,8 @@
  *   a hidden model   a conversation Codex runs on gpt-5.6-sol, which model/list marks hidden: its model pill names the
  *                    model, "5.6 Sol High", not "Custom", its popup's list has no row for it and its efforts' row has
  *                    the model's own efforts, Ultra among them; the popup floats over the conversation, the bottom
- *                    bar as high as before, its foot clear of the box and no further from it than one of its rows is
- *                    tall, the whole of it on the page (lib/menu-float.js readFloat)
+ *                    bar as high as before, its foot above the box by no more than the height of one of its rows,
+ *                    all of it on the page (lib/menu-float.js readFloat)
  *   open elsewhere   a conversation another Codex process holds: its history under a banner with Codex's title "This is
  *                    open in another app" on a line of its own over "Close it there to continue here.", and Retry
  * The channel setting goes back as it was, and the two tabs close.
@@ -39,16 +39,15 @@ function readModel() {
     efforts: open ? [...menu.querySelectorAll('.model-effort-box .effort-step')].map((b) => b.dataset.effort) : [] };
 }
 
-/* In the page: the model popup's first row's height and the page's width. */
+/* In the page: the height of the model popup's first row, and the page's width. */
 const readPopupRoom = () => {
   const row = document.querySelector('#modelMenu .model-list .model-row');
   return { row: row ? row.getBoundingClientRect().height : 0, page: innerWidth };
 };
 
 /* Checks the model popup read open (`open`, lib/menu-float.js readFloat) against the page read before it opened
-   (`shut`): it opens out of the bottom bar's flow, the bar and the log's room under its last row as they were, so the
-   conversation beside it does not jump; its foot over the message box and the parts joined to its top, not on them,
-   and no further from them than one of its rows is tall, so it does not hang loose of the box; all of it on the page. */
+   (`shut`), with the row height and page width from readPopupRoom (`room`). The message box's top here is the top of
+   the parts joined to it; a foot further above it than one row's height would leave the popup hanging loose of it. */
 function checkPopup(check, shut, open, room) {
   const near = (a, b) => Math.abs(a - b) <= 0.5;
   const seen = { shut, open, room };
@@ -57,8 +56,8 @@ function checkPopup(check, shut, open, room) {
   check(near(open.bar.height, shut.bar.height) && near(open.bar.top, shut.bar.top) && open.room === shut.room,
     `with the model popup open the bottom bar is as high as before (${Math.round(shut.bar.height)}px) and the log keeps its room under its last row, so the conversation beside it does not jump`, seen);
   const gap = open.box.top - open.menu.bottom;
-  check(gap >= -0.5 && gap <= room.row, "the model popup's foot is over the message box, not on it, and no further from it than one of its rows is tall", { gap, row: room.row, ...seen });
-  check(open.menu.left >= -0.5 && open.menu.right <= room.page + 0.5, 'the whole of the model popup is on the page, none of it cut off at a side', seen);
+  check(gap >= -0.5 && gap <= room.row, "the model popup's foot is above the message box by no more than the height of one of its rows", { gap, row: room.row, ...seen });
+  check(open.menu.left >= -0.5 && open.menu.right <= room.page + 0.5, 'all of the model popup is on the page', seen);
 }
 
 /* The banner over the history of a conversation another program has, as the page draws it. */

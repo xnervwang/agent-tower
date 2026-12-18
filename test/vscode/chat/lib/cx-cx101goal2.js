@@ -9,7 +9,7 @@
  * channel, in an editor tab:
  *   the goal bar        with Work locally under it, the rail over the message box as on Codex's page: the bar and
  *                       Work locally as far in from the box's left side as from its right and sharing their sides,
- *                       the target before the goal's words, level with them and not over them, the words whole, Work
+ *                       the target ending before the goal's words and level with them, the words whole, Work
  *                       locally running on under the box's round top corners so that no notch shows there, the box
  *                       drawn over it
  *   Goal achieved       once the model marks the goal complete: its words and the rule before them in colours that
@@ -59,7 +59,6 @@ function readRail() {
     page: innerWidth, box: [n(B.left), n(B.right), n(B.top)], bar: [n(G.left), n(G.right), n(G.height)], where: W && [n(W.left), n(W.right), n(W.bottom)],
     barIn: [n(G.left - B.left), n(B.right - G.right)], whereIn: W && [n(W.left - B.left), n(B.right - W.right)], under: W && n(W.bottom - B.top),
     target: n(icon.left), words: n(label.left), targetIn: n(icon.left - B.left), wordsIn: n(label.left - B.left),
-    /* The target against the goal's words: whether it ends before they start, and how far apart their middles are. */
     targetBefore: icon.right <= label.left + 0.5, targetOff: n(Math.abs(icon.top + icon.height / 2 - (label.top + label.height / 2))),
     wordsCut: labelEl.scrollWidth > labelEl.clientWidth + 1 && getComputedStyle(labelEl).textOverflow !== 'ellipsis',
     corner: Math.max(parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0, parseFloat(getComputedStyle(box).borderTopRightRadius) || 0),
@@ -84,7 +83,7 @@ function standsOut(a, b) {
 }
 
 /* In the page: the Goal achieved line under the reply, the row it is in and that row's buttons, its colours and the
-   ground they are drawn on (the first fill from the line up that shows). */
+   background they are drawn on (the first visible fill of the line or of an element it is in). */
 function readAchieved() {
   const line = document.querySelector('#log .goal-achieved');
   if (!line) return { there: false };
@@ -171,9 +170,9 @@ async function run(t) {
       && near(rail.whereIn[0], rail.barIn[0], d) && near(rail.whereIn[1], rail.barIn[1], d),
       'the goal bar and Work locally under it stand as far in from the message box\'s left side as from its right, and share their sides', rail);
     check(!!rail && rail.targetBefore && rail.targetOff <= d && !rail.wordsCut,
-      'the goal\'s target is before its words, level with them and not over them, and the words are whole', rail);
+      'the goal\'s target ends before its words and is level with them, and the words are whole', rail);
     check(!!rail && rail.under >= rail.corner - 0.5 && rail.boxOnTop,
-      'Work locally runs on under the message box\'s round top corners at least as far down as they are round, so that no notch shows there, and the box is drawn over it', rail);
+      'Work locally runs on under the message box\'s round top corners by at least their radius, so that no notch shows there, and the box is drawn over it', rail);
 
     /* ── Goal achieved ── */
     /* The goal's time as Codex would have counted it by the start of the turn that achieves it, written into the
@@ -225,7 +224,7 @@ async function run(t) {
        starts does not come with it. */
     await chat.click('.goal-bar:not([hidden]) button[data-goal="clear"]', { timeout: 5000 }).catch(() => {});
     const left = await until(() => chat.evaluate(() => (document.querySelector('.goal-bar:not([hidden])') ? null : true)).catch(() => null), 10000);
-    check(!!left, 'Clear goal on the goal bar leaves the conversation without its goal, so that the steps after this one start without it');
+    check(!!left, 'Clear goal on the goal bar leaves the conversation without a goal');
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
     await setting('agentTower.chat.codex.channels', undefined).catch(() => {});
