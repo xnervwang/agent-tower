@@ -87,11 +87,13 @@ async function run(t) {
     await sleep(3000);
     await keep('02-sent');
     /* Another chat on the same page, through its header's New chat, as the user starts one. */
-    await chat.f.locator('button[aria-label="New chat"]').first().click({ timeout: 10000 }).catch(() => {});
-    let fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes(PROBE)).pop() || null, 15000);
+    await chat.f.getByRole('button', { name: 'New chat' }).first().click({ timeout: 10000 }).catch(() => {});
+    await sleep(2500);
+    /* The same page now on a new chat, whose log no longer holds the message sent. */
+    let fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes('You said')).pop() || null, 15000);
     if (!fresh) {
       await newChat();
-      fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes(PROBE)).pop() || null, 15000);
+      fresh = await until(async () => (await frames()).filter((x) => COMPOSER.test(x.r.text) && !x.r.text.includes('You said')).pop() || null, 15000);
     }
     if (fresh) {
       const b2 = fresh.f.locator('[contenteditable="true"], textarea').first();

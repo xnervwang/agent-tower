@@ -172,7 +172,8 @@ async function run(t) {
     await sleep(500);
 
     // 1b. Focus view, kept for the conversation it was turned on in.
-    await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setFocusView', on: true }));
+    /* The page's own Focus button, which turns the page and tells the extension. */
+    await x.f.click('#focusBtn', { timeout: 10000 }).catch(() => {});
     const focusX = await until(async () => { const r = await look(x.f); return r && r.focus ? r : null; }, 10000);
     await sleep(800);
     const focusY = await look(y.f);
@@ -181,15 +182,18 @@ async function run(t) {
     // 1c. A speed picked in one conversation, with another open beside it.
     const x2 = await startIn({ page, call }, 'a', 'Second in window A');
     if (check(!!x2, 'cx-scope: a second Codex conversation runs a turn in window A')) {
+      /* Both on the model that has a speed: the first conversation was moved to another one above. */
+      await x.f.evaluate(() => { const api = window.ChatVsCodeApi(); for (const id of ['codex/gpt-test', 'gpt-test']) api.postMessage({ type: 'setModel', id }); });
+      await sleep(1500);
       for (const f of [x.f, x2.f]) await f.evaluate(() => { window.__cxScopeSpeeds = null; window.addEventListener('message', (e) => { if (e.data && e.data.type === 'codexSpeeds') window.__cxScopeSpeeds = e.data; }); });
       const before = asked('thread/settings/update').length;
-      await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'codexSpeed', tier: 'fast' }));
-      const own = await until(async () => { const r = await look(x.f); return r && r.speeds && r.speeds.selected === 'fast' ? r : null; }, 15000);
+      await x2.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'codexSpeed', tier: 'fast' }));
+      const own = await until(async () => { const r = await look(x2.f); return r && r.speeds && r.speeds.selected === 'fast' ? r : null; }, 15000);
       await sleep(1500);
-      const beside = await look(x2.f);
+      const beside = await look(x.f);
       const updates = asked('thread/settings/update').slice(before).filter((q) => 'serviceTier' in q);
       const written = asked('config/batchWrite').some((w) => JSON.stringify(w).includes('"service_tier"') && JSON.stringify(w).includes('fast'));
-      check(!!own && written && updates.length === 1 && updates[0].threadId === x.id && !!beside && (!beside.speeds || !beside.speeds.selected),
+      check(!!own && written && updates.length === 1 && updates[0].threadId === x2.id && !!beside && (!beside.speeds || !beside.speeds.selected),
         'cx-scope: a speed picked in one conversation is its own and config.toml\'s; the conversation open beside it keeps its own speed, as its page shows',
         { picked: own && own.speeds, beside: beside && beside.speeds, updates, written });
     }
