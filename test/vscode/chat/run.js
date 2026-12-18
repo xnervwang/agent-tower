@@ -5934,7 +5934,7 @@ async function main() {
       };
       return { ...v, close, ext: ext2, code: tool, profile: q, env: qEnv, home };
     };
-    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix, real,
+    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir, instance, env, folder: p.folder, home: p.home, vsix, real,
       note: (what) => console.log(`  note  ${what}`) };
     let side = null, switched = null;
     try {
