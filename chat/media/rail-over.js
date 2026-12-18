@@ -11,10 +11,10 @@
  * claude-row-look.css); a figure standing on a request's top edge (claude-perch.css) counts with the request. Where the
  * rail has no room over it, less than the rail's height and 4px over and under it, the request in the log takes rail-by,
  * and so does the bottom bar with a request in the message box's place where the rail reaches past the bar's fading
- * strip; the rail takes rail-by in either case. Each page's sheet says what that does: a Codex page's request and bar
- * end at the log's column, clear of the rail; a Claude Code or OpenCode page hides the rail while it has no room, its
- * request keeping the message box's width. Measured again in the next frame once a request is painted, opens or settles,
- * and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again.
+ * strip; the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
+ * the rail is hidden while it has no room, the request and the bar keeping the message box's width. Measured again in
+ * the next frame once a request is painted, opens or settles, and as one's size, the bottom bar's or the log's
+ * changes, so that the rail comes back once it has room again.
  *
  * The page loads this file as window.RailOver before codex-timeline.js and chat.js. A page makes one with create() and
  * calls request(entry) for each request it paints ({ el }); the entry keeps railAsk while its request is open. The
@@ -68,7 +68,7 @@
       for (const c of asks) if (c.classList.contains('rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('rail-by');
       /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
          over the bar (chat.css #rail lets it into the bar's fading strip up to 4px short of the strip's foot, and no
-         higher than 4px under the log's top), the bar leaves the rail's column (rail-by). */
+         higher than 4px under the log's top), the bar takes rail-by. */
       const bar = document.getElementById('bottom');
       if (bar && bar.classList) {
         let low = false;
