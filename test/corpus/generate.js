@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Makes a home folder full of made-up conversations of Claude Code, Codex and OpenCode, for the window tests to use as
+ * the window's home: thousands of transcripts, of the shapes that real ones have, with the list state the session lists
+ * keep. Everything is drawn from a seeded generator (words.js); the same arguments and seed give the same folder, so a
+ * failure seen with it can be seen again on another machine.
+ *
+ *   node test/corpus/generate.js --out <dir> [options]
+ *
+ *   --out <dir>          the folder to make; it is the home (HOME) of the window. It must not exist, or be empty, or
+ *                        hold a corpus made before (with --force it is then made again)
+ *   --seed <n>           the seed (default 1)
+ *   --claude <n>         Claude Code conversations (default DEFAULTS.claude); their subagents and background
+ *                        sessions come on top
+ *   --codex <n>          Codex conversations (default DEFAULTS.codex)
+ *   --opencode <n>       OpenCode conversations (default DEFAULTS.opencode); writing them needs node:sqlite, and on a
+ *                        Node that has it behind a flag the script runs itself again with --experimental-sqlite
+ *   --mix <agent>:<shape>=<share>,...   the share of a shape among an agent's conversations, in place of its default
+ *                        (plan.js SHAPES); shapes not named keep theirs, and the shares are taken relative to their sum
+ *   --folder <abs dir>   a folder of the window (repeatable; default <out>/work/alpha and <out>/work/beta). It is made
+ *                        when missing. Most conversations start in one of these (--in-folders), some in a folder below
+ *                        one or in a Claude Code worktree of one
+ *   --others <n>         other folders conversations start in, not opened by the window (default 30, <out>/work/other-NN)
+ *   --in-folders <p>     the share of conversations in the window's folders (default 0.75)
+ *   --days <n>           how far back the conversations go (default 30)
+ *   --now <time>         the time the corpus is made as of, as an ISO time or epoch ms (default: now, to the minute);
+ *                        manifest.json keeps it, and passing it again gives the same corpus
+ *   --no-lists           write no list state (lists.js)
+ *
+ * The folder then holds .claude/ (Claude Code), .codex/ (CODEX_HOME), .local/share/opencode/opencode.db (OpenCode's
+ * XDG_DATA_HOME is <out>/.local/share), .agent-work-plan/ (Agent Tower's and Agent Plus's shared folder), .config/Code
+ * (a VS Code user data folder with what the extensions keep there as files), work/ (the folders), and:
+ *
+ *   manifest.json         { format, seed, now, args, seconds, home, folders, env, userDataDir, agents: { claude, codex,
+ *                         opencode: { conversations, children, files, bytes, seconds, shapes: { <shape>: { count, keys,
+ *                         ids, sample } } } }, lists }; `env` the variables to give a window, relative to the folder;
+ *                         `sample` one conversation of the shape in full, as in conversations.jsonl
+ *   conversations.jsonl   one line per conversation: { key, agent, shape, kind, id, parent, folder, title, titleFrom,
+ *                         createdAt, updatedAt, archived, file }; `title` what the session list should show, '' where
+ *                         there is none to show, `file` its transcript relative to the folder
+ *
+ * Shapes (plan.js; the writers say how each is written):
+ *   plain             a few turns of text and tool calls
+ *   text-tool-short   one turn: a long reply, one tool call, then a few words
+ *   long-compacted    a long conversation compacted several times
+ *   stop-hook         after the reply a Stop hook sent the model on, and it added a few words (Claude Code, Codex)
+ *   mid-turn          the user typed a message while a turn ran (Claude Code: the queued message; Codex)
+ *   subagent          a turn started a subagent, whose transcript is its own (child: subagent-child)
+ *   bg-job            Claude Code: a turn started a `claude --bg` session (child: bg-session, with its job record)
+ *   print-run         Claude Code: a `claude -p` run (a background row)
+ *   exec              Codex: a `codex exec` run (a background row)
+ *   commands-only     Claude Code: slash commands only, no prompt, so no title
+ *   archived          Codex, OpenCode: archived by the agent
+ *   empty             never sent a message (Claude Code: no transcript, only the engine's unsent.json; Codex: a named
+ *                     rollout with no turn; OpenCode: a session with no message)
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const path = require('path');
+const { planAgent, SHAPES } = require('./plan');
+const { writeClaude } = require('./claude');
+const { writeCodex } = require('./codex');
+const lists = require('./lists');
+
+const DEFAULTS = Object.freeze({ claude: 6000, codex: 400, opencode: 150 });
+const FORMAT = 1;
+const AGENTS = ['claude', 'codex', 'opencode'];
+
+function parseArgs(argv) {
+  const o = { seed: 1, claude: DEFAULTS.claude, codex: DEFAULTS.codex, opencode: DEFAULTS.opencode, mix: {}, folders: [], others: 30, inFolders: 0.75, days: 30,
+    now: null, lists: true, force: false, out: '' };
+  const need = (i) => { if (i >= argv.length) throw new Error(`${argv[i - 1]} needs a value`); return argv[i]; };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    const num = (v, name) => { const n = Number(v); if (!Number.isFinite(n) || n < 0) throw new Error(`${name} takes a number, not ${v}`); return n; };
+    switch (a) {
+      case '--out': o.out = path.resolve(need(++i)); break;
+      case '--seed': o.seed = need(++i); break;
+      case '--claude': case '--codex': case '--opencode': o[a.slice(2)] = Math.floor(num(need(++i), a)); break;
+      case '--mix':
+        for (const part of need(++i).split(',').filter(Boolean)) {
+          const m = /^(claude|codex|opencode):([a-z-]+)=([0-9.]+)$/.exec(part.trim());
+          if (!m || !(m[2] in SHAPES[m[1]])) throw new Error(`--mix: ${part} is not <agent>:<shape>=<share> of a known shape`);
+          (o.mix[m[1]] || (o.mix[m[1]] = {}))[m[2]] = Number(m[3]);
+        }
+        break;
+      case '--folder': { const f = need(++i); if (!path.isAbsolute(f)) throw new Error(`--folder takes an absolute path, not ${f}`); o.folders.push(path.normalize(f).replace(/\/+$/, '') || '/'); break; }
+      case '--others': o.others = Math.floor(num(need(++i), a)); break;
+      case '--in-folders': o.inFolders = Math.min(1, num(need(++i), a)); break;
+      case '--days': o.days = Math.max(1, num(need(++i), a)); break;
+      case '--now': { const v = need(++i); const t = /^\d+$/.test(v) ? Number(v) : Date.parse(v); if (!Number.isFinite(t)) throw new Error(`--now: ${v} is not a time`); o.now = t; break; }
+      case '--no-lists': o.lists = false; break;
+      case '--force': o.force = true; break;
+      case '-h': case '--help': o.help = true; break;
+      default: throw new Error(`unknown argument ${a}`);
+    }
+  }
+  return o;
+}
+
+/* Whether node:sqlite loads here. */
+function haveSqlite() {
+  const warn = process.emitWarning;
+  try { process.emitWarning = () => {}; require('node:sqlite'); return true; } catch (_) { return false; } finally { process.emitWarning = warn; }
+}
+
+/* The folder to write into, emptied of a corpus made before when --force says so. */
+function prepare(out, force) {
+  if (!fs.existsSync(out)) { fs.mkdirSync(out, { recursive: true }); return; }
+  const names = fs.readdirSync(out);
+  if (!names.length) return;
+  if (!names.includes('manifest.json')) throw new Error(`${out} is not empty and holds no corpus (manifest.json); give another --out`);
+  if (!force) throw new Error(`${out} holds a corpus already; give --force to make it again`);
+  for (const n of names) fs.rmSync(path.join(out, n), { recursive: true, force: true });
+}
+
+function main(argv) {
+  const o = parseArgs(argv);
+  if (o.help || !o.out) {
+    const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(6, 70).join('\n');
+    console.log(head.replace(/^ \* ?/gm, '').replace(/^\/\*|\*\/$/gm, ''));
+    if (!o.out && !o.help) process.exitCode = 2;
+    return;
+  }
+  if (o.opencode > 0 && !haveSqlite() && !process.execArgv.includes('--experimental-sqlite')) {
+    const r = cp.spawnSync(process.execPath, ['--experimental-sqlite', '--no-warnings', ...process.execArgv, __filename, ...argv], { stdio: 'inherit' });
+    process.exitCode = r.status === null ? 1 : r.status;
+    return;
+  }
+  const started = process.hrtime.bigint();
+  const seconds = (from) => Math.round(Number(process.hrtime.bigint() - from) / 1e6) / 1000;
+  const now = o.now !== null ? o.now : Math.floor(Date.now() / 60000) * 60000;
+  prepare(o.out, o.force);
+  const folders = o.folders.length ? o.folders : [path.join(o.out, 'work', 'alpha'), path.join(o.out, 'work', 'beta')];
+  const others = [];
+  for (let i = 0; i < o.others; i++) others.push(path.join(path.dirname(folders[0]), `other-${String(i + 1).padStart(2, '0')}`));
+  for (const f of folders) {
+    fs.mkdirSync(path.join(f, 'src'), { recursive: true });
+    if (!fs.existsSync(path.join(f, 'README.md'))) lists.put(path.join(f, 'README.md'), `# ${path.basename(f)}\n\nA folder of the test corpus.\n`, now);
+  }
+  const plan = {};
+  for (const a of AGENTS) {
+    const mix = o.mix[a] ? { ...SHAPES[a], ...o.mix[a] } : SHAPES[a];
+    plan[a] = planAgent(a, o[a], { seed: o.seed, now, mix, folders, others, inFolders: o.inFolders, days: o.days });
+  }
+  const rel = (f) => (f ? path.relative(o.out, f) : '');
+  const rows = [];
+  const agents = {};
+  const add = (agent, conv, id, file, parentId) => rows.push({ key: conv.key, agent, shape: conv.shape, kind: conv.kind, id, parent: conv.parent, parentId: parentId || '',
+    folder: conv.folder, title: conv.title, titleFrom: conv.titleFrom, createdAt: Math.round(conv.createdAt), updatedAt: Math.round(conv.updatedAt),
+    archived: !!conv.archivedAt, archivedAt: Math.round(conv.archivedAt || 0), file: rel(file) });
+
+  /* Claude Code */
+  let t = process.hrtime.bigint();
+  const claude = writeClaude({ config: path.join(o.out, '.claude'), convs: plan.claude, seed: o.seed });
+  const emptyIds = new Map(claude.unsent.map((e) => [e.key, e.id]));
+  for (const c of plan.claude) {
+    const w = claude.transcripts.get(c.key);
+    add('claude', c, w ? (c.kind === 'subagent' ? w.id : w.id) : emptyIds.get(c.key) || '', w && w.file, w && w.parentId);
+  }
+  agents.claude = { seconds: seconds(t), files: claude.files, bytes: claude.bytes };
+  const unsentFile = o.lists ? lists.writeUnsent(o.out, claude.unsent, now) : '';
+
+  /* Codex */
+  t = process.hrtime.bigint();
+  const codex = writeCodex({ home: path.join(o.out, '.codex'), convs: plan.codex, seed: o.seed });
+  for (const c of plan.codex) { const w = codex.threads.get(c.key); add('codex', c, w.id, w.file, c.parent ? codex.threads.get(c.parent).id : ''); }
+  agents.codex = { seconds: seconds(t), files: codex.files, bytes: codex.bytes };
+
+  /* OpenCode */
+  if (plan.opencode.length) {
+    t = process.hrtime.bigint();
+    const { writeOpenCode } = require('./opencode');
+    const dataDir = path.join(o.out, '.local', 'share');
+    const oc = writeOpenCode(dataDir, plan.opencode, { now });
+    for (const c of plan.opencode) add('opencode', c, oc.ids.get(c.key) || '', oc.db, c.parent ? oc.ids.get(c.parent) : '');
+    agents.opencode = { seconds: seconds(t), files: 1, bytes: fs.statSync(oc.db).size, sessions: oc.sessions, messages: oc.messages, parts: oc.parts };
+  } else agents.opencode = { seconds: 0, files: 0, bytes: 0 };
+
+  /* What each agent's shapes are, for the window tests to pick from. */
+  for (const a of AGENTS) {
+    const mine = rows.filter((r) => r.agent === a);
+    const shapes = {};
+    for (const r of mine) {
+      const s = shapes[r.shape] || (shapes[r.shape] = { count: 0, keys: [], ids: [], sample: null });
+      s.count++;
+      s.keys.push(r.key);
+      s.ids.push(r.id);
+      if (!s.sample) s.sample = r;
+    }
+    agents[a] = { conversations: mine.filter((r) => !r.parent).length, children: mine.filter((r) => r.parent).length, ...agents[a], shapes };
+  }
+
+  /* List state */
+  let listInfo = null;
+  if (o.lists) {
+    t = process.hrtime.bigint();
+    const stores = lists.writeStores({ home: o.out, folders, rows, seed: o.seed, now });
+    const plus = lists.writeClaudePlus(o.out, rows, o.seed, now);
+    listInfo = {
+      seconds: seconds(t),
+      written: {
+        towerStores: stores.map((s) => ({ ...s, file: rel(s.file) })),
+        claudeEngineUnsent: unsentFile ? { file: rel(unsentFile), keys: claude.unsent.map((e) => e.key) } : null,
+        claudeCodePlus: plus ? { dir: rel(plus.dir), pinned: plus.pinned, colors: plus.colors } : null,
+      },
+      notWritten: ['Claude Code\'s archive, groups and unread marks (its VS Code global state)', 'Codex Plus\'s title colours (its VS Code global state)',
+        'OpenCode Agent Plus\'s and Agent Plus\'s own VS Code state', 'Recently closed (Agent Tower\'s and the old extensions\' VS Code state)',
+        'the tabs Claude Code\'s and Codex\'s panels restore after a reload'],
+    };
+  }
+
+  const manifest = {
+    format: FORMAT, generator: 'test/corpus/generate.js', seed: o.seed, now, nowIso: new Date(now).toISOString(),
+    args: { claude: o.claude, codex: o.codex, opencode: o.opencode, mix: o.mix, folders: o.folders, others: o.others, inFolders: o.inFolders, days: o.days, lists: o.lists },
+    seconds: seconds(started), home: o.out, folders, others,
+    env: { HOME: '.', CODEX_HOME: '.codex', XDG_DATA_HOME: '.local/share', AGENT_WORK_PLAN_HOME: '.agent-work-plan' },
+    userDataDir: '.config/Code',
+    agents, lists: listInfo,
+  };
+  lists.put(path.join(o.out, 'conversations.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n', now);
+  manifest.seconds = seconds(started);
+  fs.writeFileSync(path.join(o.out, 'manifest.json'), JSON.stringify(manifest, null, 1) + '\n');
+  const mb = (b) => `${Math.round(b / 1048576)} MB`;
+  console.log(`corpus in ${o.out}: Claude Code ${agents.claude.conversations} (+${agents.claude.children}) in ${mb(agents.claude.bytes)}, Codex ${agents.codex.conversations} `
+    + `(+${agents.codex.children}) in ${mb(agents.codex.bytes)}, OpenCode ${agents.opencode.conversations} (+${agents.opencode.children}) in ${mb(agents.opencode.bytes)}; `
+    + `${manifest.seconds} s`);
+  return manifest;
+}
+
+if (require.main === module) {
+  try { main(process.argv.slice(2)); } catch (e) { console.error(`generate.js: ${e.message}`); process.exitCode = 1; }
+}
+
+module.exports = { main, parseArgs, DEFAULTS };
