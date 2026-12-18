@@ -461,6 +461,7 @@ const NEEDS = {
   'cx-configopen': [],
   'opencode-map-me-dot': [],
   'opencode-steady': [],
+  'opencode-items': [],
   'cx-upgrade': [],
   'cx-hostreopen': [],
   'cx-hostreopen-off': [],
