@@ -20,6 +20,7 @@
  */
 const pixels = require('../../lib/pixels');
 const { sideLeftAsFound } = require('./editor-room');
+const SP = require('./screen-px');
 const CC = require('./cx-composer');
 const CTR = require('./cx-timeline-rows');
 
@@ -146,8 +147,10 @@ async function run(t) {
          the top of its track, where the thumb of a log scrolled to its end is not; each row of the lane with a pixel
          apart from the ground is one the thumb is drawn on, over the bottom bar or beside it. */
       const read = async () => {
+        /* A page pixel is devicePixelRatio of the picture's: less than one in a window zoomed out, as on macOS here, where
+           the window takes only part of the picture (screen-px.js). */
         const img = pixels.decode(await page.screenshot());
-        const s = img.width / (await page.evaluate(() => innerWidth));
+        const s = 1 / (await SP.screenPx(page));
         const px = (x, y) => { const i = (Math.round(y * s) * img.width + Math.round(x * s)) * 4; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
         const x0 = box.x + (lane.width - lane.sb) * r + 1 / s, x1 = box.x + lane.width * r - 1 / s;
         const barTop = box.y + (lane.barTop - lane.top) * r, foot = box.y + lane.height * r;
@@ -159,9 +162,9 @@ async function run(t) {
         return { ground, lane: [x0, x1].map((v) => Math.round(v * 10) / 10), sb: lane.sb, r: Math.round(r * 1000) / 1000, s: Math.round(s * 1000) / 1000,
           barTop: Math.round(barTop), foot: Math.round(foot), over, beside, lowest: over.length ? over[over.length - 1] : null, rawBarTop: barTop };
       };
-      /* Where the system draws the thumb only a while after the log was scrolled, or only once the pointer is on the lane
-         (seen on macOS), it is waited for, then brought up by the pointer on the lane's top, where it is not: ten more
-         pictures at most, the first three with the pointer away. The checks read the picture that has it. */
+      /* Where the system draws the thumb only a while after the log was scrolled, or only once the pointer is on the lane,
+         it is waited for, then brought up by the pointer on the lane's top, where it is not: ten more pictures at most,
+         the first three with the pointer away. The checks read the picture that has it. */
       let seen = await read();
       let tries = 0, pointed = false;
       while (seen.lowest === null && tries < 10) {
