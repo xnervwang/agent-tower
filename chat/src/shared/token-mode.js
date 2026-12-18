@@ -44,12 +44,13 @@ const FEATURES = Object.freeze([
 ].map((f) => Object.freeze(f)));
 
 /* Each extension's own setting for each of those features. Agent Tower reads this list to carry an earlier install's
-   choices over, so a setting added to a feature extension is added here too. */
+   choices over, so a setting added to a feature extension is added here too. The status bar entry's hover names the
+   agents of the time-zone settings in this order: Claude Code, Codex, OpenCode. */
 const SWITCHES = Object.freeze([
   { key: 'agentTower.chat.workPlan', feature: 'workPlan', extension: 'xnervwang.agent-tower', default: true },
-  { key: 'agentTower.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.tellClaudeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.tellCodexYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
+  { key: 'agentTower.chat.tellOpenCodeYourTimeZone', feature: 'timeZone', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.conversationBrief', feature: 'conversationBrief', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.codex.wakeUps', feature: 'wakeUps', extension: 'xnervwang.agent-tower', default: true },
   { key: 'agentTower.chat.codex.detachedEndNotices', feature: 'detachedEndNotices', extension: 'xnervwang.agent-tower', default: true },

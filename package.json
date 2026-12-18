@@ -200,11 +200,6 @@
         }
       },
       {
-        "command": "agentTower.chat.newOpenCodeConversation",
-        "title": "New OpenCode Conversation",
-        "category": "Agent Tower"
-      },
-      {
         "command": "agentTower.chat.openWalkthrough",
         "title": "Open Walkthrough",
         "category": "Agent Tower"
@@ -226,6 +221,11 @@
       {
         "command": "agentTower.chat.newCodexConversationInSidebar",
         "title": "New Chat in ChatGPT Sidebar",
+        "category": "Agent Tower"
+      },
+      {
+        "command": "agentTower.chat.newOpenCodeConversation",
+        "title": "New OpenCode Conversation",
         "category": "Agent Tower"
       },
       {
@@ -1740,7 +1740,7 @@
         "agentTower.chat.model": {
           "type": "string",
           "default": "",
-          "description": "Model for new conversations of its agent, as provider/model: amazon-bedrock/us.xai.grok-4.7 for OpenCode, claude/sonnet for Claude Code, codex/<model> for Codex. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
+          "description": "Model for new conversations of its agent, as provider/model: claude/sonnet for Claude Code, codex/<model> for Codex, amazon-bedrock/us.xai.grok-4.7 for OpenCode. A Claude Code or Codex model picks its own agent for New Conversation. An OpenCode model picks OpenCode when agentTower.chat.engine is auto. In all other cases, agentTower.chat.engine picks the agent for New Conversation. The agent you pick in the session list starts its own conversation. Existing conversations keep their models when you change this setting. If you leave it empty, or it names another agent's model, OpenCode asks for a model at a conversation's first message, and Claude Code and Codex use their default."
         },
         "agentTower.chat.openCodeModels": {
           "type": "string",
@@ -1853,18 +1853,18 @@
           "type": "string",
           "enum": [
             "auto",
-            "opencode",
             "claude",
-            "codex"
+            "codex",
+            "opencode"
           ],
           "enumDescriptions": [
             "The first of Claude Code, Codex and OpenCode whose program is found on this machine, or OpenCode when none is.",
-            "OpenCode, with the models of its connected providers.",
             "Claude Code: the claude program and its own harness.",
-            "Codex: codex app-server and its own harness."
+            "Codex: codex app-server and its own harness.",
+            "OpenCode, with the models of its connected providers."
           ],
           "default": "auto",
-          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New OpenCode Conversation**, **New Claude Code Conversation** and **New Codex Conversation in a Tab** start the agent they name, whatever this says."
+          "markdownDescription": "Selects the agent for new conversations unless `#agentTower.chat.model#` names a Claude Code or Codex model, which picks its own agent. When this setting is `auto`, an OpenCode model in provider/model form picks OpenCode. **New Claude Code Conversation**, **New Codex Conversation in a Tab** and **New OpenCode Conversation** start the agent they name, whatever this says."
         },
         "agentTower.chat.claude.channels": {
           "type": "array",
@@ -2313,7 +2313,7 @@
         "agentTower.chat.runInBackground": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "When on (the default), OpenCode, Claude Code and Codex conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window stops OpenCode and Codex turns while a Claude Code turn finishes. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
+          "markdownDescription": "When on (the default), Claude Code, Codex and OpenCode conversations run in an Agent Tower background process and continue if you reload the window, quit VS Code, or disconnect from Remote-SSH. When off, they run in the window: closing a chat tab stops its turn, and closing or reloading the window stops OpenCode and Codex turns while a Claude Code turn finishes. Changes take effect when you reload the window; use **Agent Tower: Stop Background Conversations** to stop the background conversations and their process."
         },
         "agentTower.chat.reopenDroppedTabs": {
           "type": "boolean",
@@ -2352,12 +2352,6 @@
           "scope": "application",
           "markdownDescription": "Have the model keep a short summary and status of each Claude Code and Codex conversation, and of each conversation on OpenCode 2, in its plan, shown by Agent Tower when the conversation is clicked. Used only while `#agentTower.tokenMode#` is Custom."
         },
-        "agentTower.chat.tellOpenCodeYourTimeZone": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "markdownDescription": "Agent Tower tells the model your time zone when it differs from the zone on the machine running OpenCode, as it can over Remote-SSH. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
-        },
         "agentTower.chat.tellClaudeYourTimeZone": {
           "type": "boolean",
           "default": true,
@@ -2369,6 +2363,12 @@
           "default": true,
           "scope": "application",
           "markdownDescription": "While this setting is on, Agent Tower's Codex chat page sends Codex the time zone where you read the chat with each message, as Codex's own page does. Once a page has sent your zone in a conversation, Agent Tower skips the extra note. In `codex exec`, the terminal client, and sub-agents, no page sends your zone, so Agent Tower tells Codex your zone when it differs from the zone on the machine running Codex, so you get times in your zone. The note takes about 90 tokens and repeats after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
+        },
+        "agentTower.chat.tellOpenCodeYourTimeZone": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Agent Tower tells the model your time zone when it differs from the zone on the machine running OpenCode, as it can over Remote-SSH. It sends the note (about 90 tokens) with your first message, after compaction, when the date changes in either zone, when the offset changes, and after every 100k tokens of context. Used only while `#agentTower.tokenMode#` is Custom."
         }
       }
     },

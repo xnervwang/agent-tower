@@ -1120,8 +1120,9 @@ class ChatPanel {
     const ideCtx = `<button id="ideCtx" class="pill turn-toggle" type="button" aria-pressed="true" hidden>${icon('code')}<span>IDE context</span></button>`;
     const place = this.panel && this.panel.inSidebar === true ? 'sidebar' : 'tab';
     /* The header over the conversation of a page in a tab, as the Claude Code panel's new look has one: the
-       conversation's title (chat.js paintPageHead), and Bookmarks, Session history and New session. In the sidebar the
-       view's title bar has the last two, and a Codex page there draws Codex's own header (codex-chrome.js). */
+       conversation's title (chat.js paintPageHead) and Bookmarks; the conversation list and the tab's title bar open
+       the folder's other conversations and start a new one. In the sidebar a Codex page draws Codex's own header
+       (codex-chrome.js). */
     /* A Claude Code or OpenCode conversation's header is the panel's new look's (claude-page-head.js), its title a
        button that renames the conversation. In the sidebar it is the panel's there: the title and Bookmarks. A Codex
        one's in a tab is the same, renaming it through Codex; a Codex sub-agent's, whose page heads it with the
