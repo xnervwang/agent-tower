@@ -156,6 +156,8 @@ test("a box a little wider than the width at which its row last needed the narro
   assert.equal(F.stays(last, 415, last.parts), true, 'up to 15 pixels wider');
   assert.equal(F.stays(last, 416, last.parts), false, '16 pixels wider: one line');
   assert.equal(F.stays(last, 405, 'attach,slashBtn,ring,model,subBtn|cold'), false, 'with other parts the row is fitted afresh');
+  assert.equal(F.stays(last, 400, last.parts), false, 'a box as wide as where it needed them, fitting on one line, takes it');
+  assert.equal(F.stays(last, 380, last.parts), false, 'and so does a narrower one: a row that needed the lines wider than it fits now');
   /* Dragged wider from the narrow box, back a little, and wider again: the lines go once, at 416 pixels, and come back
      only where the row does not fit on one line. */
   const fitsAt = (w) => w > 404;

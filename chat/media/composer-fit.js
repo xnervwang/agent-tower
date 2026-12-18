@@ -173,10 +173,11 @@
   /*
    * Whether a box `width` wide, whose row's parts are `parts` (rowKey without the width) and which fits on one line,
    * keeps the narrow box's lines: `last` is { width, parts }, the width at which the row last needed them with the parts
-   * it had then, or null.
+   * it had then, or null once it has left them. Only a box wider than that, by less than LINES_SLACK, keeps them; one no
+   * wider, which fits on one line all the same, takes it.
    */
   function stays(last, width, parts) {
-    return !!last && last.parts === parts && width < last.width + LINES_SLACK;
+    return !!last && last.parts === parts && width > last.width && width < last.width + LINES_SLACK;
   }
 
   /*
