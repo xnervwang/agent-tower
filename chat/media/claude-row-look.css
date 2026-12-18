@@ -11,14 +11,31 @@
    find bar and the box of a program that quit; the rows, the replies, the pinned message and the find bar end as far
    from the page's right side as the message box does, the log's scrollbar (--sb, chat.js) counted in that margin as
    the panel counts its own. While the rail can show (agentTower.chat.conversationNavigation) the right side keeps at
-   least the rail's room: 35px beside the scrollbar, so
-   that no line runs under the rail in a narrow page; in a page wider than the column by 70px and twice the scrollbar
-   the margin is wider than that. An open request is as wide as the message box: wider than the log's column by what
-   the rail's room takes past the margin. */
+   least the rail's room: its 27px and 8px beside the scrollbar, so that no line runs under the rail in a narrow page;
+   in a page wider than the column by 70px and twice the scrollbar the margin is wider than that. The rail stands at
+   the scrollbar's left, so that it covers no part of the scrollbar's thumb. An open request is as wide as the message
+   box: wider than the log's column by what the rail's room takes past the margin, with the rail over it or hidden
+   (below). */
 body:not([data-agent="Codex"]) {
   --chat-edge: 16px;
   --rail-room: calc(35px + var(--sb, 0px));
   --ask-w: min(var(--dock), calc(100% + max(0px, var(--rail-room) - var(--chat-edge))));
+}
+/* The rail at the scrollbar's left, in the middle of the whole panel as chat.css places it, and no lower than ends 4px
+   over the topmost open request (--rail-ask-top, rail-over.js), so that it covers no part of the request, as on a Codex
+   page. Without one the last term is the log's part of the page's foot, which the other terms keep it over already. */
+body:not([data-agent="Codex"]) #rail {
+  right: var(--sb, 0px);
+  top: max(calc(var(--rail-h) / 2 + 4px), min(calc(50% - var(--mid-top, 0px) / 2),
+    calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2),
+    calc(var(--rail-ask-top, 100%) - 4px - var(--rail-h) / 2)));
+}
+/* With no room for the rail over an open request, in a window too low for it (rail-over.js puts rail-by on the rail),
+   the rail is hidden while the request waits, which keeps the message box's width and all its words: the rail is this
+   page's own way to move through the conversation, which the Claude Code panel does not have. It keeps its size, so
+   that rail-over.js finds it the room it needs, and comes back once the request is answered or the page has room. */
+body:not([data-agent="Codex"]) #rail.rail-by {
+  visibility: hidden;
 }
 body:not([data-agent="Codex"])[data-off~="conversationNavigation"] {
   --rail-room: 0px;

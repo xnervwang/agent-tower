@@ -16,10 +16,11 @@
  * call's row, paintOther after an other row, paintTimeline after the log's rows change, tick each second.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./rail-over.js') : root.RailOver);
+  if (node) module.exports = api;
   else root.CodexTimeline = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (RailOver) => {
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* The time of day as Codex's page writes it: "1:59 AM", "10:10 PM". */
@@ -2497,64 +2498,11 @@
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
     }
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
-       page stays over its message box with the approval in the box's place: an open request waits at the log's foot,
-       right where the rail is centred, and is as wide as the message box, so the rail's buttons would cover its fold
-       button, its counts and its close button and take their clicks. Where the topmost open request starts, down from
-       the top of the log's part of the page, is the rail's --cx-ask-top, which keeps it 4px over the request
-       (codex-chrome.css); where the rail has no room over it, the request ends at the log's column instead (cx-rail-by),
-       clear of the rail, and so does the bottom bar with a request in the message box's place. Measured again in the
-       next frame once a request is painted, opens or settles, and as one's size, the bottom bar's or the log's changes. */
-    let railWatch = null;
-    let railFrame = 0;
-    const railWatched = new Set();
-    const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled)';
-    function keepRailOver() {
-      railFrame = 0;
-      const rail = document.getElementById('rail');
-      const mid = document.getElementById('middle');
-      if (!rail || !mid) return;
-      for (const c of railWatched) {
-        if (c.isConnected && !c.classList.contains('settled')) continue;
-        railWatched.delete(c);
-        if (railWatch) railWatch.unobserve(c);
-        c.classList.remove('cx-rail-by');
-      }
-      const asks = [...document.querySelectorAll(ASKS)].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
-      for (const c of asks) if (railWatch && !railWatched.has(c)) { railWatched.add(c); railWatch.observe(c); }
-      const top = asks.length ? Math.min(...asks.map((c) => c.getBoundingClientRect().top)) - mid.getBoundingClientRect().top : null;
-      const at = top === null ? '' : `${Math.round(top)}px`;
-      if (rail.style.getPropertyValue('--cx-ask-top') !== at) {
-        if (at) rail.style.setProperty('--cx-ask-top', at);
-        else rail.style.removeProperty('--cx-ask-top');
-      }
-      /* No room: less than the rail's height and 4px over and under it above the request. */
-      const by = top !== null && !rail.hidden && rail.offsetHeight > 0 && top < rail.offsetHeight + 8;
-      for (const c of asks) if (c.classList.contains('cx-rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('cx-rail-by');
-      /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
-         over the bar (chat.css #rail lets it into the bar's fading strip up to 4px short of the strip's foot, and no
-         higher than 4px under the log's top), the bar leaves the rail's column (cx-rail-by, codex-chrome.css). */
-      const bar = document.getElementById('bottom');
-      if (bar && bar.classList) {
-        let low = false;
-        if (!rail.hidden && rail.offsetHeight > 0 && asks.some((c) => c.parentElement && c.parentElement.id === 'dock')) {
-          const fade = parseFloat(getComputedStyle(bar).paddingTop) || 0;
-          low = rail.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + fade - 4 + 0.5;
-        }
-        if (bar.classList.contains('cx-rail-by') !== low) bar.classList.toggle('cx-rail-by');
-      }
-    }
+       page stays over its message box with the approval in the box's place, the request at the log's column where it
+       has no room there (rail-over.js, as on every agent's page). */
+    const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
-      if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
-      const open = !entry.el.classList.contains('settled');
-      if (!open && !entry.cxRailAsk) return;
-      entry.cxRailAsk = open;
-      if (!railWatch && typeof ResizeObserver === 'function') {
-        railWatch = new ResizeObserver(() => { if (!railFrame) keepRailOver(); });
-        for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) railWatch.observe(n); }
-      }
-      if (railFrame) return;
-      if (typeof requestAnimationFrame === 'function') railFrame = requestAnimationFrame(keepRailOver);
-      else keepRailOver();
+      if (railOver) railOver.request(entry);
     }
     /* The line a forked conversation starts with (chat.js createForked), as Codex's page draws it: a branch icon before
        Continued from chat, the two together between the line's rules. */

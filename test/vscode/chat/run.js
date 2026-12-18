@@ -5813,6 +5813,10 @@ async function main() {
        file's, an MCP server's form and Codex's suggestion of settings, in a tab and in the secondary side bar, no button
        of the card under the rail (lib/cx-railcard.js). */
     if (!real && step('cx-railcard')) await require('./lib/cx-railcard').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The rail of a Claude Code and an OpenCode page beside the log's scrollbar and beside an open request right above
+       the message box: a command's approval, a question and a plan, on pages about 300, 700 and 1200 pixels wide, the
+       rail clear of the scrollbar and of the card (lib/rail-clear.js). */
+    if (!real && step('rail-clear')) await require('./lib/rail-clear').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* On a Claude Code page, a Bash row above its permission request's card, which is folded to its title: the command
        kept to one row with Show more under it, and the Bash row's four rows once the request is declined. On the
        stand-in claude program (lib/claude-command-lifted.js). */

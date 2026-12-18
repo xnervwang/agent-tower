@@ -453,6 +453,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'goal-bar.js'],
   /* Where a message you typed has a list and fenced code (claude-user-marks.css), before chat.js, which draws them. */
   ['media', 'claude-user-marks.js'],
+  /* The rail kept off an open request on every agent's page, before codex-timeline.js and chat.js, which use it. */
+  ['media', 'rail-over.js'],
   ['media', 'codex-timeline.js'],
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
      claude-chrome.js, claude-export.js and context-usage.js. */
