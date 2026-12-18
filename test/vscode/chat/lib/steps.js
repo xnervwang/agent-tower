@@ -573,6 +573,7 @@ const NEEDS = {
   'corpus-history': [],
   'cx-scope-official': [],
   'cx-queue-reload-official': [],
+  'cx-winsandbox-official': [],
   'corpus-switch': [],
   'corpus-closed-carry': ['corpus-switch'],
   'corpus-switch-shells': [],

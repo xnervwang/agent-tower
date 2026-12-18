@@ -25,12 +25,18 @@
  * SUCCESS_MS before it goes, or until its × puts it away. A setup that failed says why from Codex's error, as Codex's page
  * names it (codeOf()); an elevated one that may fall back offers the unelevated one next.
  *
+ * While the sandbox is to be set up or updated, Codex's page runs each conversation on this computer in Read only
+ * (Codex's Read only mode: a read-only sandbox, approvals on request, no network), whatever mode it is in, and its
+ * messages go: each open conversation of the channel is told so (its _sandboxReadOnly, src/engines/codex/conversation.js),
+ * and runs so unless the requirements leave Read only out or make its model run with automatic review. Once the
+ * sandbox is ready, or nothing is known of it, it is told that this is over.
+ *
  * What is kept back, as Codex's page keeps its submit back: while a setup runs, every message; while the sandbox is not
- * ready or its readiness could not be read, every message of a conversation that is not read only (Codex's Read only
- * mode: a read-only sandbox, approvals on request, no network). The conversation's own send(), sendNotice(), editMessage(),
- * resumeTurn(), resumeInterrupted() and retrySafetyBuffered() wait for the reading and then refuse: send() resolves with
- * a turnEnd of error { kind: 'unavailable', message, windowsSandbox: true } (src/host/send-blocked.js says it in the
- * page's dialog), the notice and the resumes with null, the others reject with the message.
+ * ready or its readiness could not be read, every message of a conversation that does not run read only. The
+ * conversation's own send(), sendNotice(), editMessage(), resumeTurn(), resumeInterrupted() and retrySafetyBuffered()
+ * wait for the reading and then refuse: send() resolves with a turnEnd of error { kind: 'unavailable', message,
+ * windowsSandbox: true } (src/host/send-blocked.js says it in the page's dialog), the notice and the resumes with null,
+ * the others reject with the message.
  *
  * The engine gets (`o` is { sessionId?, channel? }: an open conversation, whose channel and mode are the ones meant, or a
  * channel, the default one when not named):
@@ -131,6 +137,7 @@ function create(api) {
     st.phase, st.errorCode, st.shown, st.success]);
   const tell = (channel) => {
     if (disposed) return;
+    tellConversations();
     for (const fn of [...listeners]) { try { fn({ channel }); } catch (e) { log(`listener: ${e.message}`); } }
   };
   const convOf = (o) => (o && typeof o.sessionId === 'string' && o.sessionId && api.open ? api.open.get(o.sessionId) || null : null);
@@ -203,6 +210,24 @@ function create(api) {
   }
 
   const requirementOf = (st) => (st.readiness === 'notConfigured' ? 'setup' : st.readiness === 'updateRequired' ? 'update' : null);
+
+  /* The channel conversation `c` runs on. */
+  const channelOf = (c) => (c && c._channel) || api.pick().name;
+  /* Whether channel `name`'s sandbox is to be set up or updated, as known now: its conversations then run read only. */
+  const wantsReadOnly = (name) => {
+    if (!applies()) return false;
+    const st = stateOf(name);
+    return !st.unsupported && requirementOf(st) !== null;
+  };
+  /* Tells conversation `c`, and each open one, whether its channel's sandbox is to be set up or updated now. */
+  const tellConversation = (c) => {
+    if (!c || typeof c._sandboxReadOnly !== 'function') return;
+    try { c._sandboxReadOnly(wantsReadOnly(channelOf(c))); } catch (e) { log(`conversation ${c.id}: ${e.message}`); }
+  };
+  function tellConversations() {
+    if (!api.open || typeof api.open.values !== 'function') return;
+    for (const c of [...api.open.values()]) tellConversation(c);
+  }
 
   /* Why conversation `c` of channel `name` takes no message now, '' when it does: from what is known, without reading. */
   function blockNow(name, c) {
@@ -361,8 +386,9 @@ function create(api) {
       c[method] = async (...args) => {
         let why = '';
         if (applies()) {
-          const name = c._channel || api.pick().name;
+          const name = channelOf(c);
           try { await ensureReadiness(name); } catch (_) { /* said by the reading */ }
+          tellConversation(c);
           why = blockNow(name, c);
         }
         if (!why) return call.apply(c, args);
@@ -383,6 +409,7 @@ function create(api) {
         const st = stateOf(name);
         if (o && o.fresh === true && st.readiness !== 'ready' && !PENDING.has(st.phase)) await readReadiness(name);
         else await ensureReadiness(name);
+        tellConversation(c);
         if (viewOf(name, c).show) await readRequirements(name);
         return viewOf(name, c);
       },
@@ -414,7 +441,7 @@ function create(api) {
         return { dispose: () => { listeners.delete(fn); } };
       },
     },
-    conversation(c) { gate(c); return {}; },
+    conversation(c) { gate(c); if (applies()) tellConversation(c); return {}; },
     onNotification(method, p, channel) {
       if (method !== 'windowsSandbox/setupCompleted' || !p || typeof p !== 'object') return;
       const name = typeof channel === 'string' && channel ? channel : api.pick().name;
