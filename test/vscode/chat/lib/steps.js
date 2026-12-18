@@ -514,6 +514,9 @@ const NEEDS = {
   'claude-output-style-menu': [],
   'model-name-steady': [],
   'cx-composer-steady': [],
+  'claude-page-steady': [],
+  'cx-page-steady': [],
+  'opencode-page-steady': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */
 const BASE = ['new-conversation'];

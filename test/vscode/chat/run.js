@@ -5569,6 +5569,12 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* A Claude Code, a Codex and an OpenCode page hold still sideways while a turn runs, streams its reply, shows a status
+       line and ends: the log's and the message box's edges stay put and the page never scrolls, on the stand-ins and the
+       fake backend (lib/claude-page-steady.js). */
+    if (!real && step('claude-page-steady')) await require('./lib/claude-page-steady').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    if (!real && step('cx-page-steady')) await require('./lib/claude-page-steady').runCodex({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('opencode-page-steady')) await require('./lib/claude-page-steady').runOpenCode({ page, call, check, shot, until, sleep });
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
