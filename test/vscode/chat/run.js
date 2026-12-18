@@ -3911,10 +3911,18 @@ async function main() {
     if (!real && step('narrow-menus')) await require('./lib/narrow-menus').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     if (!real && step('claude-signin-look')) await require('./lib/t5-signin-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('walkthrough')) await require('./lib/walkthrough').run({ page, call, check, shot, until, sleep });
+    /* The look settings in this workspace's settings (lib/page-parts-workspace.js). */
+    if (!real && step('page-parts-workspace')) await require('./lib/page-parts-workspace').run({ page, call, check, until, folder: p.folder, root });
+    /* Two windows of one conversation host, each with its own prompt suggestions setting (lib/host-window-settings.js). */
+    if (!real && step('host-window-settings')) await require('./lib/host-window-settings').run({ check, until, second, folder: p.folder, root });
+    /* Where each key of the extension's state is kept (lib/state-stores.js), after the steps before have used the window. */
+    if (step('state-stores')) await require('./lib/state-stores').run({ check, ext, home: p.home });
     if (!real && step('old-settings')) {
       /* A window of its own for lib/old-settings.js, on a home, a chat home and a Codex home of its own, that starts with
          the replaced extensions' settings in its user settings, so that Agent Tower carries them over as it first starts. */
-      const q = { exts: path.join(root, 'exts-old-settings'), user: path.join(root, 'user-old-settings'), folder: p.folder, control: path.join(root, 'ctl-old-settings') };
+      /* A folder of its own, whose settings hold values of the old extensions' window settings (lib/old-settings.js WORKSPACE). */
+      const oldFolder = path.join(root, 'folder-old-settings');
+      const q = { exts: path.join(root, 'exts-old-settings'), user: path.join(root, 'user-old-settings'), folder: oldFolder, control: path.join(root, 'ctl-old-settings') };
       const homes = cleanEnv(path.join(root, 'home-old-settings'), {});
       const qEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-old-settings'), CODEX_HOME: path.join(root, 'codex-home-old-settings'),
         ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
@@ -3922,6 +3930,8 @@ async function main() {
       const oldSettings = require('./lib/old-settings');
       const own = async () => {
         for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+        fs.mkdirSync(path.join(oldFolder, '.vscode'), { recursive: true });
+        fs.writeFileSync(path.join(oldFolder, '.vscode', 'settings.json'), `${JSON.stringify(oldSettings.WORKSPACE, null, 2)}\n`);
         const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], qEnv);
         if (r.status !== 0) throw new Error(`installing ${vsix} for another window failed: ${r.out}`);
         /* Breadcrumbs would put this run's temporary folders in the picture of the settings file. */
@@ -3931,7 +3941,7 @@ async function main() {
         await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
         return { ...two, ext: ext2 };
       };
-      await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json') });
+      await oldSettings.run({ check, shot, until, sleep, frameWith, own, settingsFile: path.join(q.user, 'User', 'settings.json'), folder: oldFolder, home: homes.HOME });
     }
     if (!real && step('official-move')) {
       /* A window of its own for lib/official-move.js, on a home, a chat home and a Codex home of its own, that first

@@ -1,0 +1,54 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Where Agent Tower keeps what it remembers in VS Code's own storage, for test/vscode/chat/run.js, after the steps before
+ * it have used the window: every key of the extension's global state (kept by this VS Code for all its windows) and of
+ * its workspace state (one per workspace) is one GLOBAL or WORKSPACE names, in that store and not the other; the Amazon
+ * Bedrock key is in neither, as it belongs in VS Code's secret storage; and the work plan plugin's copies for Claude
+ * Code and Codex are in one folder for the whole machine, ~/.agent-tower/marketplace. A key Agent Tower starts keeping
+ * fails the step until it is listed here, with where it belongs: the list is the one q4-scope's table of each state's
+ * scope was made from.
+ */
+const fs = require('fs');
+const path = require('path');
+
+/* Kept for every window of this VS Code. */
+const GLOBAL = Object.freeze([
+  /^agentTower\.timeZone$/, /^agentTower\.chat\.timeZone$/, /^agentTower\.chat\.sound$/, /^claude\.(thinkingLevel|lastPermissionMode)$/,
+  /^agentTower\.chat\.keptDraft:/, /^agentTower\.chat\.ideContext$/, /^agentTower\.sessions\.lastNew$/,
+  /^agentTower\.(updateOffered|hadDependents|toldAlone|oldExtensionsKept|webviewLimitAsked|tokenModeStart)$/,
+  /^agentTower\.chat\.(plusSettingsTaken|openCodeWanted|chromeExtensionNoticeDismissed)$/,
+  /^agentTower\.chat\.(codexRecentModels|codexModelUpgradeDecisions|codexKeepManualApprovals|codexSafetyBufferingOff|codexSignInSeen)$/,
+]);
+/* Kept for this workspace. */
+const WORKSPACE = Object.freeze([
+  /^agentTower\.sessions\.closed$/, /^agentTower\.chat\.autoEdit$/, /^agentTower\.chat\.unseenReplies$/,
+  /^agentTower\.chat\.(sidebarConversation|sidebarStandby|tabHeirs|window|windowSession|toldWorkPlanNeedsOpenCode2|plusSettingsTakenHere)$/,
+  /^chat\.knownCommands\./, /^officialTabs\.(offered|oldExtensionsSeen)$/,
+]);
+const SECRET = 'agentTower.chat.bedrock.apiKey';
+
+/* t: { check, ext, home } where ext() runs code with the chat pages' test handle (api.test) and home is the run's home. */
+async function run(t) {
+  const { check } = t;
+  const keys = await t.ext('return api.test.storeKeys();').catch((e) => ({ error: e.message }));
+  check(!!keys && Array.isArray(keys.global) && Array.isArray(keys.workspace), "the extension's global and workspace state list their keys", keys);
+  if (!keys || !Array.isArray(keys.global)) return;
+  const of = (list, k) => list.some((re) => re.test(k));
+  const misplaced = [
+    ...keys.global.filter((k) => !of(GLOBAL, k)).map((k) => [k, 'global state', of(WORKSPACE, k) ? 'belongs in the workspace state' : 'not listed']),
+    ...keys.workspace.filter((k) => !of(WORKSPACE, k)).map((k) => [k, 'workspace state', of(GLOBAL, k) ? 'belongs in the global state' : 'not listed']),
+  ];
+  check(!misplaced.length, 'each key is kept where the table of states says: what holds for every window in the global state, what is this workspace\'s in its own', misplaced);
+  check(keys.global.length > 0 && keys.workspace.length > 0, 'the steps before this one left keys in both', { global: keys.global.length, workspace: keys.workspace.length });
+  check(![...keys.global, ...keys.workspace].includes(SECRET), 'the Amazon Bedrock key is in neither: it belongs in the secret storage');
+  const market = path.join(t.home, '.agent-tower', 'marketplace');
+  const plugins = ['claude', 'codex'].filter((a) => fs.existsSync(path.join(market, a)));
+  if (plugins.length) check(true, `the work plan plugin's copies for ${plugins.join(' and ')} are in one folder for the whole machine, ${market}`);
+  else console.log(`  note  no work plan plugin was copied into ${market} in this run, so where its copies go is not checked`);
+}
+
+module.exports = { run, GLOBAL, WORKSPACE };

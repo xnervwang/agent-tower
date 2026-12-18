@@ -3988,6 +3988,8 @@ function start(context, log, gate, channel, core) {
       moveOfficialTabs: () => offerOfficialTabs(true),
       /* What this workspace's state says of the offer: asked, and the replaced extensions seen at a start since. */
       officialTabsState: () => ({ asked: context.workspaceState.get(officialTabs.ASKED) === true, oldSeen: context.workspaceState.get(officialTabs.OLD_SEEN) === true }),
+      /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
+      storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),
       retitleTabs: (on) => {
         retitling = on !== false;
         if (retitling) for (const t of vscode.window.tabGroups.all.flatMap((g) => g.tabs)) if (ap.isChatTab(t) && t.isActive) retitleSoon(ap.sessionOfUri(t.input.uri));
