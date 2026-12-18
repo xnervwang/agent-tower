@@ -152,6 +152,18 @@ body:not([data-agent="Codex"]) .tool:is([data-tool="Grep" i], [data-tool="Glob" 
   content: ')';
 }
 
+/* A web fetch's and a web search's row keep their state (Fetched, Failed, Declined) at the end of the first line, as the
+   panel's do, the words wrapping beside it: a search's between its words, a fetch's address at any character from the
+   name's line on, rather than going whole onto a line of its own with the state on a third line under it, as it did in
+   a narrow page. The head does not wrap its parts as chat.css has other rows' heads do, by a rule as specific as that
+   one in a sheet that comes after it. */
+body:not([data-agent="Codex"]) .tool:is([data-tool="WebFetch" i], [data-tool="WebSearch" i]) > .tool-head:not(:has(> .tool-dir:not([hidden]))) {
+  flex-wrap: nowrap;
+}
+body:not([data-agent="Codex"]) .tool[data-tool="WebFetch" i] > .tool-head > .tool-lead > .tool-summary {
+  word-break: break-all;
+}
+
 /* The arrow that opens a row. The panel draws one only after the words that fold the row's box (a change's counts,
    Command while the request waits, a plan's +N), 3px after them and always; a row with no such words has none and
    gives it no room. So here a row's state takes no room while it is empty, and the arrow of a row without those words

@@ -371,8 +371,10 @@ async function run(t) {
               await sleep(800);
               for (const where of ['end', 'up']) {
                 const tag = `${kind}, ${ask} with a message queued after it, ${vw}px wide, the log ${where === 'end' ? 'at its end' : 'scrolled up 120px from its end'}`;
-                if (where === 'up') { await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight - l.clientHeight - 120; }); await sleep(400); }
-                const r = await f.evaluate(readClear, { where: where === 'end' ? 'end' : null, peek: true }).catch(() => null);
+                /* Scrolled there first and read a moment later: the rail is measured again in the frame after a scroll. */
+                await f.evaluate((up) => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight - l.clientHeight - up; }, where === 'up' ? 120 : 0);
+                await sleep(400);
+                const r = await f.evaluate(readClear, { where: null, peek: true }).catch(() => null);
                 readings.push({ kind, ask, want, low: false, where: `queued-${where}`, r });
                 if (!check(!!r && !!r.card && r.queued > 0, `${tag}: the request waits with the queued message after it`, r && { card: r.card, queued: r.queued })) continue;
                 if (r.railOn) {
