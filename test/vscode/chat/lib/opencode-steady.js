@@ -16,7 +16,10 @@
  *   - a shell command whose result says it exited with a non-zero code is a failed call naming the code at its row's
  *     end (OpenCode gives the code in its result's metadata; chat/src/opencode/mapper.js gives it as display.exitCode);
  *   - a thinking row whose thought lasted 3 seconds (the engine's durationMs, which chat/src/opencode/mapper.js and
- *     times.js give live and reopened) says so, and still does once the conversation is closed and opened again.
+ *     times.js give live and reopened) says so, and still does once the conversation is closed and opened again;
+ *   - with Focus view on, a turn of three texts and two runs of calls between them keeps all three texts, hides the
+ *     calls, and the grey line the host writes into the conversation (Chat renamed to: …, a row of kind localCommand)
+ *     stays, as chat.js focusKept keeps it; with Focus view off again the calls show.
  * The tab is closed at the end.
  */
 const oc = require('./opencode-turns');
@@ -157,6 +160,34 @@ async function run(t) {
     const back = await c.again();
     const reopened = back ? await t.until(async () => { const x = await label(); return x || null; }, 20000) : null;
     check(live === 'Thought for 3s' && reopened === 'Thought for 3s', 'a thinking row says how long the model thought, and still does when the conversation is opened again', { live, reopened });
+
+    // OS6. Focus view on an OpenCode page: every text stays, the calls go, and the host's grey line stays.
+    if (back) {
+      const TEXTS = ['Before the calls.', 'Between the calls.', 'After the calls.'];
+      await c.play([{ type: 'text', delta: TEXTS[0] }, { type: 'toolCall', id: 'os-f1', name: 'read', input: { filePath: 'notes.txt' } }, { wait: 100 },
+        { type: 'toolResult', id: 'os-f1', content: 'Some notes.', isError: false }, { type: 'text', delta: TEXTS[1] },
+        { type: 'toolCall', id: 'os-f2', name: 'bash', input: { command: 'true', description: 'Run true' } }, { wait: 100 },
+        { type: 'toolResult', id: 'os-f2', content: '', isError: false }], TEXTS[2], 'Read the notes, then run true.');
+      await c.ended(TEXTS[2]);
+      await c.send('/rename Focus check');
+      const RENAMED = 'Chat renamed to: Focus check';
+      const read = () => c.f.evaluate((a) => {
+        const seen = (e) => !!e && e.getClientRects().length > 0;
+        const replies = [...document.querySelectorAll('#log .msg.reply')];
+        const row = [...document.getElementById('log').children].filter((e) => e.textContent.includes(a.renamed)).pop() || null;
+        return { on: document.body.classList.contains('focus-view'), texts: a.texts.map((x) => replies.some((r) => seen(r) && r.textContent.includes(x))),
+          calls: [...document.querySelectorAll('#log .tool')].filter(seen).length,
+          renamed: !!row && seen(row), out: !!row && row.classList.contains('focus-out') };
+      }, { texts: TEXTS, renamed: RENAMED });
+      const named = await t.until(async () => { const x = await read(); return x.renamed ? x : null; }, 15000);
+      await c.f.click('#focusBtn');
+      const on = await t.until(async () => { const x = await read(); return x.on ? x : null; }, 10000);
+      check(!!named && !!on && on.texts.every(Boolean) && on.calls === 0 && on.renamed && !on.out,
+        'with Focus view on, an OpenCode turn keeps its three texts, the earlier two between calls too, hides its calls, and the grey line the host wrote stays', { named, on });
+      await c.f.click('#focusBtn');
+      const off = await t.until(async () => { const x = await read(); return !x.on ? x : null; }, 10000);
+      check(!!off && off.calls >= 2 && off.renamed, 'with Focus view off again the calls show', off);
+    }
   } finally {
     await c.close();
   }
