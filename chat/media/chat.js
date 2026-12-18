@@ -9344,11 +9344,12 @@
            draws this row again as it folds, unfolds or is answered). */
         if (HR) HR.paint(entry, HR.holds(item, card), freed);
         /* How a call ended, where it folds the row's change, is a button with the caret after it (claude-ended-fold.js),
-           and so is the change's count, or a write's count of its lines while no request holds the row or its folded
-           card frees it, and Command while a command's request waits; after HR, which gives a row that is not held its
-           arrow back, as this hides the row's arrow for the caret's. */
+           and so is the change's count (its figures, or a whole text's count of its lines alone, a notebook cell's
+           "1 line"), or a write's count of its lines while no request holds the row or its folded card frees it, and
+           Command while a command's request waits; after HR, which gives a row that is not held its arrow back, as this
+           hides the row's arrow for the caret's. */
         if (EFOLD) EFOLD.paint(entry.state, EFOLD.folds({ item, words: entry.state.textContent, declined, failed: !!failedWord, change })
-          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del)'), lines: !!lines, freed, waiting, change })
+          || EFOLD.counts({ counted: !!entry.state.querySelector(':scope > :is(.n-add, .n-del, .n-lead)'), lines: !!lines, freed, waiting, change })
           || EFOLD.commands({ words: entry.state.textContent, shut: shut && waiting })
           || (listed && SCT.foldOf(entry.countEnd)), entry.open);
         /* The head is then no button of its own, as the panel's: Tab reaches that button, not the head before it. */
