@@ -276,5 +276,5 @@ test('the sidebar\'s home page names a hidden model config.toml names by Codex\'
   const listed = await homeOf(SOL.id, 'low');
   assert.deepEqual([listed.model.hidden, HOMEPAGE.modelLabel(listed.model, SOL.id, 'low')], [undefined, '6.2 Sol Light'], 'a model Codex lists is as before');
   const unknown = await homeOf('codex/my-own', 'medium');
-  assert.deepEqual([unknown.model.hidden, HOMEPAGE.modelLabel(unknown.model, 'codex/my-own', 'medium')], [undefined, 'Custom Medium'], 'and one Codex does not have is Custom');
+  assert.deepEqual([unknown.model.hidden, HOMEPAGE.modelLabel(unknown.model, 'codex/my-own', 'medium')], [undefined, 'my-own Medium'], 'and one Codex does not have by its own name, as the pill names it');
 });
