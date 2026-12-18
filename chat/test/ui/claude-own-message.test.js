@@ -5,8 +5,9 @@
 'use strict';
 /*
  * The rules media/claude-own-message.css draws your message by on every agent's page: the box's fill and room, Show
- * more on its own row and the opened box held to two fifths of the window, the code in it, the button shown on
- * pointing at it and the pinned copy's arrow, with the sheet's place among the page's style sheets.
+ * more and Show less on the message's last line (own-message-fold-room.test.js measures where) and the opened box held
+ * to two fifths of the window, the code in it, the button shown on pointing at it and the pinned copy's arrow, with the
+ * sheet's place among the page's style sheets.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -36,11 +37,12 @@ test('the box has 7px above and below, 11px after, its words 12px in, and a 1px 
   assert.ok(/^border-width: 1px 1px 1px 3px;/.test(rule('body:not(.vscode-high-contrast)[data-agent] .msg.user .user-box')));
 });
 
-test('Show more and Show less sit on a 24px row of their own, in the text colour on the box\'s own fill, with the panel\'s caret', () => {
+test('Show more and Show less are a line and 1.5px high, in the text colour on the box\'s own fill, with the panel\'s caret', () => {
   const b = rule(`${P} .msg.user .fold-less`);
-  assert.ok(b.startsWith('position: static;'), b);
-  assert.ok(/min-height: max\(24px, /.test(b), b);
+  assert.ok(/min-height: calc\(var\(--fold-line\) \+ 1\.5px\);/.test(b), b);
   assert.ok(/color: var\(--at-fg\); background: var\(--own-bg\); box-shadow: inset 0 0 0 1px transparent;/.test(b), b);
+  assert.strictEqual(rule(`${P} .msg.user .fold-more`, true), 'position: absolute; right: -3px; bottom: -4px; margin: 0;', 'Show more over the end of the last line');
+  assert.strictEqual(rule(`${P} .msg.user .fold-less`, true), 'position: static; margin: calc(1.5px - var(--fold-line)) -3px -3px auto;', 'Show less pulled up onto it');
   assert.strictEqual(rule(`${P} .msg.user .fold-less > .fold-caret`), 'flex: none; width: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px); '
     + 'height: clamp(10px, round(down, var(--vscode-chat-font-size, 13px) - 1px, 2px), 24px); margin: 0 1px; rotate: 90deg; fill: none; stroke: currentColor; '
     + 'stroke-width: 1.67; stroke-linecap: round; stroke-linejoin: round;');
@@ -99,6 +101,8 @@ test('every rule but the code\'s and the first message\'s room is for every agen
   const heads = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+(?=\{)/g).flatMap((h) => h.split(',')).map((h) => h.trim());
   assert.ok(heads.length >= 40);
   for (const h of heads) {
+    /* The property the fold buttons are sized by, registered so that it holds the box's own line height. */
+    if (h.startsWith('@')) { assert.equal(h, '@property --fold-line', h); continue; }
     if (/ \.msg\.user \.bubble code$/.test(h)) assert.match(h, /^body(\.[\w-]+)?:not\(\[data-agent="Codex"\]\) /, h);
     /* On Claude Code and OpenCode pages the first message sits 30px under the log's top, where the Claude Code panel
        puts its first turn. */

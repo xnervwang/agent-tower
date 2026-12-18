@@ -383,6 +383,7 @@ const NEEDS = {
   'claude-ask-room': [],
   'claude-call-marks': [],
   'claude-own-message': [],
+  'own-message-fold-room': [],
   'claude-ring-empty': [],
   'claude-reply-prose': [],
   'claude-menu-look': [],
@@ -533,6 +534,7 @@ const NEEDS = {
   'corpus-empty-rows': ['corpus-windows'],
   'corpus-switch': [],
   'corpus-closed-carry': ['corpus-switch'],
+  'corpus-switch-shells': [],
   'shells-upgrade': [],
 };
 /* The step that makes the conversation the others work in; it runs whenever any step of NEEDS runs. */

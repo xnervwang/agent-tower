@@ -10,17 +10,18 @@
  *   OM1 the box: 7px above and below its words and 11px after them inside a 1px edge, the bar 3px wide and the words
  *       9px after it, filled with the bar's blue over the text colour a tenth (a light theme: 7%) of the way into the
  *       page's colour; the first row of the log, the one-line message, has its box 30px under the log's top;
- *   OM2 folded, the long one's Show more is on a row of its own under the faded lines, a pixel over them, at the
- *       box's right, 24px high, in the text colour on the box's own fill (the bar's blue in it), with the panel's 12px
- *       caret in lines turned down; opened, the words are at most two fifths of the window high and the box 16px more
+ *   OM2 folded, the long one's Show more is over the right end of its last, faded line, taking no row of its own,
+ *       its foot 4px under the words' foot, a line and 1.5px high, in the text colour on the box's own fill (the bar's
+ *       blue in it), with the panel's 12px caret in lines turned down; opened, the words are at most two fifths of the
+ *       window high and the box 16px more
  *       with its padding and edge, its words scrolling in it by a bar 8px wide with a 4px rounded thumb clear of the
  *       corners by 30px and 8px, Show less at its foot with the caret turned up; folded again it is as it was;
  *   OM3 the code in it is in the strong ink at 9/10 of the words' size; OM4 pointed at, the one-line message shows Fork
  *   or rewind as a 24px square inside the box at its right, on the
  *       message's fill;
  *   OM5 the pinned copy keeps 35px at its right for its 24px arrow, and closed runs its words on as one paragraph;
- *   OM6 in a high contrast theme the folded message's last lines do not fade and Show more's underline is under its
- *       words alone, its arrow drawn without a character; on a screen of one device pixel to the CSS pixel the plus of
+ *   OM6 in a high contrast theme the folded message's last lines do not fade, Show more is on a row of its own under
+ *       them and its underline is under its words alone, its arrow drawn without a character; on a screen of one device pixel to the CSS pixel the plus of
  *       the message box sits half a pixel right of and below the middle of its button.
  * Colours are compared as the page resolves the theme's variables, sizes to 0.5px; the box's height, which a zoomed-out
  * window lays on whole screen pixels with its edges, measured from the edges as drawn, to a screen pixel in that case
@@ -130,8 +131,8 @@ async function run(t) {
       check(near(r.firstTop, 30), `${tag}: the box of the one-line message, the log's first row, is 30px under the log's top, as is the panel's first message (${r.firstTop}px)`, { firstTop: r.firstTop });
       check(s.bg === s.want.tint && s.bg === s.want.bg, `${tag}: it is filled with the bar's blue over the text colour ${tag === 'light' ? '7%' : 'a tenth'} of the way into the page's colour, ${s.want.tint}`, { bg: s.bg, want: s.want });
       // OM2. Folded.
-      check(!!l.more.arrow && l.more.position === 'static', `${tag}: Show more has its arrow, on a row of its own`, l.more);
-      check(near(l.more.rect.top, l.clip.bottom - 1) && near(l.more.rect.height, 24), `${tag}: Show more is under the faded lines, a pixel over them as the panel's is, 24px high`, { more: l.more.rect, clip: l.clip });
+      check(!!l.more.arrow && l.more.position === 'absolute', `${tag}: Show more has its arrow, taking no row of its own`, l.more);
+      check(near(l.more.rect.bottom, l.clip.bottom + 4) && near(l.more.rect.height, l.line + 1.5), `${tag}: Show more is over the end of the last, faded line, its foot 4px under the words' foot, a line and 1.5px high`, { more: l.more.rect, clip: l.clip, line: l.line });
       check(l.more.arrowSides.join() === '1px,1px', `${tag}: Show more's arrow has a pixel at either side, as the panel's caret`, l.more.arrowSides);
       check(near(l.more.rect.right, l.box.right - 1 - 11 + 3), `${tag}: Show more is at the box's right`, { more: l.more.rect, box: l.box });
       check(l.more.color === l.want.read && l.more.bg === l.want.bg && l.more.bg === l.bg, `${tag}: Show more is in the text colour ${l.want.read} on the box's own fill ${l.want.bg}, the bar's blue in it`, { more: l.more, want: l.want, box: l.bg });
@@ -141,7 +142,7 @@ async function run(t) {
       // OM3. Code.
       check(!!l.code && l.code.color === l.want.color && near(l.code.size, l.code.words * 0.9), `${tag}: the code in it is in the strong ink ${l.want.color} at nine tenths of the words' size`, l.code);
       const look = { features: ['claude-own-message'], part: common.EDITOR,
-        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word ONE" in a filled box with a blue bar at its left, its reply ONE, then the long message folded to about eight lines whose last lines fade out, and under the faded lines, at the box's right on a row of its own, a small "Show more" button with a down arrow. The button does not cover any words; the code words in the message are in small code boxes.` };
+        expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word ONE" in a filled box with a blue bar at its left, its reply ONE, then the long message folded to about eight lines whose last lines fade out, and at the right end of the last, faded line a small "Show more" button with a down arrow, the box ending just under that line. The button covers no words of the lines above the faded one, and there is no empty strip under the faded line; the code words in the message are in small code boxes.` };
       if (tag === 'dark') await shot('claude-own-message-01-folded-dark', look);
       else await shot('claude-own-message-02-folded-light', look);
       // OM2. Opened.
@@ -205,6 +206,7 @@ async function run(t) {
     const hc = await when((x) => x.theme === 'hc' && x.long && x.long.more);
     if (check(!!hc, 'high contrast: the long message folded with Show more', hc || await read())) {
       check(hc.long.fade === 'none', 'high contrast: the folded message\'s last lines are shown whole, with no fade', { fade: hc.long.fade });
+      check(hc.long.more.position === 'static' && hc.long.more.rect.top >= hc.long.clip.bottom - 1.5, 'high contrast: with no fade to lie over, Show more is on a row of its own under the lines', { more: hc.long.more.rect, clip: hc.long.clip });
       check(hc.long.more.deco === 'underline' && hc.long.more.arrowCut, 'high contrast: Show more\'s words are underlined and its arrow is drawn without a character, so that the underline is under the words alone', hc.long.more);
       await shot('claude-own-message-05-folded-hc', { features: ['claude-own-message'], part: common.EDITOR,
         expect: 'The same tab in the Default High Contrast theme: the long message folded, its last shown lines in full white with no fade toward the bottom, and under them at the box\'s right "Show more" with a line under the words only and a short bold down arrow after them with no line under the arrow.' });
