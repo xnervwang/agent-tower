@@ -263,19 +263,22 @@ async function run(t) {
   await yf.press('#input', 'Enter');
   const working = await until(() => yf.evaluate(() => document.body.dataset.status === 'working' || null), 20000);
   const queuedAnswer = request('codex', CX, 'Check the docs once this turn is over.');
-  /* The queue, the log's last row: the message drawn as Docs pass's messages are, with a dashed edge and Queued. */
+  /* The queue, the log's last row but for the working line, which an OpenCode page draws under a queue that holds a
+     message: the message drawn as Docs pass's messages are, with a dashed edge and Queued. */
   const chips = () => yf.evaluate(() => [...document.querySelectorAll('#queued .queued-msg')].map((c) => {
     const from = c.querySelector('.queued-from'), box = c.querySelector('.user-box'), mark = c.querySelector('.peer-mark');
+    const after = [];
+    for (let e = document.getElementById('queued').nextElementSibling; e; e = e.nextElementSibling) after.push(e.id || e.className);
     return { peer: c.classList.contains('peer'), from: from ? from.textContent : '', tip: from ? from.title : '', mark: mark ? mark.textContent : '',
       text: (c.querySelector('.bubble') || {}).textContent || '', edge: getComputedStyle(box).borderTopStyle, fill: getComputedStyle(box).backgroundColor,
-      state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(), last: document.getElementById('log').lastElementChild === document.getElementById('queued') };
+      state: ((c.querySelector('.queued-state') || {}).textContent || '').trim(), after, last: after.every((e) => e === 'status') };
   }));
   const chip = await until(async () => (await chips()).find((c) => c.peer) || null, 15000);
   check(!!working && !!chip && chip.from === 'Docs pass' && chip.tip === 'Message from Docs pass' && chip.text === 'Check the docs once this turn is over.'
     && chip.mark === 'D' && chip.fill === 'rgba(128, 128, 128, 0.12)' && chip.edge === 'dashed' && chip.state === 'Queued' && chip.last,
   "during a turn Docs pass's message waits at the end of the conversation, drawn as its messages are, with its name, a dashed edge and Queued", { working: !!working, chip });
   await picture('mc5-message-queued', { features: ['message from another conversation', 'queue'],
-    expect: 'A turn is running in Fix CI: a stop button shows at the right end of the message box. At the end of the conversation, after its last row, one queued message drawn as Docs pass\'s messages are: a round mark with "D", "Docs pass" in grey above a faint grey box with a dashed edge holding "Check the docs once this turn is over.", and "Queued" in small grey words at the box\'s top right. Nothing of it shows over the message box, which is empty.' });
+    expect: 'A turn is running in Fix CI: a stop button shows at the right end of the message box. At the end of the conversation, after its last row, one queued message drawn as Docs pass\'s messages are: a round mark with "D", "Docs pass" in grey above a faint grey box with a dashed edge holding "Check the docs once this turn is over.", and "Queued" in small grey words at the box\'s top right; under it, the line that shows the turn working. Nothing of it shows over the message box, which is empty.' });
   const fromQueue = await queuedAnswer;
   const later = await rowsSettle(yf, 6);
   const r6 = later && later.rows[5];
