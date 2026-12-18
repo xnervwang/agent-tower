@@ -50,7 +50,9 @@ async function readColours() {
     document.body.append(box);
   }
   for (const e of box.querySelectorAll('*')) getComputedStyle(e).backgroundColor;
-  await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => null)));
+  /* Transitions alone: the page's spinners run on and never finish. Two seconds at most. */
+  const eased = Promise.all(document.getAnimations().filter((a) => a.transitionProperty).map((a) => a.finished.catch(() => null)));
+  await Promise.race([eased, new Promise((done) => setTimeout(done, 2000))]);
   const s = (sel) => getComputedStyle(box.querySelector(sel));
   const ring = document.querySelector('#ring circle.fill');
   const send = s('#cpc-send');
