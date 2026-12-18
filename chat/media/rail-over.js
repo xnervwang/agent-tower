@@ -14,10 +14,13 @@
  * strip; the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
  * the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
  * suggestion of Approve for me (codex-composer.js) waits in the message box's place as such a request does and counts
- * as one; it never settles, it goes. Measured again in the next frame once a request is painted, opens, settles or
+ * as one; it never settles, it goes. A request in the log scrolled out above the log's top, all of it, does not count:
+ * the rail, below it, cannot meet it. Measured again in the next frame once a request is painted, opens, settles or
  * goes, and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again;
- * once the page has drawn a whole view it was sent again (measure), which can take away a request without painting
- * it; and as a request's figure is drawn or hidden.
+ * as the log scrolls while a request waits, which moves a request in the log that is not its last row (a message you
+ * queued while it waits comes after it, and the log following its end pushes the request up); once the page has drawn a
+ * whole view it was sent again (measure), which can take away a request without painting it; and as a request's figure
+ * is drawn or hidden.
  *
  * Every length is the layout's own in CSS pixels, as getBoundingClientRect gives it: a window drawn at a scale that is
  * not a whole number (a zoomed-out or scaled screen) lays some edges on whole screen pixels, so that a box can be a
@@ -78,9 +81,13 @@
         if (watch) watch.unobserve(c);
         c.classList.remove('rail-by');
       }
-      const asks = [...document.querySelectorAll(ASKS)].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
-      for (const c of asks) if (watch && !watched.has(c)) { watched.add(c); watch.observe(c); }
-      const top = asks.length ? Math.min(...asks.map(topOf)) - mid.getBoundingClientRect().top : null;
+      const open = [...document.querySelectorAll(ASKS)].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
+      for (const c of open) if (watch && !watched.has(c)) { watched.add(c); watch.observe(c); }
+      const midTop = mid.getBoundingClientRect().top;
+      /* Those of the log all scrolled out above its top are past the rail. */
+      const asks = open.filter((c) => !(c.parentElement && c.parentElement.id === 'log') || c.getBoundingClientRect().bottom > midTop);
+      for (const c of open) if (!asks.includes(c) && c.classList.contains('rail-by')) c.classList.remove('rail-by');
+      const top = asks.length ? Math.min(...asks.map(topOf)) - midTop : null;
       const at = top === null ? '' : `${onDots(top)}px`;
       if (rail.style.getPropertyValue('--rail-ask-top') !== at) {
         if (at) rail.style.setProperty('--rail-ask-top', at);
@@ -116,6 +123,16 @@
       if (!watch && typeof ResizeObserver === 'function') {
         watch = new ResizeObserver(() => { if (!frame) keep(); });
         for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) watch.observe(n); }
+        /* The log scrolled moves a request in it, which changes none of these sizes: measured once a frame while one
+           waits. */
+        const log = document.getElementById('log');
+        if (log && typeof log.addEventListener === 'function') {
+          log.addEventListener('scroll', () => {
+            if (frame || !watched.size) return;
+            if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
+            else keep();
+          }, { passive: true });
+        }
       }
       /* A figure drawn or hidden, and the theme (a high contrast one hides it), change no size the watch above sees. */
       if (!shown && typeof MutationObserver === 'function') {

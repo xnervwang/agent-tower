@@ -26,6 +26,10 @@
  *     column has the panel's 16px margin at both sides, the scrollbar counted in the right one, and at rest the rail is
  *     not drawn and takes no clicks; once the log is scrolled by the wheel it shows, and is read as above, but for the
  *     words of the log, which it stands over while it is in use.
+ * The command's approval is read again at about 700 and 300 pixels with a message of yours queued while it waits, which
+ * the log shows after it and which pushes it up as the log follows its end: at the log's end and scrolled up 120px, the
+ * rail ends 4px over the request and the points by its top right corner and at its right edge are the request's, or the
+ * rail is hidden for want of room.
  * Both cases are seen on each page. In the short window, the rail comes back as the window grows tall again with the
  * request still waiting, standing over it, and, back in the short window, once the request is answered. A question a
  * Claude Code page puts in the message box's place stays there when the next view is posted, so it is the last of that
@@ -45,6 +49,8 @@ const WIDTHS = [300, 700, 1200];
 /* The window's height where the rail has no room over a request, and the widths read there. */
 const SHORT = 560;
 const SHORT_WIDTHS = [300, 700];
+/* The widths a request is read at with a message queued after it. */
+const QUEUED_WIDTHS = [700, 300];
 /* How close a page's width has to come to the width wanted. */
 const FIT = 24;
 /* The gap the rail keeps above the request under it, and the room it needs above and below itself to show
@@ -56,8 +62,9 @@ const EDGE = 16;
 const PLAN = '## Plan\n\n1. Split the parser into a reader and a checker.\n2. Stream files over 5 MB.\n3. Update the docs.';
 
 /* The view of a conversation of `engine` ('claude' or 'opencode'): TURNS turns of a message and a reply of a few
-   lines, then one that waits on the request `ask` ('approval', 'question' or 'plan'), or with `settled` has it answered. */
-function viewOf(engine, ask, now, settled) {
+   lines, then one that waits on the request `ask` ('approval', 'question' or 'plan'), or with `settled` has it answered;
+   with `queued` a message of yours queued while it waits, which the log shows after it. */
+function viewOf(engine, ask, now, settled, queued) {
   const at = (s) => now - 3600000 + s * 1000;
   const events = [];
   for (let i = 0; i < TURNS; i++) {
@@ -86,6 +93,7 @@ function viewOf(engine, ask, now, settled) {
       : { type: 'permissionSettled', requestId: ask === 'plan' ? 'rc-plan-1' : 'rc-req-1', decision: 'deny', choice: 'decline', at: at(t0 + 5) });
   }
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine });
+  if (queued) events.push({ type: 'ui.queued', text: 'Then run the linter too, and say what it finds in the parser.', at: at(t0 + 4) });
   s = vm.reduceAll(events, s, now);
   return vm.toView(s);
 }
@@ -185,6 +193,8 @@ function readClear(arg) {
     corner: cb ? [pointOwn(cb.right - round - 1.5, cb.top + 1.5), pointOwn(cb.right - 1.5, cb.top + round + 1.5)] : null,
     edge: cb ? pointOwn(cb.right - 2, (cb.top + cb.bottom) / 2) : null,
     message: shownEl(message) ? box(message) : null,
+    /* Your messages queued in the log after the open request (chat.js keeps #queued at the log's end). */
+    queued: card ? [...log.querySelectorAll('#queued > .queued-msg')].filter((q) => shownEl(q) && (card.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING)).length : 0,
     overlap: meets(cb, rb), figureOverlap: meets(figure, rb), under, cut,
   };
 }
@@ -347,6 +357,31 @@ async function run(t) {
             const vw = await widthOf(want);
             if (!check(Math.abs(vw - want) <= FIT, `${kind}, ${ask}: the page is brought to about ${want} pixels wide`, { want, got: vw })) continue;
             await measure(ask, want, vw, false);
+          }
+          if (ask === 'approval') {
+            /* A message queued while the request waits comes after it in the log, which follows its end and pushes the
+               request up: the rail stays over it, read at the log's end and after it is scrolled up a little. */
+            for (const want of QUEUED_WIDTHS) {
+              const vw = await widthOf(want);
+              if (!check(Math.abs(vw - want) <= FIT, `${kind}, ${ask} with a message queued: the page is brought to about ${want} pixels wide`, { want, got: vw })) continue;
+              await again();
+              await f.evaluate((v) => window.postMessage({ type: 'update', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(engine, ask, Date.now(), false, true));
+              await sleep(800);
+              for (const where of ['end', 'up']) {
+                const tag = `${kind}, ${ask} with a message queued after it, ${vw}px wide, the log ${where === 'end' ? 'at its end' : 'scrolled up 120px from its end'}`;
+                if (where === 'up') { await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight - l.clientHeight - 120; }); await sleep(400); }
+                const r = await f.evaluate(readClear, { where: where === 'end' ? 'end' : null, peek: true }).catch(() => null);
+                readings.push({ kind, ask, want, low: false, where: `queued-${where}`, r });
+                if (!check(!!r && !!r.card && r.queued > 0, `${tag}: the request waits with the queued message after it`, r && { card: r.card, queued: r.queued })) continue;
+                if (r.railOn) {
+                  check(!r.overlap && !r.figureOverlap && r.rail.bottom <= r.top - OVER + 0.5, `${tag}: the rail ends ${OVER}px over the request, meeting neither it nor its figure`,
+                    { card: r.card, top: r.top, figure: r.figure, rail: r.rail });
+                  check(r.corner.every((x) => x.own) && r.edge.own, `${tag}: the elements by the request's top right corner and at the middle of its right edge are the request`, { corner: r.corner, edge: r.edge, rail: r.rail });
+                } else check(r.railHidden && r.railBy, `${tag}: with no room over the request, the rail is hidden`, { railHidden: r.railHidden, railBy: r.railBy });
+              }
+            }
+            await f.evaluate((v) => window.postMessage({ type: 'reset', items: v.items, head: v.head, now: Date.now() }, '*'), viewOf(engine, ask, Date.now()));
+            await sleep(800);
           }
           await update('window', 'zoomLevel', 0);
           await heightTo(SHORT);
