@@ -231,6 +231,7 @@ const stepGuard = require('./lib/step-guard');
 const shotPlace = require('./lib/shot-place');
 const { stepLog } = require('./lib/step-log');
 const { KNOWN } = require('./lib/known');
+const codexNetGuard = require('../lib/codex-net-guard');
 
 /*
  * The real backend's AWS profile in the window's own home: <home>/.aws/config holds the profile of --aws-profile with
@@ -432,6 +433,21 @@ async function main() {
     Object.assign(env, real ? Object.fromEntries(Object.entries(homes.set).filter(([k]) => !/^XDG_/.test(k))) : homes.set);
   }
   if (process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
+  /* Every codex the run's windows can start goes through test/vscode/lib/codex-net-guard.js: the one Codex's extension
+     ships, in each profile that has it (guardCodex(), after the installs), and the first one on PATH. The CODEX_HOME of
+     a window with one of them gets a model provider on this machine, and a connection the guard refuses, or a codex it
+     does not start, fails the step under way (the watch once check() is there). */
+  const netGuard = await codexNetGuard.start({ dir: path.join(root, 'codex-net-guard') });
+  const guarded = { path: codexNetGuard.guardPath(env, netGuard), wrapped: [], skipped: [] };
+  if (guarded.path) console.log(`  note  codex-net-guard: the codex on PATH (${guarded.path}) runs through the guard`);
+  const guardCodex = (exts, codexHome) => {
+    const g = codexNetGuard.guardExtensions(exts, netGuard);
+    const fresh = g.wrapped.filter((f) => !guarded.wrapped.includes(f));
+    guarded.wrapped.push(...fresh);
+    for (const s of g.skipped) if (!guarded.skipped.includes(s.why)) { guarded.skipped.push(s.why); console.log(`  note  codex-net-guard: ${s.why}`); }
+    if (g.wrapped.length || g.skipped.length || guarded.path) codexNetGuard.writeLocalConfig(codexHome);
+    return fresh;
+  };
   const code = cliOf(exe);
   const neighbours = TITLE_ORDER ? [flag('--claude-code', 'anthropic.claude-code'), flag('--codex', 'openai.chatgpt')] : [];
   for (const ext of [vsix, ...neighbours]) {
@@ -439,6 +455,7 @@ async function main() {
     if (r.status !== 0) throw new Error(`installing ${ext} failed: ${r.out}`);
   }
   console.log(code(['--list-extensions', '--show-versions', `--extensions-dir=${p.exts}`, `--user-data-dir=${p.user}`], env).out);
+  guardCodex(p.exts, p.codexHome);
   /* The steps run with the engines in the window; lib/agent-host.js turns the conversation host on for its own. */
   writeSettings(p.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false, ...(OPENCODE ? { 'agentTower.chat.opencode.path': OPENCODE } : {}),
     ...(real ? { 'agentTower.chat.bedrock.profile': AWS.profile, 'agentTower.chat.bedrock.region': AWS.region } : {}), ...(RESTRICTED ? restricted.TRUST_SETTINGS : {}) });
@@ -484,6 +501,7 @@ async function main() {
     return false;
   };
 
+  const stopNetWatch = codexNetGuard.watch(netGuard, (e) => check(false, `codex-net-guard: ${codexNetGuard.describe(e)}`, e));
   const w = await open({ exe, profile: p, env, playwright, log: path.join(OUT, 'vscode.log'), trust: RESTRICTED });
   win = w;
   const { page, call } = w;
@@ -5672,11 +5690,20 @@ async function main() {
         if (r.status !== 0) throw new Error(`installing ${x} for VS Code ${name} failed: ${r.out}`);
       }
       writeSettings(q.user, settings);
+      /* Codex's extension, installed here or brought by one that depends on it, and any release of it put in while the
+         VS Code runs, go through the guard too. */
+      const codexHome = qEnv.CODEX_HOME || path.join(qEnv.HOME || home, '.codex');
+      guardCodex(q.exts, codexHome);
+      const rewrap = setInterval(() => {
+        try { for (const f of guardCodex(q.exts, codexHome)) console.log(`  note  codex-net-guard: ${f} came while VS Code ${name} ran and was stood in for then`); } catch (e) { console.log(`  note  codex-net-guard: ${e.message}`); }
+      }, 1000);
+      rewrap.unref();
       const v = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${name}.log`) });
       const ext2 = (body, arg, ms) => v.call(`${CHAT} ${body}`, arg, ms);
       if (tower) await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
       /* Its logs, every window's, go to <out>/vscode-logs-<name> as it closes. */
       const close = async () => {
+        clearInterval(rewrap);
         await v.close();
         try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, `vscode-logs-${name}`), { recursive: true }); } catch (e) { console.log(`  note  the logs of VS Code ${name} were not copied: ${e.message}`); }
       };
@@ -5702,6 +5729,12 @@ async function main() {
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
   } finally {
     await closeWindow();
+    stopNetWatch();
+    netGuard.stop();
+    const netEvents = netGuard.events();
+    fs.writeFileSync(path.join(OUT, 'codex-net-guard.json'), JSON.stringify({ path: guarded.path, wrapped: guarded.wrapped, skipped: guarded.skipped, events: netEvents }, null, 2));
+    console.log(`  note  codex-net-guard: ${guarded.wrapped.length} of Codex's extension's codex and ${guarded.path ? 'the' : 'no'} codex on PATH ran through the guard; `
+      + `${netEvents.filter((e) => e.kind !== 'local').length} refused, ${netEvents.filter((e) => e.kind === 'local').length} to this machine (<out>/codex-net-guard.json)`);
     if (real) console.log(`  note  ${stopLeftovers(xdgEnv.XDG_STATE_HOME)}`);
     /* Each run's folders, VS Code's profile among them, take tens of megabytes; a failed run's stay for its logs. */
     if (failed) console.log(`  note  the temporary root is kept for its logs: ${root}`);

@@ -1,0 +1,649 @@
+// BSD 3-Clause License
+// Copyright (c) 2026, Xnerv Wang
+// All rights reserved.
+
+'use strict';
+/*
+ * Keeps the codex programs the tests start from reaching anything but this machine. What a codex reaches (Codex 0.179):
+ * its model requests go where the model provider of its config.toml points (the built-in openai provider reads
+ * openai_base_url there and not OPENAI_BASE_URL, so without one they go to api.openai.com or chatgpt.com); its
+ * app-server, at every start, fetches the curated plugins from GitHub (git ls-remote, then api.github.com, then
+ * chatgpt.com's backend) while features.plugins is on, as it is by default; where analytics is on, as Codex's own
+ * extension starts it (--analytics-default-enabled), it sends its metrics to OpenAI's Statsig endpoint; a sign-in adds
+ * ChatGPT's backend and the token refreshes. Codex's HTTP client (reqwest's default) and its WebSocket dialer
+ * (tokio-tungstenite with its proxy feature) both take their proxy from HTTPS_PROXY, HTTP_PROXY, ALL_PROXY and NO_PROXY,
+ * and git, which the plugin sync runs, takes the same through curl.
+ *
+ *   start({ dir })          the guard: a proxy, in a process of its own, on 127.0.0.1 that answers a connection to any
+ *                           other host with 403 and records it in <dir>/events.jsonl (one JSON object a line, kind
+ *                           'connect' or 'http', with the host and port asked for), and passes one to 127.0.0.1,
+ *                           localhost or ::1 on (kind 'local'). Resolves with { dir, port, url, env(), events(), stop() };
+ *                           env() is the variables that send a program's connections to it.
+ *   watch(guard, onEvent)   calls onEvent with each event but 'local' as soon as it is recorded (it reads every 200 ms),
+ *                           a refused start (kind 'refused') among them. Returns a function that stops it after reading
+ *                           once more.
+ *   describe(event)         one line on an event, naming what was asked for.
+ *   checkConfig({ codexHome, cwd, args, env })
+ *                           { ok, problems, providers }: whether each model provider the configuration selects has its
+ *                           address on 127.0.0.1, localhost or ::1: the top level's model_provider (openai when none),
+ *                           the profile in use and every profile, read from /etc/codex/config.toml, CODEX_HOME's and
+ *                           each .codex/config.toml from the project's root (its .git) down to `cwd`, and the -c and
+ *                           --profile of `args`.
+ *                           A problem names the key and its file.
+ *   writeLocalConfig(codexHome, { baseUrl })
+ *                           adds to CODEX_HOME's config.toml, keeping all it holds, what keeps a codex on this machine:
+ *                           a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing answers) when it names
+ *                           none, and, where they are not set, analytics off, the metrics exporter none and the plugins
+ *                           feature off. Returns the file.
+ *   wrap(real, at, guard)   writes at `at` a program (bash) that runs checkConfig as codex would see it (its CODEX_HOME,
+ *                           its folder, its arguments) and then `real` under the name it was started by, with env()'s
+ *                           variables; a refused start is recorded and exits 1, and its reason goes to stderr.
+ *   guardExtensions(dir, guard)
+ *                           puts such a program in place of the codex that each openai.chatgpt folder in extensions
+ *                           folder `dir` ships, which Codex's own panel runs and Agent Tower runs for a channel that
+ *                           names no program. The codex moves to bin/<platform>/.codex-net-guard/, beside links to the
+ *                           files it finds next to itself. Returns { wrapped, skipped }. On Windows a codex.exe cannot be
+ *                           stood in for by a script, so each is skipped with the reason: there only checkConfig guards.
+ *   guardPath(env, guard)   the same for the first codex on env's PATH: a folder holding the program is put first on
+ *                           env.PATH. Returns the codex stood in for, or ''.
+ *
+ * As a program: `node codex-net-guard.js --serve <dir>` is the proxy, which ends when its stdin does, and
+ * `node codex-net-guard.js --check <dir> [codex's arguments]` is the check a wrapper runs.
+ */
+const cp = require('child_process');
+const fs = require('fs');
+const http = require('http');
+const net = require('net');
+const os = require('os');
+const path = require('path');
+
+const LOCAL_HOSTS = Object.freeze(['127.0.0.1', 'localhost', '::1']);
+const NO_PROXY = LOCAL_HOSTS.join(',');
+const OFFICIAL = 'openai.chatgpt';
+const EVENTS = 'events.jsonl';
+const PORT_FILE = 'port';
+/* The folder beside a wrapper that holds the codex it runs. */
+const HIDDEN = '.codex-net-guard';
+/* The first lines of a wrapper say this, so that it is not wrapped again. */
+const MARK = 'codex-net-guard wrapper';
+const PROVIDER = 'local-test';
+/* Port 9 (discard): no test listens there, so a turn sent to it fails on this machine. */
+const NOWHERE = 'http://127.0.0.1:9/v1';
+/* Built-in model providers whose address is on this machine unless CODEX_OSS_BASE_URL moves it. */
+const LOCAL_BUILT_IN = Object.freeze({ ollama: 'http://localhost:11434/v1', lmstudio: 'http://localhost:1234/v1' });
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function isLocalHost(h) {
+  return LOCAL_HOSTS.includes(String(h || '').toLowerCase().replace(/^\[(.*)\]$/, '$1'));
+}
+function isLocalUrl(u) {
+  try {
+    const url = new URL(String(u));
+    return /^(https?|wss?):$/.test(url.protocol) && isLocalHost(url.hostname);
+  } catch (_) { return false; }
+}
+
+/* ---------- config.toml ---------- */
+
+/* TOML as far as Codex's configuration uses it: tables, arrays of tables, dotted and quoted keys, strings of the four
+   kinds, numbers, booleans, arrays and inline tables; a date is kept as its text. Throws with the line of an error. */
+function parseToml(text, file = 'config.toml') {
+  const root = {};
+  let cur = root;
+  let i = 0, line = 1;
+  const n = text.length;
+  const fail = (msg) => { throw new Error(`${file}:${line}: ${msg}`); };
+  const skipWs = () => { while (i < n && (text[i] === ' ' || text[i] === '\t')) i++; };
+  const skipComment = () => { if (text[i] === '#') while (i < n && text[i] !== '\n') i++; };
+  const skipAll = () => {
+    for (;;) {
+      skipWs(); skipComment();
+      if (text[i] === '\n') { i++; line++; continue; }
+      if (text[i] === '\r') { i++; continue; }
+      return;
+    }
+  };
+  const escape = (multi) => {
+    const c = text[i++];
+    const map = { b: '\b', t: '\t', n: '\n', f: '\f', r: '\r', e: '\x1b', '"': '"', '\\': '\\' };
+    if (c in map) return map[c];
+    if (c === 'u' || c === 'U') {
+      const h = text.slice(i, i + (c === 'u' ? 4 : 8));
+      if (!/^[0-9a-fA-F]+$/.test(h) || h.length !== (c === 'u' ? 4 : 8)) fail('a bad \\u escape');
+      i += h.length;
+      return String.fromCodePoint(parseInt(h, 16));
+    }
+    if (multi && /[ \t\r\n]/.test(c || '')) {
+      i--;
+      while (i < n && /[ \t\r\n]/.test(text[i])) { if (text[i] === '\n') line++; i++; }
+      return '';
+    }
+    return fail(`a bad escape \\${c}`);
+  };
+  const basic = () => {
+    if (text.startsWith('"""', i)) {
+      i += 3;
+      if (text[i] === '\r') i++;
+      if (text[i] === '\n') { i++; line++; }
+      let out = '';
+      for (;;) {
+        if (i >= n) fail('an unclosed """');
+        if (text.startsWith('"""', i)) { i += 3; while (text[i] === '"') { out += '"'; i++; } return out; }
+        const c = text[i++];
+        if (c === '\\') { out += escape(true); continue; }
+        if (c === '\n') line++;
+        out += c;
+      }
+    }
+    i++;
+    let out = '';
+    for (;;) {
+      if (i >= n || text[i] === '\n') fail('an unclosed string');
+      const c = text[i++];
+      if (c === '"') return out;
+      out += c === '\\' ? escape(false) : c;
+    }
+  };
+  const literal = () => {
+    if (text.startsWith("'''", i)) {
+      i += 3;
+      if (text[i] === '\r') i++;
+      if (text[i] === '\n') { i++; line++; }
+      const end = text.indexOf("'''", i);
+      if (end < 0) fail("an unclosed '''");
+      let e = end + 3;
+      while (text[e] === "'") e++;
+      const out = text.slice(i, e - 3);
+      line += (out.match(/\n/g) || []).length;
+      i = e;
+      return out;
+    }
+    i++;
+    const end = text.indexOf("'", i), nl = text.indexOf('\n', i);
+    if (end < 0 || (nl >= 0 && nl < end)) fail('an unclosed string');
+    const out = text.slice(i, end);
+    i = end + 1;
+    return out;
+  };
+  const key = () => {
+    skipWs();
+    if (text[i] === '"') return basic();
+    if (text[i] === "'") return literal();
+    const s = i;
+    while (i < n && /[A-Za-z0-9_-]/.test(text[i])) i++;
+    if (s === i) fail('a key was expected');
+    return text.slice(s, i);
+  };
+  const dotted = () => {
+    const parts = [key()];
+    for (;;) { skipWs(); if (text[i] !== '.') return parts; i++; parts.push(key()); }
+  };
+  const setPath = (obj, parts, v) => {
+    let o = obj;
+    for (const p of parts.slice(0, -1)) {
+      if (o[p] === undefined) o[p] = {};
+      else if (!isObj(o[p])) fail(`${parts.join('.')} is set twice`);
+      o = o[p];
+    }
+    const last = parts[parts.length - 1];
+    if (Object.prototype.hasOwnProperty.call(o, last)) fail(`${parts.join('.')} is set twice`);
+    o[last] = v;
+  };
+  const value = () => {
+    skipWs();
+    const c = text[i];
+    if (c === '"') return basic();
+    if (c === "'") return literal();
+    if (c === '[') {
+      i++;
+      const arr = [];
+      for (;;) {
+        skipAll();
+        if (text[i] === ']') { i++; return arr; }
+        arr.push(value());
+        skipAll();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] === ']') { i++; return arr; }
+        fail('a , or ] was expected in an array');
+      }
+    }
+    if (c === '{') {
+      i++;
+      const obj = {};
+      skipWs();
+      if (text[i] === '}') { i++; return obj; }
+      for (;;) {
+        const k = dotted();
+        skipWs();
+        if (text[i] !== '=') fail('an = was expected');
+        i++;
+        setPath(obj, k, value());
+        skipWs();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] === '}') { i++; return obj; }
+        fail('a , or } was expected in an inline table');
+      }
+    }
+    const s = i;
+    while (i < n && !/[,\]}\s#]/.test(text[i])) i++;
+    let raw = text.slice(s, i);
+    /* A date and a time with a space between them. */
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw) && text[i] === ' ' && /^\d{2}:/.test(text.slice(i + 1, i + 4))) {
+      const s2 = ++i;
+      while (i < n && !/[,\]}\s#]/.test(text[i])) i++;
+      raw += ` ${text.slice(s2, i)}`;
+    }
+    if (!raw) fail('a value was expected');
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    const num = raw.replace(/_/g, '');
+    if (/^[+-]?(\d+(\.\d+)?([eE][+-]?\d+)?|inf|nan)$/.test(num)) return Number(num.replace(/inf$/, 'Infinity'));
+    return raw;
+  };
+  const table = (parts, array) => {
+    let o = root;
+    parts.forEach((p, k) => {
+      const last = k === parts.length - 1;
+      if (last && array) {
+        if (o[p] === undefined) o[p] = [];
+        if (!Array.isArray(o[p])) fail(`${parts.join('.')} is not an array of tables`);
+        const t = {};
+        o[p].push(t);
+        o = t;
+        return;
+      }
+      if (o[p] === undefined) o[p] = {};
+      o = Array.isArray(o[p]) ? o[p][o[p].length - 1] : o[p];
+      if (!isObj(o)) fail(`${parts.join('.')} is not a table`);
+    });
+    return o;
+  };
+  while (i < n) {
+    skipWs(); skipComment();
+    if (i >= n) break;
+    if (text[i] === '\r') { i++; continue; }
+    if (text[i] === '\n') { i++; line++; continue; }
+    if (text[i] === '[') {
+      const array = text[i + 1] === '[';
+      i += array ? 2 : 1;
+      const parts = dotted();
+      skipWs();
+      if (text[i] !== ']' || (array && text[i + 1] !== ']')) fail('a ] was expected');
+      i += array ? 2 : 1;
+      cur = table(parts, array);
+    } else {
+      const k = dotted();
+      skipWs();
+      if (text[i] !== '=') fail('an = was expected');
+      i++;
+      setPath(cur, k, value());
+    }
+    skipWs(); skipComment();
+    if (i < n && text[i] !== '\n' && text[i] !== '\r') fail('the line goes on after its value');
+  }
+  return root;
+}
+
+/* `b` laid over `a`: tables merge, anything else of `b` stands. */
+function merge(a, b) {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = isObj(v) && isObj(out[k]) ? merge(out[k], v) : v;
+  return out;
+}
+
+/* The configuration files Codex reads for a start in `cwd`, lowest first: the system's, CODEX_HOME's, and the
+   .codex/config.toml of each folder from the project's root down to `cwd`, the root being the nearest folder above with
+   a .git (one with a HEAD, or a file), or `cwd` itself where there is none, and CODEX_HOME's own .codex left out.
+   Codex takes the project's ones from a trusted project only; all are read here, which is the stricter. */
+function configFiles(codexHome, cwd, platform = process.platform) {
+  const out = [];
+  const real = (f) => { try { return fs.realpathSync(f); } catch (_) { return path.resolve(f); } };
+  const add = (f) => { if (fs.existsSync(f) && !out.some((x) => real(x) === real(f))) out.push(f); };
+  if (platform !== 'win32') add('/etc/codex/config.toml');
+  add(path.join(codexHome, 'config.toml'));
+  if (cwd) {
+    const dirs = [];
+    const gitAt = (d) => {
+      try { const st = fs.statSync(path.join(d, '.git')); return st.isFile() || fs.existsSync(path.join(d, '.git', 'HEAD')); } catch (_) { return false; }
+    };
+    let rootDir = '';
+    for (let d = path.resolve(cwd); ; d = path.dirname(d)) { dirs.unshift(d); if (gitAt(d)) { rootDir = d; break; } if (path.dirname(d) === d) break; }
+    for (const d of rootDir ? dirs : [path.resolve(cwd)]) {
+      if (real(path.join(d, '.codex')) === real(codexHome)) continue;
+      add(path.join(d, '.codex', 'config.toml'));
+    }
+  }
+  return out;
+}
+
+/* The -c key=value overrides and the --profile of codex's arguments `args`: { overrides: [[parts, value]], profile }. */
+function cliOverrides(args) {
+  const overrides = [];
+  let profile = '';
+  const take = (kv) => {
+    const eq = kv.indexOf('=');
+    if (eq <= 0) return;
+    const k = kv.slice(0, eq).trim(), raw = kv.slice(eq + 1).trim();
+    let v;
+    try { v = parseToml(`v = ${raw}\n`).v; } catch (_) { v = raw; }
+    overrides.push([k.split('.').map((p) => p.trim().replace(/^"(.*)"$/, '$1')), v]);
+  };
+  for (let i = 0; i < args.length; i++) {
+    const a = String(args[i]);
+    if (a === '-c' || a === '--config') take(String(args[++i] || ''));
+    else if (a.startsWith('--config=')) take(a.slice(9));
+    else if (/^-c./.test(a)) take(a.slice(2));
+    else if (a === '-p' || a === '--profile') profile = String(args[++i] || '');
+    else if (a.startsWith('--profile=')) profile = a.slice(10);
+  }
+  return { overrides, profile };
+}
+
+/** Whether the model providers a codex started with `args` in `cwd` on CODEX_HOME `codexHome` selects all have their
+    address on this machine: { ok, problems, providers: [{ id, where, url, from }] }. */
+function checkConfig({ codexHome, cwd = process.cwd(), args = [], env = process.env } = {}) {
+  const problems = [];
+  let cfg = {};
+  const files = configFiles(codexHome, cwd);
+  for (const f of files) {
+    try { cfg = merge(cfg, parseToml(fs.readFileSync(f, 'utf8'), f)); } catch (e) { problems.push(`${f} cannot be read as TOML (${e.message})`); }
+  }
+  const cli = cliOverrides(args);
+  for (const [parts, v] of cli.overrides) {
+    let o = cfg;
+    for (const p of parts.slice(0, -1)) { if (!isObj(o[p])) o[p] = {}; o = o[p]; }
+    o[parts[parts.length - 1]] = v;
+  }
+  const where = files.length ? files.join(', ') : `no config.toml (CODEX_HOME ${codexHome})`;
+  const profiles = isObj(cfg.profiles) ? cfg.profiles : {};
+  const tables = isObj(cfg.model_providers) ? cfg.model_providers : {};
+  const providerOf = (scope) => (scope && typeof scope.model_provider === 'string' && scope.model_provider) || '';
+  const top = providerOf(cfg) || 'openai';
+  const picks = [];
+  const inUse = cli.profile || (typeof cfg.profile === 'string' ? cfg.profile : '');
+  if (inUse && !isObj(profiles[inUse])) problems.push(`the profile in use, "${inUse}", is not in ${where}`);
+  picks.push(inUse && isObj(profiles[inUse]) && providerOf(profiles[inUse])
+    ? { id: providerOf(profiles[inUse]), where: `profiles.${inUse}.model_provider (the profile in use)`, scope: profiles[inUse] }
+    : { id: top, where: providerOf(cfg) ? 'model_provider' : 'model_provider (not set, so openai)', scope: cfg });
+  for (const [name, p] of Object.entries(profiles)) {
+    if (isObj(p) && providerOf(p)) picks.push({ id: providerOf(p), where: `profiles.${name}.model_provider`, scope: p });
+  }
+  const providers = [];
+  for (const { id, where: key, scope } of picks) {
+    const t = isObj(tables[id]) ? tables[id] : null;
+    let url = '', from = '';
+    if (t && typeof t.base_url === 'string') { url = t.base_url; from = `model_providers.${id}.base_url`; }
+    else if (id === 'openai') {
+      const own = typeof scope.openai_base_url === 'string' ? scope.openai_base_url : typeof cfg.openai_base_url === 'string' ? cfg.openai_base_url : '';
+      if (own) { url = own; from = 'openai_base_url'; } else { url = 'https://api.openai.com/v1'; from = 'the built-in openai provider, as no openai_base_url is set'; }
+    } else if (LOCAL_BUILT_IN[id]) {
+      url = env.CODEX_OSS_BASE_URL || LOCAL_BUILT_IN[id];
+      from = env.CODEX_OSS_BASE_URL ? 'CODEX_OSS_BASE_URL' : `the built-in ${id} provider`;
+    } else from = t ? `model_providers.${id}, which has no base_url` : `"${id}", which no [model_providers.${id}] of ${where} defines`;
+    providers.push({ id, where: key, url, from });
+    if (!isLocalUrl(url)) {
+      problems.push(`${key} selects the model provider "${id}", whose address ${url ? `${url} (${from})` : `is not known (${from})`} is not on this machine (${LOCAL_HOSTS.join(', ')}); in ${where}`);
+    }
+  }
+  return { ok: !problems.length, problems, providers };
+}
+
+/** Adds to CODEX_HOME `codexHome`'s config.toml what keeps a codex on this machine, keeping what it holds. */
+function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
+  fs.mkdirSync(codexHome, { recursive: true });
+  const file = path.join(codexHome, 'config.toml');
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch (_) { /* none yet */ }
+  const was = text;
+  const cfg = parseToml(text, file);
+  if (text && !text.endsWith('\n')) text += '\n';
+  let head = '';
+  const tail = [];
+  if (cfg.model_provider === undefined && cfg.profile === undefined) {
+    head = `model_provider = "${PROVIDER}"\n`;
+    if (!(isObj(cfg.model_providers) && cfg.model_providers[PROVIDER])) {
+      tail.push(`[model_providers.${PROVIDER}]`, 'name = "Stand-in on this machine"', `base_url = ${JSON.stringify(baseUrl)}`,
+        'wire_api = "responses"', 'requires_openai_auth = false', '');
+    }
+  }
+  /* A key of table `name`: under its header when the file has one, else in a new table at the end. A table written
+     another way (inline, or with dotted keys) is left as it is. */
+  const put = (name, k, v) => {
+    const t = cfg[name];
+    if (isObj(t) && t[k] !== undefined) return;
+    const header = new RegExp(`^[ \\t]*\\[[ \\t]*${name}[ \\t]*\\][ \\t]*(#.*)?$`, 'm');
+    if (t === undefined) tail.push(`[${name}]`, `${k} = ${v}`, '');
+    else if (header.test(text)) text = text.replace(header, (m) => `${m}\n${k} = ${v}`);
+  };
+  put('analytics', 'enabled', 'false');
+  put('otel', 'metrics_exporter', '"none"');
+  put('features', 'plugins', 'false');
+  const out = `${head}${text}${tail.length ? `${text ? '\n' : ''}${tail.join('\n')}` : ''}`;
+  parseToml(out, file);
+  /* Codex reloads config.toml when it changes, so it is written only when something is added. */
+  if (out !== was) fs.writeFileSync(file, out);
+  return file;
+}
+
+/* ---------- the proxy ---------- */
+
+function record(dir, e) {
+  fs.appendFileSync(path.join(dir, EVENTS), `${JSON.stringify({ at: new Date().toISOString(), ...e })}\n`);
+}
+
+/* The proxy of guard folder `dir`, listening once it has written its port to <dir>/port. */
+function serve(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+  const server = http.createServer((req, res) => {
+    let u = null;
+    try { u = /^https?:\/\//i.test(req.url || '') ? new URL(req.url) : null; } catch (_) { u = null; }
+    if (!u) { res.writeHead(404, { connection: 'close' }); res.end(); return; }
+    const host = u.hostname.replace(/^\[(.*)\]$/, '$1');
+    const port = Number(u.port) || (u.protocol === 'https:' ? 443 : 80);
+    if (isLocalHost(host)) {
+      record(dir, { kind: 'local', host, port });
+      const up = http.request({ host, port, method: req.method, path: `${u.pathname}${u.search}`, headers: req.headers }, (r) => {
+        res.writeHead(r.statusCode || 502, r.headers);
+        r.pipe(res);
+      });
+      up.on('error', () => { try { res.writeHead(502); res.end(); } catch (_) { /* gone */ } });
+      req.pipe(up);
+      return;
+    }
+    record(dir, { kind: 'http', method: req.method, host, port, path: u.pathname, agent: String(req.headers['user-agent'] || '') });
+    res.writeHead(403, { 'content-type': 'text/plain', connection: 'close' });
+    res.end('codex-net-guard: refused\n');
+  });
+  server.on('connect', (req, sock) => {
+    sock.on('error', () => {});
+    const m = /^\[?([^\]]*?)\]?:(\d+)$/.exec(String(req.url || ''));
+    const host = m ? m[1] : String(req.url || ''), port = m ? Number(m[2]) : 0;
+    if (m && isLocalHost(host)) {
+      record(dir, { kind: 'local', host, port });
+      const up = net.connect(port, host, () => { sock.write('HTTP/1.1 200 Connection Established\r\n\r\n'); up.pipe(sock); sock.pipe(up); });
+      up.on('error', () => sock.destroy());
+      return;
+    }
+    record(dir, { kind: 'connect', host, port, agent: String(req.headers['user-agent'] || '') });
+    sock.end('HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
+  });
+  /* What is not HTTP (a SOCKS greeting, say) is a connection too. */
+  server.on('clientError', (err, sock) => {
+    if (err && err.code !== 'ECONNRESET') record(dir, { kind: 'garbled', host: '', port: 0, error: String(err.code || err.message) });
+    try { sock.destroy(); } catch (_) { /* gone */ }
+  });
+  server.listen(0, '127.0.0.1', () => {
+    const tmp = path.join(dir, `${PORT_FILE}.${process.pid}`);
+    fs.writeFileSync(tmp, String(server.address().port));
+    fs.renameSync(tmp, path.join(dir, PORT_FILE));
+  });
+  return server;
+}
+
+function readEvents(dir) {
+  let text = '';
+  try { text = fs.readFileSync(path.join(dir, EVENTS), 'utf8'); } catch (_) { return []; }
+  const out = [];
+  for (const l of text.split('\n')) { if (!l.trim()) continue; try { out.push(JSON.parse(l)); } catch (_) { /* a line being written */ } }
+  return out;
+}
+
+function proxyEnv(url) {
+  return { HTTPS_PROXY: url, HTTP_PROXY: url, ALL_PROXY: url, https_proxy: url, http_proxy: url, all_proxy: url, NO_PROXY, no_proxy: NO_PROXY };
+}
+
+/** Starts the guard of folder `dir`: its proxy in a process of its own, which ends with this one. */
+async function start({ dir, timeoutMs = 15000 } = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  const portFile = path.join(dir, PORT_FILE);
+  if (fs.existsSync(portFile)) throw new Error(`codex-net-guard: ${dir} already has a guard`);
+  const child = cp.spawn(process.execPath, [__filename, '--serve', dir], { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true });
+  const end = Date.now() + timeoutMs;
+  let port = 0;
+  for (;;) {
+    try { port = Number(fs.readFileSync(portFile, 'utf8')) || 0; } catch (_) { port = 0; }
+    if (port) break;
+    if (child.exitCode !== null || Date.now() > end) {
+      try { child.kill(); } catch (_) { /* gone */ }
+      throw new Error(`codex-net-guard: its proxy did not start (${child.exitCode === null ? `no port in ${timeoutMs} ms` : `it exited with ${child.exitCode}`})`);
+    }
+    await sleep(50);
+  }
+  child.unref();
+  if (child.stdin && child.stdin.unref) child.stdin.unref();
+  const url = `http://127.0.0.1:${port}`;
+  return {
+    dir, port, url,
+    env: () => proxyEnv(url),
+    events: () => readEvents(dir),
+    stop: () => { try { child.stdin.end(); } catch (_) { /* gone */ } try { child.kill(); } catch (_) { /* gone */ } },
+  };
+}
+
+/** Calls onEvent with each event of `guard` but 'local', as soon as it is recorded; returns stop(). */
+function watch(guard, onEvent, every = 200) {
+  let seen = 0;
+  const read = () => {
+    const all = guard.events();
+    for (const e of all.slice(seen)) if (e.kind !== 'local') onEvent(e);
+    seen = all.length;
+  };
+  const t = setInterval(read, every);
+  if (t.unref) t.unref();
+  return () => { clearInterval(t); read(); };
+}
+
+function describe(e) {
+  if (e.kind === 'refused') return `a codex was not started, as it could reach beyond this machine: ${(e.problems || []).join('; ')} (CODEX_HOME ${e.codexHome}, folder ${e.cwd})`;
+  if (e.kind === 'garbled') return `the guard's proxy got what is not an HTTP request (${e.error})`;
+  const what = e.kind === 'http' ? `${e.method} http://${e.host}${e.port === 80 ? '' : `:${e.port}`}${e.path || ''}` : `${e.host}:${e.port}`;
+  return `a codex tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''}; the tests' codex programs may connect only to this machine`;
+}
+
+/* ---------- the program in place of codex ---------- */
+
+const quote = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
+
+function isWrapper(file) {
+  try {
+    const fd = fs.openSync(file, 'r');
+    try { const b = Buffer.alloc(256); const got = fs.readSync(fd, b, 0, 256, 0); return b.subarray(0, got).toString('latin1').includes(MARK); } finally { fs.closeSync(fd); }
+  } catch (_) { return false; }
+}
+
+/** Writes at `at` the program that checks codex's configuration and runs `real` with `guard`'s proxy. */
+function wrap(real, at, guard) {
+  if (process.platform === 'win32') throw new Error('codex-net-guard: the program in place of codex is a bash script, which Windows does not start for codex.exe');
+  const vars = Object.entries(guard.env()).map(([k, v]) => `${k}=${quote(v)}`).join(' ');
+  fs.writeFileSync(at, [
+    '#!/bin/bash',
+    `# ${MARK} (test/vscode/lib/codex-net-guard.js): checks the configuration codex would run with, then runs it with`,
+    '# its connections sent to the guard\'s proxy, under the name it was started by.',
+    `${quote(process.execPath)} ${quote(__filename)} --check ${quote(guard.dir)} "$@" || exit 1`,
+    `export ${vars}`,
+    `exec -a "$0" ${quote(real)} "$@"`,
+    ''].join('\n'));
+  fs.chmodSync(at, 0o755);
+  return at;
+}
+
+/** Puts the program of wrap() in place of the codex of each openai.chatgpt folder in extensions folder `dir`. */
+function guardExtensions(dir, guard) {
+  const wrapped = [], skipped = [];
+  let names = [];
+  try { names = fs.readdirSync(dir); } catch (_) { return { wrapped, skipped }; }
+  for (const n of names.filter((x) => x.toLowerCase().startsWith(`${OFFICIAL}-`) && !x.endsWith('.vsctmp'))) {
+    const bin = path.join(dir, n, 'bin');
+    let plats = [];
+    try { plats = fs.readdirSync(bin); } catch (_) { continue; }
+    for (const plat of plats) {
+      const folder = path.join(bin, plat);
+      const exe = path.join(folder, process.platform === 'win32' ? 'codex.exe' : 'codex');
+      if (!fs.existsSync(exe)) continue;
+      if (process.platform === 'win32') { skipped.push({ program: exe, why: `${exe} is not stood in for: on Windows only its config.toml is checked` }); continue; }
+      /* One already in place is left as it is: bash reads a script as it runs it, so a wrapper being started must not
+         be written over. */
+      if (!isWrapper(exe)) {
+        const keep = path.join(folder, HIDDEN);
+        const real = path.join(keep, 'codex');
+        fs.mkdirSync(keep, { recursive: true });
+        fs.renameSync(exe, real);
+        for (const s of fs.readdirSync(folder)) {
+          if (s === 'codex' || s === HIDDEN || fs.existsSync(path.join(keep, s))) continue;
+          fs.symlinkSync(path.join('..', s), path.join(keep, s));
+        }
+        wrap(real, exe, guard);
+      }
+      wrapped.push(exe);
+    }
+  }
+  return { wrapped, skipped };
+}
+
+/** Puts the program of wrap() first on env.PATH in place of the first codex there; returns that codex or ''. */
+function guardPath(env, guard) {
+  if (process.platform === 'win32') return '';
+  const key = Object.keys(env).find((k) => k.toUpperCase() === 'PATH') || 'PATH';
+  const dirs = String(env[key] || '').split(path.delimiter).filter(Boolean);
+  let real = '';
+  for (const d of dirs) {
+    const f = path.join(d, 'codex');
+    try { fs.accessSync(f, fs.constants.X_OK); } catch (_) { continue; }
+    if (fs.statSync(f).isFile() && !isWrapper(f)) { real = fs.realpathSync(f); break; }
+  }
+  if (!real) return '';
+  const own = path.join(guard.dir, 'path');
+  fs.mkdirSync(own, { recursive: true });
+  wrap(real, path.join(own, 'codex'), guard);
+  env[key] = [own, ...dirs].join(path.delimiter);
+  return real;
+}
+
+module.exports = {
+  start, watch, describe, checkConfig, writeLocalConfig, wrap, guardExtensions, guardPath,
+  parseToml, isLocalUrl, serve, readEvents, LOCAL_HOSTS, NO_PROXY, PROVIDER, NOWHERE, HIDDEN, MARK,
+};
+
+if (require.main === module) {
+  const [mode, dir, ...rest] = process.argv.slice(2);
+  if (mode === '--serve' && dir) {
+    serve(dir);
+    process.stdin.on('end', () => process.exit(0));
+    process.stdin.on('error', () => process.exit(0));
+    process.stdin.resume();
+  } else if (mode === '--check' && dir) {
+    const codexHome = process.env.CODEX_HOME || path.join(os.homedir(), '.codex');
+    let r;
+    try { r = checkConfig({ codexHome, cwd: process.cwd(), args: rest, env: process.env }); } catch (e) { r = { ok: false, problems: [String(e.message)] }; }
+    if (!r.ok) {
+      try { record(dir, { kind: 'refused', codexHome, cwd: process.cwd(), args: rest, problems: r.problems }); } catch (_) { /* the reason still goes to stderr */ }
+      process.stderr.write(`codex-net-guard: codex was not started: ${r.problems.join('; ')}\n`);
+      process.exit(1);
+    }
+  } else {
+    process.stderr.write('usage: node codex-net-guard.js --serve <dir> | --check <dir> [codex arguments]\n');
+    process.exit(2);
+  }
+}
