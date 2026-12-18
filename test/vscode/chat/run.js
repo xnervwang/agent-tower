@@ -5169,6 +5169,9 @@ async function main() {
     /* The same room between running and ended call rows of one and two lines, and one caret after an Agent row's title,
        on a Claude Code page, from view-model items (lib/claude-tail-rows.js). */
     if (!real && step('claude-tail-rows')) await require('./lib/claude-tail-rows').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* An earlier reply's time line from the words' edge, with Copy and Bookmark after it under the pointer, on a Claude Code
+       and an OpenCode page, from view-model items (lib/claude-reply-line-start.js). */
+    if (!real && step('claude-reply-line-start')) await require('./lib/claude-reply-line-start').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
        again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });

@@ -14,7 +14,8 @@
  *                   3px into its words' line, the line 22px under the words, as on the panel
  *   THIRD's reply   the last: its Copy and Bookmark shown, a row 24px high 3px under its words, its room ending there,
  *                   27px under them, as on the panel
- * Each button is 24px wide and as high as its row up to 24px, its icon 16px, the first 5px out of the words' left edge.
+ * Each button is 24px wide and as high as its row up to 24px, its icon 16px; under the last reply the first is 5px out
+ * of the words' left edge, under another 6px after the end of its time line, which starts at the words' edge;
  * and, on READY's reply, the pointer, the focus on its Copy and a bookmark on it each show Copy and Bookmark in the
  * quiet ink of the buttons while nothing under them moves; with the bookmark taken off and the pointer and the focus
  * away they are hidden again in the same place. Colours are compared as the page resolves them, sizes to 0.5px. The
@@ -52,7 +53,7 @@ function readRooms() {
         opacity: [...acts.children].map((b) => getComputedStyle(b).opacity), colors: [...acts.children].map((b) => getComputedStyle(b).color),
         marked: !!acts.querySelector('.reply-mark.on'),
         buttons: [...acts.children].map((b) => { const x = b.getBoundingClientRect(); const i = b.querySelector('.codicon'); return { left: x.left, width: x.width, height: x.height, icon: i ? i.getBoundingClientRect().width : 0 }; }),
-        wordsLeft: md ? md.getBoundingClientRect().left : 0 };
+        wordsLeft: md ? md.getBoundingClientRect().left : 0, metaRight: r.querySelector(':scope > .meta') ? r.querySelector(':scope > .meta').getBoundingClientRect().right : null };
     }) };
 }
 
@@ -104,8 +105,8 @@ async function run(t) {
       // RR1. READY's reply, your next message right after it.
       check(ready.room === 'turn-end' && !ready.last && ready.afterKind === 'user', `${tag}: READY's reply is marked turn-end, your message right after it`, ready);
       check(near(ready.acts.top - ready.p.bottom, 3) && near(ready.acts.height, 24), `${tag}: READY's Copy and Bookmark are 3px under its words, 24px high (${(ready.acts.top - ready.p.bottom).toFixed(1)}px)`, ready);
-      check(ready.buttons.every((b) => near(b.width, 24) && near(b.height, 24) && near(b.icon, 16)) && near(ready.buttons[0].left, ready.wordsLeft - 5)
-        && near(ready.buttons[1].left, ready.buttons[0].left + 24), `${tag}: READY's buttons are 24 by 24, their icons 16px, next to each other, the first 5px out of the words' edge`, ready.buttons);
+      check(ready.buttons.every((b) => near(b.width, 24) && near(b.height, 24) && near(b.icon, 16)) && near(ready.buttons[0].left, ready.metaRight + 6)
+        && near(ready.buttons[1].left, ready.buttons[0].left + 24), `${tag}: READY's buttons are 24 by 24, their icons 16px, next to each other, the first 6px after the end of its time line`, { buttons: ready.buttons, metaRight: ready.metaRight });
       check(near(ready.reply.bottom, ready.acts.bottom), `${tag}: READY's reply ends with its Copy and Bookmark`, ready);
       check(near(ready.after.top - ready.p.bottom, 37), `${tag}: the box of your message after READY is 37px under its words, as on the panel (${(ready.after.top - ready.p.bottom).toFixed(1)}px)`, ready);
       // RR2. NEXT's reply, the switch line right after it.
@@ -118,7 +119,8 @@ async function run(t) {
       // RR3. THIRD's reply, the last: the room under the last row of the resting turn.
       check(third.room === 'last' && third.last && near(third.acts.top - third.p.bottom, 3) && near(third.acts.height, 24) && near(third.reply.bottom - third.p.bottom, 27),
         `${tag}: THIRD's reply, the last, has its Copy and Bookmark 24px high 3px under its words and its room ending with them, 27px`, third);
-      check(third.buttons.every((b) => near(b.width, 24) && near(b.height, 24)), `${tag}: THIRD's buttons are 24 by 24`, third.buttons);
+      check(third.buttons.every((b) => near(b.width, 24) && near(b.height, 24)) && near(third.buttons[0].left, third.wordsLeft - 5),
+        `${tag}: THIRD's buttons are 24 by 24, the first 5px out of the words' edge`, third.buttons);
       check(third.colors.every((x) => x === r.faint), `${tag}: the last reply's Copy and Bookmark are in the buttons' quiet ink, ${r.faint}`, third);
       const look = { features: ['claude-reply-room'], part: common.EDITOR,
         expect: `A Claude Code chat tab in a ${tag} theme: the message "Reply with the single word READY" and the reply READY, then the message "Reply with the single word NEXT" right under it and its reply NEXT, then a wavy line "Switched to Sonnet 5.5" close under NEXT, then the message for THIRD and the reply THIRD with the copy and bookmark icons under it. Under READY and NEXT there are no icons and no tall empty gap: READY's next message box starts about a line and a half under the word READY, and the switch line about a line under NEXT.` };
