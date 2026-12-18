@@ -21,6 +21,8 @@
  *                conversation and in a new one, and on again when window B opens the first one
  *   speed        a speed picked in one conversation of window A is that conversation's and config.toml's: another
  *                conversation open beside it keeps its own, as each page shows
+ *   attachment   a text attached over the box of one conversation is that page's alone: not over the box of another
+ *                conversation of window A, nor of window B's
  *   meter        Codex pages follow agentTower.chat.contextMeter until agentTower.chat.codex.contextMeter is set, and
  *                then that one
  *   settings tab the Codex Settings tab is not brought back by a reload, as Codex's own settings panel is not
@@ -49,6 +51,8 @@ const OWN_IDS = path.join(ROOT, 'test', 'fake-codex', 'scope.js');
 const CHANNEL = 'Codex scope';
 const DRAFT = 'Words left for the other window';
 const SIDE = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
+/* The text attached over a page's box (step 1c''). */
+const ATTACHED = Object.freeze({ name: 'Notes for the scope check', text: 'Kept over this box alone.\n' });
 /* The stand-in's models, the first with a speed, and its ChatGPT sign-in, which has speeds (test/fake-codex/chatgpt.js). */
 const CHATGPT = path.join(ROOT, 'test', 'fake-codex', 'chatgpt.js');
 const efforts = (...names) => names.map((reasoningEffort) => ({ reasoningEffort, description: '' }));
@@ -227,6 +231,23 @@ async function run(t) {
       }, 15000);
       check(!!listed, "cx-scope: Recent models on a page of window B lists the model and effort a conversation of window A ran a turn with", { ran: !!high, rows: recentB });
       await page.bringToFront();
+    }
+
+    // 1c''. A text attached over one page's box, as an editor command attaches it ('attachText').
+    if (x2) {
+      const cards = (f) => f.evaluate(() => [...document.querySelectorAll('#attachments .att-chip')].map((c) => (c.querySelector('.att-name') || c).textContent.trim())).catch(() => null);
+      const attached = await until(async () => {
+        const now = await cards(x2.f);
+        if (now && now.includes(ATTACHED.name)) return now;
+        await x2.f.evaluate((a) => window.dispatchEvent(new MessageEvent('message', { data: { type: 'attachText', attachments: [a] } })), ATTACHED).catch(() => {});
+        return null;
+      }, 15000);
+      const besideA = await cards(x.f);
+      const besideB = await cards(y.f);
+      check(!!attached && Array.isArray(besideA) && !besideA.length && Array.isArray(besideB) && !besideB.length,
+        "cx-scope: a text attached over one conversation's box is that page's alone, not over another conversation's in either window",
+        { attached, besideA, besideB });
+      await x2.f.evaluate(() => { for (const b of document.querySelectorAll('#attachments .att-remove')) b.click(); }).catch(() => {});
     }
 
     // 1d. The context meter of Codex pages.
