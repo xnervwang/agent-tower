@@ -27,10 +27,13 @@
  * `cwd` is the folder's real path, as the session list compares folders: Codex records the folder it was given, which
  * may be a link.
  *
- * Codex lists a sub-agent, and an approval review or other run it starts for a conversation, only when asked for the
- * descendants of that conversation (ancestorThreadId): asked by source kind, it gives none of them. So each conversation
- * of the window's folders that a person or `codex exec` started is asked for its descendants, the archived ones of one
- * Codex archived (archiving a conversation archives its sub-agents too). A reading is kept while the conversation's
+ * Codex gives the sub-agents, approval reviews and other runs it started for a conversation, with that conversation as
+ * their parentThreadId, when asked for its descendants (ancestorThreadId). So each conversation of the window's folders
+ * that a person or `codex exec` started is asked for its descendants, the archived ones of one Codex archived
+ * (archiving a conversation archives its sub-agents too). Asked by source kind and folder, as for the background runs
+ * below, Codex (0.177.1 and 0.179.0-alpha.5.1 seen) gives the spawned sub-agents of those folders as well, a sub-agent
+ * whose conversation is gone among them, with no parentThreadId: its source names its parent (mapper.js originOf), and
+ * the list shows it at the top of its section once background runs are shown, there being no row to put it under. A reading is kept while the conversation's
  * updatedAt stays the same, its turn is not running and none of its descendants is; Codex reporting a new sub-agent, or
  * a change in one's status, reads that conversation's again. Up to SYNC_READS conversations are read before the
  * listing answers, newest first, and the list is told to read again once the rest are.
