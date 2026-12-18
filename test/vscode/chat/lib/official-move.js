@@ -46,8 +46,9 @@ const SECOND_GROUP = 'if (vscode.window.tabGroups.all.length < 2) await vscode.c
 const TRUST = `const e = vscode.extensions.getExtension("xnervwang.agent-tower");
   const folder = (vscode.workspace.workspaceFolders || [])[0];
   return !!folder && require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(folder.uri.fsPath).trusted;`;
-/* The group of the tab titled `arg`, 0 with none. */
-const GROUP_OF = 'const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((t) => t.label === arg)); return g ? g.viewColumn : 0;';
+/* The group of the stand-in Claude Code panel tab titled `arg`, 0 with none. Agent Tower's tab of a new Claude Code
+   conversation has the same title, so only a tab of the panel's view type counts. */
+const GROUP_OF = 'const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((t) => t.label === arg && t.input instanceof vscode.TabInputWebview && /claudeVSCodePanel$/.test(String(t.input.viewType || "")))); return g ? g.viewColumn : 0;';
 /* The session record of a stand-in process a reload left behind, removed. */
 const DROP_RECORD = `const fs = require('fs'), os = require('os'), path = require('path');
   fs.rmSync(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions', arg + '.json'), { force: true }); return true;`;
