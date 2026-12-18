@@ -393,6 +393,7 @@ const NEEDS = {
   'claude-perch': [],
   'claude-call-box': [],
   'claude-reply-tail': [],
+  'claude-tail-rows': [],
   'claude-failed-rows': [],
   'claude-api-error-once': [],
   'claude-ask-keys-fold': [],
