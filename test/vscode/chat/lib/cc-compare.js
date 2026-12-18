@@ -701,7 +701,25 @@ async function run(t, step) {
   if (!check(!!installed, `Claude Code's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
-  check(trust === true, `${step}: Claude Code's record marks the folder as trusted, so its panel does not ask`, trust);
+  /* Claude Code's program looks a folder's trust up by the folder it was started in as it was given, the drive letter's
+     case and all (on Windows, 2.1.353 answers trusted in C:\x and not in c:\x for a record of C:/x), and Claude Code's
+     panel starts it in the folder as VS Code gives it, with a lower-case drive letter on Windows, where trust.js keys
+     the record by the folder's real path, with an upper-case one. The record is written for that form too, so that the
+     panel starts its sessions there. */
+  const asPanel = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
+    const T = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js"));
+    const fs = require("fs");
+    const dir = vscode.Uri.file(arg).fsPath;
+    const key = process.platform === "win32" ? dir.replace(/\\\\/g, "/") : dir;
+    const file = T.configFile(process.env);
+    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    const projects = data.projects && typeof data.projects === "object" ? data.projects : {};
+    if (!(projects[key] && projects[key][T.KEY] === true)) {
+      data.projects = { ...projects, [key]: { ...(projects[key] || {}), [T.KEY]: true } };
+      fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\\n");
+    }
+    return { key, trusted: JSON.parse(fs.readFileSync(file, "utf8")).projects[key][T.KEY] === true };`, prep.folder).catch((e) => ({ error: String(e) }));
+  check(trust === true && !!asPanel && asPanel.trusted === true, `${step}: Claude Code's record marks the folder as trusted, by its real path and as VS Code gives it, so its panel does not ask`, { trust, asPanel });
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     engine: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.engine").globalValue;').catch(() => undefined),
@@ -823,9 +841,12 @@ async function run(t, step) {
   if (live.length) {
     let sessions = 0;
     try { sessions = fs.readFileSync(prep.calls, 'utf8').split(/\r?\n/).filter((l) => /(^|\s)--input-format(\s|=|$)/.test(l)).length; } catch (_) { /* never called */ }
+    /* The messages the stand-in read from Claude Code's panel, one line of its log each (helper/claude-stand-in.js). */
+    let read = 0;
+    try { read = fs.readFileSync(prep.logs.official, 'utf8').split(/\r?\n/).filter((l) => /"received":/.test(l)).length; } catch (_) { /* never started */ }
     const failed = prep.notStarted.slice(notStartedBefore);
-    check(sessions > 0 && failed.length === 0, `${step}: Claude Code's panel starts the stand-in through its process wrapper (claudeCode.claudeProcessWrapper), so that each live state is the same turn on both pages`,
-      { wrapper: prep.wrapper, error: prep.wrapperError || '', sessions, notStarted: failed });
+    check(sessions > 0 && read > 0 && failed.length === 0, `${step}: Claude Code's panel starts the stand-in through its process wrapper (claudeCode.claudeProcessWrapper) and the stand-in reads the panel's messages, so that each live state is the same turn on both pages`,
+      { wrapper: prep.wrapper, error: prep.wrapperError || '', sessions, read, notStarted: failed });
   }
   const mine = index.cells.filter((c) => c.step === step);
   const both = mine.filter((c) => Object.keys(c.joined).length > 0).length;
