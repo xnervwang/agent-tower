@@ -14,6 +14,8 @@
  *                left as it is
  *   model        a model picked on a page of window A goes with that conversation's next turn; a conversation started
  *                in window B afterwards starts on Codex's default, and Codex's configuration is not written
+ *   recent       Recent models on a page of window B lists the model and effort a conversation of window A ran a
+ *                turn with: High, which neither window B's conversation nor the models Codex lists have
  *   effort, plan the effort and plan mode picked on a page of window A go with that conversation's next turn alone
  *   focus        Focus view turned on in a conversation of window A is that conversation's alone: off in window B's
  *                conversation and in a new one, and on again when window B opens the first one
@@ -24,7 +26,9 @@
  *   settings tab the Codex Settings tab is not brought back by a reload, as Codex's own settings panel is not
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
- *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in
+ *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in; Ask for
+ *                approval picked there afterwards leaves that conversation in Approve for me, as Codex's composer
+ *                leaves a conversation between those two in its own
  *   up           Up in the empty box of a new conversation in window A brings back the message window B sent last
  *   draft        the words left in the box of a conversation whose tab window A closed are in its box when window B
  *                opens it
@@ -58,7 +62,7 @@ const SIGNED_IN = { models: MODELS, config: {}, account: { account: { type: 'cha
 const CHAT = 'const e = vscode.extensions.getExtension("xnervwang.agent-tower"); const ex = e.isActive ? e.exports : await e.activate(); const api = ex && ex.chat;';
 
 /* What a Codex page shows: its conversation, whether its scripts have run and it is idle, its messages, the IDE context
-   button, the box's words and the log's place: the first row reaching below the log's top, how far below it starts and
+   button, the approval mode it has, the box's words and the log's place: the first row reaching below the log's top, how far below it starts and
    the start of its words, and whether the log is at its end. */
 function readPage() {
   const log = document.getElementById('log');
@@ -76,7 +80,7 @@ function readPage() {
     focus: document.body.classList.contains('focus-view'), off: (document.body.dataset.off || '').split(' ').filter(Boolean),
     speeds: window.__cxScopeSpeeds || null,
     users: document.querySelectorAll('#log .msg.user').length, replies: document.querySelectorAll('#log .msg.reply').length,
-    ide: !!ide && !ide.hidden && ide.getClientRects().length > 0, box: input ? input.value : '',
+    ide: !!ide && !ide.hidden && ide.getClientRects().length > 0, mode: (document.getElementById('mode') || {}).value || '', box: input ? input.value : '',
     reading, end: !!log && log.scrollHeight - log.scrollTop - log.clientHeight < 40, tall: log ? log.scrollHeight / Math.max(1, log.clientHeight) : 0 };
 }
 
@@ -204,6 +208,25 @@ async function run(t) {
       check(!!own && written && updates.length === 1 && updates[0].threadId === x2.id && !!beside && (!beside.speeds || !beside.speeds.selected),
         'cx-scope: a speed picked in one conversation is its own and config.toml\'s; the conversation open beside it keeps its own speed, as its page shows',
         { picked: own && own.speeds, beside: beside && beside.speeds, updates, written });
+      // 1c'. Recent models, kept for every window: a turn at High in window A, then what window B's page has for it.
+      await x2.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'effort', value: 'high' }));
+      await sleep(800);
+      const high = await say(page, x2.f, 'At high in window A', 'a');
+      await b.page.bringToFront();
+      let recentSeq = 7000;
+      let recentB = null;
+      const listed = high && await until(async () => {
+        const n = ++recentSeq;
+        recentB = await y.f.evaluate((seq) => new Promise((done) => {
+          const on = (ev) => { const m = ev && ev.data; if (m && m.type === 'cxChromeRecent' && m.seq === seq) { window.removeEventListener('message', on); done(m.rows || []); } };
+          window.addEventListener('message', on);
+          window.ChatVsCodeApi().postMessage({ type: 'cxChromeRecent', seq });
+          setTimeout(() => { window.removeEventListener('message', on); done(null); }, 3000);
+        }), n).catch(() => null);
+        return Array.isArray(recentB) && recentB.some((r) => r && String(r.model || '').replace(/^codex\//, '') === 'gpt-test' && r.effort === 'high') ? recentB : null;
+      }, 15000);
+      check(!!listed, "cx-scope: Recent models on a page of window B lists the model and effort a conversation of window A ran a turn with", { ran: !!high, rows: recentB });
+      await page.bringToFront();
     }
 
     // 1d. The context meter of Codex pages.
@@ -254,6 +277,16 @@ async function run(t) {
     check(!!focusZ && !focusZ.focus, 'cx-scope: a new conversation starts with Focus view as agentTower.chat.focusView says, not as another conversation has it', focusZ && focusZ.focus);
     await x.f.evaluate(() => window.ChatVsCodeApi().postMessage({ type: 'setOption', id: 'mode', value: 'ask' }));
     await sleep(500);
+    // 3c. Between Ask for approval and Approve for me, a conversation keeps its own mode.
+    if (z) {
+      const turnsBefore = asked('turn/start').length;
+      const again = await say(b.page, z.f, 'Third in window B', 'b');
+      const turnZ = asked('turn/start').slice(turnsBefore).find((q) => q.threadId === z.id) || null;
+      const shownZ = again ? await look(again.f) : null;
+      if (!check(!!turnZ && turnZ.approvalsReviewer !== 'user' && !!shownZ && shownZ.mode === 'auto-review',
+        "cx-scope: Ask for approval picked last in window A leaves window B's conversation in Approve for me, its next turn carrying no other mode",
+        { turn: turnZ && { approvalPolicy: turnZ.approvalPolicy, approvalsReviewer: turnZ.approvalsReviewer }, mode: shownZ && shownZ.mode })) await keepB('asking-modes');
+    }
 
     // 4. A draft left in a conversation window A closes.
     await x.f.fill('#input', DRAFT);
