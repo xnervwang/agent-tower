@@ -209,8 +209,8 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const ids = many(t, folder, 40, 400000, Date.now() - 86400000);
     const heard = new Promise((resolve) => t.engine.onDidChangeSessions(resolve));
     const first = await t.engine.listSessions({ folders: [folder] });
-    /* The change is announced once the listing has read the transcripts it left out; the wait is only a bound in case it
-       never comes. */
+    /* The first listing has no time to read (listReadMs: 0). The change is announced once the transcripts it left out
+       are read; the wait is only a bound in case it never comes. */
     await Promise.race([heard, wait(20000)]);
     const next = await t.engine.listSessions({ folders: [folder] });
     eq([first.length, next.length, ids.every((id) => next.some((r) => r.id === id))], [0, 40, true],
@@ -269,14 +269,15 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     eq([Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), Object.keys(readJson(path.join(dataDir, 'claude-choices.json')) || {}).sort(),
       fs.existsSync(path.join(dataDir, 'reply-figures', `${B}.json`))], [[A, B].sort(), [A, B].sort(), true],
       'both profiles\' storage folders are merged into the engine\'s machine-wide folder entry by entry, and no entry of either is lost');
-    /* A profile's folder is merged only once: later writes to a profile's folder stay in that folder, and the engine keeps its own entries. */
+    /* A profile's folder is merged only once: later writes to a profile's folder stay in that folder, and the engine
+       keeps its own entries. */
     json(path.join(plain, 'claude-sent.json'), { [A]: 1000, [C]: 3000 });
     const { createSentIds } = require(path.join(root, 'src', 'engines', 'claude', 'sent-ids.js'));
     createSentIds({ dir: dataDir }).add(D);
     make(plain);
     eq(Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), [A, B, D].sort(), 'a profile\'s folder merged before is not merged again');
     /* The conversation host's engine has no storage folder from a window, so it uses the engine's folder; the window's
-       engine and the host's engine therefore list a conversation made here the same way. */
+       engine and the host's engine therefore both list a conversation made here as the user's. */
     const t = setup('data-list', { storageDir: other, dataDir });
     const folder = path.join(t.work, 'app');
     fs.mkdirSync(folder, { recursive: true });

@@ -1291,7 +1291,7 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
  * and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at once: the names from the
  * process up from a fresh table, else null, having started a run without waiting for it; onTable(fn) hears when a run
  * brought a table, so that a list that said only "a terminal" is read again. parentOf(pid) also answers at once. It
- * gives the parent from a fresh table that has the process (0 for none), undefined while a run that may bring the
+ * gives the parent's pid from a fresh table that has the process (0 for none), undefined while a run that may bring the
  * process into the table is under way, and 0 when no run starts. A process started since the table was read is not in
  * it.
  */

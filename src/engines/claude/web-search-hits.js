@@ -43,7 +43,8 @@ const TEXT_MOST = 500;
 const QUERY_MOST = 500;
 /* From this version of the program on, the panel reads a call's query from the transcript. */
 const TRUSTED_FROM = Object.freeze({ release: [2, 1, 332], pre: ['dev', 20261123, 't104053'] });
-/* The program's last line for a failed search, in the text with the call's query taken out (failedByWords()). */
+/* The program's last line for a failed search, in the text with the query taken out: the one the account says ran, else
+   the input's (failedByWords()). */
 const ERROR_END = /\n\nWeb search error: \w+$/m;
 const LINKS = '\n\nLinks: [';
 /* The Unicode bidirectional control characters, which the panel writes as escapes before it compares a query. */
@@ -74,7 +75,7 @@ const carried = (text, hits) => hits.every((h) => [h.title, h.url].every((s) => 
  * The pages a WebSearch's row lists: the pages of account `meta` (hitsOf), none where a plugin rewrote the result or
  * the call ran a query other than its input's, and none where a plugin may have screened the result and its `text` does
  * not carry them all. `entries` are the call's tool_result_meta entries, `input` the call's input and `masked` whether
- * the caller knows that a plugin may have screened the result.
+ * the caller of shownHits() knows that a plugin may have screened the result.
  */
 function shownHits(meta, { text = '', input = null, entries = null, masked = false } = {}) {
   const list = entriesOf(entries);

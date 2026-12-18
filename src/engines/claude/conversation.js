@@ -1484,8 +1484,8 @@ function createConversation(opts) {
     if (isQuestion) {
       const form = questionForm(req.input);
       /* The second answer the panel's question card offers under Submit answer ("Yes, and don't ask again"), on the
-         same terms as a request's (grantOffer()). The program suggests nothing to keep for this tool, so a card has it
-         only for a request that brings suggestions. */
+         same terms as a permission request's (grantOffer()). The program suggests nothing to keep for this tool, so a
+         card has it only for a request that brings suggestions. */
       const grant = grantOffer(req);
       emit({ type: 'question', requestId, message: form.message, schema: form.schema, toolId, ...(grant ? { grant } : {}) });
       return;
@@ -2514,7 +2514,7 @@ function createConversation(opts) {
     ask.settled = ((was) => (d, c) => ({ ...was(d, c), answer: { ...given } }))(ask.settled);
     /* The card's second answer (`answer.always`, offered as the question's `grant`) allows with whatever answers were
        given so far, even none, and keeps what the request suggests, where `answer.destination` says when it is one of
-       the grant's `places`, as Claude Code's card does: with no answer the call's input goes unchanged. */
+       the grant's `places`, as Claude Code's card does: with no answers given, the call's input goes unchanged. */
     const always = answer.always === true && !!grantOffer(ask.req);
     const updatedInput = always && !Object.keys(answers).length ? input : { ...input, answers };
     if (!always) return settle(requestId, 'accept', { behavior: 'allow', updatedInput });

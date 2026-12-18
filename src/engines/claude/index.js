@@ -837,7 +837,7 @@ function createEngine(ctx = {}) {
   /* Whether a new conversation in folder `cwd` runs auto mode on the model it starts on, by the models channel
      `channelName`'s program listed last: `model`, else the one Claude Code's settings name, else Default, read as
      Claude Code's panel reads that model's row (program-dialogs.js runsAuto()). False also when no model runs auto
-     mode; null before the program listed any, or, where some model runs it, when that model has no row. */
+     mode; null before the program listed any, or, where some model runs it, when the model it starts on has no row. */
   const autoOnStart = (channelName, cwd, model) => {
     const listed = autoListed(channelName);
     if (listed !== true) return listed;

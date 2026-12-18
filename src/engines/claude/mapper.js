@@ -297,7 +297,7 @@ const INPUT_CHANGERS = new Set(['mod', 'settings-hook', 'permission-answer']);
 
 /* Whether a transcript record's executedInput `x` says the call ran with input other than its own, as Claude Code's
    panel reads it: its sources are a non-empty list, and every entry is one of INPUT_CHANGERS. The program writes only
-   that list in executedInput; anything else says no change. */
+   that list in executedInput.sources; anything else says no change. */
 function inputChangedOf(x) {
   const sources = x !== undefined && x !== null ? Object(x).sources : undefined;
   return Array.isArray(sources) && sources.length > 0 && sources.every((s) => INPUT_CHANGERS.has(s));

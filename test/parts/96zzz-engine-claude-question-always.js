@@ -69,8 +69,9 @@ module.exports = async ({ eq, tmp, root }) => {
   const questions = [
     { question: 'Which file name?', header: 'Name', multiSelect: false, options: [{ label: 'notes.txt', description: 'Plain notes' }, { label: 'todo.txt', description: 'A list of tasks' }] },
   ];
-  /* What the stand-in claude program suggests keeping for a request whose suggestion names no rule (test/vscode/chat/helper/
-     claude-stand-in.js UNNAMED), and a suggestion that names the tool and a switch of mode beside it. */
+  /* What the stand-in claude program suggests keeping for a request whose suggestion names no rule
+     (test/vscode/chat/helper/claude-stand-in.js UNNAMED), and a suggestion that names the tool and a switch of mode
+     beside it. */
   const UNNAMED = [{ type: 'addRules', rules: [], behavior: 'allow', destination: 'session' }];
   const NAMED = [{ type: 'addRules', rules: [{ toolName: 'AskUserQuestion' }], behavior: 'allow', destination: 'localSettings' },
     { type: 'setMode', mode: 'acceptEdits', destination: 'session' }];
@@ -147,7 +148,7 @@ module.exports = async ({ eq, tmp, root }) => {
     const r = await askTurn({}, { action: 'accept', content: picked, always: true });
     eq([r.grant, 'grant' in (itemOf(r.evs) || {})], [undefined, false],
       'a request with no suggestion, as Claude Code sends for its questions, carries no grant and its card no second answer');
-    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'a reply that asks to keep something anyway keeps nothing');
+    eq(r.response, { behavior: 'allow', updatedInput: answered }, 'a reply that asks to keep something anyway keeps no permission');
   }
   {
     const r = await askTurn({ permission_suggestions: UNNAMED, suppress_always_allow_rule: true }, { action: 'accept', content: picked });

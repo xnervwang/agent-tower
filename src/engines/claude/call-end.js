@@ -15,9 +15,9 @@
  *   call_ended           how it ended; 'stopped_…' when the user stopped it
  *   remedy               { long_sleep: true } for a shell call refused as a long wait, { check_failure } for one auto
  *                        mode could not check
- * A result that is not an error still ends Failed when the program's own words in it say the call failed (`failed`,
- * which the engine sets for a WebSearch whose result ends "Web search error: <code>", web-search-hits.js), as the
- * panel's agent map does. mapper.js uses callEnd() for each result of a subagent's call (its `end`, which the page
+ * A result that is not an error still ends Failed when the program's own words in it say the call failed (callEnd()'s
+ * `failed`, which the engine sets for a WebSearch whose result ends "Web search error: <code>", web-search-hits.js), as
+ * the panel's agent map does. mapper.js uses callEnd() for each result of a subagent's call (its `end`, which the page
  * draws); mapper.js and history.js use agentStopped() for the result of the Agent call that starts a subagent.
  */
 

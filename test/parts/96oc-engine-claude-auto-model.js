@@ -102,7 +102,8 @@ module.exports = async ({ eq, tmp }) => {
   };
   const startedIn = (start) => (start.args.includes('--permission-mode') ? start.args[start.args.indexOf('--permission-mode') + 1] : '');
 
-  /* Default's row leaves the field out and a newer model runs auto mode: a first conversation is not switched to it. */
+  /* Default's row leaves supportsAutoMode out and a newer model runs auto mode: a first conversation is not switched to
+     auto mode. */
   {
     const { engine, fake } = engineOf('auto-model-first', OLDER_DEFAULT);
     try {
@@ -153,7 +154,7 @@ module.exports = async ({ eq, tmp }) => {
     } finally { await engine.dispose(); }
   }
 
-  /* No model row has the field: auto mode is left out with no reason. */
+  /* No model row has supportsAutoMode: auto mode is left out with no reason. */
   {
     const { engine, fake } = engineOf('auto-model-none', NONE_SAY);
     try {

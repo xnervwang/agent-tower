@@ -55,7 +55,7 @@ module.exports = async ({ eq, tmp, root }) => {
   const subCall = subEvs.map((e) => (e.type === 'subagent' && e.event ? e.event : e)).find((e) => e.type === 'toolCall' && e.id === 'toolu_fake_glob');
   eq(!!subCall && subCall.besideWords === undefined, true, 'a subagent\'s call is not marked: Focus view folds a subagent\'s steps');
 
-  /* Replayed: the same cases from the transcript's records. */
+  /* Replayed: an edit beside words and a read on its own, from the transcript's records. */
   const rec = (o) => `${JSON.stringify({ isSidechain: false, userType: 'external', entrypoint: 'claude-vscode', cwd: '/w', sessionId: SID, version: '2.1.352', gitBranch: 'main', ...o })}\n`;
   const ID = (k) => `00000000-7777-4777-8777-${String(k).padStart(12, '0')}`;
   const kept = (k, id, content, s) => rec({ parentUuid: ID(k - 1), type: 'assistant', uuid: ID(k), timestamp: iso(s),
@@ -89,10 +89,10 @@ module.exports = async ({ eq, tmp, root }) => {
   /* The calls Claude Code's panel keeps whatever came with them. */
   const one = (o) => !P.focusHidden([{ id: 'x', kind: 'tool', turn: 't', state: 'done', ...o }]).has('x');
   eq([one({ name: 'SendUserFile' }), one({ name: 'SendUserFile', state: 'running' }), one({ name: 'mcp__claude-vscode__suggestSession', state: 'running' })], [true, true, true],
-    'a file sent to you and a suggested session stay in view, also while their calls run');
+    'the rows of a file sent to you and of a suggested session stay in view, also while their calls run');
   eq([one({ name: 'mcp__easel__chart' }), one({ name: 'mcp__easel__chart', state: 'error' })], [true, false], 'a drawn chart stays; a failed one folds');
   const findings = { findings: [], display: { written_findings: [] } };
   eq([one({ name: 'ReportFindings', input: JSON.stringify(findings) }), one({ name: 'ReportFindings', input: JSON.stringify({ findings: [] }) }),
-    one({ name: 'ReportFindings', state: 'error', input: JSON.stringify(findings) })], [true, false, false], 'reported findings with a display stay; findings without one, or a failed report, fold');
+    one({ name: 'ReportFindings', state: 'error', input: JSON.stringify(findings) })], [true, false, false], 'reported findings with a `display` field stay; findings without one, or a failed report, fold');
   eq([one({ name: 'Edit' }), one({ name: 'Bash' }), one({ name: 'mcp__tracker__get_issue' })], [false, false, false], 'any other call in a message of its own folds');
 };
