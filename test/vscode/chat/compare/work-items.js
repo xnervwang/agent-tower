@@ -136,8 +136,10 @@ function cases({ cwd, now }) {
       { patch: [{ path: 'secret.txt', add: 'do not write\n' }], status: 'declined' },
       { say: 'Four changes landed; one write failed and one you declined.', phase: 'final_answer' },
     ] });
-  }, { ready: 'Make the changes.', live: [tower('each file change is an Edit row with its diff, a move and a deletion said so, a failed and a declined one saying so, and the turn ends with its change card',
-      ['Add notes.md', 'Update src/parser.js', 'Move to b.txt', 'Delete old.txt', 'Add src/generated.js', 'The change could not be written:', 'The change was declined.', 'Edited 5 files', 'Show 2 more files', 'View changes']),
+  }, { ready: 'Make the changes.', live: [tower('each file change is an Edit row with its diff, each file counting all its lines, a move and a deletion said so, a failed and a declined one saying so, and the turn ends with its change card',
+      ['Add notes.md', 'Update src/parser.js', 'Move to b.txt', 'Delete old.txt', 'Add src/generated.js', '+400', 'The change could not be written:', 'The change was declined.', 'Edited 5 files', 'Show 2 more files', 'View changes'],
+      /* The big file's row in its diff counts all its 400 lines, not the 160 the diff shows. */
+      ['+159', '+160']),
     ...opened('Make the changes.', 'generated.js', 'locked', 'secret.txt', 'Four changes landed')] });
 
   add('mcp', 7, (c) => {

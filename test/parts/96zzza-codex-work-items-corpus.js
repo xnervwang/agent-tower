@@ -11,7 +11,9 @@
  * updates, and the model's questions with their answers, which Codex records under the namespace it lists
  * request_user_input in. And what such entries read as on the page (src/engines/codex/mapper.js, live-output.js): a
  * sub-agent call with no prompt by what it does, with no conversation ids as its result; a change that failed as
- * failed; a command's output without a terminal's colour and cursor codes, also as it comes while the command runs.
+ * failed; a command's output without a terminal's colour and cursor codes, also as it comes while the command runs;
+ * and each file of a change with the lines it adds and removes in all, past the rows its diff shows
+ * (chat/src/ui/view-model.js filesOf).
  */
 const fs = require('fs');
 const path = require('path');
@@ -78,5 +80,11 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
   live.add('x1', '1mtwo\u001b[0m\n');
   while (waits.length) waits.shift()();
   eq(given, ['one ', 'two\n'], 'output that comes while a command runs keeps no terminal codes, also a code split between two pieces');
+  const vm = require(path.join(root, 'chat', 'src', 'ui', 'view-model.js'));
+  const big = Array.from({ length: 400 }, (_, i) => `export const value${i} = ${i};`).join('\n') + '\n';
+  const patch = mapper.toolCallOf({ type: 'fileChange', id: 'f2', status: 'completed', changes: [{ path: '/w/src/generated.js', kind: { type: 'add' }, diff: big }, { path: '/w/b.txt', kind: { type: 'update' }, diff: '@@ -1 +1 @@\n-a\n+b\n' }] });
+  const change = vm.changeOf(patch.name, patch.input, undefined, 'codex');
+  eq([change.rows.length < 400, change.files], [true, { 'Add /w/src/generated.js': { added: 400, removed: 0 }, 'Update /w/b.txt': { added: 1, removed: 1 } }],
+    'each file of a change counts all its lines, also past the rows the diff shows');
   if (!a.length) bad('no cases'); else ok('the cases are built');
 };
