@@ -67,7 +67,12 @@ test('its Copy and Bookmark come after the line, on its line, and win over the n
 test("a subagent's row draws one caret: its title's, clear of the title, in sight while the row is open", () => {
   assert.equal(of(SUB, 'body[data-agent="Claude Code"] .tool.agent-prompt.agent-row > .tool-head .tool-summary + .agent-caret').display, 'none',
     "the prompt's caret after the title is not drawn on a subagent's row, which has the one in its title");
-  assert.equal(of(RUNNING, 'body[data-agent="Claude Code"] .tool.agent-row .tool-summary > .agent-caret')['margin-left'], '2px', 'clear of the last letter');
+  const clear = 'body[data-agent="Claude Code"] .tool.agent-row > .tool-head .tool-summary > .agent-caret.agent-caret';
+  assert.equal(of(RUNNING, clear)['margin-left'], '2px', 'clear of the last letter');
+  const prompt = 'body[data-agent="Claude Code"] .tool.agent-prompt > .tool-head .agent-caret';
+  assert.equal(of(SUB, prompt).margin, '0', "claude-sub-rows.css's caret rule, which comes later, sets no room before it");
+  assert.ok(compare(specificity(clear), specificity(prompt)) > 0, 'so the room is set more specifically than that rule');
+  assert.ok(at('claude-sub-rows.css') > at('claude-running-rows.css'));
   assert.equal(of(RUNNING, 'body[data-agent="Claude Code"] .tool.agent-row.open > .tool-head .agent-caret').visibility, 'visible', 'in sight while the row is open');
 });
 
