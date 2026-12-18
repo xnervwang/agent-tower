@@ -3523,6 +3523,9 @@
     isFolded: (id) => foldedAsks.includes(id), setFolded: (id, on) => setFolded(id, on), say: (w) => sayToReader(w),
     waits: (e) => (CG ? CG.waitingFor(e && e.item && e.item.kind === 'question' ? 'question' : e && e.item && e.item.request && typeof e.item.request.plan === 'string' ? 'plan' : 'permission') : 'Waiting for permission'),
     repaint: (e) => { if (e.item) fill(e, e.item); } }) : null;
+  /* What the page clears at the message box once it is sent its whole view again: the cards docked over the box, the
+     states of the request cards, and the rail (reset-dock.js). */
+  const resetDock = window.ResetDock ? window.ResetDock.create({ dock, entries: () => nodes.values(), states: CS, rail: RO, room: window.ClaudeAskRoom || null, perch: PERCH, doc: document }) : null;
   /* Whether a Read's, an Edit's or a Write's row links its file before the extension says the file is there, on a
      Claude Code or OpenCode page (claude-file-name-link.js, paintToolFile). */
   const FL = window.ClaudeFileNameLink || null;
@@ -9503,7 +9506,7 @@
     }
     if (item.hidden === true) entry.el.hidden = true;
     if (CT) CT.paintItem(entry, item);
-    else if (RO && (item.kind === 'permission' || item.kind === 'question')) RO.request(entry);
+    else if (RO && (item.kind === 'permission' || item.kind === 'question' || item.kind === 'dialog')) RO.request(entry);
     const share = C.subagentShare(item);
     const side = P.sideChanged(prev, item, entry.share, share);
     entry.share = share;
@@ -17161,6 +17164,8 @@
       }
       heard = null;
       foldWatch.disconnect();
+      /* What the view before it put at the message box goes, before its rows are forgotten (reset-dock.js). */
+      if (resetDock) resetDock.before(m.items);
       nodes.clear();
       ordered.length = 0;
       userEntries.length = 0;
@@ -17170,7 +17175,6 @@
       toRender.clear();
       pace.clear();
       plainOpen.clear();
-      for (const q of [...dock.querySelectorAll(':scope > .question.docked')]) q.remove();
       staged.replaceChildren();
       focusLineOf.clear();
       scheduleSide();
@@ -17184,6 +17188,7 @@
         if (PM) PM.refresh();
         if (m.head) applyHead(m.head);
         noteAsks();
+        if (resetDock) resetDock.after();
         /* Drawn again after the last slice: one drawn between slices saw only some of the rows. */
         scheduleSide();
         const at = reading && nodes.get(P.shiftedId(reading.id, shift));
