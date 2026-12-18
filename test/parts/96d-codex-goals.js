@@ -71,14 +71,16 @@ module.exports = async ({ eq, ok, bad, tmp, root, wait }) => {
   try {
     /* ── listed rows ── */
     const heard = nextChange(engine, listedId);
-    await engine.listSessions({ folders: ['/old-project'] });
+    /* The stand-in's thread/read answers that a conversation whose folder is not there went on in /w, so /w is one of the
+       window's folders too: the engine lists only the rows of the window's folders. */
+    await engine.listSessions({ folders: ['/old-project', '/w'] });
     eq(await heard, { sessionId: listedId }, 'listing reads the goals of the listed conversations, and when one has a goal the list is told to read again');
     await engine._goalReads();
     const row = await rowOf(engine, listedId);
     eq(row.goal, { status: 'paused', objective: `${long.replace(/\s+/g, ' ').trim().slice(0, goals.OBJECTIVE_LISTED - 1)}…`, tokensUsed: 1200, tokenBudget: 50000, timeUsedSeconds: 60,
       createdAt: 1797000000000, updatedAt: 1797000050000, actions: ['resume', 'clear'] },
     'then its row carries the goal: status, the objective cut short, tokens used of the budget, time, and the actions it takes');
-    eq('goal' in (await rowOf(engine, oldId, { folders: ['/old-project'] })), false, 'a row whose conversation has no goal has no goal field');
+    eq('goal' in (await rowOf(engine, oldId, { folders: ['/old-project', '/w'] })), false, 'a row whose conversation has no goal has no goal field');
     await engine._goalReads();
     const before = gets(listedId);
     await engine.listSessions();

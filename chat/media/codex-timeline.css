@@ -530,7 +530,7 @@ body.cx-tl #log .permission.cx-perm-done > :not(.cx-perm-row):not(.cx-perm-qa) {
   color: var(--vscode-foreground);
 }
 .cx-form-row:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: -1px;
   border-radius: 6px;
 }
@@ -720,7 +720,7 @@ body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #compose
   background: var(--vscode-input-background);
 }
 .cx-settings-limit:focus {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 .cx-settings-save {
@@ -741,7 +741,7 @@ body.cx-tl #dock:has(> .question.cx-settings.cx-asking:not([hidden])) > #compose
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2 5 8.6 9.6 3.6' fill='none' stroke='white' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 .cx-settings-save:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .cx-settings-body {
@@ -1038,7 +1038,7 @@ body.cx-tl #log .tool.tl.other.cx-divider::after {
 }
 .cx-divider-info:focus-visible,
 .cx-reroute-btn:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .cx-divider-info .codicon,
@@ -1301,7 +1301,7 @@ body.cx-tl[data-off~="timestamps"] #log .cx-hook-time {
   outline: none;
 }
 .cx-hook-link:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .cx-hook-anchor {
@@ -1763,7 +1763,7 @@ body.cx-tl #log .changes-card .changes-head.cx-changes-head {
   cursor: pointer;
 }
 .cx-changes-hit:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: -1px;
 }
 body.cx-tl #log .changes-card .cx-changes-head > :not(.cx-changes-hit) {
@@ -2341,7 +2341,7 @@ body.cx-tl #log .tool.tl.other.cx-recourse::after {
   color: var(--vscode-textLink-activeForeground, var(--vscode-textLink-foreground));
 }
 .cx-recourse-choice:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 .cx-recourse-choice[aria-disabled="true"] {

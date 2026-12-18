@@ -642,7 +642,7 @@ body[data-agent="Codex"] .msg.user .cx-plugin-mention:hover .cx-plugin-name {
   text-decoration: underline;
 }
 body[data-agent="Codex"] .msg.user .cx-plugin-mention:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-theme-accent, var(--vscode-focusBorder));
   outline-offset: 1px;
   border-radius: 2px;
 }
