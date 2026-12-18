@@ -23,7 +23,6 @@
  * channel; lengths within half a pixel. The theme and the channel setting are put back as they were.
  */
 const common = require('./t3-replies-common');
-const { counter } = require('./focus-back');
 const { LIT } = require('../helper/stand-in-turns/claude-deny-box-lit');
 const { pointerAway } = require('./pointer-away');
 
@@ -84,6 +83,23 @@ async function narrowed(px) {
   return out;
 }
 
+/* In the page: counts the times the page's own handling of the focus coming back (media/chat.js focusBack) has run
+   while the page held the system's focus, for the step to read the card only once that handling is done. VS Code gives
+   the page the focus a moment after a click on the tab or Focus Active Editor Group, and the page has nothing focused
+   until then; a focus event whose handling ran while the page had lost the focus again moves nothing. A listener put
+   after the page's starts its task after the page's, and counts the event when no blur and no other focus came between
+   it and that task and the page has the focus then. Put once. */
+function heldBacks() {
+  if (window.__heldBacks !== undefined) return;
+  window.__heldBacks = 0;
+  let last = 0;
+  window.addEventListener('blur', () => { last++; });
+  window.addEventListener('focus', () => {
+    const mine = ++last;
+    setTimeout(() => { if (mine === last && document.hasFocus()) window.__heldBacks++; }, 0);
+  });
+}
+
 const near = (a, b, d = 0.5) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= d;
 const same = (a, b) => !!a && !!b && a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 1) && Math.abs(a[3] - b[3]) <= 0.01;
 /* No's own "Esc", written from its data-esc. */
@@ -112,19 +128,24 @@ async function run(t) {
     const answer = (i) => c.f.locator(ANSWER).nth(i);
     /* Another part of the window takes the focus: the card as it is then. */
     const leave = async () => {
-      await c.f.evaluate(counter);
-      const before = await c.f.evaluate(() => window.__focusBacks);
+      await c.f.evaluate(heldBacks);
       await exec('workbench.action.focusActivityBar');
       const left = await until(async () => (!(await c.f.evaluate(() => document.hasFocus())) ? await c.f.evaluate(readCard) : null), 5000, 100);
-      return { left, before };
+      return { left };
     };
-    /* The page has the focus back, by `how` ('group' or 'tab'), once its own handling of it has run: the card then. */
-    const comeBack = async (before, how) => {
+    /* The page has the focus back, by `how` ('group' or 'tab'), once its own handling of it has run with the page
+       holding the focus, counted from just before `how` (heldBacks): the card then. */
+    const comeBack = async (how) => {
+      const before = await c.f.evaluate(() => window.__heldBacks);
       if (how === 'tab') await page.locator('.tabs-container .tab.active').first().click();
       else await exec('workbench.action.focusActiveEditorGroup');
-      await until(async () => ((await c.f.evaluate(() => window.__focusBacks)) > before ? true : null), 5000, 100);
+      await until(async () => ((await c.f.evaluate(() => window.__heldBacks)) > before ? true : null), 5000, 100);
       return read(() => true);
     };
+    /* Whether VS Code's window has the system's focus, and the element of the workbench that has the keyboard's, for a
+       failed check's details. */
+    const windowFocus = async () => ({ focused: await call('return vscode.window.state.focused;').catch((e) => String(e)),
+      workbench: await page.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}.${a.className}`.slice(0, 120) : ''; }).catch((e) => String(e)) });
     const noneFilled = (x) => x.lit.length === 0 && x.fills.every((f) => !same(f, x.want.fill));
 
     await pointerAway(page, c.f, until);
@@ -174,7 +195,7 @@ async function run(t) {
       const kept = away.left;
       check(!!kept && kept.rowLit && noneFilled(kept) && same(kept.border, hc ? kept.want.focus : kept.want.control) && ESC(kept.no.content) && kept.after.content === 'none' && kept.num === 'visible',
         `${name}: the focus gone with words in the box, the box stays lit, its edge in the ${hc ? 'focus colour' : 'control border'}, No says Esc, the 4 back`, kept && { ...brief(kept), want: hc ? kept.want.focus : kept.want.control });
-      const back = await comeBack(away.before, 'group');
+      const back = await comeBack('group');
       check(!!back && back.at === 'box' && back.rowLit && back.value === WORDS, `${name}: the focus back, it is in the box holding the words`, brief(back));
 
       /* Emptied, then the second answer, the empty box and away: Yes from that moment, and back on Yes. */
@@ -187,8 +208,9 @@ async function run(t) {
       check(!!inEmpty && inEmpty.rowLit && noneFilled(inEmpty), `${name}: from the second answer into the empty box, the box lit`, brief(inEmpty));
       const gone = await leave();
       check(!!gone.left && gone.left.lit.join() === 'allowOnce' && !gone.left.rowLit, `${name}: the empty box left for another part of the window, Yes is lit at once, not the second answer`, brief(gone.left));
-      const tab = await comeBack(gone.before, 'tab');
-      check(!!tab && tab.at === 'answer allowOnce' && tab.lit.join() === 'allowOnce', `${name}: a click on the tab gives the focus back to Yes`, brief(tab));
+      const tab = await comeBack('tab');
+      check(!!tab && tab.at === 'answer allowOnce' && tab.lit.join() === 'allowOnce', `${name}: a click on the tab gives the focus back to Yes`,
+        tab && tab.at === 'answer allowOnce' ? brief(tab) : { ...brief(tab), window: await windowFocus() });
       /* The lit Yes keeps its fill and its ring under the pointer, as the panel's lit answer does; a high contrast
          theme draws its lit answer its own way. */
       if (!hc) {
