@@ -7,8 +7,8 @@
  * The messages sent in Codex conversations, oldest first, which Up brings back in the message box of a Codex
  * conversation that has no message of its own yet, as Codex's new chat page brings back the prompts sent in any of its
  * chats (its prompt-history). They are kept in the extension's global state (KEY), shared by every window and
- * conversation: at most MAX, and a message the same as the latest one is not kept twice in a row. Only what the user
- * typed is kept: not a message another conversation or a supervisor sent, a wake-up's or one the extension added.
+ * conversation: at most MAX, and a message the same as the latest one is not kept. Only what the user typed is kept:
+ * not a message another conversation or a supervisor sent, a wake-up's or one the extension added.
  *
  * createPromptHistory({ memo }) gives { list(), record(text) }; `memo` is the global state, or null to keep nothing.
  */
@@ -26,7 +26,6 @@ function withPrompt(list, text) {
   return [...kept, t].slice(-MAX);
 }
 
-/* Whether a conversation's `userMessage` event is one the user typed. */
 const typed = (ev) => !!ev && ev.type === 'userMessage' && typeof ev.text === 'string' && !ev.synthetic && !ev.sender && !ev.supervisor && !ev.wakeup;
 
 function createPromptHistory({ memo = null } = {}) {

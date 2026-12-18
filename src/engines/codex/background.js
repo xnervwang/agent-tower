@@ -726,8 +726,6 @@ function create(api) {
     if (before && noticesOn()) {
       for (const { thread, id, sig, e } of changes) {
         if (before[id] === sig) continue;
-        /* A session first found, as an old conversation is opened, says how it is: news only if that came after the
-           last look. */
         const first = before[id] === undefined;
         const at = claude.changedAt(e, { first, since });
         if (first && at < since - claude.SEEN_SLACK_MS) continue;

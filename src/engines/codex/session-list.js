@@ -64,8 +64,8 @@
  * next one. So a title Codex reported renamed (thread/name/updated) after a listing began is the one that listing's row
  * gets.
  *
- * The listing's rows are those of every thread read, the newest of the machine among them; the engine leaves out those
- * of folders outside the window's (listing.inWindow) before its parts read anything more for each row.
+ * The listing's rows are those of every thread read; the engine leaves out those of folders outside the window's
+ * (listing.inWindow) before its parts read anything more for each row.
  *
  * Engine methods:
  *   markSeen(ids, seen)       Promise of [{ sessionId, outcome: 'done' | 'skipped' | 'failed', reason }]: writes the
@@ -536,8 +536,8 @@ function create(api) {
       const info = sessionInfoOf(t);
       if (!info) return;
       if (info.cwd) info.cwd = realPath(info.cwd);
-      /* A row whose listed folder is gone takes the folder the engine found the conversation going on in (index.js
-         folderOf, from an earlier listing), both for the listing and for what is read for the row here. */
+      /* A row whose listed folder is gone takes the folder index.js folderOf gives, both for the listing and for what
+         is read for the row here. */
       if (info.cwd && typeof api.folderOf === 'function' && folderGone(info.cwd)) { const now = api.folderOf(info.id, info.cwd); if (now) info.cwd = now; }
       out.push({ info, thread: t });
     };
@@ -585,11 +585,10 @@ function create(api) {
     for (const [id, at] of listedAt) if (at <= listedNow - keepMs) listedAt.delete(id);
     for (const { info, thread: t } of out) {
       const r = replies.get(info.id);
-      /* A row whose reading comes after the listing (SYNC_READS) and has not come yet gets `detail: false`, so that the
-         list counts no reply unread until it comes (docs/protocol.md detail; a row that runs or waits keeps its dot,
-         chat/src/host/engine-source.js toSession). Its last activity is Codex's last write of it, and it has no time
-         the user last wrote, which the start of its last turn would only guess. The list is told to read again once the
-         reading comes. */
+      /* A row whose reading has not come yet gets `detail: false`, so that the list counts no reply unread until it
+         comes (docs/protocol.md detail). Its last activity is Codex's last write of it, and it has no time the user
+         last wrote, which the start of its last turn would only guess. The list is told to read again once the reading
+         comes. */
       if (!r && wanted(info, t, scope)) {
         info.detail = false;
         info.lastActiveAt = secondsToMs(t.updatedAt) || info.lastActiveAt;
@@ -687,7 +686,7 @@ function create(api) {
   return {
     /* inWindow(cwd, opts): whether a row in folder `cwd` belongs to the window whose folders are opts.folders
        (inScope): the engine reads nothing more for one that does not, and leaves it out of the listing. listed(rows):
-       the rows the listing gave, for Show Status. */
+       hands the listing's rows to Show Status's counts. */
     listing: { rows, inWindow: (cwd, opts = {}) => inScope(cwd ? realPath(String(cwd)) : '', scopeFor(opts && opts.folders)), listed: noteListed },
     engine: {
       async markSeen(ids, seen) {

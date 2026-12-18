@@ -43,8 +43,7 @@ async function commandsOf(conv, log) {
 }
 
 /* The sub-agents of `conv` that its events show running (conversation.js _subagentsRunning), less those Codex lists as
-   no longer active (_subagentEnded); one Codex does not list is kept, and so is every one when the list cannot be read.
-   Their turns run in the conversation's app-server, which the host must not stop. */
+   no longer active (_subagentEnded). Their turns run in the conversation's app-server, which the host must not stop. */
 async function subagentsOf(conv, api) {
   const running = typeof conv._subagentsRunning === 'function' ? conv._subagentsRunning() : [];
   if (!running.length) return [];

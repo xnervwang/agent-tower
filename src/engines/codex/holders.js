@@ -462,10 +462,10 @@ function holderOfThread(threadId, opts = {}) {
 /*
  * Every process other than this window that holds `threadId` (holderOfThread() gives only the first): [] when none does
  * or this system cannot tell; else [{ pid, kind, leaving, where, place, startedAt, host, record }], in the order the
- * lock list or the host records give them. `startedAt` is when the holder started (0 where that cannot be read); `host`
- * the extension host whose window it runs in, for another window's app-server, Agent Tower's (HOST_ENV) or Codex's
- * panel's (hostOf), else 0; `record` true for a holder only a host record names, whose pid is that window's extension
- * host rather than a Codex process. Opts as for holderOfThread().
+ * lock list or the host records give them. `startedAt` is when the holder started (0 where that cannot be read). `host`
+ * is the extension host whose window it runs in, for another window's app-server, Agent Tower's (HOST_ENV) or Codex's
+ * panel's (hostOf), else 0. `record` is true for a holder named only by a host record, whose pid is that window's
+ * extension host rather than a Codex process. Opts as for holderOfThread().
  */
 function holdersOfThread(threadId, opts = {}) {
   const { proc = '/proc', readFile = fs.readFileSync, hostPid = 0, hosts = '', now = Date.now(), alive = pidAlive, waking = false } = opts;

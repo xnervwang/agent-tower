@@ -2026,9 +2026,9 @@
     /* In a tab the page has the header every page has there (#pageHead, src/ui/chat-panel.js), as the Claude Code panel
        has one: its title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that panel
        has no counterpart of, go first among its buttons. Codex's Recent chats and New chat have no place there: the
-       conversation list shows Codex's conversations, those in progress among them, and starts a new one. A sub-agent's
-       page has the back button before its title there, and the title is the sub-agent's mark and name. Elsewhere (the
-       sidebar) the page draws Codex's own header, with all four of its buttons. */
+       conversation list shows Codex's conversations, including those in progress, and can start a new one. A
+       sub-agent's page has the back button before its title there, and the title is the sub-agent's mark and name.
+       Elsewhere (the sidebar) the page draws Codex's own header, with all four of its buttons. */
     const shared = $('pageHead');
     const bar = el('div', 'cx-head');
     bar.id = 'cxHead';
@@ -2089,7 +2089,6 @@
        closed too), for Recent chats' count of the conversations in progress (runningCount). */
     let historyRows = null;
     function paintRecent() {
-      /* In a tab Recent chats is not on the page (the header above). */
       if (shared && sharedActs) return;
       const h = deps.head();
       const n = runningCount(historyRows, !!h && h.status !== 'idle');
@@ -2417,8 +2416,7 @@
        including a command of the running turn; Codex's own footer has nothing like it. After the context ring, where
        chat.js puts it, it pushed the model's pill and IDE context aside each time it appeared. On a Codex page it goes
        at the end of the row's left part, right before its spacer, so that it takes only the spacer's room and the parts
-       before it stay where they are. On the line a wider row adds under itself, and in the narrow box, codex-chrome.css
-       places it. */
+       before it stay where they are. codex-chrome.css places it on a wider row's second line and in the narrow box. */
     const pillEl = $('background');
     const spacerEl = toolsRow && typeof toolsRow.querySelector === 'function' ? toolsRow.querySelector(':scope > .spacer') : null;
     if (pillEl && spacerEl && pillEl.parentNode === toolsRow && pillEl.nextElementSibling !== spacerEl) spacerEl.before(pillEl);
@@ -2581,7 +2579,7 @@
       let ruler = null;
       /* Before the head names the model (an opened conversation's first state can come without it), the row is laid out
          for the bar at its own width (codex-chrome.css .cx-model-shimmer), as Codex's: wider than most names, so that a
-         row that will take two lines with the name takes them from the start. */
+         row the name will put on two lines is on two lines from the start. */
       const LOADING_BAR_WIDTH = 144;
       const guessWidth = () => {
         if (!guessSheet || !model || model.dataset.cxModelState !== 'loading') return 0;
@@ -2626,8 +2624,8 @@
           const has = (w) => shownEl(wordsOf[w]());
           const failed = !!model && model.dataset.cxModelState === 'failed';
           /* While the models load and the model's name is not known, the pill's loading bar gives up its room before
-             anything else (codex-chrome.css), and the row keeps no gap between its two parts for it: the bar is wider
-             than most model names, and the row would take a second line while the models load and drop it when the name
+             anything else (codex-chrome.css), and the row keeps no gap between its two parts: the bar is wider than
+             most model names, and the row would take a second line while the models load and drop it when the name
              came. Laid out for the name (`guess`), the row keeps its usual gap (ROW_KEEP). */
           const keep = !guess && !!model && model.dataset.cxModelState === 'loading' ? 0 : ROW_KEEP;
           let fits = () => rowFits(false);
@@ -2695,10 +2693,9 @@
         modelPillState($('model'), 'loading');
         retries.again();
       }, true);
-      /* The page's first frame draws the pill as it is while the models load, rather than the words the page is
-         written with ("Loading models…"), which would show for a frame, a little narrower, before the first paint
-         turned them into the loading bar: the pill would widen and then narrow to the model's name. A pill chat.js
-         has drawn already with a model's name is left as it is. */
+      /* The page's first frame draws the pill as it is while the models load, rather than the HTML's text ("Loading
+         models…"), which would show for a frame, a little narrower, before the first paint turned it into the loading
+         bar. A pill chat.js has drawn already with a model's name is left as it is. */
       if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */

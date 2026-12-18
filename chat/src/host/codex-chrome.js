@@ -283,8 +283,7 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
   }
 
   /* Work locally: whether the folder is in a git repository, the branch checked out there, and, when the conversation
-     says, whether it has started (opened from Codex's record, or sent a message), which the page cannot tell before its
-     first state. */
+     says, whether it has started (opened from Codex's record, or sent a message). */
   const gitInfo = git || createGitInfo();
   async function sendWhere() {
     const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';

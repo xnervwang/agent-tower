@@ -70,10 +70,10 @@ function changedFields(previous, value) {
 const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
 /* Whether Codex pages show the context meter, from the agentTower.chat settings `c`:
-   agentTower.chat.codex.contextMeter, which Codex Settings' Show context usage sets for Codex pages alone, once it has
-   a value; until then agentTower.chat.contextMeter, which every agent's pages share. */
-/* Here rather than in codex-settings.js, which the conversation host's copy leaves out (src/agent-host/install.js
-   COPIED): this file is in it. */
+   agentTower.chat.codex.contextMeter, which Codex Settings' Show context usage sets, once it has a value; until then
+   agentTower.chat.contextMeter, which every agent's pages share. */
+/* Here rather than in codex-settings.js, because the conversation host's copy leaves that file out and keeps this one
+   (src/agent-host/install.js COPIED). */
 function codexContextMeter(c) {
   let own = null;
   try { own = typeof c.inspect === 'function' ? c.inspect('codex.contextMeter') : null; } catch (_) { own = null; }

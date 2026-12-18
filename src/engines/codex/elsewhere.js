@@ -63,7 +63,7 @@
  *                      conversation host stopped, and no engine runs to give them (below).
  *
  * ctx, besides what the engine reads: watchMs (in place of the 2-second watch), listScanMs (in place of 15 seconds),
- * snapshotMs (in place of SNAPSHOT_MS, how long the lock list read for a listing serves the next ones),
+ * snapshotMs (in place of SNAPSHOT_MS: how long the lock list read for one listing is reused by the listings after it),
  * goneRecordMs (in place of LET_GO_MS for the records kept after a reload), recordBeatMs (in place of RECORD_BEAT_MS),
  * now() (in place of Date.now() for the host records and for when this window woke).
  */
@@ -99,13 +99,12 @@ const PLACES_MAX = 8;
 const UNENDED = Object.freeze(['inProgress', 'interrupted']);
 
 /*
- * The `processes` and `procs` fields of a listed row, as Claude Code's engine gives them: how many processes have the
- * conversation open, when that is more than one, and each of them, oldest first, with its pid, its start, its place
- * and, for another VS Code window's process, that window's extension host. `hs` are the holders (holders.js
- * holdersOfThread, each with a place). Codex's writer lock is exclusive, so no app-server of this window has a
- * conversation open while another process holds it, and only the holders count. A holder named only by a host record
- * has no Codex process of its own: it is counted but not listed. A process of Codex's panel keeps `extensionHost`, so
- * that forWindow() can tell its own window's.
+ * The `processes` and `procs` fields of a listed row: how many processes have the conversation open, when that is more
+ * than one, and each of them, oldest first, with its pid, its start, its place and, for another VS Code window's
+ * process, that window's extension host. `hs` are the holders (holders.js holdersOfThread, each with a place). Codex's
+ * writer lock is exclusive, so no app-server of this window has a conversation open while another process holds it, and
+ * only the holders count. A holder named only by a host record has no Codex process of its own: it is counted but not
+ * listed. A process of Codex's panel keeps `extensionHost`, so that forWindow() can tell its own window's.
  */
 function processesOf(hs) {
   const procs = hs.filter((h) => !h.record && h.pid > 0).slice(0, PLACES_MAX).map((h) => ({
@@ -115,8 +114,7 @@ function processesOf(hs) {
   })).sort((a, b) => (a.startedAt || Infinity) - (b.startedAt || Infinity) || a.pid - b.pid);
   return { ...(hs.length > 1 ? { processes: Math.min(hs.length, 99) } : {}), ...(procs.length ? { procs } : {}) };
 }
-/* What the list shows of a row's places, as one string to compare: each one's process, label and whether a turn runs
-   there. */
+/* A row's places as one string to compare: each one's process, label and whether a turn runs there. */
 const signOf = (hs, runs) => hs.map((h) => `${h.pid}:${h.place.label}|${h.kind === 'exec' || runs}`).join('\n');
 
 /* A no-break space before the unit: VS Code's confirmation wraps its detail at spaces. */
@@ -271,7 +269,7 @@ function create(api) {
     if (sn.text !== null && !sn.files.has(String(id).toLowerCase())) return [];
     return H.holdersOfThread(id, sn.opts).filter((h) => !h.leaving && h.place);
   };
-  /* A row's fields for holders `hs`; `runs` says whether a turn runs there (always true for `codex exec`). */
+  /* A row's fields for holders `hs`. */
   const fieldsOf = (hs, runs) => ({ elsewhere: hs.slice(0, PLACES_MAX).map((h) => ({ ...h.place, running: h.kind === 'exec' || runs })), ...processesOf(hs) });
   /* Whether the newest turn of `id` has not ended, kept by Codex's updatedAt of the conversation: id → { updatedAt,
      running }. `fresh` reads it again whatever was kept. */
@@ -525,8 +523,8 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   const listed = new Map();
   let listedAt = 0;
   let stopped = false;
-  /* The fields of `id` now, as keptRows() gives them, or null: a turn runs at a place that is not `codex exec` as it
-     ran at the place of the same label the row had (`was`, its places). */
+  /* The fields of `id` now, as keptRows() gives them, or null. A turn is taken to run at a place other than
+     `codex exec` if it ran at the place with the same label in the row before (`was`, that row's places). */
   const placesNow = (id, codexHome, asker, was, text, locks) => {
     const hs = holdersAt(id, codexHome, asker, text, locks);
     if (!hs.length) return null;

@@ -45,10 +45,10 @@
  *                            For a named conversation the speed in use is its own, which a reload of config.toml does
  *                            not change: what Codex reported when it opened the conversation (tierOpened) or when its
  *                            settings changed (thread/settings/updated), else what config.toml gave the first time its
- *                            speeds were asked for. setServiceTier gives the named conversation the speed with
- *                            thread/settings/update, for its next turns, and, when it differs from the one saved,
- *                            writes service_tier with config/batchWrite as that page does ("default" for standard), for
- *                            conversations started later; the other open conversations keep theirs
+ *                            speeds were asked for. setServiceTier gives the conversation named the speed with
+ *                            thread/settings/update, for its next turns, and writes service_tier with config/batchWrite
+ *                            as that page does ("default" for standard) when it is not the one saved there, for the
+ *                            conversations started after it; the other open conversations keep theirs
  *   feedbackKinds(),         the kinds Codex's Share feedback dialog offers, and feedback/upload with the conversation's
  *   sendFeedback(o)          thread and the extension's version as the app_version tag, which sends the report (and with
  *                            includeLogs Codex's logs) to OpenAI, so a page asks

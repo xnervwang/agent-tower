@@ -407,7 +407,7 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     try { const st = fs.statSync(path.join(codexHome, 'config.toml')); return `${st.mtimeMs}:${st.size}`; } catch (_) { return 'none'; }
   };
 
-  /* Takes in what a look found, `ids` and `loaded` as for othersDetail(), with the row's notice. */
+  /* Takes in what a look found, `ids` and `loaded` as for othersDetail(). */
   function besides(ids, loaded) {
     others = Array.isArray(ids) ? ids.slice() : [];
     oursLoaded = loaded !== false;
@@ -727,8 +727,8 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
     return false;
   }
 
-  /* Looks at Codex again whatever the last look found, and installs the plugin loaded. With no Python, where python.org
-     has a build for this machine, it first offers to download one. */
+  /* Looks at Codex again, whatever the last look found, and installs the plugin and has Codex load it. With no Python,
+     where python.org has a build for this machine, it first offers to download one. */
   async function installCommand() {
     if (restricted()) return false;
     await locate();

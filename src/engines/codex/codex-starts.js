@@ -12,8 +12,8 @@
  *             and the boot time in /proc/stat
  *   macOS and the other systems with ps
  *             one `ps -A -o uid=,lstart=,comm=` in the C locale and UTC, filtered the same way
- *   Windows   one PowerShell query of Win32_Process for codex.exe, its creation time; the processes of other users are
- *             counted too, which keeps the answer on the safe side
+ *   Windows   one PowerShell query of Win32_Process listing each codex.exe with its creation time; the processes of
+ *             other users are counted too, which keeps the answer on the safe side
  */
 const fs = require('fs');
 const path = require('path');
@@ -82,7 +82,6 @@ const WINDOWS_SCRIPT = [
   '}',
 ].join('\n');
 
-/* The start times in what WINDOWS_SCRIPT prints, or null. */
 function windowsStarts(text) {
   let d;
   try { d = JSON.parse(String(text).trim().split('\n').pop()); } catch (_) { return null; }

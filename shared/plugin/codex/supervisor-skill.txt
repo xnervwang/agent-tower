@@ -271,8 +271,8 @@ conversation's own plan is where its work is recorded, and a copy in yours would
 `supervise_list` returns the list you get at the start of each turn, as it stands now.
 
 === other-agents
-The conversations you manage can belong to three agents: Claude Code, Codex and OpenCode. Agent Tower shows the
-conversations of all three and passes your messages to them.
+The conversations you manage can belong to three agents: Claude Code, Codex and OpenCode. Agent Tower shows all of them
+and passes your messages to them.
 
 In the list you get at the start of each turn, a Claude Code conversation is named by its session id. A conversation of
 Codex or OpenCode is named by its key, which takes the place of the session id and is followed by the agent's name. A

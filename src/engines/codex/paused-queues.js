@@ -8,8 +8,7 @@
  * the engine's own folder. A turn is cut by a window reload too when the window runs its own app-server
  * (agentTower.chat.runInBackground off), and Codex then leaves the queue waiting as it does after a stop; this file is
  * what tells the two apart once the conversation opens again (conversation.js restartQueue). A conversation named here
- * stays paused, as the user left it; the queue of any other is started, as Codex's own page sends its queued follow-ups
- * after a reload.
+ * stays paused; the queue of any other is started, as Codex's own page sends its queued follow-ups after a reload.
  *
  * The file holds { <thread id>: <time it was paused> }. An entry older than MAX_AGE_MS, or past the newest MAX, is left
  * out. The windows of one machine share the folder, so every change reads the file again and replaces it whole. Without

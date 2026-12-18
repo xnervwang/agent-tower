@@ -40,7 +40,7 @@ const LATE_MAX = 1000000;
 const MAX = 4000000;
 
 const TERMINAL_CODES = /\u001b\[[0-9;?]*[ -\/]*[@-~]|\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\u001b[ -\/]*[0-~]/g;
-/* The start of a code at the end of a piece, the rest of which is still to come. */
+/* A code cut off at the end of a piece. */
 const CODE_BEGUN = /\u001b(?:\[[0-9;?]*[ -\/]*|\][^\u0007\u001b]*\u001b?|[ -\/]+)?$/;
 const plainOutput = (text) => String(text).replace(TERMINAL_CODES, '');
 

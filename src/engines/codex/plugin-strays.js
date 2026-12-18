@@ -11,13 +11,13 @@
  * being loaded (plugin.js install). Such a copy's registration is taken out, so that this extension's copy is loaded.
  *
  * A copy is kept by an extension when the folder of its marketplace (config.toml [marketplaces.<name>] source) is in
- * that extension's global storage and that extension is installed (`installed(id)`) and is not one Agent Tower replaces
- * (src/old-extensions.js IDS), whose last releases keep nothing; when it is a folder of its own in
- * the home folder, <home>/.<name>/marketplace/... (where an extension stages it for every editor on the machine, as this
- * one does in .agent-tower), while an extension named <name> of any publisher is installed; and, in no extension's
- * folder, while the folder is there. Such a home folder stays after its extension is uninstalled, so going by the folder
- * alone would keep a copy nothing runs any more loaded, and this extension's copy never. A copy whose marketplace
- * config.toml does not name counts as kept: nothing tells it apart.
+ * the global storage of an installed extension (`installed(id)`) other than those Agent Tower replaces
+ * (src/old-extensions.js IDS), whose last releases keep nothing; when it is a folder of its own in the home folder,
+ * <home>/.<name>/marketplace/... (where an extension stages it for every editor on the machine, as this one does in
+ * .agent-tower), while an extension named <name> of any publisher is installed; and, in no extension's folder, while
+ * the folder is there. Such a home folder stays after its extension is uninstalled, so going by the folder alone would
+ * keep a copy nothing runs any more loaded, and this extension's copy never. A copy whose marketplace config.toml does
+ * not name counts as kept: nothing tells it apart.
  *
  *   strays(config, installed)   the ids of the loaded other copies no installed extension keeps, in order
  *   dropStrays({ server, home, installed })
@@ -210,7 +210,7 @@ const REPLACED_MARKETS = Object.freeze(['codex-plus', 'codex-extras']);
 const cacheLeftFile = (market) => `cache-left-${market}.json`;
 
 /* Whether config.toml names marketplace `market` or a plugin of it: from `config` (plugin.js readConfig), or with none
-   from the text of <home>/config.toml, any mention of the name counting; a file that cannot be read counts as one. */
+   from the text of <home>/config.toml, where any mention of the name counts, and so does a file that cannot be read. */
 function namedIn(config, home, market) {
   if (config) {
     return (config.marketplaces[market] !== undefined && config.marketplaces[market] !== null)

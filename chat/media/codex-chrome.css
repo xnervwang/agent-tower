@@ -800,9 +800,8 @@ body.cx-chrome #tools[data-cx-icons~="mode"] .cx-mode .cx-mode-mark {
 /* When the composer is wider than 400px and the row does not fit on one line (codex-chrome.js rowLayout sets #tools
    data-cx-line), the information, Focus view and sound buttons move to a second line at its left end, with the agent
    map's pill ("1 timer") and then the context ring (#ring) at its right end, as on the line the official panel adds
-   under Codex's composer footer. The ring keeps the line's right end whether or not the pill shows, so it does not move
-   aside as the pill comes and goes with what runs in the background. The model's name is cut short only after Codex's
-   own buttons have given up their labels. */
+   under Codex's composer footer. The ring stays at the line's right end as the pill comes and goes with what runs in
+   the background. The model's name is cut short only after Codex's own buttons have given up their labels. */
 body.cx-chrome #tools[data-cx-line] {
   flex-wrap: wrap;
 }
@@ -945,7 +944,6 @@ body.cx-chrome #ring > .cx-ring-share {
   height: 100%;
   background: var(--vscode-charts-blue);
 }
-/* On a Codex page the meter's bar is in the page's accent colour (--cx-accent, media/chat.css). */
 body[data-agent="Codex"] .cx-meter-fill {
   background: var(--cx-accent);
 }
@@ -1493,9 +1491,8 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
   min-width: 0;
 }
 /* While the models load on a conversation's page, the model pill gives up room before the row's other parts, so that
-   its loading bar, wider than most model names, does not push the row onto a second line (codex-chrome.js fitWords lays
-   the row out for the model's name when it knows the name, and leaves no room beside the bar when it does not). In a
-   box wider than 400px the Plan and IDE context labels get room before the bar, and the bar before the spacer: at its
+   its loading bar, wider than most model names, does not push the row onto a second line (codex-chrome.js fitWords). In
+   a box wider than 400px the Plan and IDE context labels get room before the bar, and the bar before the spacer: at its
    full width the bar would cut those labels short. None of this applies while codex-chrome.js lays the row out for the
    name (#tools data-cx-guess), when the bar is given the name's width. */
 body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-model-state="loading"]) {
@@ -1699,9 +1696,9 @@ body.cx-chrome #tools #historyBtn {
    keeps its pill on a line with its other parts. Where there is no room, the pill takes a line of its own over the
    model's line, at the right end, so the buttons keep the width they would have without it, and the buttons' line stays
    at the box's foot with nothing opening under it as the pill comes and goes (a sub-agent starting, a command left
-   running): the box grows upward by that line, as by a line of text. A pill there only for the running turn's commands,
-   which comes and goes with each of them, is left out of a row that has no room for it (data-map-off, below), so that
-   the box does not grow and shrink each time. */
+   running): the box grows upward by that line. A pill there only for the running turn's commands, which comes and goes
+   with each of them, is left out of a row that has no room for it (data-map-off, below), so that the box does not grow
+   and shrink each time. */
 @container composer (max-width: 400px) {
   body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo)) {
     position: relative;
@@ -1793,9 +1790,8 @@ body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
   width: 100%;
 }
 /* Once the question is answered, a choice's row has two columns (chat.css). The user's own answer goes in the second,
-   where a picked choice's name goes, and loses its box so that it reads as plain text. Left in the third column, the
-   box it was typed in made a column of its own at the row's end, as wide as the box's starting size, and cut the words
-   off. */
+   where a picked choice's name goes. Left in the third column, the box it was typed in made a column of its own at the
+   row's end, as wide as the box's starting size, and cut the words off. */
 body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
   grid-column: 2;
   margin: 0;
