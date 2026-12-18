@@ -62,7 +62,7 @@ function usedOf(tokens) {
 /*
  * { messages: Map<id, { created, done }>, calls: Map<call id, { created, done }>, users: [{ id, text, at }],
  *   assistants: Map<id, { id, order, cost, tokens, model, effort, error }>, owners: Map<part id, message id>,
- *   callOwners: Map<call id, message id>, thoughts: Map<chunk id, { created, done }>, after: Map<user id,
+ *   thoughts: Map<chunk id, { created, done }>, after: Map<user id,
  *   [assistant id]>, ends: Map<user id, { outcome, error }> } from an export, or null when it is not one. `thoughts`
  * holds the reasoning parts that say when they started and ended, under the id their chunks name (2.x
  * `<message>:reasoning:<n>`, or the part's own id). `after` lists the assistant messages between a user message and
@@ -77,7 +77,6 @@ function lookupOf(exported) {
   const users = [];
   const assistants = new Map();
   const owners = new Map();
-  const callOwners = new Map();
   const thoughts = new Map();
   const after = new Map();
   const ends = new Map();
@@ -109,7 +108,6 @@ function lookupOf(exported) {
       if (p.type === 'tool') {
         const call = typeof p.callID === 'string' ? p.callID : typeof p.id === 'string' ? p.id : '';
         if (call) calls.set(call, at);
-        if (call && id) callOwners.set(call, id);
       }
     }
     if (role === 'assistant' && id) {
@@ -127,7 +125,7 @@ function lookupOf(exported) {
       users.push({ id, text, at: own.created });
     }
   }
-  return { messages, calls, users, assistants, owners, callOwners, thoughts, after, ends };
+  return { messages, calls, users, assistants, owners, thoughts, after, ends };
 }
 
 /*
@@ -276,83 +274,59 @@ function usageEvent(tokens, cost) {
 }
 
 /*
- * `events` and `metas` (as for fillTimes) with the usage of each reply of a turn, an assistant message of `lookup`,
- * put right after the turn's last event that came from it: its text and reasoning, by the message their chunks name,
- * and its calls, by the message the export holds them in or else the reply the call names. A page gives a row of words,
- * thinking or a call the figures of the usage that comes after it (view-model.js awaitsUsage), so each row of the turn
- * gets the context its own reply used and the cost up to that reply. Live, OpenCode reports a turn's usage once, when
- * its prompt is answered, and every row of the turn gets the turn's figures. A reply with no event of its own adds its
- * cost to the next reply's usage, or to the last one's when none follows, which then also takes its context: the
- * turn's cost stays the sum of its replies' and its context use that of the last, as OpenCode reports a live turn. A
- * turn none of whose replies has an event gets one usage of them all before its turnEnd.
+ * `events` and `metas` (as for fillTimes) with a usage event put before each turn's turnEnd, from the assistant
+ * messages of that turn in `lookup`: those its text and reasoning chunks refer to, and those after its user message
+ * that no other turn refers to. The turn's cost is the sum of their costs and its context use that of the last one, as
+ * OpenCode reports a live turn.
  * Returns new { events, metas } arrays and leaves a turn with none of them unchanged.
  */
 function fillUsage(events, metas, lookup) {
   const list = Array.isArray(events) ? events : [];
   const ms = Array.isArray(metas) ? metas : [];
   if (!lookup || !lookup.assistants || !lookup.assistants.size) return { events: list.slice(), metas: ms.slice() };
-  const owners = lookup.callOwners || new Map();
-  const known = (id) => (typeof id === 'string' && lookup.assistants.has(id) ? id : '');
-  /* The assistant message the event at `i` came from, '' for one that names none. */
-  const replyAt = (i) => {
-    const ev = list[i];
-    const meta = ms[i] || {};
-    if (ev.type === 'text' || ev.type === 'reasoning') {
-      const mid = meta.mid;
-      return typeof mid === 'string' && mid ? known(lookup.owners.get(mid) || baseId(mid)) : '';
-    }
-    if (ev.type === 'toolCall' || ev.type === 'toolResult') return known(owners.get(ev.id) || owners.get(meta.call)) || known(ev.replyId);
-    return '';
+  const ownerOf = (mid) => {
+    if (typeof mid !== 'string' || !mid) return '';
+    const id = lookup.owners.get(mid) || baseId(mid);
+    return lookup.assistants.has(id) ? id : '';
   };
+  /* The turns, each with its user message and the assistant messages its own chunks name. */
+  const turns = [];
+  let cur = null;
+  for (let i = 0; i < list.length; i++) {
+    const ev = list[i];
+    if (!ev) continue;
+    if (ev.type === 'turnStart') { cur = { user: '', named: new Set(), end: -1 }; turns.push(cur); continue; }
+    if (!cur) continue;
+    if (ev.type === 'userMessage' && typeof ev.messageId === 'string' && !cur.user) cur.user = ev.messageId;
+    else if (ev.type === 'text' || ev.type === 'reasoning') { const id = ownerOf((ms[i] || {}).mid); if (id) cur.named.add(id); }
+    else if (ev.type === 'turnEnd') { cur.end = i; cur = null; }
+  }
+  const named = new Set(turns.flatMap((t) => [...t.named]));
   const usage = new Map();
-  for (const t of turnsOf(list, metas, lookup)) {
-    if (t.end < 0 || !t.replies.length) continue;
-    const ids = new Set(t.replies.map((a) => a.id));
-    const lastAt = new Map();
-    for (let i = t.start + 1; i < t.end; i++) {
-      const id = list[i] ? replyAt(i) : '';
-      if (ids.has(id)) lastAt.set(id, i);
+  for (const t of turns) {
+    if (t.end < 0) continue;
+    const ids = new Set(t.named);
+    for (const id of (t.user && lookup.after.get(t.user)) || []) if (!named.has(id)) ids.add(id);
+    const found = [...ids].map((id) => lookup.assistants.get(id)).filter(Boolean).sort((a, b) => a.order - b.order);
+    const priced = found.filter((a) => a.cost !== null);
+    const last = [...found].reverse().find((a) => usedOf(a.tokens) > 0);
+    if (!priced.length && !last) continue;
+    const ev = { type: 'usage', input: 0, output: 0 };
+    if (last) {
+      const tk = last.tokens;
+      const cache = tk.cache && typeof tk.cache === 'object' ? tk.cache : {};
+      Object.assign(ev, { input: num(tk.input), output: num(tk.output), cacheRead: num(cache.read), cacheWrite: num(cache.write), contextUsed: usedOf(tk) });
     }
-    /* [{ at, tokens, cost }]: the usage of each reply with an event of its own, put after the event at `at`. */
-    const slots = [];
-    let carried = null;
-    const add = (a, b) => (a === null ? b : b === null ? a : a + b);
-    let lastWith = -1;
-    t.replies.forEach((a, k) => {
-      if (lastAt.has(a.id)) {
-        slots.push({ at: lastAt.get(a.id), tokens: a.tokens, cost: add(carried, a.cost) });
-        carried = null;
-        lastWith = k;
-      } else carried = add(carried, a.cost);
-    });
-    if (slots.length) {
-      /* The replies after the last one with an event go into its usage, the turn's last: their cost, and the context
-         of the newest of them that reports one. */
-      const last = slots[slots.length - 1];
-      last.cost = add(last.cost, carried);
-      const used = t.replies.slice(lastWith + 1).reverse().find((a) => usedOf(a.tokens) > 0);
-      if (used) last.tokens = used.tokens;
-    } else {
-      const used = [...t.replies].reverse().find((a) => usedOf(a.tokens) > 0);
-      slots.push({ at: t.end - 1, tokens: used ? used.tokens : null, cost: carried });
-    }
-    for (const slot of slots) {
-      const ev = usageEvent(slot.tokens, slot.cost);
-      if (ev) usage.set(slot.at, ev);
-    }
+    if (priced.length) ev.costUsd = priced.reduce((n, a) => n + a.cost, 0);
+    usage.set(t.end, ev);
   }
   const outEvents = [];
   const outMetas = [];
   for (let i = 0; i < list.length; i++) {
+    const u = usage.get(i);
+    if (u) { outEvents.push(typeof list[i].at === 'number' ? { ...u, at: list[i].at } : u); outMetas.push({}); }
     outEvents.push(list[i]);
     outMetas.push(ms[i] || {});
-    const u = usage.get(i);
-    if (u) {
-      const next = list[i + 1];
-      const at = next && next.type === 'turnEnd' && typeof next.at === 'number' ? next.at : list[i] && typeof list[i].at === 'number' ? list[i].at : null;
-      outEvents.push(at === null ? u : { ...u, at });
-      outMetas.push({});
-    }
   }
   return { events: outEvents, metas: outMetas };
 }
