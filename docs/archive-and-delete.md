@@ -1,6 +1,6 @@
 # Archive and delete conversations
 
-You can archive a conversation in Agent Tower to move it to the **Archived sessions** section of the **Conversations** sidebar, where you can still open it; this doesn't archive it in the agent's own app. The [history list](chat.md#moving-between-messages-and-conversations) of the chat pages also shows archived conversations under **Archived sessions**, and its search finds them. After a set number of days without a message, a conversation moves to **Archived sessions** automatically. Archived conversations are deleted later. You can also delete a conversation yourself, whether it's archived or not.
+You can archive a conversation in Agent Tower to move it to the **Archived sessions** section of the **Conversations** sidebar, where you can still open it; this doesn't archive it in the agent's own app. The chat pages' [history list](chat.md#moving-between-messages-and-conversations) has an **Archived sessions** section too, which its search includes. After a set number of days without a message, a conversation moves to **Archived sessions** automatically. Archived conversations are deleted later. You can also delete a conversation yourself, whether it's archived or not.
 
 ## Archive or restore a conversation
 
@@ -12,7 +12,7 @@ For a running Codex conversation, the tab asks `Stop and archive this chat?` fir
 
 ### Restore an archived conversation
 
-In **Archived sessions**, the most recently archived conversations come first. Opening a conversation leaves it in **Archived sessions**. In a trusted workspace, sending it a message from its [chat page](chat.md) or another program moves it to **Ungrouped**.
+In the sidebar's **Archived sessions**, the most recently archived conversations come first. Opening a conversation leaves it in **Archived sessions**. In a trusted workspace, sending it a message from its [chat page](chat.md) or another program moves it to **Ungrouped**.
 
 To move an archived conversation to **Ungrouped** without a message, click **Unarchive** on its row or in its menu. To archive or restore more than one at a time, [select several conversations](organize-conversations.md#select-several-conversations) first.
 
@@ -43,11 +43,11 @@ You don't get a notification when the list archives or deletes conversations. Th
 
 A minute after a window starts, Agent Tower deletes [work plans](work-plan.md) left behind by Codex conversations deleted elsewhere, provided the plan hasn't changed for a week.
 
-If you used an extension Agent Tower replaces, Agent Tower can carry its setting for deleting archived conversations over to these settings once; see [the migration chapter](migrate.md#settings-from-codex-plus).
+Agent Tower may set `agentTower.sessions.deleteArchived` or `agentTower.sessions.deleteAfterDays` once from the setting an extension it replaces used for deleting archived conversations; [Settings from Codex Plus](migrate.md#settings-from-codex-plus) says when.
 
 ### See when a conversation is deleted
 
-At the end of a row in **Archived sessions**, you'll see the time left until deletion, such as `23d left`. With 7 days or less left, the time appears in the theme's warning colour, and on the last day the row shows hours or minutes, such as `5h left` or `12m left`.
+At the end of a row in the sidebar's **Archived sessions**, you'll see the time left until deletion, such as `23d left`. With 7 days or less left, the time appears in the theme's warning colour, and on the last day the row shows hours or minutes, such as `5h left` or `12m left`.
 
 Open the row's [details](conversations.md#see-the-details-of-a-row) for the date, for example `Deleted on Jan 8 (in 23 days): 90 days after it was archived or last active, whichever is later`.
 

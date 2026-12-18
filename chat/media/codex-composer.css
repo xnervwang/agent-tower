@@ -1158,9 +1158,9 @@ body.vscode-high-contrast-light .cx-fa-confirm {
    a check once it is set up, an error mark when it failed), the title over its words, and the button, the spinner or
    × at the right. In a row while the banner is 434 pixels wide or more; in a narrower one the button goes under the
    words, across the banner's width. */
-/* The line over the message box while a message the window sent waits for the trust dialog (codex-composer.js
-   showTrustWait): as the page's line that waits for your answer (chat.css #status.waiting), the red dot, then the words
-   in the muted colour. */
+/* The line over the message box while a message waits for the work plan plugin to be set up in Codex
+   (codex-composer.js showTrustWait): the spinner of the page's line while something runs (chat.css #status), then the
+   words in the muted colour. */
 .cx-trust-wait {
   display: flex;
   align-items: center;
@@ -1172,15 +1172,96 @@ body.vscode-high-contrast-light .cx-fa-confirm {
   flex: none;
   font-family: codicon;
   font-size: 14px;
-  content: '\ea71';
-  color: var(--vscode-charts-red, var(--vscode-errorForeground));
-}
-/* While the message waits for the work plan plugin to be set up in Codex, before any dialog asks: the spinner of the
-   page's line while something runs (chat.css #status). */
-.cx-trust-wait.checking::before {
   content: '\eb19';
   animation: spin 1.4s linear infinite;
   color: var(--vscode-progressBar-background);
+}
+
+/* The ask to trust the work plan hooks over the message box (codex-composer.js showTrustAsk), drawn as the banner of
+   Codex's Windows sandbox setup below: Codex's shield, the question over its words with Show the hooks at their end as
+   a link, and Not now and Trust them at the right. In a banner narrower than 434 pixels, as in the sidebar, the two
+   buttons go under the words, sharing the banner's width. While a trust is written, the buttons wait. */
+.cx-trust-ask-wrap {
+  container: cx-trust-ask / inline-size;
+  margin-bottom: 8px;
+}
+.cx-trust-ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--vscode-editorWidget-background, var(--vscode-input-background));
+  color: var(--vscode-editorWidget-foreground, var(--vscode-foreground));
+}
+.cx-trust-ask-visual {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--vscode-editorWarning-foreground, var(--vscode-charts-yellow));
+}
+.cx-trust-ask-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.cx-trust-ask-title {
+  font-weight: 600;
+}
+.cx-trust-ask-desc {
+  color: var(--muted);
+}
+.cx-trust-ask-show {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-textLink-foreground);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cx-trust-ask-acts {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cx-trust-ask-acts button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cx-trust-ask-acts button.primary {
+  border: none;
+}
+.cx-trust-ask button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+@container cx-trust-ask (max-width: 433.98px) {
+  .cx-trust-ask {
+    flex-wrap: wrap;
+  }
+  .cx-trust-ask-words {
+    flex-basis: calc(100% - 32px);
+  }
+  .cx-trust-ask-acts {
+    width: 100%;
+  }
+  .cx-trust-ask-acts button {
+    flex: 1 1 0;
+    height: 32px;
+  }
 }
 .cx-winsandbox-wrap {
   container: cx-winsandbox / inline-size;

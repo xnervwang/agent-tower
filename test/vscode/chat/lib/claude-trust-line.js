@@ -13,7 +13,9 @@
  *   the line Cancel docks the page's line on top of the message box, in the panel's new look, in Dark Modern, Light
  *            Modern and Default High Contrast: one box with it, the line's sides and corners the box's at its top and
  *            no edge at its bottom, where the box keeps the strong hairline and square corners; the line's edge at
- *            rest the box's own, the strong hairline, and not the theme's input border; the amber tray worked
+ *            rest the box's own, the page's mark (a Claude Code page's orange of the extension's icon, #ff8a5b, the
+ *            deeper #c35422 in a light theme) 30% into the box's ground as chat.css works out #composer's
+ *            --box-at-rest and the line's --cc-trust-at-rest, and not the theme's input border; the amber tray worked
  *            out from the page as the panel does, the warning mark, the sentence at 12/13 of the chat's text on lines
  *            1.65 high in the strong ink, Review trust a 22px button with a hairline edge and 4px corners, Hide 24x20
  *            in the quiet ink 7px from the line's end; the empty page keeping its mark with its line of words unseen;
@@ -29,6 +31,7 @@ const SP = require('./screen-px');
 const { pointerAway } = require('./pointer-away');
 const { DRAWN, svgOf } = require('./claude-panel-icons');
 const { sideLeftAsFound } = require('./editor-room');
+const { rgba } = require('./claude-diff-sides');
 
 const PART = '#workbench\\.parts\\.auxiliarybar';
 const TRUST = 'Trust this folder in Claude Code?';
@@ -77,6 +80,8 @@ function readLine() {
         bg: fill(hc ? 'rgb(from var(--at-bg) r g b / 1)' : light ? 'oklch(from var(--at-raised) calc(l - .03) .03 80)' : 'oklch(from rgb(from var(--at-bg) r g b / 1) calc(l + .07) .028 80)'),
         mark: ink(hcLight ? '#8a6408' : light ? '#a87a00' : '#e1c08d'),
         read: ink('var(--cc-ink-read)'), strong: ink('var(--cc-ink-strong)'), quiet: ink('var(--cc-quiet)'), hairline: ink('var(--at-hairline-strong)'),
+        /* The box's edge at rest: the page's mark 30% into the box's ground. */
+        rest: ink(`color-mix(in srgb, ${light ? '#c35422' : '#ff8a5b'} 30%, ${f.backgroundColor})`),
         control: fill(hc ? 'transparent' : light ? 'var(--at-raised)' : 'var(--at-fill-control)'),
       },
       dark, light, hc,
@@ -88,6 +93,8 @@ function readLine() {
 
 /* A length as the screen draws it: within one screen pixel too where the window is zoomed out (screen-px.js). */
 let PX = 1;
+/* Two colours the same within a 255th of each channel, however the page writes them. */
+const sameInk = (a, b) => { const x = rgba(a), y = rgba(b); return !!x && !!y && x.every((v, i) => Math.abs(v - y[i]) <= 0.004); };
 const near = (a, b, d = 0.5) => SP.near(a, b, PX, d);
 
 /* t: { page, call, ext, check, shot, until, sleep, reload, folder, root } */
@@ -176,9 +183,9 @@ async function run(t) {
         && l.formRadius[0] === '0px' && l.formRadius[1] === '0px' && l.formEdge.top === l.want.hairline,
         `the line has the box's top corners and no bottom edge, the box square corners and the strong hairline at its top (${name})`, { edge: l.edge, radius: l.radius, formRadius: l.formRadius, formEdge: l.formEdge, hairline: l.want.hairline });
       check(l.hc ? (l.edge.top === l.want.mark && l.edge.left === l.want.mark)
-        : (l.edge.top === l.formEdge.left && l.edge.left === l.formEdge.left && l.edge.right === l.formEdge.left && l.edge.top === l.want.hairline),
-        `the line's edge (${name}): ${l.hc ? 'the warning mark, as the panel draws it in a high contrast theme' : 'the message box\'s, the strong hairline at rest as the panel\'s docked lines take, not the theme\'s input border'}`,
-        { edge: l.edge, box: l.formEdge, mark: l.want.mark, hairline: l.want.hairline });
+        : (l.edge.top === l.formEdge.left && l.edge.left === l.formEdge.left && l.edge.right === l.formEdge.left && sameInk(l.edge.top, l.want.rest)),
+        `the line's edge (${name}): ${l.hc ? 'the warning mark, as the panel draws it in a high contrast theme' : 'the message box\'s at rest, the page\'s orange 30% into the box\'s ground, as the panel\'s docked lines take the box\'s, not the theme\'s input border'}`,
+        { edge: l.edge, box: l.formEdge, mark: l.want.mark, rest: l.want.rest });
       check(l.bg === l.want.bg, `the line's fill (${name}): the panel's amber tray worked out from the page`, { bg: l.bg, want: l.want.bg });
       check(l.iconColor === l.want.mark && near(l.icon.width, 16) && near(l.icon.top - l.box.top, 9 + (l.lh - 16) / 2) && near(l.icon.left - l.box.left, 12),
         `the warning mark (${name}): 16px in the panel's warning colour, 12px in and centred on the first line`, { color: l.iconColor, want: l.want.mark, icon: l.icon, line: l.box, lh: l.lh });

@@ -5,10 +5,9 @@
 'use strict';
 /*
  * Workspace files for the chat page's @ list. vscode.workspace.findFiles runs where the extension runs, which is the
- * remote machine under Remote-SSH. While @ is typed the list is read again once clear() is called, which
- * clearOnFileChanges does when a file is made or deleted in the workspace, and otherwise after `ttlMs`; one read runs at
- * a time. It holds up to `maxFiles` files and leaves out what files.exclude and search.exclude set to true, plus
- * node_modules and .git. The
+ * remote machine under Remote-SSH. While @ is typed, the list is read again after clear(), which clearOnFileChanges
+ * calls when a file is created or deleted in the workspace, or else after `ttlMs`; one read runs at a time. It holds up
+ * to `maxFiles` files and leaves out what files.exclude and search.exclude set to true, plus node_modules and .git. The
  * query is matched here: for a Claude Code or OpenCode page as Claude Code's panel matches it (claudeRank), for a
  * Codex page by rank. Files git ignores (.gitignore, .git/info/exclude and git's global excludes, as `git check-ignore`
  * reads them) are left out too while `ignoreGit()` says so, as Claude Code's panel leaves them out while
@@ -324,9 +323,9 @@ function createFileSearch({ vscode, current = null, ignoreGit = () => true, now 
   const relOf = (file) => {
     try { return String(vscode.workspace.asRelativePath(vscode.Uri.file(file))).split(path.sep).join('/'); } catch (_) { return file; }
   };
-  /* The read under way or waiting for it, { promise, started, cleared }: `cleared` is the count of clear() calls when it
-     started. A read that started before a clear() is not kept, and a search after that clear() waits for it and reads
-     again, so that reads never run side by side however often files come and go. */
+  /* The read under way or waiting for it, { promise, started, cleared }: `cleared` is the count of clear() calls when
+     it started. A read that started before a clear() is not kept, and a search after that clear() waits for it and
+     reads again. */
   let loading = null;
   let cleared = 0;
   function list() {
@@ -364,17 +363,16 @@ function createFileSearch({ vscode, current = null, ignoreGit = () => true, now 
       return (order === 'claude' ? claudeRank(all, query, opened) : rank(all, query, limit, opened))
         .map((f) => ({ path: f.path, rel: f.rel, name: path.basename(f.path), ...(f.folder ? { folder: true } : {}) }));
     },
-    /* The list is read again at the next search. */
     clear() { cache = null; cleared += 1; },
   };
 }
 
 /*
- * Clears `files` (a createFileSearch) when VS Code's file watcher reports a file made or deleted in the workspace, a
- * rename being both, also when another program made it, and when a workspace folder comes or goes; a change to a
- * file's contents leaves the list as it is. The pattern is a glob string rather than a RelativePattern, which VS Code
- * serves from the watcher it already runs on the workspace folders (files.watcherExclude applies) instead of starting
- * another. Returns a disposable.
+ * Clears `files` (a createFileSearch) when VS Code's file watcher reports a file created or deleted in the workspace by
+ * any program (a rename counts as both), and when a workspace folder is added or removed; a change to a file's contents
+ * leaves the list as it is. The pattern is a glob string rather than a RelativePattern, which VS Code serves from the
+ * watcher it already runs on the workspace folders (files.watcherExclude applies) instead of starting another. Returns
+ * a disposable.
  */
 function clearOnFileChanges({ vscode, files }) {
   const subs = [];

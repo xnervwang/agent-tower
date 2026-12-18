@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The rail on the right of a Codex page beside an open request (media/codex-timeline.js keepRailOver, the Codex page's
- * #rail rules in media/codex-chrome.css): a request waits at the log's foot, as wide as the message box and so under
- * the rail's column, right where the rail is centred. The rail stays 4px over the topmost open request, as it stays
- * over the bars over the message box; with no room for it there, the request in the log ends at the log's column, clear
- * of the rail. A Claude Code or OpenCode page's rail is placed as before. The window step cx-railcard reads the same on
- * a page in a tab and in the side bar, with document.elementFromPoint in the middle of the card's buttons.
+ * The rail on the right of a Codex page beside an open request (media/rail-over.js through media/codex-timeline.js,
+ * the Codex page's #rail rules in media/codex-chrome.css): a request waits at the log's foot, as wide as the message box
+ * and so under the rail's column, right where the rail is centred. The rail stays 4px over the topmost open request, as
+ * it stays over the bars over the message box; with no room for it there, the request in the log ends at the log's
+ * column, clear of the rail. A Claude Code or OpenCode page's rail reads the same place from its own sheet
+ * (claude-row-look.css). The window step cx-railcard reads the same on a page in a tab and in the side bar, with
+ * document.elementFromPoint in the middle of the card's buttons.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -55,21 +56,21 @@ test("a Codex page's rail ends 4px over an open request at the log's foot, and i
   const shared = value(rule(CSS, '#rail'), 'top');
   assert.equal(resolve(top, 760, page), resolve(shared, 760, page), "with no request the rail's top is chat.css's");
   for (const ask of [600, 420, 300, 180]) {
-    const at = resolve(top, 760, { ...page, '--cx-ask-top': ask });
+    const at = resolve(top, 760, { ...page, '--rail-ask-top': ask });
     assert.ok(at + RAIL_H / 2 <= ask - 4 + 1e-9, `a request starting ${ask}px down: the rail ends 4px over it at the most (its middle at ${at})`);
     assert.ok(at - RAIL_H / 2 >= 4 - 1e-9, `and starts no higher than 4px under the log's top`);
   }
-  assert.equal(resolve(top, 760, { ...page, '--cx-ask-top': 700 }), resolve(shared, 760, page), 'a request lower than the rail moves it not at all');
-  assert.equal(resolve(top, 760, { ...page, '--cx-ask-top': 120 }) - RAIL_H / 2, 4, 'with no room over the request it stays 4px under the log\'s top');
+  assert.equal(resolve(top, 760, { ...page, '--rail-ask-top': 700 }), resolve(shared, 760, page), 'a request lower than the rail moves it not at all');
+  assert.equal(resolve(top, 760, { ...page, '--rail-ask-top': 120 }) - RAIL_H / 2, 4, 'with no room over the request it stays 4px under the log\'s top');
 });
 
-test("with no room for the rail over it, an open request in the log ends at the log's column; a Claude Code or OpenCode page's rail is as before", () => {
-  const by = rule(CHROME, 'body[data-agent="Codex"] #log > .permission.cx-rail-by:not(.settled),\nbody[data-agent="Codex"] #log > .question.cx-rail-by:not(.settled)');
-  assert.equal(value(by, '--ask-w'), 'min(var(--dock), 100%)', "a request or question with cx-rail-by is as wide as the log's column");
+test("with no room for the rail over it, an open request in the log ends at the log's column; a Claude Code or OpenCode page's rail reads the same place from its own sheet", () => {
+  const by = rule(CHROME, 'body[data-agent="Codex"] #log > .permission.rail-by:not(.settled),\nbody[data-agent="Codex"] #log > .question.rail-by:not(.settled)');
+  assert.equal(value(by, '--ask-w'), 'min(var(--dock), 100%)', "a request or question with rail-by is as wide as the log's column");
   assert.equal(value(rule(CSS, 'body .permission:not(.settled),\nbody .question:not(.settled)'), 'width'), 'var(--ask-w)', 'an open request takes its width from --ask-w');
-  const other = value(rule(CSS, 'body:not([data-agent="Codex"]) #rail'), 'top');
-  assert.ok(other && !/cx-ask-top/.test(other), "a Claude Code or OpenCode page's rail does not read --cx-ask-top");
-  assert.ok(!/cx-ask-top|cx-rail-by/.test(CSS), 'chat.css, the three pages\' sheet, has neither');
+  const other = value(rule(read('media', 'claude-row-look.css'), 'body:not([data-agent="Codex"]) #rail'), 'top');
+  assert.ok(other && /var\(--rail-ask-top, 100%\)/.test(other), "a Claude Code or OpenCode page's rail reads --rail-ask-top too");
+  assert.ok(!/rail-ask-top|rail-by/.test(CSS), 'chat.css, the three pages\' sheet, has neither: each page\'s own sheet places its rail');
 });
 
 /* ---- the page's side, on stand-ins of the page's parts ---- */
@@ -127,20 +128,20 @@ test("an open request writes where it starts on the rail, again as it grows, and
     const t = timeline();
     const [card] = s.els;
     t.paintItem({ el: card }, { kind: 'permission', requestId: 'p1' });
-    assert.equal(s.rail.style.getPropertyValue('--cx-ask-top'), '400px', "the request's top, 400px down the log's part");
-    assert.equal(card.classList.contains('cx-rail-by'), false, 'with room for the rail over it, the request keeps the message box\'s width');
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '400px', "the request's top, 400px down the log's part");
+    assert.equal(card.classList.contains('rail-by'), false, 'with room for the rail over it, the request keeps the message box\'s width');
     assert.ok(s.observed.has(card) && s.observed.has(s.ids.bottom) && s.observed.has(s.ids.log), 'its size, the bottom bar\'s and the log\'s are watched');
     card.c.top = 200;
     card.c.height = 500;
     s.fire();
-    assert.equal(s.rail.style.getPropertyValue('--cx-ask-top'), '140px');
-    assert.equal(card.classList.contains('cx-rail-by'), true, 'less than the rail and 8px over it: the request ends at the log\'s column');
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '140px');
+    assert.equal(card.classList.contains('rail-by'), true, 'less than the rail and 8px over it: the request ends at the log\'s column');
     card.c.top = 300;
     s.fire();
-    assert.equal(card.classList.contains('cx-rail-by'), false, 'room again (240px): it takes the message box\'s width again');
+    assert.equal(card.classList.contains('rail-by'), false, 'room again (240px): it takes the message box\'s width again');
     card.classList.add('settled');
-    t.paintItem({ el: card, cxRailAsk: true }, { kind: 'permission', requestId: 'p1', decision: 'allow' });
-    assert.equal(s.rail.style.getPropertyValue('--cx-ask-top'), '', 'answered, the rail is placed as without a request');
+    t.paintItem({ el: card, railAsk: true }, { kind: 'permission', requestId: 'p1', decision: 'allow' });
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '', 'answered, the rail is placed as without a request');
     assert.equal(s.observed.has(card), false, 'and the request is no longer watched');
   } finally {
     done();
@@ -156,8 +157,8 @@ test('a request answered before the page drew it measures nothing; one over the 
     assert.equal(s.rects(), 0, 'no layout is read for a request of the history');
     const [card] = s.els;
     t.paintItem({ el: card }, { kind: 'question', requestId: 'q1' });
-    assert.equal(s.rail.style.getPropertyValue('--cx-ask-top'), '100px');
-    assert.equal(card.classList.contains('cx-rail-by'), false, 'a card over the message box is as wide as the box always');
+    assert.equal(s.rail.style.getPropertyValue('--rail-ask-top'), '100px');
+    assert.equal(card.classList.contains('rail-by'), false, 'a card over the message box is as wide as the box always');
   } finally {
     done();
   }

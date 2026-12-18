@@ -155,9 +155,9 @@ function fields(ms, timeZone) {
 /*
  * When a row was opened, and for a closed one the range up to when it ended.
  *
- * The shape is the session list's: month before day, an arrow between the
- * ends of a range, and the year written only when it is not the current one. A second convention for the same kind of
- * value would be read as a different kind of value.
+ * The shape is the session list's: month before day, an arrow between the ends of a range, and the year written only
+ * when it is not the current one. A second convention for the same kind of value would be read as a different kind of
+ * value.
  *
  * Minutes rather than the date alone, because a day's worth of rows all carrying one date says nothing about their
  * order - which is the only reason the time is on the row at all. For the same reason the date is not repeated on the

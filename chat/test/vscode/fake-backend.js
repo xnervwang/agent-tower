@@ -312,7 +312,8 @@ function received(extra) {
       const from = Number(f.startLine) > 0 ? Number(f.startLine) : 0;
       const to = Number(f.endLine) > from ? Number(f.endLine) : from;
       const label = from ? `${name}:${from}${to > from ? `-${to}` : ''}` : name;
-      attachments.push({ kind: 'selection', name: label, path: f.path });
+      /* With the text that went for it, as the real backend gives a selection sent as an embedded resource. */
+      attachments.push({ kind: 'selection', name: label, path: f.path, text: f.text });
       lines.push(`The selection ${label} reads: ${f.text.trim()}`);
     } else {
       attachments.push({ kind: 'file', name, path: f.path });

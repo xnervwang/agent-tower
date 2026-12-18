@@ -8,10 +8,10 @@
  * conversation for it in the Supervisor panel (src/supervisors/view.js), and stops being one when nothing is ticked.
  *
  * Agent Tower keeps this table in supervisors/ of its shared folder (src/supervisors/window.js), and every function here
- * takes that folder as `dir`. Every window and the plugins' supervisor scripts
- * (shared/plugin/claude/steward.py, steward_table.py) read the same answer. The panel writes it, and so does
- * src/supervisors/relay.js in the window that shows a supervisor: when that supervisor asks to change its own list, and
- * when it ticks a conversation the supervisor has just opened.
+ * takes that folder as `dir`. Every window and the plugins' supervisor scripts (shared/plugin/claude/steward.py,
+ * steward_table.py) read the same answer. The panel writes it, and so does src/supervisors/relay.js in the window that
+ * shows a supervisor: when that supervisor asks to change its own list, and when it ticks a conversation the supervisor
+ * has just opened.
  *
  * A conversation can have several supervisors, each of which ticks it on its own. Only its lead may act on it
  * (src/steward-leads.js); the others observe it. A supervisor has none: a conversation that becomes a supervisor leaves

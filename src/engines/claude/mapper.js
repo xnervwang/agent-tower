@@ -119,7 +119,7 @@ const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
 const { createSubagentData, decorate } = require('./subagent-data');
 const { callReport, handedReport } = require('./subagent-report');
-const { callEnd } = require('./call-end');
+const { callEnd, agentStopped } = require('./call-end');
 const { resumeFailure } = require('./channel-pin');
 
 const PROVIDER = 'claude';
@@ -182,10 +182,15 @@ function userText(content) {
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
 }
 
+/* The words of an <ide_selection> block `text`, as Claude Code's panel shows the text that was sent for a selection:
+   what is between its tags, the lines it says were selected among them. */
+const selectionSaid = (text) => String(text || '').replace(/^\s*<ide_selection>/, '').replace(/<\/ide_selection>\s*$/, '').trim();
+
 /*
  * The editor's own blocks of a message (IDE_BLOCK) as the attachments a page draws for them: { kind 'file', name, path,
- * opened: true } for the file open in the editor, { kind 'selection', name, path, startLine, endLine, opened: true } for
- * selected lines (no lines when the block names none). [] for a message without such a block.
+ * opened: true } for the file open in the editor, { kind 'selection', name, path, startLine, endLine, opened: true,
+ * text } for selected lines (no lines when the block names none), `text` the words the block sent (selectionSaid). []
+ * for a message without such a block.
  */
 function ideContextOf(content) {
   const out = [];
@@ -197,7 +202,7 @@ function ideContextOf(content) {
     if (!file) continue;
     const name = file.split(/[\\/]/).pop() || file;
     if (o) out.push({ kind: 'file', name, path: file, opened: true });
-    else out.push({ kind: 'selection', name, path: file, ...(s[1] ? { startLine: Number(s[1]), endLine: Number(s[2]) } : {}), opened: true });
+    else out.push({ kind: 'selection', name, path: file, ...(s[1] ? { startLine: Number(s[1]), endLine: Number(s[2]) } : {}), opened: true, text: selectionSaid(t) });
   }
   return out;
 }
@@ -861,10 +866,22 @@ function offersAllowSession(req) {
  */
 function permissionOf(req) {
   const out = requestOf(req);
-  if (!offersAllowSession(req)) {
+  const offer = grantOffer(req);
+  if (!offer) {
     out.noAllowSession = true;
     return out;
   }
+  return Object.assign(out, offer);
+}
+
+/*
+ * What the second answer of can_use_tool request `req` grants, as permissionOf() and the question of an AskUserQuestion
+ * request (conversation.js askPermission()) carry it: { allowSession?, places? }, `allowSession` absent for a grant it cannot name; null when
+ * the panel offers no second answer (offersAllowSession()).
+ */
+function grantOffer(req) {
+  if (!offersAllowSession(req)) return null;
+  const out = {};
   const allowSession = allowSessionOf(req.permission_suggestions);
   if (allowSession) out.allowSession = allowSession;
   if (allowSession && (allowSession.rules.length || allowSession.directories.length)) {
@@ -1428,10 +1445,11 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
         else {
           /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though the
-             program gives its call an error for a result. */
+             program gives its call an error for a result; so does one whose call the user declined or that did not get
+             to its end (agentStopped()), as the Claude Code panel's agent map counts it. */
           const how = work.endOf(id);
           const stopped = !!how && how.outcome === 'stopped';
-          const status = stopped ? 'stopped' : b.is_error === true ? 'failed' : 'done';
+          const status = stopped || (b.is_error === true && agentStopped(ev.content)) ? 'stopped' : b.is_error === true ? 'failed' : 'done';
           const done = { type: 'subagent', childId: id, title: subagents.get(id).title, status, toolId: id };
           if (stopped) done.summary = how.summary || subagents.get(id).title;
           /* One that finished ends with its report: the call's result, else a report it handed back as a message. */
@@ -1794,6 +1812,6 @@ function commandsOf(list) {
     });
 }
 
-module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
-  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
+module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
+  resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
   thoughtOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

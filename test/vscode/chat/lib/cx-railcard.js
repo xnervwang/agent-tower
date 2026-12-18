@@ -146,12 +146,12 @@ function readRailCard() {
     document.body.append(probe);
     const bb = box(bottom);
     ground = { left: bb.left, right: Math.round((bb.left + probe.getBoundingClientRect().width) * 10) / 10, size, fade: parseFloat(cs.paddingTop) || 0,
-      by: bottom.classList.contains('cx-rail-by') };
+      by: bottom.classList.contains('rail-by') };
     probe.remove();
   }
   return {
     page: { width: innerWidth, height: innerHeight }, where: card.parentElement ? card.parentElement.id || named(card.parentElement) : '', ground,
-    cls: card.className, by: card.classList.contains('cx-rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
+    cls: card.className, by: card.classList.contains('rail-by'), card: box(card), rail: rb, railOn, sb: log ? log.offsetWidth - log.clientWidth : null,
     dock: dock ? box(dock) : null, bottom: bottom ? box(bottom) : null, railButtons, railCovered: railButtons.filter((b) => !b.own),
     overlap: meets(box(card), rb), fold: fold && shownEl(fold) ? parts.find((p) => p.box.left === box(fold).left && p.box.top === box(fold).top) || null : null,
     under: parts.filter((p) => p.underRail || (p.inCard && p.inView && !p.own)), parts: parts.length,
@@ -237,7 +237,7 @@ async function run(t) {
     }
   };
   /* The rail's place, an open request's column and the bottom bar's ground follow the request in the page's next frames
-     (codex-timeline.js keepRailOver, from requestAnimationFrame and a ResizeObserver), which a slow window draws late:
+     (rail-over.js, from requestAnimationFrame and a ResizeObserver), which a slow window draws late:
      a reading is checked once it shows them done, or after 3 seconds as it is then. */
   const railDone = (r) => !!r && r.railOn && !r.under.length && !r.overlap && !r.railCovered.length
     && !(r.ground && r.bottom && r.rail.bottom > r.bottom.top + r.ground.fade + 0.5 && r.ground.right > r.rail.left + 0.5);

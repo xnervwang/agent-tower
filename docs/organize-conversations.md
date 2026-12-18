@@ -145,7 +145,7 @@ The first time Agent Tower lists a project's conversations, it copies the follow
 - Codex: archived conversations, pins and sections. Sections become groups.
 - OpenCode: archived conversations.
 
-For what comes over from the extensions Agent Tower replaces, see [What the old conversation lists bring over](migrate.md#what-the-old-conversation-lists-bring-over).
+For the extensions Agent Tower replaces, see [Coming from another extension](migrate.md#what-the-old-conversation-lists-bring-over).
 
 Anything you set or cleared in the list yourself stays as it is. Agent Tower skips the unread mark if the list has counted the conversation as read (for example, when you had it in front) or if you marked it read or unread in the list. If a group was folded in Claude Code, it stays that way in the Conversations sidebar until you click its header to unfold it. A group you have already folded or unfolded in the list keeps your choice.
 

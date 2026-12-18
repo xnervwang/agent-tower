@@ -27,7 +27,7 @@ const GLOBAL = Object.freeze([
 const WORKSPACE = Object.freeze([
   /^agentTower\.sessions\.(closed|closedCarried)$/, /^agentTower\.chat\.autoEdit$/, /^agentTower\.chat\.unseenReplies$/,
   /^agentTower\.chat\.(sidebarConversation|sidebarStandby|tabHeirs|window|windowSession|toldWorkPlanNeedsOpenCode2|plusSettingsTakenHere)$/,
-  /^chat\.knownCommands\./, /^officialTabs\.(offered|oldExtensionsSeen|keptBy)$/,
+  /^chat\.knownCommands\./, /^officialTabs\.(offered|oldExtensionsSeen|keptBy|pending)$/,
 ]);
 const SECRET = 'agentTower.chat.bedrock.apiKey';
 const EDITOR = '#workbench\\.parts\\.editor';

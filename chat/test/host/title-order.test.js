@@ -45,18 +45,18 @@ const CODEX = { group: 'navigation', title: 'Open Codex Sidebar' };
 const CODEX_PLUS = { group: 'navigation', title: 'Codex Plus: New Codex Conversation in a Tab' };
 const GITLENS = { group: 'navigation@97', title: 'Open Changes with Previous Revision' };
 
-/* The buttons package.json gives a proposed change's tab: three for a Codex request and three for an OpenCode one. */
+/* The buttons package.json gives a proposed change's tab: the three of an OpenCode or Codex request. */
 const button = (id) => {
   const m = pkg.contributes.menus['editor/title'].find((x) => x.command === id);
   return { group: m.group, title: pkg.contributes.commands.find((c) => c.command === id).title };
 };
-const DIFFS = [['diffAllowOnce', 'diffAllowInProject', 'diffDeny'], ['diffYes', 'diffYesAlways', 'diffNo']]
+const DIFFS = [['diffAllowOnce', 'diffAllowInProject', 'diffDeny']]
   .map((ids) => ids.map((id) => button(`agentTower.chat.${id}`)));
 
 test('the button is in the navigation group, with an order between none and 1', () => {
   assert.equal(ours().group, 'navigation@0.5');
   for (const DIFF of DIFFS) assert.deepEqual(DIFF.map((d) => d.group), ['navigation@1', 'navigation@2', 'navigation@3']);
-  assert.equal(pkg.contributes.menus['editor/title'].filter((m) => /^agentTower\.chat\.diff/.test(m.command)).length, 6, 'no other');
+  assert.equal(pkg.contributes.menus['editor/title'].filter((m) => /^agentTower\.chat\.diff/.test(m.command)).length, 3, 'no other');
 });
 
 test('it sorts right after the Claude Code and Codex buttons, before buttons that set a sort order', () => {

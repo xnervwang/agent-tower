@@ -52,8 +52,8 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
 /* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads
    skill search (auto) wherever the mode adds it. */
 const SEARCH_AUTO = 'skill search (auto)';
-const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.tellClaudeYourTimeZone',
-  'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
+const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
+  'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices'];
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
@@ -2654,7 +2654,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       }, 20000, 500);
       check(!!settings && settings.query === `@id:${CHAT_SWITCHES.join(',')}`,
         'and opens the Settings editor on the eight feature settings of the chat pages', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
-      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 8 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of OpenCode, Claude Code and Codex, Codex\'s wake-ups and detached-command notices, and Claude Code\'s notices about background work, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
+      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 8 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of Claude Code, Codex and OpenCode, Codex\'s wake-ups and detached-command notices, and Claude Code\'s notices about background work, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
       /* The Settings editor opens either as an editor or as a box over the window; either way, hovering the status bar
          does nothing until it closes. Escape closes the box. An editor stays open, and is closed as the active editor
          only while it still shows. */
@@ -3443,6 +3443,21 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await sleep(300);
     await look('sessions-order-held', { pointer: true, expect: 'The list, scrolled to show Nothing going on, the row under the pointer: it is highlighted, with its buttons in place of its time (a hover box may show beside it). Near the end of UNGROUPED, Quiet for three weeks shows the time now at its right, yet it is still in its old place under Claude Code, stopped, rather than at the top of the rows without a stripe. The first rows of UNGROUPED may be scrolled out of view.' },
       sidebarBox());
+    /* A conversation that opens or closes while the rows are held moves at once to the open rows or the closed ones:
+       held, its stripe would change where it stands. */
+    await slRowLoc(SLT.quiet).hover();
+    otherWindow(['sl-other', 'sl-perm']);
+    await patch('sl-perm', {});
+    const openedHeld = await until(async () => { const u = await ungrouped(); const i = u.findIndex((r) => r.title === SLT.perm);
+      return i >= 0 && isOpen(u[i]) && u.slice(0, i).every(isOpen) ? u : null; }, 10000, 300);
+    check(!!openedHeld, 'while the pointer rests on a row, a conversation that opens in another window moves up among the open rows at once',
+      (openedHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
+    otherWindow(['sl-other']);
+    await patch('sl-perm', {});
+    const shutHeld = await until(async () => { const u = await ungrouped(); const i = u.findIndex((r) => r.title === SLT.perm);
+      return i >= 0 && !isOpen(u[i]) && !u.slice(i).some(isOpen) ? u : null; }, 10000, 300);
+    check(!!shutHeld, 'and closed there again, it moves back down among the closed rows at once, the pointer still on the list',
+      (shutHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
     await slAway();
     const after = await until(async () => { const c = await closedOnes(); return c[0] === FRESH && c[1] === SLT.weeks && c; }, 5000, 200);
     check(!!after, 'once the pointer moves off the sections, to the blank strip above the New bar, the closed rows take the order of their last messages', after || await order());
