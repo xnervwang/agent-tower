@@ -8,8 +8,8 @@
  * chat about 360 pixels wide, as the Claude Code panel's new look lays out a narrow box (chat/media/chat.css, @container
  * composer): the model's name and the pill for the selection on one line, the pill whole after the name, and the
  * buttons under them with the mode and the send button at their end, two lines in all; with the model's name made
- * wider by a style alone, the row worked out again as it would be afresh, and the two lines back once the style is
- * gone. Wider, as the panel fits its footer (chat/media/composer-fit.js wide()): one line where the row fits on it,
+ * wider by a style alone, the row worked out again as it would be afresh, the two lines back once the style is gone,
+ * and the row at rest fitted again fewer than 10 times in 3 seconds. Wider, as the panel fits its footer (chat/media/composer-fit.js wide()): one line where the row fits on it,
  * squeezed where it fits only so, the pill then "3 lines" with no mark and nothing cut short, and the narrow box's two
  * lines where it does not fit even so; at no width one line with the pill's words cut short. With the chat wide the
  * model, the pill and the buttons stay on one line, the pill drawn as the panel's selection chip: a fill with corners
@@ -249,6 +249,13 @@ async function run(t) {
     await chat.evaluate(widenModel, 0).catch(() => null);
     const back = await until(async () => { const r = await rowNow(); return r.lowered === n.lowered && r.whole && /^3 lines selected$/.test(r.words) && r.lines === 2 ? r : null; }, 5000);
     check(!!back, 'with that style gone, the row is again the two lines with "3 lines selected" whole after the model\'s name', back || await rowNow().catch(() => null));
+    /* At rest it is fitted again only now and then: a fitting and the watch on its parts' sizes starting each other would
+       fit it on every frame (composer-fit.js F.fits). */
+    const fits = () => chat.evaluate(() => (window.ComposerFit && window.ComposerFit.fits) || 0).catch(() => null);
+    const fitsAt = await fits();
+    await sleep(3000);
+    const fitsNow = await fits();
+    check(fitsAt !== null && fitsNow !== null && fitsNow - fitsAt < 10, 'and at rest the row is fitted again fewer than 10 times in 3 seconds', { fitsAt, fitsNow });
   }
 
   // N3. From just over 400 pixels to wide: one line with every part whole, squeezed where only that fits (the pill

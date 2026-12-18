@@ -16,7 +16,8 @@
  * the top of its row of buttons each move by no more than a page pixel (in a zoomed-out window, where a screen pixel
  * is larger, by no more than one screen pixel), and no room opens in the box under the send button's line or under the
  * box; on the page as wide as the editor area, where the row has room for it, the agent map's pill says "1 terminal"
- * while that command runs. Then the same, with a turn that runs one unified exec command, while the host's map has a
+ * while that command runs; and at rest before each message the row under the box is fitted again fewer than 10 times
+ * in 3 seconds. Then the same, with a turn that runs one unified exec command, while the host's map has a
  * pill of its own: first a paused goal's ("goal paused", set with /goal and paused in a turn of
  * test/fake-codex/goals.js), then, the goal cleared, a command an earlier turn left running ("1 terminal"); on the page
  * as wide as the editor area the pill counts the turn's command with its own ("1 terminal · goal paused",
@@ -448,6 +449,13 @@ async function run(t) {
         await page.mouse.move(2, 450);
         const still = await chat.evaluate(settled, 20).catch(() => false);
         check(!!still, `${label}: the empty box has settled before the message`);
+        /* At rest the row is fitted again only now and then (the cache's watch changing its minutes): a fitting and the
+           watch on the row's parts' sizes starting each other would fit it on every frame (composer-fit.js F.fits). */
+        const fits = () => chat.evaluate(() => (window.ComposerFit && window.ComposerFit.fits) || 0).catch(() => null);
+        const fitsAt = await fits();
+        await sleep(3000);
+        const fitsNow = await fits();
+        check(fitsAt !== null && fitsNow !== null && fitsNow - fitsAt < 10, `${label}: the row under the box at rest is fitted again fewer than 10 times in 3 seconds`, { fitsAt, fitsNow });
         k++;
         await chat.evaluate(startReading);
         const phases = [];

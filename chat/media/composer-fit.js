@@ -388,10 +388,12 @@
     if (!sizes) return;
     for (const e of tools.children) if (!watched.has(e)) { watched.add(e); sizes.observe(e); }
   }
+  /* F.fits counts the fittings, which the window tests read to tell a row at rest from one fitted over and over. */
   const later = () => {
     watchParts();
     if (queued) return;
     queued = true;
+    F.fits = (F.fits || 0) + 1;
     (window.requestAnimationFrame || ((f) => setTimeout(f, 16)))(fitRow);
   };
 
