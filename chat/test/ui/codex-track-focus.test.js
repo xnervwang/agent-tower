@@ -79,7 +79,7 @@ function node(kind, parent = null) {
   } };
 }
 
-test('an approval takes the focus from what takes no typed text, not from the message box or another field', () => {
+test('a question takes the focus from what takes no typed text, not from the message box or another field', () => {
   const box = Object.assign(node('textarea'), { value: '' });
   assert.equal(CH.askTakesFocus(box, box), false, 'the message box: not while the user is typing in it');
   assert.equal(CH.askTakesFocus(box, box, false), false, 'the message box the user put the focus in, or typed in since');
@@ -94,7 +94,22 @@ test('an approval takes the focus from what takes no typed text, not from the me
   assert.equal(CH.askTakesFocus(node('input'), box), false, 'the Find bar\'s field, a rename\'s');
   assert.equal(CH.askTakesFocus(node('textarea'), box), false, 'another text box');
   assert.equal(CH.askTakesFocus(node('span', node('editable')), box), false, 'inside an editable part');
-  assert.equal(CH.TYPED_FIELD, 'input, textarea, [contenteditable]:not([contenteditable="false" i])', 'the fields Codex\'s approval leaves the focus in');
+  assert.equal(CH.TYPED_FIELD, 'input, textarea, [contenteditable]:not([contenteditable="false" i])', 'the fields a request leaves the focus in');
+});
+
+test('an approval takes the focus from the message box whatever it holds, as Codex\'s own page has it, and from what takes no typed text, not from another field', () => {
+  const box = Object.assign(node('textarea'), { value: '' });
+  assert.equal(CH.approvalTakesFocus(box, box), true, 'the empty message box');
+  box.value = 'and then tell me what it printed';
+  assert.equal(CH.approvalTakesFocus(box, box), true, 'the message box the user types in');
+  assert.equal(box.value, 'and then tell me what it printed', 'whose words are left as they are');
+  assert.equal(CH.approvalTakesFocus(null, box), true, 'nothing focused');
+  assert.equal(CH.approvalTakesFocus(node('body'), box), true);
+  assert.equal(CH.approvalTakesFocus(node('button'), box), true, 'a button');
+  assert.equal(CH.approvalTakesFocus(node('div'), box), true, 'the log');
+  assert.equal(CH.approvalTakesFocus(node('input'), box), false, 'the Find bar\'s field, a rename\'s');
+  assert.equal(CH.approvalTakesFocus(node('textarea'), box), false, 'another text box');
+  assert.equal(CH.approvalTakesFocus(node('span', node('editable')), box), false, 'inside an editable part');
 });
 
 test('chat.js puts the focus on the first answer of a Codex approval once, as soon as its card can take it', () => {
@@ -107,13 +122,12 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
   assert.match(body, /requestAnimationFrame\(\(\) => focusComingAsk\(tries \+ 1\)\)/, 'looked for again until its card shows');
   assert.match(body, /askFocused\.add\(entry\);\n\s*if \(!document\.hasFocus\(\) \|\| \[\.\.\.document\.querySelectorAll\('\[aria-modal="true"\]'\)\]\.some\(canFocusIn\)\) return;/,
     'not while the page has not the focus or a dialog of its own is open');
-  assert.match(body, /if \(window\.CodexChrome\.askTakesFocus\(document\.activeElement, input, Math\.max\(refocusedAt, sentAt\) > typedAt\)\) first\.focus\(\{ preventScroll: true \}\);/,
-    'from the message box when the page put the focus back, or a message went from it, after the last change of its text');
-  /* refocusedAt: set where the page takes the focus back to the box; sentAt where a message goes from it, which empties
-     it with no input event; both cleared when the focus leaves it; typedAt where its text changes. */
+  assert.match(body, /if \(window\.CodexChrome\.approvalTakesFocus\(document\.activeElement, input\)\) first\.focus\(\{ preventScroll: true \}\);/,
+    'from the message box whatever it holds, and from what takes no typed text');
+  /* refocusedAt, for a question: set where the page takes the focus back to the box, cleared when the focus leaves it;
+     typedAt where its text changes. */
   assert.match(PAGE, /P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*refocusedAt = performance\.now\(\);\n\s*\}, 100\);/);
-  assert.match(PAGE, /api\.postMessage\(msg\);\n\s*recall\.at = -1;\n\s*if \(CM\) CM\.sent\(\);\n\s*input\.value = '';\n\s*sentAt = performance\.now\(\);/, 'submit() notes when a message went');
-  assert.match(PAGE, /if \(CH\) input\.addEventListener\('blur', \(\) => \{ refocusedAt = -Infinity; sentAt = -Infinity; \}\);/);
+  assert.match(PAGE, /if \(CH\) input\.addEventListener\('blur', \(\) => \{ refocusedAt = -Infinity; \}\);/);
   assert.match(PAGE, /input\.addEventListener\('input', \(\) => \{\n\s*saveDraftSoon\(\);\n\s*typedAt = performance\.now\(\);/);
   /* Enter on the focused answer presses it: the page's own Enter answers only from the empty box or the card itself. */
   assert.match(PAGE, /if \(!card\.contains\(active\) \|\| inTextField\(active\)\) return false;\n\s*return active === card \|\| typeof active\.closest !== 'function' \|\| !active\.closest\(CARD_CONTROLS\);/);
@@ -122,8 +136,8 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
 /* chat.js's noteAsks and focusComingAsk, with openPermission, run on stand-ins for the page's document, its message box
    and its requests' cards: `focus` is where the keyboard starts. The page's clock is `clock.at`, set by the check; the
    timer noteAsks sets is run by `timeUp()`; `typed(words)` is what the message box's input listener does with words
-   the user typed, and `sent()` what submit() does to the box once its message has gone (the assignments the previous
-   check reads in chat.js). */
+   the user typed (the assignment the previous check reads in chat.js); `field` is another field of the page, such as
+   the Find in session bar's. */
 function askPage(focus) {
   const a = PAGE.indexOf('  function openPermission(at) {');
   const b = PAGE.indexOf("  /* Enter's answer to a request", a);
@@ -137,6 +151,7 @@ function askPage(focus) {
     focus() { const was = doc.activeElement; if (was === this) return; doc.activeElement = this; for (const f of (was && was.on && was.on.blur) || []) f(); }, ...extra });
   const box = el('textarea', { value: '' });
   const log = el('div');
+  const field = el('textarea');
   const nodes = new Map();
   const frames = [];
   const card = (id) => {
@@ -154,11 +169,11 @@ function askPage(focus) {
     performance: { now: () => clock.at }, dockedAsk: () => null, cxFirstAnswers: () => [] };
   // eslint-disable-next-line no-new-func
   const run = new Function(...Object.keys(env), `${PAGE.slice(a, b)}\n${PAGE.slice(i, j)}
-return { noteAsks, typed: (words) => { input.value = words; typedAt = performance.now(); }, sent: () => { input.value = ''; sentAt = performance.now(); } };`);
-  const { noteAsks, typed, sent } = run(...Object.values(env));
-  doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : null;
+return { noteAsks, typed: (words) => { input.value = words; typedAt = performance.now(); } };`);
+  const { noteAsks, typed } = run(...Object.values(env));
+  doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : focus === 'field' ? field : null;
   const timeUp = () => { const f = timer; timer = null; if (f) f(); };
-  return { doc, box, log, card, noteAsks, frames, clock, typed, sent, timeUp };
+  return { doc, box, log, field, card, noteAsks, frames, clock, typed, timeUp };
 }
 /* The user allows request `e` from its card: what answer() does to it, then the page counts the requests again. */
 function allow(p, e) {
@@ -166,26 +181,28 @@ function allow(p, e) {
   p.noteAsks();
 }
 
-test('a Codex approval that comes in while the user types in the message box leaves the focus and the words there', () => {
+test('a Codex approval that comes in while the user types in the message box takes the focus on its Allow once, the words staying in the box', () => {
   const p = askPage('box');
-  p.box.value = 'and then run the tests';
+  p.typed('and then tell me what it printed');
   const e = p.card('c1');
   p.noteAsks();
-  assert.equal(p.doc.activeElement, p.box, 'the focus stays in the message box');
-  assert.equal(p.box.value, 'and then run the tests');
-  /* Its card drawn a frame later, with the user still in the box: still not moved. */
+  assert.equal(p.doc.activeElement, e.decide[0], 'the focus goes to Allow once, as on Codex\'s own page');
+  assert.equal(p.box.value, 'and then tell me what it printed', 'and the words stay in the box');
+  /* Its card drawn a frame later, with the user still in the box: Allow once once it can take the focus. */
   const q = askPage('box');
+  q.typed('and then');
   const late = q.card('c2');
   for (const b of late.decide) b.unshown = true;
   q.noteAsks();
+  assert.equal(q.doc.activeElement, q.box, 'not before its card shows');
   for (const b of late.decide) b.unshown = false;
   while (q.frames.length) q.frames.shift()();
-  assert.equal(q.doc.activeElement, q.box);
-  /* The request had its one chance: the focus going to the log after it leaves the focus there. */
-  p.log.focus();
+  assert.equal(q.doc.activeElement, late.decide[0]);
+  assert.equal(q.box.value, 'and then');
+  /* The request had its one chance: the user going back to the box after it keeps the focus there. */
+  p.box.focus();
   p.noteAsks();
-  assert.equal(p.doc.activeElement, p.log);
-  assert.notEqual(p.doc.activeElement, e.decide[0]);
+  assert.equal(p.doc.activeElement, p.box);
 });
 
 test('a Codex approval that comes in with the focus on the log, or on nothing, takes it on its Allow once', () => {
@@ -206,7 +223,15 @@ test('a Codex approval that comes in with the focus on the log, or on nothing, t
   assert.equal(q.doc.activeElement, late.decide[0]);
 });
 
-test('in a run of Codex approvals, the next one takes the focus from the empty message box the page put it back in', () => {
+test('a Codex approval that comes in with the keyboard in another field, such as the Find bar\'s, leaves it there', () => {
+  const p = askPage('field');
+  const e = p.card('c1');
+  p.noteAsks();
+  assert.equal(p.doc.activeElement, p.field, 'the focus stays in the field');
+  assert.notEqual(p.doc.activeElement, e.decide[0]);
+});
+
+test('in a run of Codex approvals, each takes the focus on its Allow once from the message box the page puts it back in, with or without words typed', () => {
   const p = askPage('log');
   const one = p.card('c1');
   p.noteAsks();
@@ -215,145 +240,19 @@ test('in a run of Codex approvals, the next one takes the focus from the empty m
   p.clock.at += 100;
   p.timeUp();
   assert.equal(p.doc.activeElement, p.box, 'with nothing left waiting, the page puts the focus back in the message box');
-  /* The next comes later than that, the user having typed nothing: on its Allow once, for Enter to allow it. */
   p.clock.at += 400;
   const two = p.card('c2');
   p.noteAsks();
   assert.equal(p.doc.activeElement, two.decide[0], 'the next takes it on its Allow once');
-  /* Its card drawn a frame later: the same once it can take the focus. */
   allow(p, two);
-  p.clock.at += 100;
-  p.timeUp();
-  assert.equal(p.doc.activeElement, p.box);
-  const late = p.card('c3');
-  for (const b of late.decide) b.unshown = true;
-  p.noteAsks();
-  assert.equal(p.doc.activeElement, p.box, 'not before its card shows');
-  for (const b of late.decide) b.unshown = false;
-  while (p.frames.length) p.frames.shift()();
-  assert.equal(p.doc.activeElement, late.decide[0]);
-  /* A box that held a draft when the page put the focus back keeps it, though nothing was typed since. */
-  const q = askPage('log');
-  q.typed('a draft kept');
-  q.clock.at += 1000;
-  const first = q.card('d1');
-  q.noteAsks();
-  allow(q, first);
-  q.clock.at += 100;
-  q.timeUp();
-  assert.equal(q.doc.activeElement, q.box);
-  q.card('d2');
-  q.noteAsks();
-  assert.equal(q.doc.activeElement, q.box, 'the box with words in it keeps the focus');
-  assert.equal(q.box.value, 'a draft kept');
-});
-
-test('in a run of Codex approvals, words typed after the page put the focus back keep it in the message box', () => {
-  const p = askPage('log');
-  const one = p.card('c1');
-  p.noteAsks();
-  allow(p, one);
   p.clock.at += 100;
   p.timeUp();
   assert.equal(p.doc.activeElement, p.box);
   p.clock.at += 200;
   p.typed('and then run the tests');
   p.clock.at += 200;
-  const two = p.card('c2');
-  p.noteAsks();
-  assert.equal(p.doc.activeElement, p.box, 'the focus stays in the message box');
-  assert.equal(p.box.value, 'and then run the tests', 'and the words with it');
-  assert.notEqual(p.doc.activeElement, two.decide[0]);
-  /* The words taken out again by the user, and the request answered from its card with the keyboard left in the box: the
-     next one finds the box empty, but the user's since they typed, as the page has not put the focus there again. */
-  p.clock.at += 300;
-  p.typed('');
-  allow(p, two);
-  p.clock.at += 100;
-  p.timeUp();
-  p.clock.at += 400;
   const three = p.card('c3');
   p.noteAsks();
-  assert.equal(p.doc.activeElement, p.box, 'the empty box the user typed in keeps the focus');
-  assert.notEqual(p.doc.activeElement, three.decide[0]);
-  /* The focus put back by the page, then the user going to the log and back into the box: theirs, not the page's. */
-  const q = askPage('log');
-  const first = q.card('d1');
-  q.noteAsks();
-  allow(q, first);
-  q.clock.at += 100;
-  q.timeUp();
-  assert.equal(q.doc.activeElement, q.box);
-  q.log.focus();
-  q.box.focus();
-  q.clock.at += 400;
-  q.card('d2');
-  q.noteAsks();
-  assert.equal(q.doc.activeElement, q.box, 'the box the user went back to keeps the focus');
-});
-
-test('a Codex approval that comes after a message went from the message box, nothing typed since, takes the focus on its Allow once', () => {
-  /* The user types a message and sends it with Enter, the keyboard staying in the box; the turn's first request then
-     comes: on its Allow once, so that Enter allows it, as on Codex's page. */
-  const p = askPage('box');
-  p.typed('Run the tests.');
-  p.clock.at += 300;
-  p.sent();
-  p.clock.at += 500;
-  const one = p.card('c1');
-  p.noteAsks();
-  assert.equal(p.doc.activeElement, one.decide[0], 'the request takes the focus on its Allow once');
-  /* Its card drawn a frame later: the same once it can take the focus. */
-  const q = askPage('box');
-  q.typed('Run the tests.');
-  q.clock.at += 300;
-  q.sent();
-  q.clock.at += 500;
-  const late = q.card('c2');
-  for (const b of late.decide) b.unshown = true;
-  q.noteAsks();
-  assert.equal(q.doc.activeElement, q.box, 'not before its card shows');
-  for (const b of late.decide) b.unshown = false;
-  while (q.frames.length) q.frames.shift()();
-  assert.equal(q.doc.activeElement, late.decide[0]);
-});
-
-test('a Codex approval that comes after a message went, with words typed in the box since or the box left, keeps the focus there', () => {
-  /* Words typed after the message went: the request leaves the focus and them in the box. */
-  const p = askPage('box');
-  p.typed('Run the tests.');
-  p.clock.at += 300;
-  p.sent();
-  p.clock.at += 200;
-  p.typed('and then the');
-  p.clock.at += 200;
-  const one = p.card('c1');
-  p.noteAsks();
-  assert.equal(p.doc.activeElement, p.box, 'the focus stays in the message box');
-  assert.equal(p.box.value, 'and then the', 'and the words with it');
-  assert.notEqual(p.doc.activeElement, one.decide[0]);
-  /* Typed and taken out again: the box is empty, but the user's since the message went. */
-  const q = askPage('box');
-  q.typed('Run the tests.');
-  q.clock.at += 300;
-  q.sent();
-  q.clock.at += 200;
-  q.typed('a');
-  q.clock.at += 100;
-  q.typed('');
-  q.clock.at += 200;
-  q.card('d1');
-  q.noteAsks();
-  assert.equal(q.doc.activeElement, q.box, 'the box typed in since keeps the focus');
-  /* The message gone, then the user going to the log and back into the box: theirs, not the one the message went from. */
-  const r = askPage('box');
-  r.typed('Run the tests.');
-  r.clock.at += 300;
-  r.sent();
-  r.log.focus();
-  r.box.focus();
-  r.clock.at += 400;
-  r.card('e1');
-  r.noteAsks();
-  assert.equal(r.doc.activeElement, r.box, 'the box the user went back to keeps the focus');
+  assert.equal(p.doc.activeElement, three.decide[0], 'words typed since: the next takes it all the same');
+  assert.equal(p.box.value, 'and then run the tests', 'the words staying in the box');
 });
