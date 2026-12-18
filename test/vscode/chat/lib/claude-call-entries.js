@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The ways into a call's result or file a Claude Code page's rows give, as the Claude Code panel's new look gives them,
+ * How a Claude Code page's rows open a call's result or its file, as the Claude Code panel's new look does,
  * for test/vscode/chat/run.js, on the stand-in claude program (helper/stand-in-turns/claude-call-entries.js):
  *   a Grep or a Glob   its count at the row's right ("3 lines", "2 files", "4 files") in the quiet ink, underlined in
  *                      its colour at 75%, a button a screen reader is told opens the full text; a click on it, or Enter
