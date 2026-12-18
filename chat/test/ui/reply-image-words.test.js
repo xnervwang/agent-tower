@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Tests for what the page says about an image in a reply it does not draw: one at a web address is a link whose hover
- * says why, in OpenCode Agent Plus's words, on all three kinds of conversation; one that cannot be read is a box with
- * the reason and the path on two lines, as Claude Code Plus draws it, with the 4px corners of both.
+ * says why, on all three kinds of conversation; one that cannot be read is a box with
+ * the reason and the path on two lines, with 4px corners.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

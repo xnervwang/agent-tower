@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Tests for your messages' first line and fold, as the Claude Code panel draws them with Claude Code Plus. On every
+ * Tests for your messages' first line and fold. On every
  * agent's page the time is a box in its own type on the words' baseline, which makes the first line a little taller
  * than the others (chat.css puts a zero-width box in that type before the time and the words). A message folds only
  * when it is more than half a line taller than agentTower.chat.foldedMessageLines lines (chat.js folds, eight by

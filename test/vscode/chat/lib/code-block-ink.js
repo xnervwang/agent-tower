@@ -148,7 +148,7 @@ function readShapes() {
       pads: [cs.paddingTop, cs.paddingRight, cs.paddingBottom, cs.paddingLeft].map(parseFloat),
       edge: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(parseFloat),
       first: Math.round(((box.querySelector('.meta') || box).getBoundingClientRect().height) * 2) / 2,
-      /* How tall a line of the words is with a box of the time's type on its baseline, as Claude Code Plus draws the time,
+      /* How tall a line of the words is with a box of the time's type on its baseline,
          in this window's fonts: a line of the words with such a box, laid out out of sight beside them. */
       stamped: (() => {
         if (!words) return 0;

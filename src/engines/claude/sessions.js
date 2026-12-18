@@ -1003,7 +1003,7 @@ function openProcesses({ env = process.env, alive = isAlive, start = startOf, ow
  * What the processes `procs` (openProcesses entries of one conversation) say of its turn, as a list row's status:
  * { status: 'waiting', waitingFor? } when one of them waits for the user, else { status: 'working' } when a turn runs
  * in one, else null. `waitingFor` is { kind } (src/wait-reason.js) for a phrase of WAIT_KINDS, the phrases the record
- * and `claude agents --json` give, grouped as Claude Code Plus groups them; another phrase gives none. A record another
+ * and `claude agents --json` give, grouped by kind; another phrase gives none. A record another
  * machine wrote is left out: whether its process still runs cannot be told here, and a record left behind would mark
  * the row for ever.
  */
@@ -1186,7 +1186,7 @@ function tmuxSessionOf(tmux, pane, { exec = run } = {}) {
 }
 /*
  * On Windows no environment of another process can be read, and a terminal is told by the programs above the process
- * instead, by name, as Claude Code Plus tells them (windowsTerminalOf). One PowerShell run (winprocs.js runPowerShell)
+ * instead, by name (windowsTerminalOf). One PowerShell run (winprocs.js runPowerShell)
  * lists every process with its parent, its creation time and its program's name; a process keeps its parent's id after
  * the parent exits and Windows may give that id to a later process, so a parent created after its child is none. The
  * table is kept for WIN_TABLE_MS, and no run starts within WIN_TABLE_MS of one that failed. ancestorsOf(pid) answers at

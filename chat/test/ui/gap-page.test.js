@@ -647,7 +647,7 @@ test('in a light theme the fainter grey is lighter; the times are their row\'s i
   assert.match(CSS, /\n\.permission:not\(\.settled\), \.question:not\(\.settled\) \{\s*border-color: color-mix\(/);
   assert.match(CSS, /#log \{\s*scrollbar-color: auto;/, "VS Code's scrollbar-color would turn the log's own thin bar off");
   assert.match(CSS, /\.tool\.state-running \.tool-state \{\s*color: var\(--vscode-foreground\);/);
-  assert.match(CSS, /#rail \{\s*--rail-h: 166px;\s*position: absolute;\s*right: 0;/, 'the rail touches the right edge, as Claude Code Plus draws it');
+  assert.match(CSS, /#rail \{\s*--rail-h: 166px;\s*position: absolute;\s*right: 0;/, 'the rail touches the right edge');
   assert.match(CSS, /\.rail-btn \{[^}]*border-right: none;\s*border-radius: 3px 0 0 3px;/, 'each button is flat on the edge side');
   assert.match(CSS, /container-type: inline-size;/);
   assert.match(CSS, /@container \(max-width: 600px\) \{\s*\.tl > \.meta \{\s*float: none;\s*display: block;/,
@@ -836,7 +836,7 @@ test("a permission request carries the change its card can show: the whole file'
   assert.equal('change' in shell.perm, false);
 });
 
-test('a jump keeps its row where it put it for about a second, until the user scrolls, as Codex Plus and Claude Code Plus do', () => {
+test('a jump keeps its row where it put it for about a second, until the user scrolls', () => {
   const from = PAGE.indexOf('  const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;');
   const to = PAGE.indexOf('\n  }\n', PAGE.indexOf('  function holdAt(el, at) {')) + 4;
   assert.ok(from > 0 && to > from, 'the page has the hold');
@@ -878,7 +878,7 @@ test('a jump keeps its row where it put it for about a second, until the user sc
   assert.deepEqual([b.el.top, b.jumps()], [158, 0], 'the user\'s wheel ends it');
 });
 
-test('on Codex\'s page only a reply links the conversations it names, and only once it is written, as Codex Plus links them', () => {
+test('on Codex\'s page only a reply links the conversations it names, and only once it is written', () => {
   assert.match(PAGE, /if \(convLinksHere\) linkConversations\(target\);/, 'renderMarkdown links only where it is told to');
   assert.match(PAGE, /let convLinksHere = AGENT !== 'Codex';/, 'outside a drawn entry (a plan to approve) not on Codex\'s page; on the others as before');
   const draw = PAGE.slice(PAGE.indexOf('  function drawEntry(e) {'), PAGE.indexOf('  function scheduleRender(entry) {'));

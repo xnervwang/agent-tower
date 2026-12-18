@@ -139,7 +139,7 @@ test("a reply's figures give its share of the model's whole window, also where t
   assert.deepEqual([figs(plain).contextPct, /ctx 4%/.test(figs(plain).text), /ctx 4%/.test(call(plain).callFigures)], [4, true, true], 'of the reply\'s window without an account');
   const counted = turn([ACCOUNT]);
   assert.deepEqual([figs(counted).contextPct, figs(counted).contextWindow, /ctx 4%/.test(figs(counted).text), /ctx 4%/.test(call(counted).callFigures)], [4, 1000000, true, true],
-    'of the model\'s window, as Claude Code Plus writes it; the ring keeps the account\'s');
+    'of the model\'s window; the ring keeps the account\'s');
   assert.equal(U.ringShare(vm.head(counted)), 10, "the ring's share is of the account's window");
 });
 
@@ -410,7 +410,7 @@ test('Show N more shows the rest, keeps the focus on its button and can show few
 /* ---------- the page ---------- */
 
 test('chat.js gives the ring one share and the panel\'s name, and opens the dialog from the ring, /context and the Claude Code part', () => {
-  assert.match(PAGE, /const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps Codex Plus's share of the window");
+  assert.match(PAGE, /const pct = AGENT !== 'Codex' && CU \? CU\.ringShare\(h\) : typeof h\.contextPct === 'number'/, "a Codex ring keeps its own share of the window");
   assert.match(PAGE, /el, icon, head: \(\) => head, ask: \(\) => ctxAsk,/);
   assert.doesNotMatch(PAGE, /keeper\(|accountHead|heldAccount/, 'the view keeps the account itself');
   assert.match(PAGE, /ring\.setAttribute\('aria-label', AGENT !== 'Codex' && CU \? CU\.ringName\(pct, usageCompacts\(\)\) :/);

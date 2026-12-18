@@ -9,7 +9,7 @@
  * conversation has from its first message, a conversation with no title that has had no message of the user is left
  * out: OpenCode keeps one as soon as it is made, and so lists a conversation opened and never sent anything. One with no
  * title kept for a message it had is named as its tab and the session list name it, "New conversation" ("(untitled)"
- * for a Codex one, as Codex Plus names it). The page's own conversation is left out as well.
+ * for a Codex one). The page's own conversation is left out as well.
  *
  *   recentRows(list, { except, max, sent })
  *     list    [{ id, title, untitled?, engine?, sent?, ... }]: `untitled` marks a row whose title is a stand-in, `engine`

@@ -5,8 +5,7 @@
 'use strict';
 /*
  * Reading a plan and drawing it: unknown states are shown by name, marked as not known here, and counted nowhere; a
- * plan in a newer format says so; a source's notice sits above its plan. Adapted from "plan rows in unknown states" in
- * vscode-claude-code-plus' test/check.js.
+ * plan in a newer format says so; a source's notice sits above its plan.
  */
 const fs = require('fs');
 const path = require('path');

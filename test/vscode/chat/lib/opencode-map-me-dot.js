@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The dot of an OpenCode conversation's own row in its Agent map, for test/vscode/chat/run.js, on the run's fake backend
- * (lib/opencode-turns.js): its tab's dot, as OpenCode Agent Plus drew it (chat/media/chat.js meDot).
+ * (lib/opencode-turns.js): its tab's dot (chat/media/chat.js meDot).
  *   - Its turn over with only a command it left in the background running, the conversation is listed as working in the
  *     background, and its row's dot is the ring the map draws in the tab marks' green, as the tab rings it.
  *   - While a subagent it started waits on a permission request, the conversation is listed as waiting, and its row's

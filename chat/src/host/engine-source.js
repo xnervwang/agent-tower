@@ -37,7 +37,7 @@
  *                  here writes in the other copy's
  *   answers        sent as a user message to a conversation open in this window; one waiting for an approval or an
  *                  answer to a form is refused, except that a Claude Code conversation takes the user's own answer then
- *                  as it takes what the user types in its box meanwhile, as Claude Code Plus types it in
+ *                  as it takes what the user types in its box meanwhile
  *   messages       on Agent Tower's own channel ('messages', when deps.messages is given): a Claude Code conversation
  *                  sends with message.py send, a Codex one with the work plan server's tool, and madeRequest() finds the
  *                  call in its events (src/host/messages.js). A message from another conversation goes into the message
@@ -99,7 +99,7 @@
  *   restored(id), load(id)  optional: whether a chat tab of this window holds the conversation without having shown it
  *                           since VS Code restored it behind another, and Promise<boolean>: bring that tab to the
  *                           front, which opens the conversation, resolving whether it opened. Such a conversation can
- *                           take a message: it is loaded first, as Codex Plus brings such a tab forward to hand it one
+ *                           take a message: it is loaded first
  *   official(id)            optional: Promise<boolean>; brings to the front the tab of Claude Code's panel or Codex's
  *                           page in this window that holds the conversation, offering to move it here
  *                           (src/host/official-tabs.js), and resolves whether there was one
@@ -132,8 +132,8 @@
  *                           (src/host/claude-work-plan.js, src/host/codex-work-plan.js), [] while Agent Tower's keeps
  *                           them, and the change of that
  *   brief(engine)           optional: whether that agent's conversations keep a brief in their plans now
- *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here, as Codex
- *                           Plus counts it for a Codex conversation; with `full`, also whether the agent has the plugin
+ *   planOn(engine, full), onDidChangePlanOn(fn)  optional: whether the work plan runs in that agent here;
+ *                           with `full`, also whether the agent has the plugin
  *                           to load and the workspace is trusted. While it does not, planPath() gives null, 'setModel'
  *                           is not listed and a stopped conversation is not listed for its plan file; 'supervise' is
  *                           listed only while it does with `full`. Missing, it always does
@@ -177,12 +177,11 @@ const AGENTS = Object.freeze([
 ]);
 const PLACES = Object.freeze(['tab', 'sidebar']);
 const SIDEBAR_FIRST = Object.freeze(['sidebar', 'tab']);
-/* Where an agent starts a temporary conversation: Claude Code's only in a tab, as Claude Code Plus has it, Codex's in
-   either, as Codex Plus has it. The list greys out the other half of its New bar while the hourglass is on. */
+/* Where an agent starts a temporary conversation: Claude Code's only in a tab, Codex's in either. The list greys out
+   the other half of its New bar while the hourglass is on. */
 const TAB_ONLY = Object.freeze(['tab']);
 const temporaryPlaces = (agent) => (agent.engine === 'claude' ? TAB_ONLY : PLACES);
-/* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row, as Codex Plus's
-   list has them. */
+/* A Codex conversation's goal (src/engines/codex/goals.js): Pause, Resume and Clear Goal on its row. */
 const GOAL_OWN = Object.freeze([Object.freeze({ id: 'goal.pause', title: 'Pause Goal' }), Object.freeze({ id: 'goal.resume', title: 'Resume Goal' }),
   Object.freeze({ id: 'goal.clear', title: 'Clear Goal' })]);
 /* Fork Conversation on a row, as the OpenCode conversations' rows have it, while deps.fork is given. */
@@ -194,7 +193,7 @@ const actionsOf = (agent, fork, first = 'tab') => Object.freeze({ open: first ==
   ...(agent.engine === 'codex' ? {} : { openAsSet: true }), create: PLACES,
   temporary: temporaryPlaces(agent), rename: true, delete: true, close: true,
   own: Object.freeze([...(fork ? [FORK_OWN] : []), ...(agent.engine === 'codex' ? GOAL_OWN : [])]) });
-/* The goal's badge, by its status, as Codex Plus words it; a goal that is done has none. */
+/* The goal's badge, by its status; a goal that is done has none. */
 const GOAL_WORD = Object.freeze({ active: 'goal', paused: 'goal paused', blocked: 'goal blocked', usageLimited: 'goal: usage limit',
   budgetLimited: 'goal: budget spent' });
 /* The status in a sentence, for an action refused because the goal is not in a state it changes. */
@@ -240,8 +239,8 @@ function within(dir, folder, platform = process.platform) {
   return !!f && (d === f || d.startsWith(f + sep));
 }
 
-/* The title of a conversation that has none, in the Conversations view's entries and in the session list's rows: Codex
-   Plus calls a Codex one '(untitled)' and gives its row no title, which the list draws as '(untitled)'. */
+/* The title of a conversation that has none, in the Conversations view's entries and in the session list's rows: a
+   Codex one is '(untitled)' in an entry and has no title in its row, which the list draws as '(untitled)'. */
 const UNTITLED = Object.freeze({ codex: { entry: '(untitled)', row: '' } });
 const untitledOf = (engine) => UNTITLED[engine] || { entry: 'New conversation', row: 'New conversation' };
 
@@ -272,9 +271,8 @@ function toConversation(s, untitled = 'New conversation') {
   return out;
 }
 
-/* Why a message cannot go to conversation `s` of `engine` now, or '': in the words each agent's own extension gives for
-   one of its conversations, Codex Plus and Claude Code Plus among them. A question its plan put to the user (`planQuestion`)
-   counts as well. */
+/* Why a message cannot go to conversation `s` of `engine` now, or '', in words of its own for each agent. A question
+   its plan put to the user (`planQuestion`) counts as well. */
 function busyReason(s, engine) {
   if (!s || s.activity !== 'waiting') return '';
   const w = s.waitingFor || {};
@@ -528,7 +526,7 @@ function createEngineSource(agent, deps) {
   const snapshotOf = (id) => { try { return deps.manager.has(id) ? deps.manager.snapshot(id) : null; } catch (_) { return null; } };
   /* Closing its page ends nothing of a conversation that goes on without it. */
   const outlives = (id) => { try { return typeof deps.goesOn === 'function' && deps.goesOn(id) === true; } catch (_) { return false; } };
-  /* A Codex conversation open here that has no name yet has no title, as Codex Plus counts it. */
+  /* A Codex conversation open here that has no name yet has no title. */
   const unnamed = (s) => agent.engine === 'codex' && s && s.named === false;
   const conversationOf = (s) => { const c = toConversation(unnamed(s) ? { ...s, title: '' } : s, untitledOf(agent.engine).entry); if (stewardOf(s.sessionId)) c.steward = true; if (outlives(s.sessionId)) c.outlivesPage = true; return c; };
   const trusted = () => { try { return !vscode || !vscode.workspace || vscode.workspace.isTrusted !== false; } catch (_) { return false; } };
@@ -707,7 +705,7 @@ function createEngineSource(agent, deps) {
     const ro = readOnlyOf(sessionId);
     if (ro) return { outcome: 'notReceived', reason: NO_BOX };
     /* A Codex conversation whose plan asks the user a question it has not answered, with no turn running, takes no
-       message from another conversation, as Codex Plus counts it waiting (deps.planAsks). */
+       message from another conversation: it counts as waiting (deps.planAsks). */
     if (message && agent.engine === 'codex' && planAsks(sessionId)) return { outcome: 'notReceived', reason: codexDeliver.PLAN_ASKS, waiting: true };
     const inbound = message ? inboundOf(sessionId) : '';
     if (inbound === 'refuse') return { outcome: 'notReceived', reason: REFUSED };
@@ -715,7 +713,7 @@ function createEngineSource(agent, deps) {
     const busy = own ? '' : busyReason(snapshotOf(sessionId), agent.engine);
     if (busy) return { outcome: 'notReceived', reason: busy, waiting: true };
     /* Nor does another conversation's message while a question the conversation's plan put to the user since the
-       user's last message waits, as Codex Plus refuses one. */
+       user's last message waits. */
     const asks = message ? planAsksWhy(sessionId) : '';
     if (asks) return { outcome: 'notReceived', reason: asks, waiting: true };
     /* A Claude Code conversation shown in a folder Claude Code does not trust starts nothing until the user answers its
@@ -937,8 +935,8 @@ function createEngineSource(agent, deps) {
           throw e;
         }
         saidDeleted(id);
-        /* The sub-agents Codex deleted with it (its engine's deleteSession gives their ids), whose records go with it as
-           Codex Plus forgets them. */
+        /* The sub-agents Codex deleted with it (its engine's deleteSession gives their ids), whose records go with
+           it. */
         const children = agent.engine === 'codex' && r && Array.isArray(r.children) ? r.children.map(String).filter((x) => SESSION_ID.test(x) && x !== id) : [];
         /* Its plan, wake-up and the other files beside them, which the confirmation listed: nothing else clears them. */
         if (agent.engine === 'codex') {
@@ -1093,7 +1091,7 @@ function createEngineSource(agent, deps) {
 
   if (messages) {
     /* The work plan plugin's command and tool write requests on Agent Tower's channel. Claude Code's own SendMessage
-       between its sessions is Claude Code Plus's to offer. */
+       between its sessions is not offered here. */
     source.messaging = Object.freeze({ generic: true, channels: Object.freeze([]) });
   }
   if (messages || supervise) {

@@ -5,8 +5,8 @@
 
 'use strict';
 /*
- * The marks Claude Code Plus and Codex Plus show with a conversation's title: before it, the hourglass of a temporary
- * conversation; after it, the steward crown (Claude Code Plus only), then the envelope of a reply not read yet. Older
+ * The marks shown with a conversation's title: before it, the hourglass of a temporary
+ * conversation; after it, the steward crown, then the envelope of a reply not read yet. Older
  * builds also put a bell after a steward's title. The marks are drawn, never stored: a title typed in a rename box,
  * written by an older build, or set by Claude Code is stripped of all of them wherever they stand, and withMarks()
  * and withTemporary() put back one of each that applies. No dependency on Claude Code or VS Code; withoutEnvelope()

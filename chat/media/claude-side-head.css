@@ -4,7 +4,7 @@
 
 /* The header of a Claude Code or OpenCode conversation in the sidebar (src/ui/claude-page-head.js with sideBar), as the
    Claude Code panel's new look draws its own there, after claude-page-head.css, whose header it changes: the title and
-   Bookmarks, the view's title bar having the other two buttons. No hairline under it, at least 28px high, nothing over
+   Bookmarks, as in a tab. No hairline under it, at least 28px high, nothing over
    or under its buttons, each a square of the words' size and 10px, rounded to an even number, at least 24px. It is not
    drawn while the conversation has no title and its title is not being renamed, so Bookmarks shows once there is one. */
 body:not([data-agent="Codex"]) #pageHead.cc-head[data-side-bar] {

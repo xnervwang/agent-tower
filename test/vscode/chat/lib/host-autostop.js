@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * Claude Code Plus's stop by itself of an old process (its src/duplicates.js) once a VS Code window is closed, on Linux.
+ * The conversation host's stop by itself of an old process once a VS Code window is closed, on Linux.
  * A window of its own, with agentTower.chat.runInBackground on, runs two Claude Code conversations in the conversation
  * host on the stand-in claude program (helper/claude-stand-in.js): "Release notes", and "Autostop lead", which the
  * supervisors' table makes its lead. A terminal (script(1) gives one) runs the stand-in with --resume on Release notes,

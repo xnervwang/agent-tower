@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * The time line over a call that waited on a permission request, as Claude Code Plus writes it over the Claude Code
- * panel's tool calls: the time the call was made and the time its result came back, joined by an arrow, so the wait is
+ * The time line over a call that waited on a permission request: the time the call was made and the time its result
+ * came back, joined by an arrow, so the wait is
  * inside them; then how long after the turn's message the call was made, which is not how long it ran nor how long it
  * waited. The reply after it says how long after the message it came. The same on every agent's page: the line is
  * written by one piece of the page (chat.js stampIn) from the call's `at` and `doneAt` (view-model toolCall,
@@ -93,6 +93,6 @@ for (const engine of ['claude', 'codex', 'opencode']) {
       ['user', '08:41:47', ''],
       ['tool', '08:41:47→08:42:48', '0s'],
       ['text', '08:42:49', '1m02s'],
-    ], 'the call is written 08:41:47→08:42:48 and 0s after your message, as Claude Code Plus writes it; the reply 1m02s after it');
+    ], 'the call is written 08:41:47→08:42:48 and 0s after your message; the reply 1m02s after it');
   });
 }

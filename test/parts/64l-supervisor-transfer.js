@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A Claude Code supervisor moves conversations to another Claude Code conversation (steward-relay.py --transfer), as
- * Claude Code Plus does (src/supervisors/relay.js, service.js transferFor, table.js transfer): those it leads move, one
+ * A Claude Code supervisor moves conversations to another Claude Code conversation (steward-relay.py --transfer;
+ * src/supervisors/relay.js, service.js transferFor, table.js transfer): those it leads move, one
  * being handed over to another supervisor is refused with why; the target becomes a supervisor and leads them, gets one notice that
  * lists them, and its first message to each says it was handed over at the user's request; they leave the first
  * supervisor's list. A move with --auto takes one conversation New conversations brought, to a supervisor; a Codex

@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A thinking row in a log too narrow for it, on every agent's page: its time, its delay, its model and its words wrap
- * as Claude Code Plus wraps the stamp it puts before a thinking row (after the time, after each "·", each part whole),
+ * after the time and after each "·", each part whole,
  * and the words stay with their arrow, as the Claude Code panel's new look keeps them in one box. Nothing of the row
  * runs past the log's right edge.
  */
@@ -25,7 +25,7 @@ test('a thinking row breaks only after its time, its delay, the dot and its mode
   assert.ok(!/body\[data-agent[^{]*details\.reasoning:not\(\.aside\) > summary/.test(CSS), 'the same on Codex, Claude Code and OpenCode pages');
 });
 
-test("a thinking row's dot ends its line, as in Claude Code Plus, and a call's figures are written as before", () => {
+test("a thinking row's dot ends its line, and a call's figures are written as before", () => {
   const dot = rule('body:not([data-off~="timestamps"]) details.reasoning:not(.aside) > summary > .elapsed + .call-figures::before');
   assert.match(dot, /content: '\\00a0\\00b7\\00a0\\200b';/, 'glued to the delay, the break after it');
   assert.match(dot, /white-space: normal;/);

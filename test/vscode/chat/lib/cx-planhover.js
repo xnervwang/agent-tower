@@ -8,7 +8,7 @@
  * test/vscode/chat/run.js, against the stand-in app-server (test/fake-codex-app-server.js) as the first Codex channel,
  * with test/fake-codex/planhover.js giving the thread a rollout file that holds one work plan note: after a turn, the
  * line under Total in the box reads "Work plan: injected 1 time since the conversation began: N characters, about M
- * tokens, P% of the 120 in context", as Codex Plus's box has it, on each of three hovers more than 15 seconds apart;
+ * tokens, P% of the 120 in context", on each of three hovers more than 15 seconds apart;
  * and the information box (ℹ) keeps its six rows, none of them the work plan's. The channel setting goes back as it
  * was, and the tab closes.
  */
@@ -105,7 +105,7 @@ async function run(t) {
       const lines = seen ? seen.lines : [];
       const total = lines.findIndex((l) => /^Total\b/.test(l));
       check(!!box && box.plan.length === 1 && box.plan[0] === want, `hover ${i}: the box over the ring has the work plan's line "${want}"`, seen);
-      check(total >= 0 && lines[total + 1] === want, `hover ${i}: the work plan's line comes right under Total, as in Codex Plus's box`, { total, lines });
+      check(total >= 0 && lines[total + 1] === want, `hover ${i}: the work plan's line comes right under Total`, { total, lines });
       if (i === 1 && box) {
         await shot('cxph1-ring-plan', { features: ['codex ring work plan'], part: EDITOR,
           expect: `A Codex conversation tab whose reply says "Running it."; over the context ring in the row under the message box, its box: the model and the tokens in use, a bar, the context window, In context, Free, Auto-compact at and how far off it is, then This conversation with Input, Cached input, Output, Reasoning and Total, and under Total "${want}", then "Click to compact now."` });
