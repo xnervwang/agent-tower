@@ -8,9 +8,11 @@
  * (media/claude-row-look.css): its --chat-margin, max(16px, half of what is left of 1280px), at both sides of the log,
  * the log's scrollbar counted in the right one; the pinned message and the find bar over the same column; an open
  * request as wide as the message box. While the rail can show, the right side keeps at least the rail's room, 35px
- * beside the scrollbar, and the rail stands at the scrollbar's left and 4px over the topmost open request; where it has
- * no room there it is hidden while the request waits. The declarations are worked out here for pages of the widths the
- * panel was measured at and held against its readings.
+ * beside the scrollbar, except on a page 400px wide or narrower (media/rail-peek.js RAIL_NARROW), whose column has the
+ * panel's margins. The rail stands at the scrollbar's left and 4px over the topmost open request; where it has no room
+ * there it is hidden while the request waits. On the narrow page it stands over the column's right end and is drawn
+ * only while it is in use. The declarations are worked out here for pages of the widths the panel was measured
+ * at and held against its readings.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,6 +24,7 @@ const SHEET = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), '
 const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const PAGE = 'body:not([data-agent="Codex"])';
 const OFF = `${PAGE}[data-off~="conversationNavigation"]`;
+const { RAIL_NARROW } = require('../../media/rail-peek.js');
 
 /* Each rule of a sheet: its selectors and its declarations as a map. */
 function rules(css) {
@@ -38,6 +41,22 @@ function rules(css) {
   return out;
 }
 const SHEET_RULES = rules(SHEET);
+/* The body of the sheet's block for the pages that keep no room for the rail, its comments taken out. */
+function narrowBlock() {
+  const flat = SHEET.replace(/\/\*[\s\S]*?\*\//g, '');
+  const at = flat.indexOf(`@media ${RAIL_NARROW} {`);
+  assert.ok(at >= 0, `the sheet has a block for ${RAIL_NARROW}`);
+  let i = flat.indexOf('{', at);
+  const start = i + 1;
+  for (let depth = 0; i < flat.length; i++) {
+    if (flat[i] === '{') depth++;
+    else if (flat[i] === '}' && --depth === 0) break;
+  }
+  return flat.slice(start, i);
+}
+const NARROW_RULES = rules(narrowBlock());
+/* The widest page of RAIL_NARROW. */
+const NARROW_W = Number((/max-width: (\d+)px/.exec(RAIL_NARROW) || [])[1]);
 function decls(selector) {
   const r = SHEET_RULES.find((x) => x.selectors.includes(selector));
   assert.ok(r, `a rule for ${selector}`);
@@ -60,12 +79,15 @@ function length(value, pct, vars) {
   return Function(`return (${js});`)();
 }
 
-/* The page's custom properties for the column, as the sheets set them: navigation on or off, the scrollbar `sb` wide. */
-function varsOf({ nav, sb }) {
+/* The page's custom properties for the column, as the sheets set them: navigation on or off, the scrollbar `sb` wide,
+   on a page `W` wide (the narrow block's room for the rail on a page of RAIL_NARROW). */
+function varsOf({ nav, sb }, W) {
   const dock = CHAT_CSS.match(/\nbody \{\n\s*--dock: (\d+px);/);
   assert.ok(dock, "chat.css sets every agent's page's --dock");
   const page = decls(PAGE);
-  return { '--dock': dock[1], '--chat-edge': page['--chat-edge'], '--rail-room': nav ? page['--rail-room'] : decls(OFF)['--rail-room'], '--sb': `${sb}px` };
+  const narrow = W <= NARROW_W ? (NARROW_RULES.find((x) => x.selectors.includes(PAGE)) || { decls: {} }).decls : {};
+  const room = !nav ? decls(OFF)['--rail-room'] : narrow['--rail-room'] || page['--rail-room'];
+  return { '--dock': dock[1], '--chat-edge': page['--chat-edge'], '--rail-room': room, '--sb': `${sb}px` };
 }
 
 /* The Claude Code panel's new look (2.1.347, Dark 2026, Linux, its standing scrollbar 10px wide), measured in an
@@ -86,7 +108,7 @@ const PLUS_RAIL = { 463: [16, 418] };
 /* What the sheet makes of a page `W` wide: the log's column, the request's edges, the pinned message's and the find
    bar's. */
 function laidOut(W, opts) {
-  const vars = varsOf(opts);
+  const vars = varsOf(opts, W);
   const log = decls(`${PAGE} #log`);
   const left = length(log['padding-left'], W, vars);
   const right = length(log['padding-right'], W, vars) + opts.sb;
@@ -162,16 +184,40 @@ function declsAll(selector) {
 const RAIL_W = Number((CHAT_CSS.match(/\n\.rail-btn \{[^}]*\n\s*width: (\d+)px;/) || [])[1]);
 const RAIL_H = 166;
 
-test('the rail stands at the scrollbar\'s left, so that it covers no part of the scrollbar, and ends 8px from the log\'s column', () => {
+test('the rail stands at the scrollbar\'s left, so that it covers no part of the scrollbar, and ends 8px from the log\'s column on a page wider than 400px', () => {
   assert.equal(RAIL_W, 27, 'chat.css gives the rail\'s buttons their width');
   assert.equal(declsAll(`${PAGE} #rail`).right, 'var(--sb, 0px)');
-  for (const W of [300, 463, 700, 1200]) {
+  for (const W of [401, 463, 700, 1200]) {
     for (const sb of [10, 0]) {
       const v = laidOut(W, { nav: true, sb });
       const railLeft = W - sb - RAIL_W;
       assert.equal(railLeft - v.column[1], 8, `${W}px, a scrollbar ${sb}px wide: the column ends 8px short of the rail`);
     }
   }
+});
+
+test('a page 400px wide or narrower keeps no room for the rail, as the Claude Code panel\'s column there has its 16px margin at both sides: the log\'s column, the pinned message and the find bar are the panel\'s, and an open request is as wide as the message box', () => {
+  assert.equal(RAIL_NARROW, '(max-width: 400px)', 'rail-peek.js and the sheet name the same pages');
+  assert.equal(NARROW_W, 400);
+  for (const W of [280, 297, 300, 360, 400]) {
+    for (const sb of [10, 0]) {
+      const v = laidOut(W, { nav: true, sb });
+      assert.deepEqual(v.column, [16, W - 16], `${W}px, a scrollbar ${sb}px wide: the log's column`);
+      assert.deepEqual(v.pinned, [16, W - 16], 'the pinned message');
+      assert.deepEqual(v.find, [16, W - 16], 'the find bar');
+      assert.deepEqual(v.card, [16, W - 16], 'an open request as wide as the message box');
+      const railLeft = W - sb - RAIL_W;
+      assert.ok(railLeft < v.column[1], 'the rail stands over the column\'s right end');
+    }
+  }
+  assert.deepEqual(laidOut(401, { nav: true, sb: 10 }).column, [16, 401 - RAIL_ROOM - 10], 'a page a pixel wider keeps the rail\'s room');
+  assert.deepEqual(laidOut(300, { nav: false, sb: 10 }).column, [16, 284], 'and with the rail off the same column');
+});
+
+test('on such a page the rail is not drawn at rest and takes no clicks: it shows while rail-peek.js has rail-peek on it, while one of its buttons has the keyboard\'s focus and while its list is open', () => {
+  const block = narrowBlock().replace(/\s+/g, ' ');
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #rail:not\(\.rail-peek, :focus-within, :has\(> #navBtn\[aria-pressed="true"\]\)\) \{ opacity: 0; pointer-events: none; transition: opacity 0\.2s; \}/);
+  assert.doesNotMatch(SHEET.replace(/\/\*[\s\S]*?\*\//g, '').replace(narrowBlock(), ''), /#rail:not\(\.rail-peek/, 'only on those pages');
 });
 
 test('the rail\'s place over the topmost open request, and without one', () => {

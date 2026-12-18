@@ -69,7 +69,8 @@
  * asking to approve an MCP tool's call comes as an elicitation and goes to the page as a permission request, as does
  * an MCP server asking the user to open a web page (src/engines/codex/approvals.js). On the third command, file change or permission request allowed by hand in Ask for
  * approval mode, an `other` row of kind autoReviewNudge suggests Approve for me, as Codex's panel does, once; the
- * requests of its sub-agents are not counted. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
+ * requests of its sub-agents are not counted, nor those of a conversation the Windows sandbox not set up has run in
+ * Read only. While that suggestion stands, holdsAutomaticTurns() says so, as Codex's
  * panel defers its automatic turns, until the mode changes, the user sends a message, or dismissNudge() says the
  * suggestion was answered. A notice (sendNotice) and a wake-up (wakeup.js) go at their time all the same: neither is the
  * user's message, and neither needs the suggestion answered.
@@ -2121,8 +2122,9 @@ function createConversation(opts) {
     if (p.commandCall && (choice ? choice.decision : decision) === 'deny') userDeclined.add(p.commandCall);
     emit({ type: 'permissionSettled', requestId: String(requestId), decision: choice ? choice.decision : decision, ...(choice ? { choice: choice.id } : {}) });
     /* Codex's panel counts the approvals of commands, file changes and permission requests given by hand in the
-       conversation itself, not those of MCP tools nor of its sub-agents. */
-    const suggest = p.mcp || p.from ? null : nudge.note(choice ? choice.decision : decision, mode);
+       conversation itself, not those of MCP tools nor of its sub-agents, and not while the Windows sandbox is not set
+       up, when the conversation runs in Read only whatever its mode (sandboxReadOnly). */
+    const suggest = p.mcp || p.from || sandboxReadOnly() ? null : nudge.note(choice ? choice.decision : decision, mode);
     if (suggest) {
       nudgeOpen = true;
       emit({ type: 'other', ...suggest, id: `${suggest.kind}:${id}`, status: 'done', at: now() });

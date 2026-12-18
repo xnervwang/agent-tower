@@ -93,7 +93,7 @@ const DEMOS = {
     { type: 'toolCall', id: 'd-1', name: 'bash', input: { command: 'ls src && git log --oneline -3', description: 'List the source files and recent commits' } },
     { type: 'toolResult', id: 'd-1', content: 'sum.js\n3f2a1c0 Add sum\n9b8e7d6 First commit', isError: false },
     { type: 'toolCall', id: 'd-2', name: 'write', input: { path: 'src/export.js', content: 'module.exports = (rows) => rows.map((r) => r.join(",")).join("\\n");\n' } },
-    { type: 'toolResult', id: 'd-2', content: 'Wrote src/export.js (1 line).', isError: false },
+    { type: 'toolResult', id: 'd-2', content: 'Wrote src/export.js (1 line).', isError: false, display: { created: true } },
     { type: 'usage', input: 5200, output: 160, contextUsed: 5360, costUsd: 0.0182 },
     ...streamText('The exporter is written. Next I\'ll wire `export` into the CLI with the `--month` filter.\n\n- **src/export.js** joins each row with commas.\n- The tests come next.\n', 14),
   ],

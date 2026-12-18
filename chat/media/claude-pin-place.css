@@ -12,12 +12,37 @@ body:not([data-agent="Codex"]) #pinned {
   top: 10px;
   --pin-below: 14px;
 }
-/* The page's background over the 10px above it, as the panel's sticky message sits 10px into its header, from the log's
-   top: the strip starts above both the pin's 1px top edge, transparent in most themes (claude-own-message.css), and a
-   high contrast theme's frame, which lie outside the pin's box. */
+/* How far the pin stands in from the log's left edge and from the scrollbar's left edge, as claude-row-look.css places
+   it, in the width of the log's part of the page (#middle is the container, so 100cqw is its width there and in the
+   strip below); and the width of its bar at the left, 1px where agentTower.chat.userMessageEdge is off on a message of
+   yours (claude-own-message.css, chat.css). */
+body:not([data-agent="Codex"]) #pinned {
+  --pin-l: max(var(--chat-edge), calc((100cqw - var(--dock)) / 2));
+  --pin-r: calc(max(var(--chat-edge), calc((100cqw - var(--dock)) / 2), var(--rail-room)) - var(--sb, 0px));
+  --pin-bl: 3px;
+}
+body:not([data-agent="Codex"])[data-off~="userMessageEdge"] #pinned:not(.supervisor) {
+  --pin-bl: 1px;
+}
+/* The page's background from the log's top down to 2px under the pin, across the whole log from its left edge to the
+   scrollbar, as the panel's sticky message sits 10px into its header, which spans the panel: over the 10px above the
+   pin, the log's first pixel row among them, and beside it, so that no row of the log, nor a word that runs past the
+   column, shows there. The strip is placed from the pin's padding box, its bar at the left and its 1px edge at the
+   right being outside it. The pin and 2px round it are cut out of the strip (clip-path), so that the pin's edges are
+   drawn whole, a high contrast theme's frame among them, which is outside its box; the cut's corners are cut 6px across,
+   so that the rings of the page's background under the pin (claude-reply-ring.css), 5px wide round its 12px corners,
+   cover all that the cut and the pin's round corners leave. */
 body:not([data-agent="Codex"]) #pinned::before {
   top: -11px;
-  height: 11px;
+  bottom: -3px;
+  left: calc(-1 * var(--pin-l) - var(--pin-bl));
+  right: calc(-1 * var(--pin-r) - 1px);
+  height: auto;
+  clip-path: polygon(0 0, 100% 0, 100% 100%,
+    calc(100% - var(--pin-r) - 4px) 100%, calc(100% - var(--pin-r) + 2px) calc(100% - 8px),
+    calc(100% - var(--pin-r) + 2px) 14px, calc(100% - var(--pin-r) - 4px) 8px,
+    calc(var(--pin-l) + 4px) 8px, calc(var(--pin-l) - 2px) 14px,
+    calc(var(--pin-l) - 2px) calc(100% - 8px), calc(var(--pin-l) + 4px) 100%, 0 100%);
 }
 body.vscode-high-contrast:not([data-agent="Codex"]) #pinned::before {
   top: -11px;

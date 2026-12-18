@@ -324,6 +324,10 @@ function writeSettings(user, extra) {
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
     'window.dialogStyle': 'custom', 'workbench.editor.wrapTabs': true, 'agentTower.webviewRequestLimit': 'leave',
     'workbench.secondarySideBar.defaultVisibility': 'hidden',
+    /* No npm run by VS Code's own TypeScript support: once a step opens a .js or .ts file, its type acquisition runs npm
+       to fetch typings from the npm registry, a connection the network guard of test/vscode/lib/codex-net-guard.js
+       sees on Windows, where the whole window has the guard's proxy. */
+    'typescript.disableAutomaticTypeAcquisition': true,
     /* Draws context menus in the page on macOS too, as on Linux and Windows, so that a tab's menu can be read and
        clicked. */
     'window.menuStyle': 'custom',
@@ -4301,6 +4305,13 @@ async function main() {
        the message box's edge, the send and stop buttons, the context ring and the other marks, in a dark, a light and the
        high contrast themes (lib/agent-colors.js). */
     if (!real && step('agent-colors')) await require('./lib/agent-colors').run({ page, call, check, shot, until, sleep, folder: p.folder, root, out: OUT });
+    /* Jump to bottom on each agent's page once the log's rows change height with no scroll: a row grown and made short
+       again, a row put in and taken out, the clicks that shrink them kept to themselves as Show less keeps its own
+       (lib/to-bottom-resize.js). */
+    if (!real && step('to-bottom-resize')) await require('./lib/to-bottom-resize').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* An option written as inline code in a reply's table, `--month`, kept on one line on each agent's page in a narrow
+       reply, as the Claude Code panel keeps it (lib/option-code-whole.js). */
+    if (!real && step('option-code-whole')) await require('./lib/option-code-whole').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room at the right of a long command on Claude Code's command card, as the Claude Code panel keeps it, in a dark,
        a light and a high contrast theme, on the stand-in claude program (lib/claude-command-room.js). */
     if (!real && step('claude-command-room')) await require('./lib/claude-command-room').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

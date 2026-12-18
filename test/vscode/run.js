@@ -154,6 +154,9 @@ async function testStage() {
     'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'update.mode': 'none',
     'workbench.startupEditor': 'none', 'workbench.tips.enabled': false, 'security.workspace.trust.enabled': false, 'window.restoreWindows': 'none',
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
+    /* No npm run by VS Code's own TypeScript support, whose type acquisition fetches typings from the npm registry
+       once a .js or .ts file is open (as the chat window test, test/vscode/chat/run.js). */
+    'typescript.disableAutomaticTypeAcquisition': true,
     'http.proxy': NO_PROXY_TO, 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'],
     /* Draw modal dialogs, such as a work plan row's description, inside the window so Playwright can read them and
        click their buttons. VS Code's default is the system dialog on every platform. */

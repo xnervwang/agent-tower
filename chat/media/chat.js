@@ -3265,6 +3265,9 @@
   /* The rail kept off an open request on a Claude Code or OpenCode page, as a Codex page's timeline keeps it
      (rail-over.js). */
   const RO = !CT && window.RailOver ? window.RailOver.create() : null;
+  /* The rail of a narrow Claude Code or OpenCode page, which keeps no room beside the log there, drawn while it is in
+     use (rail-peek.js, claude-row-look.css). */
+  if (!CT && AGENT !== 'Codex' && window.RailPeek) window.RailPeek.create({ rail, log });
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
@@ -3979,9 +3982,47 @@
       /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
       if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
     }
+    keepOptions(target);
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
     wrapTables(target);
+  }
+  /*
+   * Where an inline code of a reply does not break, on every agent's page, as the Claude Code panel keeps it: one that
+   * is a single option, a hyphen and at most 15 characters more with no space (`--month`, `-v`), is kept whole, so that
+   * it goes to the next line as one when it does not fit (data-whole); in a longer one the hyphens that start an
+   * option, `-x` or `--name` at its start or after a space, and a `--` alone, are kept with what follows
+   * (span[data-hyphens]), so that it breaks before the option rather than after its hyphens. A code longer than the
+   * line still breaks where it must (chat.css). Not a code inside a link, which the panel leaves as it is, nor a text
+   * of the code of more than HYPHENS_MOST characters. Done before the long words are given their breaks.
+   */
+  const WHOLE_CODE = /^-\S{1,15}$/;
+  const OPTION_HYPHENS = /(^|\s)(--?(?=[A-Za-z])|--(?!\S))/;
+  const HYPHENS_MOST = 1000;
+  function keepOptions(target) {
+    for (const code of target.querySelectorAll('code')) {
+      if (code.closest('pre, a')) continue;
+      if (WHOLE_CODE.test(code.textContent)) { code.dataset.whole = ''; continue; }
+      for (const n of [...code.childNodes]) {
+        if (n.nodeType !== 3 || n.nodeValue.length > HYPHENS_MOST) continue;
+        /* The parts come in threes: the text before, the space before the hyphens, which goes with that text, and the
+           hyphens. */
+        const parts = n.nodeValue.split(OPTION_HYPHENS);
+        if (parts.length < 3) continue;
+        const frag = document.createDocumentFragment();
+        for (let i = 0; i < parts.length; i += 3) {
+          const before = parts[i] + (parts[i + 1] || '');
+          if (before) frag.appendChild(document.createTextNode(before));
+          if (i + 2 < parts.length) {
+            const glue = document.createElement('span');
+            glue.dataset.hyphens = '';
+            glue.textContent = parts[i + 2];
+            frag.appendChild(glue);
+          }
+        }
+        n.replaceWith(frag);
+      }
+    }
   }
 
   /* A reply's table scrolls sideways in a box of its own, named Table, as the Claude Code panel's new look draws one; the
@@ -6004,11 +6045,12 @@
   /* A call's IN or OUT box opens its whole text in an editor on a click while it shows only part of it, as the Claude
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
-    /* Not a command's output on a Codex page, nor its command while it runs: a click in a command's box on Codex's page
-       opens nothing (Open in editor under a long output still does). A folded command's box opens whatever it shows
-       (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's does
-       (WS.boxOpens; WS is undeclared where a check runs this on its own). */
-    const cut = () => !(CT && entry.item && P.isShell(entry.item.name) && (part === 'output' || entry.item.state === 'running'))
+    /* Not a command's box on a Codex page, its output or the command itself: a click in either on Codex's page opens no
+       editor (it shows a long command whole where it is; Open in editor under a long output still opens the output),
+       and a command too long for its box, as a narrow page makes many, stays in it. A folded command's box opens
+       whatever it shows (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the panel's
+       does (WS.boxOpens; WS is undeclared where a check runs this on its own). */
+    const cut = () => !(CT && entry.item && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
         || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'))
         || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
@@ -11267,6 +11309,12 @@
     if (pinFrame) return;
     pinFrame = requestAnimationFrame(() => { pinFrame = 0; updatePin(); });
   }
+  /* The pin placed now, in the frame the log moved in, as the Claude Code panel's sticky message moves with its rows:
+     when the message box grows or shrinks and the log, following its end, moves with it in the same frame. */
+  function placePinNow() {
+    if (pinFrame) { cancelAnimationFrame(pinFrame); pinFrame = 0; }
+    updatePin();
+  }
   function updatePin() {
     const users = view.pin ? userEntries : [];
     const top = log.getBoundingClientRect().top;
@@ -11352,12 +11400,14 @@
       const room = `${Math.ceil(pinTop + pinEl.getBoundingClientRect().height + below)}px`;
       if (log.style.scrollPaddingTop !== room) log.style.scrollPaddingTop = room;
     }
-    /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows. */
+    /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows; at its
+       sides it is not, nor the strip of the page's background beside it, which reaches the log's edges
+       (claude-pin-place.css). */
     const up = Math.round(place.up * 100) / 100;
     const shift = up > 0 ? `translateY(${-up}px)` : '';
     if (pinEl.style.transform !== shift) {
       pinEl.style.transform = shift;
-      pinEl.style.clipPath = shift ? `inset(${Math.round((up - pinTop) * 100) / 100}px -40px -40px)` : '';
+      pinEl.style.clipPath = shift ? `inset(${Math.round((up - pinTop) * 100) / 100}px -100vw -40px)` : '';
     }
     /* The arrow shows only for a message longer than its two lines. */
     pinMore.hidden = !pinOpen && pinText.scrollHeight <= pinText.clientHeight + 1;
@@ -17222,6 +17272,26 @@
      call's row opened by a click. It moves the rows under the pinned message too, which is placed again. */
   log.addEventListener('toggle', () => { paintToBottom(); schedulePin(); }, true);
   log.addEventListener('click', () => requestAnimationFrame(() => { paintToBottom(); schedulePin(); }));
+  /* The log's rows also change height with no scroll and no click that reaches the log: a box folded again by its
+     Show less, which keeps its click to itself, a row taken out, an image or a diagram drawn late. The button is painted
+     again then too, once the rows are laid out, so that it does not stay over a log that is at its end now. While the
+     log follows its end it is only hidden there, not shown: the log comes back to its end with the next update, as it
+     does when it grows by itself. Each row is watched as it goes in, the log's own children only. */
+  if (toBottom && typeof ResizeObserver === 'function' && typeof MutationObserver === 'function') {
+    const resized = () => { if (!stick || atBottom()) paintToBottom(); };
+    const rowSizes = new ResizeObserver(resized);
+    let rowsFrame = 0;
+    const rowsGone = () => { if (!rowsFrame) rowsFrame = requestAnimationFrame(() => { rowsFrame = 0; resized(); }); };
+    for (const e of log.children) rowSizes.observe(e);
+    new MutationObserver((list) => {
+      let gone = false;
+      for (const m of list) {
+        for (const n of m.addedNodes) if (n.nodeType === 1) rowSizes.observe(n);
+        for (const n of m.removedNodes) if (n.nodeType === 1 && !n.isConnected) { rowSizes.unobserve(n); gone = true; }
+      }
+      if (gone) rowsGone();
+    }).observe(log, { childList: true });
+  }
   /* A row you open or close with a click keeps its head where it was, under the pointer. The browser would keep the row
      after it in place instead (scroll anchoring), so that a row opened at the log's end moved its head up by all it
      grew; the log comes back to its end with the next update, as when it grows by itself. */
@@ -17348,10 +17418,12 @@
     }
   };
   floatH();
-  /* When the log is resized, the bottom bar grows (a list, attachments, a status line) or the working line at the log's
-     end shows, hides or wraps, a log scrolled to its end stays there. */
+  /* When the log is resized, the bottom bar grows (a list, attachments, a status line, the message box a line taller or
+     shorter) or the working line at the log's end shows, hides or wraps, a log scrolled to its end stays there, and the
+     pinned message is placed again in the same frame, before it is drawn, so that it moves with the rows rather than a
+     frame after them. */
   if (observed) {
-    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); schedulePin(); });
+    const sized = new ResizeObserver(() => { seenSize = `${log.clientWidth}x${log.clientHeight}`; gutter(); floatH(); if (stick) scrollEnd(); placePinNow(); });
     sized.observe(log);
     sized.observe(bottom);
     sized.observe(statusEl);
