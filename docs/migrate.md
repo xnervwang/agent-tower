@@ -44,6 +44,19 @@ Agent Tower does not copy again while the old extensions are installed. For this
 
 When Agent Tower next starts, it makes a final copy of the data they wrote after the first copy. It also updates paths in files under `~/.agent-work-plan` that still point into the old extensions' folders. If OpenCode Agent Plus downloaded OpenCode for you, Agent Tower also copies the program (see [A copy downloaded with OpenCode Agent Plus](opencode.md#a-copy-downloaded-with-opencode-agent-plus)).
 
+## Hide the Claude Code and Codex buttons
+
+You can hide the Claude Code icon in the activity bar and the Claude Code and Codex buttons at the top right of an editor. You do this yourself because VS Code doesn't let Agent Tower hide another extension's icon or buttons.
+
+- Right-click the Claude Code icon in the activity bar and choose **Hide 'Claude Code'**.
+- Right-click each button at the top right of an editor and choose the **Hide** item that names it, such as **Hide 'Claude Code: Open'** or **Hide 'Open Codex Sidebar'**.
+
+VS Code remembers what you hide in this profile across window reloads. The extensions stay installed, and Agent Tower still runs [their `claude` and `codex` programs](#coming-from-the-claude-code-and-codex-extensions).
+
+To show the icon again, right-click the activity bar and select **Claude Code**. For an editor button, right-click another button at the top right and select the hidden button's name. **View: Reset All Menus** in the Command Palette restores all hidden items across all menus.
+
+After the final copy, Agent Tower shows a notice once per VS Code profile. You see it only if Agent Tower brought over data from the old extensions on this machine and the Claude Code extension or the Codex extension is installed where Agent Tower runs. The notice names only installed extensions and explains how to hide their controls. **Learn More** opens this section.
+
 ## Old conversation links
 
 Older replies and plans can contain links that the old extensions' supervisors wrote, such as `vscode://xnervwang.claude-code-plus/open?session=<session id>`. Links to Codex and OpenCode conversations also include `&source=<source id>`.

@@ -8,7 +8,8 @@
  * window runs once while they are installed and once more, the last time, after they are gone; a gather that was killed
  * half way picked up by the next; temporary files left out; the backup while files change and go; and the one notice
  * that says what came over and asks whether to uninstall them, with its Settings Sync sentence and the Remote - SSH
- * setting it changes, asked once on the machine.
+ * setting it changes, asked once on the machine; and once that is done, the notice in each profile that says how to hide
+ * the Claude Code and Codex extensions' icon and buttons.
  */
 const fs = require('fs');
 const path = require('path');
@@ -542,6 +543,108 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const tw = watch({ vscode: two.vscode, memento: fake.memento(), home: makeHome(tmp).home });
     await Promise.all([tw.w.check(), tw.w.check()]);
     eq(tw.calls.length, 1, 'a window starts the gather once, however often it looks');
+  }
+
+  /* Once the switchover is done: how to hide the Claude Code and Codex extensions' icon and buttons, once in a profile. */
+  {
+    const T = require(path.join(root, 'src', 'switchover', 'official.js'));
+    const CLAUDE = () => ({ id: 'Anthropic.claude-code', packageJSON: { displayName: 'Claude Code' } });
+    const CODEX_EXT = () => ({ id: 'openai.chatgpt', packageJSON: { displayName: 'Codex' } });
+    const HOW = 'you can hide what opens';
+    const told = (control) => control.state.said.filter((s) => s.message.includes(HOW));
+    const finished = (counts = COUNTS) => { const home = machine(counts); S.update((d) => { d.done = 'then'; }, home); return home; };
+    const BOTH = 'Agent Tower now lists your Claude Code and Codex conversations and opens them in its own chat pages. If you no longer use the Claude Code '
+      + 'and Codex panels, you can hide what opens them: right-click Claude Code\'s icon in the activity bar and choose Hide \'Claude Code\', and right-click '
+      + 'the Claude Code and Codex buttons at the top right of an editor and choose Hide on each. The extensions stay installed. To show one again, '
+      + 'right-click the activity bar, or another button at the top right of an editor, and select it.';
+    const CLAUDE_ONLY = 'Agent Tower now lists your Claude Code conversations and opens them in its own chat pages. If you no longer use the Claude Code '
+      + 'panel, you can hide what opens it: right-click Claude Code\'s icon in the activity bar and choose Hide \'Claude Code\', and right-click Claude Code\'s '
+      + 'button at the top right of an editor and choose Hide. The extension stays installed. To show one again, right-click the activity bar, or another '
+      + 'button at the top right of an editor, and select it.';
+    const CODEX_ONLY = 'Agent Tower now lists your Codex conversations and opens them in its own chat pages. If you no longer use the Codex panel, you can '
+      + 'hide what opens it: right-click Codex\'s button at the top right of an editor and choose Hide. The extension stays installed. To show it again, '
+      + 'right-click another button at the top right of an editor and select it.';
+    eq([T.wording({ claude: true, codex: true }), T.wording({ claude: true }), T.wording({ codex: true }), T.wording({})], [BOTH, CLAUDE_ONLY, CODEX_ONLY, ''],
+      'the notice says where to right-click for each of the two that is installed, and is empty with neither');
+    eq([T.installed([CLAUDE(), SELF()]), T.installed([CODEX_EXT()]), T.installed(undefined)],
+      [{ claude: true, codex: false }, { claude: false, codex: true }, { claude: false, codex: false }], 'it finds them by id, in any case');
+    const chapter = fs.readFileSync(path.join(root, 'docs', 'migrate.md'), 'utf8');
+    eq([/^## Hide the Claude Code and Codex buttons$/m.test(chapter), T.DOC.replace(/^.*\/docs\/migrate\.md#/, '')], [true, 'hide-the-claude-code-and-codex-buttons'],
+      'Learn More opens the section of docs/migrate.md that says the same');
+
+    /* Done, both installed: one notice with Learn More, which opens the chapter, and the profile is marked. */
+    const home = finished();
+    const memento = fake.memento();
+    const { vscode, control } = fake.create();
+    control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    control.answer(HOW, 'Learn More');
+    const { w } = watch({ vscode, memento, home });
+    await w.check();
+    const pick = await w.hiding();
+    const [s] = told(control);
+    eq([told(control).length, s && s.kind, s && s.message, s && s.buttons, !!s && !!s.stamp, pick, control.state.external, !!memento.get(T.TOLD_KEY)],
+      [1, 'info', BOTH, ['Learn More'], true, 'Learn More', [T.DOC], true],
+      'once the record is done after a gather that copied something, one notice starting with the time says how to hide them, and Learn More opens the chapter');
+    eq([asked(control).length, warned(control).length, uninstalls(control)], [0, 0, []], 'nothing else is asked, and nothing is uninstalled or hidden by Agent Tower');
+    await w.check();
+    const next = fake.create();
+    next.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    const again = watch({ vscode: next.vscode, memento, home });
+    await again.w.check();
+    eq([told(control).length, told(next.control).length, again.w.hiding()], [1, 0, null], 'the window says it once, and a later window of the same profile not at all');
+    const other = fake.create();
+    other.control.state.extensions = [SELF(), CLAUDE()];
+    const third = watch({ vscode: other.vscode, memento: fake.memento(), home });
+    await third.w.check();
+    await third.w.hiding();
+    eq(told(other.control).map((x) => x.message), [CLAUDE_ONLY], 'a window of another profile says it there too, naming only Claude Code when Codex is not installed');
+
+    /* Closed without a pick: the profile is still told. */
+    const closed = fake.memento();
+    const c1 = fake.create();
+    c1.control.state.extensions = [SELF(), CODEX_EXT()];
+    const cw = watch({ vscode: c1.vscode, memento: closed, home });
+    await cw.w.check();
+    eq([await cw.w.hiding(), told(c1.control).map((x) => x.message), c1.control.state.external], [undefined, [CODEX_ONLY], []], 'closed without a pick, nothing is opened');
+    const c2 = fake.create();
+    c2.control.state.extensions = [SELF(), CODEX_EXT()];
+    await watch({ vscode: c2.vscode, memento: closed, home }).w.check();
+    eq(told(c2.control).length, 0, 'and the next window does not say it again');
+
+    /* Neither installed: nothing, and the profile is not taken as told, so it is said once one of them is there. */
+    const bare = fake.memento();
+    const n1 = fake.create();
+    n1.control.state.extensions = [SELF()];
+    await watch({ vscode: n1.vscode, memento: bare, home }).w.check();
+    eq([told(n1.control).length, bare.get(T.TOLD_KEY)], [0, undefined], 'with neither of them installed nothing is said and nothing is kept');
+    const n2 = fake.create();
+    n2.control.state.extensions = [SELF(), CODEX_EXT()];
+    const nw = watch({ vscode: n2.vscode, memento: bare, home });
+    await nw.w.check();
+    await nw.w.hiding();
+    eq(told(n2.control).map((x) => x.message), [CODEX_ONLY], 'a later window with Codex installed says it, for Codex alone');
+
+    /* Not done yet, or done with nothing copied: nothing. */
+    const notYet = fake.create();
+    notYet.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    await watch({ vscode: notYet.vscode, memento: fake.memento(), home: machine() }).w.check();
+    const empty = fs.realpathSync(tmp('switch-empty'));
+    S.update((d) => { d.done = 'then'; d.gathers.push({ at: 'then', stamp: '', counts: { paths: 2 }, problems: 0 }); }, empty);
+    const nothing = fake.create();
+    nothing.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    await watch({ vscode: nothing.vscode, memento: fake.memento(), home: empty }).w.check();
+    eq([told(notYet.control).length, told(nothing.control).length], [0, 0], 'not while there is still something to gather, and not on a machine where nothing came over');
+
+    /* The Remote - SSH question first, then this one. */
+    const ssh = fake.create();
+    ssh.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];
+    ssh.control.state.config['remote.SSH.defaultExtensions'] = ['xnervwang.agent-plus'];
+    ssh.control.answer('remote.SSH.defaultExtensions lists', 'Leave It');
+    const sw = watch({ vscode: ssh.vscode, memento: fake.memento(), home: finished() });
+    await sw.w.check();
+    await sw.w.hiding();
+    eq(ssh.control.state.said.map((x) => (x.message.includes(HOW) ? 'hide' : x.message.includes('remote.SSH.defaultExtensions lists') ? 'ssh' : x.message)), ['ssh', 'hide'],
+      'when the switchover still has a question, this notice comes after it is answered');
   }
 
   /* runGather: the process it starts, what it prints, and one that prints nothing. */
