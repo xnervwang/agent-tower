@@ -9,8 +9,9 @@
  * pictures are joined into one, Claude Code's panel on the left and Agent Tower's page on the right.
  *
  * Both pages run the stand-in claude program (helper/claude-stand-in.js): Claude Code's panel through its process
- * wrapper (claudeCode.claudeProcessWrapper names a script that starts the stand-in in place of the bundled program, its
- * first argument), Agent Tower's page through a channel of agentTower.chat.claude.channels. So a live state is the same
+ * wrapper (claudeCode.claudeProcessWrapper names a script that starts the stand-in for a session and the bundled
+ * program, its first argument, for anything else), Agent Tower's page through a channel of
+ * agentTower.chat.claude.channels. So a live state is the same
  * turn on both (helper/stand-in-turns/cc-compare.js), and a conversation with history is the same transcript, written
  * twice so that each page opens a copy of its own (lib/cc-compare-data.js towerId()).
  *
@@ -23,18 +24,27 @@
  * AGENT_TOWER_CHAT_CC_COMPARE, `states=<a,b>;themes=<a,b>;places=<a,b>` with any of the three left out, narrows or
  * changes what each of them takes (the keys of STATES, THEMES and PLACES).
  *
- * The states (STATES): empty (a new conversation), history and compacted and subagent (the corpus's plain, compacted
- * and subagent shapes when run.js has a corpus, else the made-up conversation of every entry), entries (that made-up
- * conversation), tools (a made-up conversation where each tool's call ends well, fails and is refused), long (the corpus's longest transcript when it has 2000 records or more, else a made-up one of 120
- * turns, pictured at its end and scrolled to its middle), running, calls, approval, question, plan, retrying and error
- * (live turns), and queued (the running turn with QUEUED sent while it runs).
+ * They run on a conversation corpus (test/vscode/lib/corpus.js): the one run.js is given, else one they make with the
+ * test corpus's generator and its defaults (makeCorpus(): test/corpus/generate.js, seed 1).
+ *
+ * The states (STATES): empty (a new conversation); history, midturn, compacted and subagent (of the corpus's plain,
+ * mid-turn, compacted and subagent shapes, the one in the window's folder written last; without a corpus the made-up
+ * conversation of every entry); entries (that made-up conversation); tools (a made-up conversation where each tool's
+ * call ends well, fails and is refused); long (of the corpus's twenty largest transcripts in the folder, the one
+ * written last with 2000 records or more, else a made-up one of 120 turns; pictured at its end and scrolled to the
+ * message the user typed in its middle); running, calls, approval, question, plan, retrying and error (live turns); and queued (the
+ * running turn with QUEUED sent while it runs).
  * A subagent state is pictured once its subagent's row has been clicked open.
+ *
+ * The made-up conversations of every entry and of every tool are pictured too scrolled to each entry and each tool,
+ * the long one scrolled to its middle (marksOf()).
  *
  * Pictures go to <out>/cc-compare/<place>/<state>/: official-<theme>[-<mark>].png and tower-<theme>[-<mark>].png, cut
  * to the editor group (a tab) or the secondary side bar (the side bar) the page is in, each with a .txt of what the
  * page shows as text, and <theme>[-<mark>].png, the two joined. <out>/cc-compare/index.json lists every picture, what
  * did not come, the widths measured and how long each state took to make on each page.
  */
+const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const pixels = require('../../lib/pixels');
@@ -64,7 +74,10 @@ const PLACES = Object.freeze({
   mid: { label: 'editor tab, about 700px', where: 'tab', width: 700 },
   wide: { label: 'editor tab, 1200px or more', where: 'tab', width: 0 },
 });
-const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'running', 'calls', 'queued', 'approval', 'question', 'plan', 'long', 'compacted', 'subagent', 'retrying', 'error'];
+const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running', 'calls', 'queued', 'approval', 'question', 'plan', 'long', 'compacted', 'subagent', 'retrying', 'error'];
+/* The heading of the latest conversations on a new conversation's page, and how long it may take to come. */
+const RECENT = 'Recent sessions';
+const RECENT_MS = 30000;
 /* A message the user sends while the running state's turn runs, for the queued state. */
 const QUEUED = 'Also update the changelog once the build is done.';
 const STEPS = Object.freeze({
@@ -92,6 +105,18 @@ function plan(name, env = process.env) {
   const bad = [...p.states.filter((s) => !STATE_NAMES.includes(s)), ...p.themes.filter((s) => !THEMES[s]), ...p.places.filter((s) => !PLACES[s])];
   if (bad.length) throw new Error(`AGENT_TOWER_CHAT_CC_COMPARE names what there is not: ${bad.join(', ')}`);
   return p;
+}
+
+/* The test corpus's default home folder, made under `root` by test/corpus/generate.js with its defaults and seed 1, for
+   a run given no corpus; resolves to its folder. */
+function makeCorpus(root) {
+  const out = path.join(root, 'corpus-made');
+  const gen = path.join(__dirname, '..', '..', '..', 'corpus', 'generate.js');
+  const t0 = Date.now();
+  const r = cp.spawnSync(process.execPath, [gen, '--out', out, '--seed', '1'], { encoding: 'utf8', maxBuffer: 64 << 20 });
+  if (r.status !== 0) throw new Error(`the test corpus could not be made (${r.status}): ${`${r.stderr || ''}${r.stdout || ''}`.trim().slice(-800)}`);
+  console.log(`  note  cc-compare: made the test corpus with ${path.relative(path.join(__dirname, '..', '..', '..', '..'), gen)} --seed 1 (its defaults) in ${Math.round((Date.now() - t0) / 1000)} s: ${out}`);
+  return out;
 }
 
 /*
@@ -127,29 +152,34 @@ function prepare({ root, home, folder, corpus, now = Date.now() }) {
   const made = { entries: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c3', long: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c4', tools: '6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b2c5' };
   data.write(home, folder, made.entries, data.entries(made.entries, folder, at));
   data.write(home, folder, made.tools, data.tools(made.tools, folder, at + 600000));
+  /* Of a shape's conversations, the one in the window's folder written last: Agent Tower's history list, through which
+     its side bar opens one, holds the latest 2000. */
+  const pd = data.projectDir(home, folder);
+  const mtime = (id) => { try { return fs.statSync(path.join(pd, `${id}.jsonl`)).mtimeMs; } catch (_) { return 0; } };
   const pickShape = (shape) => {
     if (!corpus || !corpus.manifest) return '';
     const s = corpus.manifest.shapes && corpus.manifest.shapes[shape];
-    const ids = s && Array.isArray(s.claude) ? s.claude : [];
-    return ids.find((id) => /^[0-9a-f-]{36}$/i.test(id) && !/^ee/i.test(id.split('-')[4]) && fs.existsSync(path.join(data.projectDir(home, folder), `${id}.jsonl`))) || '';
+    const ids = (s && Array.isArray(s.claude) ? s.claude : []).filter((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) && !/^ee/i.test(id.split('-')[4]) && mtime(id) > 0);
+    return ids.sort((a, b) => mtime(b) - mtime(a))[0] || '';
   };
-  const history = { history: pickShape('plain'), compacted: pickShape('compacted'), subagent: pickShape('subagent') };
-  /* The longest of the corpus's transcripts in the folder, when it is long enough; else a made-up one. */
+  const history = { history: pickShape('plain'), midturn: pickShape('mid-turn'), compacted: pickShape('compacted'), subagent: pickShape('subagent') };
+  /* Of the corpus's twenty largest transcripts in the folder, the one written last, when it has LONG_RECORDS records
+     or more; else a made-up one. */
   let longest = '';
-  if (corpus) {
-    const pd = data.projectDir(home, folder);
-    const files = fs.existsSync(pd) ? fs.readdirSync(pd).filter((n) => /^[0-9a-f-]{36}\.jsonl$/i.test(n) && !/-ee/i.test(n.slice(23, 26))) : [];
-    let best = 0;
-    for (const n of files) { const sz = fs.statSync(path.join(pd, n)).size; if (sz > best) { best = sz; longest = n.slice(0, -6); } }
-    if (longest && data.shapeOf(path.join(pd, `${longest}.jsonl`)).lines < LONG_RECORDS) longest = '';
+  if (corpus && fs.existsSync(pd)) {
+    const big = fs.readdirSync(pd).filter((n) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/i.test(n) && !/^ee/i.test(n.split('-')[4]))
+      .map((n) => { const st = fs.statSync(path.join(pd, n)); return { id: n.slice(0, -6), size: st.size, at: st.mtimeMs }; })
+      .sort((a, b) => b.size - a.size).slice(0, 20).sort((a, b) => b.at - a.at);
+    longest = (big.find((x) => data.shapeOf(path.join(pd, `${x.id}.jsonl`)).lines >= LONG_RECORDS) || {}).id || '';
   }
-  if (!longest) data.write(home, folder, made.long, data.long(made.long, folder, at - 86400000));
+  /* Of the last hours too, ahead of the corpus's conversations in Agent Tower's history list. */
+  if (!longest) data.write(home, folder, made.long, data.long(made.long, folder, now - 2.5 * 3600000));
   const sources = {
-    history: history.history || made.entries, entries: made.entries, tools: made.tools, compacted: history.compacted || made.entries,
+    history: history.history || made.entries, midturn: history.midturn || made.entries, entries: made.entries, tools: made.tools, compacted: history.compacted || made.entries,
     subagent: history.subagent || made.entries, long: longest || made.long,
   };
   const from = {
-    history: history.history ? 'corpus plain' : 'made-up, every entry', entries: 'made-up, every entry', tools: 'made-up, every tool three ways', compacted: history.compacted ? 'corpus compacted' : 'made-up, every entry (its compaction)',
+    history: history.history ? 'corpus plain' : 'made-up, every entry', midturn: history.midturn ? 'corpus mid-turn' : 'made-up, every entry', entries: 'made-up, every entry', tools: 'made-up, every tool three ways', compacted: history.compacted ? 'corpus compacted' : 'made-up, every entry (its compaction)',
     subagent: history.subagent ? 'corpus subagent' : 'made-up, every entry (its subagent)', long: longest ? `corpus, longest (${longest})` : 'made-up, 120 turns',
   };
   const shapes = {};
@@ -306,7 +336,8 @@ async function open(t, prep, side, place, state) {
       if (id) await exec(t, 'claude-vscode.editor.open', id, undefined, undefined, undefined, undefined, { programmatic: 'honor-preferred-location' }).catch(() => {});
       else { await exec(t, 'claude-vscode.sidebar.open').catch(() => {}); await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {}); }
     } else {
-      await t.call('await vscode.commands.executeCommand("claude-vscode.editor.open", arg || undefined, undefined, vscode.ViewColumn.One); return true;', id).catch(() => {});
+      /* Asked for as a pinned panel: opened plainly, a conversation its side bar has held shows in the side bar again. */
+      await t.call('await vscode.commands.executeCommand("claude-vscode.editor.open", arg || undefined, undefined, vscode.ViewColumn.One, undefined, undefined, { programmatic: "pin-to-panel" }); return true;', id).catch(() => {});
     }
   } else if (place.where === 'sidebar') {
     if (id) {
@@ -329,6 +360,13 @@ async function open(t, prep, side, place, state) {
   if (!frame) return { frame: null, region, ready, why: `the page did not show ${JSON.stringify(ready || 'its message box')} within ${OPEN_MS / 1000} s` };
   await cx.dismissDialogs(t.page);
   await cx.settled(frame);
+  /* A new conversation's page lists the latest conversations once its agent has listed the folder's, which takes a
+     while with thousands of them; both pages are pictured with the list shown. */
+  if (state === 'empty') {
+    const listed = await until(() => frame.evaluate((x) => document.body.innerText.includes(x), RECENT).catch(() => false), RECENT_MS, 500);
+    if (!listed) return { frame, region, ready, why: `the new conversation's page did not list ${JSON.stringify(RECENT)} within ${RECENT_MS / 1000} s` };
+    await cx.settled(frame);
+  }
   const turn = state === 'queued' ? 'running' : state;
   if (LIVE[turn] || turn === 'retrying') {
     const sent = await send(t, frame, side, `[turn:cc-compare] ${turn}`);
@@ -404,6 +442,15 @@ async function openSubagent(frame, prep, hist) {
   if (!hit) return false;
   await frame.click('[data-cc-compare-open]', { timeout: 5000 }).catch(() => {});
   return true;
+}
+
+/* The places of state `state` pictured besides where it opens, each [name, words scrolled to]: each entry of the
+   made-up conversation of every entry, each tool of the one of every tool, the middle of the long one. */
+function marksOf(prep, state) {
+  if (state === 'entries') return data.ENTRY_MARKS.map(([name, words]) => [name, words]);
+  if (state === 'tools') return data.toolsOf(prep.folder).map(([name]) => [name.replace(/^mcp__.*/, 'mcp').toLowerCase(), `${name}, ending well.`]);
+  if (state === 'long') return [['middle', prep.shapes[prep.sources.long].middle]];
+  return [];
 }
 
 /* The page's theme as its body's classes say: dark, light, hc or hcl. */
@@ -527,8 +574,7 @@ async function run(t, step) {
             for (const key of p.themes) {
               const t1 = Date.now();
               if (!(await inTheme(t, o.frame, key))) cell.missing.push(`${side}: ${key}: the page did not take the theme within 20 s`);
-              const shots = [['', null]];
-              if (state === 'long') shots.push(['middle', 'Step 60:']);
+              const shots = [['', null], ...marksOf(prep, state)];
               for (const [mark, text] of shots) {
                 if (text && !(await cx.scrollToText(t, o.frame, text))) { cell.missing.push(`${side}: ${key}: no ${JSON.stringify(text)} to scroll to`); continue; }
                 const name = `${key}${mark ? `-${mark}` : ''}`;
@@ -573,4 +619,4 @@ async function run(t, step) {
   else await t.shot('cc-compare-wide-last', last);
 }
 
-module.exports = { run, prepare, wanted, official, plan, join, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL };
+module.exports = { run, prepare, makeCorpus, wanted, official, plan, join, STEPS, STATES: STATE_NAMES, THEMES, PLACES, OFFICIAL };

@@ -12,7 +12,8 @@
  *   entries(at)   every kind of entry a conversation's log draws that a transcript can hold: messages with an image, a
  *                 file and a selection, a slash command, markdown with headings, lists, a table, code and a long line,
  *                 thinking, each tool's call ending well, failing and refused, a subagent, a command in the background,
- *                 a todo list, an MCP tool, a plan, an interruption, a compaction and an error
+ *                 a todo list, an MCP tool, a plan, an interruption and an error (no compaction: a page shows a
+ *                 compacted conversation from its last compaction on)
  *   tools(at)     each tool's call ending well, failing and refused, one tool after another (TOOLS)
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
@@ -64,6 +65,14 @@ const done = (id, content, extra = {}, isError = false) => ({ type: 'user', mess
   toolUseResult: extra });
 const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).join('\n');
 
+/* Where each kind of entry of entries() is, as a word the step scrolls to and a name for its picture. */
+const ENTRY_MARKS = Object.freeze([['start', 'Look at the parser in src/parse.js'], ['markdown', 'Why it is slow'], ['image', 'Here is the profile I took'],
+  ['selection', 'Fix these three lines'], ['edits', 'I will reuse the lines'], ['write', 'And a note for the docs'], ['bash', 'Run the parser tests'],
+  ['bash-failed', 'Lint the sources'], ['bash-refused', 'Push the fix'], ['mention', 'Compare it with @src/read.js'], ['command', '/review'],
+  ['search', 'Looking for the other readers'], ['web', 'Reading the stream docs.'], ['web-search', 'Searching for numbers on readline.'], ['todo', 'Updating the task list.'],
+  ['agent', 'Find other slow readers'], ['background', 'Benchmark the parser'], ['mcp', 'Looking up the issue in the tracker.'], ['notebook', 'Plotting the times in the notebook.'],
+  ['plan', 'This is what I will do next.'], ['error', 'Internal server error']]);
+
 /* Every kind of entry, in a conversation of about twenty turns in folder `cwd`. */
 function entries(id, cwd, at) {
   const f = (name) => path.join(cwd, name);
@@ -102,27 +111,25 @@ function entries(id, cwd, at) {
     done('toolu_cc_glob_1', [f('src/parse.js'), f('src/read.js'), f('src/index.js')].join('\n'), { filenames: [f('src/parse.js'), f('src/read.js'), f('src/index.js')], numFiles: 3, durationMs: 4, truncated: false }),
     call('toolu_cc_grep_1', 'Grep', { pattern: 'split\\(', path: f('src'), output_mode: 'content', '-n': true }),
     done('toolu_cc_grep_1', `${f('src/read.js')}:7:  const rows = text.split("\\n");\n${f('src/index.js')}:21:  return name.split("/");`, { mode: 'content', numFiles: 2, filenames: [], content: '', numLines: 2 }),
-    call('toolu_cc_fetch_1', 'WebFetch', { url: 'https://nodejs.org/api/stream.html', prompt: 'How do I read a file line by line?' }),
+    call('toolu_cc_fetch_1', 'WebFetch', { url: 'https://nodejs.org/api/stream.html', prompt: 'How do I read a file line by line?' }, 'Reading the stream docs.'),
     done('toolu_cc_fetch_1', 'Use readline.createInterface over a read stream.', { bytes: 120000, code: 200, codeText: 'OK', result: 'Use readline.createInterface over a read stream.', durationMs: 410, url: 'https://nodejs.org/api/stream.html' }),
-    call('toolu_cc_search_1', 'WebSearch', { query: 'node readline performance large file' }),
+    call('toolu_cc_search_1', 'WebSearch', { query: 'node readline performance large file' }, 'Searching for numbers on readline.'),
     done('toolu_cc_search_1', 'Web search results for query: "node readline performance large file"\n\nLinks: [{"title":"Reading large files in Node","url":"https://example.com/large-files"}]', { query: 'node readline performance large file', results: [], durationSeconds: 1.2 }),
     call('toolu_cc_todo_1', 'TodoWrite', { todos: [{ content: 'Split each file once', status: 'completed', activeForm: 'Splitting each file once' },
-      { content: 'Stream files over 5 MB', status: 'in_progress', activeForm: 'Streaming files over 5 MB' }, { content: 'Update the docs', status: 'pending', activeForm: 'Updating the docs' }] }),
+      { content: 'Stream files over 5 MB', status: 'in_progress', activeForm: 'Streaming files over 5 MB' }, { content: 'Update the docs', status: 'pending', activeForm: 'Updating the docs' }] }, 'Updating the task list.'),
     done('toolu_cc_todo_1', 'Todos have been modified successfully.', { oldTodos: [], newTodos: [] }),
     call('toolu_cc_agent_1', 'Agent', { description: 'Find other slow readers', prompt: 'Look through src/ for other places that split a whole file at once.', subagent_type: 'Explore' }),
     done('toolu_cc_agent_1', [{ type: 'text', text: 'Only src/read.js splits a whole file, at line 7.' }], { status: 'completed', prompt: 'Look through src/ for other places that split a whole file at once.',
       content: [{ type: 'text', text: 'Only src/read.js splits a whole file, at line 7.' }], totalDurationMs: 8200, totalTokens: 9100, totalToolUseCount: 3 }),
     call('toolu_cc_bg_1', 'Bash', { command: 'npm run bench -- --files 200', description: 'Benchmark the parser', run_in_background: true }),
     done('toolu_cc_bg_1', 'Command running in background with ID: bash_1. Output is being written to: /tmp/claude/bench.output', { stdout: '', stderr: '', interrupted: false, isImage: false, backgroundTaskId: 'bash_1' }),
-    call('toolu_cc_mcp_1', 'mcp__tracker__get_issue', { id: 'PARSE-14' }),
+    call('toolu_cc_mcp_1', 'mcp__tracker__get_issue', { id: 'PARSE-14' }, 'Looking up the issue in the tracker.'),
     done('toolu_cc_mcp_1', [{ type: 'text', text: '{"id":"PARSE-14","title":"Parser slow on long files","state":"open"}' }], {}),
-    call('toolu_cc_nb_1', 'NotebookEdit', { notebook_path: f('bench/parse.ipynb'), cell_id: 'cell-2', new_source: 'plot(times)', edit_mode: 'replace' }),
+    call('toolu_cc_nb_1', 'NotebookEdit', { notebook_path: f('bench/parse.ipynb'), cell_id: 'cell-2', new_source: 'plot(times)', edit_mode: 'replace' }, 'Plotting the times in the notebook.'),
     done('toolu_cc_nb_1', 'Updated cell cell-2 with plot(times)', {}),
-    call('toolu_cc_plan_1', 'ExitPlanMode', { plan: '## Plan\n\n1. Split each file once.\n2. Stream files over 5 MB.\n3. Update the docs.' }),
+    call('toolu_cc_plan_1', 'ExitPlanMode', { plan: '## Plan\n\n1. Split each file once.\n2. Stream files over 5 MB.\n3. Update the docs.' }, 'This is what I will do next.'),
     done('toolu_cc_plan_1', 'User has approved your plan. You can now start coding.', { plan: '', isAgent: false }),
     reply('The parser now splits each file once; files over 5 MB stream next.'),
-    { type: 'system', subtype: 'compact_boundary', content: 'Conversation compacted', isMeta: false, level: 'info', compactMetadata: { trigger: 'manual', preTokens: 81234 } },
-    { type: 'user', isCompactSummary: true, isVisibleInTranscriptOnly: true, message: { role: 'user', content: 'This session is being continued from a previous conversation that ran out of context. The conversation is summarized below:\nThe user asked why the parser is slow; it split each file twice, and the fix splits it once.' } },
     said('Now make it stream files over 5 MB.'),
     reply('API Error: 500 {"type":"error","error":{"type":"api_error","message":"Internal server error"}}'),
   ];
@@ -219,7 +226,8 @@ function copyAs(home, cwd, from, to) {
   return path.join(dir, `${to}.jsonl`);
 }
 
-/* The text of the first and of the last message the user typed in transcript `file`, its line count and its byte size. */
+/* The text of the first, the middle and the last message the user typed in transcript `file`, its line count and its
+   byte size. */
 function shapeOf(file) {
   const text = fs.readFileSync(file, 'utf8');
   const recs = text.split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean);
@@ -231,7 +239,7 @@ function shapeOf(file) {
     const s = typeof c === 'string' ? c : c.filter((b) => b && b.type === 'text').map((b) => b.text).join(' ');
     return s.replace(/<[^>]+>[^<]*<\/[^>]+>/g, '').trim().split('\n')[0].slice(0, 40);
   };
-  return { first: words(typed[0]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
+  return { first: words(typed[0]), middle: words(typed[Math.floor(typed.length / 2)]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
 }
 
-module.exports = { entries, tools, toolsOf, long, write, copyAs, towerId, shapeOf, projectDir, VERSION };
+module.exports = { entries, ENTRY_MARKS, tools, toolsOf, long, write, copyAs, towerId, shapeOf, projectDir, VERSION };

@@ -364,9 +364,11 @@ async function main() {
   for (const d of Object.values(p)) fs.mkdirSync(d, { recursive: true });
   /* With a corpus, its copy is the home folder, Claude Code's, Codex's and Agent Tower's folders in it, and the window
      opens the first folder its conversations were started in. */
-  const corpus = CORPUS ? corpusHome.install(CORPUS, p.home) : null;
+  /* The cc-compare steps run on a corpus: given none, they make the test corpus's default one (lib/cc-compare.js). */
+  const corpusDir = CORPUS || (ccCompare.wanted(picked) ? ccCompare.makeCorpus(root) : '');
+  const corpus = corpusDir ? corpusHome.install(corpusDir, p.home) : null;
   if (corpus) {
-    console.log(`  note  ${corpusHome.said(CORPUS, corpus)}`);
+    console.log(`  note  ${corpusHome.said(corpusDir, corpus)}`);
     Object.assign(p, { agentHome: path.join(p.home, '.agent-tower-chat'), codexHome: path.join(p.home, '.codex') });
     if (corpus.folders.length) p.folder = corpus.folders[0];
     for (const d of [p.agentHome, p.codexHome, p.folder]) fs.mkdirSync(d, { recursive: true });
