@@ -757,9 +757,11 @@
   function pinPlace(rects, height, top, below) {
     const list = pinList(rects);
     const n = list && list.length > 0 ? list.length : 0;
-    /* A box less than half a pixel past the pin is not past it: with half-pixel line heights, a scroll to put a box
-       where the pin stands, as a jump to it does, can leave it half a pixel over. */
-    const past = top - 0.5;
+    /* A box past the pin by no more than the rounding of its place is not past it. A jump to your message leaves its box
+       no higher than where the pin stands (landClear), so a box past it by any more has been scrolled past it: in a
+       zoomed window, where the log scrolls by whole screen pixels, a scroll of a CSS pixel can leave it only a fraction
+       of a pixel past. */
+    const past = top - 0.05;
     const out = pinPast(list, n, (r) => r.top < past);
     if (!out) return null;
     const [at, box] = out;
@@ -10994,7 +10996,9 @@
        call's card or a reply, lands clear of the message pinned over its turn (clearOfPin). */
     const at = AGENT === 'Codex' ? 8 : entry.item && entry.item.kind === 'user' ? parseFloat(getComputedStyle(pinEl).top) || 8 : clearOfPin(entry.el);
     scrollLogTo(entry.el, false, at);
-    holdAt(entry.el, at);
+    const own = AGENT !== 'Codex' && !!entry.item && entry.item.kind === 'user';
+    if (own) landClear(entry, at);
+    holdAt(entry.el, at, own ? () => landClear(entry, at) : null);
     entry.el.classList.add('flash');
     setTimeout(() => entry.el.classList.remove('flash'), 1200);
   }
@@ -11009,6 +11013,16 @@
     const below = parseFloat(getComputedStyle(pinEl).getPropertyValue('--pin-below')) || 0;
     return Math.max(8, pinEl.getBoundingClientRect().bottom - log.getBoundingClientRect().top + below);
   }
+  /* Your message jumped to on a Claude Code or OpenCode page has its box no higher than `at`, where the pin stands, so
+     that it is not pinned over itself (pinPlace): a zoomed window scrolls by whole screen pixels, which can leave the
+     box a fraction of a pixel above the place asked for; the log then goes back by that much, and by a screen pixel
+     more where that is not enough. */
+  function landClear(entry, at) {
+    const box = entry.box || entry.el;
+    const over = () => at - (box.getBoundingClientRect().top - log.getBoundingClientRect().top);
+    const q = 1 / (window.devicePixelRatio || 1);
+    for (let i = 0; i < 3 && over() > 0.05; i++) log.scrollTop -= over() + i * q;
+  }
   /* A jump keeps its row where it put it for about a second: rows put
      back from the staging, drawn again or grown while the view moves can push it away. Every LAND_MS the row's place in
      the log is compared with where the jump left it, and the jump is made again while it is more than LAND_SLACK off,
@@ -11016,7 +11030,7 @@
      the keys from the next tick on, since a jump made with a key starts while that key's event is still going. */
   const LAND_MS = 80, LAND_TRIES = 14, LAND_SLACK = 6;
   let landing = null;
-  function holdAt(el, at) {
+  function holdAt(el, at, after = null) {
     if (landing) landing();
     const placeOf = () => el.getBoundingClientRect().top - log.getBoundingClientRect().top;
     const want = placeOf();
@@ -11030,7 +11044,7 @@
     const tick = () => {
       if (landing !== stop) return;
       if (!el.isConnected || ++tries > LAND_TRIES) { stop(); return; }
-      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false, at); }
+      if (Math.abs(placeOf() - want) <= LAND_SLACK) { if (++still >= 2) { stop(); return; } } else { still = 0; scrollLogTo(el, false, at); if (after) after(); }
       timer = setTimeout(tick, LAND_MS);
     };
     landing = stop;
