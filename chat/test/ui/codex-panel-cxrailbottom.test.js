@@ -64,7 +64,7 @@ function stage(cards, g) {
   const ids = {};
   for (const id of ['log', 'status', 'dock']) ids[id] = { id };
   ids.middle = { id: 'middle', getBoundingClientRect: () => ({ top: 60, bottom: 860, height: 800 }) };
-  ids.rail = { id: 'rail', hidden: false, offsetHeight: 166, style: styleOf(), classList: classes(), getBoundingClientRect: () => ({ top: g.railBottom - 166, bottom: g.railBottom }) };
+  ids.rail = { id: 'rail', hidden: false, offsetHeight: 166, style: styleOf(), classList: classes(), getBoundingClientRect: () => ({ top: g.railBottom - 166, height: 166, bottom: g.railBottom }) };
   ids.bottom = { id: 'bottom', classList: classes(), getBoundingClientRect: () => ({ top: g.barTop, bottom: 860 }) };
   const els = cards.map((c) => {
     const e = { c, hidden: false, isConnected: true, parentElement: ids[c.in || 'dock'], classList: classes([c.kind || 'question']) };
