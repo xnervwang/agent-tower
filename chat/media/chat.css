@@ -8397,6 +8397,11 @@ body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig, .dur) {
 body:not([data-agent="Codex"]):not([data-off~="timestamps"]) .meta > .elapsed + .call-figures::before {
   content: '\00a0\00b7\00a0\200b';
 }
+/* A row whose time is a span from its start to its end has no delay after it (chat.js stampIn): its figures follow the
+   span after the same "·". */
+body:not([data-agent="Codex"]):not([data-off~="timestamps"]) .meta > .time.spans + .call-figures::before {
+  content: '\00a0\00b7\00a0\200b';
+}
 body:not([data-agent="Codex"]) .meta > .call-figures > :is(.fig-sep, .dur-sep)::after {
   content: '\200b';
   white-space: normal;

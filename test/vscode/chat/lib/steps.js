@@ -472,6 +472,7 @@ const NEEDS = {
   'claude-switch-cut': [],
   'claude-open-diff-wide': [],
   'claude-call-entries': [],
+  'live-rows': [],
   'claude-command-fold': [],
   'claude-head-click': [],
   'claude-command-lines': [],

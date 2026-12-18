@@ -1895,4 +1895,6 @@
   "steps": ["cx-tl-live"], "looks": ["cx-tl-live"], "settings": [], "commands": [], "views": [] },
 { "id": "codex-model-focus-ring", "what": "The model button under a Codex page's message box, given the keyboard's focus, shows a 2px focus ring inside its rounded box that the pill around it does not hide",
   "steps": ["cx-composer-menu"], "looks": ["cx-composer-model-ring"], "settings": [], "commands": [], "views": [] }
+,{ "id": "live-rows", "what": "On a Claude Code and an OpenCode page, rows as a turn brings them: a thinking row that comes in the same update as its turn's start (a turn Claude Code begins on its own for a background command that ended; an OpenCode turn whose first thinking comes with its start) says Thinking… while the model thinks, folded, and Thought for Ns once the next row comes; a command's row and a declined or dismissed question's row write their time as a span from start to end with no seconds after it, their figures after a dot (held by chat/test/ui/thought-with-head.test.js, chat/test/ui/call-time-after-request.test.js and chat/test/ui/claude-message-time.test.js)",
+  "steps": ["live-rows"], "looks": ["live-rows-claude", "live-rows-opencode"], "settings": [], "commands": [], "views": [] }
 ]

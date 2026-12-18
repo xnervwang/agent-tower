@@ -196,7 +196,7 @@ async function run(t) {
         lines.map((l) => l.boxes.slice().sort((x, y) => x.left - y.left).map((b) => b.text).join('')));
       const right = v ? Math.max(...v.parts.flatMap((p) => p.boxes.map((b) => b.right))) : Infinity;
       check(right <= v.width + NEAR, `${where}: nothing on the line runs past the row's right edge`, { right, width: v && v.width });
-      const time = v ? v.parts.find((p) => p.cls === 'time') : null;
+      const time = v ? v.parts.find((p) => p.cls.split(' ').includes('time')) : null;
       check(!!cost && !!time && cost.color === time.color && cost.size === time.size && cost.opacity === time.opacity && cost.size === v.stampSize && cost.opacity === v.stampOpacity
         && figs.every((p) => p.color === cost.color && p.size === cost.size && p.opacity === cost.opacity),
         `${where}: the cost is drawn as the time and the parts beside it, in the stamp's size and opacity (--at-stamp-size, --at-stamp-opacity)`,

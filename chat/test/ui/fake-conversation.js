@@ -16,6 +16,9 @@
  *   a function               called with the answers to this conversation's requests, by request id (a
  *                            permission's decision, a question's answer, null when the turn was stopped); the step or
  *                            array of steps it returns, or resolves to when it returns a Promise, plays in its place
+ * The steps come opts.stepMs apart, the first that long after the turn's start; a first step with `withStart: true` is
+ * emitted with the turn's start instead, in the same moment, as an engine sends the first thing a turn brings with the
+ * turn's start (a turn OpenCode begins on its own), so that both reach the page in one update.
  * turnStart, userMessage and turnEnd ('endTurn') are added around each turn unless the turn emits them itself. The
  * turnStart added gets the fields opts.turnStart() returns at that moment, the userMessage an id from opts.messageId().
  * When the script runs out, a send plays `fallback` (by default one short text reply); script(steps) puts a turn of
@@ -228,6 +231,12 @@ function createFakeConversation(opts = {}) {
     if (job.heldId) fake.emit(queueEvent());
     let ended = false;
     const todo = steps.slice();
+    if (todo[0] && typeof todo[0] === 'object' && todo[0].withStart === true) {
+      const first = { ...todo.shift() };
+      delete first.withStart;
+      if (first.type === 'turnEnd') ended = true;
+      fake.emit({ turnId, ...first });
+    }
     while (todo.length && !aborted && !fake.disposed) {
       const step = todo.shift();
       if (!step) continue;

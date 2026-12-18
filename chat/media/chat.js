@@ -4120,6 +4120,17 @@
       paintThought(e);
     }
   }
+  /* A thinking row that came in the same update as its turn's start was drawn before the head that says the turn runs
+     (an update's rows are drawn before its head): it is drawn again with head `h`, so that it says Thinking… while the
+     model thinks, as the Claude Code panel's new look writes a thought still coming, and has its time once it ends; on a
+     Codex page it is open meanwhile (liveThought). On a Claude Code or OpenCode page only a row that began in the turn
+     `h` says runs: the thought a turn before ended on is not the model's thinking now. */
+  function thoughtWithHead(h) {
+    if (!h || h.status === 'idle') return;
+    const last = ordered[ordered.length - 1];
+    if (!last || !last.item || last.item.kind !== 'reasoning' || thinking.has(last)) return;
+    if (AGENT === 'Codex' || (typeof h.turnStartedAt === 'number' && typeof last.item.at === 'number' && last.item.at >= h.turnStartedAt)) paintThought(last);
+  }
   /* Entries whose last, still open code block was drawn plain; they are drawn again once the turn ends. */
   const plainOpen = new Set();
   /* Whether what renderMarkdown() draws now links the conversations it names. On Codex's page only a reply does, once
@@ -4536,16 +4547,22 @@
   function put(node, text) {
     if (node.textContent !== text) node.textContent = text;
   }
-  /* A row's time, or `shown` in its place, then its delay after the turn's message. */
+  /* A row's time, or `shown` in its place, then its delay after the turn's message. On a Claude Code or OpenCode page a
+     row whose time is the span from its start to its end (`shown`, as 08:41:47→08:42:48 for a call or an answered
+     request) has no delay after it (class `spans`): a figure after a span reads as its length, and the Claude Code
+     panel's new look writes a length only with words that say so, as Thought for 12s. A Codex page hides it on an
+     answered request's row (codex-timeline.css .cx-ranged). */
   function stampIn(target, item, shown) {
     put(target, shown || stamp(item.at));
+    const spans = !!shown && AGENT !== 'Codex';
+    if (spans !== target.classList.contains('spans')) target.classList.toggle('spans', spans);
     delayIn(target, item);
     stampedRow(target, item);
   }
   function delayIn(target, item) {
     const sent = item.turn != null ? turnSent.get(item.turn) : 0;
     let after = target.nextElementSibling && target.nextElementSibling.classList.contains('elapsed') ? target.nextElementSibling : null;
-    if (sent && item.at >= sent) {
+    if (sent && item.at >= sent && !target.classList.contains('spans')) {
       if (!after) { after = el('span', 'elapsed'); target.after(after); }
       put(after, seconds(item.at - sent));
     } else if (after) after.remove();
@@ -9628,9 +9645,8 @@
       case 'question': {
         if (entry.approvalCard) { fillApproval(entry, item); break; }
         if (entry.suggestionCard) { CX.fillSuggestion(entry, item); break; }
-        if (item.decision) stampIn(entry.time, item);
+        if (item.decision) stampIn(entry.time, item, item.doneAt ? `${stamp(item.at)}→${clock(item.doneAt)}` : '');
         else entry.time.textContent = stamp(item.at);
-        if (item.decision && item.doneAt) entry.time.textContent = `${stamp(item.at)}→${clock(item.doneAt)}`;
         if (!entry.inputs) {
           const from = el('span', 'from-sub');
           fromSubagent(from, item.subagent);
@@ -12067,12 +12083,7 @@
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
-    /* On a Codex page a thinking row that came with its turn's start was drawn before this head said the turn runs: it
-       is drawn again with it, so that it says Thinking… and is open while the model thinks (liveThought). */
-    if (AGENT === 'Codex' && h.status !== 'idle') {
-      const last = ordered[ordered.length - 1];
-      if (last && last.item && last.item.kind === 'reasoning' && !thinking.has(last)) paintThought(last);
-    }
+    thoughtWithHead(h);
     document.title = h.title || 'New conversation';
     paintPageHead();
     document.body.dataset.status = h.status;

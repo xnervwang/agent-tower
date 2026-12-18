@@ -143,3 +143,14 @@ test('messages queued behind a turn each play the steps sent with them, in order
   const order = c.events.filter((e) => e.type === 'userMessage' || e.type === 'text').map((e) => (e.type === 'userMessage' ? `> ${e.text}` : e.delta)).join('|');
   assert.equal(order, '> one|first|> two|second|on my own|> three|third');
 });
+
+test('a first step with withStart comes with the turn\'s start, in the same moment; the next keeps its pause', async () => {
+  const c = createFakeConversation({ turns: [[{ type: 'reasoning', delta: 'Hm.', withStart: true }, { type: 'text', delta: 'Done.' }]], stepMs: 200 });
+  const seen = [];
+  c.on((ev) => seen.push(ev.type));
+  await c.send('hi');
+  assert.deepEqual(seen, ['turnStart', 'userMessage', 'reasoning'], 'emitted before send() returned, with no pause between them');
+  assert.ok(!('withStart' in c.events[2]), 'the mark is not part of the event');
+  await c.idle();
+  assert.deepEqual(seen, ['turnStart', 'userMessage', 'reasoning', 'text', 'turnEnd']);
+});
