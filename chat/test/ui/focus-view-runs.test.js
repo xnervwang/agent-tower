@@ -159,3 +159,19 @@ test('the page keeps a run open as it takes in the run next to it, and forgets a
   assert.match(PAGE, /thinking: \(key\) => \{ const turn = focusThinkingTurn\(\); return turn != null && focusLastRun\.get\(turn\) === key; \},/, "the turn in progress thinks on its last run's line");
   assert.doesNotMatch(PAGE, /focusOpen\.has\(e\.item\.turn\)/, 'nothing opens by turn any more');
 });
+
+test('a thought with words stays in Focus view as its own row; one of a signature alone folds away', () => {
+  const items = [
+    { id: 'u', kind: 'user', turn: 't' },
+    { id: 'k1', kind: 'reasoning', turn: 't', text: 'The retry count is read once, so the change needs a restart.' },
+    { id: 'a', kind: 'tool', turn: 't', state: 'done' },
+    { id: 'k2', kind: 'reasoning', turn: 't', text: '' },
+    { id: 'b', kind: 'tool', turn: 't', state: 'done' },
+    { id: 'x', kind: 'text', turn: 't', text: 'Done.' },
+  ];
+  const hidden = P.focusHidden(items);
+  assert.ok(!hidden.has('k1') && hidden.has('k2'));
+  assert.deepEqual([...P.focusLines(items, hidden).keys()], ['a'], 'the calls after the thought, and the empty one between them, are one run');
+  assert.equal(P.thoughtSaid(items[1]), true);
+  assert.equal(P.thoughtSaid(items[3]), false);
+});

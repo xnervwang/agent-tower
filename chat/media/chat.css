@@ -8632,6 +8632,105 @@ details.reasoning.aside > summary .label {
   border-radius: 6px;
   white-space: nowrap;
 }
+/* Agent Tower's notice (chat.js paintTowerNotice), drawn as another conversation's message is (.msg.user.peer): its
+   mark, the extension's icon, at its left, over its line the name Agent Tower and the time in the small grey words of a
+   sender's line, and its one line, which conversations and what happened to them, in the same grey bubble, cut at the
+   log's column, with a chevron; opened, the whole notice in that bubble under it. */
+#log details.aside.tower-notice {
+  position: relative;
+  margin: 18px 0 14px;
+  padding: 0 0 0 30px;
+  font-style: normal;
+  color: var(--vscode-foreground);
+  --peer-bg: rgba(128, 128, 128, .12);
+}
+body.vscode-light #log details.aside.tower-notice {
+  --peer-bg: rgba(0, 0, 0, .05);
+}
+body.vscode-high-contrast #log details.aside.tower-notice, body.vscode-high-contrast-light #log details.aside.tower-notice {
+  --peer-bg: transparent;
+}
+#log details.aside.tower-notice::before, #log details.aside.tower-notice::after {
+  display: none;
+}
+#log details.aside.tower-notice > summary {
+  display: block;
+  list-style: none;
+  cursor: pointer;
+}
+#log details.aside.tower-notice > summary::-webkit-details-marker {
+  display: none;
+}
+#log details.aside.tower-notice .tn-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  overflow: hidden;
+  user-select: none;
+}
+#log details.aside.tower-notice .tn-mark svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+#log details.aside.tower-notice .tn-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 2px 0 3px;
+  font-size: var(--small);
+  line-height: 18px;
+  color: var(--vscode-descriptionForeground);
+}
+#log details.aside.tower-notice .tn-name {
+  font-weight: 600;
+  color: var(--vscode-textLink-foreground);
+}
+#log details.aside.tower-notice .tn-line {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 10px;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 3px 10px 10px 10px;
+}
+body.vscode-high-contrast #log details.aside.tower-notice .tn-line, body.vscode-high-contrast-light #log details.aside.tower-notice .tn-line,
+body.vscode-high-contrast #log details.aside.tower-notice > .aside-text, body.vscode-high-contrast-light #log details.aside.tower-notice > .aside-text {
+  border-color: var(--vscode-contrastBorder, var(--vscode-descriptionForeground));
+}
+#log details.aside.tower-notice .tn-words {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#log details.aside.tower-notice .tn-line .codicon {
+  flex: none;
+  font-size: 12px;
+  color: var(--vscode-descriptionForeground);
+}
+#log details.aside.tower-notice[open] .tn-line .codicon {
+  transform: rotate(90deg);
+}
+#log details.aside.tower-notice > .aside-text {
+  box-sizing: border-box;
+  width: fit-content;
+  max-width: 100%;
+  margin: 4px 0 0;
+  padding: 5px 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--peer-bg);
+  border: 1px solid transparent;
+  border-radius: 10px;
+}
 /* A message that is not your own words folded to one line (media/line-msg.js), as the Claude Code panel's new look
    draws a message another conversation or a subagent sent: small words in the description colour in the middle of the
    log, as the program's lines (.sys-line) are, no box, the icon, the time, who sent it and its first words cut at the
@@ -8656,7 +8755,7 @@ details.reasoning.aside > summary .label {
   border-radius: 4px;
 }
 #log .msg.user.line-msg > .line-head:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
+  outline: 1px solid var(--at-focus-outline, var(--vscode-focusBorder));
   outline-offset: 1px;
 }
 #log .msg.user.line-msg .line-icon, #log .msg.user.line-msg .line-chev {

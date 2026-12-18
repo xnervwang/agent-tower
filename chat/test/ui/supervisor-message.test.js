@@ -125,10 +125,10 @@ test("the plan bar gets VS Code's display language when it is Chinese, and 'zh' 
 });
 
 test("the words under a message a supervisor passed on name the supervisor as written, in the badge's language with Traditional Chinese apart", () => {
-  assert.deepEqual(P.relayWords('zh', '构建主管'), { pre: '经 ', name: '构建主管', post: ' 转达', full: '经 构建主管 转达', tip: '点击打开主管的对话' });
-  assert.deepEqual(P.relayWords('zh-tw', '建置主管'), { pre: '經 ', name: '建置主管', post: ' 轉達', full: '經 建置主管 轉達', tip: '點擊打開主管的對話' });
-  assert.deepEqual(P.relayWords('en', 'Fleet  lead'), { pre: 'Relayed by ', name: 'Fleet lead', post: '', full: 'Relayed by Fleet lead', tip: "Click to open the supervisor's conversation." });
-  assert.deepEqual([P.relayWords('en', '').full, P.relayWords('en', '').name, P.relayWords('zh', '').full], ['Relayed by the supervisor', '', '经主管转达']);
+  assert.deepEqual(P.relayWords('zh', '构建主管'), { pre: '由 ', name: '构建主管', post: ' 发来', full: '由 构建主管 发来', tip: '点击打开主管的对话' });
+  assert.deepEqual(P.relayWords('zh-tw', '建置主管'), { pre: '由 ', name: '建置主管', post: ' 發來', full: '由 建置主管 發來', tip: '點擊打開主管的對話' });
+  assert.deepEqual(P.relayWords('en', 'Fleet  lead'), { pre: 'Sent by ', name: 'Fleet lead', post: '', full: 'Sent by Fleet lead', tip: "Click to open the supervisor's conversation." });
+  assert.deepEqual([P.relayWords('en', '').full, P.relayWords('en', '').name, P.relayWords('zh', '').full], ['Sent by the supervisor', '', '由主管发来']);
   assert.deepEqual([P.relayLanguage('auto', 'en'), P.relayLanguage('auto', 'zh-cn'), P.relayLanguage('auto', 'zh-tw'), P.relayLanguage('auto', 'zh-hk'),
     P.relayLanguage('chinese', 'en'), P.relayLanguage('chinese', 'zh-tw'), P.relayLanguage('english', 'zh-tw')], ['en', 'zh', 'zh-tw', 'zh-tw', 'zh', 'zh-tw', 'en']);
 });

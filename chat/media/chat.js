@@ -559,14 +559,34 @@
     return r.length === 1 && r[0].index === 0 && r[0].length === t.length ? r[0] : null;
   }
 
-  /* The ids Focus view hides: the tool calls with their output, the thoughts and the other rows of the agent's work. It
-     keeps your messages (not those another conversation or a subagent sent), every text, the notices sent into the
-     conversation, the figures, compaction lines, error notices, the permission requests and questions still waiting
-     (among them the questions an agent left in its reply), and a plan Codex proposes, as the Claude Code panel keeps
-     each text of the model's in view, those between two calls too. A text Codex marks as its narration between calls
-     (phase 'commentary') folds away with the calls, as Codex's own page folds it into the turn's work, but for the last
-     one of a turn that has no other text. */
+  /* The ids Focus view hides: the tool calls with their output, the thoughts without words and the other rows of the
+     agent's work. It keeps your messages (not those another conversation or a subagent sent), every text, the thoughts
+     with words, the notices sent into the conversation, the figures, compaction lines, error notices, the permission
+     requests and questions still waiting (among them the questions an agent left in its reply), and a plan Codex
+     proposes, as the Claude Code panel keeps each text of the model's in view, those between two calls too. A text Codex
+     marks as its narration between calls (phase 'commentary') folds away with the calls, as Codex's own page folds it
+     into the turn's work, but for the last one of a turn that has no other text. */
+  /* Whether an aside of the program's (`label`) is Agent Tower's notice to a supervisor (or a steward) of the
+     conversations it leads. */
+  const TOWER_NOTICE = /^(?:Supervisor|Steward) notice from /;
+  /* The one line of Agent Tower's notice `text` (its words as the page draws them, media/../src/notices.js noticeParts):
+     for each conversation it tells of, its name and what happened, its turn ended, it waits for the user, it has a
+     question or asks it no longer, up to the first stop or comma, without its id; else the notice's first sentence. */
+  function towerSummary(text) {
+    const lines = String(text || '').split('\n').map((l) => l.trim().replace(/^- /, '')).filter(Boolean);
+    const told = [];
+    for (const l of lines) {
+      const m = /^("[^"\n]*"|a conversation)\s*\([^)\s]+\)[:,]?\s*([^.,:;]*)/.exec(l);
+      if (m && m[2].trim()) told.push(`${m[1]} ${m[2].trim()}`);
+    }
+    if (told.length) return told.join(' · ');
+    const first = lines.join(' ');
+    const end = first.search(/[.!?](\s|$)/);
+    return (end > 0 ? first.slice(0, end + 1) : first).trim();
+  }
   const FROM_PROGRAM = new Set(['peer', 'subagent-message', 'subagent-report']);
+  /* Whether `it` is a thought with words. */
+  const thoughtSaid = (it) => !!it && it.kind === 'reasoning' && !!String(it.text || '').trim();
   function focusHidden(items) {
     const narration = new Map();
     const answered = new Set();
@@ -581,7 +601,7 @@
     for (const it of items || []) {
       if (!it || ['figures', 'compaction'].includes(it.kind)) continue;
       /* A message another session or a subagent sent, which the program brings, folds away with the work, as the Claude
-         Code panel folds it into the turn's hidden steps; yours, those a supervisor passed on for you, the messages Agent
+         Code panel folds it into the turn's hidden steps; yours, those a supervisor sent, the messages Agent
          Tower passes on (a group chat's) and a scheduled wake-up's stay. */
       if (it.kind === 'user' && !(it.sender && !it.supervisor && FROM_PROGRAM.has(it.origin))) continue;
       if (it.kind === 'other' && it.otherKind === 'plan') continue;
@@ -591,6 +611,9 @@
       /* A notice sent into the conversation (a supervisor's, a hand-off, Agent Tower's own), also one the program took
          up while the turn ran, is a message to the agent, not its work. */
       if (it.kind === 'aside' && it.system === true) continue;
+      /* A thought with words stays as its own folded row, as the Claude Code panel keeps its Thought row in Focus view;
+         one with none, a signature alone, folds away. */
+      if (thoughtSaid(it)) continue;
       if ((it.kind === 'permission' || it.kind === 'question') && !it.decision) continue;
       if (it.kind === 'other' && it.otherKind === 'agentMessage' && it.answered !== true) continue;
       if (it.kind === 'notice' && it.level === 'error') continue;
@@ -832,14 +855,15 @@
     const lang = planLanguage(mode, ui);
     return lang === 'en' ? 'en' : /^zh[-_](tw|hk|mo|hant)\b/i.test(lang) ? 'zh-tw' : 'zh';
   }
-  /* The small words beside a message a supervisor passed on for the user, which is the user's: `pre`, the supervisor's
-     `name` and `post`, `full` all of them, and `tip` for the name, which opens the supervisor's conversation (on a page
-     of `agent` Codex in Codex Plus's words, OPEN_TIPS). */
+  /* The small words beside a message a supervisor sent into this conversation, which says who sent it and not that its
+     words are all the user's: it can carry the user's words, the supervisor's own arrangements and what it found, each
+     marked as it is. `pre`, the supervisor's `name` and `post`, `full` all of them, and `tip` for the name, which opens
+     the supervisor's conversation (on a page of `agent` Codex in Codex Plus's words, OPEN_TIPS). */
   function relayWords(lang, title, agent) {
     const name = String(title || '').replace(/\s+/g, ' ').trim();
-    const w = lang === 'zh-tw' ? { pre: '經 ', post: ' 轉達', none: '經主管轉達', tip: '點擊打開主管的對話' }
-      : lang === 'zh' ? { pre: '经 ', post: ' 转达', none: '经主管转达', tip: '点击打开主管的对话' }
-        : { pre: 'Relayed by ', post: '', none: 'Relayed by the supervisor', tip: "Click to open the supervisor's conversation." };
+    const w = lang === 'zh-tw' ? { pre: '由 ', post: ' 發來', none: '由主管發來', tip: '點擊打開主管的對話' }
+      : lang === 'zh' ? { pre: '由 ', post: ' 发来', none: '由主管发来', tip: '点击打开主管的对话' }
+        : { pre: 'Sent by ', post: '', none: 'Sent by the supervisor', tip: "Click to open the supervisor's conversation." };
     const tip = agent === 'Codex' ? OPEN_TIPS[lang] || OPEN_TIPS.en : w.tip;
     return name ? { pre: w.pre, name, post: w.post, full: `${w.pre}${name}${w.post}`, tip } : { pre: w.none, name: '', post: '', full: w.none, tip };
   }
@@ -2732,7 +2756,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -6467,10 +6491,38 @@
   /* A line of the program's (`system`: a notice, a task's end) is drawn as a group chat draws its own lines, small and
      grey in the middle of the log, and opens to the message as it came (`raw`). */
   function fillAside(entry, item) {
-    entry.el.classList.toggle('sys-line', item.system === true);
+    /* Agent Tower's notice has a face of its own, as another conversation's message has (paintTowerNotice). */
+    const tower = item.system === true && P.TOWER_NOTICE.test(String(item.label || ''));
+    entry.el.classList.toggle('sys-line', item.system === true && !tower);
+    entry.el.classList.toggle('tower-notice', tower);
+    if (tower) { paintTowerNotice(entry, item); return; }
     stampIn(entry.time, item);
     put(entry.label, O.asideLine(item));
     put(entry.body, item.system === true && item.raw ? item.raw : item.text || '');
+  }
+  /* Agent Tower's notice, as another conversation's message is drawn (paintSender), so that it reads as Agent Tower's
+     and not as words you typed: its mark (template#towerMark, the extension's icon) at its left, over its line the name
+     Agent Tower and the time, and its line saying which conversations it tells of and what happened to them
+     (P.towerSummary), in a grey bubble cut at the log's column with a chevron; a click opens the whole notice under it. */
+  function paintTowerNotice(entry, item) {
+    if (!entry.tn) {
+      const mark = el('span', 'tn-mark');
+      const tpl = $('towerMark');
+      if (tpl && tpl.content) mark.append(tpl.content.cloneNode(true));
+      const head = el('span', 'tn-head');
+      head.append(el('span', 'tn-name', 'Agent Tower'), entry.time);
+      const words = el('span', 'tn-words');
+      const line = el('span', 'tn-line');
+      line.append(words, icon('chevron-right'));
+      const summary = entry.el.querySelector('summary');
+      if (summary) summary.replaceChildren(mark, head, line);
+      entry.tn = { words };
+    }
+    stampIn(entry.time, item);
+    const said = P.towerSummary(item.text);
+    put(entry.tn.words, said);
+    if (entry.tn.words.title !== said) entry.tn.words.title = said;
+    put(entry.body, item.raw || item.text || '');
   }
   /* A notice's words, with the time and the delay after the turn's message in front of one that has an `origin`; a line
      of the program's in the middle of the log, opening to the message as it came where that says more. */
@@ -7791,8 +7843,9 @@
     host.markBtn.title = on ? (AGENT !== 'Codex' ? 'Remove bookmark' : 'Remove the bookmark') : MARK_TIP;
     if (AGENT !== 'Codex') host.markBtn.setAttribute('aria-label', on ? 'Remove bookmark' : 'Bookmark response');
   }
-  /* A message a supervisor passed on for the user is drawn as the user's own, with small words under it naming the
-     supervisor (P.relayWords), whose name opens the supervisor's conversation. */
+  /* A message a supervisor sent into this conversation is drawn in the user's own box, as it can carry the user's words,
+     with small words under it saying who sent it (P.relayWords), whose name opens the supervisor's conversation; its
+     sentences of the supervisor's own are marked as they are (supervisorParts). */
   function paintSupervisor(entry) {
     const sup = entry.item && entry.item.supervisor;
     if (!sup) return;
@@ -10258,7 +10311,7 @@
      thought, which Focus view always hides, has it from its first drawing on. */
   function markFocusOut(e) {
     if (!focusMarked || !e.item) return;
-    const hides = e.item.kind === 'tool' || e.item.kind === 'reasoning' || (!!focusOut && focusOut.has(e.item.id));
+    const hides = e.item.kind === 'tool' || (e.item.kind === 'reasoning' && !P.thoughtSaid(e.item)) || (!!focusOut && focusOut.has(e.item.id));
     const out = hides && !focusOpen.has(focusRunKey(e));
     if (out !== e.el.classList.contains('focus-out')) e.el.classList.toggle('focus-out', out);
   }

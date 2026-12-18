@@ -5400,6 +5400,9 @@ async function main() {
        event, drawn again from the transcript in a dark and a light theme, on the stand-in claude program
        (lib/claude-wake-line.js). */
     if (!real && step('claude-wake-line')) await require('./lib/claude-wake-line').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root });
+    /* Agent Tower's notices to a supervisor on a Claude Code, a Codex and an OpenCode page, drawn as another
+       conversation's message is, with Agent Tower's mark and one line of what happened (lib/tower-notice-look.js). */
+    if (!real && step('tower-notice-look')) await require('./lib/tower-notice-look').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* Account and usage asks the program for its figures as it opens, and Context usage names the model of its account,
        on the stand-in claude program (lib/claude-usage-fresh.js). */
     if (!real && step('claude-usage-fresh')) await require('./lib/claude-usage-fresh').run({ page, call, check, shot, until, sleep, folder: p.folder, root });

@@ -298,6 +298,17 @@ function wordmarkOf(engine, agent) {
 /* Every agent's mark by its name, which the rows of an empty page's latest conversations start with once another
    agent's conversation is among them (media/chat.js paintRecent). */
 const AGENT_MARK_SET = Object.keys(AGENT_MARKS).map((id) => `<svg data-agent="${AGENT_NAMES[id]}" class="recent-mark" aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none">${AGENT_MARKS[id]}</svg>`).join('');
+/* Agent Tower's mark (the extension's icon, images/icon.svg at the package's root), the face of Agent Tower's own
+   notices in the log (media/chat.js paintTowerNotice), drawn 22px wide; its ids renamed so that they meet no other
+   drawing's on the page. */
+function towerMarkOf() {
+  let svg = '';
+  try { svg = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'images', 'icon.svg'), 'utf8'); } catch (_) { svg = ''; }
+  if (!/^<svg\b/.test(svg.trim())) return '';
+  return svg.trim().replace(/\bid="(g|m)"/g, 'id="tower-mark-$1"').replace(/url\(#(g|m)\)/g, 'url(#tower-mark-$1)')
+    .replace(/^<svg\b([^>]*?)\swidth="\d+"\sheight="\d+"/, '<svg$1 width="22" height="22" aria-hidden="true" focusable="false"');
+}
+const TOWER_MARK = towerMarkOf();
 /* The Claude Code panel's welcome art (images/), shown over a Claude Code page's sign-in page, a file for dark themes
    and one for light ones; the page names both (template#welcomeArt) and media/claude-signin.js shows the theme's once
    its sign-in page shows. */
@@ -1196,6 +1207,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="dropCover" hidden><span>Drop to attach as context</span></div>
 ${engine === 'claude' && dirs.images ? `<template id="welcomeArt" data-dark="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.dark))}" data-light="${webview.asWebviewUri(U.joinPath(dirs.images, WELCOME_ART.light))}"></template>\n` : ''}
 ${engine === 'codex' ? `<template id="cxClearMark">${CODEX_CLEAR_MARK}</template>` : ''}
+${TOWER_MARK ? `<template id="towerMark">${TOWER_MARK}</template>` : ''}
 ${files.scripts}
 </body>
 </html>`;

@@ -8,7 +8,7 @@
  * conversation without the message box, whose draft stays as it was; during a turn it waits in the queue under the words
  * that name the supervisor and comes once the turn is over. It is the user's message: the page draws it in the user's
  * own box, with Claude Code Plus's purple bar down its left edge in place of the blue one, which stays with
- * agentTower.chat.userMessageEdge off, small grey words under it, "Relayed by <supervisor>", whose name opens the
+ * agentTower.chat.userMessageEdge off, small grey words under it, "Sent by <supervisor>", whose name opens the
  * supervisor's conversation, and the sentences the supervisor added of its own on a purple patch. Those words follow VS
  * Code's display language unless the setting names one. The light theme is checked too, then a high contrast theme, where
  * the text keeps the theme's own colour and the supervisor's sentences their purple fill, and a narrow log, where the
@@ -201,11 +201,11 @@ async function run(t) {
   check(!!sf && sf.more && sf.full > sf.height, "with agentTower.chat.foldedMessageLines 2 the supervisor's three-line message folds behind Show more", sf || await supFold());
   await foldTo(undefined);
   await until(async () => { const x = await supFold(); return x && !x.folded ? x : null; }, 5000);
-  check(!!s1 && s1.lang === 'en' && s1.full === 'Relayed by Fleet lead' && s1.name === 'Fleet lead',
-    "with VS Code in English, the words read Relayed by and the supervisor's title", s1);
+  check(!!s1 && s1.lang === 'en' && s1.full === 'Sent by Fleet lead' && s1.name === 'Fleet lead',
+    "with VS Code in English, the words read Sent by and the supervisor's title", s1);
   await toLast(chat);
   await picture('sm1-supervisor-english-dark', { features: ['supervisor message', 'supervisor badge'],
-    expect: `The chat tab with three messages: the user's "Reply with only the word one." in a box with a blue bar and a plainly blue background, its reply "one", then a second box like the user's, with the same blue background and its time in front of its words, but a purple bar down its left edge where the user's has a blue one. It holds the three lines of the supervisor's message; the middle one, ending "(the supervisor's arrangement)", sits on a purple patch in pale purple. Right under that box, in small grey words, "Relayed by Fleet lead", "Fleet lead" in the link colour. There is no badge and no line starting "Sent by the supervisor". The reply "two" follows. The message box holds "${DRAFT}".` });
+    expect: `The chat tab with three messages: the user's "Reply with only the word one." in a box with a blue bar and a plainly blue background, its reply "one", then a second box like the user's, with the same blue background and its time in front of its words, but a purple bar down its left edge where the user's has a blue one. It holds the three lines of the supervisor's message; the middle one, ending "(the supervisor's arrangement)", sits on a purple patch in pale purple. Right under that box, in small grey words, "Sent by Fleet lead", "Fleet lead" in the link colour. There is no badge and no line starting "Sent by the supervisor". The reply "two" follows. The message box holds "${DRAFT}".` });
 
   // S4. A supervisor's message during a turn.
   await chat.fill('#input', 'Wait 6 seconds, then reply with only the word three.');
@@ -215,12 +215,12 @@ async function run(t) {
   const r2 = await deliver(id, signed(`opencode:${lead.id}`, 'Fleet lead', QUEUED_BODY), 'window-supervisor-2');
   const waiting = await until(async () => { const l = await look(chat); return l.queued.some((q) => q.sup) ? l : null; }, 5000);
   check(!!busy && !!r2 && r2.outcome === 'submitted' && !!waiting && waiting.status === 'working' && waiting.sups.length === 1
-    && waiting.queued.length === 1 && waiting.queued[0].from === 'Relayed by Fleet lead' && waiting.queued[0].text === QUEUED_BODY.join('\n')
+    && waiting.queued.length === 1 && waiting.queued[0].from === 'Sent by Fleet lead' && waiting.queued[0].text === QUEUED_BODY.join('\n')
     && waiting.queued[0].last && waiting.queued[0].edge === 'dashed' && waiting.queued[0].state === 'Queued'
     && waiting.queued[0].bar === PURPLE && waiting.queued[0].barWidth === waiting.bar3,
   "during a turn a supervisor's message waits at the end of the conversation, a dashed box with its purple bar and Queued naming the supervisor, and is not yet one of its messages", { r2, waiting });
   await picture('sm2-supervisor-queued-dark', { features: ['supervisor message', 'queue'],
-    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Relayed by Fleet lead". Nothing of it shows over the message box, which holds "${DRAFT2}".` });
+    expect: `A turn is running (the status shows it working). At the end of the conversation, after its last row, one queued message drawn as the user's own box with a purple bar and a dashed edge, "Queued" in small grey words at its top right, holding the words "Check the logs once this turn is over. Reply with only the word four.", with no purple fill; right under the box, in small grey words, "Sent by Fleet lead". Nothing of it shows over the message box, which holds "${DRAFT2}".` });
   const after2 = await until(async () => { const l = await look(chat); return l.sups.length === 2 && l.status === 'idle' && l.replies.some((r) => /four/.test(r.text)) ? l : null; }, turnMs);
   const three = after2 && after2.replies.find((r) => /three/.test(r.text));
   check(!!after2 && !!three && after2.sups[1].at > three.at && after2.queued.length === 0 && after2.input === DRAFT2,
@@ -311,29 +311,29 @@ async function run(t) {
   for (const words of ['Say: 好的，先这样。', 'Say: 继续看日志。', 'Say: 先别动配置。']) await say(chat, words);
   await sleep(1000);
   const still = await look(chat);
-  check(still.sups.length === 2 && still.sups.every((s) => s.lang === 'en' && s.full === 'Relayed by Fleet lead'),
+  check(still.sups.length === 2 && still.sups.every((s) => s.lang === 'en' && s.full === 'Sent by Fleet lead'),
     "with the user's own messages in Chinese, the words stay in VS Code's display language", still.sups);
   await setting('chinese');
-  const zh = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.full === '经 Fleet lead 转达' && s.lang === 'zh-CN') ? l : null; }, 10000);
-  check(!!zh, "with the setting at chinese, every one reads 经 … 转达; the supervisor's title stays as it is", zh && zh.sups);
+  const zh = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.full === '由 Fleet lead 发来' && s.lang === 'zh-CN') ? l : null; }, 10000);
+  check(!!zh, "with the setting at chinese, every one reads 由 … 发来; the supervisor's title stays as it is", zh && zh.sups);
   /* Renamed, the supervisor goes by its new title under its earlier messages too. */
   check(!!(await named('构建主管')), 'the supervisor is renamed 构建主管');
   const r3 = await deliver(id, signed(`opencode:${lead.id}`, '构建主管', ZH_BODY), 'window-supervisor-3');
   const after3 = await until(async () => { const l = await look(chat); return l.sups.length === 3 && l.status === 'idle' ? l : null; }, turnMs);
   const s3 = after3 && after3.sups[2];
-  check(!!r3 && r3.outcome === 'submitted' && !!s3 && s3.full === '经 构建主管 转达' && s3.own.length === 1 && s3.own[0] === ZH_BODY[1]
-    && after3.sups.every((s) => s.full === '经 构建主管 转达'),
-  "a supervisor's message in Chinese reads 经 构建主管 转达, as the earlier ones now do, and its sentence marked （主管的安排） has its patch", after3 && after3.sups);
+  check(!!r3 && r3.outcome === 'submitted' && !!s3 && s3.full === '由 构建主管 发来' && s3.own.length === 1 && s3.own[0] === ZH_BODY[1]
+    && after3.sups.every((s) => s.full === '由 构建主管 发来'),
+  "a supervisor's message in Chinese reads 由 构建主管 发来, as the earlier ones now do, and its sentence marked （主管的安排） has its patch", after3 && after3.sups);
   await setting('auto');
-  const auto = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.lang === 'en' && /^Relayed by /.test(s.full)) ? l : null; }, 10000);
+  const auto = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.lang === 'en' && /^Sent by /.test(s.full)) ? l : null; }, 10000);
   await setting('english');
-  const en = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.lang === 'en' && /^Relayed by /.test(s.full)) ? l : null; }, 10000);
+  const en = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.lang === 'en' && /^Sent by /.test(s.full)) ? l : null; }, 10000);
   await setting('chinese');
   const zh2 = await until(async () => { const l = await look(chat); return l.sups.every((s) => s.lang === 'zh-CN') ? l : null; }, 10000);
   check(!!auto && !!en && !!zh2, `the ${KEY} setting at auto follows VS Code's display language, and english or chinese puts every one in that language`, { auto: !!auto, en: !!en, zh: !!zh2 });
   await centreLast(chat);
   await picture('sm3-supervisor-chinese-dark', { features: ['supervisor message', 'supervisor badge', 'badge language'],
-    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn in the user's own box: the same background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and its time in front of its words, with a purple bar down its left edge where theirs have a blue one. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "经 构建主管 转达", "构建主管" in the link colour; any earlier supervisor's message in sight reads "经 构建主管 转达" under it too, the supervisor's name now.` });
+    expect: `In the lower part of the log, scrolled to its end, the latest supervisor's message, drawn in the user's own box: the same background as the user's Chinese messages above it ("Say: 先别动配置。" and the like) and its time in front of its words, with a purple bar down its left edge where theirs have a blue one. Its three lines; the middle one, "${ZH_BODY[1]}", sits on a purple patch in pale purple. Right under the box, small and grey, "由 构建主管 发来", "构建主管" in the link colour; any earlier supervisor's message in sight reads "由 构建主管 发来" under it too, the supervisor's name now.` });
 
   // S6. The supervisor's name opens its conversation.
   await chat.evaluate(() => { const b = document.querySelectorAll('#log a.relay-name'); b[b.length - 1].click(); });
@@ -353,7 +353,7 @@ async function run(t) {
     'in the light theme it keeps the user\'s own fill with the light purple bar, and the supervisor\'s sentence a purple patch', light && light.sups.map((s) => [s.bar, s.tint, s.ownTint]));
   await centreLast(chat);
   await picture('sm4-supervisor-chinese-light', { features: ['supervisor message', 'light theme'],
-    expect: 'The light theme: the supervisor\'s message has the same pale blue background as the user\'s own messages, plainly bluer than the page, with a purple bar down its left edge where theirs have a blue one. The sentence ending "（主管的安排）" sits on a pale purple patch in dark purple. Under the box, small and grey, "经 构建主管 转达" with the name in the link colour. Every word reads clearly.' });
+    expect: 'The light theme: the supervisor\'s message has the same pale blue background as the user\'s own messages, plainly bluer than the page, with a purple bar down its left edge where theirs have a blue one. The sentence ending "（主管的安排）" sits on a pale purple patch in dark purple. Under the box, small and grey, "由 构建主管 发来" with the name in the link colour. Every word reads clearly.' });
   await theme(CONTRAST);
   const hc = await until(async () => { const l = await look(chat); return l.contrast && !l.light && l.sups.length === 3 ? l : null; }, 15000);
   check(!!hc && hc.own.every((o) => o.tint === hc.pageBg && o.bar === hc.focus),
@@ -375,12 +375,12 @@ async function run(t) {
     return true;`);
   chat = await frameWith(page, '#input', 20000);
   const narrow = chat ? await until(async () => { const l = await look(chat); return l.width <= 480 && l.sups.length === 3 && l.sups.every((s) => s.byShown) ? l : null; }, 10000) : null;
-  check(!!narrow && narrow.sups.every((s) => s.full === '经 构建主管 转达' && s.byLines === 1),
+  check(!!narrow && narrow.sups.every((s) => s.full === '由 构建主管 发来' && s.byLines === 1),
     "in a narrow log the words under each one still name the supervisor on one line", narrow || (chat && await look(chat)));
   if (chat) {
     await centreLast(chat);
     await picture('sm5-supervisor-narrow-dark', { features: ['supervisor message', 'narrow log'],
-      expect: 'The editor area in three columns, the chat narrow in the left one. Each supervisor\'s message is a box like the user\'s own with a purple bar down its left edge, its lines wrapping normally in the narrow column, with the purple patch on the supervisor\'s sentence; under each, small and grey, "经 构建主管 转达", the latest in the middle of the log. Nothing is squeezed into a sliver.' });
+      expect: 'The editor area in three columns, the chat narrow in the left one. Each supervisor\'s message is a box like the user\'s own with a purple bar down its left edge, its lines wrapping normally in the narrow column, with the purple patch on the supervisor\'s sentence; under each, small and grey, "由 构建主管 发来", the latest in the middle of the log. Nothing is squeezed into a sliver.' });
     await chat.evaluate(() => { const b = document.querySelectorAll('#log a.relay-name'); b[b.length - 1].click(); });
     const opened2 = await until(async () => ((await inFront()) === lead.id ? true : null), 15000);
     check(!!opened2, "in a narrow log a click on the supervisor's name opens its conversation", { front: await inFront() });

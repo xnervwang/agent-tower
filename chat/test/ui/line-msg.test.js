@@ -112,3 +112,16 @@ test('an event from outside the conversation is a line of the program\'s without
   assert.deepEqual([it.label, it.text, it.system], ['Event from outside the conversation', 'ci: The nightly build failed on main.', true]);
   assert.ok(!P.focusHidden(s.items).has(it.id), 'which Focus view keeps');
 });
+
+test("Agent Tower's notice to a supervisor says in one line which conversations and what happened to them", () => {
+  const head = 'Conversations you manage changed:\n';
+  assert.equal(P.towerSummary(`- "Release notes" (claude:00000000-0000-4000-8000-0000000000a1) finished its turn. Its reply begins: Drafted.`), '"Release notes" finished its turn');
+  assert.equal(P.towerSummary(`"Docs pass" (claude:a2) is waiting for the user.\n"Plan review" (claude:a3) no longer asks the user this question, which you were told of: "Ship?".`),
+    '"Docs pass" is waiting for the user · "Plan review" no longer asks the user this question', 'each conversation it tells of, without its id');
+  assert.equal(P.towerSummary(`${head}Something else happened. And more.`), 'Conversations you manage changed: Something else happened.', 'else its first sentence');
+  assert.ok(P.TOWER_NOTICE.test('Supervisor notice from Agent Tower') && P.TOWER_NOTICE.test('Steward notice from Agent Tower'));
+  assert.ok(!P.TOWER_NOTICE.test('Agent Tower notice'), "Agent Tower's notice of work left running keeps its line of the program's");
+  assert.match(PAGE, /const tower = item\.system === true && P\.TOWER_NOTICE\.test\(String\(item\.label \|\| ''\)\);\n\s*entry\.el\.classList\.toggle\('sys-line', item\.system === true && !tower\);/);
+  assert.match(PAGE, /const tpl = \$\('towerMark'\);/, "the mark from the page's template");
+  assert.match(CSS, /#log details\.aside\.tower-notice \.tn-words \{[^}]*overflow: hidden;\s*text-overflow: ellipsis;\s*white-space: nowrap;/);
+});

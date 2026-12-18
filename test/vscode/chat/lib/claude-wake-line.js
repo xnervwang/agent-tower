@@ -12,7 +12,8 @@
  * "Scheduled wake-up" and the prompt's first words cut with an ellipsis; a click or Enter shows the whole prompt, which
  * can be selected, and another folds it again; a short prompt is not cut. Another conversation's message is such a line,
  * "Message from <name>". A supervisor's notice that conversation passed on is the notice's line, not a message from
- * "Agent Tower"; an event from outside the conversation is a line without its <channel> tags. With Focus view on the
+ * "Agent Tower" of that conversation's (lib/tower-notice-look.js reads its look); an event from outside the conversation is
+ * a line without its <channel> tags. With Focus view on the
  * wake-up's line stays and the other conversation's folds away. The settings and the theme go back as they were.
  */
 const common = require('./t3-replies-common');
@@ -40,10 +41,12 @@ function readLines() {
       boxShown: shown(box), open: r.classList.contains('line-open'), expanded: head ? head.getAttribute('aria-expanded') : '',
       words: bubble && shown(bubble) ? bubble.innerText : '', selectable: bubble ? getComputedStyle(bubble).userSelect !== 'none' : false };
   });
-  const sys = [...document.querySelectorAll('#log details.aside.sys-line')].filter(shown).map((d) => ({ label: d.querySelector('summary') ? d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim() : '', text: d.textContent.replace(/\s+/g, ' ').trim() }));
+  const sys = [...document.querySelectorAll('#log details.aside.sys-line, #log details.aside.tower-notice')].filter(shown).map((d) => ({ tower: d.classList.contains('tower-notice'),
+    label: d.querySelector('summary') ? d.querySelector('summary').textContent.replace(/\s+/g, ' ').trim() : '', text: d.textContent.replace(/\s+/g, ' ').trim() }));
   const peers = [...document.querySelectorAll('#log .msg.user.peer:not(.line-msg)')].filter(shown).map((r) => r.textContent.replace(/\s+/g, ' ').trim().slice(0, 120));
   const theme = (document.body.className.match(/vscode-(high-contrast|dark|light)/) || [])[1] || '';
-  return { lines, sys, peers, lineHeight: reply ? parseFloat(getComputedStyle(reply).lineHeight) || 0 : 0, focus: document.body.classList.contains('focus-view'), theme };
+  const thoughts = [...document.querySelectorAll('#log details.reasoning:not(.aside)')].filter(shown).map((d) => d.textContent.replace(/\s+/g, ' ').trim());
+  return { lines, sys, peers, thoughts, lineHeight: reply ? parseFloat(getComputedStyle(reply).lineHeight) || 0 : 0, focus: document.body.classList.contains('focus-view'), theme };
 }
 
 /* In the page: clicks the folded line of kind `kind`, or presses `key` on it. */
@@ -115,13 +118,13 @@ async function steps(t, reloaded) {
       check(!!short && !short.cut, `${tag}: a short wake-up prompt is not cut`, short || all);
       check(!!peer && peer.label === `Message from ${LINES.peerName}` && peer.preview === LINES.peer && !peer.boxShown,
         `${tag}: another conversation's message is the line "Message from ${LINES.peerName}: …" with no box`, peer || all);
-      check(!!r && r.sys.some((x) => /^.*Supervisor notice from Agent Tower/.test(x.label) && /Release notes/.test(x.text)) && !r.peers.some((p) => /Agent Tower/.test(p)) && !all.some((x) => /Agent Tower/.test(x.label)),
-        `${tag}: the supervisor's notice that conversation passed on is the notice's line, not a message from "Agent Tower"`, r && { sys: r.sys, peers: r.peers });
+      check(!!r && r.sys.some((x) => x.tower && /Agent Tower/.test(x.label) && /"Release notes" finished its turn/.test(x.label)) && !r.peers.some((p) => /Agent Tower/.test(p)) && !all.some((x) => /Agent Tower/.test(x.label)),
+        `${tag}: the supervisor's notice that conversation passed on is Agent Tower's notice, '"Release notes" finished its turn', not a message from "Agent Tower" of that conversation's`, r && { sys: r.sys, peers: r.peers });
       check(!!r && r.sys.some((x) => x.text.includes(`${LINES.eventSource}: ${LINES.event}`)) && !r.sys.some((x) => /<channel/.test(x.text)),
         `${tag}: the event from outside the conversation is a line with its source and words, without its <channel> tags`, r && r.sys);
       if (tag === 'dark') {
         await shot('claude-wake-line-01-folded-dark', { features: ['claude-line-messages'], part: common.EDITOR,
-          expect: 'A Claude Code page in a dark theme drawn from its transcript: small grey lines with no box, each one line: a clock, a time, "Scheduled wake-up" and the first words of a long prompt cut with "…" at the column\'s edge, a chevron; a second wake-up line with a short prompt whole; "Message from Build helper: The build of the upload client is green again on main."; centred small lines "Supervisor notice from Agent Tower: …" and "Event from outside the conversation"; under each a reply. Not: a blue-edged message box for any of them, a sender\'s round mark, or "<channel".' });
+          expect: 'A Claude Code page in a dark theme drawn from its transcript: small grey lines with no box, each one line: a clock, a time, "Scheduled wake-up" and the first words of a long prompt cut with "…" at the column\'s edge, a chevron; a second wake-up line with a short prompt whole; "Message from Build helper: The build of the upload client is green again on main."; Agent Tower\'s notice with its mark, "Agent Tower" and the line \'"Release notes" finished its turn\'; a centred small line "Event from outside the conversation: ci: …"; under each a reply. Not: a blue-edged message box for any of them, a sender\'s round mark, or "<channel".' });
       }
       // WL3. A click shows the whole prompt, selectable; another folds it; Enter does the same.
       await c.f.evaluate(press, { kind: 'wake' });
@@ -145,6 +148,7 @@ async function steps(t, reloaded) {
     await toggle();
     const fv = await when((x) => x.focus && x.lines.some((y) => y.kind === 'wake') && !x.lines.some((y) => y.kind === 'message'), 15000);
     check(!!fv, 'with Focus view on the wake-up\'s line stays and the other conversation\'s message folds away with the work', await read());
+    check(!!fv && fv.thoughts.length >= 1, 'with Focus view on a thought with words keeps its row, as the Claude Code panel keeps its Thought row', fv && fv.thoughts);
     await toggle();
   } catch (e) {
     check(false, `the step runs through: ${e && e.message}`);

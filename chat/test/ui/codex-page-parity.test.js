@@ -113,7 +113,7 @@ test("what Codex Plus's audit asked of these messages the group chat already doe
   const handoff = 'Handoff from "Night desk" (opencode:ses_2), passed on by Agent Tower. It is not a message from the user. What it wrote:\nLook at the build.';
   const [h] = codex([{ type: 'userMessage', text: handoff, at: 1 }]);
   assert.deepEqual([h.kind, h.text, h.sender && h.sender.title, h.system], ['user', 'Look at the build.', 'Night desk', undefined]);
-  /* The supervisor's badge and its link are gone: a relayed message is the user's, with Relayed by <name> under it. */
+  /* The supervisor's badge and its link are gone: a supervisor's message is drawn in the user's box, with Sent by <name> under it. */
   assert.doesNotMatch(PAGE, /打开主管对话|Open the supervisor ↗|Instruction from supervisor/);
   /* The supervisor goes by its title in the list now, the line's only while the list has none, drawn again as the list changes. */
   assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);

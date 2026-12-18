@@ -267,7 +267,7 @@ async function run(t) {
         status: document.body.dataset.status };
     });
     const got = await until(async () => { const l = await look(); return l && l.status === 'idle' && l.replies.some((r) => /built/.test(r)) ? l : null; }, 30000) || await look();
-    check(!!got && got.body === PASSED && !got.line && got.full === 'Relayed by OpenCode lead'
+    check(!!got && got.body === PASSED && !got.line && got.full === 'Sent by OpenCode lead'
       && /^opencode(-plus)?$/.test(got.source) && got.session === X && got.bar === got.purple && got.bar !== got.ownBar && got.fill === got.ownFill,
     "Docs pass draws the message in the user's own box with the supervisor's purple bar, without the first line, and the words under it name OpenCode lead and link to it by its key", got);
     const after = await listed(Y);
@@ -275,7 +275,7 @@ async function run(t) {
       "in Docs pass the supervisor's message counts as the user's: lastUserAt moves on and lastTurnByUser is not false", { before, after });
     await df.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await picture('sv2-relayed-by-opencode-supervisor', { features: ['supervisor of any agent', 'supervisor message'],
-      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has a crown after its title. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Relayed by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
+      expect: 'The Docs pass chat tab. Only the OpenCode lead tab has a crown after its title. The page shows the user\'s "Reply with only the word ready." in a box with a blue bar and its reply "ready". Below them a second box with the same background but a purple bar down its left edge holds the two lines "Run the docs build." and "Reply with only the word built."; right under it, in small grey words, "Sent by OpenCode lead", the name in the link colour. After it comes the reply "built". No badge, and no line starting "Sent by the supervisor".' });
     await df.evaluate(() => { const b = [...document.querySelectorAll('#log .msg.user.supervisor a.relay-name')].pop(); if (b) b.click(); });
     check(!!(await until(async () => ((await inFront()) === X ? true : null), 15000)), "the supervisor's name opens OpenCode lead, found by its key's agent and session id", { front: await inFront(), X });
 
@@ -378,7 +378,7 @@ async function run(t) {
       'the same rename the user types in Docs pass itself goes through: its tab and Agent Tower\'s list take the new title', { renamed, now });
     await df2.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; }).catch(() => {});
     await picture('sv4-relayed-rename-refused', { features: ['supervisor message', 'rename asked by the user'],
-      expect: 'The chat tab of the conversation once called Docs pass, now titled "Docs renamed" on its tab. Near the end of its page: a message in the box with the purple bar holding "Give the docs pass a clearer title." and "Use the set_title tool with asked true to rename this conversation to Relayed docs title.", with "Relayed by OpenCode lead" under it, then a set_title tool row and the reply "It was not renamed."; after it the user\'s own message "Use the set_title tool with asked true to rename this conversation to Docs renamed." in the box with the blue bar, another set_title tool row and the reply "Renamed.". No error notice.' });
+      expect: 'The chat tab of the conversation once called Docs pass, now titled "Docs renamed" on its tab. Near the end of its page: a message in the box with the purple bar holding "Give the docs pass a clearer title." and "Use the set_title tool with asked true to rename this conversation to Relayed docs title.", with "Sent by OpenCode lead" under it, then a set_title tool row and the reply "It was not renamed."; after it the user\'s own message "Use the set_title tool with asked true to rename this conversation to Docs renamed." in the box with the blue bar, another set_title tool row and the reply "Renamed.". No error notice.' });
 
     // V8. Taken off the table, as the Supervisor panel writes it once nothing is ticked.
     writeTable({ version: 5, stewards: {}, leads: {}, tickets: {} });
@@ -415,7 +415,7 @@ async function run(t) {
       };
       const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       /* The last of the program's lines in a page's log (a notice Agent Tower sent it, src/ui/view-model.js), as text. */
-      const lastSysLine = (f) => f.evaluate(() => { const l = [...document.querySelectorAll('#log .sys-line')].pop(); return l ? l.textContent : ''; }).catch(() => '');
+      const lastSysLine = (f) => f.evaluate(() => { const l = [...document.querySelectorAll('#log .sys-line, #log details.tower-notice')].pop(); return l ? l.textContent : ''; }).catch(() => '');
 
       // V9. A turn of Docs pass's that OpenCode lead's message started and whose whole reply is [[quiet]]. The fake backend
       // starts and ends it between two passes of the supervisors service, which knows of that turn only from the end the

@@ -8,8 +8,8 @@
  * the messages that fold to one line (lib/claude-wake-line.js): it answers LINES.done, and writes into the transcript,
  * after its own records, the turns that messages nobody typed began, each answered with a line, as Claude Code keeps
  * them: a scheduled wake-up's long prompt and a short one, another conversation's message, a supervisor's notice another
- * conversation passed on, and an event from outside the conversation. They show once the conversation is drawn again
- * from its transcript.
+ * conversation passed on, and an event from outside the conversation; the short wake-up's answer begins with a thought
+ * with words. They show once the conversation is drawn again from its transcript.
  */
 const LINES = Object.freeze({
   done: 'Noted.',
@@ -19,6 +19,7 @@ const LINES = Object.freeze({
     + 'the two retry rules the failures point to. If they are not, say what changed in the build since the last green run.',
   'Do not change any code while doing this, and keep the report to a few lines.'].join('\n\n'),
   shortWake: 'Look at the deploy again.',
+  thought: 'The deploy was started an hour ago, so it should have finished by now.',
   peerName: 'Build helper',
   peer: 'The build of the upload client is green again on main.',
   notice: 'Supervisor notice from Agent Tower, not a message from the user. Conversations you manage changed:\n'
@@ -32,13 +33,13 @@ const envelope = (name, body) => `Another Claude session sent a message:\n<cross
 function play(ctx) {
   ctx.answer([{ type: 'text', text: LINES.done }], 'end_turn');
   ctx.end(LINES.done);
-  const reply = (text) => ctx.keep({ type: 'assistant', message: { model: ctx.model, id: ctx.id('msg'), type: 'message', role: 'assistant',
-    content: [{ type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: ctx.usage } });
+  const reply = (text, thought) => ctx.keep({ type: 'assistant', message: { model: ctx.model, id: ctx.id('msg'), type: 'message', role: 'assistant',
+    content: [...(thought ? [{ type: 'thinking', thinking: thought, signature: 'stand-in-signature' }] : []), { type: 'text', text }], stop_reason: 'end_turn', stop_sequence: null, usage: ctx.usage } });
   const user = (content, more) => ctx.keep({ type: 'user', message: { role: 'user', content }, ...more });
   user(LINES.wake, { isMeta: true, wakeupSource: 'loop_wakeup', turnOrigin: 'scheduled' });
   reply('The nightly build had two failures.');
   user(LINES.shortWake, { isMeta: true, wakeupSource: 'loop_wakeup', turnOrigin: 'scheduled' });
-  reply('The deploy is done.');
+  reply('The deploy is done.', LINES.thought);
   user(envelope(LINES.peerName, LINES.peer), { origin: { kind: 'peer', from: 'uds:/run/stand-in/peer.sock', name: LINES.peerName } });
   reply('Good to hear.');
   user(envelope('Agent Tower', LINES.notice), { origin: { kind: 'peer', from: 'uds:/run/stand-in/tower.sock', name: 'Agent Tower' } });
