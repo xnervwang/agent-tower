@@ -4,35 +4,51 @@
 
 'use strict';
 /*
- * cx-approval-typed, for test/vscode/chat/run.js: where the keyboard goes when a command's approval comes in while the
- * user types in the message box, and what Enter does then, on Codex's own page and on Agent Tower's Codex page. In the
- * window lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on the codex program that extension
+ * cx-approval-typed, for test/vscode/chat/run.js: what a command's approval does to the message box while the user
+ * types in it, and what Enter, Tab and Esc do on it, on Codex's own page and on Agent Tower's Codex page. In the window
+ * lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on the codex program that extension
  * carries and on one CODEX_HOME, a stand-in for the model), the short conversation of test/vscode/chat/compare/jumps.js
- * is opened in each page, Codex's own first, and there:
- *   a message (MESSAGE) is sent from the box with Enter while the model stand-in holds its answer back; words (TYPED)
- *   are typed into the box; the model is let answer with a command that asks to run outside the sandbox; once its
- *   approval shows, where the keyboard is and what the box holds are read; Enter is pressed, and what came of it is
- *   read: the approval answered (the model given the command's output) and whether the words stayed in the box or went
- *   from it into the page or to the model.
- * A request still waiting after that is allowed from its card, so that each turn ends. Each page's readings go to
- * <out>/cx-approval-typed/<side>.json and are logged as notes, with a picture of each page as its approval shows and
- * after Enter. The checks: each page showed the approval with the words typed in its box; Agent Tower's page puts the
- * keyboard where Codex's own does (its Allow once or its box), keeps the words where Codex's does, and its Enter
- * answers the approval or not as Codex's does. A run takes the step only when its steps name it, as it installs Codex's
- * own extension from the marketplace.
+ * is opened in each page, Codex's own first, and three turns (ROUNDS) are taken there. Each turn's message is sent from
+ * the box with Enter while the model stand-in holds its answer back; words (TYPED) are then typed into the box and the
+ * caret put BACK characters before their end; the model is let answer with the turn's commands, each asking to run
+ * outside the sandbox, and for each approval that shows:
+ *   what the page shows then is read: where the keyboard is, what the box holds and where its caret is, whether the
+ *   box shows, the controls at the foot of the page, the approval's card and its place, the log's height;
+ *   the turn's key for it is pressed (`tab` first presses Tab and Shift+Tab and reads where the keyboard went) with
+ *   the model holding its next answer, and the page is read again while the turn goes on: whether the approval was
+ *   allowed, declined (the model given the refusal) or the turn stopped, whether the box is back, where the keyboard
+ *   and the caret are;
+ * and once the turn has ended, what the box holds. The turns: `allow`, one command allowed with Enter; `escape`, one
+ * command, Tab, Shift+Tab, then Esc; `chain`, two commands one after the other, each allowed with Enter, the page read
+ * between them with the model holding its answer.
+ * Each page's readings go to <out>/cx-approval-typed/<side>.json and are logged as notes, with pictures of each page
+ * as its first approval shows, after its Enter, after Esc and between the two approvals of a turn. The checks: each
+ * page showed the approval with the words typed in its box; Agent Tower's page puts the keyboard where Codex's own
+ * does, shows or hides its box as Codex's does while an approval waits and once it is answered, keeps the words and the
+ * caret as Codex's does, and its Enter and Esc do what Codex's do. A run takes the step only when its steps name it, as
+ * it installs Codex's own extension from the marketplace.
  */
 const fs = require('fs');
 const path = require('path');
 const compare = require('./cx-compare');
-const { callFor, escalated, outputsIn } = require('./cx-jumps-compare');
+const { callFor, escalated } = require('./cx-jumps-compare');
 
 const STEP = 'cx-approval-typed';
 const EDITOR = '#workbench\\.parts\\.editor';
 const MESSAGE = 'Approval check: run the command that asks first';
 /* No digit, which would answer a request from the box on Agent Tower's page. */
 const TYPED = 'and then tell me what it printed';
+/* How many characters before the end of TYPED the caret is put. */
+const BACK = 5;
 const DONE = 'Approval check done.';
 const COMMAND = 'echo approval-check';
+/* The turns taken on each page, in order: the message that starts it, the commands the model asks to run one after
+   the other, the key pressed on each approval, whether Tab and Shift+Tab are pressed first, and the model's last words. */
+const ROUNDS = Object.freeze([
+  { key: 'allow', message: MESSAGE, commands: [COMMAND], keys: ['Enter'], done: DONE },
+  { key: 'escape', message: 'Approval check again: run the command that asks first', commands: ['echo approval-check-again'], keys: ['Escape'], tab: true, done: 'Escape check done.' },
+  { key: 'chain', message: 'Approval check of two: run both commands that ask first', commands: ['echo approval-check-first', 'echo approval-check-second'], keys: ['Enter', 'Enter'], done: 'Chain check done.' },
+]);
 /* Each page's message box: Codex's own composer is an editable part, Agent Tower's a text box. */
 const BOX = { official: '[contenteditable="true"], textarea', tower: '#input' };
 
@@ -40,9 +56,32 @@ const PAGES = { official: 'Codex\'s own page', tower: 'Agent Tower\'s Codex page
 
 const wanted = (picked) => !!picked && picked.has(STEP);
 
-/* In the page: where the keyboard is, what the box holds (shown, or hidden while the approval takes its place), whether
-   an approval waits with its Allow once shown, and how many times the words typed show in the page but the box. */
-function readSide({ box, typed }) {
+/* The turn of ROUNDS a request of the model's is for: the one whose message comes last in it. */
+function roundOf(body) {
+  let best = null;
+  let at = -1;
+  for (const r of ROUNDS) { const i = body.lastIndexOf(r.message); if (i > at) { at = i; best = r; } }
+  return best;
+}
+/* The outputs of calls a request carries after the user's last message, as text. */
+function outputsOf(body) {
+  try {
+    const input = JSON.parse(body).input || [];
+    let got = [];
+    for (const it of input) {
+      if (it && it.type === 'message' && it.role === 'user') got = [];
+      else if (it && /_call_output$/.test(it.type || '')) got.push(typeof it.output === 'string' ? it.output : JSON.stringify(it.output));
+    }
+    return got;
+  } catch (_) { return []; }
+}
+
+/* In the page: where the keyboard is, what the box holds (shown, or hidden while the approval takes its place) and
+   where its caret is, whether an approval waits with its Allow once shown, and how many times the words typed show in
+   the page but the box. With `layout`, also what the foot of the page shows: the box's place, the controls in the
+   lower part of the page, the approval card's place (Allow once and the elements it is in), Work locally's place, the
+   log's height and how far it is from its end, and Agent Tower's bar at the foot. */
+function readSide({ box, typed, layout = false }) {
   const shown = (n) => !!n && n.getClientRects().length > 0;
   const all = [...document.querySelectorAll(box)];
   const b = all.find(shown) || all[0] || null;
@@ -57,8 +96,40 @@ function readSide({ box, typed }) {
   const inBox = textOf(b);
   /* A text box's words are not in the page's text; an editable part's are, while it shows. */
   const elsewhere = page.split(typed).length - 1 - (!field && shown(b) && inBox.includes(typed) ? 1 : 0);
-  return { has: document.hasFocus(), focus: describe(a), onAllow: allow.some((x) => x === a || x.contains(a)),
-    inBox: !!b && (a === b || b.contains(a)), boxShown: shown(b), boxText: inBox, asking: allow.length > 0, elsewhere };
+  /* The caret: the text box's selection, or the page's selection where it is in the editable part. */
+  let caret = null;
+  if (b && field) caret = { start: b.selectionStart, end: b.selectionEnd };
+  else if (b) {
+    const s = window.getSelection();
+    if (s && s.rangeCount && b.contains(s.anchorNode) && b.contains(s.focusNode)) {
+      const offset = (node, off) => { const r = document.createRange(); r.selectNodeContents(b); r.setEnd(node, off); return r.toString().length; };
+      const x = offset(s.anchorNode, s.anchorOffset), y = offset(s.focusNode, s.focusOffset);
+      caret = { start: Math.min(x, y), end: Math.max(x, y) };
+    }
+  }
+  const out = { has: document.hasFocus(), focus: describe(a), onAllow: allow.some((x) => x === a || x.contains(a)),
+    inBox: !!b && (a === b || b.contains(a)), boxShown: shown(b), boxText: inBox, asking: allow.length > 0, elsewhere, caret };
+  if (!layout) return out;
+  const vh = window.innerHeight;
+  const rect = (n) => { const x = n.getBoundingClientRect(); return { top: Math.round(x.top), bottom: Math.round(x.bottom), left: Math.round(x.left), right: Math.round(x.right) }; };
+  const words = (n) => (n.getAttribute('aria-label') || n.getAttribute('title') || (n.innerText || '').trim() || n.value || n.getAttribute('placeholder') || '')
+    .replace(/\s+/g, ' ').trim().slice(0, 40);
+  out.view = { width: window.innerWidth, height: vh };
+  out.box = b && shown(b) ? rect(b) : null;
+  out.controls = [...document.querySelectorAll('button, [role="button"], [contenteditable="true"], textarea, input:not([type="hidden"]), select')]
+    .filter((n) => shown(n) && n.getBoundingClientRect().top >= vh * 0.45).map((n) => ({ tag: n.tagName, words: words(n), ...rect(n) }));
+  out.card = [];
+  for (let n = allow[0]; n && n !== document.body && out.card.length < 8; n = n.parentElement) {
+    out.card.push({ tag: n.tagName, id: n.id || '', cls: String(n.className && n.className.baseVal !== undefined ? n.className.baseVal : n.className || '').slice(0, 60), ...rect(n) });
+  }
+  const strips = [...document.querySelectorAll('body *')].filter((n) => shown(n) && n.textContent.trim() === 'Work locally');
+  out.workLocally = strips.length ? rect(strips[0]) : null;
+  const scrollers = [...document.querySelectorAll('body *')].filter((n) => n.clientHeight > 100 && n.scrollHeight > n.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(n).overflowY));
+  const log = scrollers.sort((x, y) => y.clientHeight - x.clientHeight)[0];
+  out.log = log ? { ...rect(log), height: log.clientHeight, scrolled: log.scrollHeight, fromEnd: Math.round(log.scrollHeight - log.scrollTop - log.clientHeight) } : null;
+  const bar = document.getElementById('bottom');
+  out.bar = bar && shown(bar) ? rect(bar) : null;
+  return out;
 }
 
 /* t: { page, call, check, shot, until, sleep, out, prepared } */
@@ -68,6 +139,7 @@ async function run(t) {
     console.log(`  note  ${STEP} is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${compare.official()} from the marketplace`);
     return;
   }
+  const model = prepared.model;
   const keep = path.join(out, STEP);
   fs.mkdirSync(keep, { recursive: true });
   const short = prepared.cases.find((c) => c.key === 'jumps/short');
@@ -75,24 +147,35 @@ async function run(t) {
   const installed = await t.call('const e = vscode.extensions.getExtension("openai.chatgpt"); return e ? e.packageJSON.version : "";').catch(() => '');
   if (!check(!!installed, `${STEP}: Codex's own extension is installed beside Agent Tower (${compare.official()})`, installed)) return;
   console.log(`  note  ${STEP}: Codex's own extension ${installed}`);
-  /* The model's answers, and what each request it was sent carried: the message, the words typed, a command's output. */
+  /* The model's answers, and what each request of a turn it was sent carried: its turn, the calls' outputs. A turn's
+     request asks for its next command until each has an output, then gets the turn's last words. */
   const asked = [];
-  const replyWas = prepared.model.state.reply;
-  prepared.model.state.reply = (body) => {
+  const replyWas = model.state.reply;
+  model.state.reply = (body) => {
     let tools = false;
     try { tools = (JSON.parse(body).tools || []).length > 0; } catch (_) { tools = false; }
-    const outputs = outputsIn(body);
-    asked.push({ side: t.side, tools, outputs, message: body.includes(MESSAGE), typed: body.includes(TYPED) });
-    if (!tools) return 'Done.';
-    if (outputs > 0) return DONE;
-    if (body.includes(MESSAGE) && !body.includes(TYPED)) return { items: [{ type: 'function_call', call_id: `call_${asked.length}`, ...escalated(callFor(body, COMMAND)) }] };
-    return 'Done.';
+    const r = roundOf(body);
+    const outs = outputsOf(body);
+    asked.push({ side: t.side, round: r ? r.key : '', tools, outputs: outs.length, outs: outs.map((s) => s.slice(0, 200)), typed: body.includes(TYPED) });
+    /* Words typed that reached the model as a message of their own are answered, not asked about again. */
+    if (!tools || !r || body.lastIndexOf(TYPED) > body.lastIndexOf(r.message)) return 'Done.';
+    if (outs.length < r.commands.length) return { items: [{ type: 'function_call', call_id: `call_${asked.length}`, ...escalated(callFor(body, r.commands[outs.length])) }] };
+    return r.done;
   };
-  /* A picture of `side`'s page as its approval shows (`asked`) or after Enter (`enter`). */
+  /* Pictures of `side`'s page: as its first approval shows (`asked`), after its Enter (`enter`), after Esc
+     (`escape`), between the two approvals of a turn (`between`). */
   const snap = (side, when, expect) => {
     const o = { features: ['codex-approval-focus'], part: EDITOR, expect };
-    if (side === 'official') return when === 'asked' ? shot('cx-approval-typed-official-asked', o) : shot('cx-approval-typed-official-enter', o);
-    return when === 'asked' ? shot('cx-approval-typed-tower-asked', o) : shot('cx-approval-typed-tower-enter', o);
+    if (side === 'official') {
+      if (when === 'asked') return shot('cx-approval-typed-official-asked', o);
+      if (when === 'enter') return shot('cx-approval-typed-official-enter', o);
+      if (when === 'escape') return shot('cx-approval-typed-official-escape', o);
+      return shot('cx-approval-typed-official-between', o);
+    }
+    if (when === 'asked') return shot('cx-approval-typed-tower-asked', o);
+    if (when === 'enter') return shot('cx-approval-typed-tower-enter', o);
+    if (when === 'escape') return shot('cx-approval-typed-tower-escape', o);
+    return shot('cx-approval-typed-tower-between', o);
   };
   const got = {};
   try {
@@ -100,71 +183,134 @@ async function run(t) {
       t.side = side;
       const f = side === 'official' ? await compare.openOfficial(t, short.officialId, short.ready) : await compare.openTower(t, short.towerId, short.ready);
       if (!check(!!f, `${STEP}: ${side}: the short conversation opens`)) continue;
-      const read = () => f.evaluate(readSide, { box: BOX[side], typed: TYPED }).catch((e) => ({ error: String(e.message) }));
-      const from = asked.length;
-      const turnsWere = prepared.model.turns();
-      /* The message goes with Enter while the model holds its answer back. */
-      prepared.model.hold();
-      await f.click(BOX[side], { timeout: 10000 }).catch(() => {});
-      await page.keyboard.type(MESSAGE, { delay: 2 });
-      await page.keyboard.press('Enter');
-      const went = await until(async () => { const r = await read(); return r.boxText === '' && prepared.model.turns() > turnsWere ? r : null; }, 30000) || await read();
-      check(went.boxText === '' && prepared.model.turns() > turnsWere, `${STEP}: ${side}: the message goes from the box with Enter and reaches the model`, { page: went, requests: prepared.model.turns() - turnsWere });
-      /* The user types the next words into the box while the turn waits. */
-      await f.click(BOX[side], { timeout: 10000 }).catch(() => {});
-      await page.keyboard.type(TYPED, { delay: 2 });
-      const typing = await until(async () => { const r = await read(); return r.inBox && r.boxText === TYPED ? r : null; }, 10000) || await read();
-      check(typing.inBox && typing.boxText === TYPED && !typing.asking, `${STEP}: ${side}: the words are typed in the box, the keyboard in it, before the approval comes`, typing);
-      /* The model answers with the command that asks; once its approval shows, the keyboard is waited for on its Allow
-         once for three seconds, and where it is then is read. */
-      prepared.model.release();
-      const came = await until(async () => { const r = await read(); return r.asking ? r : null; }, 30000);
-      if (!check(!!came, `${STEP}: ${side}: the command's approval shows with its Allow once`, await read())) continue;
-      const moved = await until(async () => { const r = await read(); return r.onAllow ? r : null; }, 3000);
-      const at = moved || await read();
-      await compare.dismissDialogs(page);
-      await snap(side, 'asked', `${PAGES[side]} with the short conversation: the message "${MESSAGE}" sent, and the approval of the command "${COMMAND}" waiting with Allow once; the words "${TYPED}" typed after it, in the message box or kept from it.`);
-      /* Enter, then what came of it: the approval answered (the model sent the command's output), the words gone from the
-         box into the page or to the model. */
-      const answered = () => asked.slice(from).some((x) => x.outputs > 0);
-      const sentWords = () => asked.slice(from).some((x) => x.typed);
-      await page.keyboard.press('Enter');
-      /* Whatever came of it within ten seconds: the approval put away or answered, the words sent, or the box or the page
-         holding them otherwise than as the approval showed; then, once the card is gone, the model's request with the
-         command's output is waited for. */
-      const changed = (r) => answered() || sentWords() || !r.asking || r.boxText !== at.boxText || r.elsewhere !== at.elsewhere || r.boxShown !== at.boxShown;
-      let after = await until(async () => { const r = await read(); return changed(r) ? r : null; }, 10000) || await read();
-      if (!after.asking) { await until(() => (answered() ? true : null), 10000); after = await read(); }
-      const result = { at, after, answered: answered(), sentWords: sentWords() };
-      await snap(side, 'enter', `${PAGES[side]} with the short conversation, after Enter was pressed with the approval of "${COMMAND}" waiting and "${TYPED}" typed: either the approval answered and the command run, or the words sent as a message with the approval still waiting.`);
-      /* A request still waiting is allowed from its card, and the turn is let end. */
-      await f.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && /^Allow once\b/.test(x.innerText.trim())); if (b) b.click(); return !!b; }).catch(() => false);
-      await until(() => f.evaluate((w) => (document.body.innerText.includes(w) ? true : null), DONE).catch(() => null), 30000);
-      /* What the box holds once the turn has ended: the words typed kept, or gone. */
-      result.end = await until(async () => { const r = await read(); return r.boxShown ? r : null; }, 10000) || await read();
-      result.model = asked.slice(from);
-      got[side] = result;
-      fs.writeFileSync(path.join(keep, `${side}.json`), JSON.stringify(result, null, 2));
-      console.log(`  note  ${STEP} ${side}: as the approval showed the keyboard was ${at.onAllow ? 'on its Allow once' : at.inBox ? 'in the box' : JSON.stringify(at.focus)}, `
-        + `the box holding ${JSON.stringify(at.boxText)}${at.boxShown ? '' : ' (the box not shown)'}; after Enter the approval was ${result.answered ? 'answered' : 'not answered'}, `
-        + `the words ${result.sentWords ? 'sent to the model' : after.elsewhere > 0 ? 'shown outside the box' : after.boxText === TYPED ? 'still in the box' : `gone from the box (it holds ${JSON.stringify(after.boxText)})`}; `
-        + `once the turn ended the box ${result.end.boxShown ? '' : '(not shown) '}held ${JSON.stringify(result.end.boxText)}`);
+      const read = (layout = false) => f.evaluate(readSide, { box: BOX[side], typed: TYPED, layout }).catch((e) => ({ error: String(e.message) }));
+      got[side] = {};
+      for (const r of ROUNDS) {
+        const result = await turn(t, { f, read, side, r, asked, snap });
+        if (!result) break;
+        got[side][r.key] = result;
+      }
+      fs.writeFileSync(path.join(keep, `${side}.json`), JSON.stringify(got[side], null, 2));
       await compare.close(t);
     }
-    const o = got.official, w = got.tower;
-    if (check(!!o && !!w, `${STEP}: both pages were read`, Object.keys(got))) {
-      const where = (r) => (r.at.onAllow ? 'allow' : r.at.inBox ? 'box' : 'other');
-      const words = (r) => (r.sentWords ? 'sent' : r.after.elsewhere > 0 ? 'shown' : r.end.boxText === TYPED ? 'kept' : 'gone');
-      check(where(w) === where(o), `${STEP}: as the approval comes in while the user types, Agent Tower's page puts the keyboard where Codex's own does (${where(o)})`, { official: o.at, tower: w.at });
-      check(w.answered === o.answered, `${STEP}: and Enter then ${o.answered ? 'answers' : 'does not answer'} the approval, as on Codex's own page`, { official: o.answered, tower: w.answered });
-      check(words(w) === words(o), `${STEP}: and the words typed end where they do on Codex's own page (${words(o)})`,
-        { official: { after: o.after, end: o.end, sent: o.sentWords }, tower: { after: w.after, end: w.end, sent: w.sentWords } });
-    }
+    compareSides(check, got.official, got.tower);
   } finally {
-    prepared.model.release();
-    prepared.model.state.reply = replyWas;
+    model.release();
+    model.state.reply = replyWas;
     await compare.close(t);
   }
 }
 
-module.exports = { run, wanted, readSide, STEP, MESSAGE, TYPED };
+/* One turn `r` on `side`'s page `f` (see the top of this file); its readings, or null when the turn could not start. */
+async function turn(t, { f, read, side, r, asked, snap }) {
+  const { page, check, until, prepared } = t;
+  const model = prepared.model;
+  const name = `${STEP}: ${side}: ${r.key}`;
+  const from = asked.length;
+  const turnsWere = model.turns();
+  /* The message goes with Enter while the model holds its answer back; the box may still hold the words typed in the
+     turn before, which the message takes the place of. */
+  model.hold();
+  await f.click(BOX[side], { timeout: 10000 }).catch(() => {});
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type(r.message, { delay: 2 });
+  await page.keyboard.press('Enter');
+  const went = await until(async () => { const x = await read(); return x.boxText === '' && model.turns() > turnsWere ? x : null; }, 30000) || await read();
+  if (!check(went.boxText === '' && model.turns() > turnsWere, `${name}: the message goes from the box with Enter and reaches the model`, { page: went, requests: model.turns() - turnsWere })) { model.release(); return null; }
+  /* The user types the next words into the box while the turn waits, and puts the caret BACK characters before their
+     end. */
+  await f.click(BOX[side], { timeout: 10000 }).catch(() => {});
+  await page.keyboard.type(TYPED, { delay: 2 });
+  for (let i = 0; i < BACK; i++) await page.keyboard.press('ArrowLeft');
+  const caretAt = TYPED.length - BACK;
+  const typing = await until(async () => { const x = await read(); return x.inBox && x.boxText === TYPED && x.caret && x.caret.end === caretAt ? x : null; }, 10000) || await read();
+  check(typing.inBox && typing.boxText === TYPED && !typing.asking, `${name}: the words are typed in the box, the keyboard in it, before the approval comes`, typing);
+  const before = await read(true);
+  const result = { before, approvals: [] };
+  model.release();
+  let stopped = false;
+  for (const [k, key] of r.keys.entries()) {
+    /* The approval of this command, its words in the page, the one before it answered. */
+    const came = await until(async () => { const x = await read(); return x.asking && (await f.evaluate((w) => document.body.innerText.includes(w), r.commands[k]).catch(() => false)) ? x : null; }, 30000);
+    if (!check(!!came, `${name}: approval ${k + 1}, of "${r.commands[k]}", shows with its Allow once`, await read())) break;
+    /* The keyboard is waited for on its Allow once for three seconds, and where it is then is read. */
+    const moved = await until(async () => { const x = await read(); return x.onAllow ? x : null; }, 3000);
+    void moved;
+    const at = await read(true);
+    const one = { command: r.commands[k], key, at };
+    result.approvals.push(one);
+    await compare.dismissDialogs(page);
+    if (r.key === 'allow') await snap(side, 'asked', `${PAGES[side]} with the short conversation: the message "${MESSAGE}" sent, and the approval of the command "${COMMAND}" waiting with Allow once; the words "${TYPED}" typed after it, in the message box or kept from it.`);
+    if (r.tab) {
+      await page.keyboard.press('Tab');
+      one.tab = await read();
+      await page.keyboard.press('Shift+Tab');
+      one.shiftTab = await read();
+    }
+    /* The key, with the model holding its next answer, so that the turn goes on; then whatever came of it within ten
+       seconds: the card gone or the model sent a request. The box is then waited for three seconds. */
+    const sent = model.turns();
+    model.hold();
+    await page.keyboard.press(key);
+    await until(async () => { const x = await read(); return !x.asking || model.turns() > sent ? x : null; }, 10000);
+    one.heard = !!(await until(() => (model.turns() > sent ? true : null), key === 'Escape' ? 5000 : 10000));
+    await until(async () => { const x = await read(); return x.boxShown ? x : null; }, 3000);
+    one.after = await read(true);
+    if (r.key === 'allow') await snap(side, 'enter', `${PAGES[side]} with the short conversation, after Enter was pressed with the approval of "${COMMAND}" waiting and "${TYPED}" typed, the model holding its next answer: the approval answered, the turn going on, the message box back with the words or not yet.`);
+    else if (r.key === 'escape') await snap(side, 'escape', `${PAGES[side]} with the short conversation, after Esc was pressed with the approval of "${r.commands[k]}" waiting and "${TYPED}" typed, the model holding its next answer: the approval declined or the turn stopped, the message box back with the words or not yet.`);
+    else if (k === 0) await snap(side, 'between', `${PAGES[side]} with the short conversation, between the two approvals of one turn: the first, of "${r.commands[0]}", allowed with Enter and the model holding its next answer, which asks for "${r.commands[1]}"; the message box back with the words "${TYPED}" or not.`);
+    model.release();
+    if (!one.heard) { stopped = true; break; }
+    /* What the model was sent once the key was pressed: the command's output, or its refusal. */
+    await until(() => (asked.slice(from).some((x) => x.outputs > k) ? true : null), 10000);
+    const reply = asked.slice(from).find((x) => x.outputs > k);
+    one.output = reply ? reply.outs[k] : null;
+    one.ran = !!one.output && one.output.includes(r.commands[k].replace(/^echo /, ''));
+  }
+  /* A request still waiting is allowed from its card, and the turn is let end. */
+  await f.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && /^Allow once\b/.test(x.innerText.trim())); if (b) b.click(); return !!b; }).catch(() => false);
+  if (!stopped) result.done = !!(await until(() => f.evaluate((w) => (document.body.innerText.includes(w) ? true : null), r.done).catch(() => null), 30000));
+  result.stopped = stopped;
+  /* What the box holds once the turn has ended. */
+  result.end = await until(async () => { const x = await read(); return x.boxShown ? x : null; }, 10000) || await read();
+  result.model = asked.slice(from);
+  const said = (x) => (x.onAllow ? 'on Allow once' : x.inBox ? 'in the box' : JSON.stringify(x.focus));
+  const box = (x) => `${x.boxShown ? 'shown' : 'not shown'}, holding ${JSON.stringify(x.boxText)}${x.caret ? ` with the caret at ${x.caret.start}${x.caret.end !== x.caret.start ? `-${x.caret.end}` : ''}` : ''}`;
+  for (const [k, one] of result.approvals.entries()) {
+    console.log(`  note  ${STEP} ${side} ${r.key} approval ${k + 1}: as it showed the keyboard was ${said(one.at)}, the box ${box(one.at)}`
+      + `${one.tab ? `; Tab put the keyboard ${said(one.tab)}, Shift+Tab ${said(one.shiftTab)}` : ''}; after ${one.key} the model ${one.heard ? `was sent ${one.ran ? 'the output' : `"${String(one.output).slice(0, 60)}"`}` : 'was sent nothing'}, `
+      + `the keyboard ${said(one.after)}, the box ${box(one.after)}${one.after.asking ? ', an approval still waiting' : ''}`);
+  }
+  console.log(`  note  ${STEP} ${side} ${r.key}: ${result.stopped ? 'the turn stopped' : result.done ? 'the turn ended' : 'the turn did not end'}; then the keyboard ${said(result.end)}, the box ${box(result.end)}`);
+  return result;
+}
+
+/* Agent Tower's page held to Codex's own, turn by turn. */
+function compareSides(check, o, w) {
+  if (!check(!!o && !!w && ROUNDS.every((r) => o[r.key] && w[r.key]), `${STEP}: both pages took every turn`, { official: Object.keys(o || {}), tower: Object.keys(w || {}) })) return;
+  const where = (x) => (x.onAllow ? 'allow' : x.inBox ? 'box' : 'other');
+  const box = (x) => (x.boxShown ? 'shown' : 'hidden');
+  const words = (x) => (x.elsewhere > 0 ? 'shown' : x.boxText === TYPED ? 'kept' : 'gone');
+  const did = (one) => (!one.heard ? 'nothing' : one.ran ? 'allowed' : 'declined');
+  for (const r of ROUNDS) {
+    const oa = o[r.key].approvals, wa = w[r.key].approvals;
+    if (!check(oa.length === r.keys.length && wa.length === oa.length, `${STEP}: ${r.key}: each page showed its ${r.keys.length} approval(s)`, { official: oa.length, tower: wa.length })) continue;
+    for (const [k, x] of oa.entries()) {
+      const y = wa[k];
+      const at = `${STEP}: ${r.key}: approval ${k + 1}`;
+      check(where(y.at) === where(x.at), `${at}: as it comes in while the user types, Agent Tower's page puts the keyboard where Codex's own does (${where(x.at)})`, { official: x.at.focus, tower: y.at.focus });
+      check(box(y.at) === box(x.at), `${at}: and its message box is ${box(x.at)} while the approval waits, as on Codex's own page`, { official: x.at, tower: y.at });
+      check(did(y) === did(x), `${at}: ${x.key} then ${did(x) === 'allowed' ? 'allows' : did(x) === 'declined' ? 'declines' : 'does nothing to'} the command, as on Codex's own page`, { official: { heard: x.heard, output: x.output }, tower: { heard: y.heard, output: y.output } });
+      check(box(y.after) === box(x.after) && where(y.after) === where(x.after), `${at}: once it is answered, the turn going on, the box is ${box(x.after)} with the keyboard ${where(x.after) === 'box' ? 'in it' : `at ${where(x.after)}`}, as on Codex's own page`,
+        { official: x.after, tower: y.after });
+      if (x.after.boxShown) check(words(y.after) === words(x.after), `${at}: and the words typed are ${words(x.after)} in the box then, as on Codex's own page`, { official: x.after.boxText, tower: y.after.boxText });
+      if (x.after.boxShown && x.after.caret && x.after.inBox) {
+        check(!!y.after.caret && y.after.caret.start === x.after.caret.start && y.after.caret.end === x.after.caret.end,
+          `${at}: and the caret is where Codex's own page has it (${x.after.caret.start})`, { official: x.after.caret, tower: y.after.caret });
+      }
+    }
+    check(words(w[r.key].end) === words(o[r.key].end), `${STEP}: ${r.key}: once the turn has ended the words typed are ${words(o[r.key].end)}, as on Codex's own page`, { official: o[r.key].end, tower: w[r.key].end });
+  }
+}
+
+module.exports = { run, wanted, readSide, roundOf, outputsOf, STEP, MESSAGE, TYPED, ROUNDS, BACK };
