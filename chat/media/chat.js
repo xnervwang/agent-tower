@@ -2678,6 +2678,32 @@
     const m = ERROR_HEAD.exec(s);
     return m ? { head: m[0], rest: s.slice(m[0].length) } : { head: '', rest: s };
   }
+  /* `text` as its runs of words and its web addresses, each { text } or { text, href }, as Codex's own page links an
+     address in a turn's error: an http or https address up to the next space, quote or angle bracket, the stops that
+     end a sentence and a closing bracket it does not open left after it. */
+  const WEB_IN_TEXT = /\bhttps?:\/\/[^\s<>"'`]+/gi;
+  function webRuns(text) {
+    const s = String(text == null ? '' : text);
+    const out = [];
+    let at = 0;
+    for (const m of s.matchAll(WEB_IN_TEXT)) {
+      let url = m[0];
+      for (;;) {
+        const cut = url.replace(/[.,;:!?]+$/, '');
+        const last = cut.slice(-1);
+        const open = { ')': '(', ']': '[', '}': '{' }[last];
+        const kept = open && cut.split(open).length <= cut.split(last).length - 1 ? cut.slice(0, -1) : cut;
+        if (kept === url) break;
+        url = kept;
+      }
+      if (!webAddress(url)) continue;
+      if (m.index > at) out.push({ text: s.slice(at, m.index) });
+      out.push({ text: url, href: url });
+      at = m.index + url.length;
+    }
+    if (at < s.length || !out.length) out.push({ text: s.slice(at) });
+    return out;
+  }
   /* The ways on from a failed turn under its error, as the Claude Code panel's new look offers them, by the error's kind
      (its notice's `cause`, view-model endTurn): 'model' for Switch model, when the model asked for is not one the
      provider serves; 'again' for Try again, when the provider failed in a way that may pass (its server busy or not
@@ -2715,7 +2741,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, webRuns, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -6518,8 +6544,8 @@
     entry.el.classList.add('turn-error', 'tl', 'state-error');
     stampIn(entry.fail.time, item);
     const said = P.errorHead(item.text);
-    put(entry.fail.lead, said.head);
-    put(entry.fail.rest, said.rest);
+    linksIn(entry.fail.lead, said.head);
+    linksIn(entry.fail.rest, said.rest);
     const ways = P.errorWays(item);
     entry.fail.model.hidden = !ways.includes('model') || modelSel.hidden;
     entry.fail.again.hidden = !ways.includes('again') || !P.turnMessage(userEntries.map((u) => u.item), item.turn);
@@ -6528,6 +6554,17 @@
     entry.fail.again.title = asked === P.AGAIN_WORDS ? '' : `Sends \u201c${asked}\u201d`;
   }
 
+  /* Sets `node` to `text` with each web address in it a link (P.webRuns), which opens as the log's links do, when the
+     text differs from what it holds. */
+  function linksIn(node, text) {
+    if (node.textContent === text) return;
+    node.replaceChildren(...P.webRuns(text).map((r) => {
+      if (!r.href) return document.createTextNode(r.text);
+      const a = el('a', 'error-link', r.text);
+      a.href = r.href;
+      return a;
+    }));
+  }
   /* Under a turn that failed, as on the Claude Code panel: Copy error, Try again, which sends what P.againWords gives
      while the conversation is idle, and Show Logs. */
   function errorActions(item) {

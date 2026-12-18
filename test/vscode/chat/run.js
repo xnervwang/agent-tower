@@ -5054,6 +5054,9 @@ async function main() {
     /* A Claude Code conversation's failed turns: only the latest failed row keeps Copy and Try again at rest, and Try
        again sends what the panel sends, on the stand-in claude program (lib/claude-failed-rows.js). */
     if (!real && step('claude-failed-rows')) await require('./lib/claude-failed-rows').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The web address in a turn's error is a link on an OpenCode, a Claude Code and a Codex page, on the stand-in programs
+       (lib/error-links.js). */
+    if (!real && step('error-links')) await require('./lib/error-links').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The keys and the folding of a Claude Code question's card, on the stand-in program (lib/claude-ask-keys-fold.js). */
     if (!real && step('claude-ask-keys-fold')) await require('./lib/claude-ask-keys-fold').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     /* The room of a Claude Code question's card over the message box, its questions scrolling in their own box, on the

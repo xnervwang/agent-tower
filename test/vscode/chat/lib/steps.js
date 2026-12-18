@@ -376,6 +376,7 @@ const NEEDS = {
   'claude-call-box': [],
   'claude-reply-tail': [],
   'claude-failed-rows': [],
+  'error-links': [],
   'claude-ask-keys-fold': [],
   'claude-ask-room': [],
   'claude-call-marks': [],
