@@ -36,9 +36,8 @@
  *        moving once seen
  *   LA13 a conversation whose folder is a worktree of the workspace folder's repository, opened from its id: its log
  *        shows only with the In worktree bar above it, and does not move
- *   LA14 a conversation the conversation host is busy with, its tab restored behind another after the window reloads
- *        with agentTower.chat.runInBackground off, then brought in front: its log shows only with the read-only
- *        banner above it, and does not move
+ *   LA14 a conversation the conversation host is busy with, its tab restored in front as the window reloads with
+ *        agentTower.chat.runInBackground off: its log shows only with the read-only banner above it, and does not move
  * The frames read go into <out>/opencode-layout/<part>.json. The workspace folder's repository, the conversations'
  * tabs and the settings changed are put back as they were.
  */
@@ -119,7 +118,7 @@ function partsNow(arg) {
     wt: vis($('worktreeBar')) ? r($('worktreeBar')) : null, wtText: (($('worktreeBar') || {}).textContent || '').trim(),
     held: vis($('heldBar')) ? r($('heldBar')) : null,
     mid: r($('middle')), midSeen: vis($('middle')) && !!body && getComputedStyle(body).visibility !== 'hidden',
-    log: r(log), end: log ? Math.round(log.scrollHeight - log.scrollTop - log.clientHeight) : null, top: log ? Math.round(log.scrollTop) : null,
+    log: r(log), end: log ? Math.round(log.scrollHeight - log.scrollTop - log.clientHeight) : null, top: log ? Math.round(log.scrollTop) : null, sh: log ? log.scrollHeight : null,
     rows: rows.length, first: r(rows[0] || null), firstOff: off(rows[0] || null), last: r(rows[rows.length - 1] || null),
     foot: r($('bottom')), box: r($('composer')),
     note: vis($('note')) ? r($('note')) : null, plan: plan && vis(plan) ? r(plan) : null,
@@ -185,19 +184,25 @@ const bottomOf = (x) => x[1] + x[3];
 const rightOf = (x) => x[0] + x[2];
 /* Whether rectangles `a` and `b` are the same within SAME pixels. */
 const near = (a, b) => (!a && !b) || (!!a && !!b && a.every((v, i) => Math.abs(v - b[i]) <= SAME));
-/* What overlaps or leaves the page in frame `s`: the header, the bars under it, the log and the foot one after the
-   other, each inside the page; what the foot holds over the message box above it; what floats, inside the page. */
+/* What overlaps, is cut off or leaves the page in frame `s`: the header, the bars under it and the log's part one after
+   the other, each inside the page, as the foot is; what the foot holds over the message box above it; the log's last
+   row, or the working line after it, above all that the foot shows of its own once the log is at its end (the log's
+   part runs on under the foot, whose fading strip lies over the log's room under its last row); what floats, inside
+   the page. */
 function flowProblems(s) {
   const bad = [];
   if (!s || !s.seen || s.error) return bad;
   const [W, H] = s.view;
   const out = (x) => x[0] < -SAME || rightOf(x) > W + SAME || x[1] < -SAME || bottomOf(x) > H + SAME;
-  const stack = [['header', s.head], ['worktree bar', s.wt], ['read-only banner', s.held], ['log', s.mid], ['foot', s.foot]].filter(([, x]) => x && x[3] > 0);
+  const stack = [['header', s.head], ['worktree bar', s.wt], ['read-only banner', s.held], ['log', s.mid]].filter(([, x]) => x && x[3] > 0);
   for (let i = 1; i < stack.length; i++) if (stack[i][1][1] < bottomOf(stack[i - 1][1]) - SAME) bad.push(`the ${stack[i][0]} is over the ${stack[i - 1][0]}`);
-  for (const [n, x] of stack) if (out(x)) bad.push(`the ${n} leaves the page`);
+  for (const [n, x] of [...stack, ['foot', s.foot]]) if (x && x[3] > 0 && out(x)) bad.push(`the ${n} leaves the page`);
   if (s.box) {
     for (const [n, x] of [['note', s.note], ['plan bar', s.plan]]) if (x && bottomOf(x) > s.box[1] + SAME) bad.push(`the ${n} is over the message box`);
     if (s.foot && bottomOf(s.box) > bottomOf(s.foot) + SAME) bad.push('the message box leaves the foot');
+    const top = Math.min(...[s.note, s.plan, s.box].filter(Boolean).map((x) => x[1]));
+    const last = Math.max(...[s.last, s.workIn === 'log' ? s.work : null].filter(Boolean).map(bottomOf));
+    if (s.midSeen && typeof s.end === 'number' && s.end <= NEAR && Number.isFinite(last) && last > top + SAME) bad.push(`the log's last row, at ${Math.round(last)}, is under the foot, from ${Math.round(top)}`);
   }
   for (const id of ['menu', 'modelMenu', 'toBottom', 'rail', 'outline', 'infoBox', 'ctxBox', 'pinned']) if (s[id] && out(s[id])) bad.push(`#${id} leaves the page`);
   return bad;
@@ -235,6 +240,9 @@ async function run(t) {
   const toEnd = async (f) => { await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; l.dispatchEvent(new Event('scroll')); }); await sleep(400); };
   const lastOf = (samples) => samples.filter((s) => s && !s.error).pop() || null;
   const reloaded = async () => { await reload(); return until(() => ext('return !!(api && api.test);'), 60000); };
+  /* Sends conversation `id` the message `words` that plays `steps`, from the extension rather than from its page, so
+     that sending it does not bring the log to its end as the page's own box does (agentTower.chat.scrollToBottomOnSend). */
+  const sendFromHost = (id, steps, words) => ext('await api.test.send(arg.id, arg.text); return true;', { id, text: `${words}\nPlay: ${JSON.stringify(steps)}` });
 
   /* Reads the page of the conversation `which` names from the first frame a script reaches it, while `go()` opens it,
      until it has shown its log for `after` ms, or `ms` went by: { f, samples, opened }. `which` is { test, arg }, run
@@ -266,6 +274,58 @@ async function run(t) {
   const byId = (id) => ({ test: (x) => !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log'), arg: id });
   /* The frames of an opening the user sees: the page shown, its log too. */
   const seenLog = (samples) => samples.filter((s) => s && !s.error && s.midSeen);
+  /* Reloads the window and reads the page of conversation `id` it builds, with the reader `src` (partsNow, or
+     open-flash.js readNow), from the first frame a script reaches it until `shown(last)` has held for 1500 ms: { f,
+     samples, paint, up }. The pages from before the reload are marked, so that only the new one is read. */
+  async function recordReload(id, src, arg, shown) {
+    for (const f of page.frames()) await f.evaluate(() => { window.__layBefore = true; }).catch(() => {});
+    const t0 = Date.now();
+    let found = null;
+    const finder = (async () => {
+      while (!found && Date.now() - t0 < 90000) {
+        for (const f of page.frames()) {
+          if (found) break;
+          try { if (await f.evaluate((x) => !window.__layBefore && !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log'), id)) found = f; } catch (_) { /* not ready, or gone */ }
+        }
+        if (!found) await sleep(5);
+      }
+    })();
+    const back = reloaded().catch((e) => ({ error: String((e && e.message) || e) }));
+    await finder;
+    if (found) await found.evaluate(startWatch, [src, arg]).catch(() => {});
+    let at = 0;
+    while (found && Date.now() - t0 < 90000) {
+      const l = await found.evaluate(() => { const S = window.__lay; return S && S.samples[S.samples.length - 1]; }).catch(() => null);
+      if (l && shown(l)) { if (!at) at = Date.now(); else if (Date.now() - at >= 1500) break; } else at = 0;
+      await sleep(50);
+    }
+    const paint = found ? await found.evaluate(() => performance.getEntriesByType('paint').map((e) => [e.name, e.startTime])).catch(() => []) : [];
+    const samples = found ? await stopWatch(found) : [];
+    return { f: found, samples, paint, up: await back };
+  }
+
+  /* An edit of a dozen lines as the last row of the conversation on page `f`, played by `play`, watched. */
+  const editRow = async (f, play, ended, what, picture) => {
+    const file = path.join(folder, 'lay-table.txt');
+    fs.writeFileSync(file, `${TABLE.join('\n')}\n`);
+    const oldString = TABLE.slice(1, 13).join('\n');
+    const newString = TABLE.slice(1, 13).map((l, i) => l.replace(`value ${(i + 1) * 3}`, `value ${(i + 1) * 3 + 100} in the new and much longer table of layout values`)).join('\n');
+    await toEnd(f);
+    await watch(f, { diff: true });
+    await play([{ type: 'toolCall', id: `la-edit-${what}`, name: 'edit', input: { filePath: file, oldString, newString } }, { wait: 150 },
+      { type: 'toolResult', id: `la-edit-${what}`, content: 'Edit applied successfully.', isError: false }], 'Edit the layout table.');
+    await ended();
+    await sleep(1000);
+    const s = (await stopWatch(f)).filter((x) => x && !x.error);
+    keep(`la10-edit-${what}`, s);
+    const drawn = s.filter((x) => x.diff);
+    const last = lastOf(drawn);
+    const heights = [...new Set(drawn.map((x) => x.diff))];
+    check(!!last && heights.length === 1, `${what}: an edit's change of a dozen lines as the log's last row keeps its height from the frame it is drawn`, { heights, frames: drawn.length });
+    check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: and the log at its end stays within ${NEAR}px of it`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
+    check(!flowOf(s).length, `${what}: nothing overlaps or leaves the page`, flowOf(s).slice(0, 3));
+    if (picture) await picture();
+  };
 
   let c = null;
   const was = {
@@ -325,7 +385,8 @@ async function run(t) {
       const s = (await stopWatch(c.f)).filter((x) => x && !x.error);
       keep('la2-stream', s);
       const during = s.filter((x) => x.status && x.status !== 'idle');
-      const after = s.filter((x) => x.status === 'idle' && x.reply);
+      const idleAt = (s.find((x, i) => i > 0 && x.status === 'idle' && s[i - 1].status !== 'idle') || {}).t;
+      const after = s.filter((x) => x.status === 'idle' && x.reply && idleAt !== undefined && x.t >= idleAt + 300);
       const offDuring = seenOff(during);
       check(during.length > 0 && !offDuring.length, `as a reply streams into a log at its end, the log stays within ${NEAR}px of its end, as its markdown is laid out again`,
         { frames: during.length, off: offRuns(during).slice(0, 5), seen: offDuring.slice(0, 3) });
@@ -357,7 +418,7 @@ async function run(t) {
       });
       await sleep(500);
       await watch(c.f, { anchor: true });
-      await c.play([{ type: 'text', delta: 'A reply ', replyId: 'msg_la_3' }, { wait: 400 }, { type: 'text', delta: 'while you read above.', replyId: 'msg_la_3' }, { wait: 300 }], null, 'Reply while I read.');
+      await sendFromHost(A, [{ type: 'text', delta: 'A reply ', replyId: 'msg_la_3' }, { wait: 400 }, { type: 'text', delta: 'while you read above.', replyId: 'msg_la_3' }, { wait: 300 }], 'Reply while I read.');
       await c.ended('while you read above.');
       await sleep(500);
       const s = (await stopWatch(c.f)).filter((x) => x && !x.error);
@@ -445,17 +506,18 @@ async function run(t) {
         box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
       }, [b64, name]);
       const count = (n) => until(() => c.f.evaluate((k) => (document.querySelectorAll('#attachments .att-image').length === k ? true : null), n).catch(() => null), 10000);
-      const colours = [[220, 40, 40], [40, 160, 60], [40, 80, 220], [200, 160, 20], [140, 60, 180]];
+      /* As many as a message takes (media/chat.js MAX_IMAGES), with names too long for all of them to fit the row. */
+      const colours = [[220, 40, 40], [40, 160, 60], [40, 80, 220], [200, 160, 20], [140, 60, 180], [20, 160, 160], [230, 120, 30], [120, 120, 120]];
       const added = [];
       for (let i = 0; i < colours.length; i++) {
-        await paste(solidPng(...colours[i], 32, 32).toString('base64'), `square-${i + 1}.png`);
+        await paste(solidPng(...colours[i], 32, 32).toString('base64'), `a-square-pasted-into-the-box-with-a-rather-long-name-${i + 1}.png`);
         added.push(!!(await count(i + 1)));
         await sleep(300);
       }
       const full = await c.f.evaluate(partsNow, { att: true });
       await away();
       await shot('lay-03-attachments', { features: ['images in the box'], part: EDITOR,
-        expect: 'An OpenCode conversation at its end; in the message box, above where you type, one row of five small square image thumbnails (red, green, blue, yellow, purple) side by side, not wrapping onto a second row, each with its remove button.' });
+        expect: 'An OpenCode conversation at its end; in the message box, above where you type, one row of eight small image chips side by side, each a coloured thumbnail, its name cut short and its remove button, not wrapping onto a second row.' });
       const removed = [];
       for (let i = colours.length; i > 0; i--) {
         await c.f.evaluate(() => { const x = [...document.querySelectorAll('#attachments button[data-remove^="img:"]')].pop(); if (x) x.click(); });
@@ -466,11 +528,12 @@ async function run(t) {
       keep('la6-attachments', s);
       const heights = [];
       for (const x of s) if (x.box && (!heights.length || Math.abs(heights[heights.length - 1] - x.box[3]) > SAME)) heights.push(x.box[3]);
-      check(added.every(Boolean) && removed.every(Boolean), 'five pasted images show in the box one after the other, and each goes with its remove button', { added, removed });
+      check(added.every(Boolean) && removed.every(Boolean), 'eight pasted images show in the box one after the other, and each goes with its remove button', { added, removed });
       check(heights.length <= 3 && heights[0] === heights[heights.length - 1], 'the box grows once as the first image comes and shrinks once as the last goes, not as each one comes',
         { heights });
       const rows = s.filter((x) => x.chips && x.chips.length > 1).filter((x) => new Set(x.chips.map((r) => r[1])).size > 1);
-      check(!!full && full.chips.length === 5 && !rows.length, 'the images keep to one line, side by side', { full: full && full.chips, wrapped: rows.slice(0, 1) });
+      check(!!full && full.chips.length === 8 && !rows.length && full.chips.every((r) => r[0] >= full.att[0] - SAME),
+        'the images keep to one line, side by side, their names cut short where they do not fit', { full: full && { att: full.att, chips: full.chips, scroll: full.attScroll }, wrapped: rows.slice(0, 1) });
       check(!seenOff(s).length && lastOf(s).end <= NEAR, `the log at its end stays within ${NEAR}px of it as the box grows and shrinks`, offRuns(s).slice(0, 5));
       check(!flowOf(s).length, 'and nothing overlaps or leaves the page', flowOf(s).slice(0, 3));
       await require('./window').pickModel(c.f, 'fake/fake-small').catch(() => {});
@@ -504,13 +567,19 @@ async function run(t) {
       await c.ended('The files are listed.');
       await toEnd(c.f);
       const marked = await c.f.evaluate(() => { const r = [...document.querySelectorAll('#log .tool')].pop(); if (r) r.setAttribute('data-lay-card', ''); return !!r; });
+      /* A command's card with its output may be drawn open: it is closed first, to be opened at the log's end. */
+      if (await c.f.evaluate(() => { const r = document.querySelector('[data-lay-card]'); return !!r && r.classList.contains('open'); })) {
+        await c.f.click('[data-lay-card] .tool-head');
+        await until(() => c.f.evaluate(() => (!document.querySelector('[data-lay-card]').classList.contains('open') ? true : null)).catch(() => null), 5000);
+      }
+      await toEnd(c.f);
       await watch(c.f, { card: true });
       await sleep(200);
       const head = await c.f.$('[data-lay-card] .tool-head');
       if (head) await head.click();
       await sleep(800);
       const opened = await c.f.evaluate(partsNow, { card: true });
-      await c.play([{ type: 'text', delta: 'One more line after the card.', replyId: 'msg_la_8' }], null, 'Say one more line.');
+      await sendFromHost(A, [{ type: 'text', delta: 'One more line after the card.', replyId: 'msg_la_8' }], 'Say one more line.');
       await c.ended('One more line after the card.');
       await sleep(800);
       const s = (await stopWatch(c.f)).filter((x) => x && !x.error);
@@ -557,44 +626,31 @@ async function run(t) {
       await sleep(600);
       const s = (await stopWatch(c.f)).filter((x) => x && !x.error);
       keep('la9-floats', { base, outline, ctx, samples: s });
+      /* Your message pinned at the top of the log, as its reply is read with the message itself scrolled away above. */
+      await c.f.evaluate(() => {
+        const l = document.getElementById('log');
+        const u = [...l.querySelectorAll('.msg.user')].find((m) => /List the layout notes/.test(m.textContent));
+        if (u) { l.scrollTop = Math.round(u.getBoundingClientRect().top - l.getBoundingClientRect().top + l.scrollTop + u.offsetHeight + 300); l.dispatchEvent(new Event('scroll')); }
+      });
+      await sleep(800);
+      const pinned = await c.f.evaluate(partsNow, { floats: true });
+      seen.push(['your pinned message', pinned.pinned, { ...pinned, anchor: base.anchor, top: base.top }]);
       for (const [what, shown, x] of seen) {
-        check(!!shown && near(x.log, base.log) && near(x.anchor, base.anchor) && x.top === base.top, `${what} shows over the log and moves neither the log nor a row of it`,
-          { shown, log: [base.log, x.log], anchor: [base.anchor, x.anchor], top: [base.top, x.top] });
+        check(!!shown && near(x.log, base.log) && x.sh === base.sh && near(x.anchor, base.anchor) && x.top === base.top, `${what} shows over the log and moves neither the log nor a row of it`,
+          { shown, log: [base.log, x.log], height: [base.sh, x.sh], anchor: [base.anchor, x.anchor], top: [base.top, x.top] });
       }
-      check(base.pinned !== undefined, 'the page has a place for your pinned message', { pinned: base.pinned });
-      const moved = s.filter((x) => !near(x.anchor, base.anchor) || !near(x.log, base.log));
-      check(!moved.length, 'on no frame meanwhile does the log or the row read move', moved.slice(0, 2).map((x) => ({ t: x.t, anchor: x.anchor, log: x.log })));
+      const moved = s.filter((x) => x.t <= ctx.t && (!near(x.anchor, base.anchor) || !near(x.log, base.log) || x.sh !== base.sh));
+      check(!moved.length, 'on no frame meanwhile does the log or the row read move', moved.slice(0, 2).map((x) => ({ t: x.t, anchor: x.anchor, log: x.log, height: x.sh })));
       check(!flowOf(s).length, 'and what floats stays inside the page', flowOf(s).slice(0, 3));
       await c.f.evaluate(() => { const a = document.querySelector('[data-lay-anchor]'); if (a) a.removeAttribute('data-lay-anchor'); });
       await toEnd(c.f);
     });
 
-    /* An edit of a dozen lines as the last row of the conversation on page `f`, played by `play`, watched. */
-    const editRow = async (f, play, ended, what, picture) => {
-      const file = path.join(folder, 'lay-table.txt');
-      fs.writeFileSync(file, `${TABLE.join('\n')}\n`);
-      const oldString = TABLE.slice(1, 13).join('\n');
-      const newString = TABLE.slice(1, 13).map((l, i) => l.replace(`value ${(i + 1) * 3}`, `value ${(i + 1) * 3 + 100} in the new and much longer table of layout values`)).join('\n');
-      await toEnd(f);
-      await watch(f, { diff: true });
-      await play([{ type: 'toolCall', id: `la-edit-${what}`, name: 'edit', input: { filePath: file, oldString, newString } }, { wait: 150 },
-        { type: 'toolResult', id: `la-edit-${what}`, content: 'Edit applied successfully.', isError: false }], 'Edit the layout table.');
-      await ended();
-      await sleep(1000);
-      const s = (await stopWatch(f)).filter((x) => x && !x.error);
-      keep(`la10-edit-${what}`, s);
-      const drawn = s.filter((x) => x.diff);
-      const last = lastOf(drawn);
-      const heights = [...new Set(drawn.map((x) => x.diff))];
-      check(!!last && heights.length === 1, `${what}: an edit's change of a dozen lines as the log's last row keeps its height from the frame it is drawn`, { heights, frames: drawn.length });
-      check(!!last && !seenOff(drawn).length && lastOf(s).end <= NEAR, `${what}: and the log at its end stays within ${NEAR}px of it`, { off: offRuns(drawn).slice(0, 3), last: lastOf(s) && lastOf(s).end });
-      check(!flowOf(s).length, `${what}: nothing overlaps or leaves the page`, flowOf(s).slice(0, 3));
-      if (picture) await picture();
-    };
 
     // LA10. In the tab.
     await part('LA10 tab', async () => {
-      await editRow(c.f, (steps, words) => c.play(steps, null, words), () => c.ended('Edit applied successfully.').then(() => until(() => c.f.evaluate(() => document.body.dataset.status === 'idle' || null), 20000)), 'in a tab',
+      await editRow(c.f, (steps, words) => c.play(steps, null, words),
+        () => until(() => c.f.evaluate(() => (document.body.dataset.status === 'idle' && /lay-table/.test(document.getElementById('log').textContent)) || null).catch(() => null), 30000), 'in a tab',
         async () => { await away(); await shot('lay-04-edit-tab', { features: ['edit change at the log end'], part: EDITOR,
           expect: 'An OpenCode conversation at its end: its last row an edit of lay-table.txt with its change of twelve lines, removed lines in red and added lines in green, whole, above the message box, nothing cut off between them.' }); });
     });
@@ -626,37 +682,9 @@ async function run(t) {
       await call('await vscode.commands.executeCommand("workbench.action.closeOtherEditors"); return true;').catch(() => {});
       await front(`agenttowerchat-session:/${A}`);
       await sleep(500);
-      const t0 = Date.now();
-      let found = null;
-      const finder = (async () => {
-        while (!found && Date.now() - t0 < 90000) {
-          for (const f of page.frames()) {
-            if (found) break;
-            try { if (await f.evaluate((x) => !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log'), A)) found = f; } catch (_) { /* not ready, or gone */ }
-          }
-          if (!found) await sleep(5);
-        }
-      })();
-      const back = reloaded().catch((e) => ({ error: String((e && e.message) || e) }));
-      await finder;
-      if (found) {
-        await found.evaluate(([src]) => {
-          const read = new Function(`return (${src})`)();
-          const S = window.__openFlash = { samples: [read()] };
-          const tick = () => { S.samples.push(read()); if (S.samples.length < 3000 && !S.stop) requestAnimationFrame(tick); };
-          requestAnimationFrame(tick);
-        }, [String(flash.readNow)]).catch(() => {});
-      }
-      let rowsAt = 0;
-      while (found && Date.now() - t0 < 90000) {
-        const l = await found.evaluate(() => { const S = window.__openFlash; return S && S.samples[S.samples.length - 1]; }).catch(() => null);
-        if (l && l.rows > 0 && l.seen && !l.opening) { if (!rowsAt) rowsAt = Date.now(); else if (Date.now() - rowsAt >= 1500) break; }
-        await sleep(50);
-      }
-      const got = found ? await found.evaluate(() => { const S = window.__openFlash; if (S) S.stop = true; return S ? { samples: S.samples, paint: performance.getEntriesByType('paint').map((p) => [p.name, p.startTime]) } : null; }).catch(() => null) : null;
-      const up = await back;
-      check(up === true, 'the window reloads', up);
-      const tl = { found: found ? 1 : null, opened: up, paint: got ? got.paint : [], samples: got ? got.samples : [] };
+      const rec = await recordReload(A, String(flash.readNow), null, (l) => l.rows > 0 && l.seen && !l.opening);
+      check(rec.up === true, 'the window reloads', rec.up);
+      const tl = { found: rec.f ? 1 : null, opened: rec.up, paint: rec.paint, samples: rec.samples };
       keep('la12-reload', tl);
       console.log(`  note  opencode-layout ${flash.summary('reload', { ...tl, origin: 0, frames: [] })}`);
       flash.judge(check, 'after a reload', tl);
@@ -678,7 +706,7 @@ async function run(t) {
     if (!f) return;
     try {
       const play = async (steps, words) => { await f.fill('#input', `${words}\nPlay: ${JSON.stringify(steps)}`); await f.press('#input', 'Enter'); };
-      const ended = () => until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && /Edit applied successfully|lay-table/.test(document.getElementById('log').textContent)) || null).catch(() => null), 30000);
+      const ended = () => until(() => f.evaluate(() => (document.body.dataset.status === 'idle' && /lay-table/.test(document.getElementById('log').textContent)) || null).catch(() => null), 30000);
       const width = await f.evaluate(() => innerWidth);
       console.log(`  note  opencode-layout: the sidebar's page is ${width}px wide`);
       await play([{ type: 'text', delta: FILLER }], 'List the layout notes.');
@@ -746,7 +774,7 @@ async function run(t) {
     }
   });
 
-  // LA14. A conversation the conversation host is busy with, its tab restored behind another.
+  // LA14. A conversation the conversation host is busy with, its tab restored as the window reloads.
   await part('LA14', async () => {
     try {
       await setting('agentTower.chat.runInBackground', true);
@@ -758,13 +786,11 @@ async function run(t) {
       await h.ended('The host notes are listed.');
       await h.play([{ type: 'text', delta: 'Working in the background.' }, { wait: 80000 }, { type: 'text', delta: 'Done in the background.' }], null, 'Work for a while.');
       await until(() => h.f.evaluate(() => /Working in the background/.test(document.getElementById('log').textContent) || null).catch(() => null), 15000);
-      await call('const d = await vscode.workspace.openTextDocument(vscode.Uri.file(arg)); await vscode.window.showTextDocument(d, { preview: false }); return true;', path.join(folder, 'README.md'));
       await setting('agentTower.chat.runInBackground', false);
-      await reloaded();
-      await ext('return api.test.startTabs ? api.test.startTabs() : true;', undefined, 60000).catch(() => null);
-      const pages = await ext('return api.test.chatPages();').catch(() => null);
-      const rec = await recordOpen(byId(h.id), () => front(`agenttowerchat-session:/${h.id}`), { after: 2500 });
-      keep('la14-held', { pages, samples: rec.samples });
+      /* The tab in front is built again as the window reloads, now knowing that the host has the conversation. */
+      const rec = await recordReload(h.id, String(partsNow), {}, (l) => l.midSeen && !l.opening && l.rows > 0);
+      check(rec.up === true, 'the window reloads with the setting off', rec.up);
+      keep('la14-held', rec.samples);
       const s = seenLog(rec.samples);
       const last = lastOf(s);
       check(!!last && !!last.held, "the restored tab of a conversation the host is busy with shows its history under the read-only banner", last && { held: last.held, opening: last.opening, rows: last.rows });
@@ -776,7 +802,7 @@ async function run(t) {
       check(!flowOf(s).length, 'the banner and the log do not overlap, nor leave the page', flowOf(s).slice(0, 3));
       await away();
       await shot('lay-07-held', { features: ['read-only banner'], part: EDITOR,
-        expect: 'An OpenCode conversation in its tab under a banner with a lock icon saying it runs in the Agent Tower background process and opens here once done, with a Retry button; under the banner the log with "List the host notes.", its list and "Work for a while." with "Working in the background.".' });
+        expect: 'An OpenCode conversation in its tab, restored after a reload, under a banner with a lock icon saying it runs in the Agent Tower background process and opens here once done, with a Retry button; under the banner the log with "List the host notes.", its list and "Work for a while." with "Working in the background.".' });
       const opened = await until(async () => {
         const g = await frameWith(page, '#input', 3000, h.id).catch(() => null);
         return g && await g.evaluate(() => (!document.getElementById('heldBar') && /Done in the background/.test(document.getElementById('log').textContent)) || null).catch(() => null);

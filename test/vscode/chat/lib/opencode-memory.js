@@ -82,6 +82,22 @@ async function run(t) {
   const globalOf = (key) => call('const i = vscode.workspace.getConfiguration().inspect(arg); return i ? (i.globalValue === undefined ? null : i.globalValue) : null;', key);
   const answered = (f, word, ms = 30000) => until(() => f.evaluate((w) => (document.body.dataset.status === 'idle' && [...document.querySelectorAll('#log .msg.reply')].some((m) => m.innerText.includes(w))) || null, word).catch(() => null), ms);
   const lastReply = (f) => f.evaluate(() => { const r = [...document.querySelectorAll('#log .msg.reply')].pop(); return r ? r.innerText : ''; });
+  /* One more OpenCode conversation in a tab beside the ones open, as lib/opencode-turns.js gives one but without
+     closing the other tabs: { id, f, play, ended, close }, or null. */
+  const newTab = async () => {
+    const known = ((await tabs()) || []).map((z) => z.id);
+    await call('return vscode.commands.executeCommand("agentTower.chat.newConversation");');
+    const id = await until(async () => { const z = ((await tabs()) || []).find((w) => w.active && !known.includes(w.id)); return z ? z.id : null; }, 30000);
+    if (!check(!!id, 'New Conversation opens one more tab', await tabs())) return null;
+    const o = { id, f: await pageOf(id) };
+    o.play = async (steps, done, words) => {
+      await o.f.fill('#input', `${words}\nPlay: ${JSON.stringify(done ? [...steps, { type: 'text', delta: done }] : steps)}`);
+      await o.f.press('#input', 'Enter');
+    };
+    o.ended = (last, ms = 60000) => until(() => o.f.evaluate((w) => (document.body.dataset.status === 'idle' && document.getElementById('log').textContent.includes(w)) || null, last).catch(() => null), ms);
+    o.close = () => closeTab(id);
+    return o;
+  };
   const was = {};
   for (const k of ['openCodeModels', 'opencode.askPermissions', 'attachOpenFile', 'attachSelection', 'scrollToBottomOnSend']) was[k] = await globalOf(`agentTower.chat.${k}`);
 
@@ -116,8 +132,8 @@ async function run(t) {
         { show: shown && shown.ids, auto: left && left.ids, now: await menuIds(x.f).catch(() => null) });
       await setting('agentTower.chat.openCodeModels', was.openCodeModels === null ? undefined : was.openCodeModels);
 
-      y = await oc.open(t);
-      if (!y) return;
+      y = await newTab();
+      if (!y || !y.f) return;
       await y.play([{ type: 'text', delta: 'The second conversation is here.' }], null, 'Say that the second conversation is here.');
       await y.ended('The second conversation is here.');
       const yModel = await y.f.evaluate(() => document.getElementById('model').dataset.current);
