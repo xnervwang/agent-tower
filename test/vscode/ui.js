@@ -7346,8 +7346,14 @@ exports.handle = (method, p, fake) => {
       if (!check(!!await cxRowWait(id, (r) => r.unread && r.envelope, 15000), 'set up: and its row in the session list has the envelope', await cxRow(id))) return;
       const before = told.label;
       /* So that the session list still lists the conversation after the reload: the stand-in app-server lists the
-         threads written to its file, this one with its latest reply now. */
+         threads written to its file, this one with its latest reply now. Codex's list changes with files of its own,
+         which the engine compares before it gives a window the listing it made last instead of reading Codex again
+         (src/engines/codex/index.js QUIET_LIST_MS): where Codex's home has its name index, session_index.jsonl, as a
+         corpus home does, the conversation's name goes in it as Codex writes it for a named thread. Left as it was, the
+         listing made before the reload, when the stand-in did not list this conversation, would be given again. */
       writeThreads([COLOURED_THREAD, { thread: cxThread(id, name, Date.now()), turn: cxTurn(id, REPLIED, Date.now()) }]);
+      const nameIndex = path.join(CODEX_HOME, 'session_index.jsonl');
+      if (fs.existsSync(nameIndex)) fs.appendFileSync(nameIndex, `${JSON.stringify({ id, thread_name: name, updated_at: new Date().toISOString() })}\n`);
       const records = () => {
         const ws = path.join(profile.user, 'User', 'workspaceStorage');
         return (fs.existsSync(ws) ? fs.readdirSync(ws) : []).map((d) => path.join(ws, d, 'xnervwang.agent-tower', 'chat-tabs.json')).filter((f) => fs.existsSync(f));
@@ -7372,6 +7378,7 @@ exports.handle = (method, p, fake) => {
       fs.renameSync(`${file}.tmp`, file);
       await sleep(1000);
       if (!check(holds(file), 'set up: the record is back as it was, with the tab VS Code will not bring back', fs.readFileSync(file, 'utf8'))) return;
+      const logAt = cxRequests().length;
       await cxReload();
       const pages = () => chatTest('return t.chatPages();').catch(() => []);
       const labels = [];
@@ -7385,6 +7392,12 @@ exports.handle = (method, p, fake) => {
       await showSessions('agentTower.sessions');
       const row = await cxRowWait(id, (r) => r.unread && r.envelope, 20000);
       check(!!row, 'its row in the session list is still unread, with the envelope', await cxRow(id));
+      if (!row) {
+        /* What tells a listing given again from one that was read afresh: the rows on the list's page, and whether the
+           stand-in was asked for the window's folder since the reload. */
+        const lists = cxRequests().slice(logAt).filter((r) => r.method === 'thread/list').map((r) => (r.params && r.params.cwd ? 'folder' : 'other'));
+        note(`cx-dropped-envelope: the list's rows: ${JSON.stringify(await cxRows())}; thread/list since the reload: ${lists.filter((x) => x === 'folder').length} for the window's folder, ${lists.filter((x) => x === 'other').length} others`);
+      }
       await look('cx-dropped-envelope', { expect: `The window after a reload: notes.txt in front in the editor area, and behind it a tab titled ${before}, with the envelope after its title, that Agent Tower opened again.` });
       await page.locator('.tabs-container .tab', { hasText: name }).first().click();
       const clicked = await until(async () => { const x = await cxTab(id); return x && x.active && !x.label.includes(COLOUR) && !x.label.includes(TEXT) ? x : null; }, 20000, 300);
