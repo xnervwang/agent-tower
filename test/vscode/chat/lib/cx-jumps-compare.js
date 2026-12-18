@@ -17,6 +17,11 @@
  *   width      the page laid out to 541, 393 and 262 pixels and back to the editor area's width
  *   theme      a light theme and back
  *   tab        a tab of another file shown over the conversation, then the conversation again
+ *   queue      a message sent while a turn waits for the model (held), then the model let go
+ *   stop       Esc pressed while a turn waits for the model, and again
+ *   approval   a turn whose command asks for approval to run outside the sandbox, allowed from its card
+ *   model      the model button clicked open, and its popup closed with Esc
+ *   attach     an image pasted into the box
  *
  * Each page's readings are kept as <out>/cx-jumps-compare/<side>-<case>.json and its jumps logged as notes, a line per
  * case saying how many of each kind each page had; the checks are that both pages opened and were read. Which jumps
@@ -48,6 +53,11 @@ function callFor(body, line) {
   if (tools.includes('shell_command')) return { name: 'shell_command', arguments: JSON.stringify({ command: line }) };
   return { name: 'shell', arguments: JSON.stringify({ command: ['bash', '-lc', line] }) };
 }
+/* The arguments of `call` with Codex's request to run outside the sandbox, which asks the user first. */
+function escalated(call) {
+  const args = JSON.parse(call.arguments);
+  return { ...call, arguments: JSON.stringify({ ...args, sandbox_permissions: 'require_escalated', justification: 'It writes the report outside the workspace.' }) };
+}
 /* How many outputs of the turn's calls the request carries, after its last message of the user's. */
 function outputsIn(body) {
   try {
@@ -65,11 +75,12 @@ function outputsIn(body) {
  * a few words and a command that runs two seconds; the next four a quick command each; the last a long reply, streamed
  * in sixty pieces 40ms apart, ending in END. Each piece is an event of its own, written as time goes.
  */
-function turnReply() {
+function turnReply({ ask = false } = {}) {
   return {
     write(res, sse, { id, body }) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      const step = outputsIn(body);
+      /* A turn that asks for approval runs that one command and then gives its long reply. */
+      const step = ask && outputsIn(body) > 0 ? 5 : outputsIn(body);
       const events = [];
       const at = (ms, type, payload) => events.push([ms, type, payload]);
       let t = 0;
@@ -96,7 +107,8 @@ function turnReply() {
         index++;
       }
       if (step < 5) {
-        const call = callFor(body, step === 0 ? 'sleep 2' : `echo quick ${step}`);
+        const plain = callFor(body, ask ? 'touch /tmp/cx-jumps-report' : step === 0 ? 'sleep 2' : `echo quick ${step}`);
+        const call = ask ? escalated(plain) : plain;
         at(t += 20, 'response.output_item.done', { output_index: index, item: { type: 'function_call', id: `fc_${id}`, call_id: `call_${id}`, ...call } });
       }
       at(t += 20, 'response.completed', { response: { id, usage: { input_tokens: 30000 + step * 500, input_tokens_details: { cached_tokens: 0 }, output_tokens: 200,
@@ -262,6 +274,104 @@ async function run(t) {
         report(side, 'tab', await f.evaluate(JW.stop).catch(() => null));
         await call('await vscode.commands.executeCommand("workbench.action.files.newUntitledFile"); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); return true;').catch(() => {});
       }
+      /* Sends `words` from the box. */
+      const send = async (words) => {
+        await f.click(box[side], { timeout: 10000 }).catch(() => {});
+        await page.keyboard.type(words, { delay: 2 });
+        await page.keyboard.press('Enter');
+      };
+      const shows = (w, ms = 30000) => until(() => f.evaluate((x) => (document.body.innerText.includes(x) ? true : null), w).catch(() => null), ms, 200);
+      const replyWas = prepared.model.state.reply;
+      if (doing('queue')) {
+        await begin('idle');
+        prepared.model.state.reply = () => 'Queued turn done.';
+        prepared.model.hold();
+        await f.evaluate(JW.mark, 'typing');
+        await send('Jump watch, the first of two');
+        await f.evaluate(JW.mark, 'held');
+        await framesMore(f, 60);
+        await f.evaluate(JW.mark, 'typing');
+        await send('Jump watch, the second, sent while the first runs');
+        await f.evaluate(JW.mark, 'sent while running');
+        await framesMore(f, 90);
+        await f.evaluate(JW.mark, 'released');
+        prepared.model.release();
+        await shows('Queued turn done.');
+        await framesMore(f, 120);
+        report(side, 'queue', await f.evaluate(JW.stop).catch(() => null));
+        prepared.model.state.reply = replyWas;
+      }
+      if (doing('stop')) {
+        await begin('idle');
+        prepared.model.hold();
+        await f.evaluate(JW.mark, 'typing');
+        await send('Jump watch, to be stopped');
+        await f.evaluate(JW.mark, 'held');
+        await framesMore(f, 60);
+        await f.evaluate(JW.mark, 'esc once');
+        await page.keyboard.press('Escape');
+        await framesMore(f, 60);
+        await f.evaluate(JW.mark, 'esc again');
+        await page.keyboard.press('Escape');
+        await framesMore(f, 90);
+        prepared.model.release();
+        await f.evaluate(JW.mark, 'after');
+        await framesMore(f, 60);
+        report(side, 'stop', await f.evaluate(JW.stop).catch(() => null));
+      }
+      if (doing('approval')) {
+        await begin('idle');
+        prepared.model.state.reply = () => turnReply({ ask: true });
+        await f.evaluate(JW.mark, 'typing');
+        await send('Jump watch, a command that asks first');
+        await f.evaluate(JW.mark, 'asking');
+        const allow = /^(Allow once|Yes|Approve|Allow|Run)\b/;
+        const asked = await until(() => f.evaluate((re) => [...document.querySelectorAll('button')].some((b) => b.getClientRects().length && new RegExp(re).test(b.innerText.trim())) || null, allow.source).catch(() => null), 30000, 200);
+        check(!!asked, `${STEP}: ${side}: a command that asks to run outside the sandbox brings its approval`);
+        await framesMore(f, 60);
+        await f.evaluate(JW.mark, 'allowed');
+        await f.evaluate((re) => { const b = [...document.querySelectorAll('button')].find((x) => x.getClientRects().length && new RegExp(re).test(x.innerText.trim())); if (b) b.click(); return !!b; }, allow.source).catch(() => false);
+        await shows(END, 30000);
+        await f.evaluate(JW.mark, 'after');
+        await framesMore(f, 90);
+        report(side, 'approval', await f.evaluate(JW.stop).catch(() => null));
+        prepared.model.state.reply = replyWas;
+      }
+      if (doing('model')) {
+        await begin('idle');
+        await f.evaluate(JW.mark, 'model popup');
+        const opened = await f.evaluate((tower) => {
+          const b = tower ? document.getElementById('model')
+            : [...document.querySelectorAll('[data-jw-part="row"] button')].find((x) => /\b(Low|Medium|High|Extra high)\b/.test(x.innerText));
+          if (!b) return false;
+          b.click();
+          return true;
+        }, side === 'tower').catch(() => false);
+        check(opened, `${STEP}: ${side}: the model button opens its popup`);
+        await framesMore(f, 60);
+        await f.evaluate(JW.mark, 'popup closed');
+        await page.keyboard.press('Escape');
+        await framesMore(f, 60);
+        report(side, 'model', await f.evaluate(JW.stop).catch(() => null));
+      }
+      if (doing('attach')) {
+        await begin('idle');
+        await f.evaluate(JW.mark, 'image pasted');
+        await f.evaluate((sel) => {
+          const bytes = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+          const dt = new DataTransfer();
+          dt.items.add(new File([bytes], 'shot.png', { type: 'image/png' }));
+          const box = document.querySelector(sel);
+          if (!box) return false;
+          box.focus();
+          box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+          return true;
+        }, box[side]).catch(() => false);
+        await framesMore(f, 90);
+        report(side, 'attach', await f.evaluate(JW.stop).catch(() => null));
+      }
+      prepared.model.release();
+      prepared.model.state.reply = replyWas;
       await f.evaluate(JW.stop).catch(() => {});
     }
     console.log(`  note  ${STEP}: jumps by page and case ${JSON.stringify(tally)}`);
@@ -272,4 +382,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, wanted, turnReply, callFor, outputsIn, STEP };
+module.exports = { run, wanted, turnReply, callFor, outputsIn, escalated, STEP };

@@ -400,6 +400,7 @@ async function run(t) {
       }
     }
 
+    const pillEnds = [];
     if (doing('leftover')) {
       for (const want of [262, 393, 541, 0]) {
         const w = await widthTo(want);
@@ -429,9 +430,13 @@ async function run(t) {
         ok.push(['ended', await phase('ended', { n: 60 })]);
         const got = await watchOff();
         check(ok.every(([, x]) => x), `${label}: a command left running brings the host's pill, and its end takes it away`, ok);
-        judge(label, got);
+        /* The pill's own place and width follow its words, which change as the command starts and ends. */
+        judge(label, got, { only: STILL.filter((p) => p !== 'row>').concat(['row>attach', 'row>slashBtn', 'row>ring', 'row>model-pill', 'row>ideCtx', 'row>infoBtn', 'row>focusBtn', 'row>sound', 'row>send-group', 'row>subBtn']) });
         linesStill(label, got);
+        /* As the turn ends, the pill keeps the command left running: its words do not shrink for a frame and grow back. */
+        if (got) pillEnds.push(...JW.jumps(got, { only: ['row>background.width'], marks: ['turn ended'] }).map((j) => `${label}: ${JW.say(j)}`));
       }
+      check(!pillEnds.length, "leftover: as a turn that leaves a command running ends, the agent map's pill keeps its words, at every width", pillEnds);
     }
 
     if (doing('goal')) {

@@ -261,7 +261,9 @@ function watch(cfg) {
       else if (document.querySelector('[data-composer-surface-variant]')) L = cfg.layouts.official;
     }
     if (document.body && L.find === 'official') officialParts();
-    if (document.body && document.querySelector(L.box)) { started = true; start(); return; }
+    /* Not before the page's own scripts have run: the observers they make and that set things right in the frame they
+       hear of a change (the log kept at its end) run before this one's only if made before it. */
+    if (document.body && document.readyState !== 'loading' && document.querySelector(L.box)) { started = true; start(); return; }
     if (cfg.hook) seeFrames();
     requestAnimationFrame(wait);
   };
