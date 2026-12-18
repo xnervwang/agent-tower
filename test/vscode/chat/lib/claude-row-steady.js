@@ -18,6 +18,15 @@
  *              it does at least twice (chat/media/working-room.js)
  *   channel    on the Claude Code page, a second channel set and then taken away again: the channel picker comes and
  *              goes, and every other part of the row keeps its edges
+ *   selection  on the Claude Code page beside an editor, the editor's selection a file's name, then 2 lines, then 121
+ *              lines, then the name again, with the chat's group at a few shares of the editor area: at each width every
+ *              part of the row but the selection's pill keeps its edges as the pill's words change, and its × is either
+ *              on the pill's line inside it or wholly under it, where the pill clips it out of sight (as the Claude Code
+ *              panel's footer squeezed at its first stage puts it until the pointer is on the pill); never in between
+ *   queue      on the Claude Code page, a held turn with a message queued behind it, during which the program announces
+ *              a retry: the working line grows its note and loses it again, and the queue, read on every frame while it
+ *              shows, keeps its top edge (chat.js keepQueuedLast puts it over the working line while it holds a
+ *              message)
  * The channel setting is put back as it was, and the tabs close.
  */
 const fs = require('fs');
@@ -136,6 +145,120 @@ async function timer(t, c, say) {
   check(frames.length > 0 && span <= tol, `Claude Code: and the time after it keeps its left edge as it does (it moved ${span}px)`, { words, span, first: frames[0], last: frames[frames.length - 1] });
 }
 
+/* In the page: reads the queue's top edge, and whether the working line has a retry's note, on every frame while the
+   queue holds a message (window.__queueSteady). */
+function startQueue() {
+  const st = { on: true, frames: [] };
+  window.__queueSteady = st;
+  const tick = () => {
+    if (!st.on) return;
+    const q = document.getElementById('queued'), s = document.getElementById('status');
+    if (q && q.childElementCount && q.getClientRects().length) {
+      st.frames.push({ top: Math.round(q.getBoundingClientRect().top * 100) / 100, note: !!s && s.hasAttribute('data-retry-note'), statusTop: s ? Math.round(s.getBoundingClientRect().top * 100) / 100 : null });
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return true;
+}
+function stopQueue() {
+  const st = window.__queueSteady;
+  if (!st) return null;
+  st.on = false;
+  return { frames: st.frames, px: 1 / (window.devicePixelRatio || 1) };
+}
+
+/* A retry's note while a message waits in the queue on Claude Code page `c`, `say` adding a line to the turn's file. */
+async function queueRetry(t, c, say) {
+  const { check, until, sleep } = t;
+  await c.send('[turn:claude-page-steady] Hold with a message queued');
+  const busy = await until(() => c.f.evaluate(() => (document.body.dataset.status && document.body.dataset.status !== 'idle' ? true : null)).catch(() => null), 20000);
+  if (!check(!!busy, 'Claude Code: a turn starts and holds, for a message to queue behind')) return;
+  await c.send('Reply with the single word QUEUED');
+  const queued = await until(() => c.f.evaluate(() => (document.getElementById('queued').childElementCount ? true : null)).catch(() => null), 15000);
+  if (!check(!!queued, 'Claude Code: the second message waits in the queue')) { say('end'); return; }
+  await sleep(500);
+  await c.f.evaluate(startQueue);
+  await sleep(500);
+  say('retry 1000');
+  await until(() => c.f.evaluate(() => (document.getElementById('status').hasAttribute('data-retry-note') ? true : null)).catch(() => null), 10000);
+  await sleep(3800);
+  const got = await c.f.evaluate(stopQueue).catch(() => null);
+  say('end');
+  await c.ended('QUEUED', 30000);
+  const frames = got ? got.frames : [];
+  const tol = Math.max(1, got ? got.px : 1) + 0.01;
+  const tops = frames.map((x) => x.top);
+  const span = tops.length ? Math.round((Math.max(...tops) - Math.min(...tops)) * 100) / 100 : null;
+  const noted = frames.filter((x) => x.note).length;
+  console.log(`  note  Claude Code: the queue read in ${frames.length} frames, ${noted} of them with the retry's note; its top ${JSON.stringify(tops.length ? [Math.min(...tops), Math.max(...tops)] : null)}; the working line's top ${JSON.stringify([...new Set(frames.map((x) => x.statusTop))].slice(0, 6))}`);
+  check(noted > 0 && noted < frames.length, 'Claude Code: the working line grows a retry\'s note and loses it again while the message waits', { frames: frames.length, noted });
+  check(frames.length > 0 && span <= tol, `Claude Code: and the queue keeps its top edge as it does (it moved ${span}px)`, { span, first: frames[0], last: frames[frames.length - 1] });
+}
+
+/* In the page: the selection's pill, its × and how the pill clips what is past it, or null while it does not show. */
+function selectionPill() {
+  const pill = document.getElementById('ctxPill'), x = document.getElementById('ctxDrop');
+  if (!pill || pill.hidden || !pill.getClientRects().length) return null;
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const box = (e) => { const b = e.getBoundingClientRect(); return { left: r2(b.left), top: r2(b.top), right: r2(b.right), bottom: r2(b.bottom) }; };
+  const words = document.getElementById('addSelection');
+  return { pill: box(pill), x: x && !x.hidden && x.getClientRects().length ? box(x) : null, clips: getComputedStyle(pill).overflowY !== 'visible',
+    words: words ? words.textContent.trim() : '', fit: (document.getElementById('tools').dataset.fit || ''), width: innerWidth };
+}
+
+/* The selection's pill on Claude Code page `c` beside an editor of file `file` (130 lines). */
+async function selection(t, c, file) {
+  const { check, until, call, sleep } = t;
+  const layout = (share) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', share);
+  const select = (range) => call(`const ed = vscode.window.visibleTextEditors.find((e) => e.document.uri.fsPath === arg.file);
+    if (!ed) return false;
+    ed.selection = new vscode.Selection(arg.range[0], arg.range[1], arg.range[2], arg.range[3]); return true;`, { file, range });
+  const opened = await call(`const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(arg));
+    await vscode.window.showTextDocument(doc, { viewColumn: vscode.ViewColumn.Beside, preserveFocus: false, preview: false }); return true;`, file).catch(() => false);
+  if (!check(!!opened, 'Claude Code: a file opens in an editor beside the chat')) return;
+  const settle = () => c.f.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  const read = async (want) => {
+    let last = '';
+    return until(async () => {
+      await settle();
+      const sp = await c.f.evaluate(selectionPill).catch(() => null);
+      const row = await c.f.evaluate(readRow).catch(() => null);
+      if (!sp || !row || !want(sp.words)) return null;
+      const k = JSON.stringify([sp, row]);
+      if (k === last) return { sp, row };
+      last = k;
+      return null;
+    }, 8000, 150);
+  };
+  const without = (row) => ({ ...row, parts: row.parts.filter((p) => p.name !== 'ctxPill') });
+  const SELECTIONS = [['the file\'s name', [3, 0, 3, 0], (w) => !/lines? selected/.test(w) && !!w], ['2 lines', [3, 0, 4, 5], (w) => /^2 lines/.test(w)],
+    ['121 lines', [3, 0, 123, 2], (w) => /^121 lines/.test(w)], ['the file\'s name again', [5, 0, 5, 0], (w) => !/lines? selected/.test(w) && !!w]];
+  let cut = 0, under = 0;
+  for (const share of [0.5, 0.42, 0.36]) {
+    await layout(share);
+    await sleep(800);
+    await c.again();
+    let first = null;
+    for (const [what, range, want] of SELECTIONS) {
+      await select(range);
+      const got = await read(want);
+      if (!check(!!got, `Claude Code, the chat's group at ${share} of the editor area: the selection's pill shows ${what}`, await c.f.evaluate(selectionPill).catch(() => null))) continue;
+      const { sp, row } = got;
+      if (sp.fit === '1') cut++;
+      const inside = !!sp.x && sp.x.top >= sp.pill.top - 0.5 && sp.x.bottom <= sp.pill.bottom + 0.5;
+      const below = !!sp.x && sp.x.top >= sp.pill.bottom - 0.5;
+      if (below) under++;
+      check(!sp.x || inside || (below && sp.clips), `Claude Code, ${sp.width}px, with ${what} (${sp.words}): the pill's × is on its line inside it, or wholly under it where the pill clips it out of sight`, sp);
+      if (!first) { first = row; continue; }
+      const off = moved(without(first), without(row));
+      check(!off.length, `Claude Code, ${sp.width}px, with ${what}: no other part of the row moves as the pill's words change (${off.join(', ') || 'none'})`, { before: first.parts, now: row.parts });
+    }
+  }
+  console.log(`  note  Claude Code: the selection's pill read squeezed (data-fit 1) ${cut} times, its × under it ${under} times`);
+  await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
+}
+
 /* The channel picker coming and going on Claude Code page `c`: `channels(list)` sets the channels. */
 async function channel(t, c, channels, two) {
   const { check, until } = t;
@@ -178,7 +301,11 @@ async function run(t) {
       check(!!(await c.ended('STILL', 30000)), 'Claude Code: a first turn runs and ends');
       await modes(t, c.f, 'Claude Code');
       await timer(t, c, say);
+      await queueRetry(t, c, say);
       if (check(two.length === 2 && !!two[0].program, 'Claude Code: the stand-in channel is read back from the settings', was)) await channel(t, c, channels, two);
+      const file = path.join(t.folder, 'row-steady-selection.txt');
+      fs.writeFileSync(file, Array.from({ length: 130 }, (_, i) => `line ${i + 1} of the selection's file`).join('\n') + '\n');
+      await selection(t, c, file);
       await shot('claude-row-steady-01', { features: ['claude-row-steady'], part: EDITOR,
         expect: 'A Claude Code chat tab as wide as the editor area after a short turn that replied STILL. Under the message box the row of buttons: at its right end the mode button and the send button, with some empty room left of the mode button where a longer mode name would go; the information and sound buttons left of that, all on one line inside the box.' });
     } finally {
