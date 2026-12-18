@@ -556,9 +556,9 @@ function createCodexWorkPlan({ vscode, storage, log = () => {}, zone = () => '',
    * what is found kept when no step failed and nothing it goes by changed while it was looked at.
    */
   /* The copies of the plugin that the extensions Agent Tower replaces installed are left in Codex's cache;
-     plugin-strays.js dropOldCaches removes that cache once no codex program can still run those copies, reading the
-     text of config.toml in CODEX_HOME `at`, so that this works even when nothing here starts Codex. It runs on every
-     pass, and on every tick, since a codex program started earlier may end only after a pass. */
+     plugin-strays.js dropOldCaches removes their cache folders once no codex program can still run those copies,
+     reading the text of config.toml in CODEX_HOME `at`, so that this works even when nothing here starts Codex. It runs
+     on every pass, and on every tick, since a codex program started earlier may end only after a pass. */
   function lookAtOldCaches(at) {
     if (!at) return;
     require('../../../src/engines/codex/plugin-strays').dropOldCaches(at, null, { starts: cacheStarts }).catch(() => { /* again on the next look */ });

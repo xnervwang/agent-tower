@@ -364,8 +364,8 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
         /* The engine's own toasts, such as a move to another channel waiting for Codex to let go, in the page's notes. */
         else if (ev && ev.type === 'toast' && typeof ev.text === 'string' && ev.text) say({ type: 'note', text: ev.text.slice(0, 500) });
         if (ev && ev.type === 'turnStart') recent.record();
-        /* The window records the message (chat/index.js, as it makes the conversation); this page then gets the prompts
-           again (sendPrompts). */
+        /* The window records the user's message (chat/index.js, as it makes the conversation); this page then gets the
+           prompts again (sendPrompts). */
         if (typedPrompt(ev)) Promise.resolve().then(sendPrompts);
       });
       offConv = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;

@@ -55,10 +55,10 @@
  *                    (REPLACED_MARKETS), <home>/plugins/cache/<marketplace> (`home` being CODEX_HOME), once no codex
  *                    program can still run their hooks. The replaced extensions' last releases take the registration
  *                    out of config.toml but leave the cache, since a conversation that a codex program started earlier
- *                    still runs its hooks from there. The first call that finds config.toml naming neither the
+ *                    still runs that copy's hooks from there. The first call that finds config.toml naming neither the
  *                    marketplace nor a plugin of it writes a record beside this copy's plans (cacheLeftFile) holding
  *                    the time config.toml was last written (or the time of the call, when the call is earlier or the
- *                    file's time cannot be read): a codex program started after it read a config.toml that names
+ *                    file's time cannot be read): a codex program started after that time read a config.toml that names
  *                    nothing of the copy. With `config` null the test is whether the text of <home>/config.toml
  *                    mentions the marketplace's name at all, so that a window can look without starting Codex. A later
  *                    call removes the folder once every codex program of the user that is running started after the

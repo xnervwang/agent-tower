@@ -513,8 +513,8 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
     return (c && c.env && c.env.CODEX_HOME) || env.CODEX_HOME || path.join(ctx.home || os.homedir(), '.codex');
   };
   const lockText = () => { try { return fs.readFileSync(path.join(proc, 'locks'), 'utf8'); } catch (_) { return null; } };
-  /* The holders that keep `id` open now; `text` is the lock list read once for all the rows, null where there is none.
-     */
+  /* The holders that keep `id` open now; `text` is the lock list read once for all the rows, null where there is
+     none. */
   const holdersAt = (id, codexHome, asker, text, locks) => H.holdersOfThread(id, { codexHome, proc, hostPid: asker, hosts, home: ctx.home,
     alive: ctx.alive || H.pidAlive, exclude: [], now: Date.now(), ...(text === null ? {} : { text, locks }) }).filter((h) => !h.leaving && h.place);
   /* id -> { codexHome, asker, places, sign } of the rows last given: `places` [{ label, running }], [] for one with no
@@ -523,7 +523,8 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   let listedAt = 0;
   let stopped = false;
   /* The fields of `id` now, as keptRows() gives them, or null. A turn is taken to run at a place other than
-     `codex exec` if it ran at the place with the same label in the row last given (`was`, its places). */
+     `codex exec` if it ran at the place with the same label in the row last given (`was`, that row's list of
+     places). */
   const placesNow = (id, codexHome, asker, was, text, locks) => {
     const hs = holdersAt(id, codexHome, asker, text, locks);
     if (!hs.length) return null;

@@ -20,10 +20,10 @@
  * (otherCopies). This copy is installed and loaded whatever else Codex loads; status() names the others, so that the
  * window can say a conversation runs both copies' hooks. A copy no installed extension keeps any more, which an
  * uninstalled extension left registered, has its registration taken out (plugin-strays.js, the engine's
- * dropStrayPlugins), as has one of an extension Agent Tower replaces (src/old-extensions.js), installed or not. The
- * plans of such a copy move into this copy's data directory, then and, for one set not to be loaded, at each install
- * (plugin-strays.js takeOverPlans); the first install keeps this copy from loading when the user had Codex stop loading
- * another copy.
+ * dropStrayPlugins), as has one of an extension Agent Tower replaces (src/old-extensions.js), whether or not that
+ * extension is still installed. The plans of such a copy move into this copy's data directory, then and, for one set
+ * not to be loaded, at each install (plugin-strays.js takeOverPlans); the first install keeps this copy from loading
+ * when the user had Codex stop loading another copy.
  *
  * Plans can also be left where no registration points to them: an uninstall copies them into
  * <CODEX_HOME>/agent-work-plan-plans-<time>/ before it removes its plugin, this extension's own as well as that of the

@@ -586,10 +586,10 @@ function create(api) {
     for (const [id, at] of listedAt) if (at <= listedNow - keepMs) listedAt.delete(id);
     for (const { info, thread: t } of out) {
       const r = replies.get(info.id);
-      /* A row whose reading has not come yet gets `detail: false`, so that the list counts no reply unread until it
-         comes (docs/protocol.md detail). Its last activity is Codex's last write of the thread, and it has no time the
-         user last wrote, which the start of its last turn would only guess. The list is told to read again once the
-         reading comes. */
+      /* A row whose reading has not come yet gets `detail: false`, so that the list counts no reply unread until the
+         reading comes (docs/protocol.md detail). Its last activity is Codex's last write of the thread, and it has no
+         time the user last wrote, which the start of its last turn would only guess. The list is told to read again
+         once the reading comes. */
       if (!r && wanted(info, t, scope)) {
         info.detail = false;
         info.lastActiveAt = secondsToMs(t.updatedAt) || info.lastActiveAt;

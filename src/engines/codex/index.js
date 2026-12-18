@@ -292,9 +292,9 @@ function createEngine(ctx = {}) {
   /* The window and the conversation host both name the engine at the start of each line it logs. */
   const log = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
   /* What the engine keeps for every window goes into its own folder for the whole machine (ctx.dataDir). What the VS
-     Code profiles' storage folders held is brought in once, before anything here reads it (the merge is done when the
-     call below returns). ctx.storageDir is still where earlier-colors.js finds VS Code's own storage next to it, and
-     where an earlier build may have downloaded a Python (plugin.js). */
+     Code profiles' storage folders held is brought in once, before anything here reads it (the merge is done when
+     mergeOnce returns). earlier-colors.js reads VS Code's own storage beside ctx.storageDir, and an earlier build may
+     have downloaded a Python into ctx.storageDir (plugin.js). */
   const dataDir = ownDir(ctx);
   if (ctx.dataDir) mergeOnce({ to: ctx.dataDir, from: profileStorageDirs(ctx.storageDir), log });
   const baseEnv = ctx.env || process.env;

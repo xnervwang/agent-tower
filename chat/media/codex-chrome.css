@@ -1491,11 +1491,11 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
   min-width: 0;
 }
 /* While the models load on a conversation's page, the model pill gives up room before the row's other parts, so that
-   its loading bar, wider than most model names, does not push the row onto a second line (codex-chrome.js fitWords). In
-   a box wider than 400px the Plan and IDE context labels get room before the bar, and the bar before the spacer between
-   the row's two parts: at its full width the bar would cut those labels short. None of this applies while
-   codex-chrome.js lays the row out for the model's name (#tools data-cx-guess), when the bar is given the name's width.
-   */
+   its loading bar, wider than most model names, does not push the row onto a second line (codex-chrome.js fitWords).
+   In a box wider than 400px the Plan and IDE context labels get room before the bar, and the bar before the spacer
+   after the agent map's pill (below): at its full width the bar would cut those labels short. None of this applies
+   while codex-chrome.js lays the row out for the model's name (#tools data-cx-guess), when the bar is given the name's
+   width. */
 body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-model-state="loading"]) {
   flex-shrink: 9999;
 }
@@ -1791,8 +1791,8 @@ body[data-agent="Codex"] #dock > .question.cc-ask.docked:not(.settled) {
   width: 100%;
 }
 /* Once the question is answered, a choice's row has two columns (chat.css). The user's own answer goes in the second,
-   where a picked choice's name goes. Left in the third column, where it sits while the question is open, the box it was
-   typed in made a column of its own at the row's end, as wide as the box's starting size, and cut the answer off. */
+   where a picked choice's name goes. Left in the third column, where it sits while the question is open, the text box
+   made a column of its own at the row's end, as wide as its starting size, and cut the answer off. */
 body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
   grid-column: 2;
   margin: 0;

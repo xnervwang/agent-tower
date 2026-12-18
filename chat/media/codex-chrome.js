@@ -2024,8 +2024,8 @@
 
     /* ---- the header ---- */
     /* In a tab the page has the header every page has there (#pageHead, src/ui/chat-panel.js), as the Claude Code panel
-       has one: its title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that panel
-       has no counterpart of, go first among the header's buttons. Codex's Recent chats and New chat have no place
+       has one: the header's title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that
+       panel has no counterpart of, go first among the header's buttons. Codex's Recent chats and New chat have no place
        there: the conversation list shows Codex's conversations, including those in progress, and can start a new one. A
        sub-agent's page has the back button before its title there, and the title is the sub-agent's mark and name.
        Elsewhere (the sidebar) the page draws Codex's own header, with all four of its buttons. */
@@ -2286,10 +2286,10 @@
     let whereNow = { git: true, branch: '', started: null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     /* Before its first state (chat.js's head, null until then), the page cannot tell whether the conversation has
-       started unless the host has said so (`started`). Until the head or the host tells, Work locally is not hidden:
-       the host's word that the folder is in no git repository often comes first, and an opened conversation's button
-       would vanish for a frame and come back. When the host says a new conversation has not started, the button goes at
-       once instead of showing for those frames. */
+       started unless the host has said so (`whereNow.started`). Until the head or the host tells, Work locally is not
+       hidden: the host's word that the folder is in no git repository often comes first, and an opened conversation's
+       button would vanish for a frame and come back. When the host says a new conversation has not started, the button
+       goes at once, without waiting for the first state. */
     function paintWhere() {
       const h = typeof deps.head === 'function' ? deps.head() : null;
       const known = !!(h && h.status) || typeof whereNow.started === 'boolean';
