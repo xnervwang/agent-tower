@@ -8080,27 +8080,44 @@
     if (sup) delete node.dataset.peerSlot; else node.dataset.peerSlot = String(slotOf(s));
   }
   /* The colour of sender `s`'s mark in this conversation: the next of the palette's PEER_SLOTS for each sender in the
-     order its mark is first drawn, which is the order the senders first speak in the conversation as it is drawn, and
-     kept with the conversation (ViewState peerOrder), so that a sender keeps its colour when the page is drawn again,
-     with only the latest turns or with the earlier ones put in above. A supervisor keeps its purple (markSender). */
-  let peerOrder = null;
+     order it first spoke, as the machine keeps it for the conversation (src/host/peer-order.js), which the panel gives
+     the page before it draws the conversation ('peerOrder'), so that every tab, window and reopening draws a sender in
+     the same colour, with only the latest turns drawn or with the earlier ones put in above. A sender the machine has
+     no place for yet goes after the others here at once and is told to the panel, whose answer, the order as the
+     machine has it then, is the one drawn. A supervisor keeps its purple (markSender). */
+  let peerOrder = [];
   let peerFor = null;
+  /* The order the panel gave for a conversation the page is about to show (the sidebar's next one), until it shows it. */
+  let peerAhead = null;
   function slotOf(s) {
     const conv = document.body.dataset.conversation || '';
-    if (peerOrder === null || peerFor !== conv) {
-      const own = window.ViewState ? window.ViewState.own(api.getState(), conv, AGENT) : {};
-      peerOrder = Array.isArray(own.peerOrder) ? own.peerOrder.filter((k) => typeof k === 'string').slice(0, 200) : [];
+    if (peerFor !== conv) {
+      peerOrder = peerAhead && peerAhead.conv === conv ? peerAhead.keys.slice() : [];
       peerFor = conv;
+      peerAhead = null;
     }
     const key = P.peerKey(s);
     let i = peerOrder.indexOf(key);
     if (i < 0) {
       peerOrder.push(key);
       i = peerOrder.length - 1;
-      if (peerOrder.length <= 200) keep({ peerOrder: peerOrder.slice() });
+      api.postMessage({ type: 'peerOrder', keys: [key] });
     }
     return i % P.PEER_SLOTS;
   }
+  window.addEventListener('message', (e) => {
+    const m = e && e.data;
+    if (!m || m.type !== 'peerOrder' || !Array.isArray(m.keys)) return;
+    const conv = document.body.dataset.conversation || '';
+    const kept = m.keys.filter((k) => typeof k === 'string');
+    if (typeof m.conversation === 'string' && m.conversation && conv && m.conversation !== conv) { peerAhead = { conv: m.conversation, keys: kept }; return; }
+    /* The senders drawn here that the answer does not have yet keep their turn after the machine's. */
+    const next = [...kept, ...(peerFor === conv ? peerOrder.filter((k) => !kept.includes(k)) : [])];
+    const changed = peerFor !== conv || next.length !== peerOrder.length || next.some((k, i) => k !== peerOrder[i]);
+    peerOrder = next;
+    peerFor = conv;
+    if (changed) paintSenders();
+  });
   /* A message someone other than the user sent, as one member's message in a group chat: a round mark with the first
      letter of the sender's name in its colour, then above the words the name, what the sender is to this conversation
      (P.speakerTag) and the time it came. The name opens the sender's conversation, or for a subagent its card and for a

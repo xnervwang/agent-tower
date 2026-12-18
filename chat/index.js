@@ -777,6 +777,9 @@ function start(context, log, gate, channel, core) {
       if (Array.isArray(marks) && marks.length) require('./src/ui/fork-marks').hold(id, marks);
     },
   };
+  /* The order other conversations' senders first spoke in each conversation, for the colours of their marks, every
+     window's (src/host/peer-order.js). */
+  const peerOrder = memo ? require('./src/host/peer-order').createPeerOrder({ memo }) : null;
   /* The slash commands each agent listed last, for its folder and channel (ChatPanel's commandsStore). */
   const knownCommands = require('./src/host/known-commands');
   const commandsStore = context.workspaceState && typeof context.workspaceState.get === 'function' ? knownCommands.createCommandsStore({ state: context.workspaceState }) : null;
@@ -1160,6 +1163,7 @@ function start(context, log, gate, channel, core) {
       worktreeMaybe: outsideFolder(barFolder),
       trustGate: conv.engine === 'claude' ? folderTrust : null,
       commandsStore,
+      peerOrder,
       recent: () => recentConversations(conv.id),
       /* A Claude Code conversation's bar follows it into the worktree it entered with EnterWorktree, as the panel's does:
          the folder its transcript's last message was written in, else the one it started in. */

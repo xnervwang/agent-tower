@@ -9,7 +9,7 @@
  * step turns it on and reloads. A stand-in for Claude Code Plus's source is registered as lib/messages.js registers it:
  * its conversation "Fleet lead" supervises this extension's conversations. Fleet lead sends a conversation in the host a
  * message by writing a request into Agent Tower's request folder, the way the shared messaging.py does. The page draws
- * it as its supervisor's, not as another conversation's: its round mark in the supervisor's purple rather than grey, and
+ * it as its supervisor's, not as another conversation's: its round mark in the supervisor's purple rather than a palette colour, and
  * beside the name that it is the supervisor's and not the user's. The setting goes back off.
  */
 const fs = require('fs');
@@ -23,7 +23,7 @@ const CC = 'fa4efa4e-3333-4000-8000-000000000003';
 const LEAD = 'fa4efa4e-4444-4000-8000-000000000004';
 const CX = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a62';
 const WORDS = 'Hold the merge until the nightly run is green.';
-/* The supervisor's purple (chat.css .peer-sup) in a dark theme; another conversation's mark with no title colour is grey. */
+/* The supervisor's purple (chat.css .peer-sup) in a dark theme, which no other conversation's mark takes: theirs take a palette's colours in turn. */
 const PURPLE = 'rgb(192, 132, 252)';
 
 /* t: { page, call, ext, check, shot, until, sleep, frameWith, reload, front, folder, home, standIns } */
@@ -88,7 +88,7 @@ async function run(t) {
     await f.evaluate(() => { const l = document.getElementById('log'); l.scrollTop = l.scrollHeight; });
     await page.mouse.move(2, 450);
     await shot('hs1-host-supervisor-message', { part: EDITOR, features: ['message from another conversation', 'background conversations'],
-      expect: 'A chat tab of a conversation that runs in the conversation host: the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready", then Fleet lead\'s message "Hold the merge until the nightly run is green." drawn as the supervisor\'s: a small round purple mark with "F" at its left, over the words the name "Fleet lead" in the link colour, "supervisor · not from you" and the time beside it, and the words in a grey bubble; the mark is purple, not the grey of another conversation\'s with no title colour.' });
+      expect: 'A chat tab of a conversation that runs in the conversation host: the user\'s own "Reply with only the word ready." in a box with a blue bar and its reply "ready", then Fleet lead\'s message "Hold the merge until the nightly run is green." drawn as the supervisor\'s: a small round purple mark with "F" at its left, over the words the name "Fleet lead" in the link colour, "supervisor · not from you" and the time beside it, and the words in a grey bubble; the mark is purple, not one of the blue, green or orange marks other conversations take.' });
     await call(DISPOSE);
   });
   await done();
