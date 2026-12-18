@@ -2408,6 +2408,15 @@
     }
     paintGoal();
     if (toolsRow && typeof MutationObserver === 'function') new MutationObserver(paintGoal).observe(toolsRow, { childList: true });
+    /* The agent map's pill ("1 terminal", "goal paused") comes and goes with what runs in the background, a command of
+       the running turn among them, and Codex's own footer has nothing that does. Where chat.js puts it, after the
+       context ring, it moved the model's pill and IDE context aside each time it came and back each time it went; so
+       on a Codex page it goes at the end of the row's left part, right before its spacer, where it takes only the
+       spacer's room and the parts before it keep their places. On the line a wider row adds under itself, and in the
+       narrow box, codex-chrome.css places it. */
+    const pillEl = $('background');
+    const spacerEl = toolsRow && typeof toolsRow.querySelector === 'function' ? toolsRow.querySelector(':scope > .spacer') : null;
+    if (pillEl && spacerEl && pillEl.parentNode === toolsRow && pillEl.nextElementSibling !== spacerEl) spacerEl.before(pillEl);
     /* Like Codex's, the message box's placeholder stays on one line and ends in an ellipsis: the page draws a layer
        over the empty box with the same text, kept in step with it, while the textarea's own placeholder stays for
        screen readers (codex-chrome.css .cx-input-hint). The layer goes right after the box, where chat.js has put the
@@ -2580,6 +2589,11 @@
       };
       let width = -1;
       if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (row.clientWidth !== width) { width = row.clientWidth; later(); } }).observe(row);
+      /* The page resized, as it is each time its tab or the side bar is made wider or narrower: the row is laid out for
+         its new width at once. The resize event comes before the frame is laid out, while the observer above hears of
+         the new width only once the frame has been laid out with the old width's marks, and the row would be drawn so
+         for that frame (a part squeezed, or a line too many) before it is laid out again on the next. */
+      window.addEventListener('resize', () => { if (row.clientWidth !== width) { width = row.clientWidth; fitWords(); } });
       /* Its parts shown or hidden, their words and classes; not data-cx-icons, which this sets. */
       if (typeof MutationObserver === 'function') {
         new MutationObserver(later).observe(row, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style'] });

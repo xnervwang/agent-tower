@@ -228,18 +228,19 @@ async function run(t) {
     };
     /* Checks what the watch `got` of case `name` kept: no part of `only` jumps back or moves unasked in the marks
        other than `skip`, and logs every jump of any part as a note. Keeps the readings. */
-    const judge = (name, got, { only = STILL, skip = ['typing', 'start'], unasked = true } = {}) => {
-      if (!got) { check(false, `${name}: the page was read on every frame`); return []; }
-      fs.writeFileSync(path.join(keep, `${name.replace(/[^\w.-]+/g, '_')}.json`), JSON.stringify(got));
-      const marks = [...new Set(got.marks.map((m) => m.name))].filter((m) => !skip.includes(m));
-      const every = JW.jumps(got, { marks });
-      for (const j of every.slice(0, 60)) console.log(`  note  ${name}: ${j.kind} ${JW.say(j)}`);
-      if (every.length > 60) console.log(`  note  ${name}: and ${every.length - 60} more jumps`);
-      tally[name] = every.length;
+    /* `marks` (the case's own when not given) are the marks whose frames are checked; `as` names the check. */
+    const judge = (name, got, { only = STILL, skip = ['typing', 'start'], unasked = true, marks = null, as = name } = {}) => {
+      if (!got) { check(false, `${as}: the page was read on every frame`); return []; }
+      if (as === name) fs.writeFileSync(path.join(keep, `${name.replace(/[^\w.-]+/g, '_')}.json`), JSON.stringify(got));
+      const read = marks || [...new Set(got.marks.map((m) => m.name))].filter((m) => !skip.includes(m));
+      const every = JW.jumps(got, { marks: read });
+      for (const j of every.slice(0, 60)) console.log(`  note  ${as}: ${j.kind} ${JW.say(j)}`);
+      if (every.length > 60) console.log(`  note  ${as}: and ${every.length - 60} more jumps`);
+      tally[as] = every.length;
       const back = every.filter((j) => j.kind === 'back' && only.some((p) => j.key.startsWith(p)));
       const loose = unasked ? every.filter((j) => j.kind === 'unasked' && only.some((p) => j.key.startsWith(p))) : [];
-      check(!back.length, `${name}: no part of the box, its row, the bars or the log's sides moves and comes back within ${JW.BACK_MS}ms (${back.length} did)`, back.slice(0, 20).map(JW.say));
-      if (unasked) check(!loose.length, `${name}: and none moves while nothing on the page changed (${loose.length} did)`, loose.slice(0, 20).map(JW.say));
+      check(!back.length, `${as}: no part of the box, its row, the bars or the log's sides moves and comes back within ${JW.BACK_MS}ms`, { count: back.length, jumps: back.slice(0, 20).map(JW.say) });
+      if (unasked) check(!loose.length, `${as}: and none moves while nothing on the page changed`, { count: loose.length, jumps: loose.slice(0, 20).map(JW.say) });
       return every;
     };
     /* A picture of the editor area (or of the side bar) beside the readings, for the notes. */
@@ -522,7 +523,10 @@ async function run(t) {
         await framesMore(40);
       }
       const got = await watchOff();
-      judge('width changes', got, { unasked: false });
+      if (got) fs.writeFileSync(path.join(keep, 'width_changes.json'), JSON.stringify(got));
+      /* A row wider than the narrow box is laid out by codex-chrome.js, the narrow box's by composer-fit.js. */
+      judge('width changes', got, { unasked: false, marks: ['to 541', 'to the editor area'], as: 'width changes to a row wider than the narrow box' });
+      judge('width changes', got, { unasked: false, marks: ['to 393', 'to 300', 'to 262'], as: 'width changes within the narrow box' });
     }
 
     if (doing('side')) {

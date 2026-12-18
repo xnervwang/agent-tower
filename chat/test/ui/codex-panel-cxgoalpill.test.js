@@ -6,10 +6,11 @@
 /*
  * The agent map's pill on a Codex conversation's page ("goal paused", "goal blocked"). In the narrow box, where the
  * model's name has a line of its own over the buttons, the pill goes on a line under the buttons, at its right end, so
- * that the buttons keep the room they have without it. In a wider box it goes in the row after the context ring where
- * the row has room for it, else with the ring at the right end of the line under the row, as the official panel puts it
- * on the line it adds under Codex's composer footer (media/codex-chrome.css, codex-panel-cx101bar.test.js). Its dot is
- * grey for a goal alone, as on the official panel.
+ * that the buttons keep the room they have without it. In a wider box it goes at the end of the row's left part, right
+ * before its spacer, where the row has room for it, else with the ring at the right end of the line under the row, just
+ * left of the ring, so that neither the parts before it in the row nor the ring move aside as it comes and goes
+ * (media/codex-chrome.js, media/codex-chrome.css, codex-panel-cx101bar.test.js). Its dot is grey for a goal alone, as on
+ * the official panel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -46,8 +47,17 @@ test('in the narrow box a shown pill leaves the buttons\' line for a line under 
   assert.ok(row, 'the row makes room for that line');
   assert.equal(decl(row, 'position'), 'relative');
   assert.ok(parseFloat(decl(row, 'padding-bottom')) >= 5 + 18 + 2, 'a line as high as the pill (18px) under the buttons');
-  const ring = Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] #ring'), 'order'));
-  assert.ok(Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] > #background'), 'order')) > ring, 'wider, after the ring on the line under the row');
+  const ring = ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] #ring');
+  assert.ok(Number(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line] > #background'), 'order')) < Number(decl(ring, 'order')), 'wider, just before the ring on the line under the row');
+  assert.equal(decl(ring, 'margin-left'), 'auto', 'the ring at that line\'s right end');
+  assert.equal(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line]:not([data-map-off]) > #background:not([hidden]):not(.solo)'), 'margin-left'), 'auto', 'a shown pill takes the line\'s room before it');
+  assert.equal(decl(ruleOf(CSS, 'body.cx-chrome #tools[data-cx-line]:not([data-map-off]):has(> #background:not([hidden]):not(.solo)) #ring'), 'margin-left'), '0', 'and the ring stays at the right end after it');
+});
+
+test('in a wider box\'s row the pill ends the left part, right before the spacer, so the parts before it stay put', () => {
+  const OWN = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.js'), 'utf8');
+  assert.match(OWN, /const pillEl = \$\('background'\);/);
+  assert.match(OWN, /if \(pillEl && spacerEl && pillEl\.parentNode === toolsRow && pillEl\.nextElementSibling !== spacerEl\) spacerEl\.before\(pillEl\);/);
 });
 
 test('the map that holds only a goal, blocked or paused, dots its pill grey, as Codex Plus does', () => {

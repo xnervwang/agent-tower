@@ -9,12 +9,14 @@
  * first Codex channel. At each width of the page (262 to 786px) the row under the message box is laid out as the
  * official panel's footer is with its pill (Dark 2026, an editor tab): on pages 440 to 566 pixels wide the row keeps
  * +, /, the model's name, IDE context, the approval mode and the send button, and a line under it holds the
- * information, Focus view and sound buttons at its left and the context ring and the pill at its right end; 786 pixels
- * wide every part is on one line, the pill after the ring; in the narrow box (262 to 393) the model's name has a line of
+ * information, Focus view and sound buttons at its left and the pill then the context ring at its right end; 786 pixels
+ * wide every part is on one line, the pill at the end of its left part, right before the information button, so that
+ * no part moves aside as it comes and goes; in the narrow box (262 to 393) the model's name has a line of
  * its own over the buttons, and the pill goes at that line's right end where it has room left for it, on pages 346 and
  * 393 pixels wide, so that the row keeps two lines as the official footer does there; on one 262 pixels wide, where the
  * context ring has gone up to that line too, the pill has a line of its own under the buttons, at its right end
- * (media/composer-fit.js, data-map-up). Where the pill ends a line, its right edge is level with the send button's.
+ * (media/composer-fit.js, data-map-up). Where the pill ends a line, its right edge is level with the send button's; on
+ * the line under a wider row the ring ends it, its right edge level with the send button's.
  * Nothing runs past the row; no word in it is cut short: the model's name whole, and as in the official footer the
  * approval mode shows its icon alone up to 440 pixels and its words from 500, and IDE context its icon alone up to 346
  * and its words from 393; the pill's dot is the map's idle grey; the context ring is followed by the share of the
@@ -85,6 +87,7 @@ function measure(w) {
     lines: lines.map((l) => l.parts.map((p) => p.what)),
     overflow: tools.scrollWidth > tools.clientWidth + 1, sendInside: send.left >= tr.left - 0.5 && send.right <= tr.right + 0.5,
     pillRight: Math.round((tr.right - pr.right) * 10) / 10, sendRight: Math.round((tr.right - send.right) * 10) / 10, pillInside: pr.left >= tr.left - 0.5 && pr.right <= tr.right + 0.5,
+    ringRight: Math.round((tr.right - document.getElementById('ring').getBoundingClientRect().right) * 10) / 10,
     pillCut: cut(sum), pillText: sum ? sum.textContent : '',
     model: { words: words(model), cut: cut(model) }, mode: { words: words(mode), cut: cut(mode) }, ide: { words: words(ide), cut: cut(ide) },
     dot: bg.dataset.dot, dotColour: sum ? getComputedStyle(sum, '::before').backgroundColor : '', grey,
@@ -121,12 +124,12 @@ function placed(m) {
   const atEnd = m.pillInside;
   if (m.layout === 'row') {
     const line = m.lines[0] || [];
-    return m.lines.length === 1 && line.indexOf('background') === line.indexOf('ring') + 1;
+    return m.lines.length === 1 && line.indexOf('background') >= 0 && line.indexOf('background') === line.indexOf('infoBtn') - 1;
   }
   if (m.layout === 'line') {
     const [row, under] = m.lines;
     return m.lines.length === 2 && ['attach', 'slashBtn', 'model', 'send'].every((x) => row.includes(x))
-      && under.slice(-2).join(' ') === 'ring background' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'sound'].includes(x)) && atEnd;
+      && under.slice(-2).join(' ') === 'background ring' && under.slice(0, -2).every((x) => ['infoBtn', 'focusBtn', 'sound'].includes(x)) && atEnd;
   }
   /* In the narrow box the model's name is on a line over the buttons, and + and / are on the send button's line. Where
      the model's line has room, the pill is last on it and the row has two lines; otherwise the pill is alone under the
@@ -137,9 +140,11 @@ function placed(m) {
   }
   return last.length === 1 && last[0] === 'background' && at('model') < at('send') && at('send') === at('attach') && atEnd;
 }
-/* In every layout but one line, the pill's right edge within 3px of the send button's: the pill's round end a couple
-   of pixels in from the button's corner still reads as level. */
-const pillLevel = (m) => !!m && (m.layout === 'row' || (m.pillRight > 0 && Math.abs(m.pillRight - m.sendRight) <= Math.max(3, m.px || 1)));
+/* In the narrow box the pill's right edge within 3px of the send button's: the pill's round end a couple of pixels in
+   from the button's corner still reads as level. On the line under a wider row the ring ends the line, level so. */
+const pillLevel = (m) => !!m && (m.layout === 'row' || (m.layout === 'line'
+  ? m.ringRight >= 0 && Math.abs(m.ringRight - m.sendRight) <= Math.max(3, m.px || 1)
+  : m.pillRight > 0 && Math.abs(m.pillRight - m.sendRight) <= Math.max(3, m.px || 1)));
 /* The words of the row whole, as the official footer has them at that width. */
 function wordsAsOfficial(m) {
   if (!m || m.model.cut || m.mode.cut || m.ide.cut || !m.model.words) return false;
@@ -205,13 +210,13 @@ async function run(t) {
           || await chat.evaluate(measure, w);
         const where = { narrow: UP_AT(w) ? 'in the narrow box two lines: the model\'s name over the buttons and the pill at the right end of the model\'s line'
           : 'in the narrow box the model\'s name and the ring on a line over the buttons, and the pill on its own line under them, at the right end',
-          line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the context ring then the pill at its right end',
-          row: 'every part on one line, the pill right after the context ring' }[LAYOUT_AT(w)];
+          line: 'the row keeps +, /, the model\'s name and the send button, and the line under it holds the information, Focus view and sound buttons at its left and the pill then the context ring at its right end',
+          row: 'every part on one line, the pill at the end of its left part, right before the information button' }[LAYOUT_AT(w)];
         check(placed(m), `${w}px, ${word}: ${where}, as the official footer lays it out`, m);
         check(!m.overflow && m.sendInside, `${w}px, ${word}: nothing runs past the row, the send button inside it`, m);
         if (m.layout !== 'row') {
-          check(pillLevel(m), `${w}px, ${word}: the pill's right edge is level with the send button's`,
-            { pillRight: m.pillRight, sendRight: m.sendRight, lines: m.lines });
+          check(pillLevel(m), `${w}px, ${word}: the right edge of what ends the pill's line (the pill, or the ring on the line under a wider row) is level with the send button's`,
+            { pillRight: m.pillRight, ringRight: m.ringRight, sendRight: m.sendRight, lines: m.lines });
         }
         check(!m.pillCut && m.pillText === word, `${w}px, ${word}: the pill's words are whole`, m);
         check(wordsAsOfficial(m), `${w}px, ${word}: the model's name whole, the approval mode ${w <= 440 ? 'its icon alone' : 'its words whole'} and IDE context ${w <= 346 ? 'its icon alone' : 'its words whole'}, none cut short, as the official footer`, m);
@@ -224,7 +229,7 @@ async function run(t) {
     await chat.evaluate(widen, 440);
     await page.mouse.move(2, 450);
     await shot('cxgp1-goal-blocked-440', { features: ['codex goal pill'], part: EDITOR,
-      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide, at the tab\'s left edge. Inside the message box, under its field, two lines: the first holds +, /, the model\'s full name, IDE context with its words in full, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end under the send button, the round context ring with the share in use after it, such as "0%", then the "goal blocked" pill, its dot grey. No word is cut short and nothing runs past the box.' });
+      expect: 'A Codex conversation tab whose goal bar over the message box says the goal is blocked; the page is 440px wide, at the tab\'s left edge. Inside the message box, under its field, two lines: the first holds +, /, the model\'s full name, IDE context with its words in full, then at the right the approval mode as its hand icon alone and the send button; the second holds the information, Focus view and sound buttons at its left and, at its right end, the "goal blocked" pill, its dot grey, then under the send button the round context ring with the share in use after it, such as "0%". No word is cut short and nothing runs past the box.' });
     await chat.evaluate(widen, 0);
     /* Work locally depends on the window's width, which its rule reads: the conversation's editor group is made as wide
        as each page, with an empty group beside it. */
