@@ -277,6 +277,11 @@ async function selection(t, c, file) {
         const [k, prev] = [...seen].pop();
         const refit = moved(without(prev), without(row));
         if (refit.length) console.log(`  note  Claude Code, ${sp.width}px: from ${k} to ${what} the row is fitted again (data-fit ${JSON.stringify(sp.fit)}): ${refit.join(', ')}`);
+        /* Fitted once for each kind of the pill's words, the row keeps the fit that takes more off it (composer-fit.js
+           held): the pill going back to the file's name moves nothing. */
+        if (what === 'the file\'s name again') {
+          check(!refit.length, `Claude Code, ${sp.width}px, from ${k} back to ${what}: no other part of the row moves as the pill goes back to the other kind of words (${refit.join(', ') || 'none'})`, { before: prev.parts, now: row.parts });
+        }
       }
       seen.set(what, row);
       if (!like || !seen.has(like)) continue;
