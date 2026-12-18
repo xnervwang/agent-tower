@@ -24,6 +24,8 @@
  *                                    conversation's page an effort picked too, on an open conversation not
  *   the metadata warning             Codex's warning that a model has no metadata in its catalog, a warning toast in
  *                                    Codex's words each time Codex sends it
+ *   a sign-in                        wanted only on the openai provider with no account, as Codex answers
+ *                                    account/read, so that a provider of its own gets the conversation's page in a tab
  */
 const fs = require('fs');
 const path = require('path');
@@ -146,6 +148,13 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const kept = await other.engine.createSession('/w', { standby: true });
       eq(kept.getModel(), 'codex/gpt-test', 'with another provider config.toml\'s model stays');
       kept.dispose();
+    });
+
+    await section('whether Codex wants a sign-in', async () => {
+      const needed = async (name, state) => (await make(`signin-${name}`, state).engine.signInState({})).needed;
+      eq([await needed('local', { config: { model: 'gpt-test', model_provider: 'local' } }), await needed('bedrock', { config: { model: BEDROCK, model_provider: 'bedrock' } }),
+        await needed('openai', { config: { model: 'gpt-5.5' } }), await needed('apikey', { config: { model: 'gpt-5.5' }, account: 'apikey' })], [false, false, true, false],
+        'a provider of its own takes no OpenAI sign-in; the openai provider wants one while Codex has no account');
     });
 
     for (const method of ['configRequirements/read', 'permissionProfile/list']) {
