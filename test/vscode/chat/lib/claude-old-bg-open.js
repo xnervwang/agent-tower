@@ -22,6 +22,9 @@
  * O3. A conversation open in its tab starts a `claude --bg` session (the stand-in's turn t7-bg-ends) and the session
  *     then fails: the conversation is told once, in a notice of the engine's own that names the job. A minute later,
  *     after a window reload and after its tab is closed and opened again, it has still been told once.
+ * O4. With a conversation corpus (--corpus, test/vscode/lib/corpus.js), its two smallest conversations of the bg-job
+ *     shape in the window's folder (a turn that started a `claude --bg` session, with the session's record) are opened
+ *     too, and again after a window reload: their program is sent no message.
  * The token mode and the settings are put back as they were, and the processes the step started are stopped.
  */
 const fs = require('fs');
@@ -126,9 +129,19 @@ function readLog() {
   return { status: document.body.dataset.status || '', log: log ? log.textContent.replace(/\s+/g, ' ').trim() : '' };
 }
 
-/* t: { page, call, check, shot, until, sleep, reload, folder, root, home, out } */
+/* The corpus's conversations of the bg-job shape that O4 opens: in the window's folder, the two smallest. */
+function corpusPicks(corpus, folder) {
+  const corpusHome = require('../../lib/corpus');
+  let convs = [];
+  try { convs = fs.readFileSync(path.join(corpus.home, 'conversations.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)); } catch (_) { return []; }
+  const sizeOf = (c) => { try { return fs.statSync(corpusHome.movedPath(corpus, c.file)).size; } catch (_) { return Infinity; } };
+  return convs.filter((c) => c.agent === 'claude' && c.shape === 'bg-job' && c.kind !== 'subagent' && c.file
+    && path.resolve(corpusHome.movedPath(corpus, c.folder)) === path.resolve(folder)).sort((a, b) => sizeOf(a) - sizeOf(b)).slice(0, 2).map((c) => ({ key: c.key, sessionId: c.id }));
+}
+
+/* t: { page, call, check, shot, until, sleep, reload, folder, root, home, out, corpus } */
 async function run(t) {
-  const { page, call, check, shot, until, sleep, reload, folder, root, home, out } = t;
+  const { page, call, check, shot, until, sleep, reload, folder, root, home, out, corpus } = t;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const globalOf = (key) => call('return vscode.workspace.getConfiguration().inspect(arg).globalValue;', key);
   const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
@@ -199,6 +212,30 @@ async function run(t) {
       const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
       return { trusted: t.trusted };`, folder);
     if (!check(!!trust && trust.trusted, 'old-bg-open: the workspace folder is trusted for Claude Code, as Claude Code records it', trust)) return;
+
+    // O4. The corpus's bg-job conversations, opened, and opened again after a window reload.
+    const picks = corpus ? corpusPicks(corpus, folder) : [];
+    if (corpus) {
+      await call('await vscode.workspace.getConfiguration().update("agentTower.tokenMode", arg, vscode.ConfigurationTarget.Global); return true;', 'all');
+      await setting('agentTower.chat.claude.detachedEndNotices', true);
+      observed.corpus = { picks, opened: [], reopened: [] };
+      check(picks.length === 2, 'old-bg-open corpus: the corpus has two conversations of the bg-job shape in the window\'s folder', picks);
+      for (const round of ['opened', 'reopened']) {
+        if (round === 'reopened') { await closeAll(); await reload(); await until(() => call('return true;').catch(() => null), 60000, 500); }
+        for (const c of picks) await open(c.sessionId);
+        await sleep(SETTLE_MS);
+        for (const c of picks) {
+          const r = { key: c.key, sessionId: c.sessionId, ...sentTo(c.sessionId) };
+          const s = await shown(c.sessionId);
+          r.page = s ? { status: s.status, turnRan: s.log.includes(TURN.closing), finished: /background job/.test(s.log) } : null;
+          observed.corpus[round].push(r);
+          check(!r.received.length && !!r.page && !r.page.turnRan && !r.page.finished,
+            `old-bg-open corpus: ${round === 'opened' ? 'opening' : 'after a window reload, opening again'} the corpus conversation ${c.key} sends its program no message and adds no background job's message to its page`, r);
+        }
+        keep();
+      }
+      await closeAll();
+    }
 
     // O1. Each kind of old conversation, opened with the notices set each way.
     for (const [si, set] of SETS.entries()) {
