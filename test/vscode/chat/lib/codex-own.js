@@ -13,7 +13,7 @@
  * with no row of the review's own), its proposed plan as the row "Codex's plan <title>" whose title opens the plan's
  * tab, a review as a line across the log, the warning the turn's hooks gave above the message box with the turn's Hook
  * stats, the folded hook feedback, whose Hook feedback link opens the Codex settings at the layer of the hook that gave
- * it, and Agent Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's
+ * it, a message a UserPromptSubmit hook blocked with the hook's warning line, and Agent Tower notice, the wake-up badge, a plan update's explanation, and a permission request with Codex's
  * answers in its order, which a number key answers.
  */
 const fs = require('fs');
@@ -29,6 +29,8 @@ const DIFF = ['diff --git a/note.txt b/note.txt', '--- a/note.txt', '+++ b/note.
 /* The files of the turn's diff, as the engine names them with the diff (src/engines/codex/mapper.js). */
 const DIFF_FILES = [{ path: 'note.txt', kind: 'update', added: 1, removed: 0 }, { path: 'src/x.js', kind: 'update', added: 1, removed: 1 }];
 const PLAN = '# Fix x.js\n\n1. Fix `x.js`\n2. Run the tests';
+/* Why a UserPromptSubmit hook blocked a message. */
+const BLOCKED_REASON = 'The prompt names a secret.';
 /* The text of the hook feedback that a second turn continues from. */
 const HOOK_FEEDBACK = 'Stop hook: the lint still fails.\nRun npm run lint and fix it.';
 /* The hook runs reported as the first turn ends: one that blocked a command, and the user's Stop hook, which warned as
@@ -71,6 +73,15 @@ function viewOf(now, first = false, image = '/w/shot.png') {
     { type: 'other', kind: 'turn/diff/updated', title: 'Changed 2 files (+2 -1)', id: 'diff:cx1', status: 'done', text: DIFF, detail: { files: DIFF_FILES }, at: at(10) },
     { type: 'turnEnd', turnId: 'cx1', reason: 'endTurn', at: at(11), hookRuns: HOOK_RUNS },
   ];
+  /* Before them, a message a UserPromptSubmit hook blocked, which Codex keeps no item of: the page shows it as sent, and
+     the engine's row for the hook's run (src/engines/codex/native.js). */
+  const blocked = [
+    { type: 'userMessage', text: 'Print the deploy key.', at: at(-10) },
+    { type: 'turnStart', turnId: 'cx0', at: at(-10) },
+    { type: 'other', kind: 'promptBlocked', title: `A UserPromptSubmit hook blocked this message: ${BLOCKED_REASON}`, id: 'hook:hb', status: 'failed',
+      detail: { reason: BLOCKED_REASON, sourcePath: '/w/.codex/hooks.json' }, at: at(-10) },
+    { type: 'turnEnd', turnId: 'cx0', reason: 'endTurn', at: at(-9) },
+  ];
   const second = [
     { type: 'userMessage', text: HOOK_FEEDBACK, synthetic: true, hook: true, at: at(20) },
     { type: 'userMessage', text: 'Agent Tower notice, not a message from the user:\nThe command `make serve` this conversation left running has ended.', synthetic: true, at: at(20) },
@@ -80,7 +91,7 @@ function viewOf(now, first = false, image = '/w/shot.png') {
     { type: 'permission', requestId: 'cx-perm-1', toolId: 'cxc9', request: { kind: 'command', tool: 'shell', summary: 'git push origin dev', command: 'git push origin dev', cwd: '/w/repo', choices: CHOICES } },
   ];
   let s = vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' });
-  s = vm.reduceAll(first ? events : [...events, ...second], s, now);
+  s = vm.reduceAll(first ? [...blocked, ...events] : [...blocked, ...events, ...second], s, now);
   return vm.toView(s);
 }
 
@@ -106,7 +117,8 @@ function readPage() {
   const banner = document.querySelector('.hook-banner');
   const hookWarning = banner && !banner.hidden ? text(banner.querySelector('.hook-text')) : '';
   const hint = req && req.querySelector('.prompt-hint');
-  return { rows, plans, cards, reviews, changes, calls, asides, wake, note, answers, hookWarning, seen: (document.getElementById('log').innerText || ''),
+  const blocked = [...document.querySelectorAll('#log .prompt-blocked')].filter(shown).map((b) => text(b));
+  return { rows, plans, cards, reviews, changes, calls, asides, wake, note, answers, hookWarning, blocked, seen: (document.getElementById('log').innerText || ''),
     title: text(req && req.querySelector('.perm-label')), hint: shown(hint) ? text(hint) : '', where: text(req && req.querySelector('.perm-path')) };
 }
 
@@ -180,6 +192,8 @@ async function run(t) {
   const byName = (n) => seen.rows.find((r) => r.name === n);
   check(seen.rows.length === 1 && !!byName('Warning') && byName('Warning').warn && !byName('Pre tool use hook blocked'),
     "Codex's warning is a row in the warning colour; a hook run is no row", seen.rows);
+  check(seen.blocked.length === 1 && seen.blocked[0] === `A hook blocked the prompt: ${BLOCKED_REASON}` && seen.seen.includes('Print the deploy key.'),
+    'a message a UserPromptSubmit hook blocked stays as sent, with the warning line of the hook and its reason under it', { blocked: seen.blocked });
   check(seen.changes.length === 1 && seen.changes[0].title === 'Edited 2 files' && seen.changes[0].counts === '+2 -1' && seen.changes[0].files.length === 2,
     "the turn's diff is a card of its two changed files, Edited 2 files with its counts", seen.changes);
   check(seen.plans.length === 1 && seen.plans[0].name === 'Codex’s plan' && seen.plans[0].link === 'Fix x.js' && seen.cards === 0,

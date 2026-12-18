@@ -176,6 +176,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
 | `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |
 | A hook's words on the right, with **Hook feedback** under them | What a hook told Codex to carry on with. Click the words to read the whole text; **Hook feedback** opens the hooks in [Codex Settings](#codex-settings) |
+| `A hook blocked the prompt: <reason>` under your message | A `UserPromptSubmit` hook stopped the message before Codex sent it to the model, for the reason the hook gave |
 | A warning-coloured banner above the message box | What the hooks of the last turn warned about. It goes when you dismiss it or when the next turn starts. Its pulse button opens **Hook stats** |
 | **Hook stats** | A turn's hook runs: how many ran, were blocked or failed, and each run with its event, where the hook is set up and what it said. Open it from that banner, or from **More** under the turn's reply |
 | An image under an `imageGeneration` row | The image Codex generated. When Codex could not make it, the row says why |
