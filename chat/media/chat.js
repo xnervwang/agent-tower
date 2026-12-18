@@ -17067,7 +17067,13 @@
     input.dispatchEvent(new Event('input'));
     input.focus();
   }
-  stopBtn.addEventListener('click', () => stopTurn());
+  /* The stop button puts the keyboard back in the message box, as a click on the Claude Code panel's Stop does: the button
+     hides once the turn has stopped (paintSend), which would leave the focus on nothing. Pressed from the keyboard it
+     does the same. Words selected in the log stay selected, as on the panel. */
+  stopBtn.addEventListener('click', () => {
+    stopTurn();
+    if (canFocus(input) && !selectedInLog()) input.focus();
+  });
 
   /* ---------- clicks in the log ---------- */
 
