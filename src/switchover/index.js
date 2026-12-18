@@ -153,7 +153,7 @@ const LOCAL_KEYS = 'Agent Tower runs on the remote machine in this window, so it
 /* The buttons of the notices that say what came over and what changed in the key bindings. A notification with a button
    is shown whole, where VS Code draws one with none as a single line cut at its width, and these say more than one
    line holds. KEYS_OPEN opens the user's keybindings.json (workbench.action.openGlobalKeybindingsFile), the file both
-   key binding notices are about; a remote window's is the one on the computer it is shown on. */
+   key binding notices are about; for a remote window, the file on the computer the window is shown on. */
 const OK = 'OK';
 const KEYS_OPEN = 'Open Keyboard Shortcuts (JSON)';
 const KEYS_COMMAND = 'workbench.action.openGlobalKeybindingsFile';

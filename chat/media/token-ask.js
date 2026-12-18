@@ -6,9 +6,9 @@
 /*
  * The ask for a token mode over the message box of a chat page, Claude Code's, Codex's or OpenCode's alike, drawn as
  * the banner of Codex's Windows sandbox setup is (codex-composer.css .cx-winsandbox): the token mode's dashboard icon,
- * the question over its words with Learn More at their end as a link, and Not now and Choose a Mode... at the right. In
- * a card narrower than 434 pixels, as in the sidebar, the two buttons go under the words, sharing the card's width.
- * While the list of modes is open (`busy`) the buttons wait.
+ * the question with its detail under it and a Learn More link at the detail's end, and Not now and Choose a Mode... at
+ * the right. In a card narrower than 434 pixels, as in the sidebar, the two buttons go under the words, sharing the
+ * card's width. While the list of modes is open (`busy`) the buttons wait.
  *
  * The host posts 'tokenAsk' { ask } (src/host/token-ask.js), ask being { title, detail, busy } or null once it need not
  * ask; the buttons post 'tokenAskAnswer' { pick }, pick one of 'more', 'later' and 'choose'. Nothing takes the focus from
@@ -20,11 +20,11 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.TokenAsk = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  /* The words of the first-install notice's buttons (src/token-choice.js), and the one that puts the card away. */
+  /* The buttons' labels: the first-install notice's (src/token-choice.js), and Not now, which puts the card away. */
   const WORDS = Object.freeze({ more: 'Learn More', later: 'Not now', choose: 'Choose a Mode...' });
-  /* What a page joins to the top of its message box as one panel with it (Codex's Work locally and goal row, a held
-     conversation's banner in the box's place, Claude Code's auto mode line and Codex's line in the box's frame): the
-     card goes over them, not between them and the box. */
+  /* The parts a page joins to the top of its message box so that they read as one panel with it (Codex's Work locally
+     and goal row, a held conversation's banner in the box's place, Claude Code's auto mode line and Codex's line in the
+     box's frame): the card goes over them, not between them and the box. */
   const JOINED = Object.freeze(['cx-where', 'goal-bar', 'held-box', 'cl-mode-line', 'cx-form-message']);
   const joined = (n) => !!n && !!n.classList && JOINED.some((c) => n.classList.contains(c));
 

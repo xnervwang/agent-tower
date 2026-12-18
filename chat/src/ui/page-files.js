@@ -82,7 +82,7 @@ const STYLES = Object.freeze([
      ink, after chat.css, whose rules for the box's text and height it replaces. */
   ['media', 'claude-failed-out.css'],
   /* Show less under a command's whole output on any agent's page, after chat.css, claude-out-fold.css and
-     claude-out-tail.css, whose rules for the box's button it sets again for that button. */
+     claude-out-tail.css, whose rules for the box's button it overrides for this button. */
   ['media', 'claude-out-less.css'],
   /* How a call ended and the arrow that folds its change, after claude-row-look.css, whose pill it keeps and whose
      arrows of such a row it replaces. */
@@ -614,7 +614,7 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-out-tail.js'],
   /* What a failed command printed, line by line, which chat.js draws its box with. */
   ['media', 'claude-failed-out.js'],
-  /* Show less under a command's whole output on any agent's page, which chat.js folds the box again with. */
+  /* Show less under a command's whole output on any agent's page; chat.js folds the box again with it. */
   ['media', 'claude-out-less.js'],
   /* Whether a shell call's command takes one row of its box, which chat.js marks the box's command with. */
   ['media', 'claude-shell-box.js'],
@@ -661,7 +661,7 @@ const SCRIPTS = Object.freeze([
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
   /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
-     Code panel gives the rows of calls it draws no row of its own for, which chat.js reads as window.ClaudeToolNames. */
+     Code panel gives calls it has no special row for, which chat.js reads as window.ClaudeToolNames. */
   ['media', 'claude-agent-steps.js'],
   ['media', 'claude-tool-names.js'],
   /* The output of a command the program ran itself (such as /model), drawn as a note with its time and Copy, which

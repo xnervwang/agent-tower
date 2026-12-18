@@ -41,9 +41,10 @@ const PRIORITY = 99;
 
 /* The name to show for an extension: SELF_NAME for this one, else the displayName from its manifest (`seen` holds the
    dependents found installed), else its id. */
-/* The words in the list's box: the extensions the mode is for by name, while that fits. VS Code draws a quick pick's
-   placeholder whole or cut off at the box's edge, with no ellipsis; the box is 62% of the window's width, at most 600
-   px, and PLACEHOLDER_MAX characters fit in it from a window about 800 px wide. Longer, it says each extension. */
+/* The placeholder of the list of modes: it names the extensions the mode is for while that fits. VS Code draws a quick
+   pick's placeholder whole or cut off at the box's edge, with no ellipsis; the box is 62% of the window's width, at most
+   600 px, and PLACEHOLDER_MAX characters fit in it from a window about 800 px wide. A longer one says "each extension"
+   instead. */
 const PLACEHOLDER_MAX = 60;
 const EACH_PLACEHOLDER = 'What each extension may add to the agent\'s context';
 function placeholderOf(names) {
@@ -142,8 +143,8 @@ function tipLines(mode, on, off) {
 /*
  * `host` is what src/host.js passes: vscode, context, say, trusted() and dependents(). `opts.home` is the shared folder
  * where one of several windows starting together claims the notice. `opts.chat` is set when Agent Tower's own chat pages
- * run: they use the mode as a dependent does, so Agent Tower is then one of the extensions the mode is for, and they ask
- * for it on their pages in place of the notice (pageAsk below).
+ * run: they use the mode as a dependent does, which makes Agent Tower one of the extensions it is for, and they ask for
+ * it on their pages in place of the notice (pageAsk below).
  */
 function create(host, opts = {}) {
   const { vscode, context, say } = host;
@@ -253,7 +254,7 @@ function create(host, opts = {}) {
     const items = pickItems(now);
     const qp = vscode.window.createQuickPick();
     qp.title = 'Token mode';
-    /* The extensions the mode is for, this one when there are none. */
+    /* The extensions the mode is for, or this extension alone when there are none. */
     qp.placeholder = placeholderOf(users().length ? users().map((id) => nameOf(id, seen())) : [SELF_NAME]);
     qp.matchOnDetail = true;
     qp.items = items;
@@ -277,7 +278,7 @@ function create(host, opts = {}) {
       await cfg().update(tokenMode.NAME, mode, vscode.ConfigurationTarget.Global);
       say(`token mode: ${tokenMode.labelOf(mode)}, chosen from the status bar`);
     }
-    /* A mode picked here, the same one included, is the answer a first install is asked for. */
+    /* Picking a mode here, even the one already set, answers a first install's question. */
     if (memento && memento.get(START_KEY) === 'new') await settle('a mode was chosen from the status bar, so nothing is asked');
     if (mode === tokenMode.CUSTOM) await openSwitches();
     return mode === now && mode !== tokenMode.CUSTOM ? '' : mode;
@@ -298,7 +299,7 @@ function create(host, opts = {}) {
   const asked = () => { for (const fn of [...askers]) { try { fn(); } catch (_) { /* one listener failing leaves the others */ } } };
   const owed = () => !closed && !!memento && memento.get(START_KEY) === 'new' && host.trusted() && users().length > 0;
   const pageAsk = () => (opts.chat && raised && owed() ? { ...cardWords(users().map((id) => nameOf(id, seen()))), busy: picking } : null);
-  /* The ask is not owed any more: `why` goes to the log, the card goes from the pages. */
+  /* The mode no longer needs asking for: `why` goes to the log, and the card leaves the pages. */
   async function settle(why) {
     const was = raised;
     raised = false;
@@ -309,7 +310,7 @@ function create(host, opts = {}) {
   }
   const raiseAsk = () => {
     if (!opts.chat || raised || !owed()) return false;
-    /* A mode the user settings hold already, as one carried over from Agent Plus, counts as chosen. */
+    /* A mode already in the user settings, such as one carried over from Agent Plus, counts as chosen. */
     if (inspect(tokenMode.SETTING).globalValue !== undefined) {
       settle(`${tokenMode.SETTING} is set already, so nothing is asked`).catch(() => {});
       return false;

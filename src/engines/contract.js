@@ -867,7 +867,7 @@
  *                    alone, as Codex's page names it, with `namespace` beside it when Codex gives the tool under one; a
  *                    page tells two tools of one name in different namespaces apart by it.
  *                    Claude Code's `besideWords` is true on a call of the conversation's own that came in one message
- *                    with words of the model's (a record of the transcript holding a text besides the call, live and
+ *                    with words of the model's (a transcript record that holds text alongside the call, live and
  *                    replayed), which Claude Code's panel draws in the row of those words and its Focus view keeps.
  *   toolOutput       What a call prints while it runs, as the agent passes it on: `delta` the text printed since the
  *                    last one, and `skipped`, when the agent passes on only the end of what was printed, how many
@@ -879,10 +879,11 @@
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
  *                    it rather than by what the program told the model.
- *                    Claude Code's `failed: true` marks a result not marked an error whose words say the call failed as
- *                    the program writes it (a WebSearch's "Web search error: <code>" with no Links line), which a page
- *                    draws as a failed call; a WebSearch's `display.query` is the query the program's account says the
- *                    call ran, where the Claude Code panel reads it (src/engines/claude/web-search-hits.js).
+ *                    Claude Code's `failed: true` is on a result that is not marked an error but whose words, as the
+ *                    program writes them, say the call failed (a WebSearch's "Web search error: <code>" with no Links
+ *                    line); a page draws it as a failed call; a WebSearch's `display.query` is the query the program's
+ *                    account says the call ran, where the Claude Code panel reads it
+ *                    (src/engines/claude/web-search-hits.js).
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.
@@ -956,14 +957,13 @@
  *                    src/engines/codex/subagent-stop.js), so the subagent's line keeps its words while it counts as
  *                    ended. Codex's `status` is also 'interrupted' or 'unavailable' (one Codex cannot find), each an end,
  *                    and one with `sent: true` and no status is a message the conversation sent the subagent (to the
- *                    parent when `title` is ''), which leaves its state as it was. A Claude Code subagent whose call the user declined,
- *                    or that did not get to its end, ends 'stopped', not 'failed' (src/engines/claude/call-end.js agentStopped()).
- *                    Claude Code's also give `tokens`, the tokens it used so far, `transcript`, the absolute
- *                    path of its own transcript, `model`, the model it runs on, `backgrounded` (live only), whether its
- *                    task runs in the background once the program has said, `replayed` (replayed only) on a step read
- *                    back from its own transcript,
- *                    `startedAt`, when its call was made, and `at`, when the message the event comes from was written,
- *                    live and replayed.
+ *                    parent when `title` is ''), which leaves its state as it was. A Claude Code subagent whose call
+ *                    the user declined, or that did not get to its end, ends 'stopped', not 'failed'
+ *                    (src/engines/claude/call-end.js agentStopped()). Claude Code's also give `tokens`, the tokens it
+ *                    used so far, `transcript`, the absolute path of its own transcript, `model`, the model it runs on,
+ *                    `backgrounded` (live only), whether its task runs in the background once the program has said,
+ *                    `replayed` (replayed only) on a step read back from its own transcript, `startedAt`, when its call
+ *                    was made, and `at`, when the message the event comes from was written, live and replayed.
  *   question         a form the agent asks the user to fill in, answered with respondQuestion(); `questionSettled`
  *                    says how it was answered. Its `schema` is a JSON Schema object whose properties are strings,
  *                    enums, arrays of enums, numbers, integers or booleans. A string may offer its answers as `oneOf`,
@@ -1162,9 +1162,9 @@
  * replayed where Claude Code's panel shows a kept paste as an attachment (src/engines/claude/attachments.js
  * pastesRestored()), named Pasted text.
  * A 'selection' carries the `text` that went to the agent for it, for its card's Show the text that was sent, where
- * the engine has it: Claude Code's the words of its <ide_selection> block, live and replayed, or, live, the lines it
- * sent after the message's words; OpenCode's the selection as it sent it, live and replayed; none of Codex's, whose
- * panel sends no selection's text.
+ * the engine has it: Claude Code's, the words of its <ide_selection> block, live and replayed, or the lines it sent
+ * after the message's words (live only); OpenCode's, the selection as it sent it, live and replayed; none of Codex's,
+ * whose panel sends no selection's text.
  * @typedef {{ kind: 'image' | 'file' | 'selection' | 'paste' | 'parent-context' | 'document', name: string, path?: string, url?: string, mediaType?: string, size?: number, text?: string }} Attachment
  */
 
@@ -1266,8 +1266,8 @@
  *                    of one of the request's `choices`; the permissionSettled then names that choice and gives the
  *                    decision closest to it.
  *   respondQuestion  answers a `question` event; false when that request is no longer open. With `always`, on a
- *                    question that carries a `grant`, it is its second answer: it allows with the answers given so far
- *                    and keeps what the grant names, where `destination` says when it is one of the grant's `places`.
+ *                    question that carries a `grant`, it gives the second answer: it allows with the answers given so far
+ *                    and keeps what the grant names, in the place `destination` gives when that is one of its `places`.
  *   abort            stops the conversation's turn. Codex's returns a Promise, settled once every step of the stop is
  *                    done and never rejected; a caller need not wait for it.
  *   reload           used after a rewind.

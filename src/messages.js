@@ -136,7 +136,7 @@ function route(from, to) {
 /* ── The messages of each pair ── */
 
 /*
- * The clock the pairs' messages are timed by. The window tests, which run with AGENT_TOWER_CHAT_TEST_CONTROL, move it
+ * The clock that times the pairs' messages. The window tests, which run with AGENT_TOWER_CHAT_TEST_CONTROL, move it
  * ahead (moveClock) to see a pair's ten minutes pass without waiting them out; anywhere else it is Date.now().
  */
 let ahead = 0;
@@ -191,8 +191,8 @@ function writePairs(home, d) {
 }
 
 const samePair = (p, a, b) => (p.a === a && p.b === b) || (p.a === b && p.b === a);
-/* The pairs as of `at`: each pair's messages of the last WINDOW_MS, and a pair kept while it has one of them or a
-   refusal record that young. The pairs that sent last are kept, MAX_PAIRS at most. */
+/* The pairs as of `at`: each pair's messages of the last WINDOW_MS, and the pair itself while it has one of them or a
+   refusal record no older than that. At most MAX_PAIRS pairs are kept, those that sent last. */
 function current(pairs, at) {
   const out = [];
   for (const p of pairs) {
@@ -205,11 +205,11 @@ function current(pairs, at) {
 }
 
 /*
- * Counts one message from the conversation with key `a` to the one with key `b` at `at`, unless the two have sent each
- * other the limit in the last WINDOW_MS. `titles` gives the two conversations' titles by key, for the refusal record.
- * Resolves to { counted, n, max } and, when refused, `retryAt`: when the earliest message that keeps the pair at its
- * limit is WINDOW_MS old. The first refusal of a pair in WINDOW_MS leaves a refusal record (limitNotices), so that the
- * supervisors of the two are told once.
+ * Counts a message sent at `at` from the conversation with key `a` to the one with key `b`, unless the two have sent
+ * each other the limit in the last WINDOW_MS. `titles` gives the two conversations' titles by key, for the refusal
+ * record. Resolves to { counted, n, max } and, when refused, `retryAt`: when the earliest message that keeps the pair
+ * at its limit is WINDOW_MS old. The first refusal of a pair in WINDOW_MS leaves a refusal record (limitNotices), so
+ * that the supervisors of the two are told once.
  */
 function countMessage(home, a, b, at = clock(), titles = {}) {
   return withLock(home, () => {
@@ -257,12 +257,13 @@ function writeMax(home, max) {
 }
 
 /* The pairs' refusal records, each { id, a, b, at, n, until, from, titles }; `id` names the pair, the same in either
-   order. src/supervisors/notices.js tells the supervisors of the two. */
+   order. src/supervisors/notices.js tells the supervisors of both conversations. */
 function limitNotices(home) {
   return readPairs(home).pairs.filter((p) => p.notice).map((p) => Object.assign({ id: [p.a, p.b].sort().join(' '), a: p.a, b: p.b }, p.notice));
 }
 
-/* How long until `ms` from now, in words: "in 40 seconds", "in about 3 minutes". messaging.py wait_words() says the same. */
+/* How long until `ms` from now, in words: "in 40 seconds", "in about 3 minutes". messaging.py wait_words() writes the
+   same words. */
 function waitWords(ms) {
   const s = Math.max(1, Math.ceil(ms / 1000));
   if (s < 60) return `in ${s} second${s === 1 ? '' : 's'}`;
@@ -270,8 +271,8 @@ function waitWords(ms) {
   return `in about ${m} minute${m === 1 ? '' : 's'}`;
 }
 
-/* Why a message was not sent: the pair is at its limit, and can send again in `waitMs`. Python's messaging.limit_reason()
-   says the same. */
+/* Why a message was not sent: the pair is at its limit, and can send again in `waitMs`. Python's
+   messaging.limit_reason() gives the same reason in the same words. */
 const limitReason = (n, max, other, waitMs) => `this conversation and "${other}" have sent each other ${n} message${n === 1 ? '' : 's'} `
   + `in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now ${max}). `
   + `They can message each other again ${waitWords(waitMs)}`;
@@ -321,13 +322,13 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
 }
 
 /*
- * What one window does with the requests. `deliver(target)` is deliver() with
- * the record marked as a message; `index()` gives every conversation this window knows of, on this machine, as
- * [{ sourceId, sessionId, title, label, open, running, lastActiveAt }]: `open` while a window shows it,
- * `background` (optional) while the conversation host runs it with no window showing it, so that a message reaches it,
- * and `unstarted` (optional) for one that takes no message yet, which the list leaves out; `showsSender(sourceId, sessionId)`
- * whether this window shows that conversation; `claiming()` whether this window may take requests now (not in
- * Restricted Mode, not closing); `domain` this machine's pid domain; `countNow()` the time a message is counted at.
+ * What one window does with the requests. `deliver(target)` is deliver() with the record marked as a message; `index()`
+ * gives every conversation this window knows of, on this machine, as [{ sourceId, sessionId, title, label, open,
+ * running, lastActiveAt }]: `open` while a window shows it, `background` (optional) while the conversation host runs it
+ * with no window showing it, so that a message reaches it, and `unstarted` (optional) for one that takes no message
+ * yet, which the list leaves out; `showsSender(sourceId, sessionId)` whether this window shows that conversation;
+ * `claiming()` whether this window may take requests now (not in Restricted Mode, not closing); `domain` this machine's
+ * pid domain; `countNow()` the clock a message is counted by (the pairs' clock).
  */
 function createMessages({ home, registry, deliver, index = () => [], showsSender = () => false, max = () => DEFAULT_MAX,
   claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, elsewhereLaterMs = ELSEWHERE_LATER_MS,

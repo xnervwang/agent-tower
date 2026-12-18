@@ -301,10 +301,10 @@ one), by Agent Tower for its own channel and by steward-send-guard.py for Claude
   {"format": 2, "max": N, "pairs": [{"a": KEY, "b": KEY, "sent": [TIME], "notice": {"at", "n", "until", "from", "titles"}}]}
 
 `max` is the agentTower.messages.maxPerTenMinutes setting, which a window writes when it starts taking requests and when
-the setting changes; 0 is no limit. A pair is the two keys in either order; `sent` holds the times of the messages it sent
-in the last ten minutes, and `notice`, the record of its first refusal in that time, which Agent Tower's supervisors read
-to tell the lead of either conversation (src/supervisors/notices.js). Times are epoch milliseconds. A file of another
-format reads as empty.
+the setting changes; 0 is no limit. A pair is the two keys in either order; `sent` holds the times of the pair's
+messages in the last ten minutes, and `notice` is the record of its first refusal in that time, which Agent Tower's
+supervisors read to tell the lead of either conversation (src/supervisors/notices.js). Times are epoch milliseconds. A
+file of another format reads as empty.
 """
 PAIRS_FORMAT = 2
 DEFAULT_MAX = 30
@@ -382,7 +382,7 @@ def _unlock(home=None):
 
 
 def _current(pairs, now):
-    """The pairs as of `now`, as Agent Tower's src/messages.js current() keeps them."""
+    """The pairs as of `now`, with the same pruning as Agent Tower's src/messages.js current()."""
     out = []
     for p in pairs:
         sent = [t for t in p["sent"] if now - t < WINDOW]
@@ -435,7 +435,7 @@ def _write_pairs(home, limit, pairs):
 
 
 def wait_words(ms):
-    """How long until `ms` from now, in words, as Agent Tower's src/messages.js waitWords() says it."""
+    """How long until `ms` from now, in words, in the same words as Agent Tower's src/messages.js waitWords()."""
     s = max(1, -(-int(ms) // 1000))
     if s < 60:
         return "in %d second%s" % (s, "" if s == 1 else "s")

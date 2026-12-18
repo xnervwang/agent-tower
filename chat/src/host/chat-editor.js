@@ -56,8 +56,8 @@ button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-off
 <script nonce="${nonce}">const vscode = acquireVsCodeApi();
 document.getElementById('failAction').addEventListener('click', () => vscode.postMessage({ type: 'failAction' }));</script></body></html>`;
 
-/* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a page of a few lines put
-   in the tab, or null when it does not say within STATE_MS. */
+/* The saved state VS Code restored a tab's page with (acquireVsCodeApi().getState()), read by a stub page put in the
+   tab, or null when it does not say within STATE_MS. */
 const STATE_MS = 1000;
 function savedStateOf(panel) {
   return new Promise((resolve) => {
@@ -164,7 +164,7 @@ const whereOf = (message) => { const m = ELSEWHERE.exec(String(message || '').tr
  *                            optional: whether the tab of `uri` is one VS Code restored that is put under a resource
  *                            carrying its title before it has a page (src/host/restored-front.js): its page is not made
  *                            here then, unless keep() is called; readState() resolves with the saved state VS Code
- *                            restored the tab with, read by a page of a few lines, or null
+ *                            restored the tab with, read by a stub page, or null
  *   blank(entry)             optional: whether the open conversation `entry` has nothing to show yet, as a new
  *                            conversation's: its page may give its tab to a conversation picked in its Recent sessions
  *                            (handOver)
@@ -334,10 +334,10 @@ class ChatEditorProvider {
 
   attach(id, tab, entry) {
     const { manager } = this.deps;
-    /* A Codex page that waits for its first message, which may give its tab to the conversation that message starts
-       (handOver()), a page of a conversation with nothing to show yet, which may give its tab to one picked in its
-       Recent sessions, and the page of the one that takes a tab over, have a panel of their own (relayPanel), which
-       lets go of the page without closing the tab. */
+    /* Three kinds of page have a panel of their own (relayPanel), which lets go of the page without closing the tab: a
+       Codex page that waits for its first message, which may give its tab to the conversation that message starts
+       (handOver()); a page of a conversation with nothing to show yet, which may give its tab to one picked in its
+       Recent sessions; and the page of the conversation that takes a tab over. */
     let blank = false;
     try { blank = !tab.panel.inSidebar && typeof this.deps.blank === 'function' && this.deps.blank(entry) === true; } catch (_) { blank = false; }
     const relayed = !tab.panel.inSidebar && (!!tab.adopt || waitsHere(entry) || blank);

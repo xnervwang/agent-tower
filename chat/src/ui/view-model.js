@@ -1343,9 +1343,9 @@ function turnFrom(s, turn, end) {
   return turn.startedAt;
 }
 
-/* The id of turn `turn`'s last row shown when that row is a reply saying just `words`, the words of the error the turn
-   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them
-   as a failure (src/engines/claude/mapper.js failedCall()), and that the turn's failed row says again; '' for none. */
+/* The id of the last row turn `turn` shows, when that row is a reply that says only `words`, the error the turn ends
+   with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them as a
+   failure (src/engines/claude/mapper.js failedCall()), and that the turn's failed row says again; '' for none. */
 function echoedReply(s, turn, words) {
   const said = String(words || '').trim();
   if (!said) return '';
@@ -1402,8 +1402,8 @@ function endTurn(s, ev, at) {
     /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
        says so and offers Sign in. */
     const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
-    /* A last reply that only says the error's words is not drawn, so that they show once, in the failed row, as the
-       Claude Code panel shows a failed call's words (echoedReply). */
+    /* That reply is not drawn, so that the error shows once, in the failed row, as the Claude Code panel shows a failed
+       call's words. */
     const echo = echoedReply(s, turn, ev.error && typeof ev.error === 'object' ? ev.error.message : ev.error);
     if (echo) s = replace(s, echo, { hidden: true });
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
@@ -1515,8 +1515,7 @@ function attachmentsOf(list) {
       ...(url ? { url } : {}),
       ...(a.kind === 'selection' && lineOf(a.startLine) ? { startLine: lineOf(a.startLine), endLine: Math.max(lineOf(a.startLine), lineOf(a.endLine)) } : {}),
       ...(a.opened === true ? { opened: true } : {}),
-      /* A Pasted text's words, and the text that went for a selection, which the engine gives with them
-         (src/engines/contract.js Attachment), for its card to open. */
+      /* Kept as `text` for the card to open, where the engine gives it (src/engines/contract.js Attachment). */
       ...((a.kind === 'document' || a.kind === 'selection') && typeof a.text === 'string' && a.text && a.text.length <= ATTACHMENT_DATA_MAX ? { text: a.text } : {}) }));
 }
 
@@ -1538,8 +1537,8 @@ function subagentOf(ev) {
 /* ---------- subagents ---------- */
 
 /* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
-   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of one that
-   came read back are not run on by words that come live. */
+   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of a step
+   read back are not joined to words that come live. */
 function childStep(c, e, replayed = false) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
@@ -1907,13 +1906,13 @@ function changeOf(name, input, engine = '') {
   return null;
 }
 
-/* The file name a cell's lines are coloured as, by the cell's kind: its code's, a markdown cell's, or plain text. */
+/* The file names whose language colours a markdown or a raw cell's lines; a code cell's lines are coloured as its code. */
 const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
 /*
  * The cell a Claude Code NotebookEdit writes, as the Claude Code panel's new look draws it under the call's row: the
- * cell's new source, its lines numbered from 1 and counted as lines ("1 line": `whole`, `lines` and `uncounted`, as
- * claude-count-lead.js writes them), or for a cell the call inserts its lines added; `colorPath` the file name its lines
- * are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes, and for an
+ * cell's new source, its lines numbered from 1, with a count in lines ("1 line": `whole`, `lines` and `uncounted`, as
+ * claude-count-lead.js writes them), or for a cell the call inserts its lines added; `colorPath` the file name its
+ * lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes, and for an
  * empty source, which have no lines.
  */
 function cellChange(input, engine) {
@@ -2697,7 +2696,7 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
-        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+        /* A call that came in one message with the model's words: Focus view keeps it, as Claude Code's panel keeps
            that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
         ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
@@ -3392,8 +3391,8 @@ function head(s) {
      answer, and runs from the moment the message goes (runs()). */
   const sent = !s.turn && s.engine === 'claude' && (s.sending || []).length > 0;
   /* A Codex conversation gives the user's message back before the turn that answers it starts (its userMessage, then
-     turnStart), and the message belongs to that turn (loose): its page is busy from the message given back on, as a
-     Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
+     turnStart), and the message belongs to that turn (loose): its page is busy from the moment the message comes back,
+     as a Claude Code page is from the moment it sends, so that the message and the turn's working line come in the same
      update rather than in two that a slow machine draws a frame apart, the message first at rest. A goal's objective
      given as a message (Sent as goal) is not one: Codex starts the goal's turn by itself or not at all. */
   const next = s.engine === 'codex' && s.status === 'idle' && !s.turn && s.loose && s.loose.by === 'user'

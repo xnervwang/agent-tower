@@ -56,7 +56,8 @@ jobs:
       # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
       - name: Install the page libraries
         run: npm ci --ignore-scripts
-      # As in check.yml: the model endpoints are blocked before any test runs, and a block not in place fails the job.
+      # As in check.yml: the model endpoints are blocked before any test runs, and the job fails if the block is not
+      # in place.
       - name: Block the model endpoints
         run: node test/netblock/block.js
       # build/pack.sh runs test/check.js before it packs; PACK_CHECK_OUTPUT keeps that output in check.txt, for the
@@ -168,7 +169,7 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
-      # As in the run job. The Restricted Mode run below runs after the first one fails, but not without the block.
+      # As in the run job. The Restricted Mode run below still runs when the first run fails, but not when this step fails.
       - name: Block the model endpoints
         id: netblock
         shell: bash

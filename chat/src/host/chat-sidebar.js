@@ -618,7 +618,7 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* A page's word that its history list opened or closed; any page the view loads starts with it closed. */
   const historyHeard = (m) => { if (m && (m.type === 'historyOpen' || m.type === 'historyClose' || m.type === 'historyReady')) markHistory(m.type === 'historyOpen'); };
   /* The page's width, as the conversation's page in the view says it ({ type: 'sideWidth', width }, media/chat.js):
-     the context key is set once it changes between under NARROW_BELOW and not. */
+     the context key is set only when the width crosses NARROW_BELOW. */
   let narrow = null;
   const widthHeard = (m) => {
     if (!m || m.type !== 'sideWidth' || typeof m.width !== 'number' || !(m.width > 0)) return;
@@ -762,7 +762,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
   /* What Codex's home page draws, as last told to the page, or null while it is another agent's. */
   let homeInfo = null;
   let homeSeq = 0;
-  /* SIGN_IN set while the view shows the home page and that page is Codex's sign-in page. */
+  /* The value last given to SIGN_IN: true while the view shows its home page (no conversation held) and that page is
+     Codex's sign-in page. */
   let signInFlag = null;
   function markSignIn() {
     const on = !!view && !holder && !!homeInfo && homeInfo.signIn === true;
@@ -891,8 +892,8 @@ function createChatSidebar({ vscode, editor, uriOf, tabOf, memo = null, start = 
     /* Shows the view, which builds it when it has not been; then webview() is its page's, for the history list. */
     show: () => showView(),
     webview: () => (view ? view.webview : null),
-    /* Whether the history list is open on the view's page; noteHistory(m) hears a message of the conversation's page
-       the view holds (its chat page's own listener passes them on), as the home page's are heard here: the list
+    /* Whether the history list is open on the view's page. noteHistory(m) takes the messages of the conversation page
+       the view holds, which that page's own listener passes on, as the home page's messages are taken here: the list
        opening or closing, and the page's width (widthHeard). */
     historyOpen: () => historyOpen === true,
     noteHistory: (m) => pageHeard(m),

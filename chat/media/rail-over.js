@@ -11,13 +11,13 @@
  * claude-row-look.css); a figure standing on a request's top edge (claude-perch.css) counts with the request. Where the
  * rail has no room over it, less than the rail's height and 4px over and under it, the request in the log takes rail-by,
  * and so does the bottom bar with a request in the message box's place where the rail reaches past the bar's fading
- * strip; the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
- * the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
- * suggestion of Approve for me (codex-composer.js) waits in the message box's place as such a request does and counts
- * as one; it never settles, it goes. Measured again in the next frame once a request is painted, opens, settles or
- * goes, and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again;
- * once the page has drawn a whole view it was sent again (measure), which can take away a request without painting
- * it; and as a request's figure is drawn or hidden.
+ * strip; the rail takes rail-by in either case. On every agent's page rail-by hides the rail while it has no room, and
+ * the request and the bar keep the message box's width (claude-row-look.css). A Codex page's suggestion of Approve for
+ * me (codex-composer.js) waits in the message box's place as such a request does and counts as one; it never settles,
+ * it goes. The rail is measured again in the next frame when a request is painted, opens, settles or goes, and when the
+ * size of a request, the bottom bar or the log changes, so that it comes back once it has room again; also once the
+ * page has drawn a whole view it was sent again (measure), which can take away a request without painting it, and when
+ * a request's figure is drawn or hidden.
  *
  * Every length is the layout's own in CSS pixels, as getBoundingClientRect gives it: a window drawn at a scale that is
  * not a whole number (a zoomed-out or scaled screen) lays some edges on whole screen pixels, so that a box can be a
@@ -39,8 +39,9 @@
   /* Whether `e` is drawn where it is laid out: claude-perch.css hides the figure, keeping its box, while the page is too
      short for it (data-off), while less of it is in sight than it needs (data-cut) and in a high contrast theme. */
   const drawn = (e) => typeof getComputedStyle !== 'function' || getComputedStyle(e).visibility !== 'hidden';
-  /* Where a request starts, with the figure on its top edge where it stands there and is drawn (claude-perch.js puts it
-     right before the request and draws it in .cc-perch-stage); a figure hidden leaves the request's own top. */
+  /* Where a request starts, counting the figure on its top edge while the figure stands there and is drawn
+     (claude-perch.js puts it right before the request and draws it in .cc-perch-stage); with the figure hidden, the
+     request's own top. */
   function topOf(c) {
     let top = c.getBoundingClientRect().top;
     const perch = c.previousElementSibling;
@@ -51,7 +52,7 @@
     }
     return top;
   }
-  /* The rail's height as laid out, a fraction of a pixel too. */
+  /* The rail's height as laid out, fractions of a pixel included. */
   const heightOf = (rail) => (typeof rail.getBoundingClientRect === 'function' ? rail.getBoundingClientRect().height : rail.offsetHeight) || 0;
   /* `v` CSS pixels down to a whole screen pixel of the page (devicePixelRatio of them to a CSS pixel). */
   function onDots(v) {
@@ -86,10 +87,10 @@
         if (at) rail.style.setProperty('--rail-ask-top', at);
         else rail.style.removeProperty('--rail-ask-top');
       }
-      /* No room: less than the rail's height and 4px over and under it above the request, measured from where it starts
-         rather than the screen pixel the rail is given, which is never below it: where the rail has room, its place
-         from that pixel keeps it no lower than 4px over the request, and the least top the page's #rail rules give it
-         no higher than 4px under the log's top. */
+      /* No room: less than the rail's height and 4px over and under it above the request. That is measured from where
+         the request starts, not from the screen pixel the rail is given, which is never below it: where the rail has
+         room, its place from that pixel keeps it at least 4px over the request, and the least top the page's #rail
+         rules give it keeps it at least 4px under the log's top. */
       const h = rail.hidden ? 0 : heightOf(rail);
       const by = top !== null && h > 0 && top < h + 8;
       for (const c of asks) if (c.classList.contains('rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('rail-by');
@@ -117,7 +118,8 @@
         watch = new ResizeObserver(() => { if (!frame) keep(); });
         for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) watch.observe(n); }
       }
-      /* A figure drawn or hidden, and the theme (a high contrast one hides it), change no size the watch above sees. */
+      /* A figure drawn or hidden, and the theme (a high contrast one hides the figure), change no size that the
+         ResizeObserver above sees. */
       if (!shown && typeof MutationObserver === 'function') {
         shown = new MutationObserver((list) => { if (list.some((m) => m.target === document.body || isFigure(m.target))) measure(); });
         for (const id of ['log', 'dock']) { const n = document.getElementById(id); if (n) shown.observe(n, { subtree: true, attributes: true, attributeFilter: FIGURE }); }
@@ -127,8 +129,8 @@
       if (typeof requestAnimationFrame === 'function') frame = requestAnimationFrame(keep);
       else keep();
     }
-    /* Measured in the next frame whatever was painted: after the page drew a whole view again, whose requests may be
-       gone with none of them painted. */
+    /* Measures the rail in the next frame whether or not anything was painted: after the page drew a whole view again,
+       its requests may be gone with none of them painted. */
     function measure() {
       if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
       if (frame) return;

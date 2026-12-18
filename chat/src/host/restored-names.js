@@ -9,10 +9,9 @@
  * VS Code names such a tab after the last part of its resource until its page loads, and the resource keeps the title
  * the conversation had when the tab opened: "New conversation" for one that was new then, though its page has shown its
  * title since. Such a tab has no page, so it is replaced by a tab of the same conversation whose resource carries the
- * title, in the same group and place, pinned or a preview and sticky as it was, without coming to the front (VS Code's
- * editor option `inactive`): the new tab has
- * no page either, and builds it when it is clicked, as the old one would have. A tab in front of its group has a page,
- * which names it, and is left as it is.
+ * title, with the old tab's group, place and pinned, preview and sticky state, and without coming to the front (VS
+ * Code's editor option `inactive`): the new tab has no page either, and builds it when it is clicked, as the old one
+ * would have. A tab in front of its group has a page, which names it, and is left as it is.
  *
  * The placing goes through VS Code's own _workbench.openWith, which vscode.openWith calls but which, unlike it, takes
  * the place in the group. Should a VS Code open the new tab elsewhere in the group, it is closed and the old one kept;

@@ -6,16 +6,16 @@
 /*
  * The ask for a token mode on a chat page, Claude Code's, Codex's or OpenCode's alike, over its message box
  * (chat/media/token-ask.js), as Agent Tower's core has it (src/token-choice.js pageAsk, handed here as core.tokenAsk):
- * put up by the first message a chat page of the window sends, on every chat page of the window, since the mode is the
- * user's and not the conversation's, and answered on any of them. Nothing of it is asked as the window opens, and no
- * message waits for it.
+ * put up on every chat page of the window by the first message any of them sends, since the mode is the user's and not
+ * the conversation's, and answered on any of them. Nothing of it is asked as the window opens, and no message waits for
+ * it.
  *
  *   page(ask, { post, webview, raises })
  *              posts ASK_MESSAGE { ask } to the page each time ask.now() changes (ask.onDidChange), at once when it
  *              asks anything, and again once the page says it has loaded ('ready' from webview); `ask` is
  *              { title, detail, busy } or null. A 'send' from the page has ask.raise() put it up, while raises() is
  *              true. The page's ANSWER_MESSAGE { pick } goes to ask.answer(pick), pick one of 'choose', 'more' and
- *              'later'. Returns the function that stops
+ *              'later'. Returns the function that stops listening.
  */
 const ASK_MESSAGE = 'tokenAsk';
 const ANSWER_MESSAGE = 'tokenAskAnswer';
@@ -25,7 +25,7 @@ const SEND = 'send';
 const PICKS = Object.freeze(['choose', 'more', 'later']);
 const MAX_WORDS = 600;
 
-/* The ask as the page is told it: its words cut to a length a page shows, or null. */
+/* The ask in the form the page gets it: its words cut to a length a page can show, or null. */
 function shape(a) {
   if (!a || typeof a !== 'object') return null;
   const words = (v) => (typeof v === 'string' ? v.slice(0, MAX_WORDS) : '');

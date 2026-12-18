@@ -4,9 +4,10 @@
 
 'use strict';
 /*
- * What a page clears at the message box once it is sent its whole view again ('reset'), as on a reload, after another
- * conversation is shown, or when the extension draws the page anew (media/chat.js calls it there and nowhere else).
- * The view says which requests wait, so nothing drawn for the requests of the view before it may stay:
+ * What a page clears at the message box when the extension sends it a whole view again ('reset'), as on a reload,
+ * after another conversation is shown, or when the extension draws the page anew (media/chat.js calls it there and
+ * nowhere else). The new view lists the requests that wait, so nothing drawn for the requests of the previous view may
+ * stay:
  *
  * - before(items), as the reset comes and before the page forgets its rows: each question card waiting in the dock
  *   above the message box (`.question.docked`, a Claude Code page's question and the cards a Codex page docks like it)
@@ -40,7 +41,7 @@
   }
 
   function create(o = {}) {
-    /* Card `el` of entry `entry` taken out of the dock, with what was held for it while it was there. */
+    /* Takes card `el` of entry `entry` out of the dock, and lets go of the room and the figure held for it there. */
     function release(el, entry) {
       if (el.classList) el.classList.remove('docked', 'q-folded');
       if (o.room && typeof o.room.paint === 'function' && entry && entry.form) o.room.paint(el, entry.form, o.doc);

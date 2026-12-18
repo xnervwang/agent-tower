@@ -15,7 +15,7 @@
  *   - CHANGED_PARTS: the two sides of a diff of the changed parts alone, without line numbers, which would be those of
  *     the pieces rather than of the file.
  *
- * A call's part is titled as the panel's new look titles it (partTitle): "<tool> input", "<tool> output" or
+ * A call's part gets the title the panel's new look gives it (partTitle): "<tool> input", "<tool> output" or
  * "<tool> prompt", the tool by the name the panel gives it on a Claude Code page ("Web fetch", "Update todos",
  * "post_message (Slack)") and by its own name on another page. The panel's old look, which Agent Tower does not draw,
  * titles it "<tool> tool output" and labels every tab with a few letters after the title.
@@ -115,7 +115,7 @@ const SAID = new Map([['CronCreate', 'Schedule'], ['CronDelete', 'Cancel schedul
   ['ListMcpResourcesTool', 'List resources'], ['PushNotification', 'Notify'], ['ReadMcpResourceDirTool', 'Read resource folder'],
   ['ReadMcpResourceTool', 'Read resource'], ['ScheduleWakeup', 'Schedule wakeup'], ['SubagentHandback', 'Send report'], ['TaskCreate', 'Create task'],
   ['TaskGet', 'Read task'], ['TaskList', 'List tasks'], ['TaskStop', 'Stop task'], ['TaskUpdate', 'Update task']]);
-/* Words of an MCP server's name the panel writes so. */
+/* How the panel writes some words of an MCP server's name. */
 const SERVER_WORDS = { Github: 'GitHub', Pubmed: 'PubMed', Ai: 'AI', 'Claude-in-chrome': 'Claude in Chrome' };
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -149,9 +149,10 @@ function claudeToolName(name) {
   return /^[A-Z][a-z]+(?:[A-Z][a-z]*)+$/.test(n) && !ownName(spoken(n)) ? spoken(n) : n;
 }
 
-/* The title a call of tool `tool` on a page of `engine` opens its `part` under ('input', 'output' or 'prompt', an Agent
-   call's prompt alone), as the Claude Code panel's new look titles it: "<tool> <part>", the tool named as the panel
-   names it on a Claude Code page (claudeToolName) and by its own name on another, a slash in it an underscore. */
+/* The title under which a call of tool `tool` on a page of `engine` opens its `part` ('input', 'output' or 'prompt',
+   the last for an Agent call's prompt alone), as the Claude Code panel's new look titles it: "<tool> <part>", with the
+   tool named as the panel names it on a Claude Code page (claudeToolName) and by its own name on another page, and any
+   slash in it made an underscore. */
 function partTitle(tool, part, engine) {
   const name = String(tool || '') || 'Tool';
   return `${(engine === 'claude' ? claudeToolName(name) : name).replace(/[\\/]/g, '_')} ${part}`;

@@ -100,10 +100,10 @@
 
   /* Whether the slash menu's row `it`, picked with Enter or a click on the page of agent `agent`, runs at once though
      its command takes words: the page's /fork, which Claude Code's panel registers as an action that forks the whole
-     session when picked, its optional prompt typed after the command instead, /copy, which copies the last response
-     when picked, its N typed after it instead, Report a problem (the page's /feedback as the panel's action),
-     which opens the feedback box or says reports are off, and Sandbox, which opens the Sandbox dialog as the panel's
-     action does, /sandbox exclude <pattern> typed in full instead. Codex's page has a fork menu of its own. */
+     session when picked (an optional prompt is typed after the command instead); /copy, which copies the last response
+     when picked (an N is typed after it instead); Report a problem (the page's /feedback as the panel's action), which
+     opens the feedback box or says reports are off; and Sandbox, which opens the Sandbox dialog as the panel's action
+     does (/sandbox exclude <pattern> is typed in full instead). Codex's page has a fork menu of its own. */
   const PICKED_RUNS = Object.freeze(['fork', 'copy']);
   const PICKED_ACTIONS = Object.freeze(['report-problem', 'sandbox']);
   function runsWhenPicked(it, agent) {

@@ -161,13 +161,12 @@
  * words of the card (see answerFromDiff), and a Claude Code request's Accept Proposed Changes and Reject Proposed
  * Changes instead, as Claude Code's own diff; its right side's path is listed under the context key
  * agentTower.chat.openDiffs while the request is open, and a Claude Code request's under agentTower.chat.proposedDiffs
- * too. That of a
- * Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js, change-bars.js,
- * decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an
- * agent that takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId,
- * 'deny', { message }) is called with them, and without the third argument for a denial with none. An OpenCode
- * request is denied without them, its answer having no room for them, and the words then go as the user's next
- * message, which OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
+ * too. The diff of a Claude Code request to edit or write a file is reviewed one change at a time (diff-review.js,
+ * change-bars.js, decideChange), its right side then listed under agentTower.chat.reviewDiffs too. For an agent that
+ * takes them (caps.denyMessage), the card's Deny carries the words typed in its box: respond(requestId, 'deny',
+ * { message }) is called with them, and without the third argument for a denial with none. An OpenCode request is
+ * denied without them, its answer having no room for them, and the words then go as the user's next message, which
+ * OpenCode holds behind the turn the denial ends (DENY_NEXT_MESSAGE_ENGINES).
  *
  * The page's inline script, allowed by its nonce, reports any of the page's scripts or style sheets that did not arrive
  * ('scriptNotDelivered' { file, waited }); the panel then builds the page again, twice at most (src/ui/page-rebuild.js),
@@ -1198,9 +1197,10 @@ class ChatPanel {
     const wholePage = engine === 'codex' && heldWelcome;
     const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
       ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : []), ...(wholePage ? ['rows'] : [])].join(' ');
-    /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
-       placeholder): on a Codex page Codex's composer's, a follow-up's on a page that opens on messages and else a new
-       conversation's, Codex's home page's in the sidebar (media/codex-chrome.js placeholderOf). */
+    /* The message box's placeholder while it is empty and idle, as the page writes it once it runs (media/chat.js
+       placeholder). On a Codex page it is the one Codex's composer shows: a follow-up's on a page that opens on
+       messages, else a new conversation's, which in the sidebar is Codex's home page's (media/codex-chrome.js
+       placeholderOf). */
     const idleWords = engine === 'claude' ? 'Ask Claude'
       : engine === 'codex' ? codexPlaceholder({ started: heldWelcome, home: sideBar }) : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
@@ -1211,9 +1211,9 @@ class ChatPanel {
     /* The page is drawn before its style sheets apply, VS Code's own padding still round it, and laid out again once
        they do, its header, log and message box all moving: it stays hidden until the last of them
        (media/page-shown.css) shows it. */
-    /* A Codex page is given where the conversation's folder is (src/host/codex-chrome.js whereOf) in its HTML, so that
-       its Work locally row and its header in the sidebar are as they will stay from its first frame
-       (media/codex-chrome.js): the host's word after the page has loaded can come after the page's first frames. */
+    /* A Codex page gets the conversation's folder (src/host/codex-chrome.js whereOf) in its HTML, so that its Work
+       locally row and its header in the sidebar are as they will stay from its first frame (media/codex-chrome.js): the
+       host's message after the page has loaded can arrive after the page's first frames. */
     const cxWhere = engine === 'codex' && this.conversation ? codexWhereOf(this.conversation) : null;
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
@@ -2231,7 +2231,7 @@ ${files.scripts}
         if (!refs.length && !draft) return;
       }
     }
-    /* `pastes`, the words of Pasted text cards to put in the box again, as a restored tab's draft held them. */
+    /* `pastes`: the text of the Pasted text cards a restored tab's draft held, to put in the box as cards again. */
     const pastes = Array.isArray(payload.pastes) ? payload.pastes.filter((t) => typeof t === 'string' && t).slice(0, 20) : [];
     const msg = { type: 'compose', refs, draft, ...(pastes.length ? { pastes } : {}) };
     if (this.ready) this.post(msg); else this.waiting.push(msg);
@@ -2838,7 +2838,7 @@ ${files.scripts}
       /* A Codex form says what is wrong in the words of Codex's own. */
       const { content, errors } = vm.formContent(item.fields, msg.values, { codex: !!this.conversation && this.conversation.engine === 'codex' });
       /* The second answer of a question that offers one (`grant`) sends the answers given so far, none needed, as
-         Claude Code's card does, with the place its grant is kept in when the page names one. */
+         Claude Code's card does, and with where the grant is to be kept, when the page names a place. */
       const always = msg.always === true && !!item.grant;
       if (errors.length && !always) { this.post({ type: 'questionErrors', requestId, errors }); return; }
       const destination = always && typeof msg.destination === 'string' && GRANT_PLACES.includes(msg.destination) ? msg.destination : '';
@@ -3138,9 +3138,9 @@ ${files.scripts}
         codexTimeline.openPlan(this.vscode, msg.text).catch((err) => this.showError(err));
         break;
       /* A call's IN or OUT box, clicked where it shows only part of it: the whole text in an editor (src/host/open-content.js),
-         titled as the Claude Code panel's new look titles it, "Bash input", "Bash output", "Web fetch output" (partTitle),
-         in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open (`named`). Every
-         page names it so. */
+         under the title the Claude Code panel's new look gives it, "Bash input", "Bash output", "Web fetch output"
+         (partTitle), in a tab labelled with the title alone, " (2)" after it while a tab of that label stays open
+         (`named`). Every page names it so. */
       case 'openToolPart': {
         const item = this.state.items.find((it) => it.id === String(msg.itemId || '') && it.kind === 'tool');
         const engine = this.state.engine;
@@ -3505,15 +3505,15 @@ ${files.scripts}
         const model = (this.models || []).find((m) => m.id === msg.id);
         if (!model) break;
         this.settingModel = (this.settingModel || 0) + 1;
-        /* The model the list checks until the pick is set, the latest pick's (postModels). */
+        /* The model the list checks until the pick is set: the latest pick (postModels). */
         this.pickingModel = model.id;
         const settled = () => { this.settingModel--; if (!this.settingModel) this.pickingModel = ''; };
         Promise.resolve().then(() => this.conversation.setModel(model)).then(
           () => {
             settled();
             this.dispatch({ type: 'ui.model', model });
-            /* A Claude Code page's list checks the conversation's choice as it is once the pick is set, rather than the
-               pick a list given meanwhile checked. */
+            /* Once the pick is set, a Claude Code page's list checks the conversation's actual choice, not the pick that
+               a list sent in the meantime showed as checked. */
             if ((this.conversation.engine || '') === 'claude' && this.ready) this.postModels();
           },
           (err) => {
@@ -3789,8 +3789,8 @@ ${files.scripts}
       /* Delete, as on Codex's own page: the message goes and the message box is left as it is. */
       await c.unqueue(id);
     } else if (action === 'edit') {
-      /* Edit message, as on Codex's own page: the message comes out of the queue and its words and images go into the
-         message box, after what the box holds, so that it is sent again only when you send it. */
+      /* Edit message, as on Codex's own page: the message comes out of the queue, and its words and images go into the
+         message box after what the box holds; it is not sent until you send it again. */
       const got = await c.unqueue(id);
       if (!got) return;
       if (typeof got.text === 'string' && got.text) this.post({ type: 'compose', refs: [], draft: got.text });
@@ -4090,10 +4090,10 @@ ${files.scripts}
   /* Once a Claude Code request's diff opened with its group made the active one and the focus kept: should the
      conversation become the active editor again within KEEP_AHEAD_MS while the diff is in front of its group and the
      request waits, as VS Code may make it a moment later (claude-request-diff.js reactivate()), the diff's group is
-     made the active one again, once. VS Code may have done so already, before the open answered: that is checked at
-     once too, as Claude Code's panel checks its diff's place once it opened and again as the conversation's view state
-     changes. A request answered in the diff's title bar no longer waits there: closing its tab makes the conversation
-     the active editor, and that is left as it is. */
+     made the active one again, once. VS Code may already have done so before the open call returned, so that is checked
+     at once too, as Claude Code's panel checks its diff's place once it opened and again as the conversation's view
+     state changes. A request answered in the diff's title bar no longer waits there: closing its tab makes the
+     conversation the active editor, and that is left as it is. */
   keepDiffAhead(right) {
     if (this.aheadWatch) this.aheadWatch();
     if (typeof this.panel.onDidChangeViewState !== 'function') return;
@@ -4105,7 +4105,7 @@ ${files.scripts}
       if (this.aheadWatch === stop) this.aheadWatch = null;
     };
     /* `now` for the check as the watch starts: only once the diff's group is known not to be the active one, so that
-       the once is kept for a hand back still to come. */
+       the single re-activation the watch allows is saved for a hand-back still to come. */
     const check = (now) => {
       if (this.disposed || !openDiffs.has(right.path)) { stop(); return; }
       if (answeredInDiff.has(right.path)) { stop(); return; }

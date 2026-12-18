@@ -889,8 +889,8 @@
   }
   /* How long a value of the information box says "copied" in its place once a click has copied it. */
   const INFO_COPIED_MS = 900;
-  /* What Copy all at the bottom of the information box copies: each of its `rows` ({ label, value }) as
-     "<label>: <value>", one a line, as OpenCode Agent Plus copies them. */
+  /* The text Copy all, at the bottom of the information box, puts on the clipboard: each of its `rows`
+     ({ label, value }) as "<label>: <value>", one a line, as OpenCode Agent Plus copies them. */
   const infoCopyAll = (rows) => (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.label === 'string')
     .map((r) => `${r.label}: ${r.value == null ? '' : r.value}`).join('\n');
   /* Where the information box goes: its bottom 6px above the ℹ button, its left edge
@@ -1341,8 +1341,8 @@
   }
 
   /* The words on the filter's pill: "Agents · 2" with the number of subagents while it shows them all, so that the
-     pill reads as the subagents' filter on its own, in the Claude Code panel's word for them; "Main"; or the subagent's
-     title. The same on every agent's page. */
+     pill alone says it filters subagents, in the Claude Code panel's word for them; "Main"; or the subagent's title.
+     The same on every agent's page. */
   function subagentViewLabel(view, views) {
     const list = Array.isArray(views) ? views : [];
     if (view === 'main') return 'Main';

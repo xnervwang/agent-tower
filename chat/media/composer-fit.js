@@ -16,10 +16,10 @@
  *   agents-up  on a Claude Code page, the agent map's pill goes up after the model's name, its words whole
  *   agents     on a Claude Code page, the agent map's pill says its count alone after its diagram mark
  *   pills      on a Claude Code page, as agents-up, where the model's line has room for the pill though not for 8em
- *   icon1..4   on a Claude Code or OpenCode page, the first one, two, three or four of this extension's own buttons on
- *              the buttons' line (history, information, Focus view, sound, which the panel's footer has not) go up
- *              after what went up before them, the leftmost first, as OpenCode Agent Plus puts its information button
- *              on the line above
+ *   icon1..4   on a Claude Code or OpenCode page, this extension's own buttons on the buttons' line (history,
+ *              information, Focus view, sound, which the panel's footer has not) go up one more with each of these
+ *              steps, the leftmost first, and sit after what went up before them, as OpenCode Agent Plus puts its
+ *              information button on the line above
  *
  * After each step the row is measured again and the next step is picked from that measurement, as the panel does: the
  * agent map's pill goes up first, wherever the model's line has room for 8em, or gives up the words after its count
@@ -33,13 +33,13 @@
  * map's pill, go up even so where the mode would lose too much of its words. Where none of that applies and the send
  * button is off its line or the mode's words are cut at all, on a Claude Code or OpenCode page this extension's own
  * buttons go up one at a time, the leftmost first, so that the buttons keep their order and the mode its words whole;
- * once they are all up, or on a Codex page where the mode is cut by more than it shows, the / button and its
- * neighbours go up; else the pill's last word goes where the pill is cut, or where, on a line of its own, it would fit
- * after the model's name without it. What has no room on the model's line goes on a line over it (chat.css
- * draws the lines from the bottom). On a Claude Code or OpenCode page the subagent filter's pill is on the model's line
- * in the narrow box, last there (chat.css), and is not counted in that line's room: its words change with what it shows,
- * and coming or going it moves nothing else. It stops at the first pick already taken. #tools's data-lowered lists the steps
- * taken, which chat.css draws; they are worked out again from none whenever the box's width or the row's parts change.
+ * once they are all up, or on a Codex page where the mode is cut by more than it shows, the / button and its neighbours
+ * go up; else the pill's last word goes where the pill is cut, or where, on a line of its own, it would fit after the
+ * model's name without it. What has no room on the model's line goes on a line over it (chat.css draws the lines from
+ * the bottom). On a Claude Code or OpenCode page the subagent filter's pill is on the model's line in the narrow box,
+ * last there (chat.css), and is not counted in that line's room: its words change with what it shows, and coming or
+ * going it moves nothing else. It stops at the first pick already taken. #tools's data-lowered lists the steps taken,
+ * which chat.css draws; they are worked out again from none whenever the box's width or the row's parts change.
  *
  * On a Codex page the agent map's pill ("goal paused") goes up to the model's line last, once the steps are taken, where
  * that line has room left for it whole, as Codex's composer footer keeps the pill on a line with its other parts rather
@@ -61,13 +61,13 @@
  * to its least width again before each next one, as the panel counts its chip at its least width at fit stage 1; else
  * the narrow box's lines (#composer data-fit="lines", to which chat.css's rules for the narrow box answer too), with
  * the steps above. Each is read from stage 0, with no mark, each time. The parts fit where none of them but the
- * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A box wider than the width at
- * which the row last took those lines, with the same parts, keeps them until it is LINES_SLACK pixels wider than that,
- * as the narrow box's lines are kept until the box is that much wider than 400 pixels: dragged to and fro over the width
- * where the row fits on one line, it changes its lines once each way rather than back and forth (stays()). A file's pill, unlike a
- * selection's, fits only with its name whole: a row that would cut it short to stay squeezed onto one line goes on to
- * the next squeeze, and to the narrow box's lines, where the pill has a line of its own (chat.css). A Codex page keeps
- * Codex's footer and is never marked (codex-chrome.css).
+ * squeezed pill is cut short and the last ends inside the row, to the fraction of a pixel. A box wider than the width
+ * at which the row last took those lines, with the same parts, keeps them until it is LINES_SLACK pixels wider than
+ * that, as the narrow box's lines are kept until the box is that much wider than 400 pixels: dragged to and fro over
+ * the width where the row fits on one line, it changes its lines once each way rather than back and forth (stays()). A
+ * file's pill, unlike a selection's, fits only with its name whole: a row that would cut it short to stay squeezed onto
+ * one line goes on to the next squeeze, and to the narrow box's lines, where the pill has a line of its own (chat.css).
+ * A Codex page keeps Codex's footer and is never marked (codex-chrome.css).
  *
  * The logic that needs no DOM is exported for the tests (require) and is window.ComposerFit in the page.
  */
@@ -85,12 +85,12 @@
    * the one picked is taken already. `m`: { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, wordCut }:
    * `off` while the send button is not on the buttons' line; `modeCut` and `modeShown` the pixels of the mode's words
    * cut and still shown, `font` the mode's font size; `warm` while the cache's watch shows its minutes; `readings` the
-   * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width
-   * over 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's
-   * words are cut short, or while it has a line of its own and would fit after the model's name without its last word
-   * (a Claude Code or OpenCode page); on a Claude Code page, `agents` the room the agent map's pill takes on the
-   * buttons' line (0 once it went up), `em8` 8em of its words' size, `rest` while it still says words after its
-   * count, and `restWidth` the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
+   * room the ring and the watch take on the buttons' line; `room` what the model's line has left, the pill's width over
+   * 7em counted as room, and `roomNoWord` that with the pill's last word left out; `wordCut` while the pill's words are
+   * cut short, or while it has a line of its own and would fit after the model's name without its last word (a Claude
+   * Code or OpenCode page); on a Claude Code page, `agents` the room the agent map's pill takes on the buttons' line (0
+   * once it went up), `em8` 8em of its words' size, `rest` while it still says words after its count, and `restWidth`
+   * the room those words take; `icons` how many of this extension's own buttons are still on the buttons' line, and
    * `whole` where the mode keeps its words whole (a Claude Code or OpenCode page): there its words cut at all take
    * those buttons up and then the / button, where elsewhere only the mode cut by more than it shows takes the / button.
    */
@@ -169,14 +169,14 @@
     return rank(a) > rank(b);
   }
 
-  /* How much wider than the width at which the row last needed the narrow box's lines a box with the same parts has to
-     be before it leaves them. */
+  /* How long a box with the same parts keeps the narrow box's lines as it widens: until it is this many pixels wider
+     than the width at which the row last needed them. */
   const LINES_SLACK = 16;
   /*
-   * Whether a box `width` wide, whose row's parts are `parts` (rowKey without the width) and which fits on one line,
-   * keeps the narrow box's lines: `last` is { width, parts }, the width at which the row last needed them with the parts
-   * it had then, or null once it has left them. Only a box wider than that, by less than LINES_SLACK, keeps them; one no
-   * wider, which fits on one line all the same, takes it.
+   * Whether a box `width` wide that fits on one line keeps the narrow box's lines. `parts` are its row's parts (rowKey
+   * without the width); `last` is { width, parts }, the width at which the row last needed the lines and its parts then,
+   * or null once it has left them. Only a box wider than that by less than LINES_SLACK keeps them; one no wider, which
+   * fits on one line all the same, goes onto one line.
    */
   function stays(last, width, parts) {
     return !!last && last.parts === parts && width > last.width && width < last.width + LINES_SLACK;
@@ -204,13 +204,13 @@
   const shown = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
   /* A Claude Code or OpenCode page keeps the mode's words whole (next()), its own buttons going up first. */
   const whole = document.body.dataset.agent !== 'Codex';
-  /* This extension's own buttons on the buttons' line, the panel's footer having none of them, in the row's order. */
+  /* This extension's own buttons on the buttons' line, in the row's order; the panel's footer has none of them. */
   const OWN = Object.freeze(['historyBtn', 'infoBtn', 'focusBtn', 'sound']);
   const own = () => (whole ? OWN.map((id) => document.getElementById(id)).filter((e) => e && e.parentElement === tools) : []);
   const set = (steps) => {
     const v = steps.join(' ');
     if (v) { if (tools.dataset.lowered !== v) tools.dataset.lowered = v; } else if (tools.dataset.lowered !== undefined) delete tools.dataset.lowered;
-    /* The first of the shown ones up, as many as the icon steps taken. */
+    /* Marks the first of the shown buttons as up, as many as there are icon steps taken. */
     let up = steps.filter((s) => F.ICONS.includes(s)).length;
     for (const e of own()) {
       const on = up > 0 && shown(e);
@@ -345,7 +345,7 @@
       free = edge - end;
     }
     /* On a Claude Code or OpenCode page, a selection's pill that has a line of its own (chat.css keeps its words whole
-       there) and would sit after the model's name without its last word, its margins and the gap before it counted. */
+       there) and would sit after the model's name without its last word, counting its margins and the gap before it. */
     let wordUp = false;
     if (whole && shown(model) && shown(pill) && shown(word)) {
       const mb = model.getBoundingClientRect(), pb = pill.getBoundingClientRect();
@@ -364,7 +364,7 @@
     /* The room the words after the count take, counted as the panel counts its pill's: their width and margins plus
        2px. */
     const restWidth = rest ? restWords.reduce((n, e) => { const c = getComputedStyle(e); return n + e.getBoundingClientRect().width + px(c.marginLeft) + px(c.marginRight) + 2; }, 0) : 0;
-    /* This extension's own buttons still on the buttons' line. */
+    /* How many of this extension's own buttons are still on the buttons' line. */
     const icons = steps.includes('menu') ? 0 : own().filter((e) => shown(e) && !e.hasAttribute('data-up')).length;
     return { off, modeCut, modeShown, font, warm, readings, room, roomNoWord, free, wordCut: shown(word) && (overflow(label) > 0 || wordUp), agents, em8, rest, restWidth, icons, whole };
   }
@@ -442,7 +442,7 @@
     queued = false;
     stageAt(0, []);
     if (composer.dataset.fit !== undefined) delete composer.dataset.fit;
-    /* The parts read with no step taken, as a wider box reads them. */
+    /* Reads the parts with no step taken, as for a wider box. */
     if (narrow()) { held = null; set([]); linesAt = { width: composer.clientWidth, parts: partsKey() }; set(F.lower(look)); return; }
     set([]);
     if (!squeezes) return;
@@ -472,8 +472,8 @@
   /* Each of the row's parts as it comes: a style can make one wider or narrower while the box keeps its width and the
      row's DOM stays as it was, as a theme or the editor's font does. Each is watched by its border box, its padding
      and border with it: a style that widens a part by its padding alone sends the pill after it to a line of its own,
-     and nothing's own size changes then. A fitting starts from none of the steps and lands on the same ones for the
-     same sizes, so the sizes it leaves start no further fitting. */
+     and nothing's own size changes then. A fitting starts with no steps taken and lands on the same steps for the same
+     sizes, so the sizes it leaves behind do not start another fitting. */
   let sizes = null;
   const watched = new WeakSet();
   function watchParts() {

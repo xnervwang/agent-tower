@@ -50,13 +50,13 @@ function pageOf(d) {
 
 const PICTURE_TYPE = 'agentTower.chat.picture';
 const PICTURE_NAME = 'Image';
-/* The longest data: address a picture's tab shows, and the most characters of its name the tab's title keeps, the
-   rest cut from its start, as the Claude Code panel names the tab. */
+/* Limits of a picture's tab: the longest data: address it shows, and the longest name its title keeps, a longer one
+   cut from its start, as the Claude Code panel names the tab. */
 const MAX_PICTURE = 41943040;
 const PICTURE_TITLE_MAX = 40;
 const PICTURE_URL = /^data:image\/(?:png|jpe?g|gif|webp);base64,[A-Za-z0-9+/]+=*$/i;
 
-/* What the page sent for a picture, checked: { dataUrl, name, title, width, height }, or null for one the tab does not
+/* The picture the page sent, once checked: { dataUrl, name, title, width, height }, or null for one the tab does not
    show. */
 function pictureOf(msg) {
   const dataUrl = msg && typeof msg.dataUrl === 'string' ? msg.dataUrl : '';
@@ -97,11 +97,11 @@ function imagePage(url, name, w, h) {
 /* The tab's page for picture `p` (pictureOf), at its own size. */
 const picturePage = (p) => imagePage(p.dataUrl, p.name, p.width, p.height);
 
-/* The tab that shows a picture, while it is open. */
+/* The picture tab, or null while none is open. */
 let pictureTab = null;
 /* Opens the picture of the page's message `msg` in a tab in `viewColumn` (beside the conversation, else the active
-   one), or shows it in the tab already open for one; the panel, or null when `msg` is not a picture the tab shows or
-   the editor has no tabs to open. */
+   one), or shows it in the tab already open for one. Returns the panel, or null when `msg` is not a picture the tab
+   shows or the editor has no tabs to open. */
 function openPicture(vscode, msg, viewColumn) {
   const p = pictureOf(msg);
   const win = vscode && vscode.window;
