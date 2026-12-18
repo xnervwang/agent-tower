@@ -35,6 +35,10 @@
  *              at each of the UNWATCHED_AGAIN_MS marks after that, a reminder that comes due while it is not idle that long
  *              waiting for a later pass; the fourth notice is the last. A row's schedule ends once something wakes the
  *              conversation, the row stops waiting outside, or it is no longer the same row (number and title)
+ *   limit      it and another conversation sent each other as many messages in ten minutes as Agent Tower allows, and
+ *              the next one was refused (src/messages.js limitNotices, the first refusal of the pair in that time): the
+ *              lead of either, each refusal record once, while it is less than LIMIT_FRESH_MS old; a supervisor that
+ *              leads both is told once
  *
  * A change of state counts once it has held for STABLE_MS, since a queued or relayed message starts the next turn right
  * away. A turn that starts and ends between two passes is never seen working: a newer `endedAt` than the last pass had,
@@ -64,6 +68,9 @@
  *   actsFor(key)       whether this place sends supervisor `key`'s notices
  *   started(key)       { s, at }: the supervisor whose message reached the conversation last and when, or ''
  *   send(key, text)    -> Promise<boolean>: the notice reached the supervisor
+ *   limits()           optional: the refusal records of the pairs of conversations at their limit of messages, as
+ *                      src/messages.js limitNotices gives them, [{ id, a, b, at, n, until, from, titles }], the keys
+ *                      as src/messages.js names conversations
  *   now(), log(line)
  *
  * No editor API here: the tests and the conversation host load this file directly.
@@ -103,6 +110,8 @@ const UNWATCHED_IDLE_MS = 30 * 60000;
 const UNWATCHED_AGAIN_MS = Object.freeze([60, 120, 240].map((m) => m * 60000));
 const MAX_WAIT_ROWS = 5;
 const MAX_WAIT_NOTE = 300;
+/* How long after a pair's refusal its leads are still told of it: the ten minutes its refusal record is kept. */
+const LIMIT_FRESH_MS = 10 * 60000;
 const STATE_WORDS = { working: 'working', background: 'its turn ended; background work runs', waiting: 'waiting for the user', stopped: 'idle' };
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
@@ -227,7 +236,7 @@ function create(deps) {
     if (!told.has(s)) {
       const d = readJson(toldFile(s)) || {};
       const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
-      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched) });
+      told.set(s, { asked: obj(d.asked), stalled: obj(d.stalled), closed: obj(d.closed), ended: obj(d.ended), unwatched: obj(d.unwatched), limits: obj(d.limits) });
     }
     return told.get(s);
   };
@@ -330,11 +339,24 @@ function create(deps) {
       else if (!stoppedAt.has(k) && c && Number(c.lastActiveAt) > 0) stoppedAt.set(k, Number(c.lastActiveAt));
     }
     for (const k of [...stoppedAt.keys()]) if (!after.has(k)) stoppedAt.delete(k);
+    let limits = [];
+    try { limits = deps.limits ? (deps.limits() || []).filter((l) => l && typeof l.id === 'string' && at - Number(l.at) < LIMIT_FRESH_MS) : []; } catch (_) { limits = []; }
     for (const s of Object.keys(t)) {
       if (!deps.actsFor(s)) { pending.delete(s); continue; }
       const mine = toldOf(s);
       const waited = waitedOn(plan(s), t[s].manages, t[s].names || {});
       const out = [];
+      /* Pairs at their limit of messages, each refusal record once, to the lead of either; the record is marked told
+         once the notice is sent. */
+      for (const [id, v] of Object.entries(mine.limits)) if (!(at - Number(v) < LIMIT_FRESH_MS)) { delete mine.limits[id]; saveTold(s); }
+      for (const l of limits) {
+        const raw = [l.a, l.b], ids = raw.map((k) => keys.managedId(k));
+        const i = ids.findIndex((k) => !!k && t[s].manages.includes(k) && leadOf(k) === s);
+        if (i < 0 || Number(mine.limits[l.id]) === Number(l.at)) continue;
+        const titles = l.titles && typeof l.titles === 'object' ? l.titles : {};
+        out.push({ id: ids[i], what: 'limit', pair: l.id, at: Number(l.at), now: at, n: Number(l.n) || 0, until: Number(l.until) || 0,
+          other: ids[1 - i] || raw[1 - i], title: String(titles[raw[i]] || ''), otherTitle: String(titles[raw[1 - i]] || ''), byOther: l.from === raw[1 - i] });
+      }
       for (const k of t[s].manages) {
         const was = ran.has(k) ? 'working' : states.get(k), cur = after.get(k), c = byKey.get(k);
         if (!c) continue;
@@ -481,6 +503,7 @@ function create(deps) {
       sent.push(s);
       for (const c of shown) if (c.what === 'closed' && c.upTo) mine.closed[c.id] = c.upTo;
       for (const c of shown) if (c.what === 'stalled') mine.stalled[c.id] = c.since;
+      for (const c of shown) if (c.what === 'limit') mine.limits[c.pair] = c.at;
       Object.assign(mine.asked, asks);
       for (const k of Object.keys(mine.asked)) if (!t[s].manages.includes(k)) delete mine.asked[k];
       saveTold(s);
@@ -504,4 +527,4 @@ const gather = (older, newer) => {
   return (Array.isArray(older) ? older : []).filter((x) => !fresh.some((y) => y.id === x.id && (y.what === x.what || (STATE.has(y.what) && STATE.has(x.what))))).concat(fresh);
 };
 
-module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, create, planOf, replyOf, typedOf, waitingWords, waitedOn, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };
+module.exports = { WAITING_OUTSIDE, UNWATCHED_IDLE_MS, UNWATCHED_AGAIN_MS, LIMIT_FRESH_MS, create, planOf, replyOf, typedOf, waitingWords, waitedOn, NOTICES_DIR, GIVEN_FILE, GAP_MS, STABLE_MS, STALL_MS };

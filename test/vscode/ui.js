@@ -5119,7 +5119,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       return until(() => { try { const r = JSON.parse(fs.readFileSync(file, 'utf8')); fs.unlinkSync(file); return r; } catch (_) { return null; } }, 30000, 200);
     };
     const FROM = { sourceId: 'codex', sessionId: 'msg-from' };
-    await setting('agentTower.messages.maxInARow', 1);
+    await setting('agentTower.messages.maxPerTenMinutes', 1);
     await conversations([conv('msg-from', 'Sender of the message', 'working', 'working'), conv('msg-to', 'Receiver of the message', 'idle', 'stopped'),
       conv('msg-cx', 'Another Codex conversation', 'idle', 'stopped')]);
     await src('return src.configure({ canDeliver: true, outcome: { outcome: "submitted" }, confirms: ["msg-from"] });');
@@ -5128,26 +5128,28 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const before = (await answers()).length;
     const sent = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'Please run the tests.' });
     check(!!sent && sent.outcome === 'submitted' && sent.count === 1 && sent.max === 1 && sent.to === 'codex:msg-to',
-      'a request from one of the agent\'s conversations is taken by this window and its message sent, counted against the limit in agentTower.messages.maxInARow', sent);
+      'a request from one of the agent\'s conversations is taken by this window and its message sent, counted against the limit in agentTower.messages.maxPerTenMinutes', sent);
     const typed = (await answers()).slice(before);
     check(typed.length === 1 && typed[0].sessionId === 'msg-to'
       && typed[0].text === 'Message from "Sender of the message" (codex:msg-from), not from the user:\nPlease run the tests.',
     'the message is typed into the other conversation, its first line naming the sender', typed);
     const over = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'And another.' });
-    check(!!over && over.outcome === 'refused' && /have sent each other 1 message in a row/.test(over.reason) && /maxInARow setting, now 1/.test(over.reason)
-      && (await answers()).length === before + 1, 'with the setting at 1 the next message in a row is refused, naming the count and the setting, and nothing is typed', over);
+    check(!!over && over.outcome === 'refused' && /have sent each other 1 message in the last 10 minutes/.test(over.reason) && /maxPerTenMinutes setting allows \(now 1\)/.test(over.reason)
+      && /again in about (9|10) minutes$/.test(over.reason) && typeof over.retryAt === 'number' && (await answers()).length === before + 1,
+    'with the setting at 1 the next message in ten minutes is refused, naming the count, the setting and how long until the two can message each other again, and nothing is typed', over);
     await patch('msg-to', { lastUserAt: Date.now() });
     await sleep(1500);
     const again = await ask({ kind: 'send', from: FROM, to: 'codex:msg-to', text: 'Now that you wrote.' });
-    check(!!again && again.outcome === 'submitted' && again.count === 1, 'once the user writes in either conversation the count starts again', again);
+    check(!!again && again.outcome === 'refused' && /have sent each other 1 message in the last 10 minutes/.test(again.reason) && (await answers()).length === before + 1,
+      'the user writing in either conversation does not let the next one through', again);
     const listed = await ask({ kind: 'list', from: FROM });
     const row = listed && (listed.conversations || []).find((c) => c.key === 'codex:msg-to');
     check(!!row && row.open === true && row.channel === 'agent-tower' && row.agent === 'Codex' && !(listed.conversations || []).some((c) => c.key === 'codex:msg-from'),
       'the list gives the other conversation as open in a window and reached on Agent Tower\'s channel, and leaves out the sender', listed);
     const forged = await ask({ kind: 'send', from: { sourceId: 'codex', sessionId: 'msg-to' }, to: 'codex:msg-from', text: 'Pretending to be it.' });
-    check(!!forged && forged.outcome === 'refused' && /found no record/.test(forged.reason) && (await answers()).length === before + 2,
+    check(!!forged && forged.outcome === 'refused' && /found no record/.test(forged.reason) && (await answers()).length === before + 1,
       'a request its agent finds no record of is refused, and nothing is typed', forged);
-    await setting('agentTower.messages.maxInARow', undefined);
+    await setting('agentTower.messages.maxPerTenMinutes', undefined);
     await sleep(500);
 
     /* Stand-ins for Claude Code's and OpenCode's extensions next to Codex, and a message in each of the nine directions
@@ -5205,16 +5207,99 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const said = await until(() => {
       const f = walk(path.join(profile.user, 'logs')).filter((x) => /Agent Tower\.log$/.test(x)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0];
       const text = f ? fs.readFileSync(f, 'utf8') : '';
-      return /Messages folder: .*in use, at most 5 in a row/.test(text) && text;
+      return /Messages folder: .*in use, at most 30 between two conversations in 10 minutes/.test(text) && text;
     }, 10000, 300);
     check(!!said && /message \w+ \(send from codex:msg-from to codex:msg-to\): submitted/.test(said) && /\(list from codex:msg-from\): listed/.test(said)
       && /\(send from codex:msg-to to codex:msg-from\): refused/.test(said),
-    'the Agent Tower output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 5', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
+    'the Agent Tower output has a line for each request and what came of it, and Show Status names the messages folder and the limit, back at 30', said && said.split('\n').filter((l) => /message |Messages folder/.test(l)));
     const roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
-    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line "Messages folder: ... (in use, at most 5 in a row)", the conversation in front, the "Source codex" line and the session list. The first few of them, and the earlier lines of the log above them, may be scrolled above the picture.' },
+    await look('messages-log', { expect: 'The Output panel, maximized, with Agent Tower chosen. Its last lines are what Show Status wrote: the version and protocol, Workspace trusted: yes, the extension using it, the token mode, the answers folder, a line "Messages folder: ... (in use, at most 30 between two conversations in 10 minutes)", the conversation in front, the "Source codex" line and the session list. The first few of them, and the earlier lines of the log above them, may be scrolled above the picture.' },
       page.locator('#workbench\\.parts\\.panel'));
     if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); }
+  });
+
+  /* The limit of messages between two conversations in ten minutes (src/messages.js), the clock the pairs go by moved
+     ahead with the window tests' handle (messages.js moveClock) rather than waited out, and the notice the lead of the
+     sender gets (src/supervisors/notices.js `limit`). The Codex stand-in offers its conversations as supervisors, and the
+     supervisors' table, in the form the Supervisor panel writes it, makes Window lead the lead of Chatty sender. */
+  await step('messages-window', async () => {
+    needs('first-start');
+    const API = 'const api = vscode.extensions.getExtension("xnervwang.agent-tower").exports.agentTower;';
+    const MESSAGES = 'const m = require(require("path").join(vscode.extensions.getExtension("xnervwang.agent-tower").extensionPath, "src", "messages.js"));';
+    const moveClock = (ms) => call(`${MESSAGES} return m.moveClock(arg);`, ms);
+    const dir = path.join(profile.shared, 'messages');
+    const sup = path.join(profile.shared, 'supervisors');
+    const ask = async (request) => {
+      fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+      const key = Date.now().toString(16) + require('crypto').randomBytes(6).toString('hex');
+      fs.writeFileSync(path.join(dir, `${key}.json`), JSON.stringify(Object.assign({ format: 1, key, at: Date.now(), via: 'command' }, request)));
+      const file = path.join(dir, `${key}.result.json`);
+      return until(() => { try { const r = JSON.parse(fs.readFileSync(file, 'utf8')); fs.unlinkSync(file); return r; } catch (_) { return null; } }, 30000, 200);
+    };
+    const FROM = { sourceId: 'codex', sessionId: 'mw-a' }, TO = 'codex:mw-b';
+    await exec('agentTower.showStatus');
+    await setting('agentTower.messages.maxPerTenMinutes', 30);
+    await src('return src.configure({ supervise: true, canDeliver: true, outcome: { outcome: "submitted" }, confirms: ["mw-a"] });');
+    await conversations([conv('mw-lead', 'Window lead', 'idle', 'stopped'), conv('mw-a', 'Chatty sender', 'working', 'working'),
+      conv('mw-b', 'Chatty receiver', 'idle', 'stopped')]);
+    let roomy = true;
+    try {
+      await openConv('mw-b');
+      await openConv('mw-a');
+      await openConv('mw-lead');
+      await frontIs('Window lead');
+      const entries = path.join(sup, 'windows');
+      const hostPid = await call('return process.pid;');
+      const kept = await until(() => { try { return fs.readdirSync(entries).find((n) => n.startsWith(`${hostPid}-`) && n.endsWith('.json')) || null; } catch (_) { return null; } }, 90000, 500);
+      check(!!kept, 'set up: the window keeps the supervisors in the shared folder', { entries, hostPid });
+      fs.mkdirSync(sup, { recursive: true });
+      fs.writeFileSync(path.join(sup, 'stewards.json.tmp'), JSON.stringify({ version: 5,
+        stewards: { 'codex:mw-lead': { manages: ['codex:mw-a'], at: Date.now(), title: 'Window lead', names: { 'codex:mw-a': 'Chatty sender' }, paths: {} } },
+        leads: { 'codex:mw-a': { lead: 'codex:mw-lead', term: 1, at: Date.now(), why: 'first' } }, tickets: {} }));
+      fs.renameSync(path.join(sup, 'stewards.json.tmp'), path.join(sup, 'stewards.json'));
+      const led = await until(async () => { const l = await call(`${API} return api.stewardsOf('codex', 'mw-a');`); return Array.isArray(l) && l.length && l; }, 20000, 300);
+      check(!!led && led[0].sessionId === 'mw-lead' && led[0].lead === true, 'set up: Window lead leads Chatty sender', led);
+
+      const before = (await answers()).length;
+      const sent = [];
+      for (let i = 1; i <= 30; i++) sent.push(await ask({ kind: 'send', from: FROM, to: TO, text: `Message ${i} of the exchange.` }));
+      check(sent.every((r, i) => !!r && r.outcome === 'submitted' && r.count === i + 1 && r.max === 30),
+        'thirty messages from one conversation to another within ten minutes all go, each counted against agentTower.messages.maxPerTenMinutes', sent.map((r) => r && [r.outcome, r.count, r.max]));
+      const over = await ask({ kind: 'send', from: FROM, to: TO, text: 'Message 31 of the exchange.' });
+      const typed = (await answers()).slice(before).filter((a) => a.sessionId === 'mw-b');
+      check(!!over && over.outcome === 'refused' && over.count === 30 && over.max === 30 && typeof over.retryAt === 'number'
+        && /^this conversation and "Chatty receiver" have sent each other 30 messages in the last 10 minutes, the most the agentTower\.messages\.maxPerTenMinutes setting allows \(now 30\)\. They can message each other again in about (9|10) minutes$/.test(over.reason)
+        && typed.length === 30,
+      'the 31st within ten minutes is refused, telling the sender how long until the two can message each other again, and is not typed', { over, typed: typed.length });
+      const told = await until(async () => {
+        const t = (await answers()).slice(before).filter((a) => a.sessionId === 'mw-lead').map((a) => a.text).join('\n');
+        return /have sent each other 30 messages in the last 10 minutes/.test(t) && t;
+      }, 120000, 500);
+      check(!!told && told.includes('"Chatty sender" (codex:mw-a) and "Chatty receiver" (codex:mw-b) have sent each other 30 messages in the last 10 minutes')
+        && /refused the next one, from "Chatty sender", at \d\d:\d\d UTC\. They can message each other again from \d\d:\d\d UTC, in about (\d+ minutes?|\d+ seconds?)\./.test(told),
+      'Window lead, the lead of the sender, gets a notice naming the two, how many they sent, who was refused and when they can message each other again', told);
+      roomy = await page.evaluate(() => { const e = document.getElementById('workbench.parts.editor'); return !e || e.offsetHeight < 40; });
+      if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(500); }
+      await look('messages-window-log', { expect: 'The Output panel, maximized, with Agent Tower chosen. Among its last lines, each starting with a time and most wrapping onto further rows: '
+        + 'lines of the form "message <key> (send from codex:mw-a to codex:mw-b): submitted", then one ending "(send from codex:mw-a to codex:mw-b): refused (this conversation and '
+        + '"Chatty receiver" have sent each other 30 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now 30). They can message each '
+        + 'other again in about 10 minutes)" or "in about 9 minutes", and after it a line "supervisor codex:mw-lead: 1 change(s) sent". Other lines may come between them. '
+        + 'No line in view says failed or error.' }, page.locator('#workbench\\.parts\\.panel'));
+      if (!roomy) { await exec('workbench.action.toggleMaximizedPanel'); await sleep(300); roomy = true; }
+
+      check(await moveClock(10 * 60e3 + 1000) === true, "the window tests' handle moves the clock the pairs go by ten minutes ahead");
+      const again = await ask({ kind: 'send', from: FROM, to: TO, text: 'Ten minutes later.' });
+      check(!!again && again.outcome === 'submitted' && again.count === 1
+        && (await answers()).slice(before).filter((a) => a.sessionId === 'mw-b').length === 31,
+      'ten minutes later by that clock the next message goes and is typed, with nobody writing in either conversation', again);
+    } finally {
+      if (!roomy) await exec('workbench.action.toggleMaximizedPanel');
+      await moveClock(0).catch(() => false);
+      fs.rmSync(path.join(sup, 'stewards.json'), { force: true });
+      await src('return src.configure({ supervise: false });');
+      await setting('agentTower.messages.maxPerTenMinutes', undefined);
+    }
   });
 
   /* Supervisors in any agent (docs/protocol.md): a stand-in OpenCode source whose conversations can supervise,

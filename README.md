@@ -33,7 +33,7 @@ Click **Agent Tower - Conversations** in the activity bar, then **New in tab** o
 - [Plan bar](docs/plan-bar.md): the plan's row counts, questions and supervisor, above the message box
 - [Conversations panel](docs/conversations-panel.md): questions from your plans, the Answer view where you reply to them, and each conversation's brief on where it stands
 - [Notifications and the status bar](docs/notifications.md): when Agent Tower tells you a conversation needs you
-- [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages in a row
+- [Messages between conversations](docs/messages.md): how a message arrives, who can be messaged, and the limit on messages between two conversations
 - [Supervisor panel](docs/supervisor.md): letting one conversation look after others
 - [Skill search](docs/skill-search.md): finding skills that the agent's own list leaves out
 - [VS Code's request limit](docs/request-limit.md): why a webview tab can stay blank, and the fix

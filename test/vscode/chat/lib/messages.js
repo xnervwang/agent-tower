@@ -168,7 +168,7 @@ async function run(t) {
     const ev = ((db.sessions[X] || {}).events || []).filter((e) => e.type === 'toolResult' && /^(Sent|Not sent|Unclear)/.test(e.content || '')).pop();
     return ev ? ev.content : null;
   }, 70000);
-  check(!!result && result.startsWith(`Sent: "Fix CI" (${OC}:${Y}) has the message. That is message 1 of the 5 the two conversations may send in a row`),
+  check(!!result && result.startsWith(`Sent: "Fix CI" (${OC}:${Y}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes`),
     'Parser fix\'s message_conversation call is confirmed with this extension and delivered on Agent Tower\'s channel, and the tool says it was sent', { result, said });
   let yf = await frameOf(Y);
   let l = yf ? await rowsSettle(yf, 1) : null;
@@ -186,7 +186,7 @@ async function run(t) {
   const fromCc = await request('claude-code', CC, 'The release notes are ready for review.');
   const fromCx = await request('codex', CX, 'The docs build passes with the new flag.');
   const fromLead = await request('claude-code', LEAD, 'Hold the merge until the nightly run is green.');
-  check([fromCc, fromCx, fromLead].every((r) => r && r.outcome === 'submitted' && r.count === 1 && r.max === 5),
+  check([fromCc, fromCx, fromLead].every((r) => r && r.outcome === 'submitted' && r.count === 1 && r.max === 30),
     'each stand-in\'s message is delivered on Agent Tower\'s channel, the first of its pair', { fromCc, fromCx, fromLead });
   l = await until(async () => { const x = await look(yf); return x.rows.length >= 4 && x.status === 'idle' && x.rows[1].bar === FIRST_THREE[1] && x.rows[3].sup ? x : null; }, 30000) || await look(yf);
   const [, rc, rx, rl] = l.rows;
@@ -285,16 +285,16 @@ async function run(t) {
   const fromQueue = await queuedAnswer;
   const later = await rowsSettle(yf, 6);
   const r6 = later && later.rows[5];
-  check(!!fromQueue && fromQueue.outcome === 'submitted' && fromQueue.count === 1 && !!r6 && r6.name === 'Docs pass' && r6.body === 'Check the docs once this turn is over.',
-    "once the turn is over, the queued message is drawn as from Docs pass, counted from one again after the user's own message", { fromQueue, r6 });
+  check(!!fromQueue && fromQueue.outcome === 'submitted' && fromQueue.count === 2 && !!r6 && r6.name === 'Docs pass' && r6.body === 'Check the docs once this turn is over.',
+    "once the turn is over, the queued message is drawn as from Docs pass, counted as its second to Fix CI in ten minutes, the user's own message between them starting no count again", { fromQueue, r6 });
 
   // M9. The counts Agent Tower keeps in pairs.json.
   let pairs = {};
-  try { pairs = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(mail, 'pairs.json'), 'utf8')).pairs.map((p) => [[p.a, p.b].sort().join(' & '), p.n])); } catch (_) { /* none */ }
+  try { pairs = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(mail, 'pairs.json'), 'utf8')).pairs.map((p) => [[p.a, p.b].sort().join(' & '), p.sent.length])); } catch (_) { /* none */ }
   const pair = (a, b) => [a, b].sort().join(' & ');
   check(pairs[pair(`${OC}:${X}`, `${OC}:${Y}`)] === 1 && pairs[pair(`claude-code:${CC}`, `${OC}:${Y}`)] === 2
-    && pairs[pair(`codex:${CX}`, `${OC}:${Y}`)] === 1 && pairs[pair(`claude-code:${LEAD}`, `${OC}:${Y}`)] === 1,
-  "each pair keeps its own count: one each, two for Release work, and one for Docs pass, counted again after the user's message", pairs);
+    && pairs[pair(`codex:${CX}`, `${OC}:${Y}`)] === 2 && pairs[pair(`claude-code:${LEAD}`, `${OC}:${Y}`)] === 1,
+  "each pair keeps its own messages of the last ten minutes: one each, and two for Release work and for Docs pass", pairs);
 
   // M10. With the log scrolled past a message from another conversation, the copy pinned over the log has its
   // sender's bar and fill.
