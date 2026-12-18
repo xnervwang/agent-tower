@@ -167,6 +167,8 @@ const IMPORT_TRIES = 3;
 const LEFT_ROW_MS = 60000;
 const HOVER_MAX = 6;
 const HOVER_LINE_MAX = 200;
+/* How old a reading of the processes idleProcess() looks for a process's shells in may be. */
+const SHELLS_FRESH_MS = 2000;
 /* How long a process that has a conversation open has to be idle before its row says so (idleProcess, ownIdle). The
    chat window test shortens it with AGENT_TOWER_CHAT_TEST_PROC_IDLE_MS, which is read only beside
    AGENT_TOWER_CHAT_TEST_CONTROL. */
@@ -275,7 +277,7 @@ function createEngine(ctx = {}) {
   /* The Python environments the windows found for their folders (python-env.js). */
   const python = createPythonEnvironments();
   /* Whether Claude Code trusts a conversation's folder, and marking it trusted when a page asks (trust.js). */
-  const folders = trust.create({ env, channels, log });
+  const folders = trust.create({ env, channels, log, ...(ctx.trustSettleMs > 0 ? { settleMs: ctx.trustSettleMs } : {}) });
   /* The effort level CLAUDE_CODE_EFFORT_LEVEL fixes for a conversation's program, or '' (effort-env.js). */
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   /* Session changes, the prompt cache, the program's dialogs and their writes, and auto mode's cards (extras.js); a
@@ -678,7 +680,7 @@ function createEngine(ctx = {}) {
           const e = sessions.placeOf(p, { drivenElsewhere: drivenBy, background, root: h.dir, hostPids, descends: snap.descendsFrom, ...(tty ? { tty } : {}) });
           if (notes.has(p.pid)) e.detail.push(...notes.get(p.pid));
           /* `procs`, when given, gets each process as a row's `procs` entry (sessions.js processRow). */
-          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap, id), idle: idleProcess(id, p, h.env), copy: (notes.copy && notes.copy.get(p.pid)) || '' })));
+          if (procs) procs.set(id, (procs.get(id) || []).concat(sessions.processRow(p, e, { hostOf: (pid) => hostOf(pid, snap, id), idle: idleProcess(id, p, h.env, shellsOf), copy: (notes.copy && notes.copy.get(p.pid)) || '' })));
           return e;
         });
         if (places.length) out.set(id, (out.get(id) || []).concat(places));
@@ -700,16 +702,29 @@ function createEngine(ctx = {}) {
    * supervisors' stop of an idle process whose window is gone (src/supervisors/process-stop.js autoStop, which a window
    * and the conversation host both run).
    */
-  const idleProcess = (id, p, env) => {
+  /* The Bash shells under process `pid` (process-stop.js shellsUnder), from a reading of the processes taken at most
+     SHELLS_FRESH_MS ago, so that a listing of many processes reads them once; none where they cannot be read. */
+  let shellTable = null;
+  const shellsOf = (pid) => {
+    if (process.platform !== 'linux') return [];
+    const ps = require('./process-stop');
+    if (!shellTable || clock() - shellTable.at > SHELLS_FRESH_MS) shellTable = { at: clock(), table: ps.processTable('/proc') };
+    return ps.shellsUnder(Number(pid), shellTable.table, '/proc');
+  };
+  const idleProcess = (id, p, env, shellsOf) => {
     if (!p || p.machine || p.status !== 'idle' || !(clock() - (Number(p.statusUpdatedAt) || 0) > PROC_IDLE_MS)) return false;
     let written = 0;
     try { const file = sessions.transcriptOf(id, { cwd: p.cwd || undefined, env }); written = file ? fs.statSync(file).mtimeMs : 0; } catch (_) { written = 0; }
-    return clock() - written > PROC_IDLE_MS;
+    if (!(clock() - written > PROC_IDLE_MS)) return false;
+    /* A command it runs in the background, a Bash shell under it while it says it is idle, would stop with it: it is not
+       idle until that has ended (where the processes can be read, Linux). */
+    try { if (typeof shellsOf === 'function' && shellsOf(p.pid).length) return false; } catch (_) { /* taken as none */ }
+    return true;
   };
   /* Whether conversation `c`, whose program here started at `startedAt` (0 when not known), is idle: it runs no turn
      and waits for nothing, and for PROC_IDLE_MS no turn has ended in it, no message has been sent to it, and its program
      has not started. */
-  const ownIdle = (c, startedAt) => c.status === 'idle'
+  const ownIdle = (c, startedAt) => c.status === 'idle' && !(typeof c.hasWork === 'function' && c.hasWork())
     && clock() - Math.max(Number(c.lastActiveAt) || 0, Number(c.lastReplyAt) || 0, Number(startedAt) || 0) > PROC_IDLE_MS;
   /* The `procs` entry of the process conversation `c` runs in here, or null when none runs. Its `host` is the extension
      host of the window it is shown in where the conversation host runs the engine (setShownIn), the last to take it up.
@@ -1500,6 +1515,17 @@ function createEngine(ctx = {}) {
        conversations come back in the order given, and one that fails to take its program on, or throws, stops that
        program alone. */
     adopt: async (children) => {
+      /* A program an earlier host left running that is not taken on here, as when its checkpoint is of another format or
+         its conversation is open here already, or the take-over failed: it was left because it had something going, so
+         it is not killed. Its input closes, and it finishes what it runs and exits; the processes file names it let go
+         of, so that a conversation that opens meanwhile waits for it as for one an earlier window left (processes.js). */
+      const letFinish = (child, k) => {
+        try { if (!child.following) child.follow(Number.MAX_SAFE_INTEGER); } catch (_) { /* not read */ }
+        try { if (child.stdin && !child.stdin.writableEnded) child.stdin.end(); } catch (_) { /* closed */ }
+        try { processes.letGo(child.pid, true); } catch (_) { /* the entry stays as it was */ }
+        if (typeof child.on === 'function') child.on('exit', () => { try { processes.ended(child.pid); } catch (_) { /* pruned later */ } });
+        log(`claude (pid ${child.pid}), which an earlier host left running ${(k && k.sessionId) || 'a conversation'}, is not taken on here: its input closed, it finishes what it runs, then exits`);
+      };
       let n = 0;
       const taking = [];
       for (const child of Array.isArray(children) ? children : []) {
@@ -1514,7 +1540,8 @@ function createEngine(ctx = {}) {
           log(`claude (pid ${child.pid}), which an earlier host left finishing ${k.sessionId || 'a conversation'}, goes on until it exits`);
           if (typeof child.on === 'function') child.on('exit', () => { try { processes.ended(child.pid); } catch (_) { /* pruned later */ } });
           child.follow(Number.MAX_SAFE_INTEGER);
-        } else if (child && typeof child.stop === 'function') child.stop(3000);
+        } else if (k && k.engine === PROVIDER && typeof child.follow === 'function') letFinish(child, k);
+        else if (child && typeof child.stop === 'function') child.stop(3000);
       }
       const takeOn = async (t) => {
         const { child, k, c } = t;
@@ -1522,7 +1549,7 @@ function createEngine(ctx = {}) {
           try { t.ok = (await c.takeOver(child, k)) === true; } catch (e) { log(`taking on claude (pid ${child.pid}) for ${k.sessionId}: ${(e && e.message) || e}`); }
         }
         if (t.ok) log(`claude (pid ${child.pid}), which an earlier host left running ${k.sessionId}, goes on here with its conversation`);
-        else if (child.exitCode === null && !child.signalCode && typeof child.stop === 'function') child.stop(3000);
+        else if (child.exitCode === null && !child.signalCode) letFinish(child, k);
       };
       const atOnce = Number.isInteger(ctx.adoptAtOnce) && ctx.adoptAtOnce > 0 ? ctx.adoptAtOnce : ADOPT_AT_ONCE;
       let next = 0;

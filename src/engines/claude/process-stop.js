@@ -343,4 +343,4 @@ async function stopProcess(sessionId, p, deps = {}) {
   }
 }
 
-module.exports = { stopProcess, identify, inboxOf, workOf, shellsUnder, shellCommand, fromTranscript, GRACE_MS, STOP_WAIT_MS, MAX_WORK };
+module.exports = { stopProcess, identify, inboxOf, workOf, shellsUnder, processTable, shellCommand, fromTranscript, GRACE_MS, STOP_WAIT_MS, MAX_WORK };
