@@ -172,18 +172,21 @@ async function run(t) {
       const row = card && card.row;
       const n = row ? Number((/^(\d+) more lines$/.exec(row.words) || [])[1]) : NaN;
       check(!!row && n > 0 && n < NOTE_LINES && row.arrow && row.said === `Show ${n} more lines below`, `${key}: the box of a 60-line note has the row "N more lines" with its arrow under it`, row && { words: row.words, said: row.said });
-      /* Inside the box's right edge by no more than the chat's size; on the row's first line, with the count. */
+      /* Inside the box's right edge by no more than the chat's size; on the row's first line, with the count: inside the
+         row's top, the count's middle within it, and clear of the note's last line under them. */
       const labelIn = row ? card.box.rect.r - row.label.rect.r : null;
-      check(!!row && row.label.text === 'End of text' && labelIn >= 0 && labelIn <= x.vars.size && row.label.rect.y >= row.rect.y - 0.5 && !!row.moreRect && row.label.rect.b <= row.moreRect.b + 0.5,
-        `${key}: "End of text" just inside the row's right, on its first line`, row && { label: row.label, box: card.box.rect, more: row.moreRect });
       const end = row && row.ends[row.ends.length - 1];
+      const countMid = row && row.moreRect ? row.moreRect.y + row.moreRect.h / 2 : null;
+      check(!!row && row.label.text === 'End of text' && labelIn >= 0 && labelIn <= x.vars.size && row.label.rect.y >= row.rect.y - 0.5 && !!row.moreRect
+        && countMid >= row.label.rect.y && countMid <= row.label.rect.b && !!end && row.label.rect.b <= end.rect.y + 0.5,
+        `${key}: "End of text" just inside the row's right, on its first line with the count, over the note's last line`, row && { label: row.label, box: card.box.rect, more: row.moreRect, end: end && end.rect });
       check(!!end && end.text === `line ${NOTE_LINES} of the quarterly note` && near(end.size, card.box.size, 0.05) && near(end.line, card.box.line, 0.05) && end.color === x.vars.fg && end.font === card.box.font
         && end.rect.x > card.box.rect.x && end.rect.x - card.box.rect.x <= x.vars.size, `${key}: the note's last line under them in the box's font and size and the text colour, inside the box`, end && { end, box: card.box, fg: x.vars.fg });
       check(!!row && near(row.rect.y, card.box.rect.b - 1) && card.box.footRadius === '0px' && row.border === x.vars.boxBorder,
         `${key}: the row meets the box, the box's foot without corners, the row's sides in the box edge's colour`, row && { row: row.rect, box: card.box.rect, foot: card.box.footRadius, border: row.border });
       /* Holding the button's line and the note's line, with no more than the chat's size to spare for its edges and room:
          a zoomed-out window draws each edge on whole screen pixels and may put a length one screen pixel off. */
-      const held = row && row.moreRect ? row.moreRect.h + card.box.line : NaN;
+      const held = row && row.moreRect && row.label ? Math.max(row.moreRect.h, row.label.rect.h) + card.box.line : NaN;
       check(!!row && row.rect.h >= held - SP.edge(1, PX) && row.rect.h <= held + x.vars.size + SP.edge(1, PX), `${key}: the row holds a line of the button and a line of the note`,
         row && { row: row.rect, line: card.box.line, more: row.moreRect, label: row.label && row.label.rect, ends: row.ends.map((e) => [e.rect.y, e.rect.h, e.line]), px: PX });
       if (key === 'dark') {
