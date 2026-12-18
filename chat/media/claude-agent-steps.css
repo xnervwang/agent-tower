@@ -7,8 +7,8 @@
    one row's height below the call, the others spaced as a turn's rows are. A message the subagent wrote is in the
    reply's look after a grey dot. A call the subagent makes shows its name in the quiet ink, its summary after it and a
    dot for its state (green when done, red when failed, pulsing while it runs), and its result under it once opened. The
-   line runs from the call's dot to the last step's dot (--steps-up, --steps-down, measured by the script), however the
-   call's own row draws its line. */
+   line runs from the Agent call's dot to the last step's dot (--steps-up, --steps-down, measured by the script),
+   however the Agent call's own row draws its line. */
 body[data-agent="Claude Code"] #log .tool > .agent-steps {
   position: relative;
   clear: both;

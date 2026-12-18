@@ -10,8 +10,8 @@
 /* The pinned message casts no shadow. The page's background stays over the strip above it and beside it, as the panel's
    sticky message has its background there, and 4px under it; then the rows scrolling up under it fade out over 14px, as
    under the panel's sticky message. A second ring of the page's background, besides the one raised over the strip,
-   fills the pinned message's rounded lower corners, which that ring leaves open, so that no row shows through there;
-   the second ring reaches 5px below the pin, one pixel beyond those 4px. */
+   fills the pinned message's rounded lower corners, which the raised ring leaves open, so that no row shows through
+   there; the second ring reaches 5px below the pin, one pixel beyond those 4px. */
 body:not([data-agent="Codex"]) #pinned {
   box-shadow: 0 -5px 0 5px var(--page-bg), 0 0 0 5px var(--page-bg);
 }

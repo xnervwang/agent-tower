@@ -92,7 +92,7 @@
   }
 
   /* Whether call `item`'s row opens by itself once it ends: a finished WebSearch whose count folds no list
-     (`listed` is false) and that was not declined. */
+     (`o.listed` is false) and that was not declined. */
   const opensAtOnce = (item, o = {}) => isSearch(item) && item.state === 'done' && !o.listed && !o.declined;
   /* Whether a click on call `item`'s output box opens the whole result in an editor, even when the box shows only
      part. */

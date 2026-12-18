@@ -608,9 +608,9 @@
   const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => HTML_ESCAPES[c]);
 
-  /* The words after a fence that the panel's new look takes for a shell: shell and shellscript are coloured as Bash; a
-     terminal session (console, shell-session, terminal) is too, but only on the lines that start with a prompt, and a
-     shell block that starts with a prompt ("$ ") is read as a terminal session. */
+  /* The fence labels (the first word after a fence) the panel's new look takes for a shell: shell and shellscript are
+     coloured as Bash; a terminal session (console, shell-session, terminal) is too, but only on the lines that start
+     with a prompt, and a shell block (SHELL_FENCES) that starts with a prompt ("$ ") is read as a terminal session. */
   const SHELL_FENCES = new Set(['bash', 'sh', 'zsh', 'shell', 'shellscript']);
   const SESSION_FENCES = new Set(['console', 'shell-session', 'terminal']);
   /* For each of `lines`, whether a terminal session colours it: a line that starts with a prompt ("$ "), and the lines

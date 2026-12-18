@@ -10,8 +10,8 @@
  * - Failed at the right of the row's head (failedWord), in a pill of the error colour (claude-edit-failure.css), for a
  *   call that ended in an error of its own. That leaves out a call the user declined or stopped; one that auto mode, a
  *   rule, a hook or the settings refused; one whose result a plugin withheld; one the program cancelled because a call
- *   made with it failed; and one whose error says nothing. On a Claude Code page such a call can be any call but those
- *   whose row says how it ended in words of its own (OWN_ENDS); on an OpenCode page an edit or a write.
+ *   made in parallel with it failed; and one whose error says nothing. On a Claude Code page the pill can be on any
+ *   call but those whose row says how it ended in words of its own (OWN_ENDS); on an OpenCode page an edit or a write.
  * - Under the head, a sentence saying what went wrong (sentenceOf), when the engine says why the file tool turned the
  *   call down (`fileRefusal`): for an edit's or a write's own refusals (the file changed since it was read, it was not
  *   read, the text to replace is not there or is there more than once, the old and new text are the same) only while
@@ -46,8 +46,8 @@
   /* The class of a failed row that still shows the call's input. */
   const WITH_INPUT = 'ef-with-input';
   /* The program's results the panel says Blocked or Stopped for rather than Failed: a file the settings deny, and a
-     call cancelled because another one made with it failed (the result's <tool_use_error> wrapper left out, as the
-     engine gives it). */
+     call cancelled because another one made in parallel with it failed (the result's <tool_use_error> wrapper left out,
+     as the engine gives it). */
   const DENIED = new Set(['File is in a directory that is denied by your permission settings.',
     'File is covered by a Read deny rule in your permission settings and cannot be edited.',
     'File is covered by a Read deny rule in your permission settings and cannot be written.']);

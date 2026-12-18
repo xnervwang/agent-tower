@@ -56,8 +56,8 @@
   }
 
   /* Shows the button `b` of question card `entry` for `item` while the question waits and offers a second answer, with
-     the second answer's label; hides it otherwise. `o` is { P, agent, kept }: the page's ChatPage, its agent and the
-     place last chosen. */
+     the second answer's label; hides it otherwise. `o` is { P, agent, kept }: the page's ChatPage, the page's agent and
+     the place last chosen. */
   function paint(b, entry, item, o) {
     if (!b) return;
     const on = !!(item && item.grant && !item.decision);
