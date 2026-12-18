@@ -6,9 +6,9 @@
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-web-search]`, for the window test of
  * a Claude Code WebSearch call's row (lib/claude-web-search.js): the model searches three times, then ends its turn.
- *   pages    a search kept off one site, whose account lists six pages from two searches it ran
- *   text     a search whose account lists none, so that the row shows what it gave the model
- *   failed   a search that failed
+ *   pages    a search that kept off one site; its account (tool_use_result) lists six pages in two result sets
+ *   text     a search whose account lists none, so that the row shows what the search gave the model
+ *   failed   a search whose service did not answer
  * The results are as the program writes them: a first line naming the query, the Links line, the program's words, its
  * reminder to the model. The pages, sites and words are made up.
  */
@@ -29,7 +29,7 @@ const LIST = Object.freeze({
   PAGES,
   REMINDER,
 });
-/* The text the program gives the model for a search for `query` that found `links`, with its words `said`. */
+/* The text the program gives the model for a search for `query` that found `links`. */
 const textOf = (query, links, said) => `Web search results for query: "${query}"\n\nLinks: ${JSON.stringify(links)}\n\n${said}\n\n${REMINDER}`;
 
 async function play(ctx) {

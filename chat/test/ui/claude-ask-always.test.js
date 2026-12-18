@@ -5,10 +5,10 @@
 'use strict';
 /*
  * The second answer of a Claude Code question's card (media/claude-ask-always.js, wired in media/chat.js ccAskCard,
- * fill and answerAsk): a button after Submit answer, shown while the question waits and its request offers a grant,
- * "Yes, and don't ask again" for a grant that names nothing and the words of a request's second answer for one that
- * names rules, as the Claude Code panel's card has them; pressed, the card sends its answers as they are with `always`
- * and the place the grant goes to, without waiting for every question to be answered, as the panel's card does.
+ * fill and answerAsk): a button after Submit answer, shown while the question waits if its request offers a grant,
+ * "Yes, and don't ask again" for a grant that names nothing and "Yes, allow <tool> for <scope>" for one that names
+ * rules. Pressing it sends the card's answers as they are, with `always: true` and the destination the grant is saved
+ * to, without waiting for every question to be answered, as the card in Claude Code's own panel does.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -28,7 +28,7 @@ function mk(tag, cls, text) {
   e.toggleAttribute = (k, on) => { if (on) e.setAttribute(k, ''); else e.removeAttribute(k); return !!on; };
   return e;
 }
-/* A question card's answer row with its main button, as ccAskCard has it. */
+/* A question card's answer row with Submit answer and Cancel (chat.js ccAskCard). */
 function card() {
   const actions = mk('div', 'perm-actions');
   const submit = mk('button', 'primary q-submit', 'Submit answer');
@@ -40,7 +40,7 @@ const NAMED = [{ type: 'addRules', rules: [{ toolName: 'AskUserQuestion' }], beh
 const named = grantOffer({ permission_suggestions: NAMED });
 const o = (kept = '') => ({ P, agent: 'Claude Code', kept });
 
-test('the button stands right after Submit answer, hidden until the card is filled, and presses only while shown', () => {
+test('the button comes right after Submit answer', () => {
   const entry = card();
   let pressed = 0;
   const b = AA.make(mk, entry, () => { pressed++; });
@@ -53,7 +53,7 @@ test('the button stands right after Submit answer, hidden until the card is fill
   b.click();
   b.disabled = true;
   b.click();
-  assert.equal(pressed, 1, 'shown it presses once, and not while disabled');
+  assert.equal(pressed, 1, 'once shown, a click presses it, but not while it is disabled');
 });
 
 test('a grant that names nothing reads "Yes, and don\'t ask again", as the panel\'s card words it', () => {
@@ -62,11 +62,11 @@ test('a grant that names nothing reads "Yes, and don\'t ask again", as the panel
   AA.paint(b, entry, { grant: {}, decision: null }, o());
   assert.equal(b.hidden, false);
   assert.equal(b.textContent, "Yes, and don't ask again");
-  assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, for the button to stand on a row of its own and the box to give up its room');
-  assert.deepEqual(AA.sent({ grant: {} }, P, 'userSettings'), { always: true }, 'and it names no place to keep it in');
+  assert.equal(entry.el.getAttribute(AA.MARK), '', 'the card is marked, which gives the button a row of its own and leaves one row less for the questions');
+  assert.deepEqual(AA.sent({ grant: {} }, P, 'userSettings'), { always: true }, 'and sends no destination');
 });
 
-test('a grant that names rules says what it allows and where, at the place last chosen when it offers that one', () => {
+test('a grant that names rules says what it allows and where', () => {
   const entry = card();
   const b = AA.make(mk, entry, () => {});
   const item = { grant: named, decision: null };
@@ -86,7 +86,7 @@ test('no grant, or the question answered, and there is no second answer', () => 
   assert.equal(b.hidden, true);
   assert.equal(entry.el.getAttribute(AA.MARK), null);
   AA.paint(b, entry, { decision: null }, o());
-  assert.equal(b.hidden, true, 'a request that suggests nothing, as the program sends with its questions, has none');
+  assert.equal(b.hidden, true, 'a request with no permission suggestions, as the program sends with its questions, has no second answer');
 });
 
 /* chat.js's answerAsk, run on a fake card: what it posts to the host. */
@@ -111,7 +111,7 @@ function asked(grant) {
   return entry;
 }
 
-test('pressed, the card sends its answers as they are with always and the place, without going on to the next question', () => {
+test('the button sends the answers as they stand, with always and the place', () => {
   const posted = [];
   const answerAsk = answerAskOf(posted);
   const entry = asked(named);
@@ -124,7 +124,7 @@ test('pressed, the card sends its answers as they are with always and the place,
   assert.equal(posted.length, 1, 'once sent it sends nothing more');
 });
 
-test('Submit answer still waits for its answers, and a card with no second answer sends none', () => {
+test('Submit answer keeps going question by question, and a card with no second answer sends nothing for it', () => {
   const posted = [];
   const answerAsk = answerAskOf(posted);
   const entry = asked(undefined);

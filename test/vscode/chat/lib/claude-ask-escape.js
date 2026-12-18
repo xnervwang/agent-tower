@@ -7,14 +7,14 @@
  * Esc on a waiting Claude Code question card, as Claude Code's panel takes it, for test/vscode/chat/run.js on the
  * stand-in claude program (helper/stand-in-turns/claude-ask-escape.js, with its profile and its transcript). Each way
  * is a turn of its own: the focus on the card's first option, or in its Other box (a click on Other), on a card of one
- * question and of two. Esc answers the program as the panel answers it, a denial in the panel's words that asks to
+ * question and of two. Esc gives the program the panel's answer: a denial in the panel's words that asks to
  * interrupt and says the user rejected it, with no interrupt request besides, and the question's row says Declined.
- * How the turn then ends is the program's to say: a program that goes on after the denial ends the turn with its
- * reply and no Interrupted row, and one that stops there ends it with one Interrupted row. Once the tab is closed and
- * the conversation opened again from its transcript, its turns end as they did. Then a new conversation in the
- * secondary side bar, the focus on the first option of a card of one question, the program going on: the same answer
- * and no Interrupted row. The theme, the channels, the engine for new conversations, the tabs and the side bar are put
- * back as they were.
+ * The program decides how the turn then ends: one that goes on after the denial ends the turn with its reply and no
+ * Interrupted row, and one that stops there ends it with one Interrupted row. Once the tab is closed and the
+ * conversation opened again from its transcript, its turns end as they did. Then, in a new conversation in the
+ * secondary side bar, Esc with the focus on the first option of a one-question card, the program going on: the same
+ * answer and no Interrupted row. The theme, the channels, the engine for new conversations, the tabs and the side bar
+ * are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -29,8 +29,8 @@ const DARK = 'Default Dark Modern';
 const QCARD = '.question.cc-ask.docked:not(.settled)';
 const SIDE = '#workbench\\.parts\\.auxiliarybar';
 const VIEW = 'agentTower.chat.sidebarSecondary';
-/* What Claude Code's panel tells the program of a question the user cancels on its card: no, in the words it gives a
-   denied call the user did not explain, to interrupt, as the user's rejection. */
+/* What Claude Code's panel tells the program when the user cancels a question on its card: a denial in the words it
+   gives a denied call the user gave no reason for, asking the program to interrupt, marked as the user's rejection. */
 const TOLD = Object.freeze({ behavior: 'deny', interrupt: true, decisionClassification: 'user_reject',
   message: 'The user doesn\'t want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.' });
 const WAYS = Object.freeze([
@@ -75,7 +75,7 @@ async function run(t) {
   const chatTabs = () => call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")'
     + '.map((x) => ({ id: x.input.uri.path.split("/")[1], uri: x.input.uri.toString(), active: x.isActive }));');
   const closeTab = (id) => call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);
-  /* The frame of conversation `id`'s page whose webview lies over the side bar. */
+  /* The frame of the page of conversation `id` that lies over the side bar. */
   const inSide = (id, ms) => until(async () => {
     const area = await page.locator(SIDE).first().boundingBox().catch(() => null);
     if (!area) return null;
@@ -98,8 +98,7 @@ async function run(t) {
   });
   const read = (f) => f.evaluate(readAsk, [QCARD, ASK.refused]);
 
-  /* One way on page `f`: the turn asks, the focus goes where the way says, Esc; then what the program was told and how
-     the turn ended. */
+  /* One way on page `f`: Esc on the card the turn shows; then what the program was told and how the turn ended. */
   const escapes = async (f, w, tag) => {
     await f.fill('#input', '');
     const before = await read(f);
@@ -165,7 +164,7 @@ async function run(t) {
     await shot('claude-ask-escape-01-tab', { features: ['claude-ask-escape'], part: C.EDITOR,
       expect: `Four turns, each the message "[turn:claude-ask-escape] …", the line "${ASK.opening}" and a Question row ending in a pill "Declined". The first and third turns end with the reply "${ASK.refused}" and no row "Interrupted"; the second and fourth end in a row "Interrupted" and no reply. Not: a question card still open, or "Interrupted" under the first or third turn.` });
 
-    // AE3. The tab closed and the conversation opened again: its turns from its transcript end as they did.
+    // AE3. The tab closed and the conversation opened again.
     const uri = ((await chatTabs()) || []).find((x) => x.id === id);
     await closeTab(id);
     const gone = await until(async () => (((await chatTabs()) || []).some((x) => x.id === id) ? null : true), 15000, 300);
@@ -176,7 +175,7 @@ async function run(t) {
     if (check(!!f, 'the conversation opens again in a tab of its own', { id })) {
       const again = await until(async () => { const v = await read(f); return v.questions.length >= 4 && v.refused >= 2 ? v : null; }, 20000, 300) || await read(f);
       check(again.ended === live.ended && again.refused === live.refused && JSON.stringify(again.questions) === JSON.stringify(live.questions),
-        'opened again: the same four questions declined, the same two Interrupted rows and the same two replies as while it ran', { again, live });
+        'opened again, its four questions are still declined, with the Interrupted rows and replies it had while it ran', { again, live });
       await pointerAway(page, f, until);
       await shot('claude-ask-escape-02-reopened', { features: ['claude-ask-escape'], part: C.EDITOR,
         expect: `The conversation opened again from its transcript: the same four turns, each Question row ending in "Declined", the first and third with the reply "${ASK.refused}" and no "Interrupted", the second and fourth ending in a row "Interrupted".` });
@@ -184,7 +183,7 @@ async function run(t) {
     if (id) await closeTab(id);
     id = '';
 
-    // AE4. A new conversation in the secondary side bar: the focus on the first option, the program going on.
+    // AE4. A new conversation in the secondary side bar.
     await engine('claude');
     await call(`await vscode.commands.executeCommand("${VIEW}.focus"); return true;`).catch(() => {});
     const sideBefore = ((await ext('return api.test.sidebar();')) || {}).current || '';

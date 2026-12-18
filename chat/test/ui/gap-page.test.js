@@ -130,15 +130,15 @@ test('a page drawn again from scratch folds its long messages after one layout, 
   assert.match(PAGE, /const last = turnLast\.get\(item\.turn\);/);
 });
 
-test('a conversation drawn again from scratch is scrolled to its end once its latest rows are in, then the rows above are added one slice per frame', () => {
+test('a conversation redrawn from scratch scrolls to its end once its latest rows are in; the rows above are then added one slice per frame', () => {
   const reset = /if \(m\.type === 'reset'\) \{([\s\S]*?)\} else if \(m\.type === 'update'\)/.exec(PAGE)[1];
   assert.equal((reset.match(/scrollEnd\(\)/g) || []).length, 1, 'one scroll while the message is handled');
-  assert.match(reset, /stick = true;\n\s*showLatest\(\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?\s*\}\);\n\s*$/, 'after the latest rows, once its rows are made');
+  assert.match(reset, /stick = true;\n\s*showLatest\(\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?\s*\}\);\n\s*$/, 'scrolled to its end after the latest rows are shown, once the rows are made');
   const latest = /function showLatest\(\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(latest, /const until = performance\.now\(\) \+ SLICE_MS;\n\s*while \(staged\.lastChild && performance\.now\(\) < until\) \{/, "within one slice's time");
   assert.match(latest, /showStaged\(until, n > LATEST_ROWS \? staged\.children\[n - LATEST_ROWS\] : undefined\);/, 'LATEST_ROWS at a time, the latest first');
   assert.match(latest, /if \(log\.clientHeight > 0 && log\.scrollHeight >= 2 \* log\.clientHeight\) break;/,
-    'until they are twice as tall as the log, not every row the slice could move; a log of no height takes them by the time alone');
+    'the slice stops once the rows are twice as tall as the log; for a log with no height only the time limit applies');
   assert.match(PAGE, /const LATEST_ROWS = 40;/);
   assert.match(reset, /staged\.replaceChildren\(\);/);
   assert.match(reset, /makeRows\(m\.items \|\| \[\], \(\) => \{\n\s*log\.replaceChildren\(\);/);
@@ -493,9 +493,9 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
      box, 36px. */
   const at = (rects, h = 36) => P.pinPlace(rects, h, 10, 14);
   assert.equal(at([{ top: 10, bottom: 46 }, { top: 300, bottom: 336 }]), null, 'a box right where the pin would stand is not pinned');
-  assert.equal(at([{ top: 9.97, bottom: 45.97 }, { top: 300, bottom: 336 }]), null, 'nor one past it by no more than the rounding of its place');
+  assert.equal(at([{ top: 9.97, bottom: 45.97 }, { top: 300, bottom: 336 }]), null, 'nor a box past the pin\'s place by only a rounding error');
   assert.deepEqual(at([{ top: 9.9, bottom: 45.9 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 },
-    'a tenth of a pixel past it is past it, as a scroll of a CSS pixel in a zoomed window can leave it');
+    'a box a tenth of a pixel past it counts as past, as a one-CSS-pixel scroll in a zoomed window can leave it');
   assert.deepEqual(at([{ top: 9.25, bottom: 45.25 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 });
   assert.deepEqual(at([{ top: 9, bottom: 45 }, { top: 300, bottom: 336 }]), { index: 0, up: 0 },
     'once its top is past where the pin stands, the message is pinned, though most of its box is still in sight');
@@ -537,7 +537,7 @@ test('on a Claude Code or OpenCode page your message is pinned as soon as its bo
       }
     }
   }
-  assert.equal(at([{ top: 9, bottom: 48 }, { top: 300, bottom: 336 }]), null, 'a box more than 2px taller than the pin is a taller box, pinned only once no more of it is in sight than the pin covers');
+  assert.equal(at([{ top: 9, bottom: 48 }, { top: 300, bottom: 336 }]), null, 'a box more than 2px taller than the pin counts as taller, and is pinned only once the part of it in sight is no taller than the pin');
   /* The height is that of the pin showing the message it would pin, asked for that message alone. */
   const asked = [];
   assert.deepEqual(P.pinPlace([{ top: -100, bottom: -64 }, { top: 300, bottom: 336 }], (i) => { asked.push(i); return 55; }, 10, 14), { index: 0, up: 0 });
@@ -594,18 +594,18 @@ test('the pin of a Claude Code or OpenCode page stands 10px below the top of the
   assert.match(CSS, /#pinned \{\s*position: absolute;\s*top: 8px;/, 'a Codex page keeps its pin 8px below the top');
   assert.match(PAGE, /pinTop = parseFloat\(css\.top\) \|\| 0;\s*below = parseFloat\(css\.getPropertyValue\('--pin-below'\)\) \|\| 0;\s*place = P\.pinPlace\(rects, height, pinTop, below\);/);
   assert.match(PAGE, /const at = AGENT === 'Codex' \? 8 : entry\.item && entry\.item\.kind === 'user' \? parseFloat\(getComputedStyle\(pinEl\)\.top\) \|\| 8 : clearOfPin\(entry\.el\);\n\s*scrollLogTo\(entry\.el, false, at\);/,
-    'a jump to your message leaves it where the pin would stand, so that it is not pinned over itself, and one to another row clear of the pin');
+    'a jump to your message puts it where the pin would stand, so it is not pinned over itself; a jump to another row puts that row clear of the pin');
   assert.match(PAGE, /scrollLogTo\(entry\.el, false, at\);\n\s*const own = AGENT !== 'Codex' && !!entry\.item && entry\.item\.kind === 'user';\n\s*if \(own\) landClear\(entry, at\);\n\s*holdAt\(entry\.el, at, own \? \(\) => landClear\(entry, at\) : null\);/,
     'a jump to your message, and the hold that keeps it there, leave its box no higher than where the pin stands');
   const land = /function landClear\(entry, at\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
-  assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'back by what it is over, and a screen pixel more where that is not enough');
+  assert.match(land, /for \(let i = 0; i < 3 && over\(\) > 0\.05; i\+\+\) log\.scrollTop -= over\(\) \+ i \* q;/, 'scrolls back by the overlap, adding a screen pixel each time that is not enough');
   assert.match(PAGE, /else \{ still = 0; scrollLogTo\(el, false, at\); if \(after\) after\(\); \}/);
   const clear = /function clearOfPin\(row\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(clear, /scrollLogTo\(row, false, 8\);\s*updatePin\(\);\s*if \(pinEl\.hidden\) return 8;/, 'the pin is placed for the row 8px below the top first; with none there the row stays there');
-  assert.match(clear, /return Math\.max\(8, pinEl\.getBoundingClientRect\(\)\.bottom - log\.getBoundingClientRect\(\)\.top \+ below\);/, "else it lands under the pin's foot and the room kept under it");
+  assert.match(clear, /return Math\.max\(8, pinEl\.getBoundingClientRect\(\)\.bottom - log\.getBoundingClientRect\(\)\.top \+ below\);/, "otherwise the row lands below the pin's bottom edge plus the room kept under the pin");
   const pin = /function updatePin\(\) \{([\s\S]*?)\n  \}\n  log\.addEventListener\('scroll', schedulePin/.exec(PAGE)[1];
   assert.match(pin, /if \(!codex\) \{\s*const room = `\$\{Math\.ceil\(pinTop \+ pinEl\.getBoundingClientRect\(\)\.height \+ below\)\}px`;\s*if \(log\.style\.scrollPaddingTop !== room\) log\.style\.scrollPaddingTop = room;\s*\}/,
-    "what the browser brings into view lands under the room of the pin last shown, written only when it changes");
+    "the log's scroll padding keeps what the browser scrolls into view below the last pin shown, and is written only when it changes");
 });
 
 test('your message is pinned only where the log shows room for the pin and for its turn under it, as the Claude Code panel decides, on every agent\'s page', () => {
@@ -627,14 +627,14 @@ test('your message is pinned only where the log shows room for the pin and for i
   const room = /function pinRoom\(\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(room, /if \(dock\.querySelector\(':scope > \.question:not\(\.settled\)'\) && bottom\.offsetHeight > window\.innerHeight \/ 2\) return 0;/,
     'none while a question waits in a bottom bar more than half the page tall');
-  assert.match(room, /Math\.min\(l\.bottom, bottom\.getBoundingClientRect\(\)\.top\)/, 'the log above the bottom bar, which floats over its foot');
+  assert.match(room, /Math\.min\(l\.bottom, bottom\.getBoundingClientRect\(\)\.top\)/, 'the part of the log above the bottom bar, which floats over the log\'s bottom');
   assert.match(PAGE, /pinEl\.addEventListener\('pointerleave', schedulePin\);\n\s*pinEl\.addEventListener\('focusout', schedulePin\);/, 'a pin kept under the pointer or the focus is placed again once they leave');
   assert.match(PAGE, /sized\.observe\(log\);\n\s*sized\.observe\(bottom\);/, 'and again when the log or the bottom bar changes size');
 });
 
 test('the pin of a Claude Code or OpenCode page is placed again when its rows are laid out again with no scroll', () => {
   /* A theme or a font of VS Code's changes the rows' heights with no scroll and no change of the log's size: the pin
-     would go on showing the message it showed, whose turn is no longer the one under it. */
+     would keep showing its old message, though that message's turn is no longer the one under the pin. */
   const looks = /if \(typeof MutationObserver === 'function'\) \{\n\s*const looks = new MutationObserver\(([^\n]*)\);\n([^\n]*)\n([^\n]*)\n\s*\}/.exec(PAGE);
   assert.ok(looks, 'an observer of the theme and fonts');
   assert.equal(looks[1], '() => requestAnimationFrame(() => { if (stick) scrollEnd(); schedulePin(); })', 'a log at its end stays there and the pin is placed again, once laid out');
@@ -646,9 +646,9 @@ test('the pin of a Claude Code or OpenCode page is placed again when its rows ar
   assert.match(PAGE, /log\.addEventListener\('click', \(\) => requestAnimationFrame\(\(\) => \{ paintToBottom\(\); schedulePin\(\); \}\)\);/);
 });
 
-test("a folded message of yours never shows its words scrolled inside its fold: a scroll into the fold opens the message, the words it went to kept in sight", () => {
+test("a folded message of yours does not scroll its words inside the fold: scrolling into the fold opens the message and keeps the words scrolled to in sight", () => {
   const guard = /log\.addEventListener\('scroll', \(e\) => \{\n\s*const clip = e\.target;([\s\S]*?)\n  \}, true\);/.exec(PAGE);
-  assert.ok(guard, 'a listener of the scrolls inside the log, in the capture phase, as a scroll event does not bubble');
+  assert.ok(guard, 'a listener for scrolls inside the log, in the capture phase, since a scroll event does not bubble');
   assert.match(guard[1], /if \(clip !== log && clip\.classList && clip\.classList\.contains\('fold-clip'\) && clip\.classList\.contains\('folded'\)\) openScrolledFold\(clip\);/, 'a folded message\'s fold, its own');
   const body = /function openScrolledFold\(clip\) \{([\s\S]*?)\n  \}/.exec(PAGE)[1];
   assert.match(body, /if \(!entry \|\| entry\.clip !== clip \|\| by <= 0\) return;/, 'only a fold that is scrolled');
@@ -659,7 +659,7 @@ test("a folded message of yours never shows its words scrolled inside its fold: 
   assert.match(body, /let off = clip\.getBoundingClientRect\(\)\.top - was;/);
   assert.match(body, /const lift = Math\.min\(off, Math\.max\(0, Math\.floor\(room\)\)\);/, 'the log moves first, as far as the message\'s top stays in sight');
   assert.match(body, /box\.scrollTop = from \+ off;\s*off -= box\.scrollTop - from;/, 'then the opened box, when it scrolls');
-  assert.match(body, /if \(Math\.abs\(off\) >= 0\.5\) log\.scrollTop \+= off;/, 'then the log by the rest');
+  assert.match(body, /if \(Math\.abs\(off\) >= 0\.5\) log\.scrollTop \+= off;/, 'then the log scrolls by whatever is left');
   assert.match(CSS, /\.msg\.user \.fold-clip\.folded \{\s*overflow: hidden;/, 'the fold stays a box that clips its words and measures them whole (measureFold reads its scrollHeight)');
 });
 
@@ -1012,4 +1012,12 @@ test('on Codex\'s page a note goes to a region named Notifications alt+T at the 
   assert.match(reauth, /if \(e\.code !== 'KeyT' && String\(e\.key\)\.toLowerCase\(\) !== 't'\) return;/);
   assert.match(reauth, /t\.hidden = i >= VISIBLE;/, 'past three the oldest wait, hidden');
   assert.match(fs.readFileSync(path.join(ROOT, 'media', 'codex-mcp-reauth.css'), 'utf8'), /\.cx-toasts \{[^}]*top: 8px;[^}]*left: 50%;[^}]*gap: 8px;/, 'at the top in the middle, 8px apart');
+});
+
+test('when the message box grows or shrinks and the log follows its end, the pin is placed again in the same frame, before it is drawn, not a frame later', () => {
+  assert.match(PAGE, /const sized = new ResizeObserver\(\(\) => \{ seenSize = `\$\{log\.clientWidth\}x\$\{log\.clientHeight\}`; gutter\(\); floatH\(\); if \(stick\) scrollEnd\(\); placePinNow\(\); \}\);/,
+    'the observer of the log, the bottom bar and the status line places the pin itself');
+  const now = /function placePinNow\(\) \{([\s\S]*?)\n  \}/.exec(PAGE);
+  assert.ok(now, 'placePinNow');
+  assert.match(now[1], /if \(pinFrame\) \{ cancelAnimationFrame\(pinFrame\); pinFrame = 0; \}\s*updatePin\(\);/, 'a placing waiting for the next frame is dropped, and the pin placed now');
 });

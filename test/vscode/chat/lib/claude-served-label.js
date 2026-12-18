@@ -17,12 +17,12 @@
  *   a reply from claude-sonnet-4-6         "Sonnet 4.6 Medium": another Sonnet than the one Sonnet resolves to
  *   Sonnet picked again                    "Sonnet 5.5 Medium" at once: a pick of the same row leaves the reply out too
  * with the name in the theme's text colour and the effort in its quiet one, as before any reply, in a dark theme and
- * then a light one. Then in a second conversation whose program reads nothing for SLOW_MS after it starts, holds its
- * answer to set_model until the step lets it go (claude-stand-in.js CLAUDE_STAND_IN_START_MS, CLAUDE_STAND_IN_HOLD) and
- * lists one more model than the first one's, so that the pages list the models again as it starts, Sonnet is picked
- * before the program has said which model it runs and is let go once it has: the list then checks Sonnet and no other
- * row, and Default picked from it is sent to the program and named "Opus 5.5 Medium", as a pick of a row not in use. The
- * channel setting, the theme and the tabs are put back as they were.
+ * then a light one. Then a second conversation's program reads nothing for SLOW_MS after it starts, holds its answer to
+ * set_model until this step lets it go (claude-stand-in.js CLAUDE_STAND_IN_START_MS, CLAUDE_STAND_IN_HOLD) and lists
+ * one more model than the first program, so that the pages list the models again when it starts. Sonnet is picked on
+ * its page before the program has said which model it runs, and the answer is let go once it has: the list then checks
+ * Sonnet and no other row, and Default picked from it is sent to the program and named "Opus 5.5 Medium", as a pick of
+ * a row not in use. The channel setting, the theme and the tabs are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
@@ -175,8 +175,7 @@ async function run(t) {
     check(!!again && again.words.trim() === 'Sonnet 5.5 Medium',
       'Sonnet picked again from the list: the button reads "Sonnet 5.5 Medium" at once, the reply from claude-sonnet-4-6 left out', again || await read());
 
-    // SL7. A pick made before a program slow to start has said which model it runs, and set only once it has: the list
-    // then checks the row picked, not Default, and Default picked from it is sent.
+    // SL7. A pick made before a program slow to start has said which model it runs, then Default picked from the list.
     await c.close();
     const letGo = path.join(t.root, 'claude-served-label-set-model');
     c = await common.open(t, 'served-label-slow', { CLAUDE_STAND_IN_PROFILE: PROFILE, CLAUDE_SERVED_LABEL_LOG: log,
@@ -185,22 +184,23 @@ async function run(t) {
     const early = await openMenu();
     const before = moved().length;
     await c.f.click(`#modelMenu .model-row[data-model-id="${SONNET}"]`);
-    /* The program has started, listed its models and said the model and effort it applies; the pick waits for its answer. */
+    /* The program has started, listed its models and said the model and effort it applies; the pick waits for the
+       program's answer to set_model. */
     const said = await when((r) => r.effort === ' Medium' && !r.open);
     const waited = moved().length === before;
     fs.writeFileSync(letGo, '');
     await until(() => (moved().slice(before).includes(SONNET.replace(/^claude\//, '')) ? true : null), 15000, 200);
     const slowSonnet = await when(says('Sonnet 5.5', SONNET));
     check(!!early && !early.current && !!said && waited && !!slowSonnet,
-      'with the program not yet saying which model it runs, Sonnet picked from the list is set once it has started and said it, the button reading "Sonnet 5.5 Medium"',
+      'Sonnet, picked before the program has said which model it runs, is set once it has said so, the button reading "Sonnet 5.5 Medium"',
       { before: early, said, waited, model: slowSonnet || await read(), moved: moved() });
     const slowList = await openMenu();
     const slowRow = slowList && slowList.rows.find((r) => r.id === SONNET);
     check(!!slowRow && slowRow.current && slowList.rows.filter((r) => r.current).length === 1,
-      'its list then checks Sonnet and no other row, not Default', slowList || await read());
+      'its list then checks Sonnet and no other row', slowList || await read());
     const slowDefault = await pick(DEFAULT, 'Opus 5.5');
     check(!!slowDefault && moved().slice(-1)[0] === 'default',
-      'and Default picked from it is sent to the program, the button reading "Opus 5.5 Medium"', { model: slowDefault || await read(), moved: moved() });
+      'and picking Default from it sends Default to the program, the button reading "Opus 5.5 Medium"', { model: slowDefault || await read(), moved: moved() });
   } finally {
     await theme(themeWas === undefined ? null : themeWas).catch(() => {});
     if (c) await c.close();

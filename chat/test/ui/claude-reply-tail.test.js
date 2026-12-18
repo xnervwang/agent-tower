@@ -4,14 +4,13 @@
 
 'use strict';
 /*
- * A reply's image, its Copy and Bookmark and its time line on a Claude Code page (media/claude-reply-tail.css), as the
- * Claude Code panel's new look draws them, with the time line:
+ * A reply's image and its Copy and Bookmark on a Claude Code page (media/claude-reply-tail.css), as the Claude Code
+ * panel's new look draws them:
  *   image        the panel's small corner, 4px
  *   Copy, Bookmark  24px buttons with a 16px icon, no gap, the row 5px left of the words, in the quiet ink, the row
  *                22px high as claude-reply-room.css measures it; Copy's icon two squares
- *   time line    at the start of the first line at every width, its wrapped lines 1.5 of its type apart, the first
- *                line's baseline on the words'; on a reply starting with a heading in the strong ink with the
- *                heading's letter spacing
+ * The reply's time line sits in that row, and chat.css and claude-reply-room.css lay it out; this sheet has no rule
+ * for it. A reply right after your message starts 4.5px lower than chat.css's room above a reply.
  * A Codex page keeps chat.css's.
  */
 const test = require('node:test');
@@ -80,7 +79,7 @@ test("Copy's icon is the panel's two squares, drawn in the button's ink", () => 
   assert.equal(value(sel, 'height'), '16px');
 });
 
-test("the time line is no longer laid out here: it is a line under the words, the row of Copy and Bookmark", () => {
+test("the time line is in the row of Copy and Bookmark, which other sheets lay out", () => {
   const text = TAIL.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.ok(!/> \.meta\b/.test(text), 'no rule for the reply\'s time line, which chat.css and claude-reply-room.css lay out');
   assert.ok(!/--meta-drop/.test(text), 'nor its drop onto a heading\'s baseline');

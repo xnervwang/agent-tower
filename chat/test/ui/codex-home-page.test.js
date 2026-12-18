@@ -7,7 +7,8 @@
  * The sidebar's home page as Codex's own home page has it, driven on a stand-in DOM of the page's own markup
  * (home-dom.js):
  *   Full access          picked from the approval mode's menu, Codex's "Turn on Full Access?" dialog first; Cancel, Esc
- *                        or a click beside it leaves the mode as it was
+ *                        or a click beside it leaves the mode as it was; while it is open the focus stays among its
+ *                        three controls and Esc closes it wherever the focus is
  *   plan and goal        the plan placeholder while plan mode is on; Goal turns plan mode off; each is a pill in the
  *                        toolbar ("Plan", "Goal"), not a chip over the box, its icon an × under the pointer
  *   the hovers           "+" says "Add files and more" with an @ key, IDE context its three lines with /ide a key, Reset
@@ -97,6 +98,34 @@ test('with a Cyber model the dialog says so, as Codex\'s does', () => {
   d.querySelector('.cx-fa-learn').click();
   assert.deepEqual(p.sent.pop(), { type: 'homeLearn', what: 'fullAccessCyber' });
   assert.deepEqual([HOME.cyberModel('codex/gpt-5.5-cyber'), HOME.cyberModel('codex/Daybreak-1'), HOME.cyberModel('codex/gpt-5.5')], [true, true, false]);
+});
+
+test('the Full access dialog keeps the focus among Learn more, Cancel and Confirm, as Codex\'s does, and Esc closes it wherever the focus is', () => {
+  const p = homePage();
+  p.codex();
+  const mode = () => p.home.picks('').mode;
+  p.$('homeMode').click();
+  pick(p, '.home-item', 'Full access').click();
+  const d = dialog(p);
+  const at = () => p.doc.activeElement.className;
+  assert.equal(at(), 'cx-fa-learn');
+  const on = [];
+  for (let i = 0; i < 4; i++) { const ev = p.key('Tab'); on.push([at(), ev.defaultPrevented]); }
+  assert.deepEqual(on, [['cx-fa-cancel', true], ['cx-fa-confirm', true], ['cx-fa-learn', true], ['cx-fa-cancel', true]], 'Tab goes round its three controls, from Confirm on to Learn more');
+  const back = [];
+  for (let i = 0; i < 4; i++) { const ev = p.key('Tab', { shiftKey: true }); back.push([at(), ev.defaultPrevented]); }
+  assert.deepEqual(back, [['cx-fa-learn', true], ['cx-fa-confirm', true], ['cx-fa-cancel', true], ['cx-fa-learn', true]], 'and Shift+Tab back round them, from Learn more back to Confirm');
+  assert.equal(mode(), 'ask', 'none of it moves the approval mode on');
+  p.box.focus();
+  assert.equal(at(), 'cx-fa-learn', 'a focus that comes to rest outside the dialog is brought back to the control that had it');
+  assert.equal(dialog(p), d, 'and the dialog stays');
+  p.doc.activeElement.blur();
+  assert.equal(p.doc.activeElement, p.doc.body);
+  p.key('Escape');
+  assert.equal(!!dialog(p), false, 'Esc closes it with the focus nowhere in it');
+  assert.equal(mode(), 'ask');
+  assert.equal(p.doc.activeElement.id, 'homeMode', 'the focus back on the approval mode');
+  assert.equal(p.key('Tab').defaultPrevented, false, 'once it is closed Tab is the page\'s again');
 });
 
 test('plan mode gives the box Codex\'s plan placeholder, and Goal turns plan mode off', () => {

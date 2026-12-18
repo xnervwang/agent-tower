@@ -41,8 +41,8 @@
  * to leave the request to the defaults, which it can also call (`defaults(request)` gives the response they would).
  * With a profile that exports `lifecycle: true`, the stand-in also reports what becomes of each message
  * (command_lifecycle) and can take a queued one back (cancel_async_message), as the program does. A profile that
- * exports `model()` names the model the program applies at that moment ('' for MODEL): each turn's init, each answer
- * of the model and each result say that one, as the program's do once a set_model has moved it to another.
+ * exports `model()` names the model the program applies at that moment ('' for MODEL), and each turn's init, each
+ * answer of the model and each result name that model, as the program's do after a set_model switches it.
  *
  * Started without --input-format (as `claude --version` or `claude plugin list` run it), it prints the version line for
  * --version and exits at once in either case, reading nothing from its input.
@@ -69,11 +69,12 @@ const SHORT_MS = 300;
 /* The program's error for a switch to Bypass permissions it was not started allowing. */
 const BYPASS_REFUSED = 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions';
 /* The permission_suggestions of a can_use_tool request a turn sends without any: one update that names nothing to keep,
-   so that its card has the second answer, as the program's requests nearly always do, in the words Claude Code's panel
-   gives one it cannot name. A request for one of the tools in UNSUGGESTED goes without them instead, as the program
-   asks its questions with none, so that a question card has no second answer (media/claude-ask-always.js) unless its
-   turn gives a list of its own. A request a turn sends with `permission_suggestions: null` goes without them, as the
-   program sends one for a long chain of commands, and its card has no second answer. */
+   so that its card has the second answer, the one that keeps the update, as the program's requests nearly always do, in
+   the words Claude Code's panel gives an update it cannot name. A request for one of the tools in UNSUGGESTED goes
+   without them instead, as the program asks its questions with none, so that a question card has no second answer
+   (media/claude-ask-always.js) unless its turn gives a list of its own. A request a turn sends with
+   `permission_suggestions: null` goes without them, as the program sends one for a long chain of commands, and its card
+   has no second answer. */
 const UNNAMED = Object.freeze([Object.freeze({ type: 'addRules', rules: Object.freeze([]), behavior: 'allow', destination: 'session' })]);
 const UNSUGGESTED = Object.freeze(['AskUserQuestion']);
 function withSuggestions(request) {

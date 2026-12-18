@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The buttons shown on pointing at your message (chat/media/chat.js create, codex-messages.css, claude-user-marks.css),
+ * The buttons shown when you point at your message (chat/media/chat.js create, codex-messages.css, claude-user-marks.css),
  * for test/vscode/chat/run.js: a Claude Code page on the stand-in claude (lib/t3-replies-common.js), a Codex page on the
  * stand-in app-server (lib/cx-timeline-rows.js) and an OpenCode page on the fake backend, each a new conversation in
  * the chat's side bar dragged to 300 pixels and then to 520, posted a made-up conversation the way the extension posts
@@ -14,15 +14,14 @@
  *   OB1 the page shows its buttons there (Fork or rewind on a Claude Code or OpenCode page; Copy message, Edit message,
  *       Fork from here and Rewind to here on a Codex page) and none of them is over the message's words: no button's box
  *       meets the box of any of its words, its time included, by more than half a pixel. A word's box is the box of its
- *       letters: its text's box, from the top of the tallest of its letters to the foot of the deepest, as the font
- *       draws them. The panel's own button reaches into the room above the letters of the second line, so this one may
- *       too;
+ *       letters as the font draws them, from the top of the tallest letter to the bottom of the lowest. The panel's own
+ *       button reaches into the room above the letters of the second line, so this one may too;
  *   OB2 the words in each button are on one line, and no button is taller than 26px;
- *   OB3 on a Codex page the buttons are a row under the message's box, inside the message and the log's column; at 300
- *       pixels Fork from here and Rewind to here show their icons alone, their names in their tooltips and for a screen
- *       reader, and at 520 their words whole.
+ *   OB3 on a Codex page the buttons form a row under the message's box, inside the message and inside the log's column;
+ *       at 300 pixels Fork from here and Rewind to here show their icons alone, their names in their tooltips and for a
+ *       screen reader, and at 520 their full words.
  *
- * The side bar is left shown or closed as the step found it and as wide, with the agent of new conversations and the
+ * The side bar is left shown or closed, and as wide, as the step found it, with the agent of new conversations and the
  * programs' channels as they were.
  */
 const path = require('path');
@@ -35,7 +34,7 @@ const { sideLeftAsFound } = require('./editor-room');
 const STAND_IN = path.join(ROOT, 'test', 'vscode', 'chat', 'helper', 'claude-stand-in.js');
 const PARTS = { 'agentTower.chat.sidebar': '#workbench\\.parts\\.sidebar', 'agentTower.chat.sidebarSecondary': '#workbench\\.parts\\.auxiliarybar' };
 const WIDTHS = [300, 520];
-/* Your latest message: words of one letter, so that each line runs to within a letter of the box's edge. */
+/* Your latest message, made of one-letter words so that each line runs to within a letter of the box's edge. */
 const LONG_START = 'Check these rows one by one:';
 const LETTERS = 'a b c d e f g h i j k l m n o p q r s t u v w x y z';
 const LONG = `${LONG_START} ${LETTERS} ${LETTERS}, then fix the ones that are off.`;
@@ -53,7 +52,7 @@ function viewFor(engine) {
 }
 
 /* In the page: your message whose words start with `start`, its box, the boxes of the letters of its words that show
-   (the time among them), its row of buttons and each button shown: its box, its class, its name, its tooltip, and its
+   (the time among them), its row of buttons and each button shown: its box, class, name and tooltip, and its
    words, on how many lines and whether they are cut short, and the message's words it is over. With the log's
    column. */
 function readButtons(start) {
@@ -198,7 +197,7 @@ async function run(t) {
         await p.open();
         let chat = await inSide(p.agent, 45000);
         if (!check(!!chat, `buttons room: a new ${p.agent} conversation shows in the side bar`, where)) continue;
-        /* A sign-in page over the conversation's page is put away, as with no account in this window. */
+        /* Dismisses a sign-in page over the conversation's page, which shows when this window has no account. */
         const signIn = chat.locator('.signin-root:visible');
         if (await until(async () => ((await signIn.count().catch(() => 0)) > 0) || null, 3000)) await signIn.getByRole('button', { name: 'Cancel', exact: true }).first().click().catch(() => {});
         for (const want of WIDTHS) {
@@ -220,7 +219,7 @@ async function run(t) {
             || await chat.evaluate(readButtons, LONG_START).catch(() => null);
           console.log(`  note  ${at}: page ${r && r.width}px, box ${r && JSON.stringify(r.box)}, buttons ${r && JSON.stringify(r.buttons.map((b) => ({ cls: b.cls, rect: b.rect, words: b.words, lines: b.lines, over: b.over })))}`);
           // OB1.
-          if (!check(!!r && want1(r), `${at}: pointed at, your latest message shows ${p.engine === 'codex' ? 'Copy message and Edit message' : 'Fork or rewind'}`, r)) continue;
+          if (!check(!!r && want1(r), `${at}: with the pointer on it, your latest message shows ${p.engine === 'codex' ? 'Copy message and Edit message' : 'Fork or rewind'}`, r)) continue;
           check(r.words > 0 && r.buttons.every((b) => b.over === 0), `${at}: no button lies over the message's words`, { buttons: r.buttons.map((b) => ({ cls: b.cls, rect: b.rect, over: b.overWords })), box: r.box });
           // OB2.
           check(r.buttons.every((b) => b.lines <= 1 && b.rect.height <= 26), `${at}: each button's words are on one line, and no button is taller than 26px`, r.buttons.map((b) => ({ cls: b.cls, words: b.words, lines: b.lines, height: b.rect.height })));

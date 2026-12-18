@@ -729,10 +729,12 @@
       foot.append(cancel, ok);
       d.append(foot);
       cover.append(d);
+      let release = null;
       const handle = {
         close(done) {
           if (fullAccess !== handle) return;
           fullAccess = null;
+          if (release) release();
           cover.remove();
           if (done) confirm(); else modeBtn.focus();
         },
@@ -741,10 +743,11 @@
       cancel.addEventListener('click', () => handle.close(false));
       ok.addEventListener('click', () => handle.close(true));
       cover.addEventListener('mousedown', (e) => { if (e.target === cover) handle.close(false); });
-      d.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); handle.close(false); } });
       document.body.append(cover);
-      /* The first of its controls has the focus, as in Codex's: Learn more. */
+      /* The first of its controls has the focus, as in Codex's: Learn more; and the focus stays in the dialog, Tab and
+         Shift+Tab going round its three controls, until it closes (codex-chrome.js holdDialog). */
       learn.focus();
+      release = chromeOf().holdDialog(document, d, { controls: () => [learn, cancel, ok], dismiss: () => handle.close(false) });
     }
     /* A note at the top of the page, as Codex's home page gives one, gone after TOAST_MS or with its ×; the time is held
        while the pointer is on it and goes on from there once it leaves, as Codex's notes keep theirs. */

@@ -9,7 +9,7 @@
  * conversation comes back). A conversation opened in a tab and sent its first message comes back after the first
  * reload in one tab, put under a resource that carries its title before its page is made (chat/src/host/
  * restored-front.js), and is not opened again under its title once shown (chat/index.js retitleTab, on for this step):
- * its one page keeps what the one before it kept, the list of your messages left open, a reply's bookmark and the
+ * its one page keeps what the earlier page had: the list of your messages left open, a reply's bookmark and the
  * subagent filter on Main, and they are still there after a second reload.
  */
 const path = require('path');
@@ -88,7 +88,7 @@ async function run(t) {
         const g = x.length === 1 ? await pageOf(id) : null;
         return g && x[0].name !== opened.name ? g : null;
       }, 60000, 500);
-      if (!check(!!f, `views across the first reload: after reload ${n} the conversation's one tab has its page, under a resource that carries its title, not ${JSON.stringify(opened.name)}`, { tabs: await tabs(), opened })) return;
+      if (!check(!!f, `views across the first reload: after reload ${n} the conversation's single tab has its page, under a resource named by its title, not ${JSON.stringify(opened.name)}`, { tabs: await tabs(), opened })) return;
       const after = await until(async () => { const r = await f.evaluate(readViews); return r.replies >= 1 && r.filter ? r : null; }, 30000, 200) || await f.evaluate(readViews);
       check(after.outline && after.marks === 1 && after.main && !after.marked,
         `views across the first reload: after reload ${n} the page still has the list of your messages open, the reply's bookmark and the filter on Main`, after);

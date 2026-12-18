@@ -12,11 +12,11 @@
  *   links            in Monokai, whose editor ground is middling dark, a reply's link and the page's link colour lifted
  *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
- *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its
- *                    words, one line high and whole at every width, starting at the words' left edge and ending
- *                    before Copy and Bookmark, which sit at the row's right end, or on a row of their own under it in
- *                    a log under 230px (claude-reply-room.css), and take the pointer at their centres:
- *                    in a log under 600 pixels it keeps the time, the duration and the context share alone
+ *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its words,
+ *                    one line high and whole at every width, starting at the words' left edge and ending before Copy
+ *                    and Bookmark, which sit at the row's right end, or on a row of their own under it in a log under
+ *                    230px (claude-reply-room.css), and are each the element under the pointer at the button's centre:
+ *                    in a log under 600 pixels the time line keeps the time, the duration and the context share alone
  *                    (chat.css), so that it fits there with no ellipsis;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
  *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
@@ -104,7 +104,7 @@ function readTimeLine([first, width]) {
   const md = reply && reply.querySelector(':scope > .md');
   const p = md && md.querySelector(':scope > p');
   if (!reply || !meta || !p) { log.style.maxWidth = was; return null; }
-  /* In view, so that what the pointer meets at the buttons can be read. */
+  /* The time line scrolled into view, so that elementFromPoint can read what lies under the buttons' centres. */
   meta.scrollIntoView({ block: 'nearest' });
   const text = [...p.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
   const r = document.createRange();
@@ -117,9 +117,8 @@ function readTimeLine([first, width]) {
     under: mb.top - md.getBoundingClientRect().bottom, height: mb.height,
     lines: new Set([...all.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top + x.height / 2))).size,
     cut: meta.scrollWidth > meta.clientWidth + 1 && getComputedStyle(meta).textOverflow === 'ellipsis' };
-  /* Whether the line's words start at the paragraph's left edge and end before Copy and Bookmark, which sit side by
-     side at the row's right end, on the line's row or on one of their own under it, each the element the pointer
-     meets at its centre. */
+  /* Whether the line's words start at the paragraph's left edge and end before Copy and Bookmark, each the element the
+     pointer meets at its centre. */
   const acts = reply.querySelector(':scope > .reply-acts');
   const buttons = acts ? [...acts.querySelectorAll(':scope > .reply-act')].filter((b) => b.getClientRects().length).map((b) => {
     const x = b.getBoundingClientRect();
@@ -225,7 +224,7 @@ async function run(t) {
       }
     }
 
-    // RB3. The time line: a line under the words, one line high and whole on the wide page and on narrow ones.
+    // RB3. The time line, on the wide page and on narrow ones.
     await wear('Default Dark Modern');
     for (const width of [0, 280, 230, 190]) {
       const x = await c.f.evaluate(readTimeLine, [FIRST, width]);

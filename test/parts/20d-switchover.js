@@ -550,7 +550,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       const said = asked(first.control);
       eq([said.length, said[0] && said[0].kind, said[0] && said[0].message, said[0] && said[0].buttons, !!S.read(gone).told, S.read(gone).answer],
         [1, 'info', `${MOVED} A backup of everything as it was is in ${path.join(gone, '.agent-tower-migration', STAMP)}.`, [X.OK], true, null],
-        'with none of them installed, one notice says what came over and where the backup is, with an OK button so that VS Code shows it whole rather than cut to one line, and the record notes it was said');
+        'with none of them installed, one notice says what came over and where the backup is, with an OK button so that VS Code shows it in full, and the record notes that it was shown');
       const second = fake.create();
       second.control.state.extensions = [SELF()];
       await watch({ vscode: second.vscode, memento: fake.memento(), home: gone }).w.check();
@@ -596,7 +596,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const keySaid = k.control.state.said.filter((s) => s.message.startsWith('Agent Tower changed'));
     eq([kw.calls.length, keySaid.map((s) => [s.kind, s.message, s.buttons])], [1, [['info', 'Agent Tower changed 2 keyboard shortcuts in keybindings.json from Agent Plus\'s '
       + `commands to Agent Tower's. A copy of the file as it was is in ${path.join(before1, '.agent-tower-migration', STAMP)}.`, [X.KEYS_OPEN]]]],
-    'a record done before the key bindings step existed has the gather process run it once, and the window says what it changed and where the copy is, with a button that opens keybindings.json, so that it is shown whole');
+    'when the record is older than the key bindings step, the gather process runs that step once, and the window says what it changed and where the copy is, with a button that opens keybindings.json so the notice shows in full');
     /* Kept off by an earlier build's final gather, which leaves the record done with no key bindings step: once it ends,
        that step runs in this window. */
     const blockedKeys = fs.realpathSync(tmp('switch-blocked-keys'));
@@ -664,7 +664,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       [1, 'info', BOTH, ['Learn More'], true, 'Learn More', [T.DOC], true],
       'once the record is done after a gather that copied something, one notice starting with the time says how to hide them, and Learn More opens the chapter');
     eq([asked(control).map((x) => [x.kind, x.buttons]), warned(control).length, uninstalls(control)], [[['info', [X.OK]]], 0, []],
-      'nothing else is asked, and nothing is uninstalled or hidden by Agent Tower: what came over is said in a notice of its own, with just an OK button');
+      'nothing else is asked, and nothing is uninstalled or hidden by Agent Tower: a separate notice with only an OK button says what came over');
     await w.check();
     const next = fake.create();
     next.control.state.extensions = [SELF(), CLAUDE(), CODEX_EXT()];

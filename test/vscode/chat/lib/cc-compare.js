@@ -48,7 +48,7 @@
  * A new conversation's page lists the latest conversations of the folder: before the window starts, the made-up ones of
  * cc-compare-data.js RECENT are written as the folder's latest, a minute apart (Claude Code's side bar lists what it
  * read as it started), so that both pages list the same ones; the empty state is opened at the start of a minute of
- * their age, so that both pages say the same age of each. What each page lists, and the age it gives each, goes into
+ * their age, so that both pages give each the same age. What each page lists, and the age it gives each, goes into
  * index.json, and two lists that differ, or differ from RECENT, fail the step's check. A notice VS Code shows over the
  * window (Claude Code's archiving of old conversations as it starts) is cleared before each picture.
  *
@@ -96,6 +96,9 @@ const STATE_NAMES = ['empty', 'history', 'entries', 'tools', 'midturn', 'running
 /* The heading of the latest conversations on a new conversation's page, and how long to wait for it. */
 const RECENT = 'Recent sessions';
 const RECENT_MS = 30000;
+/* How long after a step's start the made-up latest conversations are written again, so that the three of them fit,
+   RECENT_LEAST apart, between it and two seconds before now. */
+const RECENT_ROOM_MS = 15000;
 const QUEUED = 'Also update the changelog once the build is done.';
 const STEPS = Object.freeze({
   'cc-compare': { states: STATE_NAMES, themes: ['dark'], places: ['mid'] },
@@ -431,7 +434,7 @@ async function open(t, prep, side, place, state) {
 }
 
 /* The rows a new conversation's page lists under RECENT: { rows, ages }, each row's words and how long ago it says it
-   was, the lines after the heading that each have a line of how long ago after them. */
+   was, read from the lines after the heading that are each followed by a line of how long ago. */
 const recentList = (frame) => frame.evaluate((heading) => {
   const text = document.body.innerText;
   const i = text.indexOf(heading);
@@ -443,8 +446,9 @@ const recentList = (frame) => frame.evaluate((heading) => {
   return { rows, ages };
 }, RECENT).catch(() => null);
 
-/* Waits, when RECENT is a minute apart, until the newest of it is less than START_MS into a minute of its age, so that
-   both pages, pictured within the rest of that minute, say the same age of each; resolves to how long it waited. */
+/* When RECENT's conversations are a minute apart, waits until the newest is less than START_MS into a minute of its
+   age, so that both pages, pictured within the rest of that minute, give each the same age; resolves to how long it
+   waited. */
 const START_MS = 20000;
 async function minuteStart(prep) {
   const r = prep.recent;
@@ -509,8 +513,8 @@ async function openSubagent(t, frame, prep, hist) {
 }
 
 /* The places of state `state` pictured besides where it opens, each [name, words scrolled to, { start }]: each entry of
-   the made-up conversation of every entry (its first, `start`, at the log's start), each tool of the one of every tool,
-   the middle of the long one. */
+   the made-up conversation of every entry (its first, `start`, at the log's start), each tool of the conversation of
+   every tool, the middle of the long one. */
 function marksOf(prep, state) {
   if (state === 'entries') return data.ENTRY_MARKS.map(([name, words]) => [name, words, { start: name === 'start' }]);
   if (state === 'tools') return data.toolsOf(prep.folder).map(([name]) => [name.replace(/^mcp__.*/, 'mcp').toLowerCase(), `${data.TOOL_WORDS[name]}: ending well.`, {}]);
@@ -518,7 +522,7 @@ function marksOf(prep, state) {
   return [];
 }
 
-/* A notice VS Code shows over the window, cleared; resolves to how many there were. */
+/* Clears the notices VS Code shows over the window and resolves to how many there were. */
 async function clearToasts(t) {
   const count = () => t.page.evaluate(() => [...document.querySelectorAll('.notifications-toasts .notification-toast')].filter((e) => e.getClientRects().length).length).catch(() => 0);
   const n = await count();
@@ -538,7 +542,7 @@ const themeOf = (frame) => frame.evaluate(() => {
   return c.contains('vscode-high-contrast-light') ? 'hcl' : c.contains('vscode-high-contrast') ? 'hc' : c.contains('vscode-light') ? 'light' : c.contains('vscode-dark') ? 'dark' : '';
 }).catch(() => '');
 
-/* A picture of `region` to `file` with the page's text beside it, with no notice of VS Code's over the window (taken
+/* A picture of `region` to `file` with the page's text beside it, with no VS Code notice over the window (taken
    again when one came while it was taken); resolves to its size, the notices cleared, and where the page was just
    before and just after it (`want`, cc-scroll.js where()). */
 async function picture(t, region, frame, file, want = null) {
@@ -620,6 +624,7 @@ async function run(t, step) {
     console.log(`  note  ${step} is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs ${official()} from the marketplace`);
     return;
   }
+  const stepStart = Date.now();
   const p = plan(step);
   const installed = await t.call(`const e = vscode.extensions.getExtension(${JSON.stringify(OFFICIAL_ID)}); return e ? e.packageJSON.version : "";`).catch(() => '');
   if (!check(!!installed, `Claude Code's own extension is installed beside Agent Tower for the comparisons (${official()})`, installed)) return;
@@ -645,7 +650,22 @@ async function run(t, step) {
       for (const state of p.states) {
         const dir = path.join(out, 'cc-compare', placeKey, state);
         const cell = { step, place: placeKey, state, from: prep.from[state] || 'live', official: {}, tower: {}, joined: {}, widths: {}, ms: {}, missing: [], scroll: { official: {}, tower: {} }, off: [] };
-        if (state === 'empty') cell.recent = { waited: await minuteStart(prep) };
+        /* The made-up latest conversations were written before the window started, which Claude Code's side bar needs.
+           A step earlier in the run may have made conversations since, later than them: in the folder, which both pages
+           would list first (data.newerThanRecent), or another agent's, or Claude Code ones of a stand-in that writes no
+           transcript, which Agent Tower's page lists among its recent sessions and Claude Code's panel does not. After
+           another step, then, they are written again, later than when this step started, by which those had all been
+           active, once there is room for them after it. */
+        if (state === 'empty') {
+          const newer = data.newerThanRecent(prep.home, prep.folder, prep.recent);
+          const after = typeof t.stepsBefore === 'function' && t.stepsBefore() > 0 ? stepStart : 0;
+          if (newer.length || after) {
+            const left = after + RECENT_ROOM_MS - Date.now();
+            if (left > 0) await sleep(left);
+            prep.recent = data.writeRecent(prep.home, prep.folder, Date.now(), after);
+          }
+          cell.recent = { waited: await minuteStart(prep), ...(newer.length || after ? { rewritten: { newer, after: after ? new Date(after).toISOString() : '' } } : {}) };
+        }
         for (const side of ['official', 'tower']) {
           for (const g of ['running', 'calls', 'retrying', 'steer', 'steer-end']) { try { fs.unlinkSync(path.join(prep.gates[side], g)); } catch (_) { /* not there */ } }
           const t0 = Date.now();
@@ -730,7 +750,7 @@ async function run(t, step) {
   check(both === mine.length, `${step}: each state is pictured in both Claude Code's panel and Agent Tower's page (${both} of ${mine.length})`,
     mine.filter((c) => c.missing.length).map((c) => ({ cell: `${c.place}/${c.state}`, missing: c.missing })));
   const off = mine.flatMap((c) => (c.off || []).map((x) => `${c.place}/${c.state}: ${x}`));
-  check(off.length === 0, `${step}: each picture has both pages where its state opens (the end of the log, a subagent's row) or where its mark is (the log's start, or the words in view with no box around them scrolled), just before and just after it was taken`, off.slice(0, 40));
+  check(off.length === 0, `${step}: just before and just after each picture, both pages are where its state opens (the end of the log, a subagent's row) or at its mark (the log's start, or the words scrolled into view with no box around them)`, off.slice(0, 40));
   const lists = mine.filter((c) => c.state === 'empty');
   /* The ages are compared when the made-up ones are a minute apart, which minuteStart() keeps within one minute. */
   const minute = !!prep.recent && prep.recent.apart === data.RECENT_APART;

@@ -42,6 +42,13 @@ test('the store saves each conversation\'s bookmarks in a file of its own: null 
   assert.ok(!fs.existsSync(path.join(dir, 'ses_bookmarks00000000000001.json')));
 });
 
+test('the store keeps a bookmark on any block of reply and on a turn\'s error by its place, and one with no place or two names it by one', () => {
+  const s = createBookmarkStore({ dir: path.join(HOME, 'store-places') });
+  const id = 'ses_bookmarks00000000000003';
+  s.set(id, [{ messageId: 'msg_1', text: 2, said: 'a-1' }, { messageId: 'msg_1', error: 0 }, { messageId: 'msg_2', nth: 1 }, { messageId: 'msg_3', text: -1 }, { messageId: 'msg_4', text: 1.5 }, { messageId: 'msg_5', error: 1, text: 3 }]);
+  assert.deepStrictEqual(s.get(id), [{ messageId: 'msg_1', text: 2, said: 'a-1' }, { messageId: 'msg_1', error: 0 }, { messageId: 'msg_2', nth: 1 }, { messageId: 'msg_5', error: 1 }]);
+});
+
 /* A conversation the test plays events into, with one turn: your message with its record, a reply, the turn's end. */
 function conversation(id) {
   const listeners = new Set();

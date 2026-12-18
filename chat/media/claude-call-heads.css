@@ -10,7 +10,7 @@
    The run is the tool's name, its description and, for an MCP call, what it works on, set as text from the row's left:
    a line too short for them breaks between words, and the next line starts under the tool's name. On a row with nothing
    at the right of its first line the lines are evened out, as the panel's are. The run is never wider than the row, so
-   that a part that takes no room, the arrow among them, stays on its first line and adds no empty line under it. */
+   that a part of no width, such as the arrow, stays on the run's first line and does not wrap onto an empty line. */
 body:not([data-agent="Codex"]) :where(.tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])), .tool.mcp-call > .tool-head) > .tool-lead {
   display: flow-root;
   flex: 1 1 auto;
@@ -102,14 +102,14 @@ body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not(
   padding: 0 .5em;
   font-weight: 500;
 }
-/* Copy command on a failed command's row, while the row is pointed at, ends 2px before the exit code rather than over
-   it, open or folded: the exit code is the row's end it is placed by, and as it comes after the arrow in the row, the
-   arrow's name (claude-row-look.css) gives way to it. Folded, the row's arrow, always shown then (claude-row-look.css),
-   stands in a column of its own after the exit code, the head's gap and less its 3px margin after it, and its run keeps
-   room on its first line for the arrow too: the arrow's 12px less its 5px of margins, and that gap. So Copy command, the
-   exit code and the arrow never lie over one another. */
+/* While the pointer is over a failed command's row, open or folded, Copy command ends 2px before the exit code. Copy
+   command is placed against the part named --row-end; here the exit code takes that name, and because it comes after
+   the arrow in the row's markup, it wins over the arrow, which claude-row-look.css names the same. Folded, the row
+   always shows its arrow (claude-row-look.css), which then gets a column of its own after the exit code, the head's gap
+   away less the arrow's 3px margin, and the first line of the row's words keeps room for it too: the arrow's 12px less
+   its 5px of margins, plus that gap. */
 @supports (anchor-scope: all) {
-  /* The row keeps that name to itself, as every row does (claude-row-look.css). */
+  /* The anchor name stays within this row, as on every row (claude-row-look.css). */
   body:not([data-agent="Codex"]) .tool.cc-shell > .tool-head:has(> .exit-code:not([hidden])) {
     anchor-scope: --row-end, --row-name, --row-folder;
   }

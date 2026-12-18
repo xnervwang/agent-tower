@@ -7,9 +7,9 @@
  * What the Claude Code engine gives the session list (src/engines/claude/index.js listSessions, sessions.js), as the
  * other agents give it: where Claude Code's panel of another window has a conversation open, the times of a transcript
  * whose last record is longer than its tail, the folders a list reads and the other working trees of their repository,
- * the parent of a `claude --bg` session, the conversations Agent Tower made, and all the conversations of a large
- * folder. It runs on made-up transcripts and session records, with made-up ids, in Claude Code folders that belong to
- * the check.
+ * the parent of a `claude --bg` session, the conversations Agent Tower made, and every conversation of a folder with
+ * hundreds of them. The check runs on made-up transcripts, session records and ids, in Claude Code folders that belong
+ * to the check.
  */
 const fs = require('fs');
 const path = require('path');
@@ -65,7 +65,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     eq(S.placeOf({ ...panel, cwd: deep }, { home, hostPids: [500], descends }),
       { kind: 'vscode', label: 'another VS Code window', detail: ['pid 7202', `in ${deep}`], running: false, pid: 7202, official: 'claude' },
       'a folder too long for the label is named in the hover instead');
-    eq(S.placeOf({ ...panel, pid: 7101 }, { home, hostPids: [500], descends }).kind, 'other', 'the panel of the list\'s own window is still Claude Code\'s panel in this window');
+    eq(S.placeOf({ ...panel, pid: 7101 }, { home, hostPids: [500], descends }).kind, 'other', 'the panel in the list\'s own window still counts as this window\'s panel');
   }
 
   /* ---------- a last record longer than the tail ---------- */
@@ -114,7 +114,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     conversation(t.config, other, ids.other, at(3));
     const fromRepo = await t.engine.listSessions({ folders: [repo] });
     eq(fromRepo.map((r) => [r.id, r.cwd, r.worktree || '']).sort(), [[ids.repo, repo, ''], [ids.feat, feat, 'feat']],
-      'a folder\'s list also has the conversations of the other working trees of its repository, each named by its tree as Codex and OpenCode list them, but not those of an unrelated folder');
+      'a folder\'s list also has the conversations of the other working trees of its repository, each named by its tree (Codex and OpenCode list them so); an unrelated folder\'s are not in it');
     const fromFeat = await t.engine.listSessions({ folders: [feat] });
     eq(fromFeat.map((r) => [r.id, r.worktree || '']).sort(), [[ids.repo, 'repo'], [ids.feat, '']],
       'a window on the linked tree has the main tree\'s conversations, named by it');
@@ -129,7 +129,8 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const lead = ID(60), seen = ID(61), unseen = ID(62), stranger = ID(63);
     conversation(t.config, folder, lead, at(1));
     for (const [id, m] of [[seen, 2], [unseen, 3], [stranger, 4]]) conversation(t.config, folder, id, at(m), { entrypoint: 'sdk-cli', sessionKind: 'bg' }, 'Background work');
-    /* The first job's process was seen and its session id kept; the second is known only from its job record. */
+    /* Of the two jobs added below, the first's process was seen and its session id kept; the second is known only from
+       its job record. */
     const launches = createLaunches({ dir: t.storageDir });
     launches.add('0a0b0c0d', lead, { pid: 4242, procStart: '77', sessionId: seen });
     launches.add('1a1b1c1d', lead);
@@ -150,8 +151,8 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const first = ID(70);
     sent.add(first);
     for (let i = 0; i < 2500; i++) sent.add(ID(100000 + i));
-    eq([sent.all().has(first), sent.all().size], [true, 2501], 'a conversation that got a message from here stays on record after 2500 more');
-    /* Its transcript has the form a `claude -p` run gives it, and the list still has it as the user's. */
+    eq([sent.all().has(first), sent.all().size], [true, 2501], 'a conversation that got a message from here stays on record after 2500 more conversations are added');
+    /* Its transcript is shaped like one a `claude -p` run writes, yet the list still has it as the user's. */
     const folder = path.join(t.work, 'app');
     fs.mkdirSync(folder, { recursive: true });
     conversation(t.config, folder, first, at(1), { entrypoint: 'sdk-cli', origin: undefined, turnOrigin: 'sdk' }, 'Made in a chat page');
@@ -173,7 +174,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     return ids;
   };
   {
-    /* 250 transcripts dated later than now, as a copied folder or a clock set ahead produces: a conversation started
+    /* 250 transcripts dated later than now, as a copied folder or a clock set ahead leaves them: a conversation started
        now still comes into the list at once. */
     const t = setup('ahead');
     const folder = path.join(t.work, 'app');
@@ -184,7 +185,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     conversation(t.config, folder, fresh, new Date().toISOString());
     const rows = await t.engine.listSessions({ folders: [folder] });
     eq([first.length, rows.length, rows.some((r) => r.id === fresh), ahead.every((id) => rows.some((r) => r.id === id))], [250, 251, true, true],
-      'every conversation of the folder is listed, and one started now shows at once next to the 250 future-dated ones');
+      'the folder lists all 251 conversations, the one started now among them');
   }
   {
     /* The step that keeps conversations from Claude Code's cleanup moves old transcripts' times forward (retention.js);
@@ -202,19 +203,18 @@ module.exports = async ({ eq, tmp, wait, root }) => {
       'all 250 moved transcripts and the one started now are listed');
   }
   {
-    /* A listing that runs out of time answers with what it has read; it reads the rest afterwards and tells the list that
-       it changed, so the next listing has every conversation. */
     const t = setup('later', { listReadMs: 0 });
     const folder = path.join(t.work, 'app');
     fs.mkdirSync(folder, { recursive: true });
     const ids = many(t, folder, 40, 400000, Date.now() - 86400000);
     const heard = new Promise((resolve) => t.engine.onDidChangeSessions(resolve));
     const first = await t.engine.listSessions({ folders: [folder] });
-    /* The change is announced once the rest is read; the wait is only a bound in case it never comes. */
+    /* The first listing has no time to read (listReadMs: 0). The change is announced once the transcripts it left out
+       are read; the wait is only a bound in case it never comes. */
     await Promise.race([heard, wait(20000)]);
     const next = await t.engine.listSessions({ folders: [folder] });
     eq([first.length, next.length, ids.every((id) => next.some((r) => r.id === id))], [0, 40, true],
-      'a listing that runs out of time answers with what it has read, reads the rest afterwards, and tells the list to list again');
+      'a listing that runs out of time answers with what it has read, then reads the rest and tells the list to refresh');
   }
   {
     /* Over a thousand transcripts on a first listing: each file is opened once for both its head and tail. */
@@ -268,15 +268,16 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     make(other);
     eq([Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), Object.keys(readJson(path.join(dataDir, 'claude-choices.json')) || {}).sort(),
       fs.existsSync(path.join(dataDir, 'reply-figures', `${B}.json`))], [[A, B].sort(), [A, B].sort(), true],
-      'both profiles\' storage folders are merged into the engine\'s machine-wide folder entry by entry, losing neither');
-    /* The merge runs once: later writes to a profile's folder stay in that folder, and the engine keeps its own entries. */
+      'both profiles\' storage folders are merged into the engine\'s machine-wide folder entry by entry, and no entry of either is lost');
+    /* A profile's folder is merged only once: later writes to a profile's folder stay in that folder, and the engine
+       keeps its own entries. */
     json(path.join(plain, 'claude-sent.json'), { [A]: 1000, [C]: 3000 });
     const { createSentIds } = require(path.join(root, 'src', 'engines', 'claude', 'sent-ids.js'));
     createSentIds({ dir: dataDir }).add(D);
     make(plain);
     eq(Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), [A, B, D].sort(), 'a profile\'s folder merged before is not merged again');
-    /* The conversation host's engine has no storage folder from a window, so it uses the engine's folder; both engines
-       therefore list a conversation made here the same way. */
+    /* The conversation host's engine has no storage folder from a window, so it uses the engine's folder; the window's
+       engine and the host's engine therefore both list a conversation made here as the user's. */
     const t = setup('data-list', { storageDir: other, dataDir });
     const folder = path.join(t.work, 'app');
     fs.mkdirSync(folder, { recursive: true });
@@ -318,7 +319,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const first = start();
     const again = start();
     eq([first.titles, again.titles, first.bytes >= size * 0.9, again.bytes < size * 0.3], [['A long one', 'A long one', 'Far back'], ['A long one', 'A long one', 'Far back'], true, true],
-      `a rename early in a long transcript still titles it, and a restarted engine reads only its head and tail (${first.bytes} then ${again.bytes} bytes of ${size})`);
+      `a long transcript renamed early on still gets that title, and a restarted engine reads only its head and tail (${first.bytes} then ${again.bytes} bytes of ${size})`);
   }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };

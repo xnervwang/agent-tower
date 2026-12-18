@@ -1791,13 +1791,16 @@ body[data-agent="Codex"] #rail {
   right: var(--sb, 0px);
 }
 /* Over an open request, as the rail beside Codex's page stays over its message box with the approval in the box's
-   place: the rail's top as chat.css #rail places it, and no lower than ends 4px over the topmost open request
-   (--rail-ask-top, rail-over.js). Without one the last term is the log's part of the page's foot, which the other
-   terms keep it over already. Where it has no room there the rail is hidden, as on every agent's page
-   (claude-row-look.css #rail.rail-by), and the request keeps its width. */
+   place: the rail's top as chat.css #rail places it, but ending 4px over the bottom bar's top rather than 4px short of
+   the foot of its fading strip, and no lower than ends 4px over the topmost open request (--rail-ask-top,
+   rail-over.js). Here the bar stands over the rail (chat.css #bottom, z-index 20, over the rail's 6), and its strip,
+   nearly the page's ground by its foot, would cover the rail's last button: with cards docked over the message box the
+   bar is tall enough for that term to place the rail. Without a request the last term is the log's part of the page's
+   foot, which the other terms keep it over already. Where it has no room there the rail is hidden, as on every agent's
+   page (claude-row-look.css #rail.rail-by), and the request keeps its width. */
 body[data-agent="Codex"] #rail {
   top: max(calc(var(--rail-h) / 2 + 4px), min(calc((100% - var(--box-h, calc(var(--float-h, var(--fade)) - var(--fade)))) / 2),
-    calc(100% - var(--float-h, var(--fade)) + var(--fade) - 4px - var(--rail-h) / 2),
+    calc(100% - var(--float-h, var(--fade)) - 4px - var(--rail-h) / 2),
     calc(var(--rail-ask-top, 100%) - 4px - var(--rail-h) / 2)));
 }
 /* A question of Codex's own waiting right above the message box (chat.js ccAskCard, dockAsk) is exactly as wide as
@@ -1847,6 +1850,35 @@ body[data-agent="Codex"][data-opening~="rows"] > :not(#cxOpening) {
 }
 body[data-agent="Codex"] #pinned {
   right: calc(var(--cx-rail-room) + var(--sb, 0px));
+}
+/* The page's background from the log's top down to 2px under the pin, across the whole log from its left edge to the
+   scrollbar, as on the other pages (claude-pin-place.css): a summary card or a call's box wider than the pin, scrolled
+   under it, shows past neither of its sides. --pin-l and --pin-r are how far the pin stands in from the log's left edge
+   and from the scrollbar's left edge (100cqw is the width of the log's part of the page, #middle being the
+   container). The strip is placed from the pin's padding box, inside its 3px bar at the left and, in a theme but a high
+   contrast one, inside its 1px edges at the top, the right and the foot (claude-own-message.css); it starts at the log's
+   top, 8px over the pin's box, as chat.css starts it. The pin and 2px round it are cut out of the strip, the cut's
+   corners cut 6px across, so that the ring of the page's background under the pin, 6px round its 12px corners, covers
+   what the cut and the round corners leave. Rules as specific as chat.css's for the strip, in a sheet after it. */
+body[data-agent="Codex"] #pinned {
+  --pin-l: max(var(--page-side), calc((100cqw - var(--dock)) / 2));
+  --pin-r: var(--cx-rail-room);
+}
+body:not(.vscode-high-contrast)[data-agent="Codex"] #pinned::before,
+body.vscode-high-contrast[data-agent="Codex"] #pinned::before {
+  bottom: -3px;
+  left: calc(-1 * var(--pin-l) - 3px);
+  right: calc(-1 * var(--pin-r) - 1px);
+  height: auto;
+  clip-path: polygon(0 0, 100% 0, 100% 100%,
+    calc(100% - var(--pin-r) - 4px) 100%, calc(100% - var(--pin-r) + 2px) calc(100% - 8px),
+    calc(100% - var(--pin-r) + 2px) 12px, calc(100% - var(--pin-r) - 4px) 6px,
+    calc(var(--pin-l) + 4px) 6px, calc(var(--pin-l) - 2px) 12px,
+    calc(var(--pin-l) - 2px) calc(100% - 8px), calc(var(--pin-l) + 4px) 100%, 0 100%);
+}
+body.vscode-high-contrast[data-agent="Codex"] #pinned::before {
+  bottom: -2px;
+  right: calc(-1 * var(--pin-r));
 }
 /* Icons and checks in the Work in and Reasoning menus, drawn as in Codex (codex-chrome.js). Work in's Local row has
    Codex's laptop and large checkmark (LOCAL_MARK, TICK_MARK), dimmed to 75% until the row is hovered or focused, as

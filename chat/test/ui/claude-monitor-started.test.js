@@ -206,7 +206,7 @@ test('chat.js draws the line on a Claude Code page, and its links follow the bac
 test('the extension opens the whole text of a started Monitor in an editor, wrapped, labelled as its output', () => {
   assert.match(PANEL, /const monitorStarted = require\('\.\.\/\.\.\/media\/claude-monitor-started\.js'\);/);
   assert.match(PANEL, /if \(text && msg\.whole === true && part === 'output'\) \{\n\s*openContent\(this\.vscode, \{ title: partTitle\(item\.name, 'output', engine\), text: monitorStarted\.wholeText\(item\.input, item\.result\), wraps: true,\n\s*named: true \}\)/,
-    'in a tab labelled with its title alone, "Monitor output"');
+    'in a tab titled just "Monitor output"');
 });
 
 test('on a log 700px wide or wider a row\'s Open diff has the button\'s height of room below the row, so that a row shorter than the button still draws it', () => {

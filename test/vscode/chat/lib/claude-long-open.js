@@ -5,11 +5,11 @@
 'use strict';
 /*
  * Opening a long Claude Code conversation, for test/vscode/chat/run.js on the fake backend: a made-up transcript of
- * TURNS turns of work in the window's folder (lib/cc-compare-data.js long()), its program the stand-in claude program
- * (helper/claude-stand-in.js), opened in a tab of its own with agentTower.chat.openConversation. Claude Code's panel
- * shows such a conversation about a second after it is asked for; the step passes when the page shows the
- * conversation's last reply within OPEN_MS of the command. The time it took, and the transcript's size, are written to
- * <out>/claude-long-open.json.
+ * TURNS turns of work in the window's folder (lib/cc-compare-data.js long()), with the stand-in claude program
+ * (helper/claude-stand-in.js) as the conversation's program, opened in a tab of its own with
+ * agentTower.chat.openConversation. Claude Code's panel shows such a conversation about a second after it is asked for;
+ * the step passes when the extension's page shows the conversation's last reply within OPEN_MS of the command. The time
+ * it took, and the transcript's size, are written to <out>/claude-long-open.json.
  */
 const fs = require('fs');
 const path = require('path');
@@ -19,13 +19,13 @@ const kit = require('./t7-bg-kit');
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const ID = '4d1c7a2e-5b3f-4c6d-8e9a-0b1c2d3e4f5a';
 const TURNS = 300;
-/* What a 300-turn conversation's first open in a window took on the Linux test machine (c7a.2xlarge) was about 1.5 s, with
-   room for a slower machine. */
+/* A 300-turn conversation's first open in a window took about 1.5 s on the Linux test machine (c7a.2xlarge); the
+   limit leaves room for a slower machine. */
 const OPEN_MS = 2000;
 /* The words of the conversation's last reply, as long() writes it. */
 const LAST = `Step ${TURNS} done`;
 
-/* In the page: whether it shows conversation `id`, and its log the words `last`. */
+/* In the page: whether it shows conversation `id` and its log holds the words `last`. */
 function showing({ id, last }) {
   const log = document.getElementById('log');
   return document.body.dataset.conversation === id && !!log && log.innerText.includes(last);

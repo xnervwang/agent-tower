@@ -18,11 +18,11 @@
  *   tools(at)     for each tool a successful, a failed and a refused call, one tool after another (TOOLS)
  *   long(at, n)   n turns of work, each a message, a reply with a list and code, and three calls with tens of lines of
  *                 output: some thousands of lines in the log
- *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): a message and
- *                 its answer each, each its own words, later than every other conversation of the folder both by the
- *                 time its file was last written and by the time of its newest record (Claude Code's panel lists by
- *                 the first, Agent Tower's page by the second), the newest two seconds before `now`, each next one a
- *                 minute earlier when the folder leaves room for that
+ *   writeRecent(home, cwd, now)  the conversations a new conversation's page lists as its latest (RECENT): each a
+ *                 message and an answer in words of its own, all later than every other conversation of the folder both
+ *                 by the time its file was last written and by the time of its newest record (Claude Code's panel lists
+ *                 by the first, Agent Tower's page by the second); the newest is two seconds before `now` and each next
+ *                 one a minute earlier, when the folder leaves room for that
  *
  * write(home, cwd, id, records) puts a transcript in place, dated by its records; copyAs(home, cwd, from, to) makes
  * `to` from conversation `from` (and its folder of subagent transcripts), every id in it changed; towerId(id) is the id
@@ -211,14 +211,14 @@ function long(id, cwd, at, n = 120) {
   return chain(id, cwd, at, items, 3);
 }
 
-/* The conversations a new conversation's page lists, newest first: an id and the words of its message each, as many
-   as each page lists. */
+/* The conversations a new conversation's page lists, newest first, each with an id and the words of its message; as
+   many as each page lists. */
 const RECENT = Object.freeze([
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c1', 'Rename the config loader to settings'],
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c2', 'Add a retry to the uploader'],
   ['6c1e0a2b-3d4f-4a5b-8c6d-7e8f90a1b3c3', 'Explain the cache keys in the build'],
 ].map(([id, words]) => Object.freeze({ id, words })));
-/* How far apart they are written, at most and at least, in milliseconds. */
+/* How far apart RECENT's conversations are written, at most and at least, in milliseconds. */
 const RECENT_APART = 60000;
 const RECENT_LEAST = 5000;
 
@@ -239,13 +239,36 @@ function newestRecordAt(file) {
   } catch (_) { return 0; } finally { if (fd !== null) fs.closeSync(fd); }
 }
 
+/* The ids of the conversations of folder `cwd` under `home`, other than RECENT, that are later than the oldest of
+   RECENT as `recent` (writeRecent's answer) wrote it, by either of their times (those of the last hour read): ones a
+   step earlier in the run made after RECENT was written. */
+function newerThanRecent(home, cwd, recent, now = Date.now()) {
+  if (!recent || !Array.isArray(recent.at) || !recent.at.length) return [];
+  const ids = RECENT.map((r) => r.id);
+  const oldest = recent.at[recent.at.length - 1];
+  const dir = projectDir(home, cwd);
+  if (!fs.existsSync(dir)) return [];
+  const out = [];
+  for (const n of fs.readdirSync(dir)) {
+    if (!n.endsWith('.jsonl') || ids.includes(n.slice(0, -6))) continue;
+    const file = path.join(dir, n);
+    let st = null;
+    try { st = fs.statSync(file); } catch (_) { continue; }
+    if (!st.isFile()) continue;
+    const at = st.mtimeMs > now - 3600000 ? Math.max(st.mtimeMs, newestRecordAt(file)) : st.mtimeMs;
+    if (at >= oldest) out.push(n.slice(0, -6));
+  }
+  return out;
+}
+
 /* Writes RECENT in folder `cwd` under `home`, newest first, later than every other conversation of the folder by both
-   of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart,
-   or closer when the latest other conversation leaves less room between it and the newest (never under RECENT_LEAST
-   apart). Resolves to { ids,
-   at, apart, latest, later }: their ids and times, how far apart they are, the latest time of any other conversation,
-   and the ids of the others still later than the oldest of them (none, unless the folder leaves no room). */
-function writeRecent(home, cwd, now = Date.now()) {
+   of its times (those of the last hour read), the newest two seconds before `now` and the others RECENT_APART apart, or
+   closer together when the latest other conversation leaves less room before the newest (never less than RECENT_LEAST
+   apart), and later than `after` too, a time by which conversations the folder has no transcript of may have been
+   active. Resolves to { ids, at, apart, latest, later }: their ids and times, how far apart they are, the latest time
+   of any other conversation, and the ids of any other conversations later than the oldest of them, which there are only
+   when the folder leaves no room. */
+function writeRecent(home, cwd, now = Date.now(), after = 0) {
   const ids = RECENT.map((r) => r.id);
   const dir = projectDir(home, cwd);
   const others = [];
@@ -259,7 +282,7 @@ function writeRecent(home, cwd, now = Date.now()) {
       others.push({ id: n.slice(0, -6), at });
     }
   }
-  const latest = others.reduce((m, x) => Math.max(m, x.at), 0);
+  const latest = others.reduce((m, x) => Math.max(m, x.at), Number(after) || 0);
   const newest = now - 2000;
   const room = newest - latest - 2000;
   const apart = Math.max(RECENT_LEAST, Math.min(RECENT_APART, Math.floor(room / Math.max(1, RECENT.length - 1))));
@@ -319,4 +342,4 @@ function shapeOf(file) {
   return { first: words(typed[0]), middle: words(typed[Math.floor(typed.length / 2)]), last: words(typed[typed.length - 1]), lines: recs.length, bytes: Buffer.byteLength(text) };
 }
 
-module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION, RECENT, RECENT_APART, writeRecent };
+module.exports = { entries, ENTRY_MARKS, tools, toolsOf, TOOL_WORDS, long, write, copyAs, towerId, officialSideId, isCopy, shapeOf, projectDir, VERSION, RECENT, RECENT_APART, writeRecent, newerThanRecent };
