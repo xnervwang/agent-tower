@@ -3265,6 +3265,9 @@
   /* The rail kept off an open request on a Claude Code or OpenCode page, as a Codex page's timeline keeps it
      (rail-over.js). */
   const RO = !CT && window.RailOver ? window.RailOver.create() : null;
+  /* The rail of a narrow Claude Code or OpenCode page, which keeps no room beside the log there, drawn while it is in
+     use (rail-peek.js, claude-row-look.css). */
+  if (!CT && AGENT !== 'Codex' && window.RailPeek) window.RailPeek.create({ rail, log });
   /* A Codex page's `$` list of skills, the "+" menu with its Plugins group, /status and /feedback
      (codex-composer.js), drawn in the same list as / and @. */
   const CX = AGENT === 'Codex' && window.CodexComposer ? window.CodexComposer.create({ api, input, dock, form, el, icon, matchName, showNote, stamp, ownFolds: () => !!CT,
@@ -11334,12 +11337,14 @@
       const room = `${Math.ceil(pinTop + pinEl.getBoundingClientRect().height + below)}px`;
       if (log.style.scrollPaddingTop !== room) log.style.scrollPaddingTop = room;
     }
-    /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows. */
+    /* Pushed up by the next message, the pin is cut off at the top of the log, as the log cuts off its rows; at its
+       sides it is not, nor the strip of the page's background beside it, which reaches the log's edges
+       (claude-pin-place.css). */
     const up = Math.round(place.up * 100) / 100;
     const shift = up > 0 ? `translateY(${-up}px)` : '';
     if (pinEl.style.transform !== shift) {
       pinEl.style.transform = shift;
-      pinEl.style.clipPath = shift ? `inset(${Math.round((up - pinTop) * 100) / 100}px -40px -40px)` : '';
+      pinEl.style.clipPath = shift ? `inset(${Math.round((up - pinTop) * 100) / 100}px -100vw -40px)` : '';
     }
     /* The arrow shows only for a message longer than its two lines. */
     pinMore.hidden = !pinOpen && pinText.scrollHeight <= pinText.clientHeight + 1;

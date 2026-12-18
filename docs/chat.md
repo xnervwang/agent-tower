@@ -172,6 +172,8 @@ The handle on the rail at the right edge of the page lists your messages. In the
 
 The rail sits beside the scrollbar. While a permission request, question or plan waits for your answer, the rail moves above its card. If the window is too short for the rail to fit there, it disappears. It returns when you answer the request or the window has room again.
 
+On a Claude Code or OpenCode page 400 pixels wide or narrower, the conversation uses the full width, as in Claude Code's panel, so the rail covers the right edge of the text. It appears only while you scroll with the mouse wheel or the keyboard, while the pointer is over the scrollbar or the rail, and while one of its buttons has focus.
+
 `/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. Archived conversations come last, under **Archived sessions**: click it to show or hide them. The search field finds a conversation by its title, its agent's name or, for a conversation you renamed or that its agent titled, your first message. When you type in it, it also searches archived conversations and shows the ones that match. Hover over an archived conversation and click **Unarchive** to restore it. `/new` starts a conversation; using it again before that conversation's tab opens doesn't start a second one.
 
 To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab. A match in the folded part of a long message opens the message.

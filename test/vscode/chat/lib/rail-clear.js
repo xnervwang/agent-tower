@@ -20,7 +20,11 @@
  *     it down the log's part of the page, the rail shows, ends 4px over the card and its figure and meets neither, stands
  *     at the scrollbar's left (no part of it over the scrollbar, the point in the scrollbar's middle level with it the
  *     log's), the point in the middle of each of its buttons is the button's own, and no words of the log are under it;
- *   - where the card starts higher than that, the rail is hidden (rail-by) while the request waits.
+ *   - where the card starts higher than that, the rail is hidden (rail-by) while the request waits;
+ *   - on a page 400 pixels wide or narrower (NARROW), which keeps no room for the rail (media/rail-peek.js), the log's
+ *     column has the panel's 16px margin at both sides, the scrollbar counted in the right one, and at rest the rail is
+ *     not drawn and takes no clicks; once the log is scrolled by the wheel it shows, and is read as above, but for the
+ *     words of the log, which it stands over while it is in use.
  * Both cases are seen on each page. In the short window, the rail comes back as the window grows tall again with the
  * request still waiting, standing over it, and, back in the short window, once the request is answered. A question a
  * Claude Code page puts in the message box's place stays there when the next view is posted, so it is the last of that
@@ -44,6 +48,9 @@ const SHORT_WIDTHS = [300, 700];
 const FIT = 24;
 /* The room the rail keeps over the request under it, and over and under itself to show (rail-over.js). */
 const OVER = 4;
+/* The widest page that keeps no room for the rail (rail-peek.js RAIL_NARROW), and the panel's margin there. */
+const NARROW = 400;
+const EDGE = 16;
 const PLAN = '## Plan\n\n1. Split the parser into a reader and a checker.\n2. Stream files over 5 MB.\n3. Update the docs.';
 
 /* The view of a conversation of `engine` ('claude' or 'opencode'): TURNS turns of a message and a reply of a few
@@ -81,14 +88,18 @@ function viewOf(engine, ask, now, settled) {
   return vm.toView(s);
 }
 
-/* In the page: the log, its column and its scrollbar, the rail and its buttons, the open request's card, the figure on
-   its top edge and the message box, words of the log under the rail and words of the card cut short, and whose the
-   points checked are. `where` is 'end' or 'middle': the log is scrolled there first. */
-function readClear(where) {
+/* In the page: the log, its column and its scrollbar, the rail and its buttons, whether it is drawn and takes clicks,
+   the open request's card, the figure on its top edge and the message box, words of the log under the rail and words of
+   the card cut short, and whose the points checked are. `arg` is where the log is scrolled first, 'end' or 'middle',
+   or { where, peek }: with `peek` a turn of the wheel that moves nothing is given to the log first, which shows the
+   rail of a narrow page (rail-peek.js). */
+function readClear(arg) {
+  const where = arg && typeof arg === 'object' ? arg.where : arg;
   const log = document.getElementById('log');
   if (!log) return null;
   if (where === 'end') log.scrollTop = log.scrollHeight;
   else if (where === 'middle') log.scrollTop = Math.round((log.scrollHeight - log.clientHeight) / 2);
+  if (arg && typeof arg === 'object' && arg.peek) log.dispatchEvent(new WheelEvent('wheel', { deltaY: 0, bubbles: true }));
   const r1 = (n) => Math.round(n * 10) / 10;
   const box = (e) => { const r = e.getBoundingClientRect(); return { left: r1(r.left), right: r1(r.right), top: r1(r.top), bottom: r1(r.bottom) }; };
   const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && e.getBoundingClientRect().width > 0 && getComputedStyle(e).display !== 'none'
@@ -98,6 +109,10 @@ function readClear(where) {
   const rail = document.getElementById('rail');
   const railOn = shownEl(rail);
   const rb = railOn ? box(rail) : null;
+  /* Laid out and shown, and also drawn and taking clicks: a narrow page's rail at rest is neither
+     (claude-row-look.css). */
+  const railDrawn = railOn && parseFloat(getComputedStyle(rail).opacity) > 0.99;
+  const railClicks = railOn && getComputedStyle(rail).pointerEvents !== 'none';
   /* The rail kept, but hidden for want of room (rail-over.js, claude-row-look.css). */
   const railHidden = !!rail && !rail.hidden && rail.getClientRects().length > 0 && getComputedStyle(rail).visibility === 'hidden';
   const mid = document.getElementById('middle');
@@ -123,7 +138,7 @@ function readClear(where) {
   const pointOwn = (x, y) => { const at = document.elementFromPoint(x, y); return { own: !!at && !!card && (at === card || card.contains(at)), at: named(at) }; };
   /* Words of the log, outside the open card, whose lines the rail covers. */
   const under = [];
-  if (rb) {
+  if (rb && railDrawn) {
     const walk = document.createTreeWalker(log, NodeFilter.SHOW_TEXT);
     let n;
     while ((n = walk.nextNode()) && under.length < 5) {
@@ -159,7 +174,7 @@ function readClear(where) {
   const bottom = document.getElementById('bottom');
   return {
     agent: document.body.dataset.agent || '', page: innerWidth, height: innerHeight, dpr: devicePixelRatio, sb, scrolls: log.scrollHeight > log.clientHeight + 1, scrollTop: Math.round(log.scrollTop),
-    log: lb, column, rail: rb, railOn, railHidden, railBy: !!rail && rail.classList.contains('rail-by'), railH: rail ? r1(rail.getBoundingClientRect().height) : 0,
+    log: lb, column, rail: rb, railOn, railDrawn, railClicks, railHidden, railBy: !!rail && rail.classList.contains('rail-by'), railH: rail ? r1(rail.getBoundingClientRect().height) : 0,
     midTop: mid ? r1(mid.getBoundingClientRect().top) : 0, railButtons, railCovered: railButtons.filter((b) => !b.own),
     bar: barAt ? { at: named(barAt), log: barAt === log } : null,
     card: cb, cardIn: card && card.parentElement ? card.parentElement.id : null, by: !!card && card.classList.contains('rail-by'),
@@ -266,8 +281,20 @@ async function run(t) {
           const tag = `${kind}, ${ask}, ${vw}px wide${low ? `, the window ${SHORT}px high` : ''}, the log at its ${where}`;
           await f.evaluate(readClear, where);
           await sleep(400);
-          const r = await until(async () => { const x = await f.evaluate(readClear, where).catch(() => null); return x && x.card && x.message && ((x.railOn && !x.overlap) || x.railHidden) ? x : null; }, 5000, 250)
+          const narrow = vw <= NARROW;
+          let r = await until(async () => { const x = await f.evaluate(readClear, where).catch(() => null); return x && x.card && x.message && ((x.railOn && !x.overlap) || x.railHidden) ? x : null; }, 5000, 250)
             || await f.evaluate(readClear, where).catch(() => null);
+          if (narrow && r) {
+            /* At rest, then with the rail shown by a turn of the wheel. */
+            if (r.railOn) {
+              check(!r.railDrawn && !r.railClicks, `${tag}: at rest the rail of a page this narrow is not drawn and takes no clicks`, { drawn: r.railDrawn, clicks: r.railClicks, rail: r.rail });
+            }
+            check(near(r.column.left - r.log.left, EDGE) && near(r.log.right - r.column.right, EDGE),
+              `${tag}: the log's column has the panel's ${EDGE}px margin at both sides, the scrollbar counted in the right one, as no room is kept for the rail`, { column: r.column, log: r.log, sb: r.sb });
+            const peeked = await f.evaluate(readClear, { where, peek: true }).catch(() => null);
+            if (peeked && peeked.railOn) check(peeked.railDrawn && peeked.railClicks, `${tag}: once the log is scrolled by the wheel the rail is drawn and takes clicks`, { drawn: peeked.railDrawn, clicks: peeked.railClicks });
+            if (peeked) r = peeked;
+          }
           readings.push({ kind, ask, want, low, where, r });
           if (!check(!!r && r.agent === kind && !!r.card && !!r.message && (r.railOn || r.railHidden), `${tag}: the page shows the open request and the message box, and has its rail`, r)) continue;
           check(r.scrolls && r.sb > 0, `${tag}: the log scrolls, its scrollbar drawn`, { scrolls: r.scrolls, sb: r.sb });
@@ -287,7 +314,7 @@ async function run(t) {
             check(r.rail.right <= r.log.right - r.sb + 0.5 && !!r.bar && r.bar.log,
               `${tag}: the rail stands at the scrollbar's left, and the point in the scrollbar's middle level with the rail is the log's`, { rail: r.rail, log: r.log, sb: r.sb, bar: r.bar });
             check(!r.railCovered.length, `${tag}: the point in the middle of each of the rail's buttons is the button's own`, { covered: r.railCovered, card: r.card });
-            check(!r.under.length, `${tag}: no words of the log are under the rail`, { under: r.under, rail: r.rail, column: r.column });
+            if (!narrow) check(!r.under.length, `${tag}: no words of the log are under the rail`, { under: r.under, rail: r.rail, column: r.column });
           } else {
             seen.none++;
             check(r.railHidden && r.railBy && room < need + 1, `${tag}: where the card starts ${Math.round(room)}px down, short of the rail's ${need}px, the rail is hidden while the request waits`,
@@ -295,7 +322,8 @@ async function run(t) {
           }
           const opts = (expect, part) => ({ features: ['rail-clear'], ...(part ? { part } : {}), expect });
           if (!low && where === 'end' && want === 300 && ask === 'approval') {
-            await picture(kind, 1, opts(`A ${kind} conversation about 300 pixels wide, the chat's editor group at the left beside an empty one, scrolled to its end: right above the message box the request card asking to run "npm test", as wide as the message box, its fourth answer's words whole. On the right edge the scrollbar's thumb, and just left of it the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom) standing above the card${kind === 'Claude Code' ? ' and the small orange figure on its top edge' : ''}, clear of it, over the log's right margin where no words run. Not: a button over the card or its top right corner, the buttons over the scrollbar's thumb, or "…" cutting the card's words.`, EDITOR));
+            await f.evaluate(readClear, { where, peek: true }).catch(() => null);
+            await picture(kind, 1, opts(`A ${kind} conversation about 300 pixels wide, the chat's editor group at the left beside an empty one, scrolled to its end just after a turn of the wheel: right above the message box the request card asking to run "npm test", as wide as the message box, its fourth answer's words whole; the replies above it run on to about 16 pixels from the page's right side, as far as the message box does. On the right edge the scrollbar's thumb, and just left of it the strip of five buttons (to the top, up, a tall one with a chevron, down, to the bottom), shown while the log is scrolled, standing above the card${kind === 'Claude Code' ? ' and the small orange figure on its top edge' : ''}, clear of it, over the right end of the replies' lines. Not: a button over the card or its top right corner, the buttons over the scrollbar's thumb, "…" cutting the card's words, or the replies ending short of the message box's right edge.`, EDITOR));
           }
           if (!low && where === 'middle' && want === 700 && ask === (kind === 'OpenCode' ? 'question' : 'plan')) {
             await picture(kind, 2, opts(`A ${kind} conversation about 700 pixels wide, scrolled to the middle of a long run of "Look at part N of the parser" messages and their replies; right above the message box the open ${ask === 'plan' ? '"Accept this plan?" card' : 'card asking "Which tests should run first?"'} as wide as the message box, and the strip of five buttons at the right, just left of the scrollbar, standing above the card, clear of it. Not: a button over the card's top right corner or its right edge, or the buttons over the scrollbar.`, EDITOR));

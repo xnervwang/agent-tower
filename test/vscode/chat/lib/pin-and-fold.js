@@ -29,7 +29,11 @@
  *                not scrolled inside
  *   PF4 corners  (all three) with a message pinned, in Dark Modern and Default High Contrast, the log and its rows dyed
  *                magenta: no magenta shows in the strip between the log's top and the pin or past the pin's round
- *                corners inside its box, so no row scrolling under it shows there
+ *                corners inside its box, so no row scrolling under it shows there; on a Claude Code or OpenCode page
+ *                none either beside the pin, from the log's top to the pin's foot across the whole log from its left
+ *                edge to the scrollbar, as the Claude Code panel's sticky message has its background across the panel,
+ *                and the same with the tab about 300px wide; in the high contrast theme the pin's frame is drawn along
+ *                its top edge too, as along its other three
  *   PF5 words    (all three) with a message pinned, its words given less width than its time and its first word take on
  *                one line but more than either: the first word starts the second line, whole, rather than being cut
  *                after a letter or two at the end of the time's line
@@ -250,15 +254,17 @@ function growBar(grow) {
   return Math.min(l.bottom, bottom.getBoundingClientRect().top) - l.top;
 }
 
-/* The rectangles PF4 reads against the top left of #middle, and the pin's corner radii. */
+/* The rectangles PF4 reads against the top left of #middle, the pin's corner radii, the log's edges and its scrollbar's
+   width, and the pin's top edge: its width and colour. */
 function cornerParts() {
   const mid = document.getElementById('middle'), log = document.getElementById('log'), pin = document.getElementById('pinned');
   if (!mid || !pin || pin.hidden) return null;
   const m = mid.getBoundingClientRect(), p = pin.getBoundingClientRect(), l = log.getBoundingClientRect();
   const s = getComputedStyle(pin);
-  return { middle: { width: m.width, height: m.height }, logTop: l.top - m.top,
+  return { middle: { width: m.width, height: m.height }, logTop: l.top - m.top, logLeft: l.left - m.left, logRight: l.right - m.left, sb: log.offsetWidth - log.clientWidth,
     pin: { left: p.left - m.left, top: p.top - m.top, right: p.right - m.left, bottom: p.bottom - m.top },
-    radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((x) => parseFloat(x) || 0) };
+    radii: [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius].map((x) => parseFloat(x) || 0),
+    topEdge: { width: parseFloat(s.borderTopWidth) || 0, color: s.borderTopColor } };
 }
 function dye(on) {
   let s = document.getElementById('pf-dye');
@@ -271,8 +277,11 @@ function dye(on) {
   if (!on && s) s.remove();
   return true;
 }
-/* The magenta pixels of picture `png` of #middle in the strip over the pin and past its round corners inside its box. */
-function magentaAround(png, parts) {
+/* The magenta pixels of picture `png` of #middle in the strip over the pin and past its round corners inside its box;
+   with `beside`, also those beside the pin from the log's top to the pin's foot across the log from its left edge to
+   the scrollbar, outside the pin's round box; and how many of the pixels along the middle of the pin's top edge, between
+   its round corners, are in the colour `edge` ([r, g, b]) when it is given. */
+function magentaAround(png, parts, { beside = false, edge = null } = {}) {
   const img = pixels.decode(png);
   const k = img.width / parts.middle.width;
   const magenta = (x, y) => {
@@ -299,7 +308,34 @@ function magentaAround(png, parts) {
       }
     }
   }
-  return { strip: strip.length, corners: corners.length, at: [...strip.slice(0, 3), ...corners.slice(0, 3)], scale: k };
+  const side = [];
+  if (beside) {
+    const r = Math.max(...radii);
+    /* Whether a point is inside the pin's box with its round corners, or within a pixel of its edge. */
+    const inPin = (x, y) => {
+      if (x < pin.left - 1 || x > pin.right + 1 || y < pin.top - 1 || y > pin.bottom + 1) return false;
+      const cx = Math.min(Math.max(x, pin.left + r), pin.right - r), cy = Math.min(Math.max(y, pin.top + r), pin.bottom - r);
+      return Math.hypot(x - cx, y - cy) <= r + 1;
+    };
+    for (let y = Math.ceil(parts.logTop) + 0.5; y < pin.bottom - 0.5; y += 1) {
+      for (let x = Math.ceil(parts.logLeft) + 0.5; x < parts.logRight - parts.sb - 0.5; x += 1) {
+        if (y < pin.top - 0.5 && x > pin.left && x < pin.right) continue;
+        if (!inPin(x, y) && magenta(x, y)) side.push([x, y]);
+      }
+    }
+  }
+  let edgeIn = null, edgeOf = 0;
+  if (edge) {
+    edgeIn = 0;
+    const y = pin.top + 0.5;
+    const near = (x) => {
+      const px = Math.floor(x * k), py = Math.floor(y * k);
+      const i = (py * img.width + px) * 4;
+      return Math.abs(img.data[i] - edge[0]) < 60 && Math.abs(img.data[i + 1] - edge[1]) < 60 && Math.abs(img.data[i + 2] - edge[2]) < 60;
+    };
+    for (let x = pin.left + radii[0] + 2.5; x < pin.right - radii[1] - 2.5; x += 1) { edgeOf++; if (near(x)) edgeIn++; }
+  }
+  return { strip: strip.length, corners: corners.length, beside: side.length, edgeIn, edgeOf, at: [...strip.slice(0, 3), ...corners.slice(0, 3), ...side.slice(0, 3)], scale: k };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -529,16 +565,35 @@ async function run(t) {
             await shot('pin-fold-06-codex-pinned', { features: ['pin and fold'], part: EDITOR,
               expect: 'A Codex chat tab in Dark Modern: at the top of the log the pinned copy of "Now the second batch of pin notes." in its rounded box with the green bar at its left, the rows of that turn passing under it. Over the strip between the header and the pinned box and past its four round corners only the page\'s background shows. Not: bits of the rows under it showing above it or at its corners.' });
           }
-          await chat.evaluate(dye, true);
-          await chat.evaluate(frames).catch(() => {});
-          const png = await chat.locator('#middle').screenshot({ scale: 'css', animations: 'disabled' }).catch(() => null);
-          const now = await chat.evaluate(cornerParts).catch(() => null) || parts;
-          await chat.evaluate(dye, false);
-          if (!check(!!png, at(`${tag}: #middle pictured with its rows dyed`), null)) continue;
-          const seen = magentaAround(png, now);
-          console.log(`  note  ${at(`${tag} corners`)}: pin ${JSON.stringify(now.pin)}, radii ${now.radii.join('/')}, log top ${now.logTop}, scale ${seen.scale}`);
-          check(seen.strip === 0, at(`${tag}: no row shows in the strip between the log's top and the pinned message`), seen);
-          check(seen.corners === 0, at(`${tag}: no row shows past the pinned message's round corners`), seen);
+          /* Dyed and pictured at the tab's width, and on a Claude Code or OpenCode page about 300px wide too. */
+          const own = p.engine !== 'codex';
+          for (const wide of own ? [0, 300] : [0]) {
+            const where = wide ? `${tag}, about ${wide}px wide` : tag;
+            if (wide) {
+              const narrow = await widthTo(t, () => again(), wide);
+              if (!check(Math.abs(narrow.width - wide) < 40, at(`${where}: the tab laid out that wide`), narrow)) continue;
+              await chat.evaluate(putBox, [2, 140]);
+              await settle();
+              await away();
+            }
+            const before = wide ? await until(() => chat.evaluate(cornerParts).catch(() => null), 5000, 200) : parts;
+            if (!check(!!before, at(`${where}: a message is pinned`), before || await read())) continue;
+            await chat.evaluate(dye, true);
+            await chat.evaluate(frames).catch(() => {});
+            const png = await chat.locator('#middle').screenshot({ scale: 'css', animations: 'disabled' }).catch(() => null);
+            const now = await chat.evaluate(cornerParts).catch(() => null) || before;
+            await chat.evaluate(dye, false);
+            if (!check(!!png, at(`${where}: #middle pictured with its rows dyed`), null)) continue;
+            const rgb = (c) => (String(c).match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number);
+            const frame = own && tag === 'hc' && now.topEdge.width >= 1 ? rgb(now.topEdge.color) : null;
+            const seen = magentaAround(png, now, { beside: own, edge: frame });
+            console.log(`  note  ${at(`${where} corners`)}: pin ${JSON.stringify(now.pin)}, radii ${now.radii.join('/')}, log top ${now.logTop}, log ${now.logLeft}-${now.logRight} sb ${now.sb}, top edge ${JSON.stringify(now.topEdge)}, scale ${seen.scale}`);
+            check(seen.strip === 0, at(`${where}: no row shows in the strip between the log's top and the pinned message`), seen);
+            check(seen.corners === 0, at(`${where}: no row shows past the pinned message's round corners`), seen);
+            if (own) check(seen.beside === 0, at(`${where}: no row shows beside the pinned message, from the log's top to its foot, across the log from its left edge to the scrollbar`), seen);
+            if (frame) check(seen.edgeOf > 0 && seen.edgeIn >= seen.edgeOf - 2, at(`${where}: the pinned message's frame is drawn along its top edge, ${now.topEdge.width}px in ${now.topEdge.color}`), seen);
+          }
+          if (own) { await single(); await again(); await settle(); }
         }
         await inTheme(DARK, 'dark');
 

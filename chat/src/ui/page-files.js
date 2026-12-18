@@ -471,6 +471,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-user-marks.js'],
   /* The rail kept off an open request on every agent's page, before codex-timeline.js and chat.js, which use it. */
   ['media', 'rail-over.js'],
+  /* The rail of a narrow Claude Code or OpenCode page drawn while it is in use, before chat.js, which makes it. */
+  ['media', 'rail-peek.js'],
   /* What a page clears at the message box once it is sent its whole view again, before chat.js, which calls it. */
   ['media', 'reset-dock.js'],
   ['media', 'codex-timeline.js'],

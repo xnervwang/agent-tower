@@ -12,11 +12,11 @@
    find bar and the box of a program that quit; the rows, the replies, the pinned message and the find bar end as far
    from the page's right side as the message box does, the log's scrollbar (--sb, chat.js) counted in that margin as
    the panel counts its own. While the rail can show (agentTower.chat.conversationNavigation) the right side keeps at
-   least the rail's room: its 27px and 8px beside the scrollbar, so that no line runs under the rail in a narrow page;
-   in a page wider than the column by 70px and twice the scrollbar the margin is wider than that. The rail stands at
-   the scrollbar's left, so that it covers no part of the scrollbar's thumb. An open request is as wide as the message
-   box: wider than the log's column by what the rail's room takes past the margin, with the rail over it or hidden
-   (below). */
+   least the rail's room: its 27px and 8px beside the scrollbar, so that no line runs under the rail; in a page wider
+   than the column by 70px and twice the scrollbar the margin is wider than that. A page 400px wide or narrower keeps
+   no room for it (below). The rail stands at the scrollbar's left, so that it covers no part of the scrollbar's
+   thumb. An open request is as wide as the message box: wider than the log's column by what the rail's room takes
+   past the margin, with the rail over it or hidden (below). */
 body:not([data-agent="Codex"]) {
   --chat-edge: 16px;
   --rail-room: calc(35px + var(--sb, 0px));
@@ -41,6 +41,24 @@ body #rail.rail-by {
 }
 body:not([data-agent="Codex"])[data-off~="conversationNavigation"] {
   --rail-room: 0px;
+}
+/* A page 400px wide or narrower (RAIL_NARROW in rail-peek.js), as the side bar mostly is, keeps no room for the rail,
+   as the Claude Code panel's column there has the 16px margin at both sides: the log's column, the pinned message, the
+   find bar and an open request are as wide as with the rail off, and the rail stands over the log's right edge, at the
+   scrollbar's left and kept off an open request as before. It is drawn only while it is in use, so that at rest it
+   covers no words: while rail-peek.js has rail-peek on it (the log scrolled by the wheel or the keyboard and a moment
+   after, the pointer over the scrollbar or where the rail stands), while one of its buttons has the keyboard's focus
+   and while the list of your messages it opens is open. Hidden, it takes no clicks, so a click on the words under it
+   reaches them; it fades out, and shows at once. */
+@media (max-width: 400px) {
+  body:not([data-agent="Codex"]) {
+    --rail-room: 0px;
+  }
+  body:not([data-agent="Codex"]) #rail:not(.rail-peek, :focus-within, :has(> #navBtn[aria-pressed="true"])) {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
 }
 body:not([data-agent="Codex"]) #log {
   padding-left: max(var(--chat-edge), calc((100% - var(--dock)) / 2));
