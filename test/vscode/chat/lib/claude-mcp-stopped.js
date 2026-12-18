@@ -51,8 +51,8 @@ function readRows(mcp) {
   const px = 1 / window.devicePixelRatio, slack = px > 1 ? px : 0;
   const meet = (a, b) => a.left < b.right - slack && b.left < a.right - slack && a.top < b.bottom - slack && b.top < a.bottom - slack;
   const round = (x) => Math.round(x * 100) / 100;
-  /* The Grep row: the gap between the end of its name and its pattern, and the width of a space in the font of its
-     summary. */
+  /* The Grep row: the gap between the end of its name and its pattern, the width of a space in the font of its
+     summary, and the screen pixel the gap may be off by in a window zoomed out. */
   const gName = grep && grep.querySelector('.tool-head .tool-name');
   const gSummary = grep && grep.querySelector('.tool-head .tool-summary');
   const gPattern = grep && grep.querySelector('.tool-head .tool-pattern');
@@ -73,7 +73,7 @@ function readRows(mcp) {
     next: user && { r: R(user), bubble: R(user.querySelector('.bubble') || user), fromInterrupted: Math.round((user.getBoundingClientRect().top - intr.getBoundingClientRect().bottom) * 100) / 100,
       boxFromInterrupted: round((user.querySelector('.bubble') || user).getBoundingClientRect().top - intr.getBoundingClientRect().bottom) },
     pattern: gName && gPattern ? { after: round(gPattern.getBoundingClientRect().left - gName.getBoundingClientRect().right), space: round(space),
-      level: round(Math.abs(mid(gPattern) - mid(gName))), size: parseFloat(getComputedStyle(gName).fontSize) } : null,
+      level: round(Math.abs(mid(gPattern) - mid(gName))), size: parseFloat(getComputedStyle(gName).fontSize), slack: round(slack) } : null,
     stateToRequest: sb && ab && Math.abs(sb.top + sb.height / 2 - (ab.top + ab.height / 2)) < 4 ? round(ab.left - sb.right) : null,
     stateLevel: sb && ab ? round(Math.abs(sb.top + sb.height / 2 - (ab.top + ab.height / 2))) : null,
     line: row ? parseFloat(getComputedStyle(row).lineHeight) : null,
@@ -119,7 +119,7 @@ async function run(t) {
       if (px !== WIDTHS[0]) check(!!v && Math.abs(v.width - px) <= 2, `the chat's page is about ${px} pixels wide`, v && v.width);
       check(!!v && v.declined && v.request, `${px}px: the MCP row shows Declined and Request`, v && v.mcp);
       check(!!v && Array.isArray(v.overlaps) && v.overlaps.length === 0, `${px}px: Declined covers no word of the row's name`, v && { overlaps: v.overlaps, mcp: v.mcp });
-      check(!!v && !!v.pattern && v.pattern.level <= LEVEL && v.pattern.after > 0 && v.pattern.after <= v.pattern.size,
+      check(!!v && !!v.pattern && v.pattern.level <= LEVEL && v.pattern.after > 0 && v.pattern.after <= v.pattern.space + Math.max(0.5, v.pattern.slack),
         `${px}px: the Grep row's pattern is on the same line as its name, at most a word's gap after it`, v && v.pattern);
       if (px === WIDTHS[0]) check(!!v && typeof v.stateToRequest === 'number' && v.stateToRequest > 0 && v.stateLevel <= LEVEL,
         `${px}px: Request does not touch Declined and is level with it`, v && { stateToRequest: v.stateToRequest, stateLevel: v.stateLevel, mcp: v.mcp });
