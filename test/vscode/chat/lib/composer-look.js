@@ -23,6 +23,15 @@
  *                   mode with edits allowed as edits accepted
  *   no shadow, corners of 12px, on every page.
  *
+ * A Claude Code conversation starts in Manual mode here (agentTower.chat.claude.initialPermissionMode set to manual
+ * for the step and put back after), so that no auto mode line is docked over its box whatever mode an earlier step
+ * picked: while that setting is empty a new conversation starts in the mode picked last (chat/src/host/
+ * claude-settings.js), and in auto mode the line squares the box's top corners. That docked line is read on its own:
+ * docked the way claude-permission-mode.js docks it (a .cl-mode-line just before the box in the dock), its edge at
+ * rest is the box's edge at rest and, with the focus in the box, the box's edge then (outside high contrast, where it
+ * stays the contrast border), its top corners 12px and no edge at its bottom, and the box under it has square top
+ * corners and its own 12px corners at its foot (claude-mode-line-dock.css).
+ *
  * And the context ring with 6% of the window in use: on a Claude Code or OpenCode page as the panel's new look draws its
  * ring, strokes of 1.75px on a circle 6px across, the track the text colour at 16% (the contrast border 0.75px in high
  * contrast), the share 6 hundredths of the circle from the top with flat ends in the panel's working mark: Claude's
@@ -105,9 +114,33 @@ function readBox(arg) {
     edge: over(cs.borderTopColor, cs.backgroundColor), edges: [cs.borderTopColor, cs.borderRightColor, cs.borderBottomColor, cs.borderLeftColor].every((c) => c === cs.borderTopColor),
     width: cs.borderTopWidth, style: cs.borderTopStyle, radius: cs.borderTopLeftRadius, shadow: cs.boxShadow,
     outline: cs.outlineStyle === 'none' ? 'none' : { width: cs.outlineWidth, style: cs.outlineStyle, color: paint4(cs.outlineColor).slice(0, 3), offset: cs.outlineOffset },
-    probe, dot: 1 / window.devicePixelRatio };
+    probe, dot: 1 / window.devicePixelRatio,
+    docked: [...box.parentElement.children].filter((e) => e !== box && e.matches('.cl-mode-line, .trust-line:not([hidden])') && e.getClientRects().length).map((e) => e.className) };
   if (modeSet) select.value = modeWas;
   if (added) added.remove();
+  return out;
+}
+
+/* A Claude Code page's auto mode line docked over the box, the focus put in the box (`arg.focus`) or taken out of it
+   first: the line the page docks there, or else one put just before the box in the dock as claude-permission-mode.js
+   puts it, and taken out again after. Its edge at its top and side and the box's at its side and foot, each as it shows
+   over its own ground, the line's bottom edge and top corners, and the box's top and bottom corners. */
+function readDocked(arg) {
+  const over = (top, ground) => { const cv = document.createElement('canvas'); cv.width = cv.height = 1; const x = cv.getContext('2d');
+    x.fillStyle = ground; x.fillRect(0, 0, 1, 1); x.fillStyle = top; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3); };
+  const box = document.getElementById('composer'), input = document.getElementById('input');
+  const dock = box && box.parentElement;
+  if (!box || !input || !dock || dock.id !== 'dock') return null;
+  const had = dock.querySelector(':scope > .cl-mode-line');
+  const line = had || document.createElement('div');
+  if (!had) { line.className = 'cl-mode-line'; line.textContent = 'Auto mode is on'; box.before(line); }
+  if (arg.focus) input.focus(); else if (document.activeElement && box.contains(document.activeElement)) document.activeElement.blur();
+  const l = getComputedStyle(line), b = getComputedStyle(box);
+  const out = { own: !had, focused: box.matches(':focus-within'), body: document.body.className,
+    lineTop: over(l.borderTopColor, l.backgroundColor), lineSide: over(l.borderLeftColor, l.backgroundColor), lineBottom: l.borderBottomStyle,
+    lineRadius: [l.borderTopLeftRadius, l.borderTopRightRadius], boxSide: over(b.borderLeftColor, b.backgroundColor),
+    boxFoot: over(b.borderBottomColor, b.backgroundColor), boxTop: [b.borderTopLeftRadius, b.borderTopRightRadius], boxBottom: [b.borderBottomLeftRadius, b.borderBottomRightRadius] };
+  if (!had) line.remove();
   return out;
 }
 
@@ -235,6 +268,10 @@ async function run(t) {
   const { page, call, check, shot, until, sleep, folder, root } = t;
   const k = kit(t);
   const claudeWas = await k.channels();
+  /* The mode a new Claude Code conversation starts in, pinned to Manual for the step. */
+  const START_MODE = 'claude.initialPermissionMode';
+  const startWas = await call(`return vscode.workspace.getConfiguration("agentTower.chat").inspect("${START_MODE}").globalValue;`);
+  const startIn = (v) => call(`await vscode.workspace.getConfiguration("agentTower.chat").update("${START_MODE}", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;`, v);
   const codexWas = await call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.codex.channels").globalValue;');
   const themeWas = await call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;');
   const theme = async (which) => {
@@ -292,6 +329,7 @@ async function run(t) {
     await k.standIn('Stand-in composer look', '', path.join(root, 'composer-look-claude.jsonl'));
     await k.setting('agentTower.chat.codex.channels',
       [{ name: 'Stand-in', program: process.execPath, args: [CODEX_STAND_IN], env: { FAKE_CODEX_LOG: path.join(standDir, 'codex.jsonl'), CODEX_HOME: codexHome } }]);
+    await startIn('manual');
     const trust = await k.trust(folder);
     check(!!trust && trust.trusted, 'composer look: the workspace folder is trusted for Claude Code, as Claude Code records it', trust);
     await clear();
@@ -316,6 +354,12 @@ async function run(t) {
       if (!check(!!f && Math.abs(vw - LOOK_WIDTH) <= LOOK_SLACK, `composer look: the new ${NAMES[agent]} conversation's page is about ${LOOK_WIDTH} pixels wide`, { vw })) { await closeTab(id); continue; }
       const said = await f.evaluate(() => document.body.dataset.agent || '').catch(() => '');
       check(said === NAMES[agent], `composer look: its page is a ${NAMES[agent]} conversation's`, said);
+      if (agent === 'claude') {
+        const start = await until(async () => { const x = await f.evaluate(readBox, { focus: false }).catch(() => null); return x && x.mode === 'default' && !x.docked.length ? x : null; }, 15000, 300)
+          || await f.evaluate(readBox, { focus: false }).catch(() => null);
+        check(!!start && start.mode === 'default' && !start.docked.length,
+          'composer look: the new Claude Code conversation starts in Manual mode, as the setting names it for the step, with no line docked over its box', start && { mode: start.mode, docked: start.docked });
+      }
 
       for (const which of ['dark', 'light', 'hc']) {
         await theme(which);
@@ -364,6 +408,25 @@ async function run(t) {
             { edge: fo && fo.edge, want: fo && fo.probe, modes: fo && fo.modes });
         }
 
+        /* A Claude Code page's auto mode line docked over the box: the box's edge along its top and sides, at rest and
+           with the focus in the box; the two one box, its top corners the line's and its foot the box's. */
+        if (agent === 'claude') {
+          const near2 = (a, b) => Array.isArray(a) && Array.isArray(b) && a.every((c, i) => Math.abs(c - b[i]) <= 2);
+          const docked = async (focus) => {
+            let seen = null;
+            const ok = (x) => x && x.body.split(' ').includes(BODY[which]) && x.focused === focus && near2(x.lineTop, x.lineSide)
+              && (focus && which === 'hc' ? true : near2(x.lineTop, x.boxSide));
+            return await until(async () => { seen = await f.evaluate(readDocked, { focus }).catch(() => null); return ok(seen) ? seen : null; }, 8000, 300) || seen;
+          };
+          const dr = await docked(false);
+          const df = await docked(true);
+          const shape = (x) => !!x && x.lineBottom === 'none' && x.lineRadius.every((v) => v === '12px') && x.boxTop.every((v) => v === '0px') && x.boxBottom.every((v) => v === '12px');
+          check(!!dr && near2(dr.lineTop, dr.lineSide) && near2(dr.lineTop, dr.boxSide) && near2(dr.boxSide, dr.boxFoot) && shape(dr),
+            `composer look, ${where}: an auto mode line docked over the box has the box's edge at rest along its top and sides, its top corners 12px and no bottom edge, the box under it square at its top and 12px at its foot`, dr);
+          check(!!df && (which === 'hc' ? near2(df.lineTop, dr && dr.lineTop) : near2(df.lineTop, df.boxSide) && !near2(df.lineTop, dr && dr.lineTop)) && shape(df),
+            `composer look, ${where}: with the focus in the box the docked line's edge is ${which === 'hc' ? 'still the contrast border, as the box alone is ringed' : "the box's edge then"}`, { rest: dr, focused: df });
+        }
+
         /* The ring with 6% of a 200,000-token window in use, told to the page as a head with that use. */
         const head = { status: 'idle', title: 'New conversation', contextUsed: 12000, contextWindow: 200000, contextPct: 6, contextText: '12.0k of 200.0k tokens', queued: [], background: [] };
         let ringSeen = null;
@@ -398,8 +461,9 @@ async function run(t) {
     await oneGroup();
     await call('await vscode.workspace.getConfiguration("workbench").update("colorTheme", arg === null ? undefined : arg, vscode.ConfigurationTarget.Global); return true;', themeWas === undefined ? null : themeWas).catch(() => {});
     await k.putBack(claudeWas).catch(() => {});
+    await startIn(startWas === undefined ? null : startWas).catch(() => {});
     await k.setting('agentTower.chat.codex.channels', codexWas).catch(() => {});
   }
 }
 
-module.exports = { run, readBox, boxWant, boxOff, readRing, ringWant, ringOff };
+module.exports = { run, readBox, readDocked, boxWant, boxOff, readRing, ringWant, ringOff };
