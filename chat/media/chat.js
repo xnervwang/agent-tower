@@ -5325,6 +5325,23 @@
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
     return null;
   }
+  /* The answers of a Codex question's one question that can be picked, its own words' row (Other) left out: [] for any
+     other card, and for one of several questions, whose card goes from one to the next as each is answered. */
+  function cxFirstAnswers(ask) {
+    if (AGENT !== 'Codex' || !ask || !ask.form || !ask.el.classList.contains('q-one')) return [];
+    const field = ask.form.querySelector('.q-field');
+    return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
+  }
+  /* Enter on a Codex question with nothing picked, as Codex's card takes it: the card starts with the first answer of
+     each question of one answer picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first;
+     false, picking nothing, where there is none to pick. */
+  function cxPickFirst(ask, at) {
+    const answers = cxFirstAnswers(ask);
+    if (!answers.length || answers.some((i) => i.checked)) return false;
+    const pick = answers.includes(at) ? at : answers[0];
+    pick.click();
+    return pick.checked;
+  }
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it; `opts.always`, its second answer
      (ClaudeAskAlways), sends what it holds as it is and keeps what the request suggests. */
   function answerAsk(entry, accepting, opts) {
@@ -9377,8 +9394,10 @@
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
-        const cxAsk = AGENT === 'Codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req) : null;
+        const cxAsk = AGENT === 'Codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req, item.subagent) : null;
         if (cxAsk) Object.assign(lines, cxAsk);
+        /* A subagent's request names it in its question, as Codex's does, rather than in a tag after it. */
+        if (cxAsk && cxAsk.actor) from.hidden = true;
         /* A Claude Code request the panel asks about in words of its own is headed by them ("Allow fetching this URL?",
            "Run outside sandbox?"), and what it is about shows in boxes of its own in place of its summary and input. */
         const question = AGENT === 'Claude Code' && !decided && !lines.headed ? P.askedQuestion(req, NEW_LOOK) : '';
@@ -13792,13 +13811,33 @@
   const askFocused = new WeakSet();
   function focusComingAsk(tries) {
     const entry = openPermission();
-    if (!entry || askFocused.has(entry)) return;
+    if (!entry) { focusComingQuestion(tries); return; }
+    if (askFocused.has(entry)) return;
     const first = (entry.decide || []).find((b) => b.classList.contains('primary') && canFocus(b)) || (entry.decide || []).find(canFocus);
     if (!first) {
       if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingAsk(tries + 1));
       return;
     }
     askFocused.add(entry);
+    if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
+    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
+  }
+
+  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst), by
+     the rule an approval's takes it by (focusComingAsk, askTakesFocus): from what takes no typed text, and from the
+     message box only while it is empty with the focus the page put back there after the request before. Once for each
+     question, a frame later while its card is not drawn yet. */
+  function focusComingQuestion(tries) {
+    const ask = dockedAsk();
+    if (!ask || askFocused.has(ask) || ask.askFolded) return;
+    const answers = cxFirstAnswers(ask);
+    if (!answers.length) return;
+    const first = answers.find((i) => i.checked) || answers[0];
+    if (!canFocus(first)) {
+      if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingQuestion(tries + 1));
+      return;
+    }
+    askFocused.add(ask);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
     if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
   }
@@ -13881,7 +13920,9 @@
       /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
-      if (ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
+      const reach = !!ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at));
+      /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
+      if (reach && (can || cxPickFirst(ask, at))) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
        is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
@@ -15081,11 +15122,13 @@
     api.postMessage({ type: 'setIdeContext', on: ideState.on });
   });
 
+  /* A Codex page asks before Full access in its own dialog (codex-chrome.js askFullAccess) whichever way the mode is
+     changed, its menu or Shift+Tab (stepMode): the host is told the page draws it (`inPage`). */
   for (const [id, sel] of Object.entries(optionSels)) {
     sel.addEventListener('change', () => {
       if (sel.value === sel.dataset.current) return;
       if (id === 'mode' && perm.shown && AGENT === 'OpenCode') { if (sel.value) api.postMessage({ type: 'setPermissionMode', mode: sel.value }); }
-      else api.postMessage({ type: 'setOption', id, value: sel.value });
+      else api.postMessage({ type: 'setOption', id, value: sel.value, ...(id === 'mode' && AGENT === 'Codex' && CH ? { inPage: true } : {}) });
     });
   }
 
@@ -16656,6 +16699,10 @@
     if (e.key === 'Enter' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !attached()) {
       const waiting = openPermission();
       if (waiting && P.enterAnswers(input, input, waiting.el, !!(menu && menu.items.length)) && answerFirst(waiting)) { e.preventDefault(); return; }
+      /* On a Codex page the empty box's Enter answers the question over it the same way: with what is picked, or with
+         its first answer (cxPickFirst). */
+      const asked = AGENT === 'Codex' && !waiting && !String(input.value || '').trim() && !(menu && menu.items.length) ? dockedAsk() : null;
+      if (asked && !asked.askFolded && (asked.form.querySelector('input:checked') || cxPickFirst(asked, null))) { e.preventDefault(); answerAsk(asked, true); return; }
     }
     if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();

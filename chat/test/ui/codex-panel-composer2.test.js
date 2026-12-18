@@ -5,9 +5,9 @@
 'use strict';
 /*
  * Two things a Codex conversation's page does as the panels it follows do:
- *   /status      the Status dialog of a Claude Code page (its frame drawn by claude-extras.css): in the middle of the
- *                page over a veil, the title Status with × in its corner, then sections of label and value rows,
- *                holding what Codex's /status shows (media/codex-composer.js); ×, Esc and a click beside it close it
+ *   /status      the card of Codex's /status, in the place over the message box where Codex's cards stand, not over
+ *                the page: Status with Close at its right, then label and value rows holding what Codex's /status
+ *                shows (media/codex-composer.js), the context its last call's whole count; Close and Esc close it
  *   "/" + Enter  a command typed in part and Enter take the row the menu lights, as Codex's composer takes it
  *                (media/composer.js slashEnter), the rule of every page's menu
  */
@@ -21,7 +21,6 @@ const CH = require('../../media/codex-chrome.js');
 
 const ROOT = path.join(__dirname, '..', '..');
 const CSS = fs.readFileSync(path.join(ROOT, 'media', 'codex-composer.css'), 'utf8');
-const CLAUDE_CSS = fs.readFileSync(path.join(ROOT, 'media', 'claude-extras.css'), 'utf8');
 
 /* A small stand-in for the elements the part makes: children, classes, attributes, listeners and the text in them. */
 function fakeEl(tag = 'div') {
@@ -96,110 +95,101 @@ function makePart() {
 }
 const STATUS = { sessionId: 'thread-1', threadIds: [], context: { used: 9668, window: 828000, percentLeft: 99 },
   limits: [{ section: '', label: '5 hour limit', remainingPercent: 58, resetsAt: 0 }, { section: 'gpt-spark limit:', label: 'Weekly limit', remainingPercent: 8, resetsAt: 0 }] };
-const dialogOf = () => BODY.find((c) => c.getAttribute('role') === 'dialog' && c.getAttribute('aria-label') === 'Status');
-const coverOf = () => byClass(BODY, 'cl-cover');
+const cardOf = (dock) => dock.find((c) => c.id === 'codexStatus');
 /* Each check starts on an empty page, its own part's Esc the one that answers. */
 test.beforeEach(() => { BODY.replaceChildren(); docKeys.length = 0; });
 
 /* ---- /status ---- */
 
-test("/status opens Claude Code's Status dialog in the middle of the page, not a box over the message box", () => {
+/* The card's rows, label and value, in order. */
+const rowsOf = (card) => {
+  const grid = byClass(card, 'cx-status-rows');
+  const out = [];
+  for (const c of grid.children) {
+    if (c.classList.contains('cx-status-label')) out.push([c.textContent]);
+    else if (c.classList.contains('cx-status-value')) out[out.length - 1].push(c.textContent);
+    else if (c.classList.contains('cx-status-section')) out.push(['§', c.textContent]);
+  }
+  return out;
+};
+
+test("/status opens Codex's card over the message box, in the dock before the box, not a dialog over the page", () => {
+  const { part, dock, form, input } = makePart();
+  part.onMessage({ type: 'codexStatus', now: Date.now(), status: STATUS });
+  const card = cardOf(dock);
+  assert.ok(card && card.classList.contains('cx-status'), 'the card is in the dock');
+  assert.equal(dock.children.indexOf(card), dock.children.indexOf(form) - 1, 'right over the message box');
+  assert.equal(BODY.find((c) => c.classList.contains('cl-cover')), null, 'no veil over the page');
+  assert.deepEqual([card.getAttribute('role'), card.getAttribute('aria-label'), card.getAttribute('aria-modal')], ['region', 'Status', null], 'a region named Status, no dialog');
+  assert.equal(input.focused, 0, 'the focus stays where it was, in the box the command was typed in');
+  const head = byClass(card, 'cx-status-head');
+  assert.equal(byClass(head, 'cx-status-title').textContent, 'Status');
+  const close = byClass(head, 'cx-status-close');
+  assert.deepEqual([close.tagName, close.textContent], ['BUTTON', 'Close'], 'Close at its right, as Codex words it');
+});
+
+test("the card's rows are what Codex's /status shows, each label with its colon: the chat, the context, then each limit", () => {
   const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: STATUS });
-  assert.equal(dock.find((c) => c.id === 'codexStatus' || c.classList.contains('cx-status')), null, 'nothing over the message box');
-  const cover = coverOf();
-  assert.ok(cover && cover.parent === BODY, 'a veil over the whole page');
-  const box = dialogOf();
-  assert.ok(box && box.parent === cover && box.classList.contains('cl-dialog-box'), "the box a Claude Code page's dialogs have");
-  assert.equal(box.getAttribute('aria-modal'), 'true');
-  assert.ok(box.focused > 0, 'the focus in it');
-  const head = byClass(box, 'cl-dialog-head');
-  assert.equal(byClass(head, 'cl-dialog-title').tagName, 'H2');
-  assert.equal(byClass(head, 'cl-dialog-title').textContent, 'Status');
-  const x = byClass(head, 'cl-icon-btn');
-  assert.deepEqual([x.getAttribute('aria-label'), x.title, !!byClass(x, 'codicon-close')], ['Close', 'Close', true], '× in its corner');
-  assert.ok(/\.cl-cover \{[^}]*position: fixed;/.test(CLAUDE_CSS) && /\.cl-dialog-box \{/.test(CLAUDE_CSS), 'drawn by the rules of the Claude Code page\'s dialogs');
+  const card = cardOf(dock);
+  assert.deepEqual(rowsOf(card), [['Session/Chat:', 'thread-1'], ['Context:', '99% left(9,668 used / 828K)'], ['5 hour limit:', '58% leftreset time unavailable'],
+    ['§', 'gpt-spark limit:'], ['Weekly limit:', '8% leftreset time unavailable']]);
+  assert.deepEqual(allClass(card, 'cx-status-fill').map((f) => [f.style.width, f.classList.contains('low')]), [['58%', false], ['8%', true]], "Codex's bars, low at 10% or less");
 });
 
-test("the dialog's sections hold what Codex's /status shows: Session with the chat and the context, then each limit", () => {
-  const { part } = makePart();
-  part.onMessage({ type: 'codexStatus', now: Date.now(), status: STATUS });
-  const box = dialogOf();
-  const secs = allClass(box, 'cl-section');
-  assert.deepEqual(secs.map((s) => byClass(s, 'cl-section-title').textContent), ['Session', 'Rate limits', 'gpt-spark limit']);
-  const rows = (s) => byClass(s, 'cl-rows').children.filter((c) => c.tagName === 'DT').map((dt) => dt.textContent);
-  assert.deepEqual(secs.map(rows), [['Session/Chat', 'Context'], ['5 hour limit'], ['Weekly limit']], 'labels as the panel writes them, without the colon');
-  const dds = allClass(box, 'cl-value').map((d) => d.textContent);
-  assert.deepEqual(dds, ['thread-1', '99% left(9,668 used / 828K)', '58% leftreset time unavailable', '8% leftreset time unavailable']);
-  assert.deepEqual(allClass(box, 'cx-status-fill').map((f) => [f.style.width, f.classList.contains('low')]), [['58%', false], ['8%', true]], "Codex's bars kept, low at 10% or less");
-});
-
-test('before a conversation has its first message, /status has no Session/Chat row and no Session section, as Codex\'s has none', () => {
+test('before a conversation has its first message, /status has no Session/Chat row, as Codex\'s has none', () => {
   const empty = { sessionId: '', threadIds: [], context: null, limits: [], why: 'Rate limits show once you are signed in with ChatGPT.' };
   assert.deepEqual(CX.statusRows(empty).map((r) => r.label), ['Rate limit:'], 'only the limits');
-  const { part } = makePart();
+  const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: empty });
-  const secs = allClass(dialogOf(), 'cl-section');
-  assert.deepEqual(secs.map((s) => byClass(s, 'cl-section-title').textContent), ['Rate limits'], 'no empty Session section over them');
+  assert.deepEqual(rowsOf(cardOf(dock)), [['Rate limit:', 'Unavailable']]);
   assert.deepEqual(CX.statusRows({ ...empty, sessionId: 'thread-1' }).map((r) => r.label), ['Session/Chat:', 'Rate limit:'], 'the row back once there is a conversation');
 });
 
-test('without limits the Rate limits section says Unavailable, its reason on hover, and an Alert after a gap', () => {
-  const { part } = makePart();
+test('without limits the card says Unavailable, its reason on hover, and an Alert after a gap; five subagents, then +N', () => {
+  const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], context: null, limits: [],
     why: 'Codex reads rate limits only for a ChatGPT sign-in', alert: { remainingPercent: 7, window: 'Weekly limit' } } });
-  const box = dialogOf();
-  const secs = allClass(box, 'cl-section');
-  assert.deepEqual(secs.map((s) => byClass(s, 'cl-section-title').textContent), ['Session', 'Rate limits']);
-  const labels = (s) => byClass(s, 'cl-rows').children.filter((c) => c.tagName === 'DT').map((dt) => dt.textContent);
-  assert.deepEqual(secs.map(labels), [['Session', 'Chats'], ['Rate limit', 'Alert']]);
-  const unavailable = allClass(secs[1], 'cl-value')[0];
+  const card = cardOf(dock);
+  assert.deepEqual(rowsOf(card).map((r) => r[0]), ['Session:', 'Chats:', 'Rate limit:', 'Alert:']);
+  const unavailable = allClass(card, 'cx-status-value')[2];
   assert.deepEqual([unavailable.textContent, unavailable.title], ['Unavailable', 'Codex reads rate limits only for a ChatGPT sign-in']);
-  assert.ok(byClass(secs[1], 'cx-status-gap'), 'the gap before the Alert');
-  const ids = () => allClass(box, 'cx-status-id').map((c) => c.textContent);
+  assert.ok(byClass(card, 'cx-status-gap'), 'the gap before the Alert');
+  const ids = () => allClass(card, 'cx-status-id').map((c) => c.textContent);
   assert.deepEqual(ids(), ['a', 'b', 'c', 'd', 'e'], 'five subagents, then +N');
-  byClass(box, 'cx-status-more').click();
+  byClass(card, 'cx-status-more').click();
   assert.deepEqual(ids(), ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
 });
 
-test('×, Esc and a click on the veil close the dialog and give the message box the focus; a click in the box does not', () => {
-  const { part, input } = makePart();
-  const open = () => { part.onMessage({ type: 'codexStatus', now: Date.now(), status: STATUS }); return coverOf(); };
-  let cover = open();
-  byClass(dialogOf(), 'cl-icon-btn').click();
-  assert.equal(coverOf(), null, '× closes it');
+test('Close and Esc close the card and give the message box the focus; one card at a time', () => {
+  const { part, dock, input } = makePart();
+  const open = () => { part.onMessage({ type: 'codexStatus', now: Date.now(), status: STATUS }); return cardOf(dock); };
+  byClass(open(), 'cx-status-close').click();
+  assert.equal(cardOf(dock), null, 'Close closes it');
   assert.equal(input.focused, 1);
-  cover = open();
+  open();
   assert.equal(pressEsc(), true, 'Esc is taken before the page would stop a turn with it');
-  assert.equal(coverOf(), null, 'Esc closes it');
+  assert.equal(cardOf(dock), null, 'Esc closes it');
   assert.equal(input.focused, 2);
-  assert.equal(pressEsc(), false, 'with the dialog gone Esc is the page\'s again');
-  cover = open();
-  cover.fire('mousedown', { target: dialogOf() });
-  assert.ok(coverOf(), 'a click in the box keeps it');
-  let kept = false;
-  const before = input.focused;
-  cover.fire('mousedown', { target: cover, preventDefault() { kept = true; } });
-  assert.equal(coverOf(), null, 'a click beside it closes it');
-  assert.equal(kept && input.focused === before + 1, true, 'and the message box keeps the focus, which the click would have taken to the veil gone by then');
+  assert.equal(pressEsc(), false, 'with the card gone Esc is the page\'s again');
   open();
   open();
-  assert.equal(allClass(BODY, 'cl-cover').length, 1, 'one dialog at a time');
-  byClass(dialogOf(), 'cl-icon-btn').click();
+  assert.equal(dock.all((c) => c.id === 'codexStatus').length, 1, 'one card at a time');
+  byClass(cardOf(dock), 'cx-status-close').click();
 });
 
-test('an error says Codex could not be asked, as an alert in the dialog', () => {
-  const { part } = makePart();
+test('an error says Codex could not be asked, as an alert in the card', () => {
+  const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', error: 'Codex has not started yet.' });
-  const box = dialogOf();
-  const msg = byClass(box, 'cl-dialog-message');
-  assert.deepEqual([msg.textContent, msg.classList.contains('warn'), msg.getAttribute('role')], ['Codex could not be asked: Codex has not started yet.', true, 'alert']);
-  byClass(box, 'cl-icon-btn').click();
+  const msg = byClass(cardOf(dock), 'cx-status-error');
+  assert.deepEqual([msg.textContent, msg.getAttribute('role')], ['Codex could not be asked: Codex has not started yet.', 'alert']);
 });
 
-test('the stylesheet no longer draws the box over the message box, and keeps only theme colours', () => {
-  assert.doesNotMatch(CSS, /^\.cx-status \{/m);
-  assert.doesNotMatch(CSS, /\.cx-status-(head|title|rows|label) \{/);
+test('the stylesheet draws the card over the message box, its rows in the editor\'s font, and keeps only theme colours', () => {
+  assert.match(CSS, /^\.cx-status \{[^}]*border-radius: 8px;/m);
+  assert.match(CSS, /\.cx-status-head \{[^}]*justify-content: space-between;/);
+  assert.match(CSS, /\.cx-status-rows \{[^}]*grid-template-columns: max-content minmax\(0, 1fr\);[^}]*font-family: var\(--mono\);/);
+  assert.match(CSS, /\.cx-status-label \{[^}]*color: var\(--muted\);/);
   assert.match(CSS, /\.cx-status-value \{[^}]*display: flex;/, "a value with Codex's bar lays it out beside its words");
   assert.doesNotMatch(CSS, /#[0-9a-f]{3,8}\b|rgba?\(/i);
 });

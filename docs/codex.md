@@ -190,7 +190,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | --- | --- |
 | A row named after what Codex did, such as `Code review`, `Auto-review approved` or `Codex switched from … to …` | Something of Codex's own. Click the row to read Codex's text and details. A row that changes, such as a review that starts and then ends, stays one row |
 | `Codex asks` | The questions in a reply. The row starts open; answer a question in your next message |
-| A question card with Codex's options, and `Codex answers this itself in <n>s if you do not.` | A question Codex asks while it works. Choose an option or write your own answer. If you do not answer within 90 seconds, as in Codex's own page, Codex goes on without your answer and the card says `Codex went on without your answer`. When you reopen the conversation, the card shows the answer you gave |
+| A question card with Codex's options, and `Codex answers this itself if you do not.` | A question Codex asks while it works. Choose an option or write your own answer, or press Enter to answer with the first option, as on Codex's own page: in the empty message box, or on the card. A question that comes in while the keyboard is in no text box puts the focus on its first option; while you type in the message box, the focus stays there. If you do not answer within 90 seconds, as in Codex's own page, Codex goes on without your answer and the card says `Codex went on without your answer`. The card counts down the seconds left (`Codex answers this itself in <n>s if you do not.`) only when Codex gives that time. When you reopen the conversation, the card shows the answer you gave |
 | `Codex’s plan` and the plan's title | The plan Codex proposes in [plan mode](#plan-mode) |
 | `Thinking…` with the summary under it | What the model is thinking about, as it writes it. The row stays open while the model thinks and folds to `Thought for <n>s` once it is done; click it to open it again. If you open or fold it yourself while the model thinks, it stays as you left it |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
@@ -218,7 +218,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | A suggestion card | A connector or plugin Codex suggests, with why. **Connect** opens the page where you connect or install it, and **Enable** the one where you turn it on; **Continue** tells Codex you did, **Not now** that you did not |
 | `Reconnect MCP server "<name>"` | An MCP server's sign-in has expired, while `mcp_startup_authentication` is on in `config.toml`: [Codex Settings](#codex-settings) |
 | Banners over the message box | [Safety stops](#safety-stops), [The Windows sandbox](#the-windows-sandbox), [a retiring model](#when-a-model-is-hidden-missing-or-retiring) |
-| `/status` | The conversation's ID, the context left and, with a [ChatGPT sign-in](#what-depends-on-how-codex-is-signed-in), the account's rate limits with their reset times |
+| `/status` | A **Status** card above the message box, as on Codex's own page: the conversation's ID, the context left (the tokens of the last call, its input and its output together) and, with a [ChatGPT sign-in](#what-depends-on-how-codex-is-signed-in), the account's rate limits with their reset times. **Close** or Esc puts it away |
 | `/feedback` | Codex's **Share feedback** dialog: a kind, the details and whether to include Codex's diagnostic logs. It asks once more before it sends ([What is different from the Codex extension](#what-is-different-from-the-codex-extension)) |
 | A grey line such as `Copied to clipboard (<n> characters, <n> lines)` | What [`/copy`](chat.md#typing-a-message) copied, or why it copied nothing |
 | `/settings`, `/mcp` | Open [Codex Settings](#codex-settings), and list Codex's MCP servers in an output channel |
@@ -236,7 +236,9 @@ Use the approval mode menu under the message box to choose how much Codex can do
 | Approve for me | Only ask for actions detected as potentially unsafe |
 | Full access | Unrestricted access to the internet and any file on your computer |
 
-Choosing **Full access** in the approval mode menu opens a dialog titled `Turn on Full Access?` that lists what Codex can do in that mode. The mode changes only when you choose **Confirm**.
+Choosing **Full access** in the approval mode menu, or reaching it with Shift+Tab, opens a dialog titled `Turn on Full Access?` that lists what Codex can do in that mode. The mode changes only when you choose **Confirm**.
+
+A subagent's request asks in Codex's words that name it, such as `Do you want Test runner to run this command?`.
 
 If the approval settings in `config.toml` match none of the three modes, the menu adds `Custom (config.toml)` with the description `Uses permissions defined in config.toml`. You can also choose any permission profile defined in a `[permissions.<id>]` table in `config.toml`. The menu shows each profile's id and description, or `Uses the permissions defined by this profile` if the profile has no description. To edit the file, run **Open Codex config.toml** ([Codex Settings](#codex-settings)).
 
@@ -498,7 +500,7 @@ Each time you open a window, it checks the plugin in Codex: it installs or updat
 
 After you trust the hooks, your next message waits up to 10 seconds while Codex reads its configuration again.
 
-**Review hooks** appears with a yellow dot among the message box tools. You see it as long as a hook in the conversation's folder needs approval, even if the hook comes from outside the work plan plugin. Hover over **Review hooks** to see how many need approval, such as `Review hooks · 3 need approval`. Click it to see the hooks and choose **Allow selected**, **Allow all** or **Not now**.
+**Review hooks** appears with a yellow dot among the message box tools. You see it as long as a hook in the conversation's folder needs approval, even if the hook comes from outside the work plan plugin. Hover over **Review hooks** to see how many need approval, such as `Review hooks · 3 need approval`. Click it to see the hooks and choose **Allow selected**, **Allow all** or **Not now**. Esc closes the dialog.
 
 ## On Windows
 

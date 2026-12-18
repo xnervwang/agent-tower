@@ -467,6 +467,7 @@ const NEEDS = {
   'cx-goalpill': [],
   'cx-bgstop': [],
   'cx-frame': [],
+  'cx-cards': [],
   'cx-bedrocklogout': [],
   'claude-switch-cut': [],
   'claude-open-diff-wide': [],

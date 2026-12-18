@@ -5515,6 +5515,13 @@ async function main() {
        taking the focus on Allow once, where Enter allows it, but not from the Find in session bar; the log's scrollbar
        ending over the bottom bar; and a long title in the side bar's header cut with an ellipsis (lib/cx-frame.js). */
     if (!real && step('cx-frame')) await require('./lib/cx-frame').run({ page, call, ext, check, shot, until, sleep, frameWith });
+    /* The cards and dialogs of a Codex conversation's page as Codex's own page has them: a question with no countdown
+       Codex did not give, answered with its first answer by Enter from the empty message box or from its first answer,
+       which takes the focus when the keyboard is in no field; the Review hooks dialog closed by Esc; Shift+Tab's Full
+       access asked in the page's own dialog; /status as a card over the message box, counting the last call's whole
+       context; no stray dialog with the approval menu open; a subagent's request in Codex's words; a file's name whole
+       before a long folder; the plan card's box cut with an ellipsis (lib/cx-cards.js). */
+    if (!real && step('cx-cards')) await require('./lib/cx-cards').run({ page, call, check, shot, until, sleep, frameWith });
     /* A Codex conversation signed in through Amazon Bedrock: no Log out in its Settings menu, Log Out of Codex run anyway
        says why and logs nothing out, and the Command Palette then leaves it out (lib/cx-bedrocklogout.js). */
     if (!real && step('cx-bedrocklogout')) await require('./lib/cx-bedrocklogout').run({ page, call, check, shot, until, sleep, frameWith });
