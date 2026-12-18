@@ -151,7 +151,7 @@ const loginLaunch = (o) => require('./src/opencode/login').loginLaunch(o);
 const mentions = require('./src/host/mentions');
 const archiving = require('./src/host/archive-here');
 const goals = require('./src/host/goal-set');
-const { createCodexComposer } = require('./src/host/codex-composer');
+const { createCodexComposer, NUDGE_OFF_KEY } = require('./src/host/codex-composer');
 const { createCodexCmds, droppedNote } = require('./src/host/codex-cmds');
 const codexUndo = require('./src/host/codex-undo');
 const { createCodexCommands } = require('./src/host/codex-commands');
@@ -4204,6 +4204,12 @@ function start(context, log, gate, channel, core) {
         marked: context.workspaceState.get(officialTabs.MARK) === officialTabs.BUILD_MARK }),
       /* The keys this extension keeps in VS Code's global and workspace state, for the window tests' check of where each is kept. */
       storeKeys: () => ({ global: context.globalState.keys(), workspace: context.workspaceState.keys() }),
+      /* Whether Keep manual approvals is kept for every Codex conversation (src/host/codex-composer.js NUDGE_OFF_KEY), set
+         first to `on` when it is given, for a window step that chooses it to leave it as it found it. */
+      keepManualApprovals: async (on) => {
+        if (typeof on === 'boolean') await context.globalState.update(NUDGE_OFF_KEY, on ? true : undefined);
+        return context.globalState.get(NUDGE_OFF_KEY, false) === true;
+      },
       /* The bookmarks this machine keeps for conversation `id` (src/host/bookmark-store.js), null when none were ever kept. */
       keptBookmarks: (id) => bookmarkStore.get(id),
       retitleTabs: (on) => {

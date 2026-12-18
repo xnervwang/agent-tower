@@ -15,12 +15,16 @@
  *                     without answering it; with the keyboard in another field (the Find in session bar) it stays there
  *                     too. On the stand-in app-server's "four" (test/fake-codex/approvals.js), whose reply says how each
  *                     of its four commands was answered, and which asks for each after the first only once the step
- *                     lets it (CC.letAsk), so that each comes after what the step checks before it
+ *                     lets it (CC.letAsk), so that each comes after what the step checks before it. Then, in a
+ *                     conversation of its own, the first approval of the stand-in's "three", typed in the message box and
+ *                     sent with Enter, nothing typed since, takes the focus on Allow once too, and Enter allows it
  *   the suggestion    Codex's suggestion of Approve for me, which comes in the message box's place after the third
  *                     request allowed by hand, takes the focus onto Approve for me as an approval does, but not from
  *                     the Find in session bar's field, where Enter would choose it; waited for before the fourth request
  *                     is let come, so that it comes while the keyboard is in that field on every system. Esc then
- *                     closes the bar and puts the keyboard on Approve for me, in the hidden message box's place
+ *                     closes the bar and puts the keyboard on Approve for me, in the hidden message box's place. A Keep
+ *                     manual approvals a step before left kept for every conversation is put off for the step's turns
+ *                     and back once it ends
  *   the scrollbar     scrolled to the end of a long conversation, the log's scrollbar thumb ends over the bottom bar,
  *                     with nothing of it beside the message box, read from the window's pixels
  *   the side bar      the header's title, cut to fit, ends in an ellipsis; the side bar is left shown or closed as the
@@ -115,7 +119,10 @@ function readSideHead() {
 async function run(t) {
   const { page, call, ext, check, shot, until, sleep, frameWith } = t;
   await CC.standIn(t);
+  /* With Keep manual approvals kept (src/host/codex-composer.js NUDGE_OFF_KEY) no suggestion of Approve for me comes. */
+  const manualWas = await ext('return api.test.keepManualApprovals();').catch(() => null);
   try {
+    if (manualWas === true) await ext('return api.test.keepManualApprovals(false);').catch(() => null);
     /* ── a new conversation in a tab, then its turn's four approvals ── */
     const { chat } = await CC.openCodex(t);
     if (!check(!!chat, 'a new Codex conversation opens a Codex page in a tab')) return;
@@ -205,6 +212,31 @@ async function run(t) {
     check(!!words && ['turn/start', 'turn/steer', 'thread/queue/add'].includes(words.method), 'the words typed went to Codex as a message, not as an answer',
       words ? words.method : CC.requests().map((r) => r.method).slice(-12));
     await until(() => chat.evaluate(readPage).then((r) => (!r.working && /Running it\./.test(r.log) ? true : null)), 15000);
+    await CC.leave(t, 1);
+    await CC.standIn(t);
+
+    /* ── a message typed in the box and sent with Enter, then its turn's first approval ── */
+    const { chat: typedIn } = await CC.openCodex(t);
+    if (!check(!!typedIn, 'another new Codex conversation opens a Codex page in a tab')) return;
+    await typedIn.focus('#input');
+    await page.keyboard.type('three');
+    await page.keyboard.press('Enter');
+    const first = await until(() => typedIn.evaluate(readPage).then((r) => (r.open.join() === 'echo 1' ? r : null)), 30000) || await typedIn.evaluate(readPage);
+    if (check(first.open.join() === 'echo 1' && first.value === '',
+      'the message "three", typed in the message box and sent with Enter, starts a turn whose first request, to run echo 1, waits', first)) {
+      const onFirst = await until(() => typedIn.evaluate(readPage).then((r) => (r.focus.card === 'echo 1' && r.focus.answer ? r : null)), 5000) || await typedIn.evaluate(readPage);
+      check(onFirst.has && onFirst.focus.card === 'echo 1' && onFirst.focus.text === 'Allow once' && !onFirst.focus.box && onFirst.value === '',
+        'from the empty message box the message went from, nothing typed since, the request takes the focus on its Allow once', onFirst);
+      await page.keyboard.press('Enter');
+      const next = await until(() => typedIn.evaluate(readPage).then((r) => (r.open.join() === 'echo 2' ? r : null)), 15000) || await typedIn.evaluate(readPage);
+      check(next.open.join() === 'echo 2', 'Enter on it allows that request, and the next one, to run echo 2, comes', next);
+      for (const cmd of ['echo 2', 'echo 3']) {
+        await until(() => typedIn.evaluate(readPage).then((r) => (r.open.join() === cmd ? true : null)), 15000);
+        await typedIn.evaluate(pressFirst, cmd);
+      }
+      const three = await until(() => typedIn.evaluate(() => (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] || null), 15000);
+      check(three === 'The commands were accept, accept, accept.', 'Codex was told Allow once for each of the three, the first by Enter on the answer that had the focus', three);
+    }
     await CC.leave(t, 1);
     await CC.standIn(t);
 
@@ -316,6 +348,7 @@ async function run(t) {
     }
   } finally {
     await call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", undefined, vscode.ConfigurationTarget.Global); return true;').catch(() => {});
+    if (manualWas === true) await ext('return api.test.keepManualApprovals(true);').catch(() => {});
   }
 }
 

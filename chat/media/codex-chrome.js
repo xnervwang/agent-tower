@@ -569,8 +569,9 @@
      user sees that the box is gone; this page keeps the box under the card, and a user typing there would not see the
      focus go and would allow the command with the Enter that ends the line. So the focus in the message box, or in
      another field (an input, a text box or an editable part), stays where it is; except in the empty message box when
-     the page put the focus there itself once the request before was answered and nothing was typed since (`putBack`),
-     so that Enter allows a run of requests one after another, as on Codex's page, where each takes the focus.
+     the page put the focus there itself once the request before was answered, or a message went from it, and nothing
+     was typed since (`putBack`), so that Enter allows the request, and a run of requests one after another, as on
+     Codex's page, where each takes the focus.
      `active` is the focused element, `box` the message box. */
   const TYPED_FIELD = 'input, textarea, [contenteditable]:not([contenteditable="false" i])';
   function askTakesFocus(active, box, putBack = false) {
