@@ -14,8 +14,9 @@
  *
  *   Codex      the stand-in app-server (test/fake-codex-app-server.js with the turns of lib/cx-composer-steady.js): a
  *              turn starts a command through unified exec that runs on after the turn's end (its `keep`), which the
- *              pill counts as the turn's own terminal while the turn runs and as the host's after it; a later turn ends
- *              the command
+ *              pill counts as the turn's own terminal while the turn runs and as the host's after it ("1 terminal");
+ *              then another turn does the same while the first command runs, the pill counting the host's and the
+ *              turn's together ("2 terminals"); a later turn ends both
  *   Claude     the stand-in claude program (lib/t7-bg-kit.js): its turn t7-bg-task runs a build with Bash's
  *              run_in_background and ends while the build runs; the build ends when the step opens its gate
  *   OpenCode   the fake backend: a command started in the background for 8 seconds, the turn ending at once, and the
@@ -126,21 +127,29 @@ async function codex(t, theme, look, setting) {
     if (!check(await send(`${WORD}, first`), `${who}: a first message starts a turn the step drives`)) return;
     say('end');
     if (!check(await idle(), `${who}: and that turn ends when the step tells it to`)) return;
+    const pillIs = (re) => until(() => f.evaluate((src) => { const b = document.getElementById('background'); return b && !b.hidden && new RegExp(src).test(b.innerText.trim()) ? true : null; }, re.source).catch(() => null), 20000);
+    /* A turn leaves a command running, with nothing else on the map: the pill counts it as the turn's own while the
+       turn runs, and as the host's after. */
     if (!check(await send(`${WORD}, leave a command running`), `${who}: a second message starts a turn`)) return;
     say('keep tep1');
-    const counted = await until(() => f.evaluate(() => { const b = document.getElementById('background'); return b && !b.hidden && /1 terminal/.test(b.innerText) ? true : null; }).catch(() => null), 20000);
-    if (!check(!!counted, `${who}: the turn's command that runs on is counted on the pill while the turn runs`)) return;
-    const got = await readEnd(t, f, async () => say('end'), idle);
-    judge(t, who, got, /^1 terminal$/);
+    if (!check(!!(await pillIs(/^1 terminal$/)), `${who}: the turn's command that runs on is counted on the pill while the turn runs`)) return;
+    judge(t, `${who}, the command alone`, await readEnd(t, f, async () => say('end'), idle), /^1 terminal$/);
+    /* Another turn leaves a second command running while the first still runs: the pill has the host's own count as
+       the turn ends, which the head alone would leave one short for a frame. */
+    if (!check(await send(`${WORD}, leave another command running`), `${who}: a third message starts a turn`)) return;
+    say('keep tep2');
+    if (!check(!!(await pillIs(/^2 terminals$/)), `${who}: the pill counts the first command and the running turn's together`)) return;
+    judge(t, `${who}, beside one left running before`, await readEnd(t, f, async () => say('end'), idle), /^2 terminals$/);
     if (look === 'dark') await shot('turn-end-pill-01-codex-dark', { features: ['turn-end-pill'], part: EDITOR,
-      expect: 'A Codex chat tab as wide as the editor area, in a dark theme: the conversation has two short turns, the second with a running command "npm run serve tep1". Under the message box, in the row of buttons, the agent map\'s pill reads "1 terminal" whole beside the other buttons, none of them overlapping.' });
+      expect: 'A Codex chat tab as wide as the editor area, in a dark theme: the conversation has three short turns, two of them with a command that still runs ("npm run serve tep1", "npm run serve tep2"). Under the message box, in the row of buttons, the agent map\'s pill reads "2 terminals" whole beside the other buttons, none of them overlapping.' });
     else await shot('turn-end-pill-02-codex-light', { features: ['turn-end-pill'], part: EDITOR,
-      expect: 'The same Codex chat tab in a light theme: the command "npm run serve tep1" still runs after the turn, and under the message box the agent map\'s pill reads "1 terminal" whole in the row of buttons.' });
-    /* A later turn ends the command, and the pill goes. */
-    if (check(await send(`${WORD}, end what was left`), `${who}: a third message starts a turn`)) {
+      expect: 'The same Codex chat tab in a light theme: the commands "npm run serve tep1" and "npm run serve tep2" still run after their turns, and under the message box the agent map\'s pill reads "2 terminals" whole in the row of buttons.' });
+    /* A later turn ends both commands, and the pill goes. */
+    if (check(await send(`${WORD}, end what was left`), `${who}: a fourth message starts a turn`)) {
       say('bgend tep1');
+      say('bgend tep2');
       const gone = await until(() => f.evaluate(() => { const b = document.getElementById('background'); return !b || b.hidden || !/terminal/.test(b.innerText) ? true : null; }).catch(() => null), 20000);
-      check(!!gone, `${who}: once the command ends the pill no longer counts it`);
+      check(!!gone, `${who}: once the commands end the pill no longer counts them`);
       say('end');
       await idle();
     }
