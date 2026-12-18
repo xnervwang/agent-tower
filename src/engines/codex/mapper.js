@@ -418,6 +418,12 @@ function webSearchInputOf(item) {
   return { query, ...(queries.length > 1 ? { queries } : {}) };
 }
 
+/* Whether a web search item says what it looks for: its query, a page it opens or the queries it runs. */
+function searchNamed(item) {
+  const i = webSearchInputOf(item);
+  return !!(i.query || i.url || i.pattern || (i.queries && i.queries.length));
+}
+
 /* An agent message's phase as Codex classifies it: 'commentary' for its narration between tool calls, 'final_answer'
    and 'partial_answer' for its answer; {} when Codex does not say, as models often do not. */
 const phaseOf = (v) => (typeof v === 'string' && v ? { phase: v } : {});
@@ -765,6 +771,9 @@ function createLiveMapper(emit, { now = Date.now, modelId = () => '', effort = (
       default:
         /* An item type nothing here knows is still a row, naming it. */
         if (!toolCallOf(item)) { for (const ev of tracker.item(item, phase, at)) emit(ev); return; }
+        /* Codex starts a web search before the model has said what to search for: its started item has no query, its
+           completed one has it. The call is drawn once it says what it searched for, so that its row names that. */
+        if (item.type === 'webSearch' && phase !== 'completed' && !searchNamed(item)) return;
         startTool(item, at);
         for (const ev of subagentEventsOf(item)) subagent(ev, at);
         if (phase === 'completed') {
