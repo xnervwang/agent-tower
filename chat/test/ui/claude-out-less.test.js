@@ -4,12 +4,12 @@
 
 'use strict';
 /*
- * The foot of a command's output box on a Claude Code page once it shows the whole output where no other fold draws
- * one, a short listing's and a failed command's (media/claude-out-less.js, media/claude-out-less.css and their wiring in
- * media/chat.js and src/ui/page-files.js), as the Claude Code panel's new look has it: Show less, its arrow pointing up, with Open in editor at its right; Show less folds the box back to its
+ * The foot of a command's output box on any agent's page once it shows the whole output where no other fold draws
+ * one, a short listing's and a failed command's, and every long one's on a Codex page (media/claude-out-less.js,
+ * media/claude-out-less.css and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new
+ * look has it: Show less, its arrow pointing up, with Open in editor at its right; Show less folds the box back to its
  * count of more lines, or to Show more while a line is cut, the button keeping the focus and its place in the view; a
- * held Enter or Space does nothing more. Other pages, the fold over an output's middle and a long listing's keep their
- * own Show less.
+ * held Enter or Space does nothing more. The fold over an output's middle and a long listing's keep their own Show less.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -188,26 +188,27 @@ test('a held Enter or Space on the button does nothing more; a press, or another
 
 /* ---------- the style sheet ---------- */
 
-test('Show less\'s arrow points up and is not read out, its words underlined in a high contrast theme, on a Claude Code page only', () => {
+test('Show less\'s arrow points up and is not read out on every page, its words underlined in a high contrast theme where the count is', () => {
   const rules = rulesOf(CSS);
-  assert.deepEqual(of(rules, 'body[data-agent="Claude Code"] .out-more.out-foot-less::after'), { content: "'\\eab7' / ''" },
-    'the codicon arrow up, with no words for a screen reader');
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .out-more.out-foot-less > .out-words'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
+  assert.deepEqual(of(rules, 'body[data-agent] .out-more.out-foot-less::after'), { content: "'\\eab7' / ''" },
+    'the codicon arrow up, with no words for a screen reader, on any agent\'s page: a Codex page\'s count has the icon font\'s chevron down (chat.css)');
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent]:not([data-agent="Codex"]) .out-more.out-foot-less > .out-words'), { 'text-decoration': 'underline', 'text-underline-offset': '2px' },
     'its words underlined, not the arrow: a flex item would take the underline of the button too');
-  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent="Claude Code"] .tool-out .out-foot > .out-more.out-foot-less'), { 'text-decoration': 'none' },
-    'not the button itself, which claude-out-fold.css underlines as a count');
-  for (const r of rules) {
-    assert.match(r.selector, /\[data-agent="Claude Code"\]/, `${r.selector}: on a Claude Code page only`);
-    assert.match(r.selector, /\.out-more\.out-foot-less/, `${r.selector}: this Show less alone`);
-  }
+  assert.deepEqual(of(rules, 'body.vscode-high-contrast[data-agent]:not([data-agent="Codex"]) .tool-out .out-foot > .out-more.out-foot-less'), { 'text-decoration': 'none' },
+    'not the button itself, which claude-out-fold.css underlines as a count on a Claude Code or OpenCode page');
+  for (const r of rules) assert.match(r.selector, /\.out-more\.out-foot-less/, `${r.selector}: this Show less alone`);
+  /* On a Claude Code or OpenCode page claude-out-fold.css draws the arrow as the new look's caret, by a rule that comes
+     first in its cascade: it names the box, one class more than this one. */
+  const FOLD = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
+  assert.ok(FOLD.includes('body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after'), 'the caret there, by a rule that names the box');
   /* claude-out-tail.css draws the page's other Show less by its own class, which this one does not take. */
   assert.ok(!CSS.replace(/\/\*[\s\S]*?\*\//g, '').includes('.out-less'), 'no rule of the other Show less');
 });
 
 /* ---------- the page ---------- */
 
-test('the page folds a whole output again with this Show less on a Claude Code page only, where no other fold draws one', () => {
-  assert.match(PAGE, /const OF = AGENT === 'Claude Code' && window\.ClaudeOutLess \? window\.ClaudeOutLess : null;/);
+test('the page folds a whole output again with this Show less on every page, where no other fold draws one', () => {
+  assert.match(PAGE, /const OF = window\.ClaudeOutLess \? window\.ClaudeOutLess : null;/, 'on a Codex and an OpenCode page too, not on a Claude Code page alone');
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];

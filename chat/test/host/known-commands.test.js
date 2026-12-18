@@ -106,3 +106,15 @@ test('a conversation gets the commands kept for its folder and channel, and keep
     assert.deepEqual(state.kept['chat.knownCommands.claude'], { savedAt: 5, folder: '/w/other', channel: 'Home', commands: [{ name: 'compact', description: 'Compact' }] });
   } finally { later.chat.dispose(); }
 });
+
+test('a Windows folder is the same folder whatever case its drive letter is in and whichever slashes it has', () => {
+  const state = memento();
+  const s = K.createCommandsStore({ state, now: () => 7 });
+  s.set('opencode', init, { folder: 'c:\\w\\app', channel: '' });
+  assert.deepEqual(s.get('opencode', { folder: 'C:\\w\\app', channel: '' }), init, 'a conversation opened from the history with C:');
+  assert.deepEqual(s.get('opencode', { folder: 'C:/w/app', channel: '' }), init, 'and with forward slashes');
+  assert.deepEqual(s.get('opencode', { folder: 'C:\\w\\App', channel: '' }), [], 'the rest of the path is compared as it is');
+  assert.deepEqual(s.get('opencode', { folder: 'D:\\w\\app', channel: '' }), [], 'another drive is another folder');
+  s.set('claude', init, here);
+  assert.deepEqual(s.get('claude', { folder: '/W/app', channel: 'Work' }), [], 'a path without a drive letter is compared as it is');
+});

@@ -19,6 +19,10 @@ const KEEP_MS = 60 * 24 * 60 * 60 * 1000;
 const ENGINES = Object.freeze(['claude', 'opencode', 'codex']);
 
 const placeOf = (where) => ({ folder: String((where && where.folder) || ''), channel: String((where && where.channel) || '') });
+/* A folder as compared: a Windows path with its drive letter in upper case and back slashes, since VS Code gives a new
+   conversation's folder as c:\... and a conversation opened from an agent's history may carry C:\... for the same
+   folder; any other path as it is. */
+const folderKey = (f) => (/^[a-zA-Z]:[\\/]/.test(f) ? f[0].toUpperCase() + f.slice(1).replace(/\//g, '\\') : f);
 
 /* `state` a vscode.Memento (the extension's workspaceState); `now` the clock. */
 function createCommandsStore({ state, now = Date.now }) {
@@ -30,7 +34,7 @@ function createCommandsStore({ state, now = Date.now }) {
       if (!r || typeof r !== 'object' || Array.isArray(r) || !Array.isArray(r.commands)) return [];
       const age = now() - Number(r.savedAt);
       const p = placeOf(where);
-      return age >= 0 && age <= KEEP_MS && r.folder === p.folder && r.channel === p.channel ? r.commands : [];
+      return age >= 0 && age <= KEEP_MS && folderKey(String(r.folder || '')) === folderKey(p.folder) && r.channel === p.channel ? r.commands : [];
     },
     /* Keeps `list` as the commands of `engine` at `where`, in place of the record kept before. */
     set(engine, list, where) {
