@@ -120,21 +120,44 @@
 
   const BLOCKED_HEAD = 'Permission for this action was denied by the Claude Code auto mode classifier. Reason: ';
   const BLOCKED_TAIL = ' If you have other tasks that don\'t depend on this action, continue working on those. ';
-  /* The classifier's reason in a refused call's result, or null when the result is not such a refusal. */
-  function blockedReason(text) {
+  /* The program's sentence after the reason that names the tool a permission rule would let run, which the panel puts
+     in a line of its own under the box (claude-refusal-words.js autoFoot). */
+  const allowRule = (tool) => ` To allow this type of action in the future, the user can add a permission rule for ${tool} to their settings.`;
+  /* The kind of action the classifier names before its reason, in brackets, and the reasons that say none. */
+  const KIND_OF_ACTION = /^\[([A-Z][\w &/-]{0,59})\](?:\.$|\.?\s+|$)/;
+  const NO_REASON = /^(?:Blocked by (?:fast )?classifier|The server-side auto mode classifier judged this action dangerous \(it gave no explanation\))?\.$/;
+  /* The classifier's reason `reason` as the panel writes it after "Auto mode:": the kind of action it names first, on a
+     line of its own, its words but the first in lower case; then the reason, or No reason provided for one that says
+     none; the program's sentence on a permission rule for `tool` left out, and what follows it on a line of its own. */
+  function reasonWords(reason, tool = '') {
+    const r = String(reason || '');
+    const rule = tool ? allowRule(tool) : '';
+    const at = rule ? r.lastIndexOf(rule) : -1;
+    const before = at >= 0 ? r.slice(0, at) : r;
+    const kind = KIND_OF_ACTION.exec(before);
+    const parts = [kind ? kind[1].replace(/\b[A-Z][a-z]+\b/g, (w, i) => (i > 0 ? w.toLowerCase() : w)) : '',
+      before.slice(kind ? kind[0].length : 0).replace(NO_REASON, 'No reason provided'), at >= 0 ? r.slice(at + rule.length) : ''];
+    return parts.map((p) => p.trim()).filter(Boolean).join('\n') || 'No reason provided';
+  }
+  /* The classifier's reason in a refused call's result, or null when the result is not such a refusal; `tool` the tool
+     a permission rule would let run (reasonWords). */
+  function blockedReason(text, tool = '') {
     const t = String(text || '');
     if (!t.startsWith(BLOCKED_HEAD)) return null;
-    const end = t.indexOf(BLOCKED_TAIL, BLOCKED_HEAD.length);
+    /* The program's advice after the reason, also where it ends the result. */
+    const end = t.indexOf(BLOCKED_TAIL.trimEnd(), BLOCKED_HEAD.length);
     const reason = (end >= 0 ? t.slice(BLOCKED_HEAD.length, end) : t.slice(BLOCKED_HEAD.length)).trim().replace(/([.!?…])\.$/, '$1');
-    return reason || 'No reason provided';
+    return reason ? reasonWords(reason, tool) : 'No reason provided';
   }
-  /* The words a refused tool row shows: the reason the event gave (`autoBlock`), else the one its result carries. A
-     call the engine says auto mode refused (`refusedBy`, as the transcript keeps it) can have a result that gives no
-     reason in that form; the row then shows the whole result, as the panel shows it after "Auto mode:". */
+  /* The words a refused tool row shows: the reason the event gave (`autoBlock`), else the one its result carries, as
+     the panel writes them (reasonWords, the engine's `ruleTool`). A call the engine says auto mode refused (`refusedBy`,
+     as the transcript keeps it) can have a result that gives no reason in that form; the row then shows the whole
+     result, as the panel shows it after "Auto mode:". */
   function blockOf(item) {
     if (!item || item.kind !== 'tool' || item.state !== 'error') return null;
-    if (typeof item.autoBlock === 'string' && item.autoBlock) return item.autoBlock;
-    const said = blockedReason(item.result);
+    const tool = typeof item.ruleTool === 'string' ? item.ruleTool : '';
+    if (typeof item.autoBlock === 'string' && item.autoBlock) return reasonWords(item.autoBlock, tool);
+    const said = blockedReason(item.result, tool);
     if (said || item.refusedBy !== 'auto_mode' || item.outcome) return said;
     return String(item.result || '').trim() || 'No reason provided';
   }

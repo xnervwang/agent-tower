@@ -20,6 +20,11 @@
  *              notification, nothing sent to the program
  *   Thinking   with the slash alone, a row of Model with its switch on, the program's model leaving supportsThinkingOff
  *              out of its row
+ *   /pl        Slash commands (/plan, /plugin) before Customize (Plugins), as the panel finds Plugins by Manage plugins
+ *   /sign      Account has Sign out, Switch account, /login and /logout, nothing beside them
+ *   /btw       its line in the panel's words; Switch model has Default at its right, the model menu's name for it
+ *   refused    once a turn says the organization refuses feedback, Report a problem is not listed, /feedback and /bug
+ *              are, and /feedback with Enter says feedback is turned off
  *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
  *              skill /release-notes under a Skills heading with its plugin's name before its words, then the other
  *              commands under Other commands; each heading at the dialog's font size on lines 1.5 high, at weight 600,
@@ -153,6 +158,48 @@ async function run(t) {
     const bugTold = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
     check(!!bugTold && sentIn(log).length === sentBug, '/bug with words and Enter opens the same Report a problem as /feedback: with the program refusing reports, the same notification, nothing sent to the program',
       { notices: await notices(page), sent: sentIn(log).slice(sentBug) });
+    await f.fill('#input', '');
+
+    /* /pl, /sign and /btw, and Switch model's name, as the panel lists them. */
+    const pl = await k.menuFor(f, '/pl', (x) => x.open && namesIn(x, 'Slash commands').includes('/plugin'), 10000) || await f.evaluate(readMenu);
+    const at = (title) => titles(pl).indexOf(title);
+    check(at('Slash commands') >= 0 && at('Slash commands') < at('Customize') && JSON.stringify(namesIn(pl, 'Slash commands').slice(0, 2)) === JSON.stringify(['/plan', '/plugin'])
+      && namesIn(pl, 'Customize').includes('Plugins'),
+    '"/pl": Slash commands with /plan and /plugin before Customize with Plugins, which the panel finds by its other name, Manage plugins', { sections: titles(pl), slash: namesIn(pl, 'Slash commands') });
+    const sign = await k.menuFor(f, '/sign', (x) => x.open && namesIn(x, 'Account').length > 0, 10000) || await f.evaluate(readMenu);
+    const signRows = ((sign.sections || []).find((x) => x.title === 'Account') || { rows: [] }).rows;
+    check(JSON.stringify(signRows.map((r) => r.name)) === JSON.stringify(['Sign out', 'Switch account', '/login', '/logout']) && signRows.every((r) => !r.note),
+      '"/sign": Account has Sign out, Switch account, /login and /logout, nothing beside them, as the panel lists them once words are typed', signRows);
+    await shot('claude-menu-rows-05-sign-dark', { features: ['claude-menu-rows'], part: EDITOR,
+      expect: 'A Claude Code chat tab in Dark Modern with "/sign" in the box and the command menu open over it: the "Account" heading over four rows, "Sign out", "Switch account", "/login" and "/logout", with no grey words beside any of them. No red error card.' });
+    const btw = await k.menuFor(f, '/btw', (x) => x.open && namesIn(x, 'Slash commands').includes('/btw'), 10000) || await f.evaluate(readMenu);
+    const btwRow = ((btw.sections || []).find((x) => x.title === 'Slash commands') || { rows: [] }).rows.find((r) => r.name === '/btw');
+    check(!!btwRow && btwRow.note === 'Ask a quick side question without interrupting Claude', "/btw's line is the panel's words", btwRow);
+    const modelRow = ((all.sections || []).find((x) => x.title === 'Model') || { rows: [] }).rows.find((r) => r.name === 'Switch model');
+    check(!!modelRow && modelRow.trail === 'Default' && all.pill.name !== 'Default',
+      "Switch model has the model menu's name for the model at its right, Default, as the panel's menu has it, where the model button names the model it runs", { row: modelRow, pill: all.pill });
+    await f.fill('#input', '');
+
+    /* Once a turn says the organization refuses feedback: /feedback and /bug stay, Report a problem goes. */
+    const sentTurn = sentIn(log).length;
+    await f.fill('#input', 'Reply with the single word Done.');
+    await f.press('#input', 'Enter');
+    const replied = await until(async () => { const x = await f.evaluate(readMenu); return sentIn(log).length > sentTurn && x.status === 'idle' && /\bDone\b/.test(x.log) ? x : null; }, 60000, 300);
+    check(!!replied, 'a message goes to the program and its turn ends', replied || await f.evaluate(readMenu));
+    const refused = await k.menuFor(f, '/', (x) => x.open && namesIn(x, 'Support').length > 0 && !namesIn(x, 'Support').includes('Report a problem'), 15000) || await f.evaluate(readMenu);
+    check(!namesIn(refused, 'Support').includes('Report a problem') && namesIn(refused, 'Slash commands').includes('/feedback'),
+      'once a turn said the organization refuses feedback, Report a problem leaves the menu and /feedback stays under Slash commands, as on the panel',
+      { support: namesIn(refused, 'Support'), slash: namesIn(refused, 'Slash commands') });
+    const buOff = await k.menuFor(f, '/bu', (x) => x.open && namesIn(x, 'Slash commands').includes('/bug'), 10000) || await f.evaluate(readMenu);
+    check(namesIn(buOff, 'Slash commands').includes('/bug'), '"/bu" still lists /bug then', namesIn(buOff, 'Slash commands'));
+    await clearNotices();
+    const sentOff = sentIn(log).length;
+    const fbOff = await k.menuFor(f, '/feedback', (x) => x.open && (litRow(x) || {}).name === '/feedback', 10000);
+    check(!!fbOff, '"/feedback" lights /feedback then too', fbOff || await f.evaluate(readMenu));
+    await f.press('#input', 'Enter');
+    const offTold = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
+    check(!!offTold && sentIn(log).length === sentOff, '"/feedback" and Enter then says feedback is turned off, nothing sent to the program', { notices: await notices(page), sent: sentIn(log).slice(sentOff) });
+    await clearNotices();
     await f.fill('#input', '');
 
     /* /skills. */

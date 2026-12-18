@@ -142,7 +142,7 @@ test('chat.js puts the focus on the first answer of a Codex approval once, as so
    and its requests' cards: `focus` is where the keyboard starts. The page's clock is `clock.at`, set by the check; the
    timer noteAsks sets is run by `timeUp()`; `typed(words)` is what the message box's input listener does with words
    the user typed (the assignment the previous check reads in chat.js); `field` is another field of the page, such as
-   the Find in session bar's. */
+   the Find in session bar's; `ringBox` is the box over the context ring, which closeCtxBox closes. */
 function askPage(focus) {
   const a = PAGE.indexOf('  function openPermission(at) {');
   const b = PAGE.indexOf("  /* Enter's answer to a request", a);
@@ -171,7 +171,9 @@ function askPage(focus) {
   /* The bottom bar, with its attributes. */
   const marks = new Set();
   const bottom = { hasAttribute: (n) => marks.has(n), toggleAttribute: (n, on) => { if (on) marks.add(n); else marks.delete(n); return on; }, marks };
-  const env = { CS: null, nodes, CH: {}, bottom, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
+  const ringBox = { hidden: true, closed: 0 };
+  const closeCtxBox = () => { if (!ringBox.hidden) ringBox.closed += 1; ringBox.hidden = true; };
+  const env = { CS: null, nodes, CH: {}, bottom, ctxBox: ringBox, closeCtxBox, menu: null, bgEl: { open: false }, infoBox: { hidden: true }, document: doc,
     P: { inTextField: (x) => !!x && (x.kind === 'textarea' || x.kind === 'input') },
     input: box, canFocus: (x) => !!x && !x.disabled && !x.unshown, canFocusIn: () => true, window: { CodexChrome: CH },
     requestAnimationFrame: (f) => frames.push(f), setTimeout: (f) => { timer = f; return 1; }, clearTimeout: () => { timer = null; },
@@ -182,7 +184,7 @@ return { noteAsks, openPermission, typed: (words) => { input.value = words; type
   const { noteAsks, openPermission, typed } = run(...Object.values(env));
   doc.activeElement = focus === 'box' ? box : focus === 'log' ? log : focus === 'field' ? field : null;
   const timeUp = () => { const f = timer; timer = null; if (f) f(); };
-  return { doc, box, log, field, bottom, nodes, card, noteAsks, openPermission, frames, clock, typed, timeUp, timing: () => !!timer };
+  return { doc, box, log, field, bottom, ringBox, nodes, card, noteAsks, openPermission, frames, clock, typed, timeUp, timing: () => !!timer };
 }
 /* The user allows request `e` from its card: what answer() does to it, then the page counts the requests again, as one
    answered here (noteAsks(true)). */
@@ -389,6 +391,33 @@ test('a Codex approval waiting with its card open takes the message box\'s place
   p.card('c4');
   p.noteAsks();
   assert.equal(covered(p), true, 'the next one takes the place again');
+});
+
+test('the box over the context ring closes as an approval takes the message box\'s place, the ring going with the box; a folded card or a question leaves it open', () => {
+  const covered = (p) => p.bottom.hasAttribute(CH.APPROVAL_COVERS);
+  const p = askPage('box');
+  p.ringBox.hidden = false;
+  p.noteAsks();
+  assert.equal(p.ringBox.hidden, false, 'nothing waiting, the box stays open');
+  const one = p.card('c1');
+  p.noteAsks();
+  assert.ok(covered(p) && p.ringBox.hidden && p.ringBox.closed === 1, 'closed in the same call that marks the bar');
+  allow(p, one);
+  const two = p.card('c2');
+  two.folded = true;
+  p.ringBox.hidden = false;
+  p.noteAsks();
+  assert.ok(!covered(p) && !p.ringBox.hidden, 'a card folded to its title leaves the box, the ring and the box over it');
+  two.folded = false;
+  p.noteAsks();
+  assert.ok(covered(p) && p.ringBox.hidden, 'opened, it takes the place and the box over the ring closes');
+  const q = askPage('log');
+  q.ringBox.hidden = false;
+  q.nodes.set('q1', { item: { kind: 'question' }, sent: false, el: { hidden: false, contains: () => false, classList: { contains: () => false } } });
+  q.noteAsks();
+  assert.ok(!covered(q) && !q.ringBox.hidden, 'a question leaves the box and the ring, and the box over it is the ring\'s own to close');
+  const i = PAGE.indexOf('  function coverBox() {');
+  assert.match(PAGE.slice(i, PAGE.indexOf('\n  }\n', i)), /\n {4}if \(on && !ctxBox\.hidden\) closeCtxBox\(\);$/);
 });
 
 test('the mark, its rule and the fold button on a Codex page: the box and its row out of the page, Work locally on its own, nothing on the other pages', () => {

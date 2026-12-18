@@ -7,9 +7,9 @@
  * When a Claude Code conversation offers its Thinking switch, as Claude Code's panel reads the model's row in the
  * program's model list: offered unless the row of the model in use says supportsThinkingOff: false, so also for a row
  * that leaves the field out and before the program has listed its models (src/engines/claude/conversation.js
- * options()); marked `modelMenu`, for the page's model menu, only for a row that says true. Turned off there, the
- * program is told at once (set_max_thinking_tokens 0) and the next conversation starts with --thinking=disabled. The
- * program is a stand-in in this process (scripted() below), with made-up ids.
+ * options()); never marked for the page's model menu, which has no Thinking, as the panel's has none. Turned off
+ * there, the program is told at once (set_max_thinking_tokens 0) and the next conversation starts with
+ * --thinking=disabled. The program is a stand-in in this process (scripted() below), with made-up ids.
  */
 const { EventEmitter } = require('events');
 const { PassThrough } = require('stream');
@@ -74,7 +74,6 @@ module.exports = async ({ eq, tmp }) => {
       await withTimeout(c.start(), 10000, 'the start');
       eq([before, thinkingOf(c)], [ON, ON],
         'Thinking is offered, on, before the program has listed its models and for a model whose row leaves supportsThinkingOff out, as Claude Code\'s panel offers it');
-      eq(inModelMenu(c), false, 'for such a row it is not marked for the page\'s model menu');
       const n = fake.asked.length;
       await c.setOption('thinking', 'off');
       const told = fake.asked.slice(n).filter((r) => r.subtype === 'set_max_thinking_tokens').map((r) => r.max_thinking_tokens);
@@ -92,7 +91,7 @@ module.exports = async ({ eq, tmp }) => {
     try {
       const c = await engine.createSession(tmp('thinking-offer-true-work'), {});
       await withTimeout(c.start(), 10000, 'the start');
-      eq([thinkingOf(c), inModelMenu(c)], [ON, true], 'a model whose row says supportsThinkingOff: true offers Thinking, marked for the page\'s model menu too');
+      eq([thinkingOf(c), inModelMenu(c)], [ON, false], 'a model whose row says supportsThinkingOff: true offers Thinking, for the command menu only: Claude Code\'s model menu has no Thinking');
     } finally { await engine.dispose(); }
   }
   {

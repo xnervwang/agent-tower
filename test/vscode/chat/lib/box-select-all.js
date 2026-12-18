@@ -11,7 +11,9 @@
  * a few milliseconds after it is sent the key, and none comes within half a second. On the Claude Code page, three
  * times over, "/" typed opens the command menu, Esc closes it, Select All and Backspace empty the box and "@READ" typed
  * at once stays "@READ", with the list of files open; emptied the same way again, "/st" typed at once stays "/st", with
- * the command menu open.
+ * the command menu open. Then, the box empty and the conversation idle, Esc twice opens Rewind and Esc closes it, while
+ * another key first, Enter, and then one Esc at once opens nothing: only Esc counts toward the two (chat/media/chat.js,
+ * the box's keys), though the box looks for Select All first.
  */
 const path = require('path');
 const claude = require('./t6-asks-claude');
@@ -39,6 +41,12 @@ function boxNow() {
   const m = document.getElementById('menu');
   return { value: i ? i.value : null, start: i ? i.selectionStart : -1, end: i ? i.selectionEnd : -1, focused: document.activeElement === i,
     menu: m && !m.hidden ? m.dataset.kind || '' : '', echoes: window.__selectAlls };
+}
+
+/* In the page: whether the Rewind dialog shows. */
+function rewindOpen() {
+  const box = document.querySelector('.cl-cover > .cl-dialog-box.cl-rewind-box');
+  return !!box && box.getClientRects().length > 0;
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root, out } */
@@ -97,6 +105,24 @@ async function run(t) {
         check(!!cmd && c.echoes === 0, `Claude Code (${i}): emptied the same way, "/st" typed at once stays "/st" and opens the command menu`, c);
         await page.keyboard.press('Escape');
         await f.fill('#input', '');
+      }
+      /* Esc twice in the empty box of the idle conversation opens Rewind; Enter and then one Esc does not. */
+      await f.click('#input');
+      await sleep(900);
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      const twice = await until(async () => (await f.evaluate(rewindOpen).catch(() => false)) || null, 3000, 100);
+      if (check(!!twice, 'Claude Code: Esc twice in the empty box of the idle conversation opens Rewind', await read(f))) {
+        await page.keyboard.press('Escape');
+        check(!!await until(async () => !(await f.evaluate(rewindOpen).catch(() => true)) || null, 3000, 100), 'Claude Code: and Esc closes it', null);
+        await f.click('#input');
+        await sleep(900);
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Escape');
+        await sleep(900);
+        const once = await f.evaluate(rewindOpen).catch(() => null);
+        check(once === false, 'Claude Code: Enter in the empty box and then one Esc at once opens nothing: only Esc counts toward the two', { rewind: once, box: await read(f) });
+        if (once) await page.keyboard.press('Escape');
       }
     } finally { await cl.close(); }
   }

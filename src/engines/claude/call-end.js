@@ -19,6 +19,12 @@
  * `failed`, which the engine sets for a WebSearch whose result ends "Web search error: <code>", web-search-hits.js), as
  * the panel's agent map does. mapper.js uses callEnd() for each result of a subagent's call (its `end`, which the page
  * draws); mapper.js and history.js use agentStopped() for the result of the Agent call that starts a subagent.
+ *
+ * A call of the conversation itself (not a subagent's) is read as the panel reads one there (rowKind(), heldWord()):
+ * the kind of why it did not run comes from the entry's non_execution_kind together with its permission_decision
+ * (decision, source, reason_type), which tells a refusal the settings made from one the user made; the words that kind
+ * leaves to the result are those heldWord() gives, the user's own answers being the engine's `outcome` (mapper.js
+ * resultOutcome()).
  */
 
 /* How a declined call's result begins, and how it begins when the user stopped the turn rather than said no. */
@@ -28,12 +34,13 @@ const INTERRUPTED_HEAD = '[Request interrupted by user';
 const WITHHELD_TOOLS = new Set(['AskUserQuestion', 'ExitPlanMode', 'Edit', 'Read', 'Write', 'Glob', 'Grep', 'NotebookEdit', 'TodoWrite', 'WebFetch', 'WebSearch']);
 const withheldHead = (tool) => `${tool} ran, and a plugin withheld its result: `;
 /* The program's refusals in the result's words alone: a long wait it blocked, a file the settings deny, and a call
-   cancelled because another one made with it failed. */
-const SLEEP_BLOCKED = /^<tool_use_error>Blocked: (?:standalone )?(?:sleep|Start-Sleep) .+ to work around this block\.<\/tool_use_error>/;
+   cancelled because another one made with it failed. The program writes them inside its <tool_use_error> wrapper,
+   which the engine's result text leaves out (mapper.js resultText). */
+const SLEEP_BLOCKED = /^(?:<tool_use_error>)?Blocked: (?:standalone )?(?:sleep|Start-Sleep) .+ to work around this block\.(?:<\/tool_use_error>)?$/s;
 const FILE_DENIED = new Set(['File is in a directory that is denied by your permission settings.',
   'File is covered by a Read deny rule in your permission settings and cannot be edited.',
   'File is covered by a Read deny rule in your permission settings and cannot be written.']);
-const PARALLEL_CANCELLED = /^<tool_use_error>Cancelled: parallel tool call [^\n]{1,200} errored<\/tool_use_error>/;
+const PARALLEL_CANCELLED = /^(?:<tool_use_error>)?Cancelled: parallel tool call [^\n]{1,200} errored(?:<\/tool_use_error>)?$/;
 const STOP_KINDS = new Set(['interrupted', 'cancelled', 'unanswered']);
 const BLOCK_KINDS = new Set(['blocked', 'permission-rule', 'automode-blocked', 'automode-unavailable', 'automode-parsing-error']);
 const REFUSERS = new Set(['rule', 'hook', 'auto_mode', 'dont_ask']);
@@ -82,4 +89,108 @@ function agentStopped(text) {
   return t.startsWith(DECLINED_HEAD) || UNFINISHED_HEADS.some((h) => t.startsWith(h));
 }
 
-module.exports = { callEnd, notDelivered, agentStopped };
+/* ---------- the conversation's own calls ---------- */
+
+/* The kinds rowKind() gives a call that the settings or auto mode turned down, which the panel says Blocked for, and
+   among them those of a refusal of auto mode's or one the decision made. */
+const ROW_BLOCKED = new Set(['blocked', 'permission-rule', 'automode-blocked', 'automode-unavailable', 'automode-parsing-error']);
+const AUTO_OR_DECIDED = new Set(['blocked', 'automode-blocked', 'automode-unavailable', 'automode-parsing-error']);
+/* Why auto mode could not check a call, as the program names it in the remedy of an automode-unavailable entry. */
+const CHECK_FAILURES = new Set(['timed_out', 'rate_limited', 'overloaded', 'server_error', 'connection_failed', 'response_ended', 'other']);
+/* What could happen if a delete the safety check refused had run, as the program names it in the remedy of a
+   permission-rule entry. */
+const REMOVAL_RISKS = new Set(['top_folder', 'working_folder', 'variable_target', 'command_output', 'unknown_target', 'unread_command']);
+
+/* Whether message or transcript record `m` says the request of the calls it answers got no answer: the program's
+   process ended first (interruptedByShutdown), or the request's stream closed (toolDenialUnanswered). */
+function unansweredOf(m) {
+  const x = m && typeof m === 'object' ? m : {};
+  return x.interruptedByShutdown === true || x.toolDenialUnanswered === 'stream-closed';
+}
+
+/*
+ * Why a call of the conversation itself did not run, as the panel works it out from the program's `entry` for its
+ * result: its non_execution_kind (stop_kind 'user-rejected' where that is missing) and its permission_decision.
+ * 'unanswered' as the entry has it (a caller sets that kind for a message unansweredOf() holds); 'interrupted' for a
+ * call interrupted or cancelled, and for one whose request was withdrawn (permission-rule, source user_abort);
+ * 'blocked' for one a hook refused, or one a rule, a mode or the settings turned down by the decision, and for a
+ * refusal the decision gives with no kind by a rule; else the kind the program gives; '' for none.
+ */
+function rowKind(entry) {
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const d = e.permission_decision && typeof e.permission_decision === 'object' ? e.permission_decision : null;
+  const kind = typeof e.non_execution_kind === 'string' && e.non_execution_kind ? e.non_execution_kind
+    : e.stop_kind === 'user-rejected' ? 'user-rejected' : '';
+  if (!kind) return d && d.decision === 'reject' && d.reason_type === 'rule' ? 'blocked' : '';
+  if (kind === 'unanswered') return kind;
+  if (kind === 'interrupted' || kind === 'cancelled' || (kind === 'permission-rule' && !!d && d.source === 'user_abort')) return 'interrupted';
+  if (d && d.decision !== 'accept' && (d.source === 'hook' || (kind !== 'user-rejected' && d.reason_type !== undefined))) return 'blocked';
+  if (kind !== 'user-rejected') return kind;
+  return d && d.decision === 'reject' && d.source === 'config' && d.reason_type === undefined ? 'blocked' : kind;
+}
+
+/* Why auto mode could not check the call, by `entry`'s remedy (an automode-unavailable entry's check_failed); '' for
+   none. */
+function checkFailureOf(entry) {
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const r = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
+  return e.non_execution_kind === 'automode-unavailable' && r.kind === 'check_failed' && CHECK_FAILURES.has(r.check_failure) ? r.check_failure : '';
+}
+
+/* What could happen had a delete the safety check refused run, by `entry`'s remedy (a permission-rule entry's
+   removal_refused); '' for none. */
+function removalRiskOf(entry) {
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const r = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
+  return e.non_execution_kind === 'permission-rule' && r.kind === 'removal_refused' && REMOVAL_RISKS.has(r.removal_risk) ? r.removal_risk : '';
+}
+
+/* The tool a permission rule would let run a call auto mode refused, by `entry`'s remedy (allow_rule); '' for none. */
+function ruleToolOf(entry) {
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const r = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
+  return r.kind === 'allow_rule' && typeof r.tool === 'string' && /^[\w-]{1,128}$/.test(r.tool) ? r.tool : '';
+}
+
+/* Whether the result `text` of MCP call `tool` is one its own row draws: a chart the chart server did not draw, a
+   browser action whose page the browser server could not tell. */
+function ownMcpRefusal(tool, text) {
+  if (tool === 'mcp__easel__chart') return /^Not drawn\. (?!This organization)/.test(text);
+  return tool.startsWith('mcp__claude-in-chrome__') && text.startsWith('Couldn\'t determine which page this action targets. ');
+}
+
+/* Whether the program's words alone, in result `text` of call `tool`, say it blocked the call: a file the settings
+   deny, a long wait (not for an MCP call). */
+const blockedInWords = (tool, text) => !tool.startsWith('mcp__') && (FILE_DENIED.has(text) || SLEEP_BLOCKED.test(text));
+
+/*
+ * The word at the end of the row of call `tool` of the conversation itself, whose result `text` is an error that the
+ * user's answer did not end (no engine `outcome`), as the panel writes it, `kind` rowKind() of `entry`: Not run for a
+ * shell call refused as a long wait (remedy long_sleep), and for one auto mode could not check (checkFailureOf()) that
+ * it or the decision turned down; Blocked for one the settings or auto mode turned down (ROW_BLOCKED), and for one
+ * the program's words say it blocked (blockedInWords()); Withheld for one whose result a plugin withheld; Stopped for
+ * one the program cancelled because a call made beside it failed; '' for any other, whose row says it failed or not
+ * as the page reads its result.
+ */
+function heldWord({ tool = '', text = '', isError = false, entry = null, kind = rowKind(entry) } = {}) {
+  if (!isError) return '';
+  const t = String(text || '');
+  const name = String(tool || '');
+  const e = entry && typeof entry === 'object' ? entry : {};
+  const remedy = e.remedy && typeof e.remedy === 'object' ? e.remedy : {};
+  if ((SHELLS.has(name) && remedy.long_sleep === true) || (AUTO_OR_DECIDED.has(kind) && !!checkFailureOf(e))) return 'Not run';
+  if (ROW_BLOCKED.has(kind) && !ownMcpRefusal(name, t)) return 'Blocked';
+  if (WITHHELD_TOOLS.has(name) && t.startsWith(withheldHead(name))) return 'Withheld';
+  if (blockedInWords(name, t)) return 'Blocked';
+  return PARALLEL_CANCELLED.test(t) ? 'Stopped' : '';
+}
+
+/* Whether the panel may say what turned the call down in a sentence of its own (its refuser's): the settings or auto
+   mode did, or the program's words say it blocked it. */
+function turnedDown({ tool = '', text = '', kind = '' } = {}) {
+  const name = String(tool || '');
+  const t = String(text || '');
+  return !ownMcpRefusal(name, t) && (ROW_BLOCKED.has(kind) || blockedInWords(name, t));
+}
+
+module.exports = { callEnd, notDelivered, agentStopped, rowKind, heldWord, turnedDown, unansweredOf, checkFailureOf, removalRiskOf, ruleToolOf, ROW_BLOCKED };

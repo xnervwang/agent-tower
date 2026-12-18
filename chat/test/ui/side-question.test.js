@@ -92,7 +92,7 @@ test('the box asks one question at a time: a newer one withdraws the one waiting
 test('the page opens it from /btw, the selection\'s bar and the right-click item, where the conversation answers side questions', () => {
   assert.match(PAGE, /const asksAside = \(\) => !!SQ && caps\.sideQuestion === true;/);
   assert.match(PAGE, /caps\.sideQuestion = m\.sideQuestion === true;/);
-  assert.match(PAGE, /if \(cc && asksAside\(\)\) own\(\{ name: 'btw', description: 'Ask a side question without interrupting Claude', icon: 'comment-discussion', over: true, run: \(\) => SQ\.open\(\) \}\);/);
+  assert.match(PAGE, /if \(cc && asksAside\(\)\) own\(\{ name: 'btw', description: 'Ask a quick side question without interrupting Claude', icon: 'comment-discussion', over: true, run: \(\) => SQ\.open\(\) \}\);/);
   assert.match(PAGE, /const btw = asksAside\(\) \? \/\^\\\/btw\(\?:\\s\+\(\[\\s\\S\]\*\)\)\?\$\/i\.exec\(text\.trim\(\)\) : null;/);
   assert.match(PAGE, /SQ\.open\(\);\n\s*if \(btw\[1\] && btw\[1\]\.trim\(\)\) SQ\.ask\(btw\[1\]\);/);
   assert.match(PAGE, /selBar\.setAttribute\('aria-label', 'Selected text'\);/);

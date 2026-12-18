@@ -132,7 +132,7 @@ test("a file's row keeps the file's name whole: its folder gives up its room fir
 /* ---- Full access ---- */
 
 test("Shift+Tab's change to Full access asks in the page's own dialog, as the approval menu's does, and gives the box the focus back", () => {
-  assert.match(PAGE, /else api\.postMessage\(\{ type: 'setOption', id, value: sel\.value, \.\.\.\(id === 'mode' && AGENT === 'Codex' && CH \? \{ inPage: true \} : \{\}\) \}\);/);
+  assert.match(PAGE, /else (?:\{\n\s*)?api\.postMessage\(\{ type: 'setOption', id, value: sel\.value, \.\.\.\(id === 'mode' && AGENT === 'Codex' && CH \? \{ inPage: true \} : \{\}\) \}\);/);
   const body = CHROME.slice(CHROME.indexOf('    function askFullAccess(m) {'));
   assert.match(body, /const from = document\.activeElement;\n\s*const fromBox = !!from && from\.id === 'input';/);
   assert.match(body, /api\.postMessage\(\{ type: 'fullAccessAnswer', id, ok: yes === true \}\);\n\s*if \(fromBox && from\.isConnected\) from\.focus\(\);\n\s*else if \(!yes && modeBtn && modeBtn\.isConnected\) modeBtn\.focus\(\);/);

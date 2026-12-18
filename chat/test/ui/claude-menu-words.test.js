@@ -88,8 +88,8 @@ test('/bug is a row of its own, under Slash commands once words are typed, and o
   /* On a Claude Code page /feedback is listed as the panel's Report a problem (tower-ui's command menu). */
   assert.ok(rows('feed').includes('Support: Report a problem'));
   const host = fs.readFileSync(path.join(ROOT, 'src', 'host', 'claude-extras.js'), 'utf8');
-  assert.match(host, /\{ name: 'feedback', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
-  assert.match(host, /\{ name: 'bug', kind: 'feedback', call: 'submitFeedback', hiddenBy: 'feedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
+  assert.match(host, /\{ name: 'feedback', kind: 'feedback', call: 'submitFeedback', rowHiddenBy: 'feedback', words: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
+  assert.match(host, /\{ name: 'bug', kind: 'feedback', call: 'submitFeedback', words: true, filterOnly: true, description: 'Send feedback to Anthropic or report a bug', icon: 'feedback' \},/);
 });
 
 test('the box marks the whole slash command its text starts with, as the panel\'s box marks a command it took', () => {
