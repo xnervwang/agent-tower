@@ -177,7 +177,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
   eq([now(PAUSED).badges[0].text, now(PAUSED).actions], ['goal', ['goal.pause', 'goal.clear']], 'and a listed one open here the goal its conversation knows now, before the list reads it again');
   const entry = (await codex.listConversations()).find((c) => c.sessionId === FRESH) || {};
   eq([now(FRESH).title, entry.title], ['', '(untitled)'],
-    "a Codex conversation with no name yet has no title in its row, which the list draws as (untitled), and is (untitled) in the Conversations view, as Codex Plus names it");
+    "a Codex conversation with no name yet has no title in its row, which the list draws as (untitled), and is (untitled) in the Conversations view");
   snaps.clear();
   convGoals.clear();
 
@@ -390,7 +390,7 @@ module.exports = async ({ eq, ok, bad, root, tmp }) => {
     const cc = regs.find((x) => x.id === 'claude-code');
     const { capsOf } = require(path.join(root, 'src', 'session-list.js'));
     eq([cc.features.includes('temporary'), capsOf(cc).temporary], [true, ['tab']],
-      'the Claude Code source starts temporary conversations too, and the list offers its hourglass, for a tab only as Claude Code Plus has it');
+      'the Claude Code source starts temporary conversations too, and the list offers its hourglass, for a tab only');
     const made = (await cc.runSessionAction('create', [], { where: 'sidebar', temporary: true })).results[0];
     eq([made.outcome, created, answered], ['done', [['claude', 'tab', { temporary: true }]], ['c1a0d000-1111-4222-8333-444455557003']],
       'one asked for the sidebar starts as temporary in a tab, and is registered once its id is known');

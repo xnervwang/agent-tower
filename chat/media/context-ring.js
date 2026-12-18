@@ -8,7 +8,7 @@
  * Agent Tower's kit (window.agentTowerKit), whose token and share formats it uses.
  *
  * meterLines() is the hover of a conversation whose agent says where it compacts on its own (head().compactAt; Codex
- * does), in the layout of Codex Plus's context box: the model and the share in use, the window, what is in it and what
+ * does), in this layout: the model and the share in use, the window, what is in it and what
  * is free, where the agent compacts and how far off that is, the conversation's tokens so far, and what the work plan
  * has added to the context, which the page reads from the agent's information box (meterInfo). A conversation
  * without that point keeps the ring's plain hover. lowBeforeCompact() outlines such a ring ahead of that point instead
@@ -24,7 +24,7 @@
   const kfmt = kit && typeof kit.kfmt === 'function' ? kit.kfmt : (n) => String(Math.round(n));
   const pct = kit && typeof kit.pct === 'function' ? kit.pct : () => '';
   const num = (v) => (typeof v === 'number' && isFinite(v) && v > 0 ? v : 0);
-  /* What sets the compaction point (view-model.js head().compactSource), as Codex Plus words it. */
+  /* What sets the compaction point (view-model.js head().compactSource). */
   const SOURCES = Object.freeze({ limit: 'model_auto_compact_token_limit in config.toml', window: "90% of the model's full window" });
 
   /* A row of the box: its name, the count, and the count's share of the window when there is one. */
@@ -60,7 +60,7 @@
     return lines;
   }
 
-  /* Where the window comes from, under its row, as Codex Plus writes it: Codex reports 95% of the window it works with,
+  /* Where the window comes from, under its row: Codex reports 95% of the window it works with,
      which the contextWindow setting asked for, config.toml's model_context_window gave, or Codex has for the model. */
   function windowNote(f, model) {
     if (!f || typeof f !== 'object') return '';
@@ -74,13 +74,13 @@
     return '';
   }
 
-  /* Whether a Codex conversation's ring is outlined: from LOW_AT% of the window in use, as Codex Plus outlines its
-     meter, wherever Codex compacts. */
+  /* Whether a Codex conversation's ring is outlined: from LOW_AT% of the window in use,
+     wherever Codex compacts. */
   const LOW_AT = 80;
   const lowAt = (pct) => typeof pct === 'number' && pct >= LOW_AT;
 
   /* How far before the compaction point, as a share of the window, the ring is outlined: Codex compacts at about 94.7% of
-     the window it reports, so the outline comes at about 80%, where Codex Plus outlines its meter. */
+     the window it reports, so the outline comes at about 80%. */
   const LOW_BEFORE = 0.15;
   /* Whether the ring of a head with a compaction point and a window is outlined, once some context is in use; null
      without them, for the page's own rule (composer.js ringLow). */

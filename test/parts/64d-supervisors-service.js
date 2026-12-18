@@ -209,7 +209,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await w.svc.pass();
     const waits = w.delivered.filter(([, t]) => /is waiting for the user/.test(t));
     eq([waits.map(([k]) => k), (/  Waiting on .*/.exec(waits[0] ? waits[0][1] : '') || [''])[0]], [[SUP], '  Waiting on the user\'s answer to a permission prompt for Bash: npm test'],
-      'a wait is told to the lead alone, naming the call it asks to approve with its command, as Claude Code Plus words it');
+      'a wait is told to the lead alone, naming the call it asks to approve with its command');
     w.delivered.length = 0;
 
     /* A turn the user typed in the conversation after the supervisor's message: told as the user's, with the first line

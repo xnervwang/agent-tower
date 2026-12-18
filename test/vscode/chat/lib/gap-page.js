@@ -431,7 +431,7 @@ async function run(t) {
   let long = f[f.length - 1];
   check(!!long && long.lines === 14 && long.folded && long.more && !long.less && Math.abs(long.height - 8 * long.line) <= 1 && long.full > long.height,
     'a fourteen-line message folds to eight lines with Show more and no Show less', long);
-  check(!!long && long.meta >= long.line - 1 && long.meta <= long.line + 3, "a message has its time in front of its first line, as high as that line, as Claude Code Plus writes it", long);
+  check(!!long && long.meta >= long.line - 1 && long.meta <= long.line + 3, "a message has its time in front of its first line, as high as that line", long);
   check(f.slice(0, -1).every((u) => u.lines <= 8 && !u.folded && !u.more && !u.less && u.height >= u.full - 1),
     'a message of eight lines or fewer is shown whole, with neither Show more nor Show less', f.slice(0, -1));
   const eight = f[f.length - 2];
@@ -552,8 +552,8 @@ async function run(t) {
   check(!!bySetting && !!resetOff, 'agentTower.chat.focusView set to true turns Focus view on in the open chat page, and reset it is off again', { bySetting, resetOff });
 
   // G8b. With an editor beside it the log is narrow, and the time of each reply takes a line of its own, so that the
-  //      text keeps one left edge; your message's time stays at the start of its first line, as Claude Code Plus writes
-  //      it in any width; in a wide log a reply's time comes first on its first line (chat/media/chat.css).
+  //      text keeps one left edge; your message's time stays at the start of its first line
+  //      in any width; in a wide log a reply's time comes first on its first line (chat/media/chat.css).
   const metaOf = () => chat.evaluate(() => { const r = document.querySelector('#log .msg.reply .meta'); const u = document.querySelector('#log .msg.user .meta');
     const l = document.getElementById('log'); return { width: l.clientWidth, reply: r && getComputedStyle(r).float, user: u && getComputedStyle(u).float }; });
   const wide = await metaOf();

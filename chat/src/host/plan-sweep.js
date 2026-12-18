@@ -5,7 +5,7 @@
 'use strict';
 /*
  * A minute after the window starts, the plans of Codex conversations that no longer exist are deleted from Agent
- * Tower's plan folder in Codex's home, with the files beside them, as Codex Plus sweeps its own. A conversation whose
+ * Tower's plan folder in Codex's home, with the files beside them. A conversation whose
  * rollout is gone can never be resumed, so its plan is a file nothing reaches; left alone they only accumulate.
  * Deleting a conversation here removes its files at once (src/workplan removeThreadPlan); this catches the ones deleted
  * elsewhere, as by Codex itself or a terminal.

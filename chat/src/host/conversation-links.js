@@ -8,7 +8,7 @@
  * link.
  *
  * When Agent Tower offers allConversations (its docs/protocol.md), that list gives the conversations of every agent it
- * reads, as in Claude Code Plus. Agent Tower lists only the conversations open in some window, running, or keeping a
+ * reads. Agent Tower lists only the conversations open in some window, running, or keeping a
  * plan, so this extension's saved conversations are added from the backend's session list, and with Agent Tower's
  * sessionHistory (src/host.js) the rows of this window's session list too: every agent's conversations of the project,
  * those whose tab closed among them. A click on another agent's conversation goes to agentTower.openConversation: Agent
@@ -219,7 +219,7 @@ function createConversationLinks(deps) {
      * it by. It belongs to the agent whose list it is found in.
      * The lists are tried in order: the links' list; the supervisors that Agent Tower's stewardsOf() names for `from`;
      * Agent Tower's list of every conversation, waiting up to `waitMs` for it; this extension's own sessions. Resolves
-     * as open() does. With `onlyOpen`, as Claude Code Plus opens a supervisor from its label or badge, one that no
+     * as open() does. With `onlyOpen`, as a supervisor is opened from its label or badge, one that no
      * window shows and the conversation host does not hold is not opened here: Agent Tower says it is open nowhere.
      */
     async openSession(sessionId, { from = '', sourceId = '', waitMs = OPEN_WAIT_MS, onlyOpen = false } = {}) {

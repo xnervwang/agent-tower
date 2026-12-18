@@ -75,7 +75,7 @@ const asked = (x) => x && [...x.args.slice(0, 4), Object.fromEntries(Object.entr
 const split = (key) => { const i = key.indexOf(':'); return i < 0 ? ['claude-code', key] : [key.slice(0, i), key.slice(i + 1)]; };
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* A stand-in for Claude Code Plus's or Codex Plus's source, like those in Agent Tower's own cross-agent test. */
+/* A stand-in for a Claude Code or Codex source, like those in Agent Tower's own cross-agent test. */
 function standIn(id, label, sessions) {
   const calls = [], typed = [];
   const via = id === 'claude-code' ? 'command' : 'tool';
@@ -167,8 +167,8 @@ async function machine(t) {
     supervise: { madeRequest: (id, kind, text, details) => checks.madeRequest(id, kind, text, details) },
   });
   const sessionsOf = (id) => [...new Set([CX_SUP, CC_SUP, ...CELLS.map((c) => c.key)].filter((k) => split(k)[0] === id).map((k) => split(k)[1]))];
-  const cc = standIn('claude-code', 'Claude Code Plus', sessionsOf('claude-code'));
-  const codex = standIn('codex', 'Codex Plus', sessionsOf('codex'));
+  const cc = standIn('claude-code', 'Claude Code', sessionsOf('claude-code'));
+  const codex = standIn('codex', 'Codex', sessionsOf('codex'));
   const sources = { 'opencode': oc.source, 'claude-code': cc.source, codex: codex.source };
   const registry = { get: (id) => sources[id] || null };
   const confirmRequest = confirm.create({ registry, trusted: () => true, closing: () => false, verifyMs: 5000 });

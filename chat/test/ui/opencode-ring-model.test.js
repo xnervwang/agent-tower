@@ -7,8 +7,7 @@
  * The model named in the box over an OpenCode page's context ring (media/claude-composer-footer.css). OpenCode names a
  * model by its provider's long name ("Claude Haiku 4.5 (Global)"), so the name wraps onto more lines in its place left
  * of the count instead of being cut short, and the count stays at the right of the first line. A Claude Code page names
- * its model by Claude Code's short name or id, which is cut short only when it would not fit, as in Claude Code Plus's
- * box.
+ * its model by Claude Code's short name or id, which is cut short only when it would not fit.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
