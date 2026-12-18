@@ -5,15 +5,15 @@
 'use strict';
 /*
  * Each conversation's bookmarks, kept in the extension's global storage as Claude Code's panel keeps its own
- * (session-bookmarks there), one file a conversation: every tab, the sidebar and every window on this machine show the
- * same ones, and they are still there when the conversation is opened again. A bookmark is kept by what names its reply
- * in any view of the conversation, the record and the words of the user message it follows and which of the replies
- * after that message it is (src/ui/kept-marks.js), since the id a page gives a reply is its place in that page's view.
+ * (session-bookmarks there), one file per conversation, so every tab, the sidebar and every window on this machine show
+ * the same ones, and they are still there when the conversation is opened again. A bookmark names its reply in a way
+ * that holds in any view of the conversation: the record and words of the user message before it, and which reply
+ * after that message it is (src/ui/kept-marks.js). The id a page gives a reply is only its place in that page's view.
  *
  *   createBookmarkStore({ dir, log })   dir: the folder, made when the first bookmark is kept
  *     get(id)          the conversation's bookmarks, [{ messageId, nth, said }], or null when none were ever kept for it
- *     set(id, marks)   keeps them, the newest MARKS_MAX; [] is kept as well, as the user's having taken them all off
- *     drop(ids)        forgets a deleted conversation's, an id or a list of them
+ *     set(id, marks)   keeps the newest MARKS_MAX of them, an empty list included
+ *     drop(ids)        forgets the bookmarks of deleted conversations: one id or a list of them
  */
 const fs = require('fs');
 const path = require('path');

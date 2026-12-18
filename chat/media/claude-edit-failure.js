@@ -20,10 +20,11 @@
  *   down for one of those last reasons says it the same way (refusalSentence). claude-tool-notes.js draws the line and
  *   folds the result's words under it.
  * - The result's words in a box above the change's lines and joined to them, its OUT label read only by a screen
- *   reader (paint); and no lines at all for an edit whose old and new text are the same. Any other failed call's box
- *   of the result's words has that label read only by a screen reader too, and the same edge, while it is all the box
- *   shows; a Glob's, a Grep's, a Skill's, a WebFetch's and a WebSearch's shows only that (RESULT_ONLY), as the panel's
- *   card of one draws no input. One that still shows its input is marked so (WITH_INPUT) and keeps both labels.
+ *   reader (paint); and no lines at all for an edit whose old and new text are the same, while a notebook cell's
+ *   source stays under them. Any other failed call's box of the result's words has that label read only by a screen
+ *   reader too, and the same edge, while it is all the box shows; a Glob's, a Grep's, a Skill's, a WebFetch's and a
+ *   WebSearch's shows only that (RESULT_ONLY), as the panel's card of one draws no input. One that still shows its
+ *   input is marked so (WITH_INPUT) and keeps both labels.
  *
  * The page loads it as window.ClaudeEditFailure before claude-tool-notes.js and chat.js; the tests require it.
  */
@@ -194,8 +195,10 @@
     return reasonSentence(it);
   }
 
-  /* Whether change `change` adds or removes a line. */
-  const changes = (change) => !!change && Array.isArray(change.rows) && change.rows.some((r) => r && (r.k === '+' || r.k === '-'));
+  /* Whether change `change` adds or removes a line, or is a whole text shown as it is: a notebook cell's source
+     (src/ui/view-model.js cellChange), which the panel's row keeps under a failure's words. */
+  const changes = (change) => !!change && Array.isArray(change.rows)
+    && (change.rows.some((r) => r && (r.k === '+' || r.k === '-')) || (change.whole === true && change.rows.length > 0));
 
   /*
    * A failed row's boxes (chat.js entry: el, bodyBox, diffBox, outBox, inBox) for `item` on a page of agent `agent`:

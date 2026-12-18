@@ -7,7 +7,8 @@
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-running-rows]`, used by the window
  * test of a background command's row, a subagent's call row and a background task's end on a Claude Code page
  * (lib/claude-running-rows.js). The model runs a command in the background with Bash's run_in_background, then starts a
- * subagent in the foreground with Agent, whose input names the subagent's type before its description. The subagent's
+ * subagent in the foreground with Agent, whose input names the subagent's type, one of its own (Explore), before its
+ * description. The subagent's
  * latest step is a Bash call, which runs until the window step opens the gate RUN.agentEnd: then it answers, the Agent
  * call gets its result and the turn ends. Once the step opens the gate RUN.commandEnd the command's task ends, and the
  * program begins a turn of its own for it, as it does once no turn is running. The messages are what Claude Code
@@ -20,7 +21,7 @@ const { VERSION } = require('../claude-stand-in');
 const RUN = Object.freeze({
   opening: 'I will sleep in the background and count the files with a subagent.',
   command: Object.freeze({ command: 'sleep 900', description: 'Sleep in background for fifteen minutes', run_in_background: true }),
-  agent: Object.freeze({ subagent_type: 'general-purpose', description: 'Count expense files', prompt: 'Count the files under expenses, then say how many.' }),
+  agent: Object.freeze({ subagent_type: 'Explore', description: 'Count expense files', prompt: 'Count the files under expenses, then say how many.' }),
   step: Object.freeze({ command: 'sleep 60', description: 'Sleep for 60 seconds' }),
   report: 'There are 3 files.',
   closing: 'The subagent counted 3 files.',

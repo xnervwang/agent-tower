@@ -10,11 +10,10 @@
  * set it gets the same from either way of sending.
  *
  * It is read where Claude Code reads its settings: the managed settings (managed-settings.json and the files of
- * managed-settings.d), the project's .claude/settings.local.json and .claude/settings.json in the conversation's folder,
- * and settings.json in Claude Code's configuration folder (the user's). As Claude Code takes it, a
- * refusal in any of them wins, then a hold; a project may only tighten, so its accept does not count; and a value that
- * is none of the three counts as a hold, or as a refusal in the managed settings. A file that cannot be read sets
- * nothing.
+ * managed-settings.d), the project's .claude/settings.local.json and .claude/settings.json in the conversation's
+ * folder, and settings.json in Claude Code's configuration folder (the user's). As Claude Code takes it, a refusal in
+ * any of them wins, then a hold; a project may only tighten, so its accept does not count; and a value that is none of
+ * the three counts as a hold, or as a refusal in the managed settings. A file that cannot be read sets nothing.
  */
 const fs = require('fs');
 const path = require('path');

@@ -19,12 +19,12 @@
  *
  * OpenCode says nothing of how long the model thought. Live, a thought runs from its first chunk until an event of
  * another kind comes, or a chunk of another reply's thinking, or the turn ends: then a reasoning event without words
- * gives its `durationMs`, as Claude Code's engine gives it after a thinking block that streamed, so that a page drawn
+ * carries its `durationMs`, the way Claude Code's engine reports a thinking block that streamed, so that a page drawn
  * again from the conversation's events still writes "Thought for Ns". A replay's comes from the export (times.js).
  *
  * OpenCode 2.x reports a retry it has scheduled as a session_info_update whose _meta["opencode/retry"] holds the next
  * attempt, and clears it with null when that attempt starts. Each becomes a `retry` event; the clearing one has
- * attempt 0. A retry names why, as the Claude Code panel does (retryReason()), or else gives the error's words.
+ * attempt 0. A retry carries its reason in the Claude Code panel's terms (retryReason()), or else the error's message.
  *
  * With the client capability session.compaction, 2.x reports compacting as compaction_update (in_progress, then
  * completed with the summary, failed or cancelled) and streams the summary in compaction_summary_chunk; these become
@@ -68,7 +68,7 @@ const DEFAULT_TITLE = /^(New session|Child session) - \d{4}-\d\d-\d\dT[\d:.]+Z$/
 const TOOLS_KEPT = 2000;
 const INPUT_KEPT = 2000;
 const RETRY_META = 'opencode/retry';
-/* The events that end a thought the model is writing (timeThoughts()), besides a chunk of another reply's thinking. */
+/* The kinds of event that end the thought the model is writing (timeThoughts()). */
 const ENDS_THOUGHT = new Set(['text', 'toolCall', 'toolResult', 'userMessage', 'compaction', 'permission', 'turnEnd']);
 
 function normalizeTitle(t) {
@@ -136,7 +136,7 @@ const PLUGIN_NOTE = /^\s*<system-update>/;
 const KIND_TOOL = Object.freeze({ execute: 'bash', edit: 'edit', delete: 'delete', move: 'move', read: 'read', search: 'search', fetch: 'webfetch', think: 'think' });
 
 /* 2.x names the tool; 1.x puts the name in the first title of a live call but a human title (`ls -la`) in replays. */
-/* Whether call `t` runs a shell command: OpenCode 1's bash, OpenCode 2's shell, or a call of the execute kind. */
+/* Whether call `t` runs a shell command: OpenCode 1's bash, OpenCode 2's shell, or any call of kind 'execute'. */
 const SHELL_TOOLS = new Set(['bash', 'shell']);
 const isShell = (t) => SHELL_TOOLS.has(t.name) || t.kind === 'execute';
 
@@ -238,14 +238,16 @@ function pathOfUri(uri) {
 /* OpenCode's lines for a selection sent with its text (2.4.1, `Wh()`): "\n[<absolute path>:<line>]\n<text>". */
 const SELECTION_PART = /\n\[((?:[A-Za-z]:)?[\\/][^\]\n]*?)(?::(\d+))?\]\n/g;
 
-/* { text, shown }: the replayed text up to the first selection OpenCode wrote into it, and those selections. */
+/* { text, shown }: the replayed text up to the first selection OpenCode wrote into it, and those selections, each
+   with the text that went for it: its "[<path>:<line>]" line and its lines, up to the next one. */
 function splitSelections(text) {
   const t = String(text || '');
   const found = [...t.matchAll(SELECTION_PART)];
   if (!found.length) return { text: t, shown: [] };
-  const shown = found.map((m) => {
+  const shown = found.map((m, i) => {
     const name = m[1].split(/[\\/]/).pop();
-    return { kind: 'selection', name: m[2] ? `${name}:${m[2]}` : name, path: m[1] };
+    const sent = t.slice(m.index + 1, i + 1 < found.length ? found[i + 1].index : t.length);
+    return { kind: 'selection', name: m[2] ? `${name}:${m[2]}` : name, path: m[1], text: sent };
   });
   return { text: t.slice(0, found[0].index), shown };
 }
@@ -286,12 +288,13 @@ function attachmentOf(content) {
 }
 
 /*
- * Why OpenCode retries, in the reasons the Claude Code panel names on its working line (media/retry-note.js REASONS),
- * from the ProviderError `pe` of the retry's error `e` ({ type, message, status }): 'overloaded' for a rate limit or a
- * status of 429 or 529, as the panel names Anthropic's overloaded status; 'serverError' for any other status of 500 or
- * above, or an error of no particular kind and no status; '' for any other, such as a failed sign-in, a model not
- * enabled or another status under 500, which the retry then tells in its own words. A provider OpenCode could not
- * reach (2.x's provider.transport) is no server's error, so it is told in its words too.
+ * The reason for an OpenCode retry, as one of those the Claude Code panel shows on its working line
+ * (media/retry-note.js REASONS), from the ProviderError `pe` of the retry's error `e` ({ type, message, status }):
+ * 'overloaded' for a rate limit or a status of 429 or 529, as the panel calls Anthropic's overloaded status;
+ * 'serverError' for any other status of 500 or above, or an error of no particular kind and no status; '' for any
+ * other, such as a failed sign-in, a model not enabled or another status under 500, whose retry then shows the error's
+ * own message. A provider OpenCode could not reach (2.x's provider.transport) is not a server error, so its message is
+ * shown too.
  */
 function retryReason(pe, e) {
   const status = e && typeof e === 'object' ? Number(e.status) || 0 : 0;
@@ -302,8 +305,7 @@ function retryReason(pe, e) {
   return '';
 }
 
-/* AgentEvent retry from the value of _meta["opencode/retry"]: { attempt, nextRetryAt, error: { type, message, status } },
-   with the `reason` retryReason() gives, or else the error's words as `cause`. */
+/* AgentEvent retry from _meta["opencode/retry"]: { attempt, nextRetryAt, error: { type, message, status } }. */
 function retryEvent(r, at) {
   if (!r || typeof r !== 'object') return { type: 'retry', attempt: 0, at };
   const e = r.error;
@@ -414,9 +416,8 @@ function createMapper({ now = Date.now } = {}) {
   const tools = new Map();
   const summaries = new Map();
 
-  /* `out` with a reasoning event without words, saying how long the thought took, before the event that ends the
-     thought that is open; live only. A chunk of thinking ends it when both name their replies and the replies differ,
-     as a page then starts a thinking row of its own (view-model.js addDelta). */
+  /* `out`, with the open thought timed as the top of this file says; live only. A chunk of thinking ends the thought
+     when the two name different replies, as a page then starts a new thinking row (view-model.js addDelta). */
   function timeThoughts(out) {
     if (replaying || (!thought && !out.some((e) => e.type === 'reasoning'))) return out;
     const timed = [];

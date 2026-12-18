@@ -20,11 +20,11 @@
  * theirs was ever here. `answer` is what the user picked when asked whether to uninstall the old extensions, asked once
  * on this machine, and `asking` the extension host whose window shows the question now, so that a window starting
  * meanwhile does not ask too. `told` is when a window first said what came over, in that question or, with none of the
- * old extensions left to ask about, in a notice of its own, so that the notice is said once on this machine. `keys` is
- * when Agent Plus's commands in the key bindings were last looked for and renamed (gather.js gatherKeys): a machine
- * whose record was done before that step existed has it done once on its own (run.js). `localKeys` is when a remote
- * window said that the key bindings of the computer it is shown on are out of reach (index.js tellLocalKeys). It is
- * written whole to a temporary name and renamed into place, so a reader sees one or the other.
+ * old extensions left to ask about, in a notice of its own, so that the notice is shown only once on this machine.
+ * `keys` is when Agent Plus's commands in the key bindings were last looked for and renamed (gather.js gatherKeys, or
+ * run.js). `localKeys` is when a remote window said that the key bindings of the computer it is shown on are out of
+ * reach (index.js tellLocalKeys). It is written whole to a temporary name and renamed into place, so a reader sees one
+ * or the other.
  */
 const crypto = require('crypto');
 const fs = require('fs');

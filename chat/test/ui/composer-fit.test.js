@@ -46,18 +46,22 @@ const PILL_EM = 13;
  * fit; on a line the send group grows to its own width before the spacer does, and the pill grows from 52px to its own.
  * `look(steps)` reads it as composer-fit.js reads the page, `lines(steps)` gives the lines from the bottom up.
  */
-function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = false, clock = 44, mode = 46 }) {
+function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = false, clock = 44, mode = 46, whole = true }) {
+  const OWN = ['info', 'focus', 'sound'];
   function layout(steps) {
     const has = (s) => steps.includes(s);
     const up = (s) => steps.length > 0 && has(s);
+    /* The page's own buttons gone up, the leftmost first: all of them with / (menu), else as many as the icon steps. */
+    const lifted = steps.filter((s) => F.ICONS.includes(s)).length;
+    const ownUp = (i) => up('menu') || i < lifted;
     const part = (name, w, more = {}) => ({ name, w, ...more });
     const clockPart = warm && !(has('countdown')) ? part('clock', clock) : cold ? part('clock', 26) : null;
     const pillNeed = pill - (has('word') ? word : 0);
     const buttons = [part('attach', 26), up('menu') ? null : part('slash', 26), up('readings') ? null : part('ring', 26), part('spacer', 0, { grow: 1 }),
-      up('readings') ? null : clockPart, ...['info', 'focus', 'sound'].map((n) => (up('menu') ? null : part(n, 26))),
+      up('readings') ? null : clockPart, ...OWN.map((n, i) => (ownUp(i) ? null : part(n, 26))),
       part('send', 54, { grow: 999999, max: MODE_PARTS + mode })].filter(Boolean);
     const upper = [part('model', model), up('menu') ? part('slash', 26) : null, up('readings') ? part('ring', 26) : null, up('readings') ? clockPart : null,
-      ...['info', 'focus', 'sound'].map((n) => (up('menu') ? part(n, 26) : null)), pill ? part('pill', 52, { grow: 1, max: pillNeed }) : null].filter(Boolean);
+      ...OWN.map((n, i) => (ownUp(i) ? part(n, 26) : null)), pill ? part('pill', 52, { grow: 1, max: pillNeed }) : null].filter(Boolean);
     const lines = [];
     for (const group of [buttons, upper]) {
       let line = null;
@@ -91,6 +95,7 @@ function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = fa
     return { off: where(lines, 'send') !== where(lines, 'attach'), modeCut: Math.max(0, mode - shown), modeShown: shown, font: 13,
       warm: !!c && warm && !steps.includes('countdown'), readings: 28 + (c ? c.w + GAP : 0), room: width - end + give, roomNoWord: width - end + giveNoWord,
       wordCut: !!p && !steps.includes('word') && over > 1,
+      icons: steps.includes('menu') ? 0 : OWN.length - Math.min(OWN.length, steps.filter((s) => F.ICONS.includes(s)).length), whole,
       /* What an earlier reading of the row gave, so that the same model checks it too. */
       pillCut: !!p && over > 1, modelCut: get(lines, 'model').w < model, upWrapped: where(lines, 'pill') > where(lines, 'model'), modelLines: lines.length,
       has: { countdown: warm, readings: true, word: !!pill, menu: true } };
@@ -103,58 +108,64 @@ function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = fa
 const SIDE = 234;
 const NARROWER = 185;
 
-test('289 pixels wide with nothing selected the cache\'s minutes go and the ring goes up; the / button stays on the buttons\' line where the mode, Manual, is cut by no more than it shows', () => {
+test('289 pixels wide with nothing selected the cache\'s minutes go and the ring goes up, then the information button, so that the mode, Manual, is whole; + and / stay first on the buttons\' line', () => {
   const row = rowOf({ width: SIDE });
+  /* With the panel's own two steps alone the mode is still cut short. */
+  assert.ok(row.look(['countdown', 'readings']).modeCut > 0);
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['countdown', 'readings']);
-  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring']]);
-  const m = row.look(steps);
-  assert.ok(m.modeCut > 0 && m.modeCut <= m.modeShown, `the mode cut short, by no more than it shows (${m.modeCut} of ${m.modeCut + m.modeShown})`);
+  assert.deepEqual(steps, ['countdown', 'readings', 'icon1']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info']]);
+  assert.equal(row.look(steps).modeCut, 0, 'Manual whole');
   /* A mode with words short enough to fit keeps them, and nothing else moves. */
   assert.deepEqual(F.lower(rowOf({ width: SIDE, mode: 28 }).look), ['countdown', 'readings']);
 });
 
-test('289 pixels wide with lines selected the pill says "3 lines" after the ring, whole, on the model\'s line', () => {
+test('289 pixels wide with lines selected the pill says "3 lines" after the ring and the information button on the model\'s line, cut short there down to its least width rather than the mode', () => {
   const row = rowOf({ width: SIDE, pill: 135 });
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['countdown', 'readings', 'word']);
-  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring', 'pill']]);
-  assert.ok(row.widths(steps).pill >= row.pillNeed(steps), '"3 lines" whole');
-  assert.equal(row.widths(steps).model, 105, 'the model\'s name whole');
+  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'word']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info', 'pill']]);
+  assert.equal(row.look(steps).modeCut, 0, 'Manual whole');
+  const w = row.widths(steps);
+  assert.ok(w.pill >= 52 && w.pill < row.pillNeed(steps), `"3 lines" cut short, no narrower than its least width (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.equal(w.model, 105, 'the model\'s name whole');
 });
 
-test('289 pixels wide with the cache cold and lines selected, the ring and the watch go up and the pill is cut short, not the model\'s name', () => {
+test('289 pixels wide with the cache cold and lines selected, the ring, the watch and the information button go up, the mode whole, and the pill, with no room left there, has a line of its own over them, whole', () => {
   const row = rowOf({ width: SIDE, pill: 135, warm: false, cold: true });
+  /* With the panel's own steps alone the pill is cut short on the model's line, and the mode too. */
+  const panel = row.look(['readings', 'word']);
+  assert.ok(panel.modeCut > 0 && panel.pillCut);
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['readings', 'word']);
-  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring', 'clock', 'pill']]);
+  assert.deepEqual(steps, ['readings', 'icon1']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'clock', 'info'], ['pill']]);
   const w = row.widths(steps);
   assert.equal(w.model, 105, 'the model\'s name whole');
-  assert.ok(w.pill < row.pillNeed(steps) && w.pill >= 52, `the pill cut short (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.equal(row.look(steps).modeCut, 0, 'Manual whole');
+  assert.ok(w.pill >= row.pillNeed(steps), `the pill whole (${w.pill} of ${row.pillNeed(steps)})`);
   /* As the model lays them out, chat.css: the name in its own width and the pill growing into what is left. */
   assert.doesNotMatch(STEP_RULES, /\.model-pill \{[^}]*flex:/, 'the name given no flex of its own once steps are taken');
   assert.doesNotMatch(STEP_RULES, /\.ctx-pill \{[^}]*flex: none/, 'the pill not held whole');
 });
 
-test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks: the ring takes less room than the mode lacks', () => {
+test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks: the ring takes less room than the mode lacks; then the information button, so that the mode is whole', () => {
   const row = rowOf({ width: 302, model: 197, pill: 135, warm: false, cold: false, mode: 121.3 });
   const first = row.look([]);
   assert.ok(first.readings < first.modeCut, `leaving the pill's word out first is not picked: the ring's ${first.readings}px is less than the mode's ${first.modeCut}px cut`);
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['readings', 'word']);
-  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'info', 'focus', 'sound', 'send'], ['model', 'ring', 'pill']]);
+  assert.deepEqual(steps, ['readings', 'icon1']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info'], ['pill']]);
   const w = row.widths(steps);
   assert.equal(w.model, 197, 'the model\'s name whole');
-  assert.ok(w.pill < row.pillNeed(steps) && w.pill >= 52, `"3 lines" cut short on the model's line, as the panel's pill may be down to 52px (${w.pill} of ${row.pillNeed(steps)})`);
-  const m = row.look(steps);
-  assert.ok(m.modeCut < first.modeCut && m.modeCut <= m.modeShown, `the mode cut by less once the ring is up, and by no more than it shows, so / stays (${m.modeCut} of ${m.modeCut + m.modeShown})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, the model's line having no room for its 52px (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.equal(row.look(steps).modeCut, 0, 'Ask before edits whole');
 });
 
-test('240 pixels wide with lines selected, three lines with every part whole: the buttons beside / and the pill over the model\'s name, / and the ring', () => {
+test('240 pixels wide with lines selected, three lines with every part whole: + and / with the sound button, the mode and the send button; the model\'s name, the ring and the information button over them; Focus view and the pill on top', () => {
   const row = rowOf({ width: NARROWER, pill: 135 });
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['countdown', 'readings', 'menu', 'word']);
-  assert.deepEqual(row.lines(steps), [['attach', 'send'], ['model', 'slash', 'ring'], ['info', 'focus', 'sound', 'pill']]);
+  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'icon2']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'sound', 'send'], ['model', 'ring', 'info'], ['focus', 'pill']]);
   const w = row.widths(steps);
   const m = row.look(steps);
   assert.ok(w.model === 105 && w.pill >= row.pillNeed(steps) && m.modeCut === 0 && !m.off, 'the model\'s name, "3 lines" and the mode whole, the send button on its line');
@@ -163,9 +174,34 @@ test('240 pixels wide with lines selected, three lines with every part whole: th
 test('240 pixels wide with nothing selected, the same three lines without the pill, the mode whole', () => {
   const row = rowOf({ width: NARROWER });
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['countdown', 'readings', 'menu']);
-  assert.deepEqual(row.lines(steps), [['attach', 'send'], ['model', 'slash', 'ring'], ['info', 'focus', 'sound']]);
+  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'icon2']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'sound', 'send'], ['model', 'ring', 'info'], ['focus']]);
   assert.equal(row.look(steps).modeCut, 0);
+});
+
+test('on a Claude Code or OpenCode page the mode keeps its words whole: the page\'s own buttons go up one at a time, the leftmost first, before the / button, which goes up only once they all have; a page that does not keep them whole leaves a mode cut by no more than it shows', () => {
+  const m = { off: false, modeCut: 4, modeShown: 80, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false, whole: true, icons: 3 };
+  assert.equal(F.next(m, []), 'icon1', 'a mode cut by a little takes the first of them up');
+  assert.equal(F.next({ ...m, icons: 2 }, ['icon1']), 'icon2', 'then the next');
+  assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'icon2', 'icon3']), 'menu', 'with none of them left on the buttons\' line, the / button');
+  assert.equal(F.next({ ...m, off: true, modeCut: 0, icons: 1 }, []), 'icon1', 'the send button off its line takes them up too');
+  assert.equal(F.next({ ...m, modeCut: 0 }, []), null, 'a mode with its words whole moves nothing');
+  assert.equal(F.next({ ...m, whole: false }, []), null, 'a page that does not keep them whole leaves a mode that keeps most of its words as it is');
+  assert.equal(F.next({ ...m, whole: false, modeCut: 90, modeShown: 20 }, []), 'menu', 'and takes the / button for one cut by more than it shows, its own buttons with it');
+  /* + and / stay first on the buttons' line at every width of the row above, the buttons gone up being the leftmost
+     of the page's own. */
+  for (const width of [SIDE, NARROWER, 260, 300]) {
+    for (const pill of [0, 135]) {
+      const row = rowOf({ width, pill });
+      const steps = F.lower(row.look);
+      const lines = row.lines(steps);
+      assert.deepEqual(lines[0].slice(0, 2), ['attach', 'slash'], `${width}px${pill ? ' with lines selected' : ''}: + and / first on the buttons' line (${JSON.stringify(lines)})`);
+      const own = ['info', 'focus', 'sound'];
+      const down = own.filter((n) => lines[0].includes(n));
+      assert.deepEqual(down, own.slice(own.length - down.length), `${width}px: the ones left on the buttons' line are the rightmost (${JSON.stringify(lines)})`);
+      assert.equal(row.look(steps).modeCut, 0, `${width}px: the mode whole`);
+    }
+  }
 });
 
 /*
@@ -176,15 +212,18 @@ test('240 pixels wide with nothing selected, the same three lines without the pi
  * (/, the ring, the other buttons); each starts a new line above when the line it would go on is full. `look(steps)`
  * reads the row as composer-fit.js reads the page, its lines counted from the name's up.
  */
-function sideCellOf({ left = 22, right = 240, model, mode }) {
+function sideCellOf({ left = 22, right = 240, model, mode, whole = true }) {
   const MODE_OWN = 32;
+  const OWN = ['info', 'focus', 'sound'];
   return (steps) => {
     const up = (s) => steps.includes(s);
+    /* The page's own buttons gone up, the leftmost first. */
+    const lifted = up('menu') ? OWN.length : Math.min(OWN.length, steps.filter((s) => F.ICONS.includes(s)).length);
     const before = left + (3 - (up('menu') ? 1 : 0) - (up('readings') ? 1 : 0)) * 28;
-    const room = right - 26 - 4 - (before + 2 + (up('menu') ? 0 : 3) * 28);
+    const room = right - 26 - 4 - (before + 2 + (OWN.length - lifted) * 28);
     const shown = Math.max(0, Math.min(mode, room) - MODE_OWN);
     const upper = [['model', model], ...(up('menu') ? [['slash', 26]] : []), ...(up('readings') ? [['ring', 26]] : []),
-      ...(up('menu') ? [['info', 26], ['focus', 26], ['sound', 26]] : [])];
+      ...OWN.slice(0, lifted).map((n) => [n, 26])];
     const lines = [[]];
     let x = left, nameEnd = left;
     for (const [name, w] of upper) {
@@ -194,39 +233,40 @@ function sideCellOf({ left = 22, right = 240, model, mode }) {
       if (lines.length === 1) nameEnd = x - 2;
     }
     return { off: room < MODE_OWN, modeCut: Math.max(0, mode - MODE_OWN - shown - 1), modeShown: shown, font: 13, warm: false, readings: 28,
-      room: right - nameEnd, roomNoWord: right - nameEnd, wordCut: false, lines };
+      room: right - nameEnd, roomNoWord: right - nameEnd, wordCut: false, lines, icons: OWN.length - lifted, whole };
   };
 }
 
-test('at 262 pixels an OpenCode page in Ask before edits moves up the ring and then / with the buttons beside it, as the panel does there for any mode that loses more than it still shows, its own Manual included; only a mode as short as Auto stays shortened on the buttons\' line', () => {
+test('at 262 pixels an OpenCode page in Ask before edits moves up the ring and then its own information, Focus view and sound buttons one at a time, the leftmost first, until the mode is whole; + and / stay together at the bottom', () => {
   /* An OpenCode page as the window lays it out: its name with its variant is 197.4px and Ask before edits 121.3px, too
      wide for the buttons' line, so the send button is pushed off it. The ring has no room after the name but goes up
-     anyway, leaving the mode none of its words; then / and the buttons beside it go up, because the mode still loses
-     more than it shows, onto a line over the name, since the name's line has no room for them either. That makes three
-     lines, with the mode whole. */
+     anyway, onto a line over the name; then the page's own buttons go up after it, one at a time, while the mode is
+     still cut. That makes three lines, the mode whole and + and / at the bottom beside it, the / button not taken up. */
   const opencode = sideCellOf({ model: 197.4, mode: 121.3 });
   assert.equal(opencode([]).off, true, 'the send button off the buttons\' line before any step');
   const steps = F.lower(opencode);
-  assert.deepEqual(steps, ['readings', 'menu']);
-  assert.deepEqual(opencode(steps).lines, [['model'], ['slash', 'ring', 'info', 'focus', 'sound']]);
+  assert.deepEqual(steps, ['readings', 'icon1', 'icon2', 'icon3']);
+  assert.deepEqual(opencode(steps).lines, [['model'], ['ring', 'info', 'focus', 'sound']]);
   assert.equal(opencode(steps).modeCut, 0, 'Ask before edits whole');
-  /* A Claude Code page at the same width, with a 109.7px name. Manual (72.2px) takes the same two steps and three
-     lines, some buttons after the name and the rest over it, as the panel's footer does in Manual. Auto (57.7px) takes
-     only the ring's step and two lines; the mode is cut to its first letter, losing no more than it still shows, as in
-     the panel's footer in Auto. */
-  const manual = sideCellOf({ model: 109.7, mode: 72.2 });
-  assert.deepEqual(F.lower(manual), ['readings', 'menu']);
-  assert.deepEqual(manual(['readings', 'menu']).lines, [['model', 'slash', 'ring', 'info'], ['focus', 'sound']]);
-  const auto = sideCellOf({ model: 109.7, mode: 57.7 });
-  assert.deepEqual(F.lower(auto), ['readings']);
-  const a = auto(['readings']);
-  assert.deepEqual(a.lines, [['model', 'ring']]);
-  assert.ok(a.modeCut > 0 && a.modeCut <= a.modeShown && a.modeShown === 14, `Auto loses no more than it still shows (${a.modeCut} of ${a.modeCut + a.modeShown})`);
-  /* The same OpenCode name with a mode as short as Auto: the ring has no room after the name and goes up over it,
-     and the mode then loses no more than it still shows, as the panel lays out its own footer with so long a name. */
+  /* A Claude Code page at the same width, with a 109.7px name: Manual (72.2px) and Auto (57.7px) take the ring's step
+     and then the information button, two lines, the mode whole. */
+  for (const mode of [72.2, 57.7]) {
+    const cell = sideCellOf({ model: 109.7, mode });
+    assert.deepEqual(F.lower(cell), ['readings', 'icon1'], `a ${mode}px mode`);
+    const c = cell(['readings', 'icon1']);
+    assert.deepEqual(c.lines, [['model', 'ring', 'info']]);
+    assert.equal(c.modeCut, 0, `the ${mode}px mode whole`);
+  }
+  /* The same OpenCode name with a mode as short as Auto: the ring goes up over the name, then the information button. */
   const shortMode = sideCellOf({ model: 197.4, mode: 57.7 });
-  assert.deepEqual(F.lower(shortMode), ['readings']);
-  assert.deepEqual(shortMode(['readings']).lines, [['model'], ['ring']]);
+  assert.deepEqual(F.lower(shortMode), ['readings', 'icon1']);
+  assert.deepEqual(shortMode(['readings', 'icon1']).lines, [['model'], ['ring', 'info']]);
+  /* Where the page does not keep the mode whole, the panel's own steps: the ring, then / with the buttons beside it for
+     a mode that loses more than it shows, and Auto left cut short by no more than it shows. */
+  assert.deepEqual(F.lower(sideCellOf({ model: 197.4, mode: 121.3, whole: false })), ['readings', 'menu']);
+  const a = sideCellOf({ model: 109.7, mode: 57.7, whole: false });
+  assert.deepEqual(F.lower(a), ['readings']);
+  assert.ok(a(['readings']).modeCut > 0 && a(['readings']).modeCut <= a(['readings']).modeShown);
 });
 
 test('in a box where the buttons fit under the model\'s name, as with an editor beside the chat, nothing moves', () => {
@@ -244,18 +284,20 @@ test('in a box where the buttons fit under the model\'s name, as with an editor 
  * name (`model` wide) over it, with the ring and the watch after it once they go up. `look(steps)` reads it as
  * composer-fit.js reads the page.
  */
-function cellOf({ left = 22, right = 324, model, mode, more = 3, clock = false }) {
+function cellOf({ left = 22, right = 324, model, mode, more = 3, clock = false, whole = true }) {
   const MODE_OWN = 32;
   return (steps) => {
     const up = steps.includes('readings');
+    const lifted = steps.includes('menu') ? more : Math.min(more, steps.filter((s) => F.ICONS.includes(s)).length);
     const watch = clock ? 28 : 0;
     const before = left + 3 * 28 - (up ? 28 : 0);
-    const room = right - 26 - 4 - (more * 28 + (up ? 0 : watch)) - (before + 2);
+    const room = right - 26 - 4 - ((more - lifted) * 28 + (up ? 0 : watch)) - (before + 2);
     const words = mode - MODE_OWN;
     const shown = Math.max(0, Math.min(mode, room) - MODE_OWN);
-    const end = left + model + (up ? 28 + watch : 0);
+    const end = left + model + (up ? 28 + watch : 0) + lifted * 28;
     return { off: room < MODE_OWN, modeCut: Math.max(0, words - shown - 1), modeShown: shown, font: 13, warm: false, readings: 28 + watch,
-      room: right - end, roomNoWord: right - end, wordCut: false, ring: up ? { line: 'model', x: left + model + 2 } : { line: 'buttons', x: left + 2 * 28 } };
+      room: right - end, roomNoWord: right - end, wordCut: false, ring: up ? { line: 'model', x: left + model + 2 } : { line: 'buttons', x: left + 2 * 28 },
+      icons: more - lifted, whole };
   };
 }
 
@@ -268,11 +310,15 @@ test('346 pixels wide, the ring goes after the model\'s name where the mode\'s w
   const m = opencode(steps);
   assert.equal(m.modeCut, 0, 'the words whole once the ring is up');
   assert.deepEqual(m.ring, { line: 'model', x: 221.4 }, 'the ring right after the model\'s name');
-  /* In a side bar, where the history button is on the buttons' line too: the same step alone, the mode then cut by no
-     more than it shows (102px of its 121.3 in the window), as the panel leaves such a mode as it is. */
+  /* In a side bar, where the history button is on the buttons' line too: the ring's step and then the history button,
+     the first of the page's own, so that the mode is whole; where the page does not keep the mode whole, the ring's
+     step alone, the mode cut by no more than it shows (102px of its 121.3 in the window). */
   const opencodeSide = cellOf({ model: 197.4, mode: 121.3, more: 4 });
-  assert.deepEqual(F.lower(opencodeSide), ['readings']);
-  const ms = opencodeSide(['readings']);
+  assert.deepEqual(F.lower(opencodeSide), ['readings', 'icon1']);
+  assert.equal(opencodeSide(['readings', 'icon1']).modeCut, 0);
+  const legacy = cellOf({ model: 197.4, mode: 121.3, more: 4, whole: false });
+  assert.deepEqual(F.lower(legacy), ['readings']);
+  const ms = legacy(['readings']);
   assert.ok(ms.modeCut > 0 && ms.modeCut <= ms.modeShown && ms.modeShown + 32 === 102, `cut by no more than it shows (${ms.modeCut} of ${ms.modeCut + ms.modeShown})`);
   /* The panel's own modes at the same width: Manual 71.2px and Accept edits 99px fit, so nothing moves and the ring
      stays at x 78; a mode wider than the 102px the mode has there takes the step, as the panel's Bypass permissions does. */
@@ -295,7 +341,7 @@ test('each step is picked from the row as it reads after the steps before it, an
   const m = { off: true, modeCut: 0, modeShown: 0, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false };
   assert.deepEqual(F.lower((steps) => { seen.push(steps.join(' ')); return m; }), ['menu']);
   assert.deepEqual(seen, ['', 'menu'], 'each look has the steps taken before it, and menu picked again ends it');
-  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills']);
+  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills', 'icon1', 'icon2', 'icon3', 'icon4']);
   const base = { off: false, modeCut: 20, modeShown: 40, font: 13, warm: false, readings: 28, room: 0, roomNoWord: 0, wordCut: false };
   assert.equal(F.next({ ...base, warm: true }, []), 'countdown', 'the warm minutes first');
   assert.equal(F.next({ ...base, room: 28 }, []), 'readings', 'the ring where the model\'s line has room for it');
@@ -317,6 +363,14 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 3;/);
   assert.match(block, /#tools\[data-lowered\] \.ctx-pill \{\n\s*order: 4;\n\s*box-sizing: border-box;\n\s*\}/, 'the pill keeps its 52px, padding and all, to its own width, cut short before the name');
   assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill, which comes before it in the page');
+  /* On a Claude Code or OpenCode page: the page's own buttons gone up one at a time go where / and its neighbours go, in
+     the page's order, and the subagent filter's pill is on the model's line whatever the steps, last there. */
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] > \[data-up\] \{\n\s*order: 3;\n\s*\}/);
+  assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] #subBtn \{\n\s*order: 5;\n\s*\}/);
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');
+  assert.match(SCRIPT, /if \(!shown\(e\) \|\| \(whole && e\.id === 'subBtn'\)\) continue;/, 'and not counted in that line\'s room, so that coming and going it moves nothing');
+  assert.match(SCRIPT, /const OWN = Object\.freeze\(\['historyBtn', 'infoBtn', 'focusBtn', 'sound'\]\);/, 'the page\'s own buttons, in the row\'s order');
+  assert.match(SCRIPT, /const whole = document\.body\.dataset\.agent !== 'Codex';/, 'a Codex page keeps its own footer');
   assert.match(block, /#tools\[data-lowered~="countdown"\] \.cl-cache\[data-cache-window="warm"\] \{\n\s*display: none;/);
   assert.match(block, /#tools\[data-lowered~="word"\] #addSelection \.sel-word \{\n\s*display: none;/);
   assert.doesNotMatch(block, /flex: (none|999999)/, 'neither the name nor the pill is given a flex of its own here');
@@ -339,5 +393,5 @@ test('the pill keeps its last word apart, and the page loads the script after ch
   assert.match(SCRIPT, /const narrow = \(\) => getComputedStyle\(tools, '::before'\)\.content !== 'none';/, 'only where the narrow box\'s break is drawn');
   /* A wider box takes none of the steps, unless its row goes to the narrow box's lines (composer-fit-wide.test.js). */
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;/, 'each fit starts from stage 0 with no mark');
-  assert.match(SCRIPT, /if \(narrow\(\)\) \{ held = null; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);/, 'a wide box has none');
+  assert.match(SCRIPT, /if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);/, 'a wide box has none');
 });

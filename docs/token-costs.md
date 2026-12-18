@@ -31,12 +31,15 @@ In every mode except **Interface features**, skill search follows `agentTower.sk
 
 ## The first time
 
-A notice appears about 4 seconds after Agent Tower first starts in a trusted window. It reads `Some features add text to the agent's context and use tokens. Choose which Agent Tower features run. You can change this later from the token mode entry in the status bar.`
+Agent Tower shows no notice when you first install it or when you open or reload a window. The first time you send a message from any of Agent Tower's chat pages (a Claude Code, Codex or OpenCode conversation in an editor tab or the side bar, including the side bar's start page), a card appears above the message box on every open chat page in that window. Your message is sent right away. It does not wait for an answer to the card.
 
-- **Choose a Mode...**: Shows the list of modes. Picking **Custom** also opens the per-feature settings.
-- **Learn More**: Opens this chapter on GitHub in your browser.
+The card also appears on chat pages you open there until you answer it. The title is `Choose which Agent Tower features run`. Below it, the card reads `Some features add text to the agent's context and use tokens. You can change this later from the token mode entry in the status bar.`
 
-Closing the notice or leaving the list without choosing a mode keeps **All features** selected. The notice appears only once, in just one window if several start together. It does not appear if your user settings already have `agentTower.tokenMode`, for example after Agent Tower copied `agentPlus.tokenMode` from Agent Plus.
+- **Learn More**: Opens this chapter on GitHub in your browser. The link follows the text, and the card stays open.
+- **Not now**: Closes the card and keeps **All features** selected.
+- **Choose a Mode...**: Shows the list of modes. Picking **Custom** also opens the per-feature settings. Closing the list without picking a mode leaves the card open.
+
+When you pick a mode or choose **Not now**, the card closes on every chat page in that window and does not appear again. In other windows, it closes when you switch to them. Picking a mode from the token mode entry in the status bar or setting `agentTower.tokenMode` in your user settings has the same effect. If your user settings already contain `agentTower.tokenMode`, for example because Agent Tower copied `agentPlus.tokenMode` from Agent Plus, the card never appears.
 
 ## Custom: each feature's own setting
 
