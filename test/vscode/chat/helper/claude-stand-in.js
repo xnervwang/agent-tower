@@ -286,8 +286,10 @@ function main() {
     running = true;
     while (waiting.length) {
       const m = waiting.shift();
+      /* A profile that sets `productFeedbackDisabled: true` says on each turn that the organization refuses feedback. */
       out({ type: 'system', subtype: 'init', model: modelNow(), permissionMode, tools: ['Bash', 'Read', 'Agent'], cwd: process.cwd(), claude_code_version: VERSION,
-        ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}), ...base() });
+        ...(lifecycle() ? { capabilities: ['lifecycle_idle_v1', 'interrupt_send_now_v1'] } : {}),
+        ...(profile && profile.productFeedbackDisabled === true ? { product_feedback_disabled: true } : {}), ...base() });
       said(m, 'started');
       /* The replay carries the time the message is recorded at, the one its transcript record keeps, as the program's does. */
       const recordedAt = new Date().toISOString();

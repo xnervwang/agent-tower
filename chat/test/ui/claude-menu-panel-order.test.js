@@ -18,6 +18,9 @@ const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
 const MN = require('../../media/claude-model-name.js');
+const HX = require('../../src/host/claude-extras');
+const { createFakeVscode } = require('./fake-vscode');
+const { createFakeConversation } = require('./fake-conversation');
 
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
@@ -92,6 +95,24 @@ test('where the organization refuses feedback, /feedback and /bug are listed and
   assert.equal(empty.some((s) => s.includes('Report a problem')), false);
   assert.deepEqual(menu('fe', own).filter((s) => s.startsWith('Slash') || s.startsWith('Support')), ['Slash Commands: /feedback, /bug']);
   assert.equal(menu('', OWN).some((s) => s.startsWith('Support:') && s.includes('Report a problem')), true, 'otherwise Report a problem as before');
+});
+
+test('the page is given its commands again once a turn says the organization refuses feedback, so that Report a problem leaves the menu then', () => {
+  let feedback = { offered: true, savesLocally: false };
+  const conv = createFakeConversation();
+  Object.assign(conv, { engine: 'claude', id: 'conv-1', cwd: '/w', readSessionChanges: async () => ({ files: [] }), options: () => [{ id: 'mode', value: 'default' }],
+    feedback: () => feedback, submitFeedback: async () => ({}) });
+  let given = 0;
+  const x = HX.createClaudeExtras({ vscode: createFakeVscode(), conversation: conv, engine: () => null, post: () => {}, passesWords: true, onCommands: () => { given += 1; x.pageCommands(); } });
+  assert.equal(x.pageCommands().find((c) => c.name === 'feedback').slashOnly, undefined);
+  x.onEvent({ type: 'turnEnd', turnId: 't1', reason: 'endTurn' });
+  assert.equal(given, 0, 'nothing changed, nothing given again');
+  feedback = { offered: false, turnedOff: true, productDisabled: true, offNotice: 'Off.' };
+  x.onEvent({ type: 'turnStart', turnId: 't2' });
+  assert.equal(given, 1, 'given again once the field says so');
+  assert.equal(x.pageCommands().find((c) => c.name === 'feedback').slashOnly, true);
+  x.onEvent({ type: 'turnEnd', turnId: 't2', reason: 'endTurn' });
+  assert.equal(given, 1, 'and not again while it stays so');
 });
 
 test("an OpenCode page's menu keeps its own order and has no /login, /logout or /plugin rows", () => {
