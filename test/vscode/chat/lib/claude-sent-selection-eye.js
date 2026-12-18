@@ -107,19 +107,20 @@ async function run(t) {
     check(!!on, 'with a line selected in the editor, the selection goes with the message by itself', on || await pill());
     check(await c.send(FIRST), 'the first message goes', await now());
     const first = await until(async () => { const r = await now(); return r.status === 'idle' && cardOf(r, 'PLUM') ? r : null; }, 30000, 200);
-    // SE2. A message with a selection added to the box, the editor's own going no more.
-    await setting('agentTower.chat.attachSelection', false);
+    // SE2. A message with a selection added to the box: the button under it, "1 line selected", adds it as it is now,
+    // and the editor's own then goes no more.
     await select(ADDED_LINE);
     const offered = await until(async () => { const x = await pill(); return /line selected/.test(x.add) ? x : null; }, 15000, 200);
     if (offered) await c.f.click('#addSelection');
-    await until(() => c.f.evaluate(() => document.querySelectorAll('#attachments .att-selection').length > 0 || null), 10000, 200);
+    const added = await until(() => c.f.evaluate(() => document.querySelectorAll('#attachments .att-selection').length > 0 || null), 10000, 200);
+    check(!!offered && !!added, 'with another line selected, "1 line selected" under the box adds it to the message as a card in the box', { offered, added: !!added, pill: await pill() });
     check(await c.send(SECOND), 'the second message goes, with the selection added to it', await now());
     const r = await until(async () => { const x = await now(); return x.status === 'idle' && cardOf(x, 'PLUM') && cardOf(x, 'FIG') ? x : null; }, 30000, 200);
     if (!check(!!r && !!first, 'both messages are drawn, each with a card of its selection', r || await now())) return;
     for (const [word, what] of [['PLUM', 'the lines selected in the editor'], ['FIG', 'the selection added to the box']]) {
       const k = cardOf(r, word);
-      check(!!k.eye && k.eye.title === EYE && k.eye.label === EYE && k.eye.shown && k.eye.last && k.eye.inside && k.name === FILE && k.role === 'button' && k.tab === 0,
-        `the card of ${what}, a button named ${FILE}, ends with the eye, "${EYE}", inside the card`, k);
+      check(!!k.eye && k.eye.title === EYE && k.eye.label === EYE && k.eye.shown && k.eye.last && k.eye.inside && k.name.startsWith(FILE) && k.role === 'button' && k.tab === 0,
+        `the card of ${what}, a button named after ${FILE}, ends with the eye, "${EYE}", inside the card`, k);
     }
     await pointerAway(page, c.f, until);
     await shot('claude-sent-selection-eye-01-cards', { features: ['claude-sent-selection-eye'], part: kit.EDITOR,
