@@ -33,6 +33,7 @@
 const fs = require('fs');
 const path = require('path');
 const ICONS = require('./cx-icons');
+const { sideLeftAsFound } = require('./editor-room');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const FAKE = path.join(ROOT, 'test', 'fake-codex-app-server.js');
@@ -887,4 +888,6 @@ async function runSettings(t) {
   }
 }
 
-module.exports = { run, runSignIn, runSettings, readCodexPage, readCodexMenu, readLocalHover, readWake, readSignIn, readSettings, readUsage, readUpgrade };
+/* The sign-in step focuses the chat's sidebar view, which opens the secondary side bar when the view is there. Steps
+   after it lay out the editor area by width, so the step leaves the side bar as it found it. */
+module.exports = { run, runSignIn: sideLeftAsFound(runSignIn), runSettings, readCodexPage, readCodexMenu, readLocalHover, readWake, readSignIn, readSettings, readUsage, readUpgrade };
