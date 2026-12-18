@@ -303,7 +303,7 @@ const STOP_WAIT_MS = 10000;
 const LIVE_FORMAT = 1;
 const TAKE_OVER_MS = 60000;
 const EXIT_WAIT_MS = 3000;
-/* How long a program that said it started on something of its own (mapper.js opening) counts as busy with it before its
+/* How long after the program says it has started work of its own (mapper.js opening) it counts as busy, until that
    turn shows (quietNow()). */
 const OPENING_HOLD_MS = 10 * 60 * 1000;
 /* How long the program of a conversation no window shows, with nothing to do, goes on before it is stopped (setShown). */
@@ -753,7 +753,7 @@ function createConversation(opts) {
   let ultracodeWanted = null;
   let thinkingOff = opts.thinking === 'off';
   /* The effort a turn names while it runs: the one chosen here, which the program is given and writes on each reply's
-     record. With none chosen, none: a reply's effort is written only where its record names one, and the
+     record. With none chosen, none: a reply's effort is written only where its record names an effort, and the
      program's own level is not written there; the turn's end names the record's (replyEffort). */
   const effortNow = () => effort;
   let filed = existing && opts.unsent !== true;
@@ -1797,13 +1797,12 @@ function createConversation(opts) {
   /* The items of the latest `pending` event, and how many side questions are being asked. */
   let pendingList = [];
   let sideAsks = 0;
-  /* Whether the program has nothing to do, as above: what an engine's own stop waits for (the idle stop below, and the
+  /* Whether the program has nothing to do, which an engine's own stop waits for (the idle stop below, and the
      stop of a process its channel would now start otherwise, launchChanged()), so that it cuts off nothing. */
   const quietNow = (heldBack = false) => !disposed && !!proc && proc !== ending && !starting && !current && conv.status === 'idle'
     && !inbox.size && (heldBack || !unwritten.size) && !queuedIds.size && !pendingAsks.size && !otherWaits.size && !pendingList.length && !sideAsks && !openedNow();
-  /* Whether the program said it started on something of its own whose turn has not shown yet (mapper.js opening):
-     the turn it begins when work it left running ends comes with its first content, seconds later. Once
-     OPENING_HOLD_MS have passed with nothing since, it no longer counts. */
+  /* Whether the program said it started on something of its own whose turn has not shown yet (mapper.js opening).
+     Once OPENING_HOLD_MS have passed with nothing since, it no longer counts. */
   const openedNow = () => {
     const at = typeof mapper.opening === 'function' ? Number(mapper.opening()) || 0 : 0;
     return at > 0 && now() - at < OPENING_HOLD_MS;
@@ -1823,9 +1822,6 @@ function createConversation(opts) {
   };
   /* Whether a window shows the conversation now, as the conversation host tells it. */
   conv.setShown = (on) => { shown = !!on; reviewIdle(); };
-  /* The timer for a process that is to go (launchChanged): it goes relaunchSettleMs after it has nothing to do, for a
-     turn its program may begin for the work that ended; such a turn ends first (the turnEnd in emit()), as does one a message sent meanwhile
-     begins. */
   let relaunchTimer = null;
   /* Set while the program does not know what another process added to the transcript and still runs work of its own
    (catchUp()): { waiters }, the messages held back until it goes. */
@@ -1844,8 +1840,8 @@ function createConversation(opts) {
   const reviewRelaunch = () => {
     if (relaunchNow()) {
       if (relaunchTimer) return;
-      /* Looked at again after the wait, and after each further wait while it still has something to do, as nothing
-         else may come to say that a program that started on something gave up on it. */
+      /* Looked at again after each wait, as nothing else may come to say that a program that started on something
+         gave up on it. */
       const look = () => {
         relaunchTimer = null;
         if (relaunchNow()) { relaunchGo(); return; }
@@ -2806,7 +2802,7 @@ function createConversation(opts) {
    * The window's channels or Claude Code's process wrapper changed (index.js): a process its channel would now start
    * otherwise (another program, arguments or variables, or through the wrapper or not) is let go once it has nothing to
    * do (quietNow()), so that the next message starts the program as the settings now say rather than going on in one
-   * that, say, cannot sign in. A turn running now ends first, and so does whatever else it has to do (quietNow()),
+   * that, say, cannot sign in. A turn running now ends first, and so does whatever else it has to do,
    * which would end with the process (reviewRelaunch()). Paths are compared with their folders resolved to real paths
    * (realFile()), so the same program reached by another path is no change. What changed goes to the log. A
    * conversation that keeps its channel is not moved by channels added, removed or reordered around it

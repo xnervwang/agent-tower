@@ -251,8 +251,8 @@ function signature(e, live, now) {
 
 /*
  * When the change signature() names happened, as early as it may have: an end at the record's `endedAt`; a wait for an
- * answer, or a process gone, which the record does not date, at `since`, the last look that saw the session otherwise,
- * or for a session not seen before at its start. 0 when not known.
+ * answer, or a process gone, which the record does not date, at `since`, the last look that saw the session in another
+ * state, or for a session not seen before at its start. 0 when not known.
  */
 function changedAt(e, { first = false, since = 0 } = {}) {
   if (ENDED.has(e.state) && e.endedAt > 0) return e.endedAt;

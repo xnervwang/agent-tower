@@ -4,13 +4,12 @@
 
 'use strict';
 /*
- * The Claude engine's files as they come into its folder for the whole machine (src/engines/data-dir.js) from the
- * storage folders of the VS Code profiles. mergeOnce() copies a file the folder does not have yet and, of two profiles
- * that hold one, the newer: for the files that hold an entry per conversation, job, channel or model (KEYED), and the
- * list of the processes the engine started (LISTED), that would lose what the other profile kept. So before it, those
- * files are merged into the folder entry by entry (mergeEntries): of one key, the entry written last (stampOf, then the
- * file's modification time), and every entry of the lists once. mergeOnce then leaves those files as they are, and
- * copies the rest.
+ * How the Claude engine's files come from the storage folders of the VS Code profiles into its folder for the machine
+ * (src/engines/data-dir.js). mergeOnce() copies a file the folder does not have yet, and of two profiles that hold one,
+ * the newer. The files that keep an entry per conversation, job, channel or model (KEYED), and the list of the
+ * processes the engine started (LISTED), would lose what the other profile kept, so before it they are merged into the
+ * folder: of one key, the entry written last (stampOf, then the file's modification time), and every entry of the
+ * lists once. mergeOnce then leaves those files as they are, and copies the rest.
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,8 +25,7 @@ const LISTED = Object.freeze(['claude-processes.json']);
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch (_) { return false; } };
 const stampOf = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : v && typeof v === 'object' && Number.isFinite(Number(v.at)) ? Number(v.at) : 0);
 
-/* The folders of `from` that mergeOnce() would merge into `to`: those that exist, are not `to` and were not merged
-   before. */
+/* The folders of `from` that mergeOnce() would merge into `to`. */
 function unmerged(to, from) {
   let mark = [];
   try { const m = JSON.parse(fs.readFileSync(path.join(to, MARK), 'utf8')); if (Array.isArray(m.merged)) mark = m.merged; } catch (_) { mark = []; }

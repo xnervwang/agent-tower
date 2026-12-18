@@ -17,9 +17,9 @@
  * on. A session first heard of otherwise was launched while the tab has it, and what it does next is news from its
  * first event. A session that ended is news only if it ended within the stretch: by its record's end time (`endedAt`);
  * one whose process died has no end time, and is news if it was seen running within the stretch. What ends while no tab
- * has the conversation, and what still waited to be told when the tab let it go, is never told. Nor is a session the
- * conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command whose program none
- * of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started on the way.
+ * has the conversation is never told, and neither is what was still waiting when the tab let it go. Nor is a session
+ * the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command whose program
+ * none of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started on the way.
  *
  * Each change is told once to a conversation, whichever window or process sees it: its key is first
  * claimed with a file of its own in TOLD_DIR of `toldDir` (the engine's folder for the machine, which every window
@@ -110,7 +110,6 @@ function detachedLine(e) {
   return `- \`${cmd.length > NOTICE_COMMAND ? `${cmd.slice(0, NOTICE_COMMAND - 3)}...` : cmd}\` (${parts.join(', ')})`;
 }
 
-/* What stopped with another process of the conversation. */
 function stoppedPart(stops) {
   const lines = [];
   for (const s of stops) {
@@ -191,14 +190,12 @@ function takeStopped({ dir, session, host = process.pid, now = Date.now() } = {}
   return out.sort((a, b) => a.goneAt - b.goneAt);
 }
 
-/* A key as part of a file name: what is not a letter, a digit, a dot or a dash becomes a dash. */
 const safe = (k) => String(k).replace(/[^A-Za-z0-9.-]/g, '-').slice(0, 160);
 
 /*
  * One conversation's follower. follow(conv) listens to a Conversation (again after a chat tab let it go and another
  * took it up); `enabled()` says whether notices are on. `stoppedDir` is where the work that stopped with another
- * window's process is kept (takeStopped()), and `toldDir` where told changes are claimed (claim()). `timers` and `now`
- * are for the checks.
+ * window's process is kept (takeStopped()). `timers` and `now` are for the checks.
  */
 function createNotices({ enabled = () => true, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, log = () => {}, onRows = () => {}, stoppedDir = '',
   toldDir = stoppedDir, host = process.pid } = {}) {
@@ -328,7 +325,8 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
       const before = seen.get(key);
       if (ev.status !== 'done') return;
       seen.set(key, { sig: 'ended', at: Number(ev.at) || now() });
-      /* Its end is seen as the program finds it gone, a moment after: one found gone before the stretch is not told. */
+      /* The program finds a detached command gone a moment after it ends, so one found gone before the stretch began is
+         not told. */
       if (ev.ran !== true || !before || before.sig !== 'running' || !fresh(ev)) return;
       record({ type: 'detached', key: String(ev.id), pid: ev.pid, command: ev.command, startedAt: Number(ev.startedAt) || 0, stopped: ev.outcome === 'stopped', goneAt: now() });
     } else if (ev.type === 'turnStart') pickUp();

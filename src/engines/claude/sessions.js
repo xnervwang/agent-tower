@@ -220,8 +220,7 @@ function inside(dir, folder, platform = process.platform) {
  * such as a home folder holds thousands of projects below it, which its window does not open. A name longer than
  * NAME_MAX is cut there and followed by a hash, which says nothing of what was cut, so for such a folder every project
  * folder whose name starts with the cut name and a dash comes, and the transcripts' own folder tells them apart (`cut`
- * true on those entries). With `below`, the project folders of the folders below it are taken as well, matched the same
- * way with a dash after the name in place of WORKTREES_NAME. [{ dir, folder, cut? }], `folder` the form of the path its
+ * true on those entries). [{ dir, folder, cut? }], `folder` the form of the path its
  * name is from.
  */
 const WORKTREES_NAME = '--claude-worktrees-';
@@ -690,7 +689,7 @@ function sidecarTitleOf(file) {
 
 /* Reads a transcript's head and tail for its { id, title, titleFrom, prompt, createdAt, lastActiveAt, lastUserAt,
    lastReplyAt, saidAt, cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a
-   rename), 'ai' (the title Claude Code gave it) or 'prompt' (its first prompt), and `prompt` is that first prompt when
+   rename), 'ai' (the title Claude Code gave it) or 'prompt' (its first prompt), and `prompt` holds it when
    the title is another, '' otherwise; `cwd` the folder its last message was written
    in and `startCwd` its first one; `branch` the Git branch its last message was written on (branchOf), '' when none;
    `background` saying that no person started the session (kindOf) and `kind` its list row's (listKindOf); null when
@@ -706,8 +705,7 @@ function summarize(file) {
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
     if (headLen < size) head.pop();
-    /* The session's kind (kindOf), taken from the head already read here so that the file is not opened again for it.
-       */
+    /* The session's kind (kindOf), from the head read here. */
     if (!kinds.has(file)) {
       const whole = headLen < size || head[head.length - 1] === '' ? head : head.slice(0, -1);
       const kind = kindOfLines(whole);
@@ -1399,8 +1397,7 @@ function jobNameOf(root, jobId) {
 /* The words for a process the Agent Tower background process (the conversation host) runs with no window of it
    showing the conversation, for placeOf(). */
 const TOWER_HOST_PLACE = 'the Agent Tower background process';
-/* The label for a process in another VS Code window, and the longest label a place may have (docs/protocol.md, Limits).
-   */
+/* LABEL_MAX: docs/protocol.md, Limits. */
 const OTHER_WINDOW = 'another VS Code window';
 const LABEL_MAX = 80;
 /*

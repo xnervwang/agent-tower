@@ -199,7 +199,7 @@ function create({ env = process.env, channels = () => [], log = () => {}, settle
   };
   const free = (c) => c.status === 'idle' && !(leftRunning.get(c) > 0) && !(typeof c.hasWork === 'function' && c.hasWork());
   /* Each of those whose folder is trusted now has its program stopped, at once when it has nothing to do
-     (conversation.js hasWork), else once that has been so for SETTLE_MS, as the program may begin a turn of its own for
+     (conversation.js hasWork), else once it has had nothing to do for SETTLE_MS, as the program may begin a turn of its own for
      the end of the work it left running. */
   const startAgain = () => {
     for (const c of [...without]) {

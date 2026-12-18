@@ -168,8 +168,8 @@ const { createTrees } = require('./worktrees');
 
 /* The most rows the list without folders has (listSessions). */
 const LIST_MAX = 200;
-/* LIST_READ_MS: how long one listing of folders reads transcripts it has not read before; then it answers with what it
-   has and reads the rest afterwards (inFolder). SLICE_MS: how long it reads at a stretch before the event loop turns. */
+/* LIST_READ_MS: how long one listing of folders reads transcripts it has not read before (inFolder). SLICE_MS: how
+   long it reads at a stretch before the event loop turns. */
 const LIST_READ_MS = 3000;
 const SLICE_MS = 15;
 /* How many times in one run the import answers null for a state database it cannot read, so that the session list asks
@@ -975,8 +975,8 @@ function createEngine(ctx = {}) {
   const sameFolder = (a, b) => sessions.inside(a, b) && sessions.inside(b, a);
   /* Whether summary() has read transcript `t` since it last changed. */
   const readNow = (t) => { const k = summaries.get(t.file); return !!k && k.key === `${t.size}:${t.mtimeMs}`; };
-  /* What one listing has read of transcripts not read before: { start, slice, later }, `later` those it leaves for
-     after its answer (readLater). */
+  /* One listing's reading of new transcripts: { start, slice, later }, `later` those it leaves for after its answer
+     (readLater). */
   const pace = () => ({ start: Date.now(), slice: Date.now(), later: [] });
   /* LIST_READ_MS, or ctx.listReadMs for the checks. */
   const listReadMs = Number.isFinite(ctx.listReadMs) && ctx.listReadMs >= 0 ? ctx.listReadMs : LIST_READ_MS;
@@ -985,8 +985,8 @@ function createEngine(ctx = {}) {
    * the folder, the user's and the background sessions (sessions.js listKindOf; `keep(id)`'s are the user's). [{ t,
    * cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code worktree of the folder it runs in,
    * '' for none (sessions.js worktreeOf). A conversation with copies in other project folders is listed from its live
-   * one (sessions.js liveCopy), wherever that is, as the list of all conversations has it. A transcript is read again
-   * only when it changed (summary()); the reading `p` (pace()) lets the event loop turn every SLICE_MS of it, and once
+   * one (sessions.js liveCopy), wherever that is, as the list of all conversations has it. The reading
+   * `p` (pace()) lets the event loop turn every SLICE_MS of it, and once
    * LIST_READ_MS have gone in the listing, leaves the rest for after the answer (`p.later`), newest first, so that a
    * folder of thousands of transcripts first read answers in time.
    */
@@ -1126,8 +1126,6 @@ function createEngine(ctx = {}) {
     }
     return out;
   };
-  /* For each `claude --bg` session, the conversation of this engine that started it, as a Map keyed by the session id
-     in lower case. */
   const jobSessions = new Map();
   const startersBySession = () => {
     const out = new Map();
@@ -1247,8 +1245,7 @@ function createEngine(ctx = {}) {
         const row = { id: s.id, title: s.title, cwd: cwd || rowFolder(t, s), createdAt: s.createdAt, lastActiveAt: s.lastActiveAt, status: 'idle', lastUserAt: s.lastUserAt, lastReplyAt: s.lastReplyAt };
         /* Where the title came from (sessions.js titleFrom: 'custom', 'ai' or 'prompt'), for who named it (chat/src/host/claude-titles.js). */
         if (s.titleFrom) row.titleFrom = s.titleFrom;
-        /* The first prompt, kept when the title is a rename or Claude Code's, so that the history list's search also
-           finds the conversation by it. */
+        /* The first prompt, so that the history list's search also finds the conversation by it. */
         if (s.prompt) row.prompt = s.prompt;
         /* The Git branch its last message was written on, and the Claude Code worktree of a listed folder it runs in. */
         if (s.branch) row.branch = s.branch;

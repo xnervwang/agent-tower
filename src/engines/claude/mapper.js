@@ -1658,7 +1658,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   return {
     state,
     /* When the program said it started on something of its own while no turn runs (a message it took up, the notice of
-       work that ended, a scheduled prompt), before it gave anything of it: the turn's turnStart comes with its first
+       work that ended, a scheduled prompt), and has shown nothing of it yet: its turnStart comes with its first
        content. 0 when it has said no such thing, or while a turn runs. */
     opening: () => (turn ? 0 : opening),
     /* Sets the id of a turn the conversation began with a message, or '' when none runs. */
