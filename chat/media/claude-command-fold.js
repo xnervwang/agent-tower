@@ -106,8 +106,8 @@
 
   /* The rows a folded command of one line shows: ROWS, or all of them once Show more was pressed (`presses` over 0). */
   const shownRows = (presses) => (Number(presses) > 0 ? ALL : ROWS);
-  /* The rows a folded command of one line, or each line of a folded command of several, shows over its permission
-     request's card folded to its title: one, as the panel's Bash row shows it then. */
+  /* The rows a folded command shows over a lifted card (its permission request's card folded to its title), or each
+     line of it when it has several. */
   const LIFTED_ROWS = 1;
 
   /* Whether the row of `entry` waits on its permission request with the card folded to its title: the page then marks
@@ -331,8 +331,8 @@
     return Math.round((pre.scrollHeight - pad) / line);
   }
 
-  /* The rows the shown lines of `rows` hide between them, each held to its rows at `line` pixels a row, or to `least`
-     rows each if given; Infinity once a line runs past the box's side. */
+  /* How many rows the shown lines of `rows` hide in all, each line held to its row limit, or to `least` rows if given,
+     at `line` pixels a row; Infinity once a line runs past the box's side. */
   function cutRows(rows, line, least = 0) {
     let n = 0;
     for (const row of rows) {
@@ -502,8 +502,8 @@
     again();
   }
 
-  /* Folds `entry`'s command of several lines, `text`, read as a shell command for its here-documents if `bash`; each
-     line held to `least` rows while folded, if given. */
+  /* Folds the multi-line command `text` of `entry`, read as a shell command for its here-documents when `bash` is set;
+     while folded, each line is held to `least` rows if given. */
   function paintLines(entry, text, w, open, bash, least = 0) {
     const box = entry.inBox;
     const pre = entry.inPre;

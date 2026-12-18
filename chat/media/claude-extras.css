@@ -1431,11 +1431,9 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box.cl-rewind-box > .cl-di
 /* The Output styles menu (claude-extras.js openStyleMenu), laid out like the one in the Claude Code panel's new look:
    where the / list stands over the message box (chat.css #menu), from the box's left end, as wide and as high as that
    list, with the edge, corners and shadow of the panel's menus (claude-menu-look.css). The heading Output style in the
-   menu's quiet ink at 12px; the rows 1em + 5px a line with max(.5em - 2.5px, 9.5px - .5em) above and below (26px at the
-   usual font size) and 7px at the sides, 5px in from the menu's sides with corners of 4px; the check and the chevron in
-   an icon's box 8px after the name; a line 12px in from each side over Build a custom style. The highlighted row on the
-   menu's light fill, inside a 1px ring of the focus colour unless the pointer highlighted it; the style in use in the
-   strong ink. */
+   menu's quiet ink; rows 26px high at the usual font size, inset from the menu's sides; the check and the chevron after
+   the name; a separator over Build a custom style. The highlighted row on the menu's light fill, inside a 1px ring of
+   the focus colour unless the pointer highlighted it; the style in use in the strong ink. */
 .cl-style-menu {
   position: absolute;
   left: 0;
@@ -2233,8 +2231,6 @@ body:not([data-agent="Codex"]) .cl-dialog-box {
   --cl-sign-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 4L10 8L6 12'/%3E%3C/svg%3E");
   --cl-sign-done: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='8' r='6.375'/%3E%3Cpath d='M5.25 8.25L7.25 10.5L10.75 5.75'/%3E%3C/svg%3E");
 }
-/* Add server and Add hook get the panel's plus before their words and its primary ink; their slot keeps 2px before the
-   close button's room. */
 body:not([data-agent="Codex"]) :is(.cl-mcp-box, .cl-hooks-box) .cl-dialog-head-slot {
   margin-right: 2px;
 }
@@ -2730,9 +2726,9 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-dialog-box:is(.cl-settings-box, .
   margin-right: -8px;
   scrollbar-gutter: stable;
 }
-/* Plugins as the panel's: its tabs right under the title, without the 3px the other dialogs leave there, and kept
-   there while the list scrolls under them; what it holds keeps 5px and its 8px scroll bar at its right, 13px into
-   the dialog's padding, so that the tabs, the search and the list are as wide scrolled or not. */
+/* Plugins as the panel's: its tabs right under the title, without the 3px the other dialogs leave there, and kept there
+   while the list scrolls under them; what it holds keeps 5px and its 8px scroll bar at its right, 13px into the
+   dialog's padding, so the tabs, the search and the list keep one width whether the list scrolls or not. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box > .cl-dialog-head + .cl-dialog-content {
   margin-top: 0;
 }
@@ -2747,10 +2743,9 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-plugins-box > .cl-dialog-content 
   z-index: 1;
   background: var(--at-raised);
 }
-/* Permission rules with rules saved, as on the panel: the first kind's heading at the top of the dialog's content. The
-   line naming where the rules come from sits close over the first rule under it and, after a rule, below a hairline. A
-   rule's words and Remove share its first line, and what the rule does runs under them across the whole row (100cqw);
-   Remove's edge is drawn inside it. */
+/* Permission rules with rules saved: the first kind's heading at the top of the dialog's content. A rule's words and
+   Remove share its first line, and what the rule does runs under them across the whole row (100cqw); Remove's edge is
+   drawn inside it. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-dialog-content > .cl-rule-section:first-child > .cl-rule-heading {
   margin-top: 0;
 }
@@ -2825,8 +2820,8 @@ body:not([data-agent="Codex"]) .cl-cover > .cl-settings-box .cl-memory-row > .cl
   width: 14px;
   height: 14px;
 }
-/* Status as the panel's new look: a section's names as wide as their longest word, past 40% of the dialog where that
-   word is wider, and its values in what is left. */
+/* In Status, a section's names are as wide as their longest word, past 40% of the dialog where that word is wider, and
+   its values take what is left. */
 body:not([data-agent="Codex"]) .cl-cover > .cl-status-box:not(.cl-mcp-box) .cl-rows {
   grid-template-columns: minmax(min-content, 40%) minmax(0, 1fr);
 }

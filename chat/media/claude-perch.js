@@ -25,13 +25,12 @@
  *   takes the tall room: a command given the room at the top, or, with the chat's text larger than 13px, a card over its
  *   room in a view under 600px times that scale (offOf). Nor in a high contrast theme (claude-perch.css). It hides while
  *   less than 97% of it is in sight (`data-cut`).
- * - The message box of an empty conversation has a figure of its own (paintBox; the line over the box,
- *   media/claude-permission-mode.js, paints it as it paints itself): the panel's, 24 by 16 of its own pixels in frames
- *   (BOX_FRAMES), on the box's top 20px in from its right edge, in a high contrast theme too. It greets 1.6s after it
- *   shows and when clicked, and falls asleep after a minute with the page focused and nothing pressed, a z over its
- *   head, until a key or a press wakes it (player). It gives way to a request card's figure, and is not drawn while the
- *   log has less room over the box than its height or something stands over the box. With motion reduced it stands
- *   still.
+ * - The message box of an empty conversation has a figure of its own (paintBox, which media/claude-permission-mode.js
+ *   calls whenever it paints the line over the box): the panel's, in frames (BOX_FRAMES), on the box's top 20px in from
+ *   its right edge, in a high contrast theme too. It greets 1.6s after it shows and when clicked, and falls asleep
+ *   after a minute with the page focused and nothing pressed, a z over its head, until a key or a press wakes it
+ *   (player). It gives way to a request card's figure, and is not drawn while the log has less room over the box than
+ *   its height or something stands over the box. With motion reduced it stands still.
  */
 (function (root, factory) {
   const api = factory();
@@ -373,7 +372,7 @@
       },
     };
   }
-  /* The box figure's parts, for page `doc`: its body, shade, eyes and what is drawn around it, standing. */
+  /* The box figure's element and its svg for page `doc`, drawn in its standing frame. */
   function makeBox(doc) {
     const el = doc.createElement('div');
     el.className = 'cc-perch-box';
@@ -392,7 +391,7 @@
     el.append(svg);
     return { el, svg };
   }
-  /* The figure on each message box that has one, by the box, and what it was last painted with. */
+  /* Each message box's figure, keyed by its box, with the options it was last painted with. */
   const boxes = new Map();
   /* Whether motion is reduced on page `doc`: VS Code's setting (the body's vscode-reduce-motion) or the system's. */
   function stillOn(doc) {
@@ -439,8 +438,8 @@
     if (!s) {
       s = { ...makeBox(doc), doc, play: null };
       boxes.set(box, s);
-      /* The box grows and moves with its line, its attachments and its text, and the box the figure is laid out in
-         with what is over the box. */
+      /* Watches the message box, which grows and moves with its line, attachments and text, and the figure's offset
+         parent, which moves with what is over the box. */
       const R = doc.defaultView && doc.defaultView.ResizeObserver;
       if (typeof R === 'function') s.sizes = new R(() => { if (s.el.isConnected) measureBox(box, s); });
       /* Elements added to, removed from, shown or hidden in the box's parent, which may come to stand over the box. */
@@ -452,7 +451,8 @@
     }
     s.o = o;
     watch(doc);
-    /* Kept while a request card has its figure, so that it is back once the card goes. */
+    /* While a request card shows its figure, the box figure is taken off but kept, so it comes back when the card
+       goes. */
     if (cardsOn(doc)) { hideBox(s); return null; }
     if (s.el.parentNode !== box) {
       box.prepend(s.el);
@@ -476,7 +476,7 @@
   function boxesAgain(doc) {
     for (const [box, s] of [...boxes]) if (s.doc === doc) paintBox(box, s.o);
   }
-  /* The figure on message box `box` and its moves, or null. */
+  /* The figure element of message box `box` and its player, or null. */
   const boxPerchOf = (box) => { const s = boxes.get(box); return s && s.el.isConnected ? { el: s.el, play: s.play } : null; };
   /* The figure of card `card`, or null. */
   const perchOf = (card) => (perches.has(card) ? perches.get(card).el : null);

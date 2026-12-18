@@ -140,8 +140,8 @@ body.vscode-high-contrast .cl-mode-line-close:hover:not(:focus-visible) {
   outline: 1px dashed var(--at-accent);
   outline-offset: -1px;
 }
-/* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border along
-   its top and sides, in line with the message box's edge, and no edge along its bottom. */
+/* In a high contrast theme the panel draws the line as a box of its own over the message box: the contrast border in
+   line with the message box's border and none along its bottom. */
 body.vscode-high-contrast .cl-mode-line {
   margin: -1px -1px 1px;
   border: 1px solid var(--at-hairline-strong, var(--vscode-contrastBorder));

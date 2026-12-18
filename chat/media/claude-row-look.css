@@ -536,8 +536,7 @@ body:not([data-agent="Codex"]) .tool-head > .tool-request {
   padding: 0 4px;
   border-radius: 6px;
 }
-/* On an MCP call's row Request after the call's state (Declined, Interrupted) keeps 6px from it, as the panel puts it
-   6px after a state on such a row. */
+/* On an MCP call's row, Request keeps 6px after the call's state (Declined, Interrupted), as on the panel. */
 body:not([data-agent="Codex"]) .tool[data-tool^="mcp__"] > .tool-head > .tool-state:not(:empty) + .tool-request {
   margin-inline-start: 0;
 }

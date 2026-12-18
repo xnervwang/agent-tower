@@ -2,10 +2,10 @@
    Copyright (c) 2026, Xnerv Wang
    All rights reserved. */
 
-/* The box over the log of a Claude Code or OpenCode page once its program quits while a turn runs (chat.js applyExit),
-   laid out like the error banner of the Claude Code panel's new look, after chat.css and claude-row-look.css, whose
-   rules for the box it adds to, and claude-error-ink.css, whose error colour it takes. A Codex page keeps
-   chat.css's. */
+/* The box shown over the log when the program of a Claude Code or OpenCode page quits during a turn (chat.js
+   applyExit), laid out like the error banner of the Claude Code panel's new look. It comes after chat.css and
+   claude-row-look.css, adding to their rules for the box, and after claude-error-ink.css, taking its error colour. A
+   Codex page keeps chat.css's. */
 
 /* The error mark 16px across, its left 11px in from the box's edge and its top level with the top of the words' first
    line; the words 8px after it. The × sits in a 24px button 6px in from the box's right edge and 6px after the words,
@@ -80,8 +80,7 @@ body.vscode-light:not(.vscode-high-contrast):not([data-agent="Codex"]) .exit-det
   --at-well: var(--cc-well);
 }
 
-/* Show logs and Troubleshooting in the panel's secondary size and the quiet ink it uses on a notice, underlined in a
-   fainter shade of that ink except in a high contrast theme; under the pointer in the strong ink. */
+/* Show logs and Troubleshooting in the panel's secondary size and the quiet ink it uses on a notice. */
 body:not([data-agent="Codex"]) .exit-acts > :is(.exit-logs, .exit-help) {
   color: color-mix(in srgb, var(--cc-quiet, var(--at-ink-quiet)) 65%, var(--cc-ink-read, var(--at-ink-read)));
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);

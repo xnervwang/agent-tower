@@ -420,7 +420,7 @@
   const lineOf = (s) => parseFloat(styleOf(s, s.box).lineHeight) || 18;
   /* What shows of `card`, an element whose bottom border is `edge` wide: its box inside its edge, its foot where the
      card's layout puts it to the fraction of a pixel, as the browser holds the row and the answers from there while
-     clientHeight rounds it; over a scrollbar across it. */
+     clientHeight rounds it; above a horizontal scrollbar when the card has one. */
   function areaFrom(card, edge) {
     const r = card.getBoundingClientRect();
     const top = r.top + card.clientTop;

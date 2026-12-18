@@ -4681,13 +4681,13 @@
     /* ---------- /output-style: the menu over the message box ---------- */
 
     /*
-     * The Output styles menu, as Claude Code's panel opens it from /output-style and Customize's Output styles: over the
-     * message box where the / list stands, from the box's left end; the styles under the heading Output style, the one
-     * in use checked, then Build a custom style, which closes the menu and opens the dialog of that name. The focus
-     * stays in the message box, which names the lit row (aria-activedescendant): Down, Up, Home and End light a row,
-     * the pointer lights the row under it, Enter or a click picks the lit row, and Esc, a press outside the menu or the
-     * focus leaving the box closes it. `styleMenu`: { el, list, seq, styles (undefined until read), current, error,
-     * lit, moved, pointer, aria }.
+     * The Output styles menu, as Claude Code's panel opens it from /output-style and Customize's Output styles: over
+     * the message box where the / list stands, from the box's left end; the styles under the heading Output style, the
+     * one in use checked, then Build a custom style, which opens the dialog of that name. The focus stays in the
+     * message box, which names the highlighted row (aria-activedescendant): Down, Up, Home, End and the pointer move
+     * the highlight; Enter or a click picks the highlighted row; Esc, a press outside the menu or the focus leaving the
+     * box closes the menu. `styleMenu`: { el, list, seq, styles (undefined until read), current, error, lit, moved,
+     * pointer, aria }.
      */
     let styleMenu = null;
     const STYLE_LIST_ID = 'cl-style-list';
@@ -4785,7 +4785,8 @@
       } else if (typeof list.removeAttribute === 'function') list.removeAttribute('aria-owns');
       lightStyleRows(m);
     }
-    /* The program's styles for the menu: they light the one in use until the keys or the pointer moved. */
+    /* Takes the program's styles into the menu and highlights the one in use, unless the keys or the pointer already
+       moved the highlight. */
     function styleMenuData(m) {
       const s = styleMenu;
       const d = m.data && typeof m.data === 'object' ? m.data : null;
@@ -4861,7 +4862,7 @@
       if (!to || to === deps.input || (typeof m.el.contains === 'function' && m.el.contains(to))) return;
       closeStyleMenu();
     };
-    /* The / or @ list opened over the menu by what was typed closes the menu, as the panel shows one list at a time. */
+    /* Typing that opens the / or @ list closes this menu, as the panel shows one list at a time. */
     const onStyleTyped = () => {
       setTimeout(() => {
         const other = deps.dock && typeof document.getElementById === 'function' ? document.getElementById('menu') : null;
@@ -4916,7 +4917,7 @@
     function drawStyles(d) {
       return drawStyleForm(d, styleState());
     }
-    /* The panel's four steps: the name, the description, the instructions, and where to save it, under the dialog's
+    /* The form's four steps, as on the panel: name, description, instructions and where to save it, under the dialog's
        title Build a custom style. */
     function drawStyleForm(d, st) {
       const W = STYLE_WORDS;

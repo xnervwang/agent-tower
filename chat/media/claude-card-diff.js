@@ -147,9 +147,10 @@
   }
 
   /* The characters row `row` changed against its partner `partner` (both { k, t, o?, n?, follows? }), as [start, end]
-     ranges of its text in order; [] for two lines not alike enough. A line cut short (media/claude-line-cut.js) is told
-     with the characters its end lost that it keeps (`follows`), and its ranges stop at its text: two such lines are
-     alike enough when they keep half of what they say with those, or half of what each of them shows. */
+     ranges of its text in order; [] for two lines not alike enough. For a line cut short (media/claude-line-cut.js),
+     the characters it keeps from its cut-off end (`follows`) are compared too, and its ranges stop at the end of its
+     shown text: two such lines are alike enough when they have half their characters in common counting those, or half
+     of what each of them shows. */
   function changedIn(row, partner) {
     if (!row || !partner || (row.k !== '-' && row.k !== '+')) return [];
     const own = textOf(row);
@@ -213,9 +214,9 @@
     return out.filter(([s, e]) => s < own.length && e > s).map(([s, e]) => [s, Math.min(e, own.length)]);
   }
 
-  /* The characters each changed row of `rows` changed, by index: { index: [[start, end], …] }. `drawn(i)`, where it
-     gives one, is row i as a call's row draws it, cut short (media/claude-line-cut.js): the row is paired as it is, its
-     characters told from what is drawn of it and given as ranges of its whole text. */
+  /* For each changed row of `rows`, by index, the ranges of its changed characters: { index: [[start, end], …] }.
+     `drawn(i)`, where it gives one, is row i as a call's row draws it, cut short (media/claude-line-cut.js): the row is
+     paired as it is, its characters told from what is drawn of it and given as ranges of its whole text. */
   function marksOf(rows, drawn) {
     const list = Array.isArray(rows) ? rows : [];
     const out = new Map();

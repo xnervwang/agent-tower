@@ -36,7 +36,8 @@ body:not([data-agent="Codex"]) .turn-error .error-way {
   padding: 0 8px;
   font-size: calc(var(--vscode-chat-font-size, 13px) * 12 / 13);
 }
-/* Its row as the panel's buttons under a reply: 15px in from the log's edge, Copy 24px square, 4px between the two. */
+/* Its row of buttons laid out like the panel's under a reply: 15px in from the log's edge, Copy 24px square, 4px
+   between the two. */
 body:not([data-agent="Codex"]) .turn-error.tl .error-ways {
   margin-left: -5px;
   gap: 4px;

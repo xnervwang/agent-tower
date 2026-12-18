@@ -103,10 +103,10 @@
   /*
    * Cuts each row of `list` (copies, cut in place) to `limit` characters as the panel does, `across(r)` the row across
    * from row r among them, if any. A row's `cut` is then [characters cut off its start, characters cut off its end,
-   * what the end cut off holds: 'changed', 'hidden', 'both' or undefined] and its `t` the text left. A row with one
+   * what the cut-off end contains: 'changed', 'hidden', 'both' or undefined] and its `t` the text left. A row with one
    * across from it, cut where the two do not end alike, keeps in its `follows` the first FOLLOWS characters its end
-   * lost (followed by what it kept from an earlier cut), plus one more for each character it is longer than that row,
-   * up to FOLLOWS_MORE; claude-card-diff.js changedIn includes them when it works out which characters changed.
+   * lost (followed by what it kept from an earlier cut)and more up to FOLLOWS_MORE; claude-card-diff.js changedIn
+   * includes them when it works out which characters changed.
    */
   function cutTo(list, across, limit) {
     const texts = list.map((r) => [textOf(r), across(r) ? textOf(across(r)) : undefined]);
