@@ -8,7 +8,7 @@
  * page, in the same cases. In the window lib/cx-compare.js prepares (Codex's own extension beside Agent Tower, both on
  * the codex program that extension carries and on one CODEX_HOME, a stand-in for the model), each conversation of
  * test/vscode/chat/compare/jumps.js is opened in each page, and lib/jump-watch.js reads the page from its first frames.
- * In the long one each page then goes through what the user does:
+ * In the long conversation each page then goes through what the user does:
  *
  *   open       the first frames of the page, from the first one VS Code shows (a short, a long and a compacted one)
  *   turn       a message sent and the model's turn after it: thinking in two parts, a few words, a command that
@@ -79,7 +79,7 @@ function turnReply({ ask = false } = {}) {
   return {
     write(res, sse, { id, body }) {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
-      /* A turn that asks for approval runs that one command and then gives its long reply. */
+      /* A turn that asks for approval runs only the command that asks and then gives its long reply. */
       const step = ask && outputsIn(body) > 0 ? 5 : outputsIn(body);
       const events = [];
       const at = (ms, type, payload) => events.push([ms, type, payload]);
@@ -204,7 +204,7 @@ async function run(t) {
       const long = cases.find((c) => c.name === 'long');
       await compare.close(t);
       const f = await opener[side](long);
-      if (!check(!!f, `${STEP}: ${side}: the long conversation opens for the live cases`)) continue;
+      if (!check(!!f, `${STEP}: ${side}: the long conversation opens for the cases after open`)) continue;
       const begin = async (first) => { await f.evaluate(JW.stop).catch(() => {}); await JW.begin(f, layoutName, first); return framesMore(f, 20); };
       if (doing('turn')) {
         await begin('idle');

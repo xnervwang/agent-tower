@@ -8,8 +8,8 @@
  *
  *   thread/start    numbers its threads after the process's own id, so that the stand-ins of two windows started with
  *                   the same settings never give two conversations the same id
- *   turn/start      saves the message's words for its thread in the JSON file FAKE_SCOPE_STATE, and leaves the turn to
- *                   the stand-in
+ *   turn/start      saves the message's words for its thread in the JSON file named by FAKE_SCOPE_STATE, and leaves
+ *                   the turn to the stand-in's own turn/start
  *   collaborationMode/list   Codex's two presets, Plan and Default, which give a conversation plan mode
  *   thread/resume   for a thread saved there, one turn per saved message, each answered with a reply of REPLY_LINES
  *                   lines that is the same every time it is read, so that a page drawn again after a reload has the same

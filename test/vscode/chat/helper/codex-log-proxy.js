@@ -14,7 +14,7 @@
  *   { dir: 'out', id, method, threads }        the answer to a thread/list, with the ids of the threads in it
  *   { dir: 'out', id, method, error? }         the answer to any other request
  *   { dir: 'held', id, threadId }              a thread/turns/list kept back (below)
- *   { dir: 'released', count }                 the ones kept back, sent once the gate is open
+ *   { dir: 'released', count }                 the ones kept back, sent once the gate (below) is open
  *
  * The session list (src/engines/codex/session-list.js) uses thread/turns/list with itemsView set to summary to read
  * when a conversation's last turn ended. With CODEX_PROXY_HOLD_AFTER=<n>, the proxy counts distinct threads in the

@@ -9,12 +9,12 @@
  * stand-in app-server (lib/cx-timeline-rows.js), with made-up turns posted to its page the way the extension posts them.
  *
  *   cx-cx101shared2  a stopped turn's Interrupted fits on its line, its ring level with the word; a patch row's change
- *                    in one column in a box narrower than the side-by-side width, whatever it removes; your long
+ *                    in one column in a box narrower than the side-by-side width (WIDE), whatever it removes; your long
  *                    message folded with Show more drawn over the right end of its last, faded line, its words in the
  *                    strong ink and its time at the start of its first line in a narrow tab; and, for the record, a
  *                    read row's file name, a command row's box and a small table's width; a turn's change card right
  *                    under the reply's words, and the reply's Copy and the buttons after it under the card, as Codex's
- *                    page closes a turn
+ *                    own page closes a turn
  */
 const fs = require('fs');
 const os = require('os');
@@ -206,7 +206,7 @@ async function run(t) {
     console.log(`  note  Codex read rows ${JSON.stringify(reads)}; command row ${JSON.stringify(shell)}; tables ${JSON.stringify(tables)}; message ${JSON.stringify(user)}`);
     await cx.pointerAway(chat);
     await shot('cxs2-3-long-message', { features: ['codex user message fold'], part: EDITOR,
-      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide. Your message, many lines starting "Line 1 of the plan", is a box cut off after a few lines whose last line fades out, with "Show more" at the right end of that faded line and the box ending just under it, with no empty strip below; the time is at the start of the first line. Under it a row "Read report.py", a row "Shell echo totals && python3 --version" and the reply "The rows:" with a small table of three columns.' });
+      expect: 'The editor area split in two: on the left a Codex conversation about half the window wide. Your message, many lines starting "Line 1 of the plan", is a box cut off after a few lines whose last line fades out, with "Show more" at the right end of that faded line and the box ending just under it, with no empty strip below; the time is at the start of the first line. Under the message a row "Read report.py", a row "Shell echo totals && python3 --version" and the reply "The rows:" with a small table of three columns.' });
 
     /* A turn that changed files: its card right under the reply's words, the reply's actions under the card. */
     const diff = ['diff --git a/budget.py b/budget.py', '--- a/budget.py', '+++ b/budget.py', '@@ -1 +1,2 @@', ' def total(rows):', '+    return round(sum(rows), 2)'].join('\n');

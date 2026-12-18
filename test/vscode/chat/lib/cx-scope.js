@@ -20,7 +20,7 @@
  *                any model Codex lists
  *   effort, plan the effort and plan mode picked on a page of window A go with that conversation's next turn alone
  *   focus        Focus view turned on in a conversation of window A is that conversation's alone: off in window B's
- *                conversation and in a new one, and on again when window B opens the first one
+ *                conversation and in a new one, and on again when window B opens window A's
  *   speed        a speed picked in one conversation of window A applies to that conversation and is written to
  *                config.toml; another conversation open beside it keeps its own, as each page shows
  *   attachment   a text attached over the box of one conversation shows over no other conversation's box, in
@@ -33,7 +33,7 @@
  *   IDE context  turned off on a page of window A, it reads off on a page of window B once window B is brought to the
  *                front
  *   approval     Approve for me picked in window A is the mode window B's next new conversation starts in; Ask for
- *                approval picked there afterwards leaves that conversation in Approve for me: between those two
+ *                approval picked in window A afterwards leaves that conversation in Approve for me: between those two
  *                modes, Codex's composer keeps each conversation's own
  *   up           Up in the empty box of a new conversation in window A brings back the message window B sent last
  *   draft        a conversation whose tab window A closed with words left in its box has them there when window B
@@ -340,8 +340,8 @@ async function run(t) {
     // 4. A draft left in a conversation window A closes.
     await x.f.fill('#input', DRAFT);
     await sleep(800);
-    /* Its tab keeps the resource of the conversation that waited for the first message, so it is closed with all of
-       window A's editors (the second conversation's and the new one's among them), not by the conversation's id. */
+    /* Its tab keeps the resource it had while the conversation waited for its first message, so it is closed with all
+       of window A's editors (the second conversation's and the new one's among them), not by the conversation's id. */
     await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
     await until(() => asked('thread/unsubscribe').some((p) => p.threadId === x.id), 15000);
     await b.call('return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', x.id).catch(() => {});

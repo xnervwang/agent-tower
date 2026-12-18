@@ -3,7 +3,7 @@
 // All rights reserved.
 
 'use strict';
-/* The messages sent in Codex conversations, kept for Up (src/host/codex-prompt-history.js). */
+/* The messages sent in Codex conversations, which Up brings back in the message box (src/host/codex-prompt-history.js). */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -44,6 +44,6 @@ test('Up on a Codex page with no message of its own brings back the kept message
   const index = fs.readFileSync(path.join(__dirname, '..', '..', 'index.js'), 'utf8');
   assert.match(index, /if \(\(inner\.engine \|\| 'opencode'\) === 'codex'\) conv\.on\(\(ev\) => \{ if \(typedPrompt\(ev\)\) codexPrompts\.record\(ev\.text\); \}\);/,
     'each message typed in a Codex conversation is recorded as the window hears it, the first message of a new conversation included');
-  assert.match(chrome, /if \(typedPrompt\(ev\)\) Promise\.resolve\(\)\.then\(sendPrompts\);/, 'each typed message sends the page the list again');
+  assert.match(chrome, /if \(typedPrompt\(ev\)\) Promise\.resolve\(\)\.then\(sendPrompts\);/, 'each typed message sends the page the updated list');
   assert.match(chrome, /sendTurnExtras\(\);\n\s*sendPrompts\(\);/, 'the page gets the list when it loads');
 });

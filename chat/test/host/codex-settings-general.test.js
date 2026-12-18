@@ -83,7 +83,7 @@ test('each of General\'s rows writes its setting, a value it does not take is le
   assert.deepEqual(Object.keys(GENERAL), ['reviewDelivery', 'followUp', 'contextMeter']);
 });
 
-test('Codex pages have their own Show context usage setting, which falls back to the shared one until it is set', async () => {
+test('Codex pages have their own Show context usage setting, which falls back to the shared one until the Codex one is set', async () => {
   const shared = make({ 'agentTower.chat.contextMeter': false });
   await shared.s.onMessage({ type: 'ready' });
   assert.equal(shared.section('general').data.contextMeter, false, 'unset, the shared setting applies');

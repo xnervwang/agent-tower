@@ -18,7 +18,7 @@
  *                    "/goo" and "/gooal" title the Goal row Gooal and "/go" Goal; and a conversation open in another
  *                    app has its notice, a box with round corners, a hairline that shows and Retry, in the message
  *                    box's place, as far in at the left as at the right, its words whole and Retry clear of them, the
- *                    box and Work locally out of sight until it opens here
+ *                    message box and Work locally out of sight until the conversation opens here
  */
 const fs = require('fs');
 const os = require('os');

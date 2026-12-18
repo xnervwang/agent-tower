@@ -10,12 +10,12 @@
  * engines (agentTower.chat.runInBackground off, as the run has it). A second window of this VS Code (lib/window.js
  * openWindow) opens the conversation in a tab. This window's list then draws its row as open in another VS Code window:
  * dimmed, with a hover naming that window and no count of processes, since only one process has it open. Where there is
- * no /proc/locks (macOS, Windows), this window's Codex engine names that window from its host record alone
- * (src/engines/codex/holders.js holdersOfThread): the engine's row has one place in another VS Code window and neither
- * `processes` nor `procs`, since the record names no Codex process. On Linux the stand-in takes no lock, so the engine
- * names no holder there, and the list knows the other window only from that window's own entry. Once the second window
- * closes its tab, the row is no longer marked, and where there is no /proc/locks the engine's row has no place. The
- * settings go back as they were.
+ * no /proc/locks (macOS, Windows), this window's Codex engine names that window only from the second window's host
+ * record (src/engines/codex/holders.js holdersOfThread): the engine's row has one place in another VS Code window and
+ * neither `processes` nor `procs`, since the record names no Codex process. On Linux the stand-in takes no lock, so the
+ * engine names no holder there, and the list knows the other window only from that window's own entry. Once the second
+ * window closes its tab, the row is no longer marked, and where there is no /proc/locks the engine's row has no place.
+ * The Codex channels setting goes back as it was.
  */
 const fs = require('fs');
 const path = require('path');

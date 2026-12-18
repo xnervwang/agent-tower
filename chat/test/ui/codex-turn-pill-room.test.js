@@ -11,8 +11,8 @@
  * data-map-off) rather than given a line of its own over the model's. In a wider box the row is laid out without it,
  * and it is put back only if it then fits whole without the row taking another line (media/codex-chrome.js fitWords
  * keeps the same mark). Each file sets and clears the mark only on its own side of the narrow box's width, so the two
- * never undo each other. media/codex-chrome.css draws the mark and gives the narrow box's line of its own only to a
- * pill in the row: a line over the model's, so that the buttons' line stays at the box's foot.
+ * never undo each other. media/codex-chrome.css draws the mark and, in the narrow box, gives a line of its own only to
+ * a pill in the row: a line over the model's, so that the buttons' line stays at the box's foot.
  *
  * A pill the host's map has of its own ("goal paused", "1 terminal"), whose words those commands lengthen ("1 terminal
  * · goal paused", "2 terminals"), carries both versions (chat.js: its summary's .cx-pill-all and .cx-pill-own). The row
@@ -56,7 +56,7 @@ test('the page marks the pill that is there only for the running turn\'s command
   assert.ok(PAGE.indexOf("toggleAttribute('data-turn-only'") < PAGE.indexOf('function paintMap(m, solo) {'), 'in drawMap, before the pill is painted');
 });
 
-test('codex-chrome.css: the mark takes the pill out of the row at any width, and in the narrow box only a pill in the row gets a line over the model\'s', () => {
+test('codex-chrome.css: the data-map-off mark takes the pill out of the row at any width, and in the narrow box only a pill in the row gets a line over the model\'s', () => {
   const off = ruleOf(CHROME, 'body.cx-chrome #tools[data-map-off] > #background');
   assert.equal(decl(off, 'display'), 'none', 'out of the row');
   const top = CHROME.replace(/\n@(?:container|media) [^\n]*\{\n[^]*?\n\}\n/g, '\n');

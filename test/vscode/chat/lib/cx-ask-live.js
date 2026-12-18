@@ -13,14 +13,14 @@
  * Once in a tab and once in the side bar, a new conversation is sent ASK_MESSAGE, which the stand-in answers by
  * searching for the tool and then calling it with QUESTION and its two options; the page shows a card over the message
  * box with the question, both options and Submit answer, and no "Couldn't show this part" anywhere; once Staging is
- * picked and submitted, Codex sends the answer to the model in its next request, and the stand-in's reply to it ends
- * the turn and the card is gone.
+ * picked and submitted, Codex sends the answer to the model in its next request, and the stand-in's reply to that
+ * request ends the turn and the card is gone.
  *
  * The step puts back what it changes: agentTower.chat.codex.channels, the colour theme and config.toml.
  *
  * Once config.toml is written, test/vscode/lib/codex-net-guard.js (t.codexGuard, from run.js) makes the channel's
- * program in place of that codex: it checks that configuration before codex starts and sends codex's connections to the
- * guard's proxy. On Windows that program is codex itself, and the channel's env carries the proxy.
+ * program in place of that codex: the program checks that configuration before codex starts and sends codex's
+ * connections to the guard's proxy. On Windows that program is codex itself, and the channel's env carries the proxy.
  */
 const fs = require('fs');
 const http = require('http');
@@ -44,8 +44,8 @@ const BROKEN = /Something went wrong|Couldn.t show this part|Error rendering con
 /*
  * The model behind Codex answers POST .../responses with a streamed Responses API reply. A request of a turn (one that
  * gives the model tools) takes the first entry of `state.queue`, the output items to stream or a function of the
- * request's body that returns them; any other request, and any turn request once the queue is empty, gets the message
- * Done. Every request is kept in `seen`. Anything else gets 404.
+ * request's body that returns them; any other request there, and any turn request once the queue is empty, gets the
+ * message Done. Every request is kept in `seen`. Anything else gets 404.
  */
 function startModel() {
   const seen = [];
@@ -99,7 +99,7 @@ function startModel() {
 function message(text) {
   return { type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text, annotations: [] }] };
 }
-/* The output Codex gave the model for call `callId` in a request's body, '' when it has none. */
+/* The output Codex gave the model for call `callId` in a request's body, '' when the body has none for it. */
 function outputOf(body, callId) {
   try {
     const input = JSON.parse(body).input || [];

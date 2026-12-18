@@ -7,9 +7,10 @@
  * How a Codex page differs from the other agents' pages in the parts all three share (src/ui/chat-panel.js,
  * media/chat.js, chat.css, composer.js, claude-page-head.css). On a Codex page each part follows Codex's page or the
  * Claude Code panel, while the Claude Code and OpenCode pages keep their own:
- *   the header       in a tab, the new look's header with Bookmarks, and Codex's More and Settings first among its
- *                    buttons; no Recent chats or New chat there (the conversation list shows Codex's conversations,
- *                    those in progress among them), so nothing in it turns into a spinner
+ *   the header       in a tab, the new look's header (claude-page-head.css) with Bookmarks, and Codex's More and
+ *                    Settings first among its buttons; no Recent chats or New chat there (the conversation list shows
+ *                    Codex's conversations, those in progress among them), so nothing in the header turns into a
+ *                    spinner
  *   reply actions    shown at rest only under the last reply, as on the other pages
  *   a review's line  the rows a review's folded Worked line hides are left off the line down the turn's rows
  *   a patch          each file's row in a change ends with its added and removed line counts
@@ -65,7 +66,7 @@ test("a Codex page in a tab has the new look's header: its title is the title bu
   assert.equal(codex, claudePageHead.html(), "the Claude Code page's header, drawn by claude-page-head.js");
   assert.match(codex, /^<header id="pageHead" class="cc-head"><div class="title-group"><button class="title-text"/);
   assert.deepEqual(headButtons(codex), [['headMarks', 'Bookmarks']]);
-  assert.equal((codex.match(/<svg class="head-mark"/g) || []).length, 1, 'its mark drawn in lines, no codicon');
+  assert.equal((codex.match(/<svg class="head-mark"/g) || []).length, 1, 'Bookmarks\' mark drawn in lines, no codicon');
   assert.doesNotMatch(codex, /Open another conversation of this folder|New conversation|Session history|New session|codicon/);
   assert.equal(headOf('codex', { inSidebar: true }), '', "in the sidebar the page draws Codex's own header (codex-chrome.js)");
 });

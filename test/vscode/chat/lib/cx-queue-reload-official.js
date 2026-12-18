@@ -12,8 +12,9 @@
  *   Codex's own page   a separate VS Code with only that extension: a new chat, its first message, a follow-up typed
  *                      while that turn runs (Codex queues it, its default in VS Code), the window reloaded, the chat
  *                      open again, and WAIT_MS after the reload began, what the model was sent and what the page shows
- *   Agent Tower        the same in this window, with agentTower.chat.runInBackground off, on a channel that runs that
- *                      codex; then, where the follow-up was not sent, Steer pressed on its queued row
+ *   Agent Tower        the same in this window, with agentTower.chat.runInBackground off (the window runs its own
+ *                      app-server), on a channel that runs that codex; then, where the follow-up was not sent, Steer
+ *                      pressed on its queued row
  *
  * The check holds Agent Tower to what Codex's own page does after the reload: send the follow-up as many times, or
  * leave it waiting for the user. What each page showed and what the model was sent go to
@@ -28,8 +29,8 @@ const FIRST = 'Queue check: the first message, answered slowly';
 const FOLLOW = 'Queue check: a follow-up queued while the turn runs';
 const FIRST_MS = 20000;
 const WAIT_MS = 30000;
-/* How often Codex's own page sent the follow-up after the reload on Linux and Windows, for a machine where it cannot be
-   read. */
+/* How often Codex's own page sent the follow-up after the reload on Linux and Windows, for a machine where that page
+   cannot be read. */
 const OFFICIAL_SENDS = 1;
 const CHANNEL = 'Codex queue check';
 /* Words of the row under Codex's message box: a frame whose text has one of them shows Codex's composer. */
@@ -38,7 +39,7 @@ const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
 /* The model stand-in: POST .../responses streams a reply, after FIRST_MS when the request's last user message is
    FIRST. Each request is noted with that message, its ends trimmed (Codex's own page adds a line break at the end),
    the part of the step it came in (`part()`) and its prompt_cache_key, the conversation's id. A request for a title
-   has its own words as its last user message, so it is not taken for the message it names. */
+   has its own words as its last user message, so it is not taken for the message it makes a title for. */
 function startModel(part) {
   const seen = [];
   const lastUser = (body) => {
@@ -178,7 +179,7 @@ async function run(t) {
       const firstAsked = typedFirst && await until(() => model.seen.find((x) => x.part === 'official' && x.user === FIRST) || null, 40000);
       await sleep(1500);
       const typedFollow = firstAsked && await typeInto(FOLLOW);
-      /* Taken once the composer no longer holds it. */
+      /* Taken once the composer no longer holds the follow-up. */
       const shownQueued = typedFollow && await until(async () => { const x = (await frames()).find((y) => COMPOSER.test(y.r.text)); return x && !x.r.box.includes(FOLLOW) ? x : null; }, 15000);
       await sleep(1500);
       const before = await keep('01-official-queued');

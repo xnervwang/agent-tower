@@ -5,12 +5,12 @@
 'use strict';
 /*
  * The agent map's pill on a Codex conversation's page ("goal paused", "goal blocked"). In the narrow box, where the
- * model's name has a line of its own over the buttons, the pill takes a further line above the model's, at its right
- * end, so that the buttons keep their room and their line stays at the box's foot as the pill comes and goes. In a wider
- * box it ends the row's left part, right before its spacer, when the row has room for it; otherwise it goes on the line
- * under the row, just left of the ring at that line's right end. Either way, neither the parts before it in the row nor
- * the ring moves aside as it comes and goes (media/codex-chrome.js, media/codex-chrome.css,
- * codex-panel-cx101bar.test.js). Its dot is grey for a goal alone, as on the official panel.
+ * model's name has a line of its own over the buttons, the pill takes a further line above the model's, at that line's
+ * right end, so that the buttons keep their room and their line stays at the box's foot as the pill comes and goes. In
+ * a wider box it ends the row's left part, right before its spacer, when the row has room for it; otherwise it goes on
+ * the line under the row, just left of the context ring at that line's right end. Either way, neither the parts before
+ * it in the row nor the ring moves aside as it comes and goes (media/codex-chrome.js, media/codex-chrome.css,
+ * codex-panel-cx101bar.test.js). The pill's dot is grey when the map holds only a goal, as on the official panel.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

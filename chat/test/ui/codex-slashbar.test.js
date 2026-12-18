@@ -404,8 +404,9 @@ test('Work locally: Codex\'s hover, Work in over a conversation that has not sta
     p.chrome.paint();
     assert.equal(btn.parentNode.hidden, false);
   });
-  /* Before its first state the page cannot tell whether the conversation has started, so it keeps the row when the host
-     says the folder is outside git: hiding it would make an opened conversation's row flicker for a frame. */
+  /* Before its first state the page cannot tell whether the conversation has started, so it keeps Work locally's row
+     when the host says the folder is outside git: hiding it would make an opened conversation's row flicker for a
+     frame. */
   withPage({ head: null }, (p) => {
     const btn = p.doc.body.querySelector('.cx-where-btn');
     p.hear({ type: 'cxChromeWhere', git: false, branch: '' });

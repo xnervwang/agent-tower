@@ -8,11 +8,11 @@
  * buttons beside it (media/codex-chrome.js rowLayout, drawn by media/codex-chrome.css):
  *
  *   - Outside the narrow box (a message box no wider than 400px) the row stays on one line when every part of it fits
- *     whole, with the agent map's pill at the end of its left part, right before the spacer. Otherwise the information,
- *     Focus view and sound buttons move to the left end of a line of their own under the row, with the pill and then
- *     the ring at that line's right end, so that neither the parts before the pill nor the ring move when the pill
- *     shows or hides. The model's name, IDE context's words and the approval mode's words (in a row wider than 440px)
- *     then stay whole, as the official footer has them on pages 440 to 566 pixels wide.
+ *     whole, with the agent map's pill at the end of the row's left part, right before the row's spacer. Otherwise the
+ *     information, Focus view and sound buttons move to the left end of a line of their own under the row, with the
+ *     pill and then the context ring at that line's right end, so that neither the parts before the pill nor the ring
+ *     move when the pill shows or hides. The model's name, IDE context's words and the approval mode's words (in a row
+ *     wider than 440px) then stay whole, as the official footer has them on pages 440 to 566 pixels wide.
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
  *     393 pixels wide and drops them on one 346 pixels wide.
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
@@ -170,7 +170,7 @@ test('codex-chrome.css: the agent map\'s pill on a line of its own over the mode
   const narrow = atRules(CHROME, NARROW_BOX);
   assert.equal(value(rule(narrow, pill), 'position'), 'absolute', 'in the narrow box out of the buttons\' line');
   assert.deepEqual(['right', 'top'].map((p) => value(rule(narrow, pill), p)), ['5px', '2px'], 'at the row\'s top right corner');
-  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px', 'that line over the model\'s, the buttons\' line staying at the foot');
+  assert.equal(value(rule(narrow, 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), 'padding-top'), '22px', 'the pill\'s line over the model\'s, the buttons\' line staying at the foot');
   assert.equal(rule(without(CHROME, NARROW_BOX), pill), null, 'wider, it is in the row or on the line under it');
   assert.equal(rule(without(CHROME, NARROW_BOX), 'body.cx-chrome #tools:not([data-map-off]):has(> #background:not([hidden]):not(.solo))'), null);
 });

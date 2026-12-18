@@ -10,7 +10,8 @@
  *  - a patch row's change side by side only in a box the shared rule finds wide enough (claude-row-sides.js), not
  *    whenever the change removes a line (chat/media/chat.js SIDES);
  *  - your message's fill, ink and fold, and its time on its first line (chat/media/chat.css), with no rule there that
- *    leaves a Codex page out; Show more lies on its last line on every agent's page (chat/media/claude-own-message.css).
+ *    leaves a Codex page out; Show more lies on the message's last line on every agent's page
+ *    (chat/media/claude-own-message.css).
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -75,7 +76,7 @@ test('your message on a Codex page has the shared fill and the strong ink, its t
   assert.doesNotMatch(narrow, /data-agent="Codex"\] \.msg\.user \.meta/);
 });
 
-test('a Codex turn\'s change card goes in its last reply, before the reply\'s time line and actions, with no dot of its own', () => {
+test('a Codex turn\'s change card goes in its last reply, before the reply\'s time line and actions, and has no dot of its own', () => {
   const at = JS.indexOf('  function placeChanges() {');
   const body = JS.slice(at, JS.indexOf('\n  }\n', at));
   assert.match(body, /if \(AGENT === 'Codex' && host\.el\.classList\.contains\('reply'\)\) \{\n\s*const acts = host\.acts && host\.acts\.parentNode === host\.el \? host\.acts : null;\n\s*const line = host\.meta && host\.meta\.parentNode === host\.el && !host\.el\.classList\.contains\('remark'\) \? host\.meta : acts;\n\s*if \(c\.el\.parentNode !== host\.el \|\| c\.el\.nextElementSibling !== line\) host\.el\.insertBefore\(c\.el, line\);/,

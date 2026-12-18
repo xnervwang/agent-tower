@@ -7,12 +7,12 @@
  * Tests that a Codex conversation's page draws what the three agents' pages share as the Claude Code panel's new look
  * draws it, as the other agents' pages do: your message's box with its time at the start of its words, a reasoning
  * summary as a thinking row (Thought for Ns), the working line with its dots at the log's end, a turn's work left in
- * the log under no Worked for line, a reply's time on the line below its words, a code block's head named at its top
- * left, an image that cannot be shown saying why, a reply's buttons always shown, the messages sent while a turn runs
- * at the end of the log (Codex's own queue drawn as queued boxes), the idle box reading Ask Codex with its / button,
- * the / and @ lists' widths, the message box with no line over its buttons and the model's name unfilled, a click in
- * the log's empty room focusing the log, named Conversation as on Codex's panel, and a failed or stopped turn's own
- * rows. What only Codex has (a code block's Wrap button, Steer, Turn off queueing) stays.
+ * the log under no Worked for line, a reply's time on the line below its words, a code block's language named at its
+ * top left, an image that cannot be shown saying why, a reply's buttons always shown, the messages sent while a turn
+ * runs at the end of the log (Codex's own queue drawn as queued boxes), the idle box reading Ask Codex with its /
+ * button, the / and @ lists' widths, the message box with no line over its buttons and the model's name with no fill, a
+ * click in the log's empty room focusing the log, named Conversation for screen readers as on the official panel, and a
+ * failed or stopped turn's own rows. What only Codex has (a code block's Wrap button, Steer, Turn off queueing) stays.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

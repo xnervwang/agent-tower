@@ -1495,8 +1495,8 @@ body.cx-chrome #model .cx-model-shimmer, .home-tool .cx-model-shimmer {
    model pill then gives up room before the row's other parts, so that its loading bar, wider than most model names,
    does not push the row onto a second line (codex-chrome.js fitWords). In a box wider than 400px the Plan and IDE
    context labels get room before the bar, and the bar before the spacer after the agent map's pill (below): at its full
-   width the bar would cut those labels short. Otherwise codex-chrome.js gives the bar the model name's width, or its
-   own width before the name is known (LOADING_BAR_WIDTH), and lays the row out for that width. */
+   width the bar would cut those labels short. When it can set the width, codex-chrome.js gives the bar the model
+   name's width, or its full width before the name is known (LOADING_BAR_WIDTH), and lays the row out for that width. */
 body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-model-state="loading"]) {
   flex-shrink: 9999;
 }

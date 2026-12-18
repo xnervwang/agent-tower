@@ -75,7 +75,7 @@ async function run(t) {
     && gaps.every((g) => g >= -0.5 && Math.abs(g - gaps[0]) <= 1) && m.btns.every((b) => b.own),
     "its five buttons are as wide as each other in one column, the four arrows as tall as each other and the list's handle between them taller; the buttons do not overlap, are evenly spaced, and nothing is drawn over the middle of any of them", { heights, widths, gaps, btns: m.btns });
   check(columnOk(m, PX),
-    "the column ends 54px short of the page's right edge, 17px clear of the rail", m);
+    "the log's column ends 54px short of the page's right edge, 17px clear of the rail", m);
   check(m.rows >= 6 && m.rowsRight <= m.columnEnd + 1, "your messages and the replies end at the column, none running under the rail", { rows: m.rows, rowsRight: m.rowsRight, columnEnd: m.columnEnd });
   await rows.pointerAway(chat);
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => false);

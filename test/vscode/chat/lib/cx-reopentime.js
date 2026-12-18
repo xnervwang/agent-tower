@@ -8,8 +8,8 @@
  * (test/fake-codex-app-server.js) as the first Codex channel: its last activity as the window has it open, which the
  * session list's row takes when it is later than the engine's (chat/src/host/engine-source.js toSession) and shows as
  * its time and its hover's Last active, stays that of its last message as Codex records it (the thread's updatedAt,
- * 1797000100 s), not the moment it was opened. Then its reply is bookmarked, its tab closed and the conversation opened
- * again: the reply still shows its bookmark, and the conversation keeps exactly one bookmark
+ * 1797000100 s), not the moment it was opened. Then the conversation's reply is bookmarked, its tab closed and the
+ * conversation opened again: the reply still shows its bookmark, and the conversation keeps exactly one bookmark
  * (chat/src/host/bookmark-store.js), as on the other agents' pages (lib/opencode-memory.js,
  * lib/focus-per-conversation.js). The bookmark is taken off again, the channel setting goes back as it was, and the tab
  * closes.

@@ -14,7 +14,7 @@
  *   other     `other` conversations of the second folder, the newest of all, so that Codex gives them with the newest
  *             conversations of the machine to a window of the first folder
  *   parent, kid      a conversation of the first folder and a sub-agent it spawned
- *   orphan    a sub-agent of the first folder whose conversation is not there
+ *   orphan    a sub-agent of the first folder whose parent's conversation is not there
  *
  * write({ codexHome, folders: [first, second], many, other, syncReads, start, otherAt }) returns the ids of what it writes,
  * the first folder's conversations dated from `start` and the second folder's from `otherAt` (by default after the
@@ -27,8 +27,8 @@ const fs = require('fs');
 const path = require('path');
 
 const MINUTE = 60000;
-/* Ids as Codex makes them (version 7 UUIDs), numbered: `kind` 1 for the first folder's, 2 for the second's, 3 for the
-   sub-agents and their conversation, 4 for the orphan of generate.js. */
+/* Ids as Codex makes them (version 7 UUIDs), numbered: `kind` 1 for `many`, 2 for `other`, 3 for `parent`, `kid`,
+   `orphan` and the orphan's missing parent, 4 for the orphan of generate.js. */
 const idOf = (kind, n) => `019c${String(kind).padStart(4, '0')}-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 function rollout(codexHome, { id, cwd, at, source, words }) {

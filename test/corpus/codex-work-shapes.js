@@ -9,8 +9,8 @@
  * conversation (reasoning, replies, plan updates, commands, file changes, MCP calls, web searches and images,
  * sub-agents, questions, context usage). They are written under `home` (CODEX_HOME) with ids of their own, so that a
  * comparison run on the corpus writes its copies beside them. The pictures the conversations name go in `folder`: the
- * window's folder. Left out are the cases that need a running turn (live-...), the window's warm-up, and
- * agent-transcript, which is made of the rollouts of the case before it.
+ * window's folder. Left out are the cases that need a running turn (live-...), warm-up, which only warms the window up,
+ * and agent-transcript, a sub-agent's own conversation made of the rollouts of the agents case.
  *
  * write({ home, folder, now }) returns one entry per conversation: { key, shape, kind, parent, folder, title,
  * titleFrom, createdAt, updatedAt, id, file }.

@@ -7,8 +7,8 @@
  * The rail on the right of a Codex page (top, previous, the list's handle, next, bottom; media/chat.css, with the
  * Codex page's rules in media/codex-chrome.css): it sits beside the log's scrollbar, not over it, so the scrollbar
  * keeps its column at the page's right edge; the log's column ends 44px short of the scrollbar while the rail can show,
- * 54px from the page's right edge with the 10px scrollbar, and the pinned message and an open request follow that
- * padding. A Claude Code or OpenCode page keeps its rail and column as they were. The handle is 60px tall inside a 1px
+ * 54px from the page's right edge with the 10px scrollbar, and the pinned message and an open request follow the
+ * log's right padding. A Claude Code or OpenCode page keeps its rail and column as they were. The handle is 60px tall inside a 1px
  * border, the other buttons 26px. The window step cx-jumpbar-rail measures the same on a page 346px wide.
  */
 const test = require('node:test');

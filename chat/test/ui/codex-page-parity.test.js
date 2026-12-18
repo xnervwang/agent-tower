@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * Tests for what the chat page draws on a Codex conversation's page, where the shared page's code decides it: the
- * frame of the user's messages, the line of a folded notice and how it opens, a wake-up's badge, a long message's fold,
- * the buttons on the user's messages and a subagent's rows.
+ * Tests for what the chat page draws on a Codex conversation's page, where the code every agent's page shares decides
+ * it: the frame of the user's messages, the line of a folded notice and how it opens, a wake-up's badge, a long
+ * message's fold, the buttons on the user's messages and a subagent's rows.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -115,7 +115,8 @@ test("the group chat draws another conversation's message, a hand-off and a supe
   assert.deepEqual([h.kind, h.text, h.sender && h.sender.title, h.system], ['user', 'Look at the build.', 'Night desk', undefined]);
   /* A supervisor's message has no badge or link of its own: it is drawn in the user's box, with Sent by <name> under it. */
   assert.doesNotMatch(PAGE, /打开主管对话|Open the supervisor ↗|Instruction from supervisor/);
-  /* The supervisor goes by its title in the list, the line's only while the list has none, drawn again as the list changes. */
+  /* The supervisor goes by its title in the list, the message's own title only while the list has none, and its messages
+     are drawn again as the list changes. */
   assert.match(PAGE, /const w = P\.relayWords\(lang, P\.senderName\(sup, titleBy\) \|\| sup\.title, AGENT\);/);
   assert.match(PAGE, /for \(const entry of nodes\.values\(\)\) if \(entry\.sup\) paintSupervisor\(entry\);/);
   assert.equal(P.senderName({ sourceId: 'codex', sessionId: 'S1', title: 'Old name' }, new Map([['codex:s1', 'New name']])), 'New name');

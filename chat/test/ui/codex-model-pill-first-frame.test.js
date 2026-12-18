@@ -19,7 +19,7 @@ const path = require('path');
 const OWN = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.js'), 'utf8');
 const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'chat-panel.js'), 'utf8');
 
-test('the page\'s HTML has words in the model pill, which a Codex page turns into its loading bar as it starts', () => {
+test('the page\'s HTML has words in the model pill, and a Codex page turns them into its loading bar as it starts', () => {
   assert.match(PANEL, /<button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…<\/button>/, 'the words in the page\'s HTML');
   assert.match(OWN, /let modelsState = 'loading';/, 'the models load as the page starts');
   assert.match(OWN, /const MODEL_LOADING_WORDS = 'Loading models…';/, 'the loading words chat.js and the page put in the pill');
@@ -30,7 +30,7 @@ test('the page\'s HTML has words in the model pill, which a Codex page turns int
   assert.match(CHAT, /const name = loading \? 'Loading models…' :/, 'chat.js shows those words in the pill while the models load');
 });
 
-test('while the models load, the pill shrinks first and the wider row reserves no room beside it, so the bar does not wrap onto a line of its own', () => {
+test('while the models load and the bar\'s width is not set, the pill shrinks first and the wider box\'s row reserves no room beside it, so the bar does not wrap onto a line of its own', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
   assert.match(CSS, /body\.cx-chrome #tools:not\(\[data-cx-guess\]\) \.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex-shrink: 9999;\n\}/);
   assert.match(OWN, /const keep = !guess && !!model && model\.dataset\.cxModelState === 'loading' \? 0 : ROW_KEEP;/);
@@ -38,13 +38,13 @@ test('while the models load, the pill shrinks first and the wider row reserves n
   assert.match(OWN, /fits = \(\) => rowFits\(true, got\.line \? 0 : keep\);/);
 });
 
-test('in a box wider than 400px, Plan and IDE context have the row\'s room for their words before the loading bar does', () => {
+test('in a box wider than 400px, while the bar\'s width is not set, Plan and IDE context have the row\'s room for their words before the loading bar does', () => {
   const CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'codex-chrome.css'), 'utf8');
   const at = CSS.indexOf('@container composer not (max-width: 400px) {\n  body.cx-chrome #tools:not([data-cx-guess]):has(#model[data-cx-model-state="loading"])');
   assert.ok(at > 0, 'only in the wider box, which codex-chrome.js lays out');
   const block = CSS.slice(at, CSS.indexOf('\n}\n', at));
   assert.match(block, /:is\(#planToggle, #ideCtx\) \{\n\s+flex-grow: 10000;\n\s+\}/, 'their words first');
-  assert.match(block, /#tools:not\(\[data-cx-guess\]\) \.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex: 100 9999 40px;\n\s+max-width: max-content;\n\s+\}/, 'then the bar, up to its own width, before the spacer');
+  assert.match(block, /#tools:not\(\[data-cx-guess\]\) \.model-pill:has\(> #model\[data-cx-model-state="loading"\]\) \{\n\s+flex: 100 9999 40px;\n\s+max-width: max-content;\n\s+\}/, 'then the bar, up to its own width, before the row\'s spacer');
   assert.match(CSS, /body\.cx-chrome #tools #planToggle, body\.cx-chrome #tools #ideCtx \{\n\s+box-sizing: border-box;\n\s+flex: 100 1 28px;/, 'outside that block their flex-grow is 100, the same as the bar\'s inside it');
 });
 
@@ -71,7 +71,7 @@ test('while the models load, the wider row is laid out for the name the pill wil
   const fit = OWN.slice(OWN.indexOf('const fitWords = () => {'), OWN.indexOf('const later = () => {'));
   assert.match(fit, /const guess = guessWidth\(\);\n\s*if \(guess\) guessAt\(guess\);\n\s*try \{/, 'the bar given the name\'s width for the layout');
   assert.match(fit, /\} finally \{\n\s*if \(guess\) guessAt\(0\);\n\s*\}\n\s*\};\s*$/, 'and gets its own width back afterwards');
-  assert.match(OWN, /guessSheet\.replaceSync\('body\.cx-chrome #tools\[data-cx-guess\] #model \.cx-model-shimmer \{\}'\);/, 'the width in a sheet of the page\'s own');
+  assert.match(OWN, /guessSheet\.replaceSync\('body\.cx-chrome #tools\[data-cx-guess\] #model \.cx-model-shimmer \{\}'\);/, 'the guessed width in a sheet of the page\'s own');
 });
 
 test('laying out the wider row changes nothing its mutation observers watch, so the row is laid out in the same frame and only once', () => {
@@ -79,7 +79,7 @@ test('laying out the wider row changes nothing its mutation observers watch, so 
   assert.ok(!/new MutationObserver\(later\)\.observe\(row/.test(OWN), 'no observer of the row puts its layout off to the next frame');
   const lists = [OWN.slice(OWN.indexOf('new MutationObserver(fitWords).observe(row')), FIT.slice(FIT.indexOf('new MutationObserver(now).observe(tools'))]
     .map((s) => /attributeFilter: \[([^\]]*)\]/.exec(s)[1]);
-  for (const list of lists) assert.ok(!/guess|cx-line|cx-icons|map-off|turn-off/.test(list), `none of the row's marks in ${list}`);
+  for (const list of lists) assert.ok(!/guess|cx-line|cx-icons|map-off|turn-off/.test(list), `none of the marks the layout sets on the row in ${list}`);
   const guessAt = OWN.slice(OWN.indexOf('const guessAt = (w) => {'), OWN.indexOf('let queued = false;', OWN.indexOf('const guessAt = (w) => {')));
   assert.ok(!/\.style\.(width|flex)|setAttribute\('style'|classList/.test(guessAt.replace(/rule\.style\./g, '')), 'no style or class of an element changed');
 });

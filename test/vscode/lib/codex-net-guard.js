@@ -24,25 +24,25 @@
  *                           gives the variables that point a program's connections at the proxy, plus the one that
  *                           keeps codex's remote control from starting (proxyEnv()).
  *   watch(guard, onEvent)   reads the events file every 200 ms and calls onEvent for each new event except 'local' and
- *                           'window'. This includes refused starts (kind 'refused'). Returns a function that reads the
- *                           file once more before it stops watching.
+ *                           'window'. This includes starts a check refused (kind 'refused', from wrap() and
+ *                           refuseIfFar()). Returns a function that reads the file once more before it stops watching.
  *   describe(event)         one line on an event, naming what was asked for.
  *   checkConfig({ codexHome, cwd, args, env })
  *                           { ok, problems, providers }: whether each model provider the configuration selects has its
  *                           address on 127.0.0.1, localhost or ::1: the model_provider of the profile in use, else the
  *                           top level's (openai when none), and every profile's, read from /etc/codex/config.toml (not
  *                           on Windows), CODEX_HOME's and each .codex/config.toml from the project's root (its .git)
- *                           down to `cwd`, and the -c and --profile of `args`. A problem names the key and the files
- *                           read.
+ *                           down to `cwd`, and the -c overrides and --profile of `args`. A problem names the key and
+ *                           the files read.
  *   writeLocalConfig(codexHome, { baseUrl })
  *                           preserves existing settings in CODEX_HOME's config.toml and adds the settings that keep
  *                           codex on this machine: a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing
- *                           answers) when config.toml sets neither model_provider nor profile, its table kept as it is
- *                           when the file already has one; and openai_base_url at 127.0.0.1:9 (for conversations whose
- *                           rollout recorded the built-in openai provider: they keep using it when resumed), analytics
- *                           turned off, no metrics exporter and the plugins feature turned off, each only where the
- *                           file does not set it, and not in a table the file writes inline or with dotted keys.
- *                           Returns the file.
+ *                           answers) when config.toml sets neither model_provider nor profile, the provider's table
+ *                           kept as it is when the file already has one; and openai_base_url at 127.0.0.1:9 (for
+ *                           conversations whose rollout recorded the built-in openai provider: they keep using it when
+ *                           resumed), analytics turned off, no metrics exporter and the plugins feature turned off,
+ *                           each only where the file does not set it, and not in a table the file writes inline or with
+ *                           dotted keys. Returns the file's path.
  *   wrap(real, at, guard)   writes a bash script at `at`. The script runs checkConfig with the CODEX_HOME, working
  *                           directory and arguments codex would use. If the check fails, the script records the
  *                           refusal, prints the reason to stderr and exits with status 1. Otherwise it runs `real` with
@@ -71,7 +71,7 @@
  * own requests bypass the proxy. VS Code's own requests (the marketplace, its CDN) then come to the proxy as well, with
  * Chromium's user agent, and are passed on as 'window'; before the window starts, VS Code's command line installs the
  * extensions without the proxy variables. refuseIfFar checks the configuration once before the window starts. If
- * refuseIfFar refuses the configuration, the current step fails, but the window still starts with the proxy in its
+ * refuseIfFar refuses the configuration, the current test step fails, but the window still starts with the proxy in its
  * environment.
  *
  * As a program: `node codex-net-guard.js --serve <dir>` is the proxy, which ends when its stdin does, and a wrapper
@@ -463,9 +463,9 @@ function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
 
 /* ---------- the proxy ---------- */
 
-/* VS Code's own requests, which on Windows come to the proxy too when the window has its variables (the extension
-   marketplace, its CDN): Chromium's user agent with VS Code's name in it. Codex's clients send no user agent on a
-   CONNECT, and git sends its own. */
+/* VS Code's own requests, which on Windows come to the proxy too when the window has the guard's variables (the
+   extension marketplace, its CDN): Chromium's user agent with VS Code's name in it. Codex's clients send no user agent
+   on a CONNECT, and git sends its own. */
 const isWindowOwn = (agent) => /\bCode\/\d/.test(agent) && /\bElectron\/\d/.test(agent);
 
 function record(dir, e) {
@@ -567,7 +567,8 @@ async function start({ dir, timeoutMs = 15000 } = {}) {
   };
 }
 
-/** Calls onEvent with each event of `guard` but 'local' and 'window', as soon as it is recorded; returns stop(). */
+/** Calls onEvent with each event of `guard` but 'local' and 'window', as soon as it is recorded; returns a function
+    that stops watching. */
 function watch(guard, onEvent, every = 200) {
   let seen = 0;
   const read = () => {
@@ -608,7 +609,7 @@ function wrap(real, at, guard) {
   fs.writeFileSync(at, [
     '#!/bin/bash',
     `# ${MARK} (test/vscode/lib/codex-net-guard.js): checks the configuration codex would run with, then runs it with`,
-    '# its connections sent to the guard\'s proxy, under the name it was started by.',
+    '# its connections sent to the guard\'s proxy, under the name this script was started by.',
     `${quote(process.execPath)} ${quote(__filename)} --check ${quote(guard.dir)} "$@" || exit 1`,
     `export ${vars}`,
     `exec -a "$0" ${quote(real)} "$@"`,

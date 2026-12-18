@@ -5,9 +5,9 @@
 'use strict';
 /*
  * cx-jumps: a Codex page whose parts do not jump, for test/vscode/chat/run.js on the stand-in app-server
- * (test/fake-codex/jumps.js, as the first Codex channel). In each case the step changes the page while lib/jump-watch.js
- * reads it on every frame, and checks that none of the parts it names jumps: moves and comes back within a moment, or
- * moves while nothing on the page changed:
+ * (test/fake-codex/jumps.js, as the first Codex channel). In each case the step changes the page while
+ * lib/jump-watch.js reads it on every frame, and checks that none of the parts the step watches in that case jumps:
+ * moves and comes back within a moment, or moves while nothing on the page changed:
  *
  *   turn       a turn starts, thinks, streams its reply, runs a slow command, eight quick ones and a terminal,
  *              updates its plan and the context window's share, and ends; on pages 262, 393 and 541 pixels wide and as
@@ -21,15 +21,16 @@
  *   attach     an image is pasted and removed, then the host hands the page two picked files
  *   typing     six lines are typed into the box one at a time and taken out again
  *   width      the page is laid out to 541, 393, 300, 262 pixels, back to 393 and to the editor area's width
- *   side       a new Codex conversation in the secondary side bar, dragged to 346, 262 and back
+ *   side       a new Codex conversation in the secondary side bar, dragged to 346, 262 and back to 346
  *   theme      the theme goes to a light one and back
  *   planbar    with the log at its end, Agent Tower's plan bar comes over the box, changes its counts and goes
  *   queue      a message is sent while a turn runs, then the turn ends; the held message's turn starts QUEUE_LAG_MS
  *              after the message is given back, as on a slow machine: the page is never at rest between the two turns,
  *              and the log's last row against the bar under it does not move between them
  *   stop       Esc pressed once while a turn runs (the stop button says Esc) and again, which stops the turn
- *   loadingbar the page a few pixels over and under the width at which its row just fits on one line with the model's
- *              name, and the model pill replaced by its loading bar: the row takes as many lines as with the name
+ *   loadingbar the page a few pixels over and under the width at which the row under the box just fits on one line with
+ *              the model's name, and the model pill replaced by its loading bar: the row takes as many lines as with
+ *              the name
  *   open       conversations opened, read from the page's first frame: a short one, a long one, a compacted one and
  *              one whose turn is still running; and a tab of another file shown over the long one and then the long
  *              one again
@@ -780,8 +781,8 @@ async function run(t) {
       }, [420, Math.floor(w) - 1]).catch(() => null) : null;
       if (check(!!edge, 'loadingbar: the row under the box is on one line just under the editor area\'s width and not at 420px', { w })) {
         await watchOn('name');
-        /* The pill drawn as codex-chrome.js modelPillState draws it while the models load, 6px over and 6px under that
-           width. */
+        /* The pill drawn as codex-chrome.js modelPillState draws it while the models load, 6px over and 6px under the
+           width found. */
         const reads = [];
         for (const x of [edge + 6, edge - 6]) {
           await chat.evaluate(JW.mark, `loading bar at ${x}px`);
@@ -848,7 +849,7 @@ async function run(t) {
         }
         judge(`open ${name.toLowerCase()}`, got, { only: [...STILL, ...LOG], skip: ['unseen'], unasked: false });
         /* As on Codex's page: an opened conversation has started, so the Work locally row is neither taken away while
-           the page waits for its first state nor put in once its history comes (the bottom bar growing by its height). */
+           the page waits for its first state nor put in once its history comes (the bottom bar growing by the row's height). */
         if (got) {
           const span = JW.spanOf(got, [...new Set(got.marks.map((m) => m.name))].filter((m) => m !== 'unseen'));
           /* From the first frame the box itself shows on (the page is kept hidden until its style sheets are in). */

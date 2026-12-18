@@ -17,6 +17,7 @@
  *   slow <id> <ms>        a command that runs `ms` milliseconds and ends
  *   quick <id> <n> <ms>   n commands, one after the other, each running `ms` milliseconds
  *   exec <id>             a command run through Codex's unified exec, counted among the turn's terminals; execend <id>
+ *                         ends it
  *   approve <id>          a command that asks for approval, and runs once it is allowed; the next line waits for it
  *   ask <id>              a question from the model (request_user_input); the next line waits for the answer
  *   agent <id>            a sub-agent spawned and working; agentdone <id> ends it
@@ -26,15 +27,15 @@
  *   plan <n>              the plan, with step n in progress
  *   usage <tokens>        the thread's tokens in use, of a 400000-token window
  *   slowstart <ms>        the next turn to start says so (turn/started) `ms` milliseconds after it was asked for, as an
- *                         app-server on a slow machine can, its message given back meanwhile
+ *                         app-server on a slow machine can, while turn/start itself is answered at once
  *   end                   the turn ends
  * turn/interrupt ends such a turn at once with status interrupted and stops reading its lines; a line already under
  * way (a stream, say) still sends the rest of its messages.
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
- * reply still streaming in deltas once the conversation is resumed. thread/turns/list pages them as Codex 0.177 does,
- * newest first with sortDirection 'desc' and oldest first otherwise (test/fake-codex/longhist.js).
+ * reply still streaming in deltas once the conversation is resumed. thread/turns/list pages their turns as Codex 0.177
+ * does, newest first with sortDirection 'desc' and oldest first otherwise (test/fake-codex/longhist.js).
  */
 const fs = require('fs');
 
