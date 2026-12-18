@@ -58,9 +58,10 @@ const greyish = (c) => { const x = rgb(c); return !!x && Math.max(...x) - Math.m
 /*
  * A new Claude Code conversation for step `name`: { f, id, gates, open(gate, words), wrote(name), send(text), state(),
  * refind(), received(), close() },
- * or null once a check said why there is none. t: { page, call, check, until, sleep, folder, root }.
+ * or null once a check said why there is none. t: { page, call, check, until, sleep, folder, root }. `env` is added to
+ * the stand-in's environment (CLAUDE_STAND_IN_TRANSCRIPT: '1' has it write the transcript Claude Code writes).
  */
-async function conversation(t, name) {
+async function conversation(t, name, env = {}) {
   const { page, call, check, until, sleep, folder, root } = t;
   const setting = (key, value) => call('await vscode.workspace.getConfiguration().update(arg.key, arg.value, vscode.ConfigurationTarget.Global); return true;', { key, value });
   const tabs = () => call(`return vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.viewType === "agentTower.chat.chat")
@@ -82,7 +83,7 @@ async function conversation(t, name) {
   };
   await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
   await setting('agentTower.chat.claude.channels', [{ name: 'Stand-in', program: process.execPath, args: [STAND_IN],
-    env: { CLAUDE_STAND_IN_PROFILE: 't7-bg-move', T7_BG_GATES: gates, CLAUDE_STAND_IN_LOG: path.join(gates, 'stand-in.jsonl') } }]);
+    env: { CLAUDE_STAND_IN_PROFILE: 't7-bg-move', T7_BG_GATES: gates, CLAUDE_STAND_IN_LOG: path.join(gates, 'stand-in.jsonl'), ...env } }]);
   const trust = await call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     const t = require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg);
     return { trusted: t.trusted };`, folder);
