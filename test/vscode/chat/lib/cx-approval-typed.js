@@ -21,12 +21,15 @@
  * and once the turn has ended, what the box holds. The turns: `allow`, one command allowed with Enter; `escape`, one
  * command, Tab, Shift+Tab, then Esc; `chain`, two commands one after the other, each allowed with Enter, the page read
  * between them with the model holding its answer.
- * Each page's readings go to <out>/cx-approval-typed/<side>.json and are logged as notes, with pictures of each page
- * as its first approval shows, after its Enter, after Esc and between the two approvals of a turn. The checks: each
- * page showed the approval with the words typed in its box; Agent Tower's page puts the keyboard where Codex's own
- * does, shows or hides its box as Codex's does while an approval waits and once it is answered, keeps the words and the
- * caret as Codex's does, and its Enter and Esc do what Codex's do. A run takes the step only when its steps name it, as
- * it installs Codex's own extension from the marketplace.
+ * Agent Tower's suggestion of Approve for me, which would take the box's place after the third approval allowed by
+ * hand, is kept off for the step. Each page's readings go to <out>/cx-approval-typed/<side>.json and are logged as
+ * notes, with pictures of each page as its first approval shows, after its Enter, after Esc and between the two
+ * approvals of a turn. The checks: each page showed the approval with the words typed in its box; Agent Tower's page
+ * puts the keyboard where Codex's own does, shows or hides its box as Codex's does while an approval waits and once it
+ * is answered, keeps the words and the caret as Codex's does, and its Enter and Esc do what Codex's do; and on its own,
+ * its box and the row of buttons under it are out of the page while an approval waits, and back with the keyboard, the
+ * words and the caret once it is answered. A run takes the step only when its steps name it, as it installs Codex's
+ * own extension from the marketplace.
  */
 const fs = require('fs');
 const path = require('path');
@@ -228,7 +231,11 @@ async function turn(t, { f, read, side, r, asked, snap }) {
   model.hold();
   await f.click(BOX[side], { timeout: 10000 }).catch(() => {});
   await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  await until(async () => ((await read()).boxText === '' ? true : null), 5000);
   await page.keyboard.type(r.message, { delay: 2 });
+  const ready = await until(async () => { const x = await read(); return x.boxText === r.message ? x : null; }, 5000) || await read();
+  check(ready.boxText === r.message, `${name}: the message is typed in the box`, ready);
   await page.keyboard.press('Enter');
   const went = await until(async () => { const x = await read(); return x.boxText === '' && model.turns() > turnsWere ? x : null; }, 30000) || await read();
   if (!check(went.boxText === '' && model.turns() > turnsWere, `${name}: the message goes from the box with Enter and reaches the model`, { page: went, requests: model.turns() - turnsWere })) { model.release(); return null; }
@@ -325,6 +332,20 @@ function compareSides(check, o, w) {
       }
     }
     check(words(w[r.key].end) === words(o[r.key].end), `${STEP}: ${r.key}: once the turn has ended the words typed are ${words(o[r.key].end)}, as on Codex's own page`, { official: o[r.key].end, tower: w[r.key].end });
+  }
+  /* What Agent Tower's page does on its own, which the checks above hold to Codex's: an approval takes the box's place
+     with the keyboard on its Allow once, and once it is answered the box is back with the keyboard in it, the words
+     typed and the caret where they were. */
+  for (const r of ROUNDS) {
+    for (const [k, y] of (w[r.key].approvals || []).entries()) {
+      const at = `${STEP}: tower: ${r.key}: approval ${k + 1}`;
+      check(!y.at.boxShown && !y.at.box && y.at.onAllow && y.at.boxText === TYPED,
+        `${at}: while it waits the message box is out of the page, the keyboard on Allow once, the words typed kept in the box`, y.at);
+      check(!y.at.controls || !y.at.controls.some((c) => /^(Add files and more|Switch model or effort|Stop|Send message)$/.test(c.words)),
+        `${at}: and the row of buttons under the box is out of the page with it`, y.at.controls);
+      check(y.after.boxShown && y.after.inBox && y.after.boxText === TYPED && !!y.after.caret && y.after.caret.start === TYPED.length - BACK && y.after.caret.end === TYPED.length - BACK,
+        `${at}: once it is answered the box is back with the keyboard in it, the words typed and the caret ${BACK} characters before their end`, y.after);
+    }
   }
 }
 

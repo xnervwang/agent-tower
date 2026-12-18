@@ -12,8 +12,9 @@
  *                     once, so that Enter allows it; so does the next, coming once the page has put the focus back in
  *                     the empty message box after that answer, and Enter allows it too; with the keyboard in another
  *                     field (the Find in session bar) it stays there; one that comes in while the user types in the
- *                     message box takes the keyboard on its Allow once too, as Codex's own page has it, the words
- *                     staying in the box, and Enter allows it. On the stand-in app-server's "four"
+ *                     message box takes the keyboard on its Allow once too, as Codex's own page has it, and the box's
+ *                     place, the box and its row of buttons out of the page while it waits with the words and the
+ *                     caret kept, and Enter allows it, the box back with them. On the stand-in app-server's "four"
  *                     (test/fake-codex/approvals.js), whose reply says how each of its four commands was answered, and
  *                     which asks for each after the first only once the step
  *                     lets it (CC.letAsk), so that each comes after what the step checks before it. Then, in a
@@ -60,7 +61,11 @@ function readPage() {
   const bar = document.getElementById('claudeFind');
   const stop = document.getElementById('stop');
   const nudge = document.querySelector('#dock .cx-nudge-card');
-  return { has: document.hasFocus(), suggest: !!nudge && nudge.getClientRects().length > 0, placeholder: document.getElementById('input').placeholder, value: document.getElementById('input').value,
+  const box = document.getElementById('input');
+  const tools = document.getElementById('tools');
+  return { has: document.hasFocus(), suggest: !!nudge && nudge.getClientRects().length > 0, placeholder: box.placeholder, value: box.value,
+    boxShown: box.getClientRects().length > 0, toolsShown: !!tools && tools.getClientRects().length > 0,
+    caret: [box.selectionStart, box.selectionEnd],
     working: !!stop && !stop.hidden && stop.getClientRects().length > 0, log: t(document.getElementById('log')).slice(-400),
     focus: { box: a === document.getElementById('input'), answer: a && a.dataset ? a.dataset.decision || '' : '', text: t(a && a.tagName === 'BUTTON' ? a : null),
       card: card ? (/echo \d/.exec(t(card)) || [''])[0] : '', find: !!bar && !!a && bar.contains(a), tag: a ? a.tagName : '' },
@@ -188,22 +193,26 @@ async function run(t) {
     await chat.evaluate(() => { const b = [...document.querySelectorAll('#dock .cx-nudge-card button')].find((x) => /Keep manual approvals/.test(x.textContent)); if (b) b.click(); return !!b; });
     const boxBack = await until(() => chat.evaluate(readPage).then((r) => (!r.suggest && r.focus.box ? r : null)), 5000) || await chat.evaluate(readPage);
     check(!boxBack.suggest && boxBack.focus.box, 'Keep manual approvals puts the message box back with the keyboard in it', boxBack);
-    /* With the user typing in the box, the next request takes the keyboard on its Allow once as Codex's own page has it
-       (lib/cx-approval-typed.js reads that page), the words staying in the box: Enter allows it, and the words go once
-       the keyboard is back in the box. */
+    /* With the user typing in the box, the next request takes the keyboard on its Allow once and the box's place as
+       Codex's own page has it (lib/cx-approval-typed.js reads that page): the box and its row of buttons are out of the
+       page while it waits, the words and the caret kept in the box; Enter allows it, the box is back with them, and the
+       words go once Enter is pressed in the box. */
     await page.keyboard.type(TYPED);
     const typing = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && r.value === TYPED ? r : null)), 5000) || await chat.evaluate(readPage);
-    check(typing.focus.box && typing.value === TYPED && !typing.open.length, 'the user types in the message box before the next request comes', typing);
+    check(typing.focus.box && typing.value === TYPED && !typing.open.length && typing.boxShown && typing.toolsShown, 'the user types in the message box before the next request comes', typing);
     CC.letAsk(4);
     const four = await until(() => chat.evaluate(readPage).then((r) => (r.focus.card === 'echo 4' && r.focus.answer ? r : null)), 15000) || await chat.evaluate(readPage);
     check(four.has && four.focus.card === 'echo 4' && four.focus.text === 'Allow once' && four.value === TYPED,
       'the request to run echo 4 comes while the user types in the message box and takes the keyboard on its Allow once, as on Codex\'s own page, the words staying in the box', four);
+    check(!four.boxShown && !four.toolsShown && four.caret[0] === TYPED.length && four.caret[1] === TYPED.length,
+      'and takes the box\'s place while it waits, as on Codex\'s own page: the box and its row of buttons out of the page, the caret kept at the end of the words', four);
     await page.keyboard.press('Enter');
     const reply = await until(() => chat.evaluate(() => (/The commands were [^.]*\./.exec(document.getElementById('log').textContent) || [''])[0] || null), 15000);
     check(reply === 'The commands were accept, accept, accept, accept.',
       'Codex was told Allow once for each of the four: the first two and the last by Enter on the answer that had the focus, the third pressed on its card', reply);
     const inBox = await until(() => chat.evaluate(readPage).then((r) => (r.focus.box && !r.open.length ? r : null)), 15000) || await chat.evaluate(readPage);
-    check(inBox.focus.box && inBox.value === TYPED, 'with no request left waiting the keyboard is back in the message box, which still holds the words typed', inBox);
+    check(inBox.focus.box && inBox.value === TYPED && inBox.boxShown && inBox.toolsShown && inBox.caret[0] === TYPED.length,
+      'with no request left waiting the message box is back with its row of buttons and the keyboard in it, still holding the words typed, the caret at their end', inBox);
     /* The words typed reach Codex as a message of their own once Enter sends them. */
     await page.keyboard.press('Enter');
     const words = await until(() => CC.requests().find((r) => JSON.stringify(r.params || {}).includes(TYPED)) || null, 15000);
