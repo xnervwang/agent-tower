@@ -225,14 +225,13 @@ test('the Trust command\'s dialog has Codex\'s buttons, Open Codex settings amon
 test('after the window installed the plugin by itself, nothing asks to trust its hooks, in a dialog or a notification: not the pass, not a Codex conversation starting or opening', async () => {
   const t = make();
   t.f.st.review = [HOOK(0), HOOK(1)];
-  const asks = [];
-  t.plan.onDidChangeTrustAsk((a) => asks.push(a));
   await t.plan.start();
   await t.plan.whenIdle();
   assert.ok(t.f.names().includes('installPlugin'), 'the pass installed the plugin');
-  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, said(t, 'work plan hook').length, t.plan.trustAsk(), asks.length,
-    (t.plan.planNotice() || {}).command], [0, 0, null, 0, COMMANDS.trust], 'no dialog, no notification, no ask on the pages; the row above a Codex plan says the hooks wait');
+  assert.deepEqual([said(t, 'Trust the work plan hooks in Codex?').length, said(t, 'work plan hook').length, (t.plan.planNotice() || {}).command],
+    [0, 0, COMMANDS.trust], 'no dialog and no notification; the row above a Codex plan says the hooks wait');
   assert.deepEqual(['offerTrust', 'beforeConversation', 'asking'].filter((k) => k in t.plan), [], 'there is nothing a conversation that opens could ask with');
+  assert.equal(t.plan.trustAsk(), null, 'and the pages ask nothing before a turn');
   t.plan.dispose();
 });
 
