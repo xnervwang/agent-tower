@@ -351,10 +351,11 @@ function commOf(pid, { proc = '/proc', readFile = fs.readFileSync } = {}) {
 const thisWindowPlace = (at) => ({ ...at('other', 'Codex\'s panel in this window'), official: 'codex', thisWindow: true });
 
 /*
- * The listing rows `rows` as the window whose extension host is `hostPid` sees them: a place in Codex's panel under that
- * extension host (`extensionHost`, as placeOf() gives for a holder under another one) is Codex's panel in this window,
- * with `thisWindow`. The same process in the row's `procs` is labelled as this window's too, and loses its `host`.
- * `extensionHost` itself is left out. A row with nothing to change is the same object.
+ * The listing rows `rows` as the window whose extension host is `hostPid` sees them: a place in Codex's panel under
+ * that extension host (`extensionHost`, as placeOf() gives for a holder under another one) is Codex's panel in this
+ * window, with `thisWindow`. The same process in the row's `procs` (its list of processes) is labelled as this window's
+ * too, and loses its `host` (the extension host it runs under). `extensionHost` itself is left out. A row with nothing
+ * to change is the same object.
  */
 function forWindow(rows, hostPid = 0) {
   if (!Array.isArray(rows)) return rows;
@@ -464,7 +465,7 @@ function holderOfThread(threadId, opts = {}) {
  * or this system cannot tell; else [{ pid, kind, leaving, where, place, startedAt, host, record }], in the order the
  * lock list or the host records give them. `startedAt` is when the holder started (0 where that cannot be read). `host`
  * is the extension host whose window it runs in, for another window's app-server, Agent Tower's (HOST_ENV) or Codex's
- * panel's (hostOf), else 0. `record` is true for a holder named only by a host record, whose pid is that window's
+ * panel's (hostOf), else 0. `record` is true for a holder named only by a host record; its `pid` is then that window's
  * extension host rather than a Codex process. Opts as for holderOfThread().
  */
 function holdersOfThread(threadId, opts = {}) {

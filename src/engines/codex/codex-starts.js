@@ -5,8 +5,8 @@
 'use strict';
 /*
  * The start times of this user's running codex programs, for plugin-strays.js dropOldCaches to tell whether all of them
- * started after a given moment. codexStarts() resolves to them in milliseconds since the epoch, [] when none runs, or
- * null when the listing fails or a codex process's start cannot be read.
+ * started after a given moment. codexStarts() resolves to those start times in milliseconds since the epoch, [] when
+ * none runs, or null when the processes cannot be listed or a codex process's start cannot be read.
  *
  *   Linux     /proc: each process of this user whose command name is codex, its start from field 22 of its stat file
  *             and the boot time in /proc/stat

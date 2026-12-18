@@ -43,10 +43,10 @@
  * When a reading no longer finds a detached command that an earlier one listed, and notices are on
  * (ctx.codexSettings().detachedEndNotices, which the token mode decides), its end is written down for its conversation
  * (src/engines/codex/left-ends.js), open here or not, and the conversation is told with a turn of its own
- * (sendNotice()) once it is open here and idle, at most once every BATCH_MS; ends that come meanwhile wait for the next.
- * Only what happened while it was open here is told: an end written down before the conversation was opened in this
- * window (`openedAt`), or a session's change that happened before then (its `changedAt`), is dropped as the window
- * claims it, so that opening a conversation never starts a turn.
+ * (sendNotice()) once it is open here and idle, at most once every BATCH_MS; ends that come meanwhile wait for the
+ * next. Only what happened while it was open here is told: an end written down before the conversation was opened in
+ * this window (`openedAt`), or a `claude --bg` session's change that happened before then (its `changedAt`), is dropped
+ * when this window claims the conversation's ends, so that opening a conversation never starts a turn.
  * Ends that come close together go in one notice, as the Claude engine's do (src/engines/claude/notices.js): it waits
  * until BATCH_QUIET_MS have passed since the latest end written down for the conversation, or BATCH_MAX_MS since the
  * oldest, so that commands a script stops one after another open one turn, not one each.

@@ -32,7 +32,7 @@
  * that a person or `codex exec` started is asked for its descendants, and one Codex archived for its archived
  * descendants too (archiving a conversation archives its sub-agents). Asked by source kind and folder, as for the
  * background runs below, Codex (0.177.1 and 0.179.0-alpha.5.1 seen) gives the spawned sub-agents of those folders as
- * well, a sub-agent whose conversation is gone among them, with no parentThreadId: its source names its parent
+ * well, a sub-agent whose parent conversation is gone among them, with no parentThreadId: its source names its parent
  * (mapper.js originOf), and the list shows it at the top of its section once background runs are shown, there being no
  * row to put it under. A reading is kept while the conversation's updatedAt stays the same, its turn is not running and
  * none of its descendants is; Codex reporting a new sub-agent, or a change in one's status, reads that conversation's
@@ -587,9 +587,9 @@ function create(api) {
     for (const { info, thread: t } of out) {
       const r = replies.get(info.id);
       /* A row whose reading has not come yet gets `detail: false`, so that the list counts no reply unread until it
-         comes (docs/protocol.md detail). Its last activity is Codex's last write of it, and it has no time the user
-         last wrote, which the start of its last turn would only guess. The list is told to read again once the reading
-         comes. */
+         comes (docs/protocol.md detail). Its last activity is Codex's last write of the thread, and it has no time the
+         user last wrote, which the start of its last turn would only guess. The list is told to read again once the
+         reading comes. */
       if (!r && wanted(info, t, scope)) {
         info.detail = false;
         info.lastActiveAt = secondsToMs(t.updatedAt) || info.lastActiveAt;

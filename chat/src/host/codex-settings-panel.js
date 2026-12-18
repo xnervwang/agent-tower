@@ -70,8 +70,8 @@ function changedFields(previous, value) {
 const BROWSE = 'https://chatgpt.com/plugins';
 /* General's settings: the page's key, the setting and the values it takes. */
 /* Whether Codex pages show the context meter, from the agentTower.chat settings `c`:
-   agentTower.chat.codex.contextMeter, which Codex Settings' Show context usage sets, once it has a value; until then
-   agentTower.chat.contextMeter, which every agent's pages share. */
+   agentTower.chat.codex.contextMeter, which Codex Settings' Show context usage sets, once it has a value of its own;
+   until then agentTower.chat.contextMeter, which every agent's pages share. */
 /* Here rather than in codex-settings.js, because the conversation host's copy leaves that file out and keeps this one
    (src/agent-host/install.js COPIED). */
 function codexContextMeter(c) {
@@ -84,7 +84,7 @@ function codexContextMeter(c) {
 const GENERAL = Object.freeze({
   reviewDelivery: { key: 'codex.reviewDelivery', values: ['inline', 'detached'], fallback: 'inline' },
   followUp: { key: 'codex.followUpQueueMode', values: ['queue', 'steer'], fallback: 'queue' },
-  /* Codex pages' own, with its fallback (codexContextMeter). */
+  /* Codex pages' own; until it is set, codexContextMeter falls back on the setting every agent's pages share. */
   contextMeter: { key: 'codex.contextMeter', values: [true, false], fallback: true },
 });
 /* Send message's setting, and the older switch it falls back on while that setting is not there. */

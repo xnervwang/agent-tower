@@ -38,7 +38,7 @@
  *                      once that window has let it go for the minute Codex keeps the lock. A holder no lock list here
  *                      shows while Codex refuses the conversation runs where this machine cannot see, as on another
  *                      machine sharing CODEX_HOME, and its letting go cannot be seen either.
- *   listed rows        each listed conversation another process holds gets `elsewhere`, one place: { kind, label,
+ *   listed rows        each listed conversation another process holds gets `elsewhere`, a list of places { kind, label,
  *                      detail, running } (docs/protocol.md Session), one for each process that holds it, PLACES_MAX at
  *                      most, with `processes` and `procs` as Claude Code's engine gives them (processesOf). A holder
  *                      letting go is left out. `running` is whether a turn runs there: always for `codex exec`, which
@@ -124,7 +124,7 @@ function create(api) {
   const { ctx, log } = api;
   const proc = ctx.proc || '/proc';
   const hostPid = Number(ctx.hostPid) || process.pid;
-  /* The holders' records, in the engine's own folder for the whole machine (index.js). */
+  /* The folder of the host records, in the engine's own folder for the whole machine (index.js). */
   const hosts = (ctx.dataDir || ctx.storageDir) ? path.join(ctx.dataDir || ctx.storageDir, H.HOSTS_DIR) : '';
   const sees = () => { try { return fs.existsSync(path.join(proc, 'locks')); } catch (_) { return false; } };
   const clock = () => (typeof ctx.now === 'function' ? ctx.now() : Date.now());
@@ -502,7 +502,7 @@ function create(api) {
  */
 function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   const proc = ctx.proc || '/proc';
-  /* The holders' records, in the engine's own folder for the whole machine (index.js). */
+  /* The folder of the host records, in the engine's own folder for the whole machine (index.js). */
   const hosts = (ctx.dataDir || ctx.storageDir) ? path.join(ctx.dataDir || ctx.storageDir, H.HOSTS_DIR) : '';
   const env = ctx.env || process.env;
   /* Codex's home of channel `name`, as an app-server of it names its own: the channel's CODEX_HOME, else the window's. */
@@ -523,7 +523,7 @@ function stoppedPlaces({ ctx = {}, log = () => {}, fire = () => {} } = {}) {
   let listedAt = 0;
   let stopped = false;
   /* The fields of `id` now, as keptRows() gives them, or null. A turn is taken to run at a place other than
-     `codex exec` if it ran at the place with the same label in the row before (`was`, that row's places). */
+     `codex exec` if it ran at the place with the same label in the row last given (`was`, its places). */
   const placesNow = (id, codexHome, asker, was, text, locks) => {
     const hs = holdersAt(id, codexHome, asker, text, locks);
     if (!hs.length) return null;

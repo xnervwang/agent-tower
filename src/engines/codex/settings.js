@@ -349,7 +349,7 @@ function create(api) {
   /* The speed each thread last reported in thread/settings/updated. */
   const threadTiers = new Map();
   /* Notes that conversation `id` runs at speed `tier` (a tier id; STANDARD_TIER for standard), moving it to the end of
-     the map, whose oldest entries go past 500. */
+     the map, whose oldest entries go once it holds more than 500. */
   const noteTier = (id, tier) => {
     threadTiers.delete(id);
     threadTiers.set(id, tier);

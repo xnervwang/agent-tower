@@ -95,7 +95,7 @@ const ARCHIVED = /\bis archived\b/i;
 const NO_METADATA = /does not support metadata updates/i;
 /* The warning for conversations Codex would not take out of its archive, whose details the window's log has. */
 const unarchiveWarning = (n) => `${n} conversation${n === 1 ? '' : 's'} could not be unarchived; the output "${brand.displayName} Chat" lists them.`;
-/* The approval mode picked for a new conversation, kept in the engine's own folder for the next one. */
+/* The approval mode picked for a new conversation, kept in the engine's own folder (ownDir, below) for the next one. */
 const MODE_FILE = 'codex-mode.json';
 /* The memory switches picked for a new conversation, kept beside it for the next one. */
 const MEMORY_FILE = 'codex-memories.json';
@@ -124,7 +124,7 @@ function listFilesStamp(home) {
   if (!names.length) return '';
   return names.map((n) => { try { const st = fs.statSync(path.join(home, n)); return `${n}:${st.mtimeMs}:${st.size}`; } catch (_) { return `${n}:gone`; } }).join('|');
 }
-/* The folder the engine keeps its own files in: ctx.dataDir, or ctx.storageDir in the checks that give none. */
+/* The folder the engine keeps its own files in: ctx.dataDir, or ctx.storageDir in the unit checks that give none. */
 const ownDir = (ctx) => String((ctx && (ctx.dataDir || ctx.storageDir)) || '');
 /* The modification time and size of file `f`, as one string; '' when there is none. */
 function stampOf(f) {
@@ -293,8 +293,8 @@ function createEngine(ctx = {}) {
   const log = (line) => { try { if (ctx.log) ctx.log(line); } catch (_) { /* not logged */ } };
   /* What the engine keeps for every window goes into its own folder for the whole machine (ctx.dataDir). What the VS
      Code profiles' storage folders held is brought in once, before anything here reads it (the merge is done when the
-     call returns). ctx.storageDir stays where VS Code's own storage is read beside it (earlier-colors.js) and where an
-     earlier build may have downloaded a Python (plugin.js). */
+     call below returns). ctx.storageDir is still where earlier-colors.js finds VS Code's own storage next to it, and
+     where an earlier build may have downloaded a Python (plugin.js). */
   const dataDir = ownDir(ctx);
   if (ctx.dataDir) mergeOnce({ to: ctx.dataDir, from: profileStorageDirs(ctx.storageDir), log });
   const baseEnv = ctx.env || process.env;
@@ -307,9 +307,10 @@ function createEngine(ctx = {}) {
   const version = ctx.version || (() => { try { return require('../../../package.json').version; } catch (_) { return '0'; } })();
   const servers = new Map();
   /* How a channel starts Codex: its program, arguments and variables. An app-server started otherwise than its channel
-     now says takes no new turn (channelsChanged). Each absolute path among them is compared with its folder resolved
-     (fs.realpathSync), so one folder reached by two paths (through a symbolic link, say) is no change; the file name
-     itself is kept, since a toolbox's shims are links to one program that acts on the name it was called by. */
+     now says takes no new turn (channelsChanged). Each absolute path among the program and its arguments is compared
+     with its folder resolved (fs.realpathSync), so one folder reached by two paths (through a symbolic link, say) is no
+     change; the file name itself is kept, since a toolbox's shims are links to one program that acts on the name it was
+     called by. */
   const realFile = (p) => {
     if (typeof p !== 'string' || !p || !path.isAbsolute(p)) return p;
     try { return path.join(fs.realpathSync(path.dirname(p)), path.basename(p)); } catch (_) { return p; }

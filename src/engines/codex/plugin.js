@@ -20,9 +20,10 @@
  * (otherCopies). This copy is installed and loaded whatever else Codex loads; status() names the others, so that the
  * window can say a conversation runs both copies' hooks. A copy no installed extension keeps any more, which an
  * uninstalled extension left registered, has its registration taken out (plugin-strays.js, the engine's
- * dropStrayPlugins), as has one of an extension Agent Tower replaces, installed or not. The plans of such a copy move
- * into this copy's data directory, then and, for one set not to be loaded, at each install (plugin-strays.js
- * takeOverPlans); the first install keeps this copy from loading when the user had Codex stop loading another copy.
+ * dropStrayPlugins), as has one of an extension Agent Tower replaces (src/old-extensions.js), installed or not. The
+ * plans of such a copy move into this copy's data directory, then and, for one set not to be loaded, at each install
+ * (plugin-strays.js takeOverPlans); the first install keeps this copy from loading when the user had Codex stop loading
+ * another copy.
  *
  * Plans can also be left where no registration points to them: an uninstall copies them into
  * <CODEX_HOME>/agent-work-plan-plans-<time>/ before it removes its plugin, this extension's own as well as that of the
@@ -468,8 +469,8 @@ function takeLeftPlans(home, config, { installed = strayCopies.installedHere, pl
  * place. Before staging, the plans of the other copies config.toml sets not to be loaded and no installed extension
  * keeps (`installed(id)`, plugin-strays.js offStrays) move into this copy's data directory (takeOverPlans), the links
  * left by earlier moves go once they are old (dropOldLinks), and Codex's cache of the plugin copies that the extensions
- * Agent Tower replaces had installed goes once no codex program can run them (dropOldCaches, not waited for; a window's
- * pass looks too, chat/src/host/codex-work-plan.js, since it may not start Codex at all).
+ * Agent Tower replaces had installed goes once no codex program can run them (dropOldCaches, not waited for; the
+ * window's work-plan pass looks too, chat/src/host/codex-work-plan.js, since it may not start Codex at all).
  * It is written after plugin/install, so the outcome does not depend on what Codex's install does with the key, and then
  * those other copies' registration is taken out of config.toml (plugin-strays.js dropOffStrays). Then
  * config.toml is read back: the marketplace must be registered from `stage`, the plugin listed and loaded as asked, and

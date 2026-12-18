@@ -2025,8 +2025,8 @@
     /* ---- the header ---- */
     /* In a tab the page has the header every page has there (#pageHead, src/ui/chat-panel.js), as the Claude Code panel
        has one: its title and Bookmarks are the page's own (chat.js), and Codex's More and Settings, which that panel
-       has no counterpart of, go first among its buttons. Codex's Recent chats and New chat have no place there: the
-       conversation list shows Codex's conversations, including those in progress, and can start a new one. A
+       has no counterpart of, go first among the header's buttons. Codex's Recent chats and New chat have no place
+       there: the conversation list shows Codex's conversations, including those in progress, and can start a new one. A
        sub-agent's page has the back button before its title there, and the title is the sub-agent's mark and name.
        Elsewhere (the sidebar) the page draws Codex's own header, with all four of its buttons. */
     const shared = $('pageHead');
@@ -2211,7 +2211,7 @@
     });
     /* How Codex is signed in, as the host last said ('cxChromeAuth'), for the Settings menu (settingsRows). */
     let auth = null;
-    /* The messages sent in any Codex conversation, from the host's latest 'cxChromePrompts'. */
+    /* The messages the user sent in any Codex conversation, from the host's latest 'cxChromePrompts'. */
     let prompts = [];
     gearBtn.addEventListener('click', () => openPop(gearBtn, settingsRows(auth), (r) => {
       if (r.id === 'settings') page('settings');
@@ -2286,10 +2286,10 @@
     let whereNow = { git: true, branch: '', started: null };
     const started = () => (typeof deps.items === 'function' ? deps.items() : []).some((it) => it && it.kind === 'user');
     /* Before its first state (chat.js's head, null until then), the page cannot tell whether the conversation has
-       started unless the host has said so (`started`). Until one of them tells, Work locally is not hidden: the host's
-       word that the folder is in no git repository often comes first, and an opened conversation's button would vanish
-       for a frame and come back. When the host says a new conversation has not started, the button goes at once instead
-       of showing for those frames. */
+       started unless the host has said so (`started`). Until the head or the host tells, Work locally is not hidden:
+       the host's word that the folder is in no git repository often comes first, and an opened conversation's button
+       would vanish for a frame and come back. When the host says a new conversation has not started, the button goes at
+       once instead of showing for those frames. */
     function paintWhere() {
       const h = typeof deps.head === 'function' ? deps.head() : null;
       const known = !!(h && h.status) || typeof whereNow.started === 'boolean';
@@ -2516,7 +2516,7 @@
         };
         for (const x of [e, ...e.querySelectorAll('*')]) {
           if (!(x instanceof HTMLElement)) continue;
-          /* The model pill's loading bar has no text to cut short: the band its ::before slides across makes its
+          /* The model pill's loading bar has no text to cut short: the band its ::before slides across makes the bar's
              scrollWidth larger than its width, and counting that as cut text would keep the row from ever fitting on
              one line. */
           if (x.classList.contains('cx-model-shimmer')) continue;
@@ -2560,13 +2560,13 @@
         if (on) { if (row.dataset.turnOff === undefined) row.dataset.turnOff = ''; } else if (row.dataset.turnOff !== undefined) delete row.dataset.turnOff;
       };
       /* While Codex's models load, the row is laid out for the name the pill will show once they come, when the page
-         already knows the conversation's model (dataset.current, which chat.js sets from the head before the list
-         comes); Codex's composer names a model by its id as written (shortName), followed by the effort. For the layout
-         the loading bar is given that name's width in the page's font (#tools data-cx-guess and the rule in
-         `guessSheet`), and afterwards the bar takes whatever room the layout leaves it (codex-chrome.css). Laid out for
-         the bar's own width, the row would change its number of lines when the name came. The width is set in a style
-         sheet of the page's own, and the row is marked with an attribute no MutationObserver here watches, so that this
-         layout does not set off another. */
+         already knows the conversation's model (the model button's dataset.current, which chat.js sets from the head
+         before the list comes); Codex's composer names a model by its id as written (shortName), followed by the
+         effort. For the layout the loading bar is given that name's width in the page's font (#tools data-cx-guess and
+         the rule in `guessSheet`), and afterwards the bar takes whatever room the layout leaves it (codex-chrome.css).
+         Laid out for the bar's own width, the row would change its number of lines when the name came. The width is set
+         in a style sheet of the page's own, and the row is marked with an attribute no MutationObserver here watches,
+         so that this layout does not set off another. */
       let guessSheet = null;
       try {
         if (typeof CSSStyleSheet === 'function' && Array.isArray(document.adoptedStyleSheets)) {
@@ -2693,8 +2693,8 @@
         retries.again();
       }, true);
       /* The page's first frame draws the pill as it is while the models load, rather than the HTML's text ("Loading
-         models…"), which would show for a frame, a little narrower, before the first paint turned it into the loading
-         bar. A pill that chat.js has already drawn with a model's name is left alone. */
+         models…"), which would show for a frame, a little narrower, before the first paint (paintModel) turned it into
+         the loading bar. A pill that chat.js has already drawn with a model's name is left alone. */
       if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);
     }
     /* The model pill: "5.5 Medium" after Codex's composer. `known` is the model of the list the pill names. */
@@ -3081,7 +3081,7 @@
         if (typeof deps.repaintModel === 'function') deps.repaintModel();
       } else if (m.type === 'copied') { const n = copiedNote(typeof m.tag === 'string' ? m.tag : '', m.ok === true); if (n) deps.showNote(n); }
       else if (m.type === 'cxChromeAuth') auth = authOf(m);
-      /* The messages sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
+      /* The messages the user sent in any Codex conversation, the latest last (src/host/codex-prompt-history.js). */
       else if (m.type === 'cxChromePrompts') prompts = (Array.isArray(m.texts) ? m.texts : []).filter((t) => typeof t === 'string').slice(-100).map((t) => t.slice(0, 20000));
       else if (m.type === 'cxChromeTurnExtras') {
         for (const t of (Array.isArray(m.turns) ? m.turns : []).slice(0, 2000)) {
