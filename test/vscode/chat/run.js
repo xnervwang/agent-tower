@@ -7,7 +7,7 @@
  * node test/vscode/chat/run.js --local --vscode <executable> --out <dir> [--vsix <Agent Tower .vsix>]
  *   [--backend fake|opencode] [--opencode <executable>] [--model <provider/model>] [--aws-profile <name>]
  *   [--aws-region <region>] [--deps <folder with node_modules>] [--fonts <fonts.conf>]
- *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]]
+ *   [--restricted | --steward | --title-order [--claude-code <id or .vsix>] [--codex <id or .vsix>]] [--corpus <folder>]
  * CI=true node test/vscode/chat/run.js --out <dir> --vsix <Agent Tower .vsix> [--cache <folder>] [--restricted]
  *
  * The window test of Agent Tower's chat pages (chat/). Packs Agent Tower (build/pack.sh), or uses the .vsix given with
@@ -92,6 +92,12 @@
  * A message typed and sent with Enter as soon as a new tab shows its message box, before the page's scripts have run or
  * before it has heard the host, goes: in a Claude Code conversation on the stand-in, started at once or late, in an
  * OpenCode one, and /tasks opens the Agent map rather than going to the program (lib/b44-earlysend.js).
+ * --corpus <folder>, or AGENT_TOWER_TEST_CORPUS, gives a conversation corpus (test/vscode/lib/corpus.js): its copy is the
+ * window's home folder, with Claude Code's, Codex's and Agent Tower's folders in it, and the window opens the first
+ * folder its manifest names. The corpus steps then run on it: three windows of a user's VS Code with a conversation open
+ * in one and one working with no tab (lib/corpus-windows.js), every conversation listed in time (lib/corpus-list-time.js),
+ * no conversation without a message listed (lib/corpus-empty-rows.js), the switch from the extensions Agent Tower
+ * replaces (lib/corpus-switch.js) and their Recently closed after it (lib/corpus-closed-carry.js).
  * On the fake backend, the parts the Claude Code and OpenCode pages share: an
  * untitled header, the send button's name, a long paste as a Pasted text card, the drop cover, a problem's card, the
  * page's right-click menu, an answered question over a closed tab and the model asked for when none is set
@@ -151,6 +157,10 @@ const FONTS = flag('--fonts');
 const RESTRICTED = has('--restricted');
 const STEWARD_RUN = has('--steward');
 const TITLE_ORDER = has('--title-order');
+/* A conversation corpus to use as the window's home folder (test/vscode/lib/corpus.js): --corpus <folder> or
+   AGENT_TOWER_TEST_CORPUS. */
+const corpusHome = require('../lib/corpus');
+const CORPUS = corpusHome.given(args);
 const ID = 'xnervwang.agent-tower';
 const HAIKU = 'amazon-bedrock/us.anthropic.claude-haiku-4-5-20251001-v1:0';
 
@@ -350,9 +360,18 @@ async function main() {
   const p = { exts: path.join(root, 'exts'), user: path.join(root, 'user'), folder: path.join(root, 'ws'), control: path.join(root, 'ctl'),
     home: path.join(root, 'home'), agentHome: path.join(root, 'agent-home'), codexHome: path.join(root, 'codex-home') };
   for (const d of Object.values(p)) fs.mkdirSync(d, { recursive: true });
+  /* With a corpus, its copy is the home folder, Claude Code's, Codex's and Agent Tower's folders in it, and the window
+     opens the first folder its conversations were started in. */
+  const corpus = CORPUS ? corpusHome.install(CORPUS, p.home) : null;
+  if (corpus) {
+    console.log(`  note  ${corpusHome.said(CORPUS, corpus)}`);
+    Object.assign(p, { agentHome: path.join(p.home, '.agent-tower-chat'), codexHome: path.join(p.home, '.codex') });
+    if (corpus.folders.length) p.folder = corpus.folders[0];
+    for (const d of [p.agentHome, p.codexHome, p.folder]) fs.mkdirSync(d, { recursive: true });
+  }
   fs.writeFileSync(path.join(p.folder, 'README.md'), '# Demo project\n');
   fs.writeFileSync(path.join(p.folder, 'notes.txt'), 'Some notes.\n');
-  fs.mkdirSync(path.join(p.folder, 'src'));
+  fs.mkdirSync(path.join(p.folder, 'src'), { recursive: true });
   fs.writeFileSync(path.join(p.folder, 'src', 'sum.js'), 'module.exports = (a, b) => a + b;\n');
   fs.writeFileSync(path.join(p.folder, 'codeword.txt'), 'The code word is KIWI-93.\n');
   fs.writeFileSync(path.join(p.folder, 'colours.txt'), 'Colours of the week.\nThe colour of the day is MAGENTA.\nThat is all.\n');
@@ -404,6 +423,13 @@ async function main() {
   if (real) {
     for (const k of Object.keys(env)) if (/^AWS_/.test(k)) delete env[k];
     Object.assign(env, awsHome(p.home, AWS));
+  }
+  /* A corpus's home holds every folder as a user's does, each found from HOME as when none of the variables is set; the
+     real backend's OpenCode keeps its own under <out>/xdg. */
+  if (corpus) {
+    const homes = corpusHome.envOf(p.home);
+    for (const k of homes.unset) delete env[k];
+    Object.assign(env, real ? Object.fromEntries(Object.entries(homes.set).filter(([k]) => !/^XDG_/.test(k))) : homes.set);
   }
   if (process.platform === 'win32') for (const k of ['APPDATA', 'LOCALAPPDATA']) fs.mkdirSync(env[k], { recursive: true });
   const code = cliOf(exe);
@@ -5620,6 +5646,52 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+
+    /*
+     * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
+     * Tower's settings as a user has them (the conversation host on), as a user's VS Code with several windows:
+     * corpus-windows opens three windows on the corpus home, two on the same folder and one on another, with a
+     * conversation open in one and one working in the conversation host with no tab (lib/corpus-windows.js); the steps
+     * after it look at those windows. corpus-switch goes from the replaced extensions, installed from the marketplaces
+     * with their data written by themselves, to Agent Tower, on a copy of the corpus of its own (lib/corpus-switch.js),
+     * and corpus-closed-carry looks at what came over. Without a corpus each says so and runs nothing.
+     */
+    /* A VS Code of its own named `name` on home `home` with the environment `extra` adds to this run's: its own
+       extensions, user data and control folders, Agent Tower installed unless `tower` is false and each of `install`
+       (an id, id@version or a .vsix) before it, `settings` added to the user settings, opened on `folder`. Resolves with
+       open()'s window and ext(), and `code`, the command line tool with its folders. */
+    const instance = async (name, { home = p.home, folder = p.folder, extra = {}, settings = {}, install = [], tower = true } = {}) => {
+      const q = { exts: path.join(root, `exts-${name}`), user: path.join(root, `user-${name}`), folder, control: path.join(root, `ctl-${name}`) };
+      for (const dir of [q.exts, q.user, q.control, folder]) fs.mkdirSync(dir, { recursive: true });
+      const qEnv = { ...env, ...extra };
+      const tool = (argv) => code([...argv, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`], qEnv);
+      for (const x of [...install, ...(tower ? [vsix] : [])]) {
+        const r = tool(['--install-extension', x, '--force']);
+        if (r.status !== 0) throw new Error(`installing ${x} for VS Code ${name} failed: ${r.out}`);
+      }
+      writeSettings(q.user, settings);
+      const v = await open({ exe, profile: q, env: qEnv, playwright, log: path.join(OUT, `vscode-${name}.log`) });
+      const ext2 = (body, arg, ms) => v.call(`${CHAT} ${body}`, arg, ms);
+      if (tower) await until(() => ext2('return !!(api && api.test);').catch(() => false), 60000);
+      /* Its logs, every window's, go to <out>/vscode-logs-<name> as it closes. */
+      const close = async () => {
+        await v.close();
+        try { fs.cpSync(path.join(q.user, 'logs'), path.join(OUT, `vscode-logs-${name}`), { recursive: true }); } catch (e) { console.log(`  note  the logs of VS Code ${name} were not copied: ${e.message}`); }
+      };
+      return { ...v, close, ext: ext2, code: tool, profile: q, env: qEnv, home };
+    };
+    const corpusT = { check, shot, until, sleep, frameWith, root, out: OUT, corpus, corpusDir: CORPUS, instance, env, folder: p.folder, home: p.home, vsix,
+      note: (what) => console.log(`  note  ${what}`) };
+    let side = null, switched = null;
+    try {
+      if (!real && step('corpus-windows')) side = await require('./lib/corpus-windows').run(corpusT);
+      if (!real && step('corpus-list-time')) await require('./lib/corpus-list-time').run({ ...corpusT, side });
+      if (!real && step('corpus-empty-rows')) await require('./lib/corpus-empty-rows').run({ ...corpusT, side });
+    } finally { if (side) await side.close().catch(() => {}); }
+    try {
+      if (!real && step('corpus-switch')) switched = await require('./lib/corpus-switch').run(corpusT);
+      if (!real && step('corpus-closed-carry')) await require('./lib/corpus-closed-carry').run({ ...corpusT, switched });
+    } finally { if (switched) await switched.close().catch(() => {}); }
   } catch (e) {
     check(false, 'the window steps ran to their end', (e && e.stack) || String(e));
     try { await shot('99-failure', { expect: 'The window as it was when the run failed.', note: String(e && e.message) }); } catch (_) { /* no window */ }
