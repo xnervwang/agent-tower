@@ -56,8 +56,7 @@ const SESSION_IN_SCRIPT = /\bsession_id["']?\s*:\s*["']?(\d+)/g;
 /* How long a record may say "working" or "blocked" with no process behind it before the session counts as dead: the
    daemon writes the record and its process record separately. */
 const DEAD_AFTER_MS = 2 * 60000;
-/* A session that is already over when first found is told only if it finished after the last look, give or take this
-   much. */
+/* A session first found is told only if what it says happened after the last look, give or take this much. */
 const SEEN_SLACK_MS = 60000;
 const ENDED = new Set(['done', 'failed', 'stopped']);
 /* Longer fields are cut: the notice goes into the conversation's context. */
@@ -70,7 +69,8 @@ const ANSWER_MAX = 4096;
 
 const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
 const str = (v) => (typeof v === 'string' ? v : '');
-const time = (v) => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return isFinite(t) ? t : 0; };
+/* A record's time: Claude Code writes an ISO string; a number is taken as milliseconds since the epoch. */
+const time = (v) => { const t = typeof v === 'string' ? Date.parse(v) : typeof v === 'number' ? v : NaN; return isFinite(t) && t > 0 ? t : 0; };
 const clip = (s, n = NOTICE_TEXT) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 3) + '...' : t; };
 
 /* The Claude Code folder of `env`: CLAUDE_CONFIG_DIR, else ~/.claude. */
@@ -248,6 +248,16 @@ function signature(e, live, now) {
   return now - (e.updatedAt || 0) > DEAD_AFTER_MS ? `died@${e.startedAt}` : '';
 }
 
+/*
+ * When the change signature() names happened, as early as it may have: an end at its record's end time; a wait for an
+ * answer, or a process gone, which the record does not date, at `since`, the last look that saw the session otherwise,
+ * or for a session not seen before at its start. 0 when not known.
+ */
+function changedAt(e, { first = false, since = 0 } = {}) {
+  if (ENDED.has(e.state) && e.endedAt > 0) return e.endedAt;
+  return first ? e.startedAt || 0 : since || 0;
+}
+
 /* Whether one of the conversation's commands, in `lines` from the end of its rollout, stopped or removed session
    `id`. */
 function stoppedBy(lines, id) {
@@ -341,5 +351,5 @@ function stopConfirmed(r, job) {
   return !!m && m[1] === job;
 }
 
-module.exports = { claudeHomeOf, readRecords, isWorker, isBusyBg, liveJobs, launches, jobIds, jobState, signature, stoppedBy, tailLines, noticeText,
+module.exports = { claudeHomeOf, readRecords, isWorker, isBusyBg, liveJobs, launches, jobIds, jobState, signature, changedAt, stoppedBy, tailLines, noticeText,
   isClaude, runFile, stopConfirmed, JOB_ID, DEAD_AFTER_MS, SEEN_SLACK_MS, ENDED, LAUNCH_TAIL, STOP_MS };

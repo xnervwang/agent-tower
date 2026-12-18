@@ -99,8 +99,8 @@ function follow(c, { followers, ctx = {}, log = () => {}, onRows = () => {}, hom
       return !s || s.detachedEndNotices !== false;
     };
     /* The work that stopped with another window's process of the conversation is kept in the storage folder
-       (index.js onWorkStopped). */
-    f = createNotices({ enabled, log, onRows, stoppedDir: ctx.storageDir || '' });
+       (index.js onWorkStopped); what was told is claimed in the engine's folder, so that every window tells it once. */
+    f = createNotices({ enabled, log, onRows, stoppedDir: ctx.storageDir || '', toldDir: ctx.dataDir || ctx.storageDir || '' });
     followers.set(c.id, f);
   }
   f.follow(c);

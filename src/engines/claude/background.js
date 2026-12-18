@@ -180,7 +180,8 @@ function withEnding(ev, status, summary) {
 /* The kind of a background task by the tool call that started it, for a replay that has no task_type: a Monitor's is
    'monitor', a command's 'shell' (kindOf() in createWork). */
 const TASK_TOOLS = Object.freeze({ Bash: 'shell', PowerShell: 'shell', Monitor: 'monitor' });
-const time = (v) => { const t = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
+/* A record's time: Claude Code writes an ISO string; a number is taken as milliseconds since the epoch. */
+const time = (v) => { const t = typeof v === 'string' ? Date.parse(v) : typeof v === 'number' ? v : NaN; return Number.isFinite(t) && t > 0 ? t : 0; };
 
 /* ---------- cron ---------- */
 
@@ -468,12 +469,13 @@ function createJobs({ dir, now = Date.now, isAlive = alive, track = null, transc
     /* The follower of conversation `sessionId`'s detached commands and workers. */
     tracker: (sessionId) => (track ? track(sessionId)
       : createTracker({ sessionId, home: () => home(), now, transcript: (sid) => transcript(home(), sid) })),
-    /* The sessions conversation `sessionId`'s transcript says it launched, watched from now on: their first events. */
+    /* The sessions conversation `sessionId`'s transcript says it launched, watched from now on: their first events,
+       each with `found` set, since what they say is how the session is now and not a change seen as it happened. */
     fromTranscript(sessionId) {
       const file = transcript(home(), sessionId);
       if (!file) return [];
       const out = [];
-      for (const { id, toolId } of launchesInTranscript(file, { known: (x) => JOB_ID.test(x) && !!recordOf(x) })) { const ev = this.add(id, { toolId }); if (ev) out.push(ev); }
+      for (const { id, toolId } of launchesInTranscript(file, { known: (x) => JOB_ID.test(x) && !!recordOf(x) })) { const ev = this.add(id, { toolId }); if (ev) out.push({ ...ev, found: true }); }
       return out;
     },
     known: (id) => JOB_ID.test(id) && !!recordOf(id),

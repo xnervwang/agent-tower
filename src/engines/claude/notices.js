@@ -9,14 +9,27 @@
  * answer or a permission (its `needs`), or a command it left detached is no longer running. Claude Code wakes a conversation when one of its own
  * background tasks ends, but not for these, so without this the conversation learns of them only by looking.
  *
- * The news comes from the conversation's `background` events (background.js, left-running.js). A session that had
- * already ended when it was first seen (one found again in the transcript as the program started) is not news. Nor is
- * a session the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command whose program
- * none of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started on the way.
+ * The news comes from the conversation's `background` events (background.js, left-running.js), and only what changed
+ * while a chat tab had the conversation is news, so that opening a conversation never starts a turn. Each follow()
+ * (a tab took the conversation up) begins a stretch, from `followedAt`: an event made before it (a session's latest
+ * event that follow.js hands a listener that comes later) or one with `found` set (a session found again in the
+ * transcript, as the conversation is opened or its program starts) only says how the work is, and a change is news
+ * only from there on. A session first heard of otherwise was launched while the tab has it, and what it does next is
+ * news from its first event. A session that ended is news only if it ended within the stretch: by its record's end
+ * time (`endedAt`), or, for one whose process died, which has none, if it was seen still running within it. What ends
+ * while no tab has the conversation, and what still waited to be told when the tab let it go, is never told. Nor is a
+ * session the conversation stopped or removed itself in a Bash call (OWN_STOP, OWN_LOOP), nor a detached command whose
+ * program none of the conversation's Bash commands named (left-running.js `ran`), such as a server a tool started on
+ * the way.
+ *
+ * Each change is told once to a conversation, whichever window or process sees it: before it is kept to be told its key
+ * is claimed with a file of its own in TOLD_DIR of `toldDir` (the engine's storage folder, which every window of the
+ * machine shares), made only if there is none (claim()). A window reloaded, a conversation opened again or one open in
+ * two windows at once does not tell it again. Claims older than TOLD_KEEP_MS are removed as a follower first claims.
  *
  * Changes that come close together are told in one notice: it goes once BATCH_QUIET_MS have passed since the latest, or
  * BATCH_MAX_MS since the first, and only while the conversation is idle and a chat tab has it; otherwise when its next
- * turn ends or a tab opens it again. The notice is a message to the program (send()), which starts a turn when none
+ * turn ends. The notice is a message to the program (send()), which starts a turn when none
  * runs; its text begins with NOTICE_HEAD, which the chat page keys on to tell it from a message the user typed
  * (chat/src/ui/view-model.js). Nothing is told, or kept to be told, while `enabled()` says the notices are off (the
  * token mode decides it in the window, ctx.claudeSettings().detachedEndNotices); with no answer from the window they
@@ -32,7 +45,8 @@
  * that lets it go writes them with recordStopped() into STOPPED_DIR of the engine's storage folder, which every window
  * of the machine shares; the follower of the window that takes the conversation up (`stoppedDir`) reads the ones of its
  * conversation (takeStopped()) as it follows it and tells them like the rest, with Claude Code Plus's wording. Both
- * sides do this only while the notices are on.
+ * sides do this only while the notices are on. This is the one notice a tab can bring about as it takes a conversation
+ * up: it takes it up from a window whose process was running it moments before.
  */
 const fs = require('fs');
 const path = require('path');
@@ -41,8 +55,9 @@ const { withEnd } = require('../../../chat/src/notices');
 const NOTICE_HEAD = 'Agent Tower notice, not a message from the user:';
 const BATCH_QUIET_MS = 15000;
 const BATCH_MAX_MS = 60000;
-/* A session first seen already over counts as news only if it ended this close to the moment the follower began. */
-const SEEN_SLACK_MS = 60000;
+/* The folder of the claims of what was told, and how long a claim is kept. */
+const TOLD_DIR = 'told-ends';
+const TOLD_KEEP_MS = 7 * 24 * 3600e3;
 const NOTICE_TEXT = 300;
 const NOTICE_COMMAND = 200;
 const ENDED = new Set(['done', 'failed', 'stopped', 'died']);
@@ -178,24 +193,53 @@ function takeStopped({ dir, session, host = process.pid, now = Date.now() } = {}
   return out.sort((a, b) => a.goneAt - b.goneAt);
 }
 
+/* A key as part of a file name: what is not a letter, a digit, a dot or a dash becomes a dash. */
+const safe = (k) => String(k).replace(/[^A-Za-z0-9.-]/g, '-').slice(0, 160);
+
 /*
  * One conversation's follower. follow(conv) listens to a Conversation (again after a chat tab let it go and another
  * took it up); `enabled()` says whether notices are on. `stoppedDir` is where the work that stopped with another
- * window's process is kept (takeStopped()). `timers` and `now` are for the checks.
+ * window's process is kept (takeStopped()), and `toldDir` where what was told is claimed (claim()). `timers` and `now`
+ * are for the checks.
  */
 function createNotices({ enabled = () => true, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout, log = () => {}, onRows = () => {}, stoppedDir = '',
-  host = process.pid } = {}) {
-  const began = now();
+  toldDir = stoppedDir, host = process.pid } = {}) {
   const sessions = new Map();
   const selfStopped = new Set();
-  const seenRunning = new Set();
+  /* How each session and detached command was last seen, by id: { sig, at }, `sig` 'running', 'blocked:<needs>' or
+     'ended:<outcome>', `at` when it was seen so (followedAt for an event made before the stretch began). */
+  const seen = new Map();
   const told = new Set();
+  let followedAt = now();
+  let pruned = false;
   let ends = [];
   let conv = null;
   let off = null;
   let timer = null;
   let sending = false;
   const on = () => { try { return enabled() !== false; } catch (_) { return true; } };
+  /* Whether event `ev` was made within this stretch, not before it. */
+  const fresh = (ev) => !(Number(ev.at) > 0) || Number(ev.at) >= followedAt;
+  /* Claims change `key` of this conversation for this follower: false when it, or another window or process, told it
+     already. Without a folder, or for a conversation with no session id yet, it is kept here alone. */
+  const claim = (key) => {
+    if (told.has(key)) return false;
+    told.add(key);
+    const sid = String((conv && conv.id) || '').toLowerCase();
+    if (!toldDir || !SESSION.test(sid)) return true;
+    const dir = path.join(toldDir, TOLD_DIR);
+    try { fs.mkdirSync(dir, { recursive: true }); } catch (_) { return true; }
+    if (!pruned) {
+      pruned = true;
+      try {
+        for (const n of fs.readdirSync(dir)) {
+          const f = path.join(dir, n);
+          try { if (now() - fs.statSync(f).mtimeMs > TOLD_KEEP_MS) fs.unlinkSync(f); } catch (_) { /* gone */ }
+        }
+      } catch (_) { /* not read */ }
+    }
+    try { fs.writeFileSync(path.join(dir, `${sid}.${safe(key)}`), '', { flag: 'wx' }); return true; } catch (e) { return !(e && e.code === 'EEXIST'); }
+  };
   /* The work that stopped with another window's process of the conversation. That process writes it as it exits, which
      can be after this window took the conversation up, so it is looked for again a few times after follow(), and as
      turns start and end. */
@@ -217,8 +261,11 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     }
   };
 
+  /* `e` is kept to be told, unless the notices are off, no tab has the conversation, or it was told already. The work
+     that stopped with another process was taken from its file once, and is not claimed again. */
   const record = (e) => {
-    if (!on() || told.has(e.key)) return;
+    if (!on() || !conv || conv.letGo) return;
+    if (e.type === 'stopped' ? told.has(e.key) : !claim(e.key)) return;
     told.add(e.key);
     ends.push(e);
     schedule();
@@ -252,14 +299,22 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
     const s = { id, title: String(ev.title || id), ended: ev.status === 'done', outcome: String(ev.outcome || ''), costUsd: typeof ev.costUsd === 'number' ? ev.costUsd : null };
     sessions.set(id, s);
     if (!was || was.ended !== s.ended || was.costUsd !== s.costUsd || was.title !== s.title) { try { onRows(); } catch (_) { /* heard */ } }
-    if (ev.status === 'running') {
-      seenRunning.add(id);
-      if (ev.state === 'blocked' || ev.needs) record({ type: 'session', key: `${id}:blocked:${ev.needs || ''}`, kind: 'blocked', job: id, name: s.title, needs: ev.needs, goneAt: now() });
-      return;
-    }
-    if (!ENDED.has(s.outcome)) return;
+    const blocked = ev.status === 'running' && (ev.state === 'blocked' || !!ev.needs);
+    const sig = ev.status === 'running' ? (blocked ? `blocked:${ev.needs || ''}` : 'running') : ENDED.has(s.outcome) ? `ended:${s.outcome}` : '';
+    if (!sig) return;
+    const before = seen.get(id);
+    const isFresh = fresh(ev);
+    seen.set(id, { sig, at: isFresh ? Number(ev.at) || now() : followedAt });
+    if (before && before.sig === sig) return;
+    /* How the session is, not a change seen as it happened: one heard of before the stretch began, or found again. */
+    if (!isFresh || (!before && ev.found === true)) return;
+    /* One heard of first now was launched within the stretch. One that ended already is told nothing more. */
+    const prior = before || { sig: 'launched', at: Number(ev.at) || now() };
+    if (prior.sig.startsWith('ended:') || sig === 'running') return;
+    if (blocked) { record({ type: 'session', key: `${id}:blocked:${ev.needs || ''}`, kind: 'blocked', job: id, name: s.title, needs: ev.needs, goneAt: now() }); return; }
     const endedAt = Number(ev.endedAt) || 0;
-    if (!seenRunning.has(id) && !(endedAt && endedAt >= began - SEEN_SLACK_MS)) return;
+    /* It ended before the stretch began, or, for one with no end time of its record, was not seen running within it. */
+    if (s.outcome === 'died' || !endedAt ? prior.at < followedAt : endedAt < followedAt) return;
     /* A removed session's record is gone, so it ends as one whose process died. */
     if ((s.outcome === 'stopped' || s.outcome === 'died') && selfStopped.has(id)) return;
     record({ type: 'session', key: `${id}:${s.outcome}`, kind: s.outcome, job: id, name: s.title, result: ev.result, endedAt, goneAt: now() });
@@ -273,8 +328,13 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
       for (const m of command.matchAll(OWN_LOOP)) for (const id of m[2].matchAll(JOB_ID)) selfStopped.add(id[0]);
     } else if (ev.type === 'background' && ev.kind === 'session') sessionEvent(ev);
     else if (ev.type === 'background' && ev.kind === 'detached') {
-      if (ev.status === 'running') { seenRunning.add(String(ev.id)); return; }
-      if (ev.status !== 'done' || ev.ran !== true || !seenRunning.has(String(ev.id))) return;
+      const key = `detached:${String(ev.id)}`;
+      if (ev.status === 'running') { seen.set(key, { sig: 'running', at: Number(ev.at) || now() }); return; }
+      const before = seen.get(key);
+      if (ev.status !== 'done') return;
+      seen.set(key, { sig: 'ended', at: Number(ev.at) || now() });
+      /* Its end is seen as the program finds it gone, a moment after: one found gone before the stretch is not told. */
+      if (ev.ran !== true || !before || before.sig !== 'running' || !fresh(ev)) return;
       record({ type: 'detached', key: String(ev.id), pid: ev.pid, command: ev.command, startedAt: Number(ev.startedAt) || 0, stopped: ev.outcome === 'stopped', goneAt: now() });
     } else if (ev.type === 'turnStart') pickUp();
     else if (ev.type === 'turnEnd') { pickUp(); setTimer(() => tell(), 500); }
@@ -283,6 +343,9 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
   return {
     follow(c) {
       if (off) { try { off(); } catch (_) { /* gone */ } }
+      /* A new stretch: what waited to be told when the tab let the conversation go is not told as one takes it up. */
+      followedAt = now();
+      if (ends.length) { log(`${ends.length} change(s) of the work ${(c && c.id) || 'a conversation'} left running are not told: no tab had it when they could be`); ends = []; }
       conv = c;
       const o = c && typeof c.on === 'function' ? c.on(listener) : null;
       off = typeof o === 'function' ? o : o && typeof o.dispose === 'function' ? () => o.dispose() : null;
@@ -316,5 +379,5 @@ function createNotices({ enabled = () => true, now = Date.now, setTimer = setTim
   };
 }
 
-module.exports = { createNotices, noticeText, recordStopped, takeStopped, NOTICE_HEAD, BATCH_QUIET_MS, BATCH_MAX_MS, SEEN_SLACK_MS, MAX_LISTED, STOPPED_DIR,
+module.exports = { createNotices, noticeText, recordStopped, takeStopped, NOTICE_HEAD, BATCH_QUIET_MS, BATCH_MAX_MS, TOLD_DIR, TOLD_KEEP_MS, MAX_LISTED, STOPPED_DIR,
   STOPPED_KEEP_MS };
