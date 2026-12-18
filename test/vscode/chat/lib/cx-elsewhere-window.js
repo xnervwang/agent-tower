@@ -74,7 +74,7 @@ async function run(t) {
     check(!!marked && !marked.procs, 'cx-elsewhere-window: with the second window showing it, its row here is dimmed and counts no processes', marked);
     check(!!tip, 'cx-elsewhere-window: its hover names the other VS Code window', tip || await list.hover());
     await shot('cx-elsewhere-window-1-row', { part: SIDEBAR, features: ['codex-elsewhere-window'],
-      expect: `The session list in the side bar with the row "${TITLE}" dimmed, a window icon at its end, and its hover open under it naming another VS Code window. Not: "· 2 processes" or any red words after its title.` });
+      expect: `The session list in the side bar with the row "${TITLE}" dimmed, its pin, rename and archive buttons at its end under the pointer, and its hover open under it with a last line "Open in the VS Code window "cx-elsewhere-b (Workspace)"". Not: "· 2 processes" or any red words after its title.` });
     await list.away();
     if (noLockList) {
       const fromRecord = await until(async () => { const r = await engineRow(); return r && r.elsewhere.length ? r : null; }, 60000);
