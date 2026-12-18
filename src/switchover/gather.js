@@ -1110,13 +1110,30 @@ function sameBytes(a, b) {
   try { return fs.readFileSync(a).equals(fs.readFileSync(b)); } catch (_) { return false; }
 }
 
+/* An OpenCode conversation's id, as the chat pages name its files (chat/src/workplan SESSION_ID). */
+const CHAT_SESSION = /^ses_[0-9A-Za-z]{8,64}$/;
+
+/*
+ * What a chat page writes into its plan folder for itself rather than for a conversation, and so is not carried over:
+ * config.json, the hook settings each extension writes there when it starts, from its own settings and naming its own
+ * storage folder (hook-settings.js writeHookSettings); client-time-zone.json, the time zone its page last reported; and
+ * windows/<pid>.json, what each of its windows shows, rewritten every minute and removed with the window
+ * (window-entries.js). OpenCode Agent Plus writes the first and the last as soon as it starts, before it has any
+ * conversation, so in a home folder that held nothing of it they are all there is: they are neither counted nor copied,
+ * and a gather that finds nothing else has nothing to do (no backup, no notice that something came over). Agent
+ * Tower's chat page writes its own of each; one copied over it would also drop Agent Tower's folder from the markers
+ * the hooks go by until it writes the file again.
+ */
+const CHAT_OWN_FILES = new Set(['config.json', 'client-time-zone.json']);
+const CHAT_OWN_DIRS = new Set(['windows']);
+const chatOwn = (rel, isDir) => (isDir ? CHAT_OWN_DIRS.has(rel) : CHAT_OWN_FILES.has(rel));
+
 /* The conversation a file of a chat page's plan folder belongs to: its name up to the first dot, at the top or in
-   closed/; null for a file in another folder. */
+   closed/, when that is an OpenCode conversation's id; null for any other file. */
 function groupOf(rel) {
   const p = rel.split('/');
-  if (p.length === 1) return p[0].split('.')[0];
-  if (p.length === 2 && p[0] === 'closed') return p[1].split('.')[0];
-  return null;
+  const id = p.length === 1 ? p[0].split('.')[0] : p.length === 2 && p[0] === 'closed' ? p[1].split('.')[0] : null;
+  return id !== null && CHAT_SESSION.test(id) ? id : null;
 }
 
 /* The conversations' groups of files in a plan folder: Map of id -> { dir, files, time }. */
@@ -1190,7 +1207,7 @@ function mergeChatPlans(run, target, sources) {
       run.written.add(dst);
     }
   }
-  const loose = mergeFiles(run, target, sources, (rel, d) => (d ? rel === 'closed' : groupOf(rel) !== null));
+  const loose = mergeFiles(run, target, sources, (rel, d) => chatOwn(rel, d) || (d ? rel === 'closed' : groupOf(rel) !== null));
   return { copied, expect: [...best.keys()], plans: [...best].filter(([k, g]) => holdsPlan(k, g.files)).map(([k]) => k), loose };
 }
 

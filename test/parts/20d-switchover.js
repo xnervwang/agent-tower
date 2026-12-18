@@ -188,6 +188,34 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(X.mayHaveOld({ home: h.home, env: {} }), true, 'where they left something, it does');
   }
 
+  /* ── only what OpenCode Agent Plus writes as it starts, installed together with Agent Tower ── */
+  {
+    const home = fs.realpathSync(tmp('switch-fresh-oap'));
+    const at = (rel) => path.join(home, ...rel.split('/'));
+    const read = (rel) => { try { return JSON.parse(fs.readFileSync(at(rel), 'utf8')); } catch (_) { return null; } };
+    const storage = (id) => at(`.vscode-server/data/User/globalStorage/${id}`);
+    const towerConfig = { enabled: true, brief: true, extensionMarkers: [storage('xnervwang.agent-tower')] };
+    put(home, { '.agent-tower-chat/plans/config.json': towerConfig });
+    put(home, {
+      '.opencode-agent-plus/plans/config.json': { enabled: true, brief: false, extensionMarkers: [storage('xnervwang.opencode-agent-plus')] },
+      '.opencode-agent-plus/plans/client-time-zone.json': { timeZone: 'UTC' },
+      [`.opencode-agent-plus/plans/windows/${fakePid(3)}.json`]: { at: T0 + 60000, pid: fakePid(3), conversations: [] },
+    }, T0 + 60000);
+    const arg1 = (installed) => ({ userDir: at('.vscode-server/data/User'), extensionsDir: at('.vscode-server/extensions'), installed, local: false });
+    eq(X.mayHaveOld({ home, env: {} }), true, 'the folder OpenCode Agent Plus made as it started starts the gather');
+    const r = await R.gatherHere(arg1(['xnervwang.opencode-agent-plus']), { home, env: {} });
+    eq([r.outcome, r.counts, fs.existsSync(at('.agent-tower-migration')), S.read(home).gathers.length, read('.agent-tower-chat/plans/config.json'),
+      fs.existsSync(at('.agent-tower-chat/plans/windows')), fs.existsSync(at('.agent-tower-chat/plans/client-time-zone.json'))],
+    ['nothing-due', {}, false, 0, towerConfig, false, false],
+    'its hook settings, time zone and window record are not data: nothing to copy, no backup, no gather recorded, and Agent Tower\'s own settings stay');
+    put(home, { [`.opencode-agent-plus/plans/${OB}.json`]: { rows: [] }, [`.opencode-agent-plus/plans/closed/${OB}.json`]: { rows: [] } }, T0 + 120000);
+    const g = await R.gatherHere(arg1(['xnervwang.opencode-agent-plus']), { home, env: {} });
+    eq([g.outcome, g.counts, read(`.agent-tower-chat/plans/${OB}.json`), read('.agent-tower-chat/plans/config.json'), fs.existsSync(at('.agent-tower-chat/plans/windows'))],
+      ['gathered', { chat: 1 }, { rows: [] }, towerConfig, false], 'with a plan beside them, the plan comes over and they still do not');
+    eq([G.groupOf('config.json'), G.groupOf('client-time-zone.json'), G.groupOf(`${OB}.title.json`), G.groupOf(`closed/${OB}.json`), G.groupOf(`windows/${fakePid(3)}.json`)],
+      [null, null, OB, OB, null], 'only a file named after an OpenCode conversation belongs to one');
+  }
+
   /* ── the title records a window writes for the conversations it lists before its gather starts ── */
   {
     const home = fs.realpathSync(tmp('switch-titled'));
