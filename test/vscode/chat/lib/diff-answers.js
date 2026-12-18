@@ -5,12 +5,11 @@
 'use strict';
 /*
  * The two other answers in a permission request's diff, for test/vscode/chat/run.js after its other steps, on the fake
- * backend: in a new conversation the model asks to write a file twice; the first diff is answered with No in its title
- * bar and the file is not written, the second with "Yes, and Don't Ask Again" and it is. The fake backend's turn for
- * "Use the
+ * backend: in a new conversation the model asks to write a file twice; the first diff is answered with Deny in its title
+ * bar and the file is not written, the second with Allow in This Project and it is. The fake backend's turn for "Use the
  * write tool to create a file named <name> containing the word <word>." asks before it writes (fake-backend.js PROMPTS).
  * Then a third request, for where the focus goes back to once the page has it again with nothing on it focused, as the
- * Claude Code panel puts it (lib/focus-back.js): from its No, on No; from the message box, in the box; once it is
+ * Claude Code panel puts it (lib/focus-back.js): from its Deny, on Deny; from the message box, in the box; once it is
  * answered and nothing waits, in the box. The card lights the answer the focus is on, as the panel's does; a click on
  * the log's empty room gives the log the focus, the answer lit staying lit, and coming back by one puts the focus where
  * coming back by the tab does; with nothing waiting a letter typed on the log goes to the message box.
@@ -53,15 +52,15 @@ async function run(t) {
     return { asked: true, button: !!button, closed: !!closed, said };
   };
 
-  const denied = await answer('deny-me.txt', 'no', 'No', (act) => viaUi('agentTower.chat.diffNo', act), () => shot('diff-01-deny', { features: ['diff title bar answers'],
-    expect: 'A diff editor "deny-me.txt (proposed change)" is open in a group to the right of the conversation, empty on the left and "no" on the right; at the right end of its tab row a check, a double check and a cross icon (Yes, Yes, and Don\'t Ask Again, No).' }));
+  const denied = await answer('deny-me.txt', 'no', 'Deny', (act) => viaUi('agentTower.chat.diffDeny', act), () => shot('diff-01-deny', { features: ['diff title bar answers'],
+    expect: 'A diff editor "deny-me.txt (proposed change)" is open in a group to the right of the conversation, empty on the left and "no" on the right; at the right end of its tab row a check, a double check and a cross icon (Allow Once, Allow in This Project, Deny).' }));
   check(denied.asked && denied.button && denied.closed && /^Denied/.test(denied.said || '') && !fs.existsSync(path.join(folder, 'deny-me.txt')),
-    "No in a diff's title bar refuses the request: the diff closes and the file is not written", denied);
-  const allowed = await answer('project-ok.txt', 'yes', "Yes, and Don't Ask Again", (act) => viaUi('agentTower.chat.diffYesAlways', act), () => shot('diff-02-allow-in-project', { features: ['diff title bar answers'],
+    "Deny in a diff's title bar refuses the request: the diff closes and the file is not written", denied);
+  const allowed = await answer('project-ok.txt', 'yes', 'Allow in This Project', (act) => viaUi('agentTower.chat.diffAllowInProject', act), () => shot('diff-02-allow-in-project', { features: ['diff title bar answers'],
     expect: 'A diff editor "project-ok.txt (proposed change)" is open in a group to the right of the conversation, empty on the left and "yes" on the right; at the right end of its tab row the check, double check and cross icons.' }));
   const written = (() => { try { return fs.readFileSync(path.join(folder, 'project-ok.txt'), 'utf8'); } catch (_) { return null; } })();
   check(allowed.asked && allowed.button && allowed.closed && /^Allowed in this project/.test(allowed.said || '') && written === 'yes',
-    "Yes, and Don't Ask Again in a diff's title bar allows the request: the diff closes and the file is written", { ...allowed, written });
+    "Allow in This Project in a diff's title bar allows the request: the diff closes and the file is written", { ...allowed, written });
   await shot('diff-03-answered', { features: ['diff title bar answers'], part: EDITOR,
     expect: 'The conversation after the two requests: the write of deny-me.txt has a row ending "· Denied"; the write of project-ok.txt has no row of its own for its request, its write row is done, and the reply says project-ok.txt now holds yes.' });
 
@@ -75,7 +74,7 @@ async function run(t) {
     const agent = await chat.evaluate(() => document.body.dataset.agent);
     await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
     const fromDeny = await awayAndBack(t, chat);
-    check(fromDeny.left && fromDeny.back && fromDeny.at === 'answer deny', `${agent}'s page: when the focus left from the request's No, it is on No again once the page has it back`, fromDeny);
+    check(fromDeny.left && fromDeny.back && fromDeny.at === 'answer deny', `${agent}'s page: when the focus left from the request's Deny, it is on Deny again once the page has it back`, fromDeny);
     await chat.evaluate(() => document.getElementById('input').focus());
     const fromBox = await awayAndBack(t, chat);
     check(fromBox.left && fromBox.back && fromBox.at === 'message box', `${agent}'s page: from the message box, with the request waiting, the message box`, fromBox);
@@ -83,22 +82,22 @@ async function run(t) {
     const SESSION = '#log .permission:not(.settled) .perm-actions > button[data-decision="allowSession"]';
     await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
     const denyLit = await chat.evaluate(where);
-    check(denyLit.at === 'answer deny' && denyLit.lit === 'deny', `${agent}'s page: with the focus on No, No is the lit answer`, denyLit);
+    check(denyLit.at === 'answer deny' && denyLit.lit === 'deny', `${agent}'s page: with the focus on Deny, Deny is the lit answer`, denyLit);
     const onLog = await clickLog(t, chat);
-    check(onLog.clicked && onLog.at === 'log' && onLog.lit === 'deny', `${agent}'s page: a click on the log's empty room gives the log the focus, No still lit`, onLog);
+    check(onLog.clicked && onLog.at === 'log' && onLog.lit === 'deny', `${agent}'s page: a click on the log's empty room gives the log the focus, Deny still lit`, onLog);
     await page.mouse.move(5, 5);
     await shot('focus-back-04-opencode-log', { features: ['focus-back'], part: EDITOR,
-      expect: `The ${agent} conversation with the request to write back-here.txt waiting over the message box: its No filled in the button colour as the answer lit, Yes and Yes, and don't ask again not filled; no focus ring round the log, and the message box without the focus colour or a caret.` });
+      expect: `The ${agent} conversation with the request to write back-here.txt waiting over the message box: its Deny filled in the button colour as the answer lit, Allow once and Allow in this project not filled; no focus ring round the log, and the message box without the focus colour or a caret.` });
     await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
     const denyByLog = await awayAndBackByLog(t, chat);
-    check(denyByLog.left && denyByLog.clicked && denyByLog.back && denyByLog.at === 'answer deny', `${agent}'s page: from No, back by a click on the log's empty room: No`, denyByLog);
+    check(denyByLog.left && denyByLog.clicked && denyByLog.back && denyByLog.at === 'answer deny', `${agent}'s page: from Deny, back by a click on the log's empty room: Deny`, denyByLog);
     await chat.evaluate((sel) => document.querySelector(sel).focus(), SESSION);
     const fromSession = await awayAndBack(t, chat);
     check(fromSession.left && fromSession.back && fromSession.at === 'answer allowSession' && fromSession.lit === 'allowSession',
-      `${agent}'s page: from Yes, and don't ask again, it has the focus again and is lit`, fromSession);
+      `${agent}'s page: from Allow in this project, it has the focus again and is lit`, fromSession);
     await chat.evaluate((sel) => document.querySelector(sel).focus(), DENY);
     const denyAgain = await awayAndBack(t, chat);
-    check(denyAgain.left && denyAgain.back && denyAgain.at === 'answer deny' && denyAgain.lit === 'deny', `${agent}'s page: and right after, from No, No again`, denyAgain);
+    check(denyAgain.left && denyAgain.back && denyAgain.at === 'answer deny' && denyAgain.lit === 'deny', `${agent}'s page: and right after, from Deny, Deny again`, denyAgain);
     await chat.evaluate(() => document.getElementById('input').focus());
     const boxByLog = await awayAndBackByLog(t, chat);
     check(boxByLog.left && boxByLog.clicked && boxByLog.back && boxByLog.at === 'message box', `${agent}'s page: from the message box, back by a click on the log's empty room: the message box`, boxByLog);

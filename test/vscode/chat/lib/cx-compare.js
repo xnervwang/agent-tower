@@ -73,14 +73,21 @@ function towerId(id) {
 }
 
 /* Every case of the modules in CASES whose `<module>/<name>` AGENT_TOWER_CHAT_CX_COMPARE matches, with the module's
-   name. */
-function casesOf({ cwd, now }) {
+   name. A conversation id two modules both give is refused: the one written last would take the other's place in both
+   pages, which would then never show what the other module's case waits for. (Cases of one module may share one.) */
+function casesOf({ cwd, now, dir = CASES }) {
   const only = process.env.AGENT_TOWER_CHAT_CX_COMPARE ? new RegExp(process.env.AGENT_TOWER_CHAT_CX_COMPARE) : null;
   const out = [];
-  for (const file of fs.readdirSync(CASES).filter((f) => f.endsWith('.js')).sort()) {
+  const ids = new Map();
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js')).sort()) {
     const mod = file.slice(0, -3);
-    for (const c of require(path.join(CASES, file)).cases({ cwd, now })) {
+    for (const c of require(path.join(dir, file)).cases({ cwd, now })) {
       if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.name)) throw new Error(`${file}: case name ${JSON.stringify(c.name)} is not lower-case and hyphenated`);
+      for (const r of c.rollouts || []) {
+        const was = ids.get(String(r.id).toLowerCase());
+        if (was && was.split('/')[0] !== mod) throw new Error(`${mod}/${c.name}: its conversation ${r.id} is also ${was}'s; give each module's conversations ids of its own`);
+        if (!was) ids.set(String(r.id).toLowerCase(), `${mod}/${c.name}`);
+      }
       if (only && !only.test(`${mod}/${c.name}`)) continue;
       out.push({ ...c, module: mod, key: `${mod}/${c.name}` });
     }
@@ -119,8 +126,9 @@ function writeRollout(home, id, lines) {
  * the queue was filled), and an entry not so marked only the first conversation's. Only a request of a turn, one that
  * gives the model tools, takes an entry; any other (one asking for a conversation's title, say) gets the reply. Each
  * request is kept in `seen` with the conversation it was for, whether it gave tools and what it took, which
- * index.json lists as `model`. { hold: true } keeps that one request waiting until release(), then answers it with
- * the next. Anything else gets 404, so that Codex goes without a model list.
+ * index.json lists as `model`. { write(res, sse, { id, body }) } answers the request itself, with sse(type, payload)
+ * writing one event; { hold: true } keeps that one request waiting until release(), then answers it with the next.
+ * Anything else gets 404, so that Codex goes without a model list.
  */
 function startModel() {
   let held = null;
@@ -192,6 +200,10 @@ function startModel() {
     if (next && typeof next === 'object' && next.status) {
       res.writeHead(next.status, { 'Content-Type': 'application/json', ...(next.headers || {}) });
       res.end(JSON.stringify(next.body || { error: { message: `status ${next.status}` } }));
+      return;
+    }
+    if (next && typeof next === 'object' && typeof next.write === 'function') {
+      next.write(res, (type, payload) => sse(res, type, payload), { id, body });
       return;
     }
     if (next && typeof next === 'object' && next.cut) {

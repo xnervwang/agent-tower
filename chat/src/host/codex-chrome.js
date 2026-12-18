@@ -51,7 +51,7 @@
  * 'cxChromeAuth' { read, kind, required, email, userId, plan, workspace }, 'cxChromeTurnExtras' { turns: [{ turnId,
  * autoReview?, memoryCitations? }] }, 'cxChromePicked' { paths, images: [{ name, dataUrl }] }, 'cxChromeMcp' { seq,
  * servers: [{ name, state, how }], error? }, 'cxChromeCompacted' { seq, outcome: 'started' | 'failed', reason },
- * 'cxChromeRecent' { seq, rows: [{ model, name, effort, tier, tierName }] }, 'cxChromeWhere' { git, branch },
+ * 'cxChromeRecent' { seq, rows: [{ model, name, effort, tier, tierName }] }, 'cxChromeWhere' { git, branch, started? },
  * 'cxChromeEffort' { effort } ('' for none), 'cxChromeModel' { model: { id, name, efforts, defaultEffort } | null } and
  * 'cxChromeDefault' { set: ['model:effort'], model, effort, names: { model: name } }.
  */
@@ -282,7 +282,9 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     say({ type: 'cxChromeCompacted', seq, outcome: failed === null ? 'started' : 'failed', reason: String(failed || '').slice(0, 200) });
   }
 
-  /* Work locally: whether the folder is in a git repository, and the branch checked out there. */
+  /* Work locally: whether the folder is in a git repository, the branch checked out there, and, where the conversation
+     says, whether it has started (a thread Codex keeps: one opened from its record, or one a message was sent in), which
+     the page cannot tell before its first state. */
   const gitInfo = git || createGitInfo();
   async function sendWhere() {
     const cwd = (conversation && typeof conversation.cwd === 'string' && conversation.cwd) || '';
@@ -290,7 +292,9 @@ function createCodexChrome({ conversation, engine, post, vscode, log = () => {},
     let branch = '';
     try { inRepo = !!cwd && inRepository(cwd); } catch (_) { inRepo = false; }
     if (inRepo) { try { branch = str(await gitInfo.branchOf(cwd)); } catch (_) { branch = ''; } }
-    say({ type: 'cxChromeWhere', git: inRepo, branch });
+    let started = null;
+    try { if (conversation && typeof conversation.hasThread === 'function') started = !!conversation.hasThread(); } catch (_) { started = null; }
+    say({ type: 'cxChromeWhere', git: inRepo, branch, ...(started === null ? {} : { started }) });
   }
 
   /* Recent models: kept as each turn starts, the rows sent when the page opens them. */
