@@ -99,6 +99,35 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
 
+  /* ── What another window of this machine knows of a conversation it shows ── This window's session list has no row of
+     it (another project's), so its processes, start and archive come from that window's file (attention.js facts); a
+     file of another machine's window, whose process ids name nothing here, is not taken. */
+  {
+    const { b, views } = start();
+    const attention = require(path.join(root, 'src', 'attention.js'));
+    const { ownDomain } = require(path.join(root, 'chat', 'src', 'claude-workplan', 'pythons.js'));
+    const X6 = 'Conv0006', X7 = 'Conv0007';
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', features: ['supervise', 'messages', 'shows'],
+      listConversations: async () => [conv(X1, 'Codex supervisor'), conv(X6, 'Shown in the other project'), conv(X7, 'Shown on another machine')],
+      shows: (x) => x === X1, canDeliver: () => true });
+    const dir = path.join(b.home, attention.ATTENTION_DIR);
+    fs.mkdirSync(dir, { recursive: true });
+    const procs = [{ pid: process.pid, startedAt: 1000, kind: 'here', label: 'Agent Tower' }, { pid: process.ppid || 1, startedAt: 2000, kind: 'terminal', label: 'a terminal' }];
+    const file = (name, domain, sessionId) => fs.writeFileSync(path.join(dir, name), JSON.stringify({ format: attention.FORMAT, at: Date.now(), items: [], front: [], settled: [],
+      project: 'other', needs: [], quiet: [], domain, facts: [{ sourceId: 'codex', sessionId, procs, createdAt: 4242, archived: true }] }));
+    file('other-0000aaaa.json', ownDomain(), X6);
+    file('far-0000bbbb.json', `${ownDomain()}-another-machine`, X7);
+    const listen = b.api.onDidChangeAllConversations(() => {});
+    const of = (x) => { const svc = views()._parts.supervisors().service(); return svc ? svc.sessions().find((c) => c.key === `codex:${x}`) || null : null; };
+    await until(() => { const c = of(X6); return !!c && c.procs.length === 2; });
+    const near = of(X6) || {}, far = of(X7) || {};
+    eq([(near.procs || []).map((p) => p.pid), near.createdAt, near.archived], [procs.map((p) => p.pid), 4242, true],
+      "a window's session table takes the processes, start and archive of a conversation another window of this machine shows, which its own list has no row of");
+    eq([(far.procs || []).length, far.createdAt || 0, far.archived === true], [0, 0, false], 'but not those another machine\'s window reports');
+    listen.dispose();
+    b.close();
+  }
+
   /* ── The messages this window's chat pages get ── A request only the user may make is refused when the latest
      message typed in the supervisor is one Agent Tower typed there for someone else, as the conversation host checks it;
      and a supervisor's message reaching a conversation is recorded beside the table for the other windows. */

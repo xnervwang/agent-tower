@@ -438,19 +438,20 @@ async function run(t) {
   check(!!eight && eight.lines === 8 && !eight.folded && !eight.more && eight.full >= 8 * eight.line - 1 && eight.full <= 8.5 * eight.line,
     'one of exactly eight lines among them, its first line as tall as its time makes it', eight);
   /* On a Claude Code or OpenCode page, as the Claude Code panel's new look draws its fold: the last 1.2em fading out,
-     Show more under the words at the right, a pixel over them, 3px out into the box's room inside its 1px edge at the
-     right and the bottom (11px and 7px), so 9px and 5px from the box's outer edge, at least 24px high. */
+     Show more over the right end of that faded line, taking no row of its own: 3px out into the box's room inside its
+     1px edge at the right and 4px at the bottom (11px and 7px), so 9px and 4px from the box's outer edge, a line and
+     1.5px high, its top 2.5px under a line over the words' foot. */
   const foot = await chat.evaluate(() => {
     const u = [...document.querySelectorAll('#log .msg.user')].pop();
     const c = u.querySelector('.fold-clip'), m = u.querySelector('.fold-more'), b = u.querySelector('.user-box');
     const cr = c.getBoundingClientRect(), mr = m.getBoundingClientRect(), br = b.getBoundingClientRect(), cs = getComputedStyle(c);
     const r = (v) => Math.round(v * 10) / 10;
     return { agent: document.body.dataset.agent, under: r(mr.top - cr.bottom), right: r(br.right - mr.right), bottom: r(br.bottom - mr.bottom), height: r(mr.height),
-      mask: cs.maskImage || cs.webkitMaskImage || '' };
+      line: parseFloat(getComputedStyle(u.querySelector('.bubble')).lineHeight), mask: cs.maskImage || cs.webkitMaskImage || '' };
   });
-  check(foot.agent === 'Codex' || (SP.near(foot.under, -1, PX) && SP.near(foot.right, 9, PX) && SP.near(foot.bottom, 5, PX) && foot.height >= 24
+  check(foot.agent === 'Codex' || (SP.near(foot.under, 2.5 - foot.line, PX) && SP.near(foot.right, 9, PX) && SP.near(foot.bottom, 4, PX) && SP.near(foot.height, foot.line + 1.5, PX)
     && /calc\(100% - (1\.2em|15\.6px)\)/.test(foot.mask)),
-  'the folded message fades out over its last 1.2em and Show more is under its words at the right, as the Claude Code panel draws its fold', foot);
+  'the folded message fades out over its last 1.2em and Show more is over the right end of that line, taking no row of its own', foot);
   await lastUser().scrollIntoViewIfNeeded();
   await page.mouse.move(2, 450);
   await sleep(200);
@@ -463,7 +464,7 @@ async function run(t) {
   await lastUser().locator('.fold-more').click();
   await sleep(300);
   long = (await folds()).pop();
-  check(!!long && !long.folded && !long.more && long.less && long.height >= long.full - 1, 'Show more opens the whole message and Show less shows below it', long);
+  check(!!long && !long.folded && !long.more && long.less && long.height >= long.full - 1, 'Show more opens the whole message and Show less shows at its end', long);
   await lastUser().locator('.fold-less').click();
   await sleep(300);
   long = (await folds()).pop();

@@ -77,7 +77,7 @@ test('composer-fit.js: in the narrow box a passing pill that does not go up is l
   assert.match(raise, /const hold = !map\.open && !map\.contains\(document\.activeElement\);/, 'not while it is open or has the keyboard');
   assert.match(raise, /const up = liftMap\(\);\n\s*if \(!up && hold && map\.hasAttribute\('data-turn-only'\)\) mapOff\(true\);/, 'left out of the row where it does not go up');
   assert.equal((FIT.match(/mapOff\(true\)/g) || []).length, 1, 'nowhere else');
-  const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(later)')));
+  const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(now)')));
   assert.ok(watched && !/map-off|mapOff|turn-only/.test(watched[1]), 'neither mark fits the row again');
 });
 
@@ -118,7 +118,7 @@ test('composer-fit.js and codex-chrome.js place that pill with its shorter words
     'narrow box: placed with its shorter words first');
   assert.match(raise, /if \(!longer\) return;\n\s*turnOff\(false\);\n\s*mapUp\(false\);\n\s*if \(liftMap\(\) === up && overflow\(sum\) === 0\) return;\n\s*mapUp\(up\);\n\s*turnOff\(true\);/,
     'and gets the longer ones back only if it lands in the same place with them and they are not cut');
-  const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(later)')));
+  const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(now)')));
   assert.ok(watched && !/turn-off|turnOff/.test(watched[1]), 'the mark does not fit the row again');
   const fit = body(OWN, 'const fitWords = () => {');
   const narrowAt = fit.indexOf("if (getComputedStyle(row, '::before').content !== 'none') return;");
