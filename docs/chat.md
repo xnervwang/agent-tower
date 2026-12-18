@@ -214,7 +214,7 @@ If the page can't show part of a turn, that part displays `Something went wrong`
 
 When Claude Code starts a turn on its own, the first line tells you what triggered it. It can be a background task that finished, a subagent that returned its report, a scheduled prompt or a message from another conversation.
 
-Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
+Hover over the context ring under the message box or move focus to it to see how full the context window is and how much is left before the agent automatically compacts the conversation. The box closes as soon as focus moves on, and it does not open over an approval, question or plan that is waiting for your answer. In Claude Code and OpenCode, click the ring or focus it and press Enter to open **Context usage**. Claude Code shows usage by category, followed by the instruction files and custom agents it read; OpenCode shows the total. To compact the conversation, select **Compact** in **Context usage**. In Codex, click the ring instead.
 
 The background pill under the message box counts the subagents and background work the conversation started that are still running. Commands the current turn is running count too.
 
