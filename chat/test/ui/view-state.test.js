@@ -61,7 +61,8 @@ test("a Codex page keeps no list of the user's messages open, as Codex's own pag
 });
 
 test('the page reads and saves those parts for the conversation its body names', () => {
-  assert.match(PAGE, /const kept = window\.ViewState \? window\.ViewState\.own\(api\.getState\(\), document\.body\.dataset\.conversation \|\| '', AGENT\) : \(api\.getState\(\) \|\| \{\}\);/);
+  assert.match(PAGE, /const kept = \(\(\) => \{\n\s*if \(!window\.ViewState\) return api\.getState\(\) \|\| \{\};\n\s*const id = document\.body\.dataset\.conversation \|\| '';\n\s*const own = window\.ViewState\.own\(api\.getState\(\), id, AGENT\);/,
+    'its own parts, or with none saved those the page before it kept (src/ui/views-carry.js)');
   const keep = PAGE.slice(PAGE.indexOf('function keep(patch) {'), PAGE.indexOf('function keep(patch) {') + 300);
   assert.match(keep, /window\.ViewState\.put\(st, document\.body\.dataset\.conversation \|\| '', patch, AGENT\)/);
   assert.doesNotMatch(PAGE, /api\.setState\(\{ \.\.\.\(api\.getState\(\) \|\| \{\}\), planAnswered/, 'the plans answered are saved through keep() too');
