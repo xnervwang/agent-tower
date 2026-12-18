@@ -18,6 +18,10 @@
  * stand-in gives for it, REPLY, ends the turn with the card gone from over the message box.
  *
  * The step puts back what it changes: agentTower.chat.codex.channels, the colour theme and config.toml.
+ *
+ * The channel's program is the one test/vscode/lib/codex-net-guard.js puts in place of that codex (t.codexGuard, from
+ * run.js), made once config.toml is written: it checks that configuration before codex starts and sends codex's
+ * connections to the guard's proxy, and on Windows, where it is codex itself, the channel's env carries the proxy.
  */
 const fs = require('fs');
 const http = require('http');
@@ -158,7 +162,7 @@ function readAsk(broken) {
   };
 }
 
-/* t: { page, call, ext, check, shot, until, frameWith, folder, root } */
+/* t: { page, call, ext, check, shot, until, frameWith, folder, root, codexGuard: { program(real, { codexHome, cwd }), env() } } */
 async function run(t) {
   const { page, call, ext, check, shot, until, frameWith, folder, root } = t;
   const work = path.join(root, 'cx-ask-live');
@@ -182,9 +186,11 @@ async function run(t) {
     fs.mkdirSync(home, { recursive: true });
     fs.writeFileSync(file, config(model, where.folder || folder));
     /* The config.toml is read by the app-server as it starts: the channel's own name keeps the step's app-server
-       apart from one an earlier step left running. Its env is empty: the provider is the one config.toml names. */
+       apart from one an earlier step left running. The provider is the one config.toml names; the env is the guard's
+       where it gives one (Windows). */
+    const guarded = t.codexGuard ? t.codexGuard.program(program, { codexHome: home, cwd: where.folder || folder }) : program;
     await call(`await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global);
-      return vscode.workspace.getConfiguration("agentTower.chat").get("codex.channels");`, [{ name: CHANNEL, program, args: [], env: {} }]);
+      return vscode.workspace.getConfiguration("agentTower.chat").get("codex.channels");`, [{ name: CHANNEL, program: guarded, args: [], env: t.codexGuard ? t.codexGuard.env() : {} }]);
     await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.closeSidebarConversation");').catch(() => {});
 
     /* ---- in a tab, dark ---- */
