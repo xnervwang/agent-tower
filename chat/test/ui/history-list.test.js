@@ -47,7 +47,7 @@ test('the search also matches a conversation\'s first message, when its source g
     archived: [{ key: 'z', s: 'claude-code', title: 'Old', prompt: 'Draft the release notes', archived: true }], sources: [{ id: 'claude-code', label: 'Claude Code' }, { id: 'codex', label: 'Codex' }] };
   assert.deepEqual(L.shown(named, 'quarterly numbers').map((r) => r.key), ['r'], 'words of the first message');
   assert.deepEqual(L.shown(named, 'budget quarterly').map((r) => r.key), ['r'], 'with words of the title');
-  assert.deepEqual(L.archivedPart(named, 'release notes').rows.map((r) => r.key), ['z'], 'an archived one too');
+  assert.deepEqual(L.archivedPart(named, 'release notes').rows.map((r) => r.key), ['z'], 'an archived conversation is found too');
   assert.deepEqual(L.shown(named, 'panel pixel').map((r) => r.key), ['s'], 'a row with no first message is found by its title');
   assert.deepEqual(L.shown({ ...named, self: '' }, 'quarterly', true).map((r) => r.key), [], 'Codex\'s Recent chats matches the titles alone');
   assert.match(PAGE, /'Search sessions by title, first message or agent'/);
