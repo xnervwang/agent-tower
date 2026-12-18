@@ -95,7 +95,7 @@ const STYLES = Object.freeze([
   ['media', 'claude-review-offer.css'],
   ['media', 'signin-page.css'],
   ['media', 'claude-signin.css'],
-  /* Codex's sign-in page over a new Codex conversation's page in a tab (media/codex-signin.js). */
+  /* Codex's sign-in page, over the page of a new conversation in a tab (media/codex-signin.js). */
   ['media', 'codex-signin.css'],
   ['media', 'send-blocked.css'],
   ['media', 'resume-failed.css'],

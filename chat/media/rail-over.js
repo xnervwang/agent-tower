@@ -93,9 +93,9 @@
       const h = rail.hidden ? 0 : heightOf(rail);
       const by = top !== null && h > 0 && top < h + 8;
       for (const c of asks) if (c.classList.contains('rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('rail-by');
-      /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
-         over the bar (chat.css #rail lets it into the bar's fading strip up to 4px above the strip's bottom, and no
-         higher than 4px under the log's top), the bar takes rail-by. */
+      /* A request shown in the message box's place sits in the bottom bar, which lies over the rail. Where the rail has
+         no room over the bar (chat.css #rail lets it into the bar's fading strip up to 4px above the strip's bottom,
+         and no higher than 4px under the log's top), the bar takes rail-by. */
       const bar = document.getElementById('bottom');
       if (bar && bar.classList) {
         let low = false;

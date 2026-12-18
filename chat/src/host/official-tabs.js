@@ -274,7 +274,6 @@ async function moveOne(id, deps) {
  */
 async function offer({ vscode, state, log = () => {}, panelProcesses, alive, end = () => {}, titleOf, titled = () => [], chatTabs, open, oldInstalled = () => false,
   oldBefore = () => false, force = false, wait = (ms) => new Promise((r) => setTimeout(r, ms)), foundWaitMs, hasRecord = () => true, openNew = null, ready = async () => {} }) {
-  /* A move a reload cut short is finished first. */
   let resumed = 0;
   try { resumed = (await resume({ vscode, state, log, panelProcesses, alive, end, titleOf, titled, chatTabs, open, wait, hasRecord, openNew, ready })).resumed; } catch (e) {
     log(`official tabs: the move a reload cut short was not finished: ${(e && e.message) || e}`);

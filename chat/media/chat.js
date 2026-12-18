@@ -3125,7 +3125,7 @@
   const OPENING_WORKTREE_MS = 6000;
   if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
   if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part, true); }, OPENING_MS);
-  /* The second answer on the Claude Code panel when the request names nothing it grants. */
+  /* The second answer on the Claude Code panel when the request names nothing to grant. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
@@ -5374,9 +5374,9 @@
     const field = ask.form.querySelector('.q-field');
     return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
   }
-  /* Enter on a Codex question with nothing picked, as Codex's card takes it: the card starts with the first answer of
-     each single-choice question picked, so Enter answers with it. Picks the answer `at` has the focus on, else the
-     first; false when there is none to pick. */
+  /* Enter on a Codex question with nothing picked: Codex's card starts with the first answer of each single-choice
+     question picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first; false when there
+     is none to pick. */
   function cxPickFirst(ask, at) {
     const answers = cxFirstAnswers(ask);
     if (!answers.length || answers.some((i) => i.checked)) return false;

@@ -120,8 +120,8 @@ const SAID = new Map([['CronCreate', 'Schedule'], ['CronDelete', 'Cancel schedul
 const SERVER_WORDS = { Github: 'GitHub', Pubmed: 'PubMed', Ai: 'AI', 'Claude-in-chrome': 'Claude in Chrome' };
 
 const capital = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-/* `name` in words: split at its underscores and dashes, else where its case changes, each word in lower case but one
-   with a capital after its first letter ("LSP"), the first word with a capital. */
+/* `name` in words: split at its underscores and dashes, or else where its case changes; each word in lower case
+   except one with a capital after its first letter ("LSP"), and the first word capitalised. */
 function spoken(name) {
   const parts = name.split(/[_-]/.test(name) ? /[_-]+/ : /(?<=[a-z\d])(?=[A-Z])|(?<=[A-Z]{2})(?=[A-Z][a-z]{2})/).filter(Boolean);
   const words = parts.map((w) => (/.[A-Z]/.test(w) ? w : w.toLowerCase())).join(' ') || name;
