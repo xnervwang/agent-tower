@@ -9,7 +9,10 @@
  *   running calls  a turn with Read, Grep, Glob, WebFetch, WebSearch and an MCP call running at once, 300px and 240px
  *                  wide so that some rows wrap to two lines, and again once they have all ended: from the last line of
  *                  each row's words to the first line of the next the room is the same, a row of two lines adding
- *                  only its second line (media/tool-file-row.css, media/claude-call-heads.css)
+ *                  only its second line (media/tool-file-row.css, media/claude-call-heads.css). Once they have ended
+ *                  the Web search row, a search whose result lists no pages, shows that result in its box at once, as
+ *                  the panel's does (media/claude-web-search.js), so the room under it is not compared; no other row
+ *                  above the last shows a box
  *   agent caret    an Agent call whose subagent has ended, its row closed and opened, with the pointer on it and away:
  *                  never more than one caret after its title, one while the row is open or pointed at, none while it
  *                  is closed and the pointer is away, the caret clear of the title's last letter
@@ -104,8 +107,10 @@ function readCalls() {
       const head = n.querySelector(':scope > .tool-head');
       const text = head ? lines(head) : null;
       const s = getComputedStyle(n);
+      const body = n.querySelector(':scope > .tool-body');
+      const open = !!body && !body.hidden && getComputedStyle(body).display !== 'none' && body.getBoundingClientRect().height > 0;
       return { name: (n.dataset.tool || (head && head.textContent) || '').trim().slice(0, 40), state: [...n.classList].filter((c) => /^state-|running|done|error/.test(c)).join(' '),
-        text, row: box(n), pad: [s.paddingTop, s.paddingBottom, s.marginTop, s.marginBottom].join(' '), head: head ? box(head) : null, kids: parts(n), headKids: head ? parts(head) : [] };
+        text, box: open, row: box(n), pad: [s.paddingTop, s.paddingBottom, s.marginTop, s.marginBottom].join(' '), head: head ? box(head) : null, kids: parts(n), headKids: head ? parts(head) : [] };
     }),
   };
 }
@@ -179,10 +184,16 @@ async function run(t) {
                 || await f.evaluate(readCalls).catch(() => null);
               const where = `${w ? `${w}px` : 'editor-wide'}, ${kind}, ${ended ? 'ended' : 'running'}`;
               if (!check(!!r && r.rows.length === CALLS.length, `${where}: the six calls are drawn as rows`, r)) { if (w) await closeFile(); continue; }
-              const gaps = r.rows.slice(1).map((x, i) => Math.round((x.text.top - r.rows[i].text.bottom) * 10) / 10);
+              /* The rows above the last that show a box under their head: none while the calls run, the Web search
+                 row alone once they have ended (a search whose result lists no pages opens its box at once). */
+              const boxed = r.rows.slice(0, -1).filter((x) => x.box).map((x) => x.name);
+              const wantBoxed = ended ? ['WebSearch'] : [];
+              check(boxed.join('|') === wantBoxed.join('|'),
+                `${where}: ${ended ? 'the Web search row alone shows its result in a box' : 'no row shows a box'} above the last row (${boxed.join(', ') || 'none'})`, r);
+              const gaps = r.rows.slice(1).map((x, i) => (r.rows[i].box ? null : Math.round((x.text.top - r.rows[i].text.bottom) * 10) / 10)).filter((g) => g !== null);
               const two = r.rows.filter((x) => x.text.bottom - x.text.top > 30).length;
-              check(Math.max(...gaps) - Math.min(...gaps) <= 1.5,
-                `${where}: from each row's last line of words to the next row's first line the room is the same (${gaps.join(', ')}px; ${two} rows of two lines or more)`, r);
+              check(gaps.length === CALLS.length - 1 - wantBoxed.length && Math.max(...gaps) - Math.min(...gaps) <= 1.5,
+                `${where}: from each row's last line of words to the next row's first line the room is the same${ended ? ' under every row with no box' : ''} (${gaps.join(', ')}px; ${two} rows of two lines or more)`, r);
               if (w === 300 && !ended && kind === 'dark') {
                 await shot('ctr4-claude-calls-narrow', { features: ['claude-call-row-room'], part: EDITOR,
                   expect: 'A Claude Code conversation about 300 pixels wide in a dark theme, a text file on the right: the reply "I will look at the readers…" and under it six rows with orange dots running at once, Read, Grep, Glob, Web fetch (its address on a second line), Web search (its words on two lines) and Tracker MCP. The rows are evenly spaced: after a row of two lines the next row is as far below its second line as single rows are from each other. Not: a wider empty band under the Web fetch or Web search row.' });

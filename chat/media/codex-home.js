@@ -22,7 +22,10 @@
  *                          the goal placeholder, or plan mode's while it is on, and a pill in the toolbar for each
  *                          ("Goal", "Plan"), its icon an × under the pointer, a click turning it off; Backspace at the
  *                          start of the box turns plan mode off
- *   the model button       "5.5 High", the model and effort the new conversation runs; its popup is Codex's effort box:
+ *   the model button       "5.5 High", the model and effort the new conversation runs, named as a conversation's pill
+ *                          names them: a model Codex does not have by its own name, as config.toml gives it, where
+ *                          Codex's home page says Custom, cut short with an ellipsis where it is long, the effort after
+ *                          it, and named whole on the hover (modelParts); its popup is Codex's effort box:
  *                          the effort's name, the model under it (which opens the list of models Codex lists, a model
  *                          picked there taking its effort as Codex's composer gives it, codex-chrome.js pickEffort),
  *                          Reset to default while the choice is explicit, and a stop per effort Codex's model controls
@@ -260,11 +263,18 @@
   const ROW_AGAIN = 16;
   /* The room between the information and chime buttons, as between Codex's controls (the page's CSS). */
   const TOOLS_GAP = 5;
-  /* The model button's words, as a conversation's pill has them: "5.5 High"; a model Codex does not list named by
-     Codex's catalog where it has it, as a hidden model config.toml names (info.hidden, codex-chrome.js pillKnown). */
-  function modelLabel(info, model, effort) {
+  /* The model button's words, as a conversation's pill has them (codex-chrome.js pillWords): { model, effort, own }, "5.5"
+     and "High"; a model Codex does not list named by Codex's catalog where it has it, as a hidden model config.toml
+     names (info.hidden, codex-chrome.js pillKnown), and one Codex does not have by its own name, as config.toml gives
+     it, which is then `own` too, for the button to cut short and its hover to name whole. */
+  function modelParts(info, model, effort) {
     const known = ((info && info.models) || []).find((x) => x && x.id === model) || chromeOf().pillKnown(model, null, info && info.hidden) || null;
-    const w = chromeOf().modelWords(model, known, effort);
+    const w = chromeOf().pillWords(model, known, effort);
+    return { model: w.model, effort: w.effort, own: known ? '' : w.model };
+  }
+  /* The same words in one line: "5.5 High", "gpt-test Light". */
+  function modelLabel(info, model, effort) {
+    const w = modelParts(info, model, effort);
     return [w.model, w.effort].filter(Boolean).join(' ');
   }
   /* The model and effort the new conversation runs, from what the host says (codex-cmds.js home()): a hidden model's
@@ -369,7 +379,23 @@
       const k = e === 'none' ? 'minimal' : String(e || '');
       return ICONS[`effort-${k}`] ? `effort-${k}` : 'gauge';
     };
-    const sizeTo = (btn, words) => { const f = fitOf(btn); if (!f) return; f.hidden = btn.hidden; const z = f.querySelector('.home-fit-size'); if (z && z.textContent !== words) z.textContent = words; };
+    const sizeTo = (btn, words) => { const f = fitOf(btn); if (!f) return; f.hidden = btn.hidden; const z = f.querySelector('.home-fit-size'); if (z && (z.textContent !== words || z.children.length)) z.textContent = words; };
+    /* The model's words (modelParts) as a conversation's pill has them: its name, cut short past 200px where it is a name
+       of its own (codex-chrome.css, data-cx-own), then the effort, which stays in sight; the hidden copy that keeps the
+       room for them in the row made the same way, so that the row keeps the room the button takes. */
+    const modelNames = (w) => {
+      const name = node('span', 'home-model-name', w.model);
+      if (w.own) name.dataset.cxOwn = '';
+      return w.effort ? [name, node('span', 'home-model-effort', ` ${w.effort}`)] : [name];
+    };
+    const modelWordsOn = (w) => {
+      modelBtn.querySelector('.home-words').replaceChildren(...modelNames(w));
+      const f = fitOf(modelBtn);
+      if (!f) return;
+      f.hidden = modelBtn.hidden;
+      const z = f.querySelector('.home-fit-size');
+      if (z) z.replaceChildren(...modelNames(w));
+    };
     function paint() {
       const on = !!H.codex;
       gear.hidden = !on; tools.hidden = !on; form.classList.toggle('codex', on);
@@ -382,7 +408,8 @@
       goalBtn.hidden = !H.goal;
       planBtn.hidden = !H.plan;
       pillRule.hidden = !H.goal && !H.plan;
-      const label = H.model ? modelLabel(modelInfo(), H.model, H.effort) : '';
+      const parts = H.model ? modelParts(modelInfo(), H.model, H.effort) : null;
+      const label = parts ? [parts.model, parts.effort].filter(Boolean).join(' ') : '';
       /* While Codex has not listed its models the button says so, as Codex's composer (codex-chrome.js modelPillState). */
       const state = modelState();
       modelBtn.hidden = !label && !state;
@@ -398,7 +425,8 @@
       } else {
         CH.modelPillState(modelBtn, 'ready');
         iconWords(modelBtn, effortIcon(H.effort), label);
-        sizeTo(modelBtn, label);
+        if (parts) modelWordsOn(parts);
+        else sizeTo(modelBtn, label);
         /* Named by its words, as Codex's is, which names its popup too; also when a narrow page shows only its icon. */
         modelBtn.setAttribute('aria-label', label || 'Model');
       }
@@ -1236,7 +1264,10 @@
       const info = modelInfo();
       const set = info ? CH.defaultSet((info.models || []).map((m) => ({ id: m.id, efforts: m.efforts }))) : [];
       const [words, key] = modelHover(CH.sliderOf({ set, model: H.model, effort: H.effort, picked: H.picked || H.explicit === true }).kind !== 'default');
-      return [[words, { kbd: key, variant: 'tooltip' }]];
+      /* A model Codex does not have named whole in the line over them, as a conversation's pill's hover (codex-chrome.js
+         modelTip). */
+      const own = H.model ? modelParts(info, H.model, H.effort).own : '';
+      return [...(own ? [own] : []), [words, { kbd: key, variant: 'tooltip' }]];
     }, { center: true, gap: TIP_GAP_MENU });
     hover(ideBtn, ideTip, { center: true, tight: true });
     /* Ctrl+Shift+M opens the model's box, as on Codex's page: Ctrl itself, also on a Mac (codex-chrome.js modelKey).
@@ -1371,5 +1402,5 @@
 
   return { SETTINGS_ROWS, PLACEHOLDER, modeMark, MODES_STYLE, MODE_HOVER, MODEL_KEY, modelHover, ADD_HOVER, IDE_WORDS, ideTip, GOAL_WORDS, PLAN_WORDS, TIP_GAP, TIP_GAP_MENU, TIP_EDGE, CLEAR_MARK, FULL_ACCESS_WORDS, cyberModel,
     plusRows, atToken, namedIn, pickModel, slashMatcher, slashScore, goalQuery, beyondCommand, slashRows, slashToken, mcpRows, MCP_NONE, homeStatusRows, TOAST_MS, FEEDBACK_WORDS, TOOLS_GAP,
-    INFO_ROWS, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ROW_KEEP, ROW_AGAIN, modelLabel, homeChoice, picksOf, create };
+    INFO_ROWS, INFO_TITLE, chimeTitle, INFO_COPIED_MS, infoPlace, ROW_KEEP, ROW_AGAIN, modelParts, modelLabel, homeChoice, picksOf, create };
 }));

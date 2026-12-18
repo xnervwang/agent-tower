@@ -29,8 +29,9 @@
  * `folder`, the folder the program searched from (the account's cwd).
  *
  * A WebSearch's words count the pages it found, "N results", with those pages, `hits`, which they fold under the row
- * in the same way (web-search-hits.js); they come from the account alone, so a failed call or an account that lists no
- * page has none.
+ * in the same way (web-search-hits.js); they come from the account, so a failed call or an account that lists no page
+ * has none, and `web` ({ input, entries, masked }) says what else decides whether the row lists them: the call's input,
+ * its tool_result_meta entries and whether a plugin may have screened its result.
  */
 const { webSearchCount } = require('./web-search-hits');
 const TIMED_OUT = 'The search stopped before it finished, most likely at its time limit, so these results are incomplete: more matches may exist. Search a more specific path or pattern.';
@@ -118,8 +119,8 @@ function grepCount(text, meta) {
   return { words: n === 0 ? 'No matches found' : plural(n, 'line'), opens: true };
 }
 
-function searchCountOf(tool, text, meta, isError) {
-  if (tool === 'WebSearch') return isError === true ? null : webSearchCount(meta);
+function searchCountOf(tool, text, meta, isError, web = {}) {
+  if (tool === 'WebSearch') return isError === true ? null : webSearchCount(meta, { ...web, text });
   if ((tool !== 'Grep' && tool !== 'Glob') || isError === true || typeof text !== 'string' || !text.trim()) return null;
   return tool === 'Glob' ? globCount(text, meta) : grepCount(text, meta);
 }

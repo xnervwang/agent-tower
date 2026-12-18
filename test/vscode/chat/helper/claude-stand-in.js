@@ -69,12 +69,15 @@ const SHORT_MS = 300;
 const BYPASS_REFUSED = 'Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions';
 /* The permission_suggestions of a can_use_tool request a turn sends without any: one update that names nothing to keep,
    so that its card has the second answer, as the program's requests nearly always do, in the words Claude Code's panel
-   gives one it cannot name. A request a turn sends with `permission_suggestions: null` goes without them, as the
+   gives one it cannot name. A request for one of the tools in UNSUGGESTED goes without them instead, as the program
+   asks its questions with none, so that a question card has no second answer (media/claude-ask-always.js) unless its
+   turn gives a list of its own. A request a turn sends with `permission_suggestions: null` goes without them, as the
    program sends one for a long chain of commands, and its card has no second answer. */
 const UNNAMED = Object.freeze([Object.freeze({ type: 'addRules', rules: Object.freeze([]), behavior: 'allow', destination: 'session' })]);
+const UNSUGGESTED = Object.freeze(['AskUserQuestion']);
 function withSuggestions(request) {
   if (!request || request.subtype !== 'can_use_tool') return request;
-  if (!('permission_suggestions' in request)) return { ...request, permission_suggestions: UNNAMED };
+  if (!('permission_suggestions' in request)) return UNSUGGESTED.includes(request.tool_name) ? request : { ...request, permission_suggestions: UNNAMED };
   if (request.permission_suggestions !== null) return request;
   const { permission_suggestions: none, ...rest } = request;
   return rest;
@@ -398,4 +401,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, shortReply, transcriptOf, withSuggestions };
+module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, shortReply, transcriptOf, withSuggestions };

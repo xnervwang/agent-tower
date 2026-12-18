@@ -1525,6 +1525,17 @@ body.cx-chrome #tools:not([data-cx-guess]) .model-pill:has(> #model[data-cx-mode
 #homeModel .cx-model-retry-ico {
   color: var(--vscode-descriptionForeground);
 }
+/* The home page's model button names a model Codex does not have by its own name (codex-home.js modelParts), cut short
+   with an ellipsis past 200px as a conversation's pill does, so that the effort after it stays in sight; the hidden copy
+   that keeps the button's room in the row (chat-sidebar.js home-fit-size) is cut the same. Its hover names it whole. */
+#homeModelFit .home-model-name[data-cx-own] {
+  display: inline-block;
+  max-width: 200px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: top;
+}
 @keyframes cx-model-shimmer {
   from { transform: translateX(-100%); }
   to { transform: translateX(100%); }
