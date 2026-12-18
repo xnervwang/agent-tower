@@ -169,8 +169,8 @@ async function whileRuns(t, theme) {
       check(near(s.sub.card.right - s.sub.nums.right, 1 + s.want.icon + 10) && near(s.sub.card.right - s.sub.go.right, 8),
         `${tag}: the subagent's time and tokens end ${1 + s.want.icon + 10}px from the row's right edge, the chevron 8px from it`, { card: s.sub.card, nums: s.sub.nums, go: s.sub.go });
       const fb = s.filter;
-      check(!!fb && fb.label === 'All · 1' && fb.runs && near(fb.h, 20) && (hc || fb.fill !== 'rgba(0, 0, 0, 0)') && fb.margin === '0px',
-        `${tag}: while the subagent runs the filter's button "All · 1" has its fill, 20px tall, and no margin of its own`, fb);
+      check(!!fb && fb.label === 'Agents · 1' && fb.runs && near(fb.h, 20) && (hc || fb.fill !== 'rgba(0, 0, 0, 0)') && fb.margin === '0px',
+        `${tag}: while the subagent runs the filter's button "Agents · 1" has its fill, 20px tall, and no margin of its own`, fb);
       if (tag === 'dark') {
         await shot('claude-map-layout-05-running', { features: ['claude-map-layout', 'claude-filter-running'], part: common.EDITOR,
           expect: `A Claude Code chat tab in a dark theme with the Agent map near the top: the title "Agent map" and a grey close cross; "1 agent"; this conversation's row with a small green ring (not a solid grey dot) and a grey chevron; under it, joined by a bent line, the row "${RUN.description}" with a small green mark of three dots in a row, the middle one larger, before it, "${RUN.step.description}" under it, its time and tokens at the right just before a grey chevron. The dialog is a little lighter than the page and has a soft shadow.` });

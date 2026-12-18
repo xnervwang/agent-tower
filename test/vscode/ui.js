@@ -52,8 +52,8 @@ const PLUGIN_NOTES = ['image note', 'supervisor note'];
 /* Skill search ends the hover's list. No step changes agentTower.skillSearch, so it stays at auto and the item reads
    skill search (auto) wherever the mode adds it. */
 const SEARCH_AUTO = 'skill search (auto)';
-const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.tellClaudeYourTimeZone',
-  'agentTower.chat.tellCodexYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
+const CHAT_SWITCHES = ['agentTower.chat.workPlan', 'agentTower.chat.tellClaudeYourTimeZone', 'agentTower.chat.tellCodexYourTimeZone',
+  'agentTower.chat.tellOpenCodeYourTimeZone', 'agentTower.chat.conversationBrief', 'agentTower.chat.codex.wakeUps', 'agentTower.chat.codex.detachedEndNotices',
   'agentTower.chat.claude.detachedEndNotices'];
 
 /* How the aria-labels of the session list's and the Work plan's activity bar entries start; the session list's
@@ -196,6 +196,10 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
      'codex'. With the chat pages' test handle (run.js sets
      AGENT_TOWER_CHAT_TEST_CONTROL) they give those sources up ('dispose') or take them back ('start'); with no handle
      nothing changes. */
+  /* The ask for a token mode on the chat pages, as their test handle tells it (chat/index.js api.test.tokenAsk):
+     { on, start, ask }, start being the first-install record of src/token-choice.js; null without the handle. */
+  const tokenAskNow = () => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
+    + ' return t && t.tokenAsk ? t.tokenAsk() : null;').catch(() => null);
   const chatSources = (what) => call('const c = vscode.extensions.getExtension("xnervwang.agent-tower").exports.chat; const t = c && c.test;'
     + ' return !!t && [t.openCodeSource, t.engineSources].every((s) => !s || s[arg]());', what);
   const conversations = (list) => src('return src.set(arg);', list);
@@ -471,24 +475,19 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
   appRoot = used.appRoot = await call('return vscode.env.appRoot;');
   putBackLimit(appRoot, note, 'from an earlier run');
   await step('alone', async () => {
-    /* Both notices would come a few seconds after the start, and VS Code takes an information notification off the
-       screen 10 seconds after it shows, buttons or not. So the token mode notice is looked for while the 15 seconds in
-       which no notice about being alone may come are still running. */
+    /* A notice would come a few seconds after the start, and VS Code takes an information notification off the screen 10
+       seconds after it shows, buttons or not. So both are watched for from the start, the one about being alone for 15
+       seconds and the token mode's for 30. */
     const quiet = noToast(ALONE, 15000).catch((e) => e);
-    /* Its chat pages put the work plan plugin in their agents, so a first install asks for a token mode, once. The main
-       window below has the same profile, and does not ask again. */
-    const ask = await toastWith(ASK_TOKEN, 30000);
-    check(!!ask && sameList(ask.buttons, ['Choose a Mode...', 'Learn More']) && /Choose which Agent Tower features run/.test(ask.text),
-      'on a first install, with its chat pages alone, a notice asks for a token mode for Agent Tower\'s features, with one button for the list and one to learn more', ask || await toasts());
-    await look('token-mode-first-notice', { toasts: true, expect: 'A notification saying that some features add text to the agent\'s context and use tokens, asking which Agent Tower features run, with the buttons Choose a Mode... and Learn More. No other button, and no text cut off.' },
-      toastLoc(ASK_TOKEN));
-    await press(ASK_TOKEN, 'Choose a Mode...');
-    const rows = await pickRows();
-    check(!!rows && sameList(rows.map((x) => x.label), ['Interface features', 'Essential features', 'All features', 'Custom']),
-      'its button opens the list of the four modes', rows);
-    check(!!rows && /current/.test((rows.find((x) => x.label === 'All features') || {}).text || ''), 'with All features marked as the current one', rows);
-    await pick('All features');
-    check(await until(async () => (await userValue('agentTower.tokenMode')) === 'all', 5000), 'choosing All features there writes it as the mode', await userValue('agentTower.tokenMode'));
+    /* Its chat pages put the work plan plugin in their agents, so a first install owes a token mode. It is asked for on
+       the chat pages, once one sends its first message (the chat window test's token-ask), and never in a notification:
+       not as the window opens on the extension just installed, nor after a reload. The main window below has the same
+       profile, and does not ask either. */
+    const noAsk = await noToast(ASK_TOKEN, 30000).catch((e) => e);
+    check(noAsk === true, 'on a first install, with its chat pages alone, no notice asks for a token mode as the window opens', await toasts());
+    const owed = await tokenAskNow();
+    check(!!owed && owed.start === 'new' && owed.ask === null, 'the mode is still owed, left for the chat pages to ask about at their first message', owed);
+    await look('token-mode-no-notice', { toasts: true, expect: 'The whole window of a first install with only Agent Tower installed, some 30 seconds after it opened. No notification at the bottom right says that some features add text to the agent\'s context and use tokens, and none asks to choose a mode; the status bar\'s right end may show the token mode entry with a dashboard icon and All.' });
     check((await quiet) === true, 'installed with nothing else that uses it, Agent Tower says nothing about being alone, as its chat pages use it', await toasts());
     const bar = await until(() => page.evaluate(() => {
       const labels = [...document.querySelectorAll('.activitybar .action-item .action-label')].map((a) => a.getAttribute('aria-label') || '').filter((t) => /^Agent Tower/.test(t));
@@ -496,6 +495,15 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     }), 15000, 300);
     check(!!bar && bar.some((t) => /^Agent Tower - Conversations/.test(t)) && bar.some((t) => /^Agent Tower(?! - )/.test(t)), 'and its two entries are in the activity bar', bar);
     await look('alone-window', { expect: 'The whole window with only Agent Tower installed. The activity bar on the left has the icon of Agent Tower - Conversations (a box over two boxes) and the list icon of Agent Tower. No notification says that Agent Tower does nothing on its own.' });
+    /* Reloaded, the window asks nothing either. */
+    const before = Date.now();
+    await call('setTimeout(() => vscode.commands.executeCommand("workbench.action.reloadWindow"), 200); return true;');
+    await sleep(2000);
+    await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
+    check(!!await w.hostUp(before), 'the window reloads');
+    check((await noToast(ASK_TOKEN, 20000).catch((e) => e)) === true, 'and after the reload no notice asks for a token mode', await toasts());
+    const still = await tokenAskNow();
+    check(!!still && still.start === 'new' && still.ask === null, 'the mode still owed', still);
   });
   await shut();
 
@@ -518,7 +526,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     const lim = await toastWith(ASK_LIMIT, 30000);
     /* The token mode was asked for in the alone window, on the same profile. With that step left out, it may or may not
        have been asked there before the window closed, so this window may ask. */
-    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'the token mode is asked for once: this window, on the same profile as the alone one, does not ask again', await toasts());
+    if (done.has('alone')) check(!(await toasts()).some((x) => x.text.includes(ASK_TOKEN)), 'this window, on the same profile as the alone one, does not ask for a token mode in a notice either', await toasts());
     const want = linux ? ['Raise it this time', 'Leave it'] : ['Raise it, now and after updates', 'Raise it this time', 'Leave it'];
     check(!!lim && sameList(lim.buttons, want), `with agentTower.webviewRequestLimit at ask, a notice asks whether to raise VS Code's request limit, with ${want.join(', ')}`, lim || await toasts());
     if (lim && linux) check(/too many open files can crash a window/.test(lim.text), 'on Linux it says why VS Code has the limit there', lim.text);
@@ -2654,7 +2662,7 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
       }, 20000, 500);
       check(!!settings && settings.query === `@id:${CHAT_SWITCHES.join(',')}`,
         'and opens the Settings editor on the eight feature settings of the chat pages', settings || await page.evaluate(() => !!document.querySelector('.settings-editor')));
-      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 8 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of OpenCode, Claude Code and Codex, Codex\'s wake-ups and detached-command notices, and Claude Code\'s notices about background work, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
+      await look('token-mode-custom', { expect: 'The Settings editor in front (it may open as a box over the window), its search box holding @id: followed by agentTower.chat setting ids (the end of the box may cut the last of them off), 8 Settings Found, and below it settings of Agent Tower\'s chat pages, each a ticked checkbox: the conversation brief, the work plan, a time-zone setting for each of Claude Code, Codex and OpenCode, Codex\'s wake-ups and detached-command notices, and Claude Code\'s notices about background work, in the Settings editor\'s order; in a short window the last of them are below the picture.' });
       /* The Settings editor opens either as an editor or as a box over the window; either way, hovering the status bar
          does nothing until it closes. Escape closes the box. An editor stays open, and is closed as the active editor
          only while it still shows. */
@@ -3443,6 +3451,21 @@ async function windows({ exe, vsix, profile, env, playwright, out, check: report
     await sleep(300);
     await look('sessions-order-held', { pointer: true, expect: 'The list, scrolled to show Nothing going on, the row under the pointer: it is highlighted, with its buttons in place of its time (a hover box may show beside it). Near the end of UNGROUPED, Quiet for three weeks shows the time now at its right, yet it is still in its old place under Claude Code, stopped, rather than at the top of the rows without a stripe. The first rows of UNGROUPED may be scrolled out of view.' },
       sidebarBox());
+    /* A conversation that opens or closes while the rows are held moves at once to the open rows or the closed ones:
+       held, its stripe would change where it stands. */
+    await slRowLoc(SLT.quiet).hover();
+    otherWindow(['sl-other', 'sl-perm']);
+    await patch('sl-perm', {});
+    const openedHeld = await until(async () => { const u = await ungrouped(); const i = u.findIndex((r) => r.title === SLT.perm);
+      return i >= 0 && isOpen(u[i]) && u.slice(0, i).every(isOpen) ? u : null; }, 10000, 300);
+    check(!!openedHeld, 'while the pointer rests on a row, a conversation that opens in another window moves up among the open rows at once',
+      (openedHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
+    otherWindow(['sl-other']);
+    await patch('sl-perm', {});
+    const shutHeld = await until(async () => { const u = await ungrouped(); const i = u.findIndex((r) => r.title === SLT.perm);
+      return i >= 0 && !isOpen(u[i]) && !u.slice(i).some(isOpen) ? u : null; }, 10000, 300);
+    check(!!shutHeld, 'and closed there again, it moves back down among the closed rows at once, the pointer still on the list',
+      (shutHeld || await ungrouped()).map((r) => [r.title, r.stripe]));
     await slAway();
     const after = await until(async () => { const c = await closedOnes(); return c[0] === FRESH && c[1] === SLT.weeks && c; }, 5000, 200);
     check(!!after, 'once the pointer moves off the sections, to the blank strip above the New bar, the closed rows take the order of their last messages', after || await order());

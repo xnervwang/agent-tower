@@ -110,7 +110,7 @@ Codex lets one program at a time continue a conversation. If the conversation is
 
 In a chat tab, you see the shared header described in [Chat pages](chat.md#finding-your-way-in-a-conversation), with **Chat actions** and **Settings** before **Bookmarks**. Click the title button (`Untitled` until the conversation has a title) to rename the conversation: a box with the whole title selected takes its place. Press Enter or click outside the box to save the new title, or press Esc to keep the old one. To open another Codex conversation, use the **Conversations** sidebar, which also shows the ones running a turn.
 
-In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. When you go back to a conversation there, its log opens where you left it, or at the latest message if you were reading the end. **Recent chats** leaves out the Codex conversations that Agent Tower has [archived](archive-and-delete.md), but its search also finds them and marks them **Archived**. The **Recent chats** icon spins while any Codex conversation is running a turn. A new conversation has no sidebar header until it has a message.
+In the Agent Tower Chat view in the sidebar, the Codex header sits above the log and has four buttons: **Chat actions**, **Recent chats**, **Settings** and **New chat**. Click the title to open **Recent chats**, or choose **New chat** to start another Codex conversation. When you go back to a conversation there, its log opens where you left it, or at the latest message if you were reading the end. **Recent chats** leaves out the Codex conversations that Agent Tower has [archived](archive-and-delete.md), but its search also finds them and marks them **Archived**. The **Recent chats** icon spins while any Codex conversation is running a turn. A title too long for the header ends in `…`. A new conversation has no sidebar header until it has a message.
 
 ![The Settings menu in a Codex conversation's header: the signed-in email, Personal account, Codex settings, Keyboard shortcuts and Log out.](../images/shots/codex-header-menus.png)
 
@@ -122,6 +122,8 @@ On a sub-agent's page, click the back arrow, the sub-agent's dot or its name in 
 
 Under each reply are **Copy** and **Bookmark**. They stay visible under the last reply. Under an earlier reply, they appear only while your pointer is over that reply. To continue from that point in a new tab, open **More** and choose **Branch in new chat**. The new conversation includes everything up to that reply.
 
+When your pointer is over one of your messages, a row of buttons appears under it: **Copy message**, **Edit message** on your latest message, and **Fork from here** and **Rewind to here** when no turn is running. In a narrow page, such as a narrow sidebar, **Fork from here** and **Rewind to here** show only their icons. Hover over an icon to see its name. While you edit a message, only **Cancel** and **Send** are shown. The row comes back when you send or cancel the edit.
+
 Open **More** to see which Codex memories the reply cited, or choose **Auto-review stats** for the actions Codex's [automatic review](#automatic-review) approved or denied in that turn. If the turn ran hooks, **Hook stats** in the same menu lists them.
 
 ### The message box
@@ -129,6 +131,8 @@ Open **More** to see which Codex memories the reply cited, or choose **Auto-revi
 Under the message box, use the approval mode menu (its hover says `Change permissions`) to set [what Codex may do before it asks you](#permissions-and-approvals), or the model button to [choose a model and effort](#choose-a-model-and-effort).
 
 ![The Work locally menu over the message box, with Local checked and its hover, Work on csv-import.](../images/shots/codex-work-locally.png)
+
+The empty message box shows Codex's words: `Do anything` in a new conversation in the sidebar, `Ask Codex anything. @ to use plugins or mention files` in a new one in a tab, and `Ask for follow-up changes` once the conversation has a message, also while a turn runs.
 
 Before a new Codex conversation has a message of its own, pressing Up in its empty message box brings back the messages you sent in any Codex conversation, the latest first, as Codex's own new chat page does. Once it has messages, Up brings back its own.
 
@@ -234,7 +238,7 @@ The menu omits **Ask for approval** when requirements rule it out and greys out 
 
 If requirements say the conversation's model must use automatic review, where Codex reviews actions itself, Agent Tower switches the conversation to **Approve for me**. It is the only mode you can choose.
 
-When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer.
+When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it. If you are typing in the message box or another field, such as the Find bar, the focus stays there, and Enter in the message box sends what you typed instead of answering. Codex's own page hides the message box while a request waits; Agent Tower keeps it, so a request does not take the focus from it.
 
 ### Automatic review
 
@@ -449,7 +453,7 @@ Select **Log out** to end a ChatGPT or API key session.
 
 ## The work plan in Codex
 
-Agent Tower's [work plan](work-plan.md) needs a plugin in Codex. Agent Tower installs the plugin in `CODEX_HOME` as `agent-work-plan@agent-tower` and trusts its hooks only after you agree.
+Agent Tower's [work plan](work-plan.md) needs a plugin in Codex. Agent Tower installs the plugin in `CODEX_HOME` as `agent-work-plan@agent-tower` and trusts its hooks only after you agree. It asks on the conversation's page when you send a message, not when you open the page: see [Trust the work plan hooks](#trust-the-work-plan-hooks).
 
 If the plugin is missing or its hooks are not trusted, use the warning row above the plan in the Work plan view to install the plugin or run **Trust the Work Plan Hooks in Codex**. It shows you the hooks first. Run **Stop Loading the Work Plan Plugin in Codex** to disable the plugin without uninstalling it.
 
@@ -463,17 +467,21 @@ Codex conversations keep their plans in `$CODEX_HOME/plugins/data/agent-work-pla
 
 The work plan needs Python. On Windows, **Download Python for Work Plans** gets it from python.org.
 
+### Trust the work plan hooks
+
+Codex runs a hook only after you trust it, and asks again whenever the plugin's files change, as after an update. Until you trust them, Codex skips the work plan hooks and your conversation works as usual.
+
+Agent Tower asks nothing when a window opens, when it installs or updates the plugin, or when you open a Codex conversation. It asks when you send a message to a Codex conversation, which is the first time Codex would run the hooks. Your message is sent at once. Above the message box of every Codex page in the window, a card asks `Trust the work plan hooks in Codex?` and says how many hooks need your trust.
+
+- **Trust them** trusts the hooks the card counts. Codex runs them from your next message, and the card goes from every page.
+- **Show the hooks** opens `Work plan hooks`, which lists each hook's command. The card stays.
+- **Not now** puts the card away. The window doesn't ask about the same hooks again until you reload it. To trust them later, use **Review hooks** among the message box tools, the warning row above the plan, or **Trust the Work Plan Hooks in Codex**.
+
 ### When a message waits for the plugin
 
-A message you send to a Codex conversation can wait while the window sets up the work plan plugin or while VS Code asks you to trust the plugin's hooks. Each time you open a window, it checks the plugin in Codex: it installs or updates the plugin if needed, then lists its hooks.
+Each time you open a window, it checks the plugin in Codex: it installs or updates the plugin if needed, then lists its hooks. If you send a message to a Codex conversation during the check, it waits until the check finishes or 15 seconds pass, whichever comes first. A spinner appears above the message box beside `Waiting for the work plan plugin to be set up in Codex`.
 
-If you send a message during the check, it waits until the check finishes or 15 seconds pass, whichever comes first. A spinner appears above the message box beside `Waiting for the work plan plugin to be set up in Codex`.
-
-If the hooks are new or have changed since you last trusted them, VS Code asks `Trust the work plan hooks in Codex?`. The line above the message box switches to `Waiting for your answer to “Trust the work plan hooks in Codex?”`.
-
-- **Trust them** makes Codex read its configuration again, and then your message is sent.
-- **Show the hooks** lists the hooks and asks again, and your message waits for that answer.
-- **Open Codex settings** or **Cancel** sends your message at once, without running the plugin's hooks.
+After you trust the hooks, your next message waits up to 10 seconds while Codex reads its configuration again.
 
 **Review hooks** appears with a yellow dot among the message box tools. You see it as long as a hook in the conversation's folder needs approval, even if the hook comes from outside the work plan plugin. Hover over **Review hooks** to see how many need approval, such as `Review hooks · 3 need approval`. Click it to see the hooks and choose **Allow selected**, **Allow all** or **Not now**.
 

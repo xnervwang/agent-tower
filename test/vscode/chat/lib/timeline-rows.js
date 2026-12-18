@@ -217,7 +217,7 @@ async function run(t) {
     check(!!all && all.margin === '0px', 'the pill has no margin of its own, as on a Claude Code page (claude-sub-rows.css)', all);
     await f.click('#subBtn');
     await shot('tt04-subagent-pill', { features: ['subagent filter'], part: EDITOR,
-      expect: 'Under the message box the subagent filter\'s pill reads "All · 1" (or with the count of subagents), and its menu is open above it, listing All, Main and the subagent "Look through the notes".' });
+      expect: 'Under the message box the subagent filter\'s pill reads "Agents · 1" (or with the count of subagents), and its menu is open above it, listing All, Main and the subagent "Look through the notes".' });
     await f.press('#input', 'Escape').catch(() => {});
     await f.evaluate(() => { const m = document.getElementById('subMenu'); if (m && !m.hidden) document.getElementById('subBtn').click(); });
 

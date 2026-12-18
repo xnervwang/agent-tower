@@ -150,6 +150,13 @@ const keysAloneText = ({ counts, stamp, home = '~' }) => `Agent Tower changed ${
 /* What a remote window says about the key bindings of the computer it is shown on. */
 const LOCAL_KEYS = 'Agent Tower runs on the remote machine in this window, so it cannot change the keyboard shortcuts of the computer you are using. '
   + 'If you set any there for Agent Plus commands, run Preferences: Open Keyboard Shortcuts (JSON) and replace agentPlus. with agentTower. in them.';
+/* The buttons of the notices that say what came over and what changed in the key bindings. A notification with a button
+   is shown whole, where VS Code draws one with none as a single line cut at its width, and these say more than one
+   line holds. KEYS_OPEN opens the user's keybindings.json (workbench.action.openGlobalKeybindingsFile), the file both
+   key binding notices are about; a remote window's is the one on the computer it is shown on. */
+const OK = 'OK';
+const KEYS_OPEN = 'Open Keyboard Shortcuts (JSON)';
+const KEYS_COMMAND = 'workbench.action.openGlobalKeybindingsFile';
 
 /* remote.SSH.defaultExtensions in the user settings with the old ids replaced by Agent Tower's, once: { list, old, next },
    `next` null when it lists none of them. */
@@ -262,6 +269,13 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
   });
   const quiet = () => { if (olds && typeof olds.quiet === 'function') olds.quiet(); };
 
+  /* A key bindings notice, whose button opens keybindings.json. Not waited for. */
+  const tellKeys = (text) => {
+    Promise.resolve(noticeTime.info(vscode, text, KEYS_OPEN))
+      .then((pick) => (pick === KEYS_OPEN ? vscode.commands.executeCommand(KEYS_COMMAND) : undefined))
+      .catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
+  };
+
   /* The newest gather in the record that copied anything: its counts and stamp. */
   const lastMoved = () => [...record.read(home).gathers].reverse().find((g) => g && g.counts && movedText(g.counts));
 
@@ -273,7 +287,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (result && result.outcome === 'keys') {
       if (result.counts && result.counts.keys > 0) {
         say(`switchover: ${result.counts.keys} key binding(s) of Agent Plus's commands renamed`);
-        Promise.resolve(noticeTime.info(vscode, keysAloneText({ counts: result.counts, stamp: result.stamp, home }))).catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
+        tellKeys(keysAloneText({ counts: result.counts, stamp: result.stamp, home }));
       }
       return 'keys';
     }
@@ -322,7 +336,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
       } catch (e) { sshFailed = String((e && e.message) || e).trim().replace(/\.+$/, ''); say(`switchover: ${SSH_SETTING} not changed: ${sshFailed}`); }
     }
     if (sshFailed) {
-      noticeTime.warning(vscode, `${SSH_SETTING} could not be changed (${sshFailed}). In your user settings, replace ${nameList(ssh.old)} there with ${TOWER_ID}.`);
+      noticeTime.warning(vscode, `${SSH_SETTING} could not be changed (${sshFailed}). In your user settings, replace ${nameList(ssh.old)} there with ${TOWER_ID}.`, OK);
     }
     if (list.length) await oldExtensions.uninstall(vscode, list, say);
     return 'uninstalled';
@@ -341,7 +355,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
   /*
    * With none of the old extensions here to ask about, what came over (`last`, the newest gather that copied anything)
    * and where the backup is are said in a notice of their own, once on this machine (the record's `told`), as the
-   * question says them when there is one. The notice is not waited for.
+   * question says them when there is one, with an OK button so that it is shown whole. The notice is not waited for.
    */
   function tellMoved(last) {
     let first = false;
@@ -349,7 +363,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     if (!first) return 'nothing';
     const w = wording({ list: [], counts: last.counts, stamp: last.stamp, ssh: null, syncs: false, home });
     say('switchover: telling what came over');
-    Promise.resolve(noticeTime.info(vscode, w.message)).catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
+    Promise.resolve(noticeTime.info(vscode, w.message, OK)).catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
     return 'told';
   }
 
@@ -363,7 +377,7 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
     let first = false;
     record.update((d) => { if (!d.localKeys) { d.localKeys = new Date().toISOString(); first = true; } }, home);
     if (!first) return 'told before';
-    Promise.resolve(noticeTime.info(vscode, LOCAL_KEYS)).catch((e) => say(`switchover notice: ${(e && e.message) || e}`));
+    tellKeys(LOCAL_KEYS);
     return 'told';
   }
 
@@ -395,5 +409,5 @@ function create({ vscode, context, memento, olds, say = () => {}, run = runGathe
   return { check, gathered: () => gathered, hiding: () => hiding };
 }
 
-module.exports = { create, runGather, mayHaveOld, userDirOf, movedText, keysText, keysAloneText, LOCAL_KEYS, sshDefaults, uninstallSyncs, wording, TOWER_ID, SSH_SETTING,
+module.exports = { create, runGather, mayHaveOld, userDirOf, movedText, keysText, keysAloneText, LOCAL_KEYS, OK, KEYS_OPEN, KEYS_COMMAND, sshDefaults, uninstallSyncs, wording, TOWER_ID, SSH_SETTING,
   GATHER_WAIT_MS };

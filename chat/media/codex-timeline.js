@@ -16,10 +16,11 @@
  * call's row, paintOther after an other row, paintTimeline after the log's rows change, tick each second.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  const node = typeof module === 'object' && module.exports;
+  const api = factory(node ? require('./rail-over.js') : root.RailOver);
+  if (node) module.exports = api;
   else root.CodexTimeline = api;
-}(typeof self !== 'undefined' ? self : this, () => {
+}(typeof self !== 'undefined' ? self : this, (RailOver) => {
 
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   /* The time of day as Codex's page writes it: "1:59 AM", "10:10 PM". */
@@ -947,9 +948,39 @@
       (node.cxMarks || (node.cxMarks = {}))[cls] = !!on;
     }
     const marksBack = (node) => { for (const [cls, on] of Object.entries(node.cxMarks || {})) node.classList.toggle(cls, on); };
+    /* The width of the scroll bar of a command's output box `pre` while its lines scroll in it: 0 while they do not, or
+       where the box is not laid out. */
+    function barOf(pre) {
+      const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
+      if (!win || typeof win.getComputedStyle !== 'function' || !(pre.offsetWidth > 0)) return 0;
+      const cs = win.getComputedStyle(pre);
+      return Math.max(0, pre.offsetWidth - pre.clientWidth - (parseFloat(cs.borderLeftWidth) || 0) - (parseFloat(cs.borderRightWidth) || 0));
+    }
+    /* Copy output kept clear of the scroll bar of the box under it (`entry.outPre`), which shows once the whole output
+       scrolls in the box: moved left by the bar's width (--cx-out-bar), measured once the box is laid out and again
+       whenever it changes size, not as each row is drawn. One observer for the page. */
+    const barButtons = new WeakMap();
+    let barWatch = null;
+    function offBar(pre, b) {
+      if (!b.style || typeof b.style.setProperty !== 'function') return;
+      const w = barOf(pre);
+      const v = w > 0 ? `${w}px` : '';
+      if (b.style.getPropertyValue('--cx-out-bar') === v) return;
+      if (v) b.style.setProperty('--cx-out-bar', v);
+      else b.style.removeProperty('--cx-out-bar');
+    }
+    function watchBar(entry) {
+      const pre = entry.outPre;
+      const win = pre && pre.ownerDocument && pre.ownerDocument.defaultView;
+      if (!win || typeof win.ResizeObserver !== 'function' || barButtons.get(pre) === entry.cxCopyOut) return;
+      if (!barWatch) barWatch = new win.ResizeObserver((list) => { for (const r of list) { const b = barButtons.get(r.target); if (b) offBar(r.target, b); } });
+      barButtons.set(pre, entry.cxCopyOut);
+      barWatch.observe(pre);
+    }
     /* The Copy output button over a command's output (`entry.outBox`), shown while the pointer is over the output or the
        button has the focus, which copies what the command printed, without the line the engine adds after it (its exit
-       code, or that it was declined), as Codex's Shell card copies its output. */
+       code, or that it was declined), as Codex's Shell card copies its output. It keeps clear of the box's scroll bar
+       (watchBar). */
     function copyOutput(entry, item) {
       if (!entry.cxCopyOut) {
         const b = el('button', 'cx-copy-out');
@@ -967,6 +998,7 @@
       }
       if (entry.cxCopyOut.parentNode !== entry.outBox) entry.outBox.append(entry.cxCopyOut);
       entry.cxCopyOut.hidden = declinedCommand(item);
+      if (entry.outPre) watchBar(entry);
     }
     /* A file change whose lines Codex does not give says why under its row, as Codex's page writes it (DIFF_EMPTY): Diff
        too large to preview for a change that went through with no diff to show, Contents deleted for a file it deleted
@@ -2506,64 +2538,11 @@
       else if (item.kind === 'other' && entry.forked) paintForked(entry);
     }
     /* The rail (chat.css #rail) stays on the log's part of the page over an open request, as the rail beside Codex's own
-       page stays over its message box with the approval in the box's place: an open request waits at the log's foot,
-       right where the rail is centred, and is as wide as the message box, so the rail's buttons would cover its fold
-       button, its counts and its close button and take their clicks. Where the topmost open request starts, down from
-       the top of the log's part of the page, is the rail's --cx-ask-top, which keeps it 4px over the request
-       (codex-chrome.css); where the rail has no room over it, the request ends at the log's column instead (cx-rail-by),
-       clear of the rail, and so does the bottom bar with a request in the message box's place. Measured again in the
-       next frame once a request is painted, opens or settles, and as one's size, the bottom bar's or the log's changes. */
-    let railWatch = null;
-    let railFrame = 0;
-    const railWatched = new Set();
-    const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled)';
-    function keepRailOver() {
-      railFrame = 0;
-      const rail = document.getElementById('rail');
-      const mid = document.getElementById('middle');
-      if (!rail || !mid) return;
-      for (const c of railWatched) {
-        if (c.isConnected && !c.classList.contains('settled')) continue;
-        railWatched.delete(c);
-        if (railWatch) railWatch.unobserve(c);
-        c.classList.remove('cx-rail-by');
-      }
-      const asks = [...document.querySelectorAll(ASKS)].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
-      for (const c of asks) if (railWatch && !railWatched.has(c)) { railWatched.add(c); railWatch.observe(c); }
-      const top = asks.length ? Math.min(...asks.map((c) => c.getBoundingClientRect().top)) - mid.getBoundingClientRect().top : null;
-      const at = top === null ? '' : `${Math.round(top)}px`;
-      if (rail.style.getPropertyValue('--cx-ask-top') !== at) {
-        if (at) rail.style.setProperty('--cx-ask-top', at);
-        else rail.style.removeProperty('--cx-ask-top');
-      }
-      /* No room: less than the rail's height and 4px over and under it above the request. */
-      const by = top !== null && !rail.hidden && rail.offsetHeight > 0 && top < rail.offsetHeight + 8;
-      for (const c of asks) if (c.classList.contains('cx-rail-by') !== (by && c.parentElement && c.parentElement.id === 'log')) c.classList.toggle('cx-rail-by');
-      /* A request in the message box's place is in the bottom bar, which stands over the rail. Where the rail has no room
-         over the bar (chat.css #rail lets it into the bar's fading strip up to 4px short of the strip's foot, and no
-         higher than 4px under the log's top), the bar leaves the rail's column (cx-rail-by, codex-chrome.css). */
-      const bar = document.getElementById('bottom');
-      if (bar && bar.classList) {
-        let low = false;
-        if (!rail.hidden && rail.offsetHeight > 0 && asks.some((c) => c.parentElement && c.parentElement.id === 'dock')) {
-          const fade = parseFloat(getComputedStyle(bar).paddingTop) || 0;
-          low = rail.getBoundingClientRect().bottom > bar.getBoundingClientRect().top + fade - 4 + 0.5;
-        }
-        if (bar.classList.contains('cx-rail-by') !== low) bar.classList.toggle('cx-rail-by');
-      }
-    }
+       page stays over its message box with the approval in the box's place, and is hidden where it has no room there,
+       the request keeping its width (rail-over.js, claude-row-look.css, as on every agent's page). */
+    const railOver = RailOver ? RailOver.create() : null;
     function railOverAsk(entry) {
-      if (typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
-      const open = !entry.el.classList.contains('settled');
-      if (!open && !entry.cxRailAsk) return;
-      entry.cxRailAsk = open;
-      if (!railWatch && typeof ResizeObserver === 'function') {
-        railWatch = new ResizeObserver(() => { if (!railFrame) keepRailOver(); });
-        for (const id of ['log', 'bottom', 'status']) { const n = document.getElementById(id); if (n) railWatch.observe(n); }
-      }
-      if (railFrame) return;
-      if (typeof requestAnimationFrame === 'function') railFrame = requestAnimationFrame(keepRailOver);
-      else keepRailOver();
+      if (railOver) railOver.request(entry);
     }
     /* The line a forked conversation starts with (chat.js createForked), as Codex's page draws it: a branch icon before
        Continued from chat, the two together between the line's rules. */

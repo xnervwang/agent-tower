@@ -40,7 +40,7 @@ Only open conversations appear as rows. A conversation is open while a VS Code w
 
 Claude Code conversations in VS Code windows on this machine are grouped by window, starting with the window that shows the panel's conversation. After the window groups, **Claude Code** lists Claude Code conversations that no window shows; **Codex** and **OpenCode** follow, each with all open conversations for that agent across windows.
 
-Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID. A Claude Code conversation with no messages appears in the group for the window that shows it; until that window reports that it's showing the conversation, the row appears in the group for the window whose first workspace folder matches the conversation's folder.
+Before you send the first message, a conversation appears only while a VS Code window shows it. For example, if you start one with **New Conversation** and close its tab without sending a message, it no longer appears. While a window shows it, the row title is **New conversation** instead of the session ID, and the **Supervisor** box lists it as `New conversation (<agent>)`. A Claude Code conversation with no messages appears in the group for the window that shows it; until that window reports that it's showing the conversation, the row appears in the group for the window whose first workspace folder matches the conversation's folder.
 
 Within each group, ticked rows come before the fainter unticked ones, and each set starts with the most recently active conversation.
 
@@ -60,7 +60,7 @@ At the right of the row, you'll see how long it's been since the conversation wa
 
 ### Ticked rows
 
-A ticked row shows the titles of up to two [plan rows](work-plan.md#rows-and-states) in progress, joined with ` · `. With no plan row in progress, it shows `working`, `running background work`, `waiting for you`, `finished, not read yet` or `idle`. A ticked row also shows `N questions for you` when the plan is waiting on answers from you.
+A ticked row shows the titles of up to two [plan rows](work-plan.md#rows-and-states) in progress, joined with ` · `. With no plan row in progress, it shows `working`, `running background work`, `waiting for you`, `finished, not read yet` or `idle`. A ticked row also shows `N questions for you` when the plan is waiting on answers from you. When the panel is 420 pixels wide or narrower, these words, **Lead it from here** and a supervisor's `a supervisor` go on a line of their own under the row's title.
 
 On each ticked row, **Lead** or **Observer** shows the current supervisor's role for that conversation. An eye after the time means other supervisors also manage the conversation, and the number beside it says how many.
 

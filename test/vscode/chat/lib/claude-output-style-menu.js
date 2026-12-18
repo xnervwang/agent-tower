@@ -17,10 +17,13 @@
  * opened again; a press on the conversation closes the menu; Enter on Build a custom style opens the dialog of that
  * name on its first step with the focus in its Name box, and Esc there closes it and returns the keyboard to the box.
  * Each length is within half a pixel, and the 1px edge and ring are one screen pixel where the window is zoomed out
- * (screen-px.js). The channel setting is put back as it was.
+ * (screen-px.js). Then, in a second conversation whose program lists no /output-style (profile
+ * claude-output-style-unlisted), as Claude Code's panel offers Output styles all the same: /output-style typed in full
+ * lists Customize's Output styles, lit, and Enter opens the menu with its styles, sending nothing to the program. The
+ * channel setting is put back as it was.
  */
 const path = require('path');
-const { kit, sentIn, litRow } = require('./t1-menu');
+const { kit, sentIn, litRow, startsIn, readMenu } = require('./t1-menu');
 const SP = require('./screen-px');
 const { pointerAway, quietPoint, HEIGHTS, MARGIN_X } = require('./pointer-away');
 
@@ -179,6 +182,28 @@ async function run(t) {
       await page.keyboard.press('Escape');
       const back = await until(async () => { const z = await read(); return !z.dialog && z.focused ? z : null; }, 5000, 100);
       check(!!back && !back.menu, 'Esc on the first step closes the dialog and returns the focus to the message box', back || await read());
+    }
+
+    /* A program that lists no /output-style: the panel offers Output styles all the same. */
+    await k.close(id);
+    id = '';
+    const unlisted = path.join(root, 'claude-output-style-unlisted.jsonl');
+    await k.standIn('Stand-in output styles unlisted', 'claude-output-style-unlisted', unlisted);
+    const c2 = await k.open();
+    id = c2.id;
+    const g = c2.f;
+    if (check(!!g, 'a second Claude Code conversation opens, on a program that lists no /output-style', c2.id)) {
+      check(!!await until(() => (startsIn(unlisted).length ? true : null), 30000), 'its stand-in program starts once the page is up', startsIn(unlisted));
+      const typed = await k.menuFor(g, '/output-style', (m) => m.open && (litRow(m) || {}).name === 'Output styles');
+      if (check(!!typed && !typed.empty, '/output-style typed in full lists Customize\'s Output styles, lit, not No matching commands', typed || await g.evaluate(readMenu))) {
+        await g.press('#input', 'Enter');
+        const shown = await until(async () => { const z = await g.evaluate(readStyles); return z.menu && z.rows && z.rows.length === 4 ? z : null; }, 15000, 200);
+        check(!!shown && !shown.dialog && shown.focused && shown.rows.map((r) => r.name).join('|') === 'Default|Explanatory|Learning|Build a custom style',
+          'Enter opens the Output styles menu with the program\'s styles, the keyboard still in the box', shown || await g.evaluate(readStyles));
+        const box = await g.evaluate(() => document.getElementById('input').value);
+        check(!sentIn(unlisted).length && box === '', 'nothing is sent to the program, and the box is left as it was before the slash', { sent: sentIn(unlisted), box });
+        await page.keyboard.press('Escape');
+      }
     }
   } finally {
     if (id) await k.close(id);

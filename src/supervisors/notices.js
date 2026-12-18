@@ -44,8 +44,7 @@
  * a pass sends nothing. A supervisor gets at most one notice per GAP_MS, which
  * gathers what changed meanwhile, and only while it is open in a window (`open`) and `actsFor(supervisor)` says this
  * place sends its notices. A notice the supervisor does not take, as while it waits on its own approval card, keeps its
- * changes for the next one. A question
- * or wait given to one supervisor is not given to another one: GIVEN_FILE records
+ * changes for the next one. A question or wait given to one supervisor is not given to another one: GIVEN_FILE records
  * which supervisor was given each, and each supervisor's file in NOTICES_DIR what it was told, so that a restart does
  * not tell it again.
  *
@@ -150,10 +149,9 @@ function planOf(file) {
   return out;
 }
 
-/* The conversations of `ids` that supervisor plan `p` (planOf) waits on:
-   a row waiting on one, and any open row whose title or note names one by its key, the
-   first eight characters of a Claude Code conversation's id when no other on the list shares them, another agent's
-   session id, or its title of two characters or more (`names`, key -> title). */
+/* The conversations of `ids` that supervisor plan `p` (planOf) waits on: a row waiting on one, and any open row whose
+   title or note names one by its key, the first eight characters of a Claude Code conversation's id when no other on
+   the list shares them, another agent's session id, or its title of two characters or more (`names`, key -> title). */
 function waitedOn(p, ids, names = {}) {
   const out = new Set(p.awaits);
   const all = p.texts.join('\n');
@@ -188,10 +186,9 @@ function typedOf(file, since, after) {
 }
 
 const oneLine = (v, n = MAX_WAIT_WORDS) => { const t = String(v || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-/* What a notice says conversation `key` waits on:
-   for a Claude Code conversation the call it asks to approve with its command, file or
-   address, the question it asked or its plan; for another agent's, what the user answers in its window, where a message
-   does not reach it meanwhile. '' when it says nothing. */
+/* What a notice says conversation `key` waits on: for a Claude Code conversation the call it asks to approve with its
+   command, file or address, the question it asked or its plan; for another agent's, what the user answers in its
+   window, where a message does not reach it meanwhile. '' when it says nothing. */
 function waitingWords(key, w) {
   if (!w || !w.kind || w.kind === 'heldMessage') return '';
   if (keys.isClaude(key)) {

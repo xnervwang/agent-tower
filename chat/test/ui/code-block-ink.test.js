@@ -64,6 +64,42 @@ test('a Claude Code and an OpenCode page colour a code block in the kinds of a c
   assert.equal(codex.asked(), 0, "Codex: the theme's colours are not asked for");
 });
 
+/* What a span of kind `kind` holding `text` is in a block's HTML. */
+const span = (kind, text) => `<span class="cc-code-${kind}">${text}</span>`;
+
+test("a shell's block is coloured as the Claude Code panel's new look colours one, on a Claude Code and an OpenCode page", { skip: NO_HL }, () => {
+  const line = 'node src/cli.js export --month 2026-12 --out report.csv';
+  const want = `${span('function', 'node')} src/cli.js ${span('control', 'export')} ${span('constant', '--month')} ${span('number', '2026')}-${span('number', '12')} ${span('constant', '--out')} report.csv`;
+  for (const agent of ['Claude Code', 'OpenCode']) {
+    const page = pageFor(agent);
+    for (const fence of ['bash', 'sh', 'zsh', 'shell', 'shellscript', 'BASH']) {
+      assert.equal(page.codeHtml(line, fence), want, `${agent}, ${fence}: the program a function, export a control word, the options constants, the numbers numbers, the rest plain`);
+    }
+  }
+  const cases = [
+    ['git log --oneline -n 3 | grep fix && echo "ok $HOME" # done',
+      `${span('function', 'git')} log ${span('constant', '--oneline')} ${span('constant', '-n')} ${span('number', '3')} ${span('operator', '|')} ${span('function', 'grep')} fix ${span('operator', '&amp;&amp;')} ${span('function', 'echo')} ${span('string', '&quot;ok ')}${span('variable', '$HOME')}${span('string', '&quot;')} ${span('comment', '# done')}`,
+      'a program after a pipe is a function, a word it takes is plain, | and && are operators, a string keeps its variable'],
+    ['brazil-build release > build.log 2>&1', `brazil-build release ${span('operator', '&gt;')} build.log ${span('number', '2')}${span('operator', '&gt;&amp;')}${span('number', '1')}`,
+      'a word with a dash in it is plain, and a redirection an operator between numbers'],
+    ['export X=$(git rev-parse --short HEAD)', `${span('control', 'export')} X=${span('variable', '$(git rev-parse --short HEAD)')}`, "a command's output set in $( ) is a variable"],
+    ['#!/bin/bash\nif [ -f a.txt ]; then rm -rf build; fi',
+      `${span('comment', '#!/bin/bash')}\n${span('control', 'if')} [ ${span('constant', '-f')} a.txt ]; ${span('control', 'then')} ${span('function', 'rm')} ${span('constant', '-rf')} build; ${span('control', 'fi')}`,
+      'the line a script opens with is a comment, and the shell\'s keywords are its control words'],
+    ['npm test -- -3', `${span('function', 'npm')} test -- ${span('constant', '-3')}`, 'a lone -- is plain, an option of a digit a constant, a word highlight.js takes for a shell command (test) plain'],
+  ];
+  for (const [code, html, what] of cases) assert.equal(CD.blockHtml(hl, code, 'bash'), html, what);
+});
+
+test("a terminal's session, and a shell's block that starts at a prompt, are coloured on the lines after a prompt only", { skip: NO_HL }, () => {
+  const session = '$ npm test\nok 1 - "quoted\n$ echo a \\\n  --now';
+  const want = `$ ${span('function', 'npm')} test\nok 1 - &quot;quoted\n$ ${span('function', 'echo')} a \\\n  ${span('constant', '--now')}`;
+  for (const fence of ['console', 'shell-session', 'terminal', 'bash', 'sh']) {
+    assert.equal(CD.blockHtml(hl, session, fence), want, `${fence}: the output line stays as it is, its quote opening no string; a line a backslash goes on to is coloured`);
+  }
+  assert.equal(CD.blockHtml(hl, 'npm test\n$ x', 'console'), `npm test\n$ x`, 'a session line before any prompt stays plain');
+});
+
 test('the page sets the kinds on every page but Codex\'s, with no other condition', () => {
   assert.match(PAGE, /\n {2}const CD = AGENT !== 'Codex' && window\.ClaudeCardDiff \? window\.ClaudeCardDiff : null;\n/);
   assert.match(PAGE, /\n {2}if \(CD\) blockKinds = \(str, lang\) => \{ themeColors\(\); return CD\.blockHtml\(HL, str, lang\); \};\n/);

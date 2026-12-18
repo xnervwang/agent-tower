@@ -342,7 +342,14 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       setOutputStyle: async (n) => { calls.push(['setOutputStyle', n]); return { outputStyle: n }; },
       reloadOutputStyles: async () => { calls.push(['reload']); return ['default', 'Terse']; },
     };
-    eq(hostOf({ conv }).x.pageCommands().map((c) => c.name).filter((n) => ['tags', 'output-style'].includes(n)), [], 'neither while the program lists neither');
+    eq(hostOf({ conv }).x.pageCommands().filter((c) => ['tags', 'output-style'].includes(c.name)).map((c) => [c.name, !!c.bare]), [['output-style', true]],
+      'while the program lists neither, /output-style still, as Claude Code\'s panel always offers Output styles, and no /tags');
+    {
+      const quiet = hostOf({ conv });
+      quiet.x.run('output-style', '');
+      eq([quiet.opened(), quiet.sent], [[{ kind: 'outputStyle' }], []], '/output-style typed alone opens the Output styles menu and sends nothing to the program');
+      quiet.x.dispose();
+    }
     const h = hostOf({ conv, program: ['tags', 'output-style'] });
     eq(h.x.pageCommands().filter((c) => ['tags', 'output-style'].includes(c.name)).map((c) => [c.name, !!c.bare]), [['output-style', true], ['tags', false]], 'both once it does');
     h.x.run('tags');

@@ -29,6 +29,13 @@
  *   does a click on the list anywhere but on a link or a button, or Enter while the list has the focus, which Tab gives
  *   it (HINT tells a screen reader).
  *
+ * A WebSearch's count of the pages it found ("6 results", display.search.hits, src/engines/claude/web-search-hits.js)
+ * folds their list the same way, as the panel's does: a row for each page, its title a link to it in the colour of
+ * links (its site's name where it has no title; plain words where its address is not one the panel links), and the
+ * site it is on at the row's right, in the quiet ink, cut at its start; the first HITS_SHOWN over "N more results"
+ * where there are more. While the row is folded the sites the pages are on show under it (sitesOf(): the first three,
+ * each once, without www.; claude-web-search.js draws them).
+ *
  * The page writes them in chat.js's fill(); the tests require this file; the page loads it as window.ClaudeSearchCount
  * before chat.js.
  */
@@ -46,6 +53,15 @@
   const LISTED_MOST = 1000;
   /* A list of more than SHOWN + 1 files shows its first SHOWN until its "N more files" is pressed. */
   const SHOWN = 6;
+  /* A list of more than HITS_SHOWN pages shows its first HITS_SHOWN until its "N more results" is pressed. */
+  const HITS_SHOWN = 4;
+  /* The most pages a list may name, and the longest title or address of one (the engine's HITS_MOST, TEXT_MOST). */
+  const HITS_MOST = 100;
+  const TEXT_MOST = 500;
+  /* The most sites under a folded row. */
+  const SITES_MOST = 3;
+  /* An address the panel links a page's title to: printable characters, the web's, a host of plain letters. */
+  const LINKS = /^https?:\/\/[a-z\d.-]{1,60}(:\d{1,5})?([/?#]|$)/i;
   /* The class of the row's OUT box while it shows a list (claude-search-count.css). */
   const LIST = 'search-list';
   const SHOW_LESS = 'Show less';
@@ -62,18 +78,31 @@
     return { folder: l.folder, files: l.files };
   }
 
-  /* { words, opens } at the right of call `item`'s row, and `list` where the words fold one, or null for none: any
-     other call, one not done, and a result the engine gave no count for. */
+  /* The pages `s.hits` names, [{ title, url }], or null for none or anything not the engine's. */
+  function hitsOf(s) {
+    const h = s && Array.isArray(s.hits) ? s.hits : null;
+    if (!h || !h.length || h.length > HITS_MOST) return null;
+    const page = (p) => !!p && typeof p.title === 'string' && typeof p.url === 'string' && p.title.length <= TEXT_MOST && p.url.length <= TEXT_MOST;
+    return h.every(page) ? h.map((p) => ({ title: p.title, url: p.url })) : null;
+  }
+
+  /* { words, opens } at the right of call `item`'s row, and `list` or `hits` where the words fold one, or null for
+     none: any other call, one not done, and a result the engine gave no count for. A WebSearch's are only those that
+     fold its pages. */
   function endOf(item) {
-    if (!item || item.kind !== 'tool' || !SEARCHES.has(item.name) || item.state !== 'done') return null;
+    if (!item || item.kind !== 'tool' || item.state !== 'done' || !(SEARCHES.has(item.name) || item.name === 'WebSearch')) return null;
     const s = item.display && typeof item.display === 'object' ? item.display.search : null;
     if (!s || typeof s !== 'object' || typeof s.words !== 'string' || !s.words || s.words.length > WORDS_MOST) return null;
+    if (item.name === 'WebSearch') {
+      const hits = hitsOf(s);
+      return hits ? { words: s.words, opens: false, hits } : null;
+    }
     const list = listOf(s);
     return list ? { words: s.words, opens: false, list } : { words: s.words, opens: s.opens === true };
   }
 
   /* Whether end `end` (endOf()) folds a list under its row. */
-  const folds = (end) => !!(end && end.list);
+  const folds = (end) => !!(end && (end.list || end.hits));
   /* What claude-ended-fold.js paint() is given for end `end`: the button's name where it folds a list, else false. */
   const foldOf = (end) => (folds(end) ? { name: end.words } : false);
 
@@ -154,10 +183,47 @@
     return row;
   }
 
-  /* The words of the button under a list of `n` files: how many it does not show, or Show less once it shows them all. */
-  function moreWords(n, all) {
-    const rest = n - SHOWN;
-    return all ? SHOW_LESS : `${rest} more ${rest === 1 ? 'file' : 'files'}`;
+  /* The site page address `url` is on, as the panel names it: its host without www., or the address itself where it is
+     none. */
+  function hostOf(url) {
+    try { return new URL(url).host.replace(/^www\./, ''); } catch (_) { return String(url); }
+  }
+  /* Whether a page's title is a link to its address `url`, as the panel's is. */
+  const linksTo = (url) => /^[!-~]{1,900}$/.test(url) && LINKS.test(url) && url.length < TEXT_MOST;
+  /* The sites under a folded row of pages `hits`: the first SITES_MOST of the web's sites they are on, each once, that
+     are names of sites (a dot inside them). */
+  function sitesOf(hits) {
+    const web = (Array.isArray(hits) ? hits : []).filter((h) => h && typeof h.url === 'string' && /^https?:\/\//i.test(h.url) && h.url.length < TEXT_MOST && (() => {
+      try { return !!new URL(h.url); } catch (_) { return false; }
+    })());
+    return [...new Set(web.map((h) => hostOf(h.url)).filter((s) => /[^.]\.[^.:]/.test(s)))].slice(0, SITES_MOST);
+  }
+
+  /* The row of page `hit` of a list: its title, a link to it where its address is one, then the site it is on. */
+  function rowOfHit(doc, hit) {
+    const row = doc.createElement('div');
+    row.className = 'search-hit';
+    const host = hostOf(hit.url);
+    const link = linksTo(hit.url);
+    const title = doc.createElement(link ? 'a' : 'span');
+    title.className = 'search-title';
+    title.textContent = hit.title.replace(/\s+/g, ' ').trim() || host;
+    if (link) title.setAttribute('href', hit.url);
+    const site = doc.createElement('span');
+    site.className = 'search-host';
+    const words = doc.createElement('bdi');
+    words.textContent = host;
+    site.append(words);
+    row.append(title, doc.createTextNode(' '), site);
+    return row;
+  }
+
+  /* The words of the button under a list of `n` files, or of `n` pages (`pages`): how many it does not show, or Show
+     less once it shows them all. */
+  function moreWords(n, all, pages = false) {
+    const rest = n - (pages ? HITS_SHOWN : SHOWN);
+    if (all) return SHOW_LESS;
+    return pages ? `${rest} more ${rest === 1 ? 'result' : 'results'}` : `${rest} more ${rest === 1 ? 'file' : 'files'}`;
   }
 
   /* The list's handlers, on `entry`'s OUT box and the button under it, once for each entry; `entry.searchWays` holds
@@ -216,7 +282,7 @@
     if (entry.searchAll) rest.removeAttribute('hidden');
     else rest.setAttribute('hidden', 'until-found');
     more.classList.toggle('less', !!entry.searchAll);
-    more.firstChild.textContent = moreWords(entry.searchCount, !!entry.searchAll);
+    more.firstChild.textContent = moreWords(entry.searchCount, !!entry.searchAll, !!entry.searchPages);
   }
 
   /* Shows list `end.list` (endOf()) in the OUT box of chat.js entry `entry` (its outBox, outPre, outMore and outOpen)
@@ -225,8 +291,9 @@
      openResult() }. A list already shown is not drawn again; chat.js's note of what it wrote (outShown) is kept, so
      that it does not write it again over the list. */
   function paintList(entry, end, ways) {
+    const hits = end && end.hits;
     const list = end && end.list;
-    if (!entry || !entry.outPre || !entry.outBox || !list) return;
+    if (!entry || !entry.outPre || !entry.outBox || !(list || hits)) return;
     const doc = entry.outPre.ownerDocument;
     entry.searchWays = ways || {};
     hook(entry, doc);
@@ -236,21 +303,24 @@
     const pre = entry.outPre;
     if (pre.getAttribute('tabindex') !== '0') pre.setAttribute('tabindex', '0');
     if (pre.getAttribute('aria-description') !== HINT) pre.setAttribute('aria-description', HINT);
-    const key = `${list.folder}\n${list.files.join('\n')}`;
-    const folded = list.files.length > SHOWN + 1;
-    const drawn = !!pre.firstElementChild && pre.firstElementChild.classList.contains('search-file');
+    const key = hits ? JSON.stringify(hits) : `${list.folder}\n${list.files.join('\n')}`;
+    const count = hits ? hits.length : list.files.length;
+    const shown = hits ? HITS_SHOWN : SHOWN;
+    const folded = hits ? count > HITS_SHOWN : count > SHOWN + 1;
+    const drawn = !!pre.firstElementChild && pre.firstElementChild.classList.contains(hits ? 'search-hit' : 'search-file');
     if (entry.searchKey !== key || !drawn) {
       entry.searchKey = key;
-      entry.searchCount = list.files.length;
-      const rows = list.files.map((f) => rowOf(doc, f, list.folder));
+      entry.searchCount = count;
+      entry.searchPages = !!hits;
+      const rows = hits ? hits.map((h) => rowOfHit(doc, h)) : list.files.map((f) => rowOf(doc, f, list.folder));
       if (folded) {
         const rest = doc.createElement('div');
         rest.className = 'search-rest';
         /* Hidden until found: the page's find in session shows a match in it, as the panel's find does, and the button
            says Show less then (claude-find.js reveal). */
         rest.addEventListener('beforematch', () => { entry.searchAll = true; showRest(entry); });
-        rest.append(...rows.slice(SHOWN));
-        pre.replaceChildren(...rows.slice(0, SHOWN), rest);
+        rest.append(...rows.slice(shown));
+        pre.replaceChildren(...rows.slice(0, shown), rest);
       } else pre.replaceChildren(...rows);
     }
     entry.searchMore.hidden = !folded;
@@ -270,5 +340,6 @@
     if (entry.searchMore) entry.searchMore.hidden = true;
   }
 
-  return { endOf, mark, folds, foldOf, paintList, clearList, pathOf, partsOf, opensFile, moreWords, HINT, WORDS_MOST, LISTED_MOST, SHOWN, LIST, SHOW_LESS };
+  return { endOf, mark, folds, foldOf, paintList, clearList, pathOf, partsOf, opensFile, moreWords, hostOf, sitesOf, HINT, WORDS_MOST, LISTED_MOST, SHOWN,
+    HITS_SHOWN, LIST, SHOW_LESS };
 }));

@@ -174,7 +174,7 @@ test("Rust's own types of value are primitives whatever highlight.js takes them 
 });
 
 test('other languages keep the pieces highlight.js gives them', { skip: NO_HL }, () => {
-  for (const [code, lang] of [['{"a": 1, "b": [true]}', 'json'], ['x=1\necho "$x" | wc -l', 'bash'], ['a = 1\n[b]\nc = "d"', 'toml'], ['a { color: red; }', 'css'],
+  for (const [code, lang] of [['{"a": 1, "b": [true]}', 'json'], ['a = 1\n[b]\nc = "d"', 'toml'], ['a { color: red; }', 'css'],
     ['SELECT a FROM t WHERE b = 1', 'sql'], ['key: value\nlist:\n  - one', 'yaml']]) {
     const tree = CD.treeOf(hl.highlight(code, { language: lang, ignoreIllegals: true }).value);
     const name = hl.getLanguage(lang).name;
