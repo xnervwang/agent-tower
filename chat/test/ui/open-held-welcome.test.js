@@ -147,7 +147,7 @@ test('a held empty page stays hidden until the first reset is drawn, then follow
 test('the first reset lets the empty page show after its latest rows are in the log', () => {
   const at = PAGE.indexOf("if (m.type === 'reset') {");
   const body = PAGE.slice(PAGE.indexOf('makeRows(m.items || [], () => {', at), PAGE.indexOf("} else if (m.type === 'update') {", at));
-  const shownAt = body.indexOf('showStaged(performance.now() + SLICE_MS);');
+  const shownAt = body.indexOf('showLatest();');
   const letAt = body.indexOf('letWelcomeShow();');
-  assert.ok(shownAt > 0 && letAt > shownAt, 'letWelcomeShow() follows showStaged() in the callback that draws the reset');
+  assert.ok(shownAt > 0 && letAt > shownAt, 'letWelcomeShow() follows showLatest() in the callback that draws the reset');
 });
