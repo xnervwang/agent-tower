@@ -14,7 +14,10 @@
  * and while it opens the sidebar. Every one of them draws the agents' official logos packed with Agent Tower
  * (chat/src/host/logo.js logoFiles), and a Claude Code page's wordmark is Claude Code's official wordmark, packed with
  * them; the title bar's Codex button draws Codex's logo in one colour and the Agent Tower button Agent Tower's own
- * icon. Last, each agent's empty page at the width the Claude Code panel's was measured at, in
+ * icon. The agents go Claude Code, Codex, OpenCode wherever they are named side by side: the New bar's agent menu, the
+ * title bar filter's menu, Account & usage, Choose Model for New Conversations, agentTower.chat.engine's values in the
+ * Settings editor, and Show Status's sources and token mode line. Last, each agent's empty page at the width the Claude
+ * Code panel's was measured at, in
  * the eight themes it was measured in: the wordmark's name and Recent sessions in the inks, sizes and box the panel's
  * new look gives its own, worked out here from the theme's colours and the colour shown under the page as the panel
  * works them out, the same on the three agents' pages, and the wordmark at the height the panel puts its own at, which
@@ -473,6 +476,83 @@ async function run(t) {
           expect: 'The same menu in a dark theme: Claude Code\'s orange starburst, Codex\'s knot now in white and OpenCode\'s frame near white, each clear on the dark menu.' });
       }
       for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape');
+      await away();
+    }
+
+    // AL2b. Wherever the three agents are named side by side they go Claude Code, Codex, OpenCode: the New bar's agent
+    // menu, the title bar filter's menu, Account & usage, Choose Model for New Conversations, agentTower.chat.engine's
+    // values in the Settings editor, and Show Status's sources and its token mode line, whatever order the agents
+    // registered in (the chat pages register OpenCode first).
+    {
+      const ORDER = AGENTS.join();
+      const kindOf = (label) => (/^Claude Code/.test(label) ? 'claude' : /^Codex/.test(label) ? 'codex' : /^(OpenCode|Agent Tower)/.test(label) ? 'opencode' : label);
+      const menuLabels = () => until(() => sl.evaluate(() => {
+        const b = document.querySelector('.sl-ctx:not(.sl-ctx-sub)');
+        return b ? [...b.querySelectorAll('.sl-ctx-item')].map((x) => x.textContent.trim()) : null;
+      }), 5000);
+      const closeMenu = async () => { for (let i = 0; i < 3 && await sl.evaluate(() => !!document.querySelector('.sl-ctx')); i++) await page.keyboard.press('Escape'); };
+      await theme('light');
+      await sl.locator('.sl-new-agent').click();
+      const newMenu = await menuLabels();
+      check(!!newMenu && newMenu.map(kindOf).join() === ORDER, "order: the New bar's agent menu lists Claude Code, Codex, OpenCode, top to bottom", newMenu);
+      await away();
+      await shot('agent-order-01-new-menu', { on: page, part: SIDEBAR, features: ['agent order'],
+        expect: "The session list with the New bar's agent menu open under its agent button: Claude Code with the orange starburst first, Codex with the knot of interlaced loops second and OpenCode with its square frame third, top to bottom." });
+      await closeMenu();
+      await call('await vscode.commands.executeCommand("agentTower.filterSessions"); return true;');
+      const filterMenu = await menuLabels();
+      check(!!filterMenu && filterMenu.map(kindOf).join() === ORDER, "order: the title bar filter's menu lists Claude Code, Codex, OpenCode, top to bottom", filterMenu);
+      await away();
+      await shot('agent-order-02-filter-menu', { on: page, part: SIDEBAR, features: ['agent order'],
+        expect: "The session list with the title bar filter's menu open at its top right: Claude Code, Codex and OpenCode, each with its logo and a tick, in that order from the top." });
+      await closeMenu();
+      const accountNames = () => sl.evaluate(() => [...document.querySelectorAll('.sl-accounts .sl-acct-name')].map((x) => x.textContent.trim()));
+      if (await sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && !a.classList.contains('sl-open'); })) {
+        await sl.locator('.sl-section[data-key="account"] .sl-head').first().click().catch(() => {});
+      }
+      const accounts = await until(async () => { const n = await accountNames().catch(() => []); return n.length >= 2 ? n : null; }, 15000) || await accountNames().catch(() => []);
+      const kinds = accounts.map(kindOf);
+      check(kinds.length >= 2 && kinds.every((k) => AGENTS.includes(k)) && kinds.join() === AGENTS.filter((a) => kinds.includes(a)).join(),
+        'order: Account & usage has a block for two or more agents, Claude Code\'s, Codex\'s and OpenCode\'s in that order', accounts);
+      await away();
+      await shot('agent-order-03-account', { on: page, part: SIDEBAR, features: ['agent order'],
+        expect: `The session list with ACCOUNT & USAGE open at its top: a block for each of ${accounts.join(', ')}, each headed by its logo and name, in that order from the top.` });
+      if (await sl.evaluate(() => { const a = document.querySelector('.sl-section[data-key="account"]'); return !!a && a.classList.contains('sl-open'); })) {
+        await sl.locator('.sl-section[data-key="account"] .sl-head').first().click().catch(() => {});
+      }
+      await call('void vscode.commands.executeCommand("agentTower.chat.chooseModel"); return true;');
+      const picked = await until(() => page.evaluate(() => {
+        const w = document.querySelector('.quick-input-widget');
+        if (!w || w.style.display === 'none') return null;
+        const rows = [...w.querySelectorAll('.monaco-list-row')].map((r) => ({ label: ((r.querySelector('.label-name') || {}).textContent || '').trim(),
+          description: ((r.querySelector('.label-description') || {}).textContent || '').trim(), separator: ((r.querySelector('.quick-input-list-separator') || {}).textContent || '').trim() }));
+        return rows.some((r) => r.description) ? rows : null;
+      }), 15000);
+      const engines = (picked || []).filter((r) => r.description).map((r) => (/^claude\//.test(r.description) ? 'claude' : /^codex\//.test(r.description) ? 'codex' : 'opencode'));
+      const seenEngines = [...new Set(engines)];
+      check(seenEngines.length >= 2 && engines.every((e, i) => i === 0 || AGENTS.indexOf(e) >= AGENTS.indexOf(engines[i - 1])),
+        "order: Choose Model for New Conversations lists Claude Code's models first, then Codex's, then OpenCode's", picked);
+      await shot('agent-order-04-models', { on: page, features: ['agent order'],
+        expect: "The model picker at the top of the window, titled Choose a model: Claude Code's models (claude/...) first, under their group's heading, then Codex's (codex/...), then OpenCode's, as far as the list shows." });
+      await page.keyboard.press('Escape');
+      await call('await vscode.commands.executeCommand("workbench.action.openSettings", "@id:agentTower.chat.engine"); return true;');
+      const values = await until(() => page.evaluate(() => {
+        const o = [...document.querySelectorAll('.settings-editor .setting-item select option')].map((x) => x.textContent.trim());
+        return o.length ? o : null;
+      }), 15000);
+      check(JSON.stringify(values) === JSON.stringify(['auto', ...AGENTS]), 'order: the Settings editor offers agentTower.chat.engine as auto, claude, codex, opencode', values);
+      await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;').catch(() => {});
+      await setting('agentTower.tokenMode', 'custom');
+      await setting('agentTower.chat.tellClaudeYourTimeZone', false);
+      const lines = await call('return await vscode.commands.executeCommand("agentTower.showStatus");', null, 90000).catch(() => null);
+      const sourceKinds = (Array.isArray(lines) ? lines : []).filter((l) => /^Source /.test(l)).map((l) => agentOf(l.split(/[ :]/)[1]) || l);
+      check(sourceKinds.join() === ORDER, 'order: Show Status names the sources Claude Code, Codex, OpenCode', lines);
+      const tokenLine = (Array.isArray(lines) ? lines : []).find((l) => /^Token mode/.test(l)) || '';
+      check(/time-zone note \(Agent Tower for Codex, Agent Tower for OpenCode\)/.test(tokenLine),
+        "order: in Custom with Claude Code's time-zone setting off, Show Status's token mode line names the time-zone note's agents Codex, then OpenCode", tokenLine);
+      await setting('agentTower.chat.tellClaudeYourTimeZone', undefined);
+      await setting('agentTower.tokenMode', undefined);
+      await call('await vscode.commands.executeCommand("workbench.action.closePanel"); return true;').catch(() => {});
       await away();
     }
 
