@@ -59,7 +59,7 @@ test("cx-composer-page: the paste card's parts are compared with one another to 
   const step = body('cx-composer', 'pageStep');
   assert.match(step, /const px = await SP\.screenPx\(chat\);/, "the screen pixel is the Codex page's own");
   assert.match(step, /SP\.near\(part\.name\.left, part\.show\.left, px, 1\)/, "the first words and Show in text field start at one left edge, to within a screen pixel");
-  assert.match(step, /SP\.near\(part\.icon\.top - part\.card\.top, part\.card\.bottom - part\.icon\.bottom, px, 1\)/, 'the square as far from the top as from the bottom');
+  assert.match(step, /SP\.near\(part\.icon\.top - part\.card\.top, part\.card\.bottom - part\.icon\.bottom, px, 1\)/, 'the square centred between the card\'s top and bottom');
   assert.doesNotMatch(step, /pasteCardFits|looks\.(?:w|h|iconW|iconH) === \d/, 'no fixed size for the card or its square');
 });
 

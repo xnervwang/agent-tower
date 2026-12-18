@@ -127,7 +127,6 @@ function readCodexMenu() {
   });
 }
 
-/* The Local row of the open menu and the hover box beside it. */
 function readLocalHover() {
   const row = [...document.querySelectorAll('.cx-pop .cx-pop-item')].find((b) => (b.querySelector('.cx-pop-name') || {}).textContent === 'Local');
   const tip = document.querySelector('.cx-tip[role=tooltip]');

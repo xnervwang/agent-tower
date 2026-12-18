@@ -38,7 +38,7 @@ function element(tag, cls = '') {
     addEventListener(type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); },
     append(...kids) { this.children.push(...kids); },
     appendChild(kid) { this.children.push(kid); return kid; },
-    /* A table's cells: none here. */
+    /* wrapTables asks a table for its cells; the stand-in has none. */
     querySelectorAll() { return []; },
   };
   return e;

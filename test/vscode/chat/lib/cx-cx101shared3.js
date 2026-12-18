@@ -131,7 +131,7 @@ async function run(t) {
     const shell = await until(async () => { const s = await chat.evaluate(readShellBox); return s && s.programs.length ? s : null; }, 8000) || await chat.evaluate(readShellBox);
     /* Fails for a box not set apart from the page, one drawn over its row's head, or words on or past its edges. */
     check(!!shell && shell.bg === shell.well && shell.well !== 'rgba(0, 0, 0, 0)' && shell.underHead && !!shell.words && shell.words.left >= 2 && shell.words.right >= 0,
-      'a shell call\'s box is on the page\'s well, as on a Claude Code page, below its row\'s head, and the words of its command and output are clear of its edges', shell);
+      'a shell call\'s box is on the page\'s well, below its row\'s head, and the words of its command and output are clear of its edges', shell);
     check(!!shell && shell.programs.length >= 2 && shell.programs.every((p) => Number(p.weight) > Number(shell.rest)),
       'in a command of several parts the program names are bolder than the rest', shell && { programs: shell.programs, rest: shell.rest });
     console.log(`  note  Codex shell box ${JSON.stringify(shell)}`);
