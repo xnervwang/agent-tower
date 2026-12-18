@@ -97,3 +97,19 @@ test('Goal\'s cross in the home toolbar is the round one Codex\'s home page draw
   const x = (markup.match(/<span class="home-goal-x" aria-hidden="true">([\s\S]*?)<\/span>/) || [])[1];
   assert.equal(x, HOME.CLEAR_MARK);
 });
+
+test('Codex\'s sign-in page over the home page has the green it has in a tab: the page embeds the green\'s tokens and says it is Codex\'s', () => {
+  const CHAT = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
+  const start = CHAT.indexOf("/* ---------- a Codex page's accent: the green of the extension's icon ---------- */");
+  const end = CHAT.indexOf('\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {', start);
+  assert.ok(start >= 0 && end > start, 'chat.css has the tokens under that heading, before the rule that points the theme\'s colours at them');
+  const tokens = CHAT.slice(start, end);
+  for (const sel of ['body[data-agent="Codex"]', 'body.vscode-light[data-agent="Codex"]', 'body.vscode-high-contrast[data-agent="Codex"]']) {
+    assert.ok(tokens.includes(`\n${sel} {\n  --cx-`), `the tokens for ${sel}`);
+  }
+  assert.match(tokens, /body\[data-agent="Codex"\] \{\n  --cx-green: #3dd68c;/);
+  assert.ok(!/--vscode-(focusBorder|button-background)\s*:/.test(tokens), 'the tokens alone: the theme\'s colours are not pointed at them on the home page');
+  assert.ok(html.includes(tokens), 'the home page embeds them');
+  assert.match(rule('body[data-agent="Codex"]:not(.vscode-high-contrast) .cx-signin'), /--vscode-button-background: var\(--cx-accent-fill\);[^}]*--vscode-button-foreground: var\(--cx-on-accent\);[^}]*--vscode-button-hoverBackground: var\(--cx-accent-hover\);/);
+  assert.match(html, /if \(m\.on\) document\.body\.dataset\.agent = 'Codex'; else delete document\.body\.dataset\.agent;/, 'its body says Codex while the page is Codex\'s home page');
+});

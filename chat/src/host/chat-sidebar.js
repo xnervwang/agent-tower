@@ -114,12 +114,19 @@ const DIALOG_END = '/* ---- Share feedback dialog: end ---- */';
    (codex-chrome.js pickerShell). */
 const PICKER_START = '/* ---- Model popup: start ----';
 const PICKER_END = '/* ---- Model popup: end ---- */';
+/* And the tokens of a Codex page's green in media/chat.css: its part under this heading, up to the rule that points the
+   theme's colours at them, which the home page leaves out. They take effect while the page is Codex's home page (its
+   body's data-agent, set on homeCodex), so that Codex's sign-in page over it has the green it has in a tab
+   (codex-signin.css). */
+const ACCENT_START = "/* ---------- a Codex page's accent: the green of the extension's icon ---------- */";
+const ACCENT_END = '\nbody[data-agent="Codex"]:not(.vscode-high-contrast) {';
 let dialogStyle = null;
-const partOf = (file, start, end) => {
+/* The part of `file` from `start` to `end`, with `end` (or, `upTo`, without it). */
+const partOf = (file, start, end, upTo = false) => {
   try {
     const css = fs.readFileSync(path.join(MEDIA, file), 'utf8');
-    const from = css.indexOf(start), to = css.indexOf(end);
-    return from >= 0 && to > from ? css.slice(from, to + end.length).replace(/<\/style/gi, '<\\/style') : '';
+    const from = css.indexOf(start), to = css.indexOf(end, from);
+    return from >= 0 && to > from ? css.slice(from, upTo ? to : to + end.length).replace(/<\/style/gi, '<\\/style') : '';
   } catch (_) { return ''; }
 };
 /* All of media/signin-page.css, media/codex-signin.css and media/codex-mcp-reauth.css: Codex's sign-in page over the home
@@ -127,7 +134,7 @@ const partOf = (file, start, end) => {
    conversation's page has it. */
 const signInStyle = () => ['signin-page.css', 'codex-signin.css', 'codex-mcp-reauth.css'].map((f) => { try { return fs.readFileSync(path.join(MEDIA, f), 'utf8').replace(/<\/style/gi, '<\\/style'); } catch (_) { return ''; } }).join('\n');
 const embeddedStyle = () => {
-  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}\n${signInStyle()}`;
+  if (dialogStyle === null) dialogStyle = `${partOf('codex-composer.css', DIALOG_START, DIALOG_END)}\n${partOf('codex-chrome.css', PICKER_START, PICKER_END)}\n${partOf('chat.css', ACCENT_START, ACCENT_END, true)}\n${signInStyle()}`;
   return dialogStyle;
 };
 /* The most files the home page holds for its message. */
@@ -436,9 +443,11 @@ window.addEventListener('message', (ev) => { if (CX) CX.onMessage(ev.data); });
 const RA = window.CodexMcpReauth ? window.CodexMcpReauth.create({ api: vscode, document, el: (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; },
   icon: (n) => { const e = document.createElement('span'); e.className = 'home-glyph'; e.innerHTML = (${JSON.stringify({ info: ICONS.info, close: ICONS.close })})[n] || ''; return e; } }) : null;
 window.addEventListener('message', (ev) => { const m = ev.data; if (!RA || !m) return; if (m.type === 'homeCodex' && m.on) vscode.postMessage({ type: 'homeMcpReauth' }); else RA.onMessage(m); });
-/* Codex's home page has Codex's New Chat in its right-click menu (package.json webview/context); its sign-in page has not. */
+/* Codex's home page has Codex's New Chat in its right-click menu (package.json webview/context); its sign-in page has not.
+   While the page is Codex's, its body says so as a conversation's page does, for the green's tokens embedded above. */
 window.addEventListener('message', (ev) => { const m = ev.data; if (!m || m.type !== 'homeCodex') return; const html = document.documentElement;
-  if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext; });
+  if (m.on && !m.signIn) html.dataset.vscodeContext = JSON.stringify({ agentTowerCodexNewChatMenu: true }); else delete html.dataset.vscodeContext;
+  if (m.on) document.body.dataset.agent = 'Codex'; else delete document.body.dataset.agent; });
 document.getElementById('home').addEventListener('submit', (e) => { e.preventDefault(); go(); });
 box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && !(CX && CX.menuOpen())) { e.preventDefault(); go(); } });
 const recent = document.getElementById('recent'), rowsEl = document.getElementById('rows'), all = document.getElementById('all');
