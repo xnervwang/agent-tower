@@ -76,6 +76,10 @@ const THINK_PAUSE_MS = 4000;
 const LIVE = 'Search the web, then change two files.';
 const LIVE_THINK_MS = 3500;
 const LIVE_SEARCH = 'RFC 4180 CSV format';
+/* The conversation cx-tl-live opens again, whose reading the stand-in answers SLOW_READ_MS late, as Codex takes a while
+   to read a conversation's history: its page has its first frames before its rows come. */
+const SLOW_ID = '01a2c0de-0000-7000-8000-0000000000e7';
+const SLOW_READ_MS = 1500;
 const LIVE_DIFF = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++ b/README.md', '@@ -1,3 +1,3 @@', ' # demo-project', ' ',
   '-A small project for the report command.', '+A small project for the report and export commands.',
   'diff --git a/src/export.js b/src/export.js', 'new file mode 100644', '--- /dev/null', '+++ b/src/export.js', '@@ -0,0 +1 @@',
@@ -88,6 +92,15 @@ const LIVE_DIFF = ['diff --git a/README.md b/README.md', '--- a/README.md', '+++
  * words streamed THINK_PAUSE_MS later, then the reply.
  */
 function handle(method, params, fake) {
+  if ((method === 'thread/resume' || method === 'thread/read') && params.threadId === SLOW_ID) {
+    const t = fake.thread(SLOW_ID, '/w', [{ id: 't0', status: 'completed', startedAt: 1797000000, completedAt: 1797000050, error: null,
+      items: [{ type: 'userMessage', id: 'u0', content: [{ type: 'text', text: 'Earlier question', text_elements: [] }] }, { type: 'agentMessage', id: 'a0', text: 'Earlier answer' }] }]);
+    fake.threads.set(SLOW_ID, t);
+    const shown = method === 'thread/read' ? (params.includeTurns ? t : { ...t, turns: [] }) : (params.excludeTurns ? { ...t, turns: [] } : t);
+    setTimeout(() => fake.reply(method === 'thread/read' ? { thread: shown }
+      : { thread: shown, model: 'gpt-test', modelProvider: 'test', reasoningEffort: 'high', approvalPolicy: 'on-request', sandbox: { type: 'readOnly', networkAccess: false } }), SLOW_READ_MS);
+    return true;
+  }
   if (method === 'thread/list') {
     fake.reply({ data: [], nextCursor: null });
     return true;
@@ -1895,8 +1908,9 @@ async function live(t) {
   check(!!asked && !asked.delayShown, 'an answered question\'s time is when it was asked and when it was answered, with no seconds after the message beside them', asked);
   await call('return vscode.commands.executeCommand("workbench.action.closeActiveEditor");').catch(() => {});
 
-  /* A conversation opened again from its id: no frame of its page is in sight before its rows are drawn. */
-  const id = '01a2c0de-0000-7000-8000-0000000000e7';
+  /* A conversation opened again from its id, whose reading takes a while: no frame of its page is in sight before its
+     rows are drawn. */
+  const id = SLOW_ID;
   await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return vscode.commands.executeCommand("agentTower.chat.openConversation", arg);', id).catch(() => {});
   const own = `body[data-conversation="${id}"]`;
   const watching = await until(async () => {
