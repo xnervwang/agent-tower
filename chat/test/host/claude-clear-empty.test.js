@@ -78,5 +78,5 @@ test('repliedOn: a page with earlier turns to load, or an item of the agent\'s o
 test('the extension tells Clear session whether the conversation has had a reply, from the views of its pages here', () => {
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /const \{ createClaudeClear, repliedOn \} = require\('\.\/src\/host\/claude-clear'\);/);
-  assert.match(index, /replied: \(id\) => repliedOn\(pagesOf\(id\)\.map\(\(c\) => c\.state\)\) \}\);/);
+  assert.match(index, /replied: \(id\) => repliedOn\(pagesOf\(id\)\.map\(\(c\) => c\.state\)\),\n/);
 });

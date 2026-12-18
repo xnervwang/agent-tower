@@ -49,7 +49,7 @@ test('the way on from an error is Switch model for a model the provider does not
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'API Error: 500 Internal server error' }), ['again']);
   assert.deepEqual(P.errorWays({ cause: 'unavailable', text: 'x', errorKind: 'serverBusy' }), ['again']);
   assert.deepEqual(P.errorWays({ text: 'Codex is experiencing high demand. Please try again.', errorKind: 'serverBusy' }), [],
-    'a Codex turn the busy server failed offers no Try again: Codex\'s own Retry under it is the one way on');
+    'a Codex turn that failed because the server was busy offers no Try again: Codex\'s own Retry under it is the only way on');
   assert.deepEqual(P.errorWays({ cause: 'auth', text: 'API Error: 401' }), [], 'signing in is not a way on from here');
   assert.deepEqual(P.errorWays({ cause: 'badRequest', text: 'API Error: 400 max_tokens too large' }), []);
   assert.deepEqual(P.errorWays(null), []);
@@ -87,11 +87,11 @@ test('the box over the log once the program quit says so in the panel\'s words, 
   assert.match(CSS, /\.exit-logs,\n\.exit-help \{[\s\S]*?text-decoration: underline;/);
 });
 
-test("an error's web addresses are links, as Codex's own page links them, without the stop or the bracket after them", () => {
+test("an error's web addresses are links, as on Codex's own page, without the full stop or bracket that follows them", () => {
   const url = 'http://127.0.0.1:9/v1/responses';
   assert.deepEqual(P.webRuns(`error sending request for url (${url})`), [{ text: 'error sending request for url (' }, { text: url, href: url }, { text: ')' }]);
   assert.deepEqual(P.webRuns('See https://example.com/a_(b). Then go.'), [{ text: 'See ' }, { text: 'https://example.com/a_(b)', href: 'https://example.com/a_(b)' }, { text: '. Then go.' }],
-    'a bracket the address opens is its own');
+    'a closing bracket that matches one in the address stays in the link');
   assert.deepEqual(P.webRuns('at https://x.io/p?q=1, and http://y.io/z]'), [{ text: 'at ' }, { text: 'https://x.io/p?q=1', href: 'https://x.io/p?q=1' }, { text: ', and ' },
     { text: 'http://y.io/z', href: 'http://y.io/z' }, { text: ']' }], 'each of them');
   assert.deepEqual(P.webRuns('ftp://a.b and words'), [{ text: 'ftp://a.b and words' }], 'nothing but http and https');
@@ -103,7 +103,7 @@ test('another error is a row with a red dot, its time, the error and the ways on
   const fill = body('fillTurnError');
   assert.match(fill, /entry\.el\.classList\.add\('turn-error', 'tl', 'state-error'\);\n\s*stampIn\(entry\.fail\.time, item\);/, 'a red dot, the time and the delay');
   assert.match(fill, /const said = P\.errorHead\(item\.text\);\n\s*linksIn\(entry\.fail\.lead, said\.head\);\n\s*linksIn\(entry\.fail\.rest, said\.rest\);/,
-    'its words with each web address in them a link');
+    'its words, with each web address in them made a link');
   const links = body('linksIn');
   assert.match(links, /if \(node\.textContent === text\) return;/, 'set only when they differ');
   assert.match(links, /const a = el\('a', 'error-link', r\.text\);\n\s*a\.href = r\.href;/, 'a link the log opens as its other links (openLink)');

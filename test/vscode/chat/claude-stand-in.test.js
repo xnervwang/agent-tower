@@ -135,7 +135,7 @@ test('a message that asks for one word or for [[quiet]] gets that reply alone, k
     "the row from the transcript has the word's record as the last reply, not the quiet one after it");
 });
 
-test('with the probes\' profile, the stoppable turn ends on an interrupt request as the program ends a turn stopped during a call, before the engine gives up on it', async (t) => {
+test('with the probes\' profile, an interrupt request during the stoppable turn\'s call ends the turn as the program does, before the engine gives up on it', async (t) => {
   const turn = require(path.join(__dirname, 'helper', 'stand-in-turns', 'cc-probe.js'));
   const cwd = tmp('stoppable');
   const gates = tmp('stoppable-gates');
@@ -157,12 +157,12 @@ test('with the probes\' profile, the stoppable turn ends on an interrupt request
   const end = await within(ended, 8000, 'the turn did not end in 8 s of the interrupt');
   const result = events.find((e) => e.type === 'toolResult' && e.id === bash.id);
   assert.deepStrictEqual([bash.name, end.type, end.reason, !!result && result.isError, Date.now() - asked < 8000], ['Bash', 'turnEnd', 'aborted', true, true],
-    'the call is stopped, its result an error, and the turn ends as stopped once the program has ended it');
+    'the Bash call\'s result is an error and the turn ends as aborted, within 8 s of the interrupt');
   assert.ok(String(result.output || result.text || JSON.stringify(result)).includes('stopped while running'), JSON.stringify(result));
   assert.ok(turn.STOPPED.includes('stopped while running') && turn.INTERRUPT.startsWith('[Request interrupted'));
 });
 
-test('with the probes\' models profile, a model picked between two turns is the model the next turn runs on, and the program says it was set', async () => {
+test('with the probes\' models profile, the next turn runs on a model picked between two turns, and the program reports the change', async () => {
   const cwd = tmp('models');
   const child = cp.spawn(process.execPath, [STAND_IN, '--input-format', 'stream-json', '--output-format', 'stream-json'],
     { cwd, env: { ...process.env, CLAUDE_STAND_IN_PROFILE: 'cc-probe-models' }, stdio: ['pipe', 'pipe', 'ignore'] });

@@ -13,9 +13,10 @@
  *                                at least the official panel's 8px between them (its ROW_KEEP): with less, Codex's
  *                                own buttons give up their words on that line, and only where even that leaves less
  *                                does the row take the line under it
- *   the narrow side bar          the information, Focus view and sound buttons give way where the buttons' line has no
- *                                room for them beside the approval mode's 30px icon; IDE context's words depend on
- *                                the row's own width, with no rule keyed to the window's width
+ *   the narrow side bar          the information, Focus view and sound buttons go into the … button's menu where the
+ *                                buttons' line has no room for them beside the approval mode's 30px icon
+ *                                (media/composer-fit.js); IDE context's words depend on the row's own width, with no
+ *                                rule keyed to the window's width
  *   Work locally                 only its icon on a page no wider than 348px, where Codex's footer, 48px narrower
  *                                than its page, is no wider than the 300px at which Codex drops the words of its
  *                                smallest controls
@@ -220,7 +221,7 @@ test("codex-chrome.js: the row stays on one line with every word only while its 
 
 /* ---- the narrow side bar ---- */
 
-test("codex-chrome.css: the information, Focus view and sound buttons give way where the buttons' line has no room for them beside the approval mode's 30px icon", () => {
+test("the information, Focus view and sound buttons go into the … button's menu where the buttons' line has no room for them beside the approval mode's 30px icon", () => {
   const side = px(value(rule(CSS, ':root'), '--page-side'));
   const border = 2 * px(value(rule(CSS, '#composer'), 'border'));
   const pad = 2 * px(value(rule(CSS, '#tools'), 'padding'), 1);
@@ -230,12 +231,11 @@ test("codex-chrome.css: the information, Focus view and sound buttons give way w
   const send = px(value(rule(CSS, '.send-btn'), 'width')) + px(value(rule(CSS, '.send-btn'), 'margin-left'));
   const parts = [button, button, 0, button, button, button, OFFICIAL_BUTTON.icon[0] + gap + send];
   const need = parts.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
-  const m = /\n@container tools \(width < (\d+(?:\.\d+)?)px\) \{\n/.exec(CHROME);
-  assert.ok(m, 'a rule for the narrow side bar');
-  assert.equal(value(rule(atRule(CHROME, `@container tools (width < ${m[1]}px)`), 'body.cx-chrome #tools :is(#infoBtn, #focusBtn, #sound)'), 'display'), 'none');
-  assert.equal(Number(m[1]), need, `they give way under ${need}px, the line they need`);
+  assert.doesNotMatch(CHROME, /@container tools \(width < \d/, 'no rule takes them out of the row at a fixed width');
   assert.ok(rowOf(262) >= need && rowOf(289) >= need, '262 and 289 pixels wide they stay');
-  assert.ok(rowOf(240) < need, `240 pixels wide they give way (${rowOf(240)}px of ${need}px)`);
+  assert.ok(rowOf(240) < need, `240 pixels wide they have no room (${rowOf(240)}px of ${need}px)`);
+  /* There composer-fit.js puts them into the menu (the fold step), on a Codex page as on the others. */
+  assert.match(read('media', 'composer-fit.js'), /const own = \(\) => OWN\.map\(\(id\) => document\.getElementById\(id\)\)\.filter\(\(e\) => e && e\.parentElement === tools\);/);
 });
 
 test("codex-chrome.css: IDE context's words depend on the row's own width, with no rule keyed to the window's width", () => {

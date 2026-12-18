@@ -23,6 +23,13 @@ body[data-agent="Codex"] .md a.cx-file:hover .cx-file-name {
   text-decoration: underline;
 }
 
+/* A list inside a list's item that ends the item keeps no room under it (chat.css gives every list 8px under it): the
+   next item of the outer list starts as far under the inner list's last item as the items of either list are apart, as
+   on Codex's page, and an item that goes on after its inner list keeps the 8px over what follows. */
+body[data-agent="Codex"] .md li > :is(ul, ol):last-child {
+  margin-bottom: 0;
+}
+
 /* The larger view of an image: over an almost black cover, with round buttons, the alt text and the zoom in pills. */
 body[data-agent="Codex"] #imageView {
   background: rgba(0, 0, 0, 0.88);
@@ -285,6 +292,16 @@ body[data-agent="Codex"] #attachments .att-card.cx-file-tile:hover::after {
 }
 body[data-agent="Codex"] #attachments .att-card.cx-file-tile .cx-res-remove {
   z-index: 1;
+}
+/* A file dropped or pasted is the same square (chat.js renderAttachments), with no file of its own for a click to open:
+   the pointer stays an arrow over it. */
+body[data-agent="Codex"] #attachments .att-card.cx-file-tile.cx-tile-still {
+  cursor: default;
+}
+/* The page's own 24px chips (a picture, a text an editor command attached) in a row with a file's square: raised by half
+   of what the square's 32px bar is taller, so that their words are on the line of the square's name. */
+body[data-agent="Codex"] #attachments:has(> .cx-file-tile) > .att-chip {
+  margin-bottom: 4px;
 }
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-name,
 body[data-agent="Codex"] .msg.user .att-card.att-image .att-type {

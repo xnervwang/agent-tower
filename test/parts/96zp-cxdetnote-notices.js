@@ -22,7 +22,8 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   /* ── the notice goes while the suggestion stands ── */
   const home = tmp('codex-detnote-home');
   const logFile = path.join(tmp('codex-detnote-log'), 'fake.log');
-  const env = { CODEX_HOME: home, FAKE_CODEX_LOG: logFile, FAKE_CODEX_EXTRA: extra };
+  /* In Codex's default mode, the one mode in which Codex's panel counts approvals. */
+  const env = { CODEX_HOME: home, FAKE_CODEX_LOG: logFile, FAKE_CODEX_EXTRA: extra, FAKE_CODEX_MODE: 'auto' };
   const engine = createEngine({ channels: () => [{ name: 'Test', program: process.execPath, args: [fake], env }],
     env: { ...process.env, CODEX_HOME: home }, home, codexSettings: () => ({ detachedEndNotices: true }) });
   const next = (conv, pred, ms = 15000) => new Promise((resolve) => {
@@ -33,6 +34,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const A = '01a2eeee-0000-7000-8000-0000000005a5';
   try {
     const a = await engine.session(A, { cwd: '/w' });
+    await a._picksRead();
     const nudged = next(a, (ev) => ev.type === 'other' && ev.kind === 'autoReviewNudge');
     for (let k = 1; k <= 3; k++) {
       const requestId = `n-${k}`;

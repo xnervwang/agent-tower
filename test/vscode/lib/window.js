@@ -53,8 +53,8 @@ function every(fn, ms) {
   return { stop: () => { on = false; wake(); return loop; } };
 }
 
-/* The window's pixels per CSS pixel: AGENT_TOWER_UI_SCALE when it is a positive number other than 1, as the chat window
-   test's AGENT_TOWER_CHAT_UI_SCALE. */
+/* The window's pixels per CSS pixel: AGENT_TOWER_UI_SCALE when it is a positive number other than 1, the variable the
+   chat window test reads too. */
 const SCALE = Number(process.env.AGENT_TOWER_UI_SCALE) > 0 && Number(process.env.AGENT_TOWER_UI_SCALE) !== 1
   ? [`--force-device-scale-factor=${Number(process.env.AGENT_TOWER_UI_SCALE)}`] : [];
 

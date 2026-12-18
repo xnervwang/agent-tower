@@ -168,4 +168,13 @@ function patchOf(tool, meta, screened = false) {
   return out;
 }
 
-module.exports = { patchOf, mayHoldSecrets, keptHunks, EDIT_TOOLS, MAX_ROWS, MAX_WRITTEN };
+/* Whether a Write call `tool` that ended without an error, with the program's account `meta` of it and `patch` what
+   patchOf() made of that account, has a result that tells no lines it added or removed: an account that neither says
+   it made the file nor gives a line it changed, or no account at all, as in a transcript an older program wrote.
+   Claude Code's panel then counts the text written by its lines alone ("3 lines"), not as lines added. */
+function uncountedWrite(tool, meta, patch) {
+  if (tool !== 'Write' || patch) return false;
+  return !(meta && typeof meta === 'object' && meta.type === 'create');
+}
+
+module.exports = { patchOf, uncountedWrite, mayHoldSecrets, keptHunks, EDIT_TOOLS, MAX_ROWS, MAX_WRITTEN };

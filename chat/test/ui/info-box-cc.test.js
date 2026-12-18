@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The ℹ and ♪ buttons under the message box and the information box, on every page: the
- * buttons' words and a muted ♪'s look, the box 400 pixels wide and 6 pixels above ℹ, a line for each row, with Copy all
- * under them on an OpenCode page only, copying every row as "<label>: <value>" a line, and a value or Copy all that
- * says it copied for a moment once a click has copied it.
+ * The ℹ and ♪ buttons under the message box and the information box, on every page: the buttons' words and how a muted
+ * ♪ looks; the box, 400 pixels wide and 6 pixels above ℹ, with a line for each row and Copy all under them on an
+ * OpenCode page only, copying each row as a "<label>: <value>" line, and a value or Copy all that shows Copied for a
+ * moment after a click copies it.
  *
- * The page's code for the box (media/chat.js, from "the info box" to the document's click handler) runs here on stand-in
- * elements.
+ * The page's code for the box (media/chat.js, from "the info box" to the document's click handler) runs here on
+ * stand-in elements.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -84,6 +84,8 @@ function node(tag, cls, text) {
     addEventListener: (type, fn) => { on[type] = fn; },
     fire: (type, ev) => on[type](ev),
     getBoundingClientRect: () => e.rect,
+    /* Laid out, as a shown button is, unless the test takes it out of the row. */
+    getClientRects: () => (e.unlaid ? [] : [e.rect]),
     closest: (sel) => (sel === 'button[data-copy]' && e.tagName === 'BUTTON' && e.dataset.copy !== undefined ? e : null),
   };
   return e;
@@ -96,11 +98,13 @@ function boxPart(agent = 'Claude Code') {
   const infoBox = node('div');
   const infoBtn = node('button');
   const dock = node('div');
+  const more = node('button');
   const posted = [];
   const timers = [];
-  const make = new Function('infoBox', 'infoBtn', 'dock', 'el', 'api', 'C', 'window', 'setTimeout', 'AGENT', `${PAGE.slice(from, to)}\nreturn { showInfo, closeInfo };`);
-  const part = make(infoBox, infoBtn, dock, node, { postMessage: (m) => posted.push(m) }, C, { innerWidth: 1082 }, (fn, ms) => timers.push({ fn, ms }), agent);
-  return { ...part, infoBox, infoBtn, dock, posted, timers };
+  const make = new Function('infoBox', 'infoBtn', 'dock', 'el', 'api', 'C', 'window', 'setTimeout', 'AGENT', '$', `${PAGE.slice(from, to)}\nreturn { showInfo, closeInfo };`);
+  const part = make(infoBox, infoBtn, dock, node, { postMessage: (m) => posted.push(m) }, C, { innerWidth: 1082 }, (fn, ms) => timers.push({ fn, ms }), agent,
+    (id) => (id === 'toolsMore' ? more : null));
+  return { ...part, infoBox, infoBtn, dock, more, posted, timers };
 }
 
 const lines = (box) => box.children.map((l) => l.children.map((c) => [c.className, c.textContent]));
@@ -121,6 +125,17 @@ test('the box: a line for each row, label and value, no Copy all; placed when it
   p.showInfo({ type: 'info', rows: [], error: 'gone' });
   assert.deepEqual(lines(p.infoBox), [[]]);
   assert.equal(p.infoBox.children[0].className, 'info-error');
+});
+
+test('with the ℹ button in the … button\'s menu, out of the row, the box opens over the … button', () => {
+  const p = boxPart();
+  p.infoBtn.unlaid = true;
+  p.infoBtn.rect = { left: 0, top: 0 };
+  p.more.rect = { left: 875, top: 751 };
+  p.dock.rect = { left: 16, bottom: 797 };
+  p.infoBox.offsetWidth = 422;
+  p.showInfo({ type: 'info', rows: [{ label: 'Session', value: 's-1' }] });
+  assert.deepEqual([p.infoBox.style.bottom, p.infoBox.style.left], ['52px', '636px'], 'placed from the … button as it is from the ℹ button');
 });
 
 test("a click on a value copies it and the value says 'copied' for 900 ms; a click on the label copies nothing", () => {
@@ -161,9 +176,9 @@ test("the information box is 400px wide with 11px text, its labels are 72px wide
   for (const d of ['display: block;', 'margin: 6px 0 0 auto;']) assert.ok(rule('#infoBox .info-all').includes(d), d);
 });
 
-test('on an OpenCode page Copy all under the rows copies every row as "<label>: <value>" a line, and says Copied for 900 ms', () => {
+test('on an OpenCode page Copy all under the rows copies each row as a "<label>: <value>" line, and shows Copied for 900 ms', () => {
   assert.equal(C.infoCopyAll([{ label: 'Session', value: 's-1' }, { label: 'Process', value: '812' }, { label: 'Token mode', value: '' }]),
-    'Session: s-1\nProcess: 812\nToken mode: ', 'as OpenCode Agent Plus copies them, an empty value left empty');
+    'Session: s-1\nProcess: 812\nToken mode: ', 'as OpenCode Agent Plus copies them, with an empty value left empty');
   assert.equal(C.infoCopyAll([]), '');
   const p = boxPart('OpenCode');
   p.showInfo({ type: 'info', rows: [{ label: 'Session', value: 's-1' }, { label: 'Process', value: '812' }] });
@@ -178,7 +193,7 @@ test('on an OpenCode page Copy all under the rows copies every row as "<label>: 
   p.timers[0].fn();
   assert.equal(all.textContent, 'Copy all');
   p.showInfo({ type: 'info', rows: [], error: 'gone' });
-  assert.ok(!JSON.stringify(lines(p.infoBox)).includes('Copy all') && p.infoBox.children.every((c) => c.className !== 'secondary info-all'), 'no rows, no Copy all');
+  assert.ok(!JSON.stringify(lines(p.infoBox)).includes('Copy all') && p.infoBox.children.every((c) => c.className !== 'secondary info-all'), 'with no rows there is no Copy all');
   for (const agent of ['Claude Code', 'Codex']) {
     const q = boxPart(agent);
     q.showInfo({ type: 'info', rows: [{ label: 'Session', value: 's-1' }] });

@@ -5,13 +5,13 @@
 'use strict';
 /*
  * Probes beside the comparison of lib/cc-compare.js: each does the same thing on Claude Code's own panel and on Agent
- * Tower's Claude Code page, in the same window, and keeps what came of it on each: pictures cut to where the page is
+ * Tower's Claude Code page, in the same window, and keeps the results from each: pictures cut to where the page is
  * (with the window's whole picture and the page's text beside each), the page's controls and its focused element as
  * JSON, and for the probes that look for a layout that jumps, a recording of the window (every frame the screen drew,
  * from Chrome's screencast) with a trace of where the message box, the log's scroll and a piece of text were on each
- * animation frame of the page. The two pictures of each moment are joined as cc-compare joins them. They show what a
- * picture of a state alone cannot: what a click, a key or a turn does on each page. The probes judge nothing; their
- * pictures are read by the one who judges the checklist they serve (its items are each probe's `items`).
+ * animation frame of the page. The two pictures of each moment are joined side by side, as in cc-compare. They show
+ * what a picture of a state alone cannot: what a click, a key or a turn does on each page. The probes judge nothing;
+ * their pictures are read by whoever judges the checklist they serve (each probe's `items` names its entries).
  *
  * Step `cc-probe` of run.js, taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since run.js then installs Claude
  * Code's extension from the marketplace beside Agent Tower, as for the cc-compare steps, and prepares the window as
@@ -30,10 +30,10 @@
  *                 as the dialog would
  *   selection     three lines selected in an editor beside the page, shown on the page, then sent    C1.04
  *   chips         the image and the selection a sent message carries, opened from the message       C1.02 C1.04
- *   thinking      the thinking row opened and closed by its word, recorded                          C1.12 C2.02
+ *   thinking      the thinking row opened and closed by clicking its word, recorded                 C1.12 C2.02
  *   folds         a Bash row and a subagent row opened and closed, recorded                         C2.02
  *   stream        a turn's start, its streamed reply and its calls, recorded from the message sent  C1.18 C2.01
- *   slashes       slash commands that open a dialog or a menu, typed and taken                      C1.19 C3.05 C7.05 C7.06 C7.07 C7.08 C7.18
+ *   slashes       slash commands that open a dialog or a menu, typed and run                        C1.19 C3.05 C7.05 C7.06 C7.07 C7.08 C7.18
  *   stop          a running turn stopped with the stop button, then another with Escape, with words  C1.26 C3.07 C6.02
  *                 in the box and without: the stand-in's stoppable turn ends on the interrupt, so
  *                 each page draws the line after a stopped turn
@@ -41,17 +41,19 @@
  *   subagent      the subagent picked in Agent Tower's filter, and each page's agent map             C1.28 C7.08
  *   bookmark      a reply's Bookmark clicked at the button's middle, the bookmarks listed and the     C1.31 C4.02
  *                 entry opened
- *   boxheight     the message box grown a line at a time to six and cleared, recorded               C2.03
+ *   boxheight     the message box growing a line at a time to six lines, then cleared, recorded     C2.03
  *   openlong      the first frames of the long conversation opening, recorded                       C2.04 C8.01
  *   rename        the title as the first message goes, recorded; then the tab renamed with each      C2.05 C4.01
  *                 extension's Rename Session Tab, recorded
- *   todo          the task list's bar as it comes and as it changes, recorded                       C2.06
+ *   todo          the task list's bar appearing and changing, recorded                              C2.06
  *   width         the side bar dragged from 300 to 700 and back                                      C2.07 (side bar)
  *   modes         the mode control opened in each theme, Shift+Tab through the modes, Auto picked    C3.01 C7.10
  *   models        with two models on offer, each with efforts, the model menu; the other model      C3.01 C3.02 C3.03 C7.12
  *                 picked between two turns, and the line the switch leaves (the profile
  *                 stand-in-profiles/cc-probe-models.js, which moves to the model picked)
  *   menus         the slash menu and the @ file list, each opened and closed with Escape             C3.05 C6.02
+ *   slashfind     the slash menu for each of SLASH_WORDS typed after the slash                       C3.05
+ *   slashpick     /feedback, then /bug, typed and Enter pressed                                       C3.05
  *   at            "@" typed three ways (its own key, typed with the words, inserted), then READ      C3.06
  *   window        Focus view in one conversation and a draft in another, then both opened in a      C5.01 C5.03 C8.02
  *                 second window of the same VS Code
@@ -68,7 +70,7 @@
  *   suggest       the prompt suggestion after a reply                                                C7.02
  *   signin        the sign-in page Claude Code's panel shows with its login prompt on                C7.03
  *   ring          Agent Tower's context ring opened, and /context on both                            C7.04
- *   fork          the Fork or rewind button of the last message of yours, its menu                  C7.13
+ *   fork          the Fork or rewind button on your last message, and its menu                      C7.13
  *   ctxmenu       the context menu of a reply                                                        C7.13 C7.16
  *   pin           the long conversation scrolled up by a turn, then three: the message pinned        C7.14
  *   up            Up in the empty message box of a conversation with history                         C7.15
@@ -82,13 +84,14 @@
  *
  * Controls are found by their title or name, or by short words alone (findControl()): a container's whole text, or a
  * page's title over its header, is not taken for a button's name. A page is scrolled by its log's own scroll position
- * (lib/cc-scroll.js), never by scrollIntoView(). The stand-in's turns of the probes are helper/stand-in-turns/cc-probe.js
- * and its profile helper/stand-in-profiles/cc-probe.js (a probe may name another, `profile`).
+ * (lib/cc-scroll.js), never by scrollIntoView(). The turns the stand-in plays for the probes are
+ * helper/stand-in-turns/cc-probe.js and its profile helper/stand-in-profiles/cc-probe.js (a probe may name another,
+ * `profile`).
  *
  * Output: <out>/cc-probe/<probe>/ for each probe: log.json (what each side did, in order: what was opened, which control
  * a click hit, by its words, or that none matched), <side>-<label>.png/.txt/.json and <label>.png joined, and for a
  * recording <side>-<label>-frames/ (with INDEX.txt, the frames' names: <three digits>-<ms from its start>ms.jpg) and
- * <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken with their items, labels and pictures joined;
+ * <side>-<label>-trace.json; <out>/cc-probe/index.json, the probes taken, with their items, labels and joined pictures;
  * <out>/cc-probe/contributes.json, the commands, keys and settings each extension contributes.
  */
 const fs = require('fs');
@@ -104,7 +107,7 @@ const TURNS = require('../helper/stand-in-turns/cc-probe');
 const I = cc.internals;
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const GATES = ['running', 'calls', 'retrying', 'steer', 'steer-end', 'compact', 'todo', 'stoppable'];
-/* The longest one side of a probe may take. */
+/* The longest time one side of a probe may take. */
 const PROBE_MS = 240000;
 /* The stand-in's profiles: the probes' own (stand-in-profiles/cc-probe.js), and the one a probe names instead. */
 const PROFILE = 'cc-probe';
@@ -133,7 +136,8 @@ function outline() {
 }
 
 /* Marks with data-ccp-hit the visible control whose name, title or text matches `re` and resolves to what it is:
-   `prefer` 'lowest' takes the one lowest on the page, 'highest' the one highest, else the first in the page's order. */
+   with `prefer` 'lowest' it takes the lowest such control on the page, with 'highest' the highest, and otherwise the
+   first in the page's order. */
 function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = false, sel: only = '', near = null }) {
   const rx = re ? new RegExp(re, flags) : null;
   const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
@@ -158,7 +162,7 @@ function findControl({ re = '', flags = 'i', kinds = '', prefer = '', exact = fa
 
 /* Marks with data-ccp-hit the element that shows `text` (the last one drawn when `last`), or the nearest of `up` around
    it, outside Agent Tower's copy of a pinned message, its list of your messages and its jump buttons; resolves to its
-   box. It scrolls nothing: the probe scrolls the log to the text first (lib/cc-scroll.js), which moves the log alone. */
+   box. It does not scroll; the probe first scrolls the log to the text (lib/cc-scroll.js), which moves only the log. */
 function findText({ text, up = '', last = false, exact = false }) {
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   let hit = null;
@@ -237,7 +241,7 @@ const workbenchFocus = (page) => page.evaluate(() => {
   return { where, tag: a.tagName.toLowerCase(), cls: String(a.className || '').slice(0, 90), label: a.getAttribute('aria-label') || '' };
 }).catch((e) => ({ where: `not read: ${e.message}` }));
 
-/* The probe's handle on one side: its page frame and region once opened, and what it does there. */
+/* The probe's handle on one side: its page frame and region once it is opened, and the actions it takes there. */
 function sideOf(t, prep, side, placeKey, dir, log) {
   const place = I.PLACES[placeKey];
   const P = { t, prep, side, place, placeKey, dir, frame: null, region: null, shots: [], log };
@@ -258,7 +262,7 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     note('open', { state, ok: !!o.frame, why: o.why || '', width: P.width });
     return !!o.frame && !o.why;
   };
-  /* The page again after something may have rebuilt it. */
+  /* Finds the page again, since something may have rebuilt it. */
   P.refind = async (text = '', ms = 15000) => {
     P.region.box = (await t.page.locator(P.region.sel).first().boundingBox().catch(() => null)) || P.region.box;
     const region = await I.regionOf(t, place);
@@ -305,7 +309,7 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     else await P.frame.click('[data-ccp-hit]', { timeout: 5000, button }).catch((e) => note('click failed', { error: e.message }));
     return hit;
   };
-  /* The element that shows spec.text, the log scrolled to it first unless spec.stay. */
+  /* The element that shows spec.text, with the log scrolled to it first unless spec.stay is set. */
   P.textAt = async ({ stay = false, ...spec }) => {
     if (!P.frame) return null;
     if (!stay) await scroll.toText(t, P.frame, spec.text);
@@ -320,11 +324,12 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     else await P.frame.click('[data-ccp-hit]', { timeout: 5000, button }).catch((e) => note('click failed', { error: e.message }));
     return hit;
   };
-  /* The log scrolled to `text` by its own scroll position (lib/cc-scroll.js), no box around the text scrolled. */
+  /* Scrolls the log to `text` by the log's own scroll position (lib/cc-scroll.js), without scrolling any box around
+     the text. */
   P.scrollTo = (text, opts) => scroll.toText(t, P.frame, text, opts);
   P.gate = (name) => fs.writeFileSync(path.join(prep.gates[side], name), 'go');
   P.waitText = (text, ms = 15000) => until(() => P.frame.evaluate((x) => document.body.innerText.includes(x), text).catch(() => false), ms, 200);
-  /* The control spec names (findControl()), once it is there: a page can draw it a moment after what came before. */
+  /* Waits for the control `spec` names (findControl()), since a page can draw it a moment after what came before. */
   P.waitControl = (spec, ms = 5000) => until(() => P.control(spec).then((h) => (h && !h.error ? h : null)), ms, 200);
   P.settle = (ms = 5000) => (P.frame ? cx.settled(P.frame, ms) : null);
   P.focus = async () => {
@@ -332,7 +337,7 @@ function sideOf(t, prep, side, placeKey, dir, log) {
       text: a ? String(a.innerText || a.value || '').replace(/\s+/g, ' ').trim().slice(0, 60) : '', cls: a ? String(a.className || '').slice(0, 80) : '' }; }).catch((e) => ({ error: e.message })) : null;
     return { page: inPage, workbench: await workbenchFocus(t.page) };
   };
-  /* Records the window while `fn` runs and until `ms` have gone from its start: every frame Chrome's screencast gives,
+  /* Records the window while `fn` runs and for at least `ms` from its start: every frame Chrome's screencast gives,
      as JPEG files in <side>-<label>-frames/, and the page's trace (sampler()) in <side>-<label>-trace.json. */
   P.record = async (label, fn, { ms = 3000, anchor = '', frameAfter = false } = {}) => {
     const cdp = await t.page.context().newCDPSession(t.page);
@@ -353,18 +358,18 @@ function sideOf(t, prep, side, placeKey, dir, log) {
     fs.mkdirSync(fdir, { recursive: true });
     const names = frames.map((f, i) => `${String(i).padStart(3, '0')}-${f.at - t0}ms.jpg`);
     frames.forEach((f, i) => fs.writeFileSync(path.join(fdir, names[i]), Buffer.from(f.data, 'base64')));
-    /* The frames' names, for a reader that can open a file but not list a folder. */
+    /* Lists the frames' file names, for a reader that can open a file but cannot list a folder. */
     fs.writeFileSync(path.join(fdir, 'INDEX.txt'), `${names.join('\n')}\n`);
     fs.writeFileSync(path.join(dir, `${side}-${label}-trace.json`), JSON.stringify({ t0, error: err, frames: frames.map((f) => f.at - t0), region: P.region ? P.region.box : null, trace }, null, 0));
     note('recorded', { label, frames: frames.length, samples: trace ? trace.length : 0, error: err });
     return { frames: frames.length, error: err };
   };
-  /* Ends what the probe left running: the state's own turn, and a stoppable turn nobody stopped. */
+  /* Ends whatever the probe left running: the state's own turn, and a stoppable turn that was not stopped. */
   P.finish = async () => { P.gate('stoppable'); await I.finish(t, prep, side, place, P.state, P.frame).catch(() => {}); };
   return P;
 }
 
-/* The box of P's page frame in the window. */
+/* Where P's page frame sits in the window, as a box. */
 async function outerBoxOf(P) {
   let top = P.frame;
   while (top.parentFrame() && top.parentFrame().parentFrame()) top = top.parentFrame();
@@ -408,8 +413,8 @@ const pasteImage = (P) => P.frame.evaluate((b64) => {
   return ok ? 'pasted, not taken' : 'pasted, taken';
 }, PNG_4x4).catch((e) => `failed: ${e.message}`);
 
-/* The words of the mode control on each page, and the official panel's control as its title or its words give it: its
-   title, which names Shift+Tab, goes once its menu has been opened. */
+/* The words of the mode control on each page, and how to find the official panel's control by its title or its words:
+   its title, which names Shift+Tab, goes away once its menu has been opened. */
 const OFFICIAL_MODE = { sel: 'button', re: '\\(Shift\\+Tab\\)|^(Manual|Accept edits|Plan|Plan mode|Auto|Bypass permissions)$', exact: true, prefer: 'lowest' };
 const TOWER_MODE = { sel: '.mode-pick, #mode' };
 const MENU_ITEMS = '[role="menuitem"], [role="menuitemradio"], [role="option"], li, button, .menu-item, div[tabindex]';
@@ -427,6 +432,12 @@ const boxText = (P) => P.frame.evaluate(() => { const e = document.querySelector
  * cc-compare's PLACES), each side its own P (sideOf()), and joins the pictures the two took under the same label;
  * `before(t, prep)` and `after(t, prep)` run once around both, and `profile` names the stand-in's profile for it.
  */
+/* The words typed after the slash in probe slashfind: a command's name and the start of it, a word of its description,
+   another name it goes by, and words nothing answers. */
+const SLASH_WORDS = Object.freeze(['fe', 'feedback', 'bu', 'bug', 'report', 'th', 'think', 'st', 'status', 'ex', 'export', 'mo',
+  're', 'rem', 'co', 'clear', 'he', 'help', 'pl', 'plug', 'sk', 'ta', 'mcp', 'hook', 'mem', 'perm', 'out', 'term', 'set',
+  'focus', 'acc', 'sign', 'new', 'btw', 'fork', 'look', 'work', 'flag', 'zzq']);
+
 const PROBES = {
   longmsg: { place: 'mid', items: ['C1.01'], run: async (P) => {
     if (!(await P.open('empty'))) return;
@@ -812,6 +823,33 @@ const PROBES = {
     await P.snap('at-escaped');
     await P.clear();
   } },
+  slashfind: { place: 'mid', items: ['C3.05'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    for (const words of SLASH_WORDS) {
+      await P.clear();
+      await P.type(`/${words}`, 20);
+      await sleep(700);
+      await P.snap(`q-${words}`);
+    }
+    await P.key('Escape');
+    await P.clear();
+  } },
+  slashpick: { place: 'mid', items: ['C3.05'], run: async (P) => {
+    if (!(await P.open('empty'))) return;
+    for (const name of ['feedback', 'bug']) {
+      await P.clear();
+      await P.type(`/${name}`, 30);
+      await sleep(900);
+      await P.snap(`${name}-typed`);
+      await P.key('Enter');
+      await sleep(1500);
+      P.note('box holds', { name, box: await boxText(P) });
+      await P.snap(`${name}-entered`, { window: true });
+      await P.key('Escape');
+      await sleep(600);
+    }
+    await P.clear();
+  } },
   at: { place: 'mid', items: ['C3.06'], run: async (P) => {
     if (!(await P.open('empty'))) return;
     const ways = [['press', async () => { await P.key('Shift+Digit2'); await sleep(900); await P.snap('press-at'); await P.type('READ', 60); }],
@@ -1120,7 +1158,8 @@ const PROBES = {
   } },
 };
 
-/* After both sides of a probe: each label both took, joined (left Claude Code's panel, right Agent Tower's page). */
+/* After both sides of a probe: joins the two pictures of each label both sides took (Claude Code's panel on the left,
+   Agent Tower's page on the right). */
 function joinShots(dir, labels) {
   const out = [];
   for (const l of labels) {
@@ -1130,8 +1169,8 @@ function joinShots(dir, labels) {
   return out;
 }
 
-/* The probes AGENT_TOWER_CHAT_CC_PROBE names (all when unset), in PROBES' order, memory before memory-reload. Names
-   that are not probes are given back as `unknown`. */
+/* The probes AGENT_TOWER_CHAT_CC_PROBE names, or all of them when it is unset, in PROBES' order, with memory before
+   memory-reload. Names that are not probes are given back as `unknown`. */
 function picked(env = process.env) {
   const want = String(env.AGENT_TOWER_CHAT_CC_PROBE || '').split(',').map((s) => s.trim()).filter(Boolean);
   const names = new Set(want.length ? want.filter((n) => PROBES[n]) : Object.keys(PROBES));
@@ -1139,17 +1178,17 @@ function picked(env = process.env) {
   return { names: Object.keys(PROBES).filter((n) => names.has(n)), unknown: want.filter((n) => !PROBES[n]) };
 }
 
-/* Takes the probes picked(). t: { page, call, check, shot, out, prepared, reload, openWindow } */
+/* Runs the probes picked() returns. t: { page, call, check, shot, out, prepared, reload, openWindow } */
 async function run(t) {
   const { check, out, prepared: prep } = t;
   if (!prep) { console.log('  note  cc-probe is taken only when AGENT_TOWER_CHAT_UI_STEPS names it, since it installs Claude Code\'s extension from the marketplace'); return; }
   const { names, unknown } = picked();
-  if (!check(unknown.length === 0, 'cc-probe: AGENT_TOWER_CHAT_CC_PROBE names only probes there are', unknown)) return;
+  if (!check(unknown.length === 0, 'cc-probe: AGENT_TOWER_CHAT_CC_PROBE names only existing probes', unknown)) return;
   const installed = await t.call('const e = vscode.extensions.getExtension("anthropic.claude-code"); return e ? e.packageJSON.version : "";').catch(() => '');
   if (!check(!!installed, 'cc-probe: Claude Code\'s own extension is installed beside Agent Tower', installed)) return;
   const trust = await t.call(`const e = vscode.extensions.getExtension("xnervwang.agent-tower");
     return require(require("path").join(e.extensionPath, "src", "engines", "claude", "trust.js")).trustFolder(arg).trusted;`, prep.folder).catch((e) => String(e));
-  check(trust === true, 'cc-probe: the folder is trusted for Claude Code as Claude Code records it, so that its panel does not ask', trust);
+  check(trust === true, 'cc-probe: the folder is trusted in Claude Code\'s own record of trusted folders, so that its panel does not ask', trust);
   const was = {
     channels: await t.call('return vscode.workspace.getConfiguration().inspect("agentTower.chat.claude.channels").globalValue;').catch(() => undefined),
     theme: await t.call('return vscode.workspace.getConfiguration().inspect("workbench.colorTheme").globalValue;').catch(() => undefined),
@@ -1200,9 +1239,9 @@ async function run(t) {
   const ran = Object.keys(index.probes);
   check(ran.length === names.length, `cc-probe: every probe picked ran (${ran.length} of ${names.length})`, names.filter((n) => !index.probes[n]));
   const broke = ran.filter((n) => index.probes[n].failed.length).map((n) => ({ probe: n, failed: index.probes[n].failed }));
-  check(broke.length === 0, 'cc-probe: no probe broke off on either page', broke);
+  check(broke.length === 0, 'cc-probe: no probe stopped partway on either page', broke);
   await t.shot('cc-probe-last', { features: ['claude-probe'], part: '#workbench\\.parts\\.editor',
-    expect: 'The editor area after the last probe closed its tabs: no editor open, the window otherwise as the step found it.' });
+    expect: 'The editor area after the last probe closed its tabs: no editor open, and the rest of the window as the step found it.' });
 }
 
 module.exports = { run, picked, PROBES, PROFILE };

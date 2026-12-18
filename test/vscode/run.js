@@ -30,8 +30,8 @@
  * Tower's folders are then the corpus's. The folder given is not changed.
  *
  * With --look every step also saves a close view and the whole window at twice the pixel density, listed in look.json.
- * On Linux a look run first makes sure a font draws the marks Agent Tower puts in text that VS Code draws itself, the
- * Conversations view's envelope and the chat tabs' titles (lib/look-fonts.js), and stops if none does.
+ * On Linux a look run first makes sure some font draws the marks that Agent Tower puts in text VS Code draws itself,
+ * the Conversations view's envelope and the chat tabs' titles (lib/look-fonts.js), and stops if none does.
  *
  * Needs @vscode/test-electron and playwright-core, which the workflow installs; on Linux a display (xvfb-run).
  */
@@ -154,6 +154,9 @@ async function testStage() {
     'telemetry.telemetryLevel': 'off', 'extensions.autoUpdate': false, 'extensions.autoCheckUpdates': false, 'update.mode': 'none',
     'workbench.startupEditor': 'none', 'workbench.tips.enabled': false, 'security.workspace.trust.enabled': false, 'window.restoreWindows': 'none',
     'workbench.colorTheme': 'Default Dark Modern', 'chat.disableAIFeatures': true, 'git.enabled': false,
+    /* No npm run by VS Code's own TypeScript support, whose type acquisition fetches typings from the npm registry
+       once a .js or .ts file is open (as the chat window test, test/vscode/chat/run.js). */
+    'typescript.disableAutomaticTypeAcquisition': true,
     'http.proxy': NO_PROXY_TO, 'http.proxySupport': 'override', 'http.noProxy': ['127.0.0.1', 'localhost'],
     /* Draw modal dialogs, such as a work plan row's description, inside the window so Playwright can read them and
        click their buttons. VS Code's default is the system dialog on every platform. */

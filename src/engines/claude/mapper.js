@@ -114,7 +114,7 @@ const os = require('os');
 const path = require('path');
 const { createWork, durableJobs } = require('./background');
 const { imageAttachmentsOf, documentAttachmentsOf, addedFilesOf, pastesRestored } = require('./attachments');
-const { patchOf } = require('./edit-patch');
+const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
 const { webSearchOf } = require('./web-search-hits');
@@ -141,6 +141,10 @@ const LOCAL_OUTPUT = /^\s*<local-command-(?:stdout|stderr|caveat)>/;
    gave follows DECLINED_REASON, and a call stopped while it ran carries STOPPED_RUNNING. */
 const DECLINED_HEAD = 'The user doesn\'t want to proceed with this tool use.';
 const DECLINED_REASON = 'The user provided the following reason for the rejection: ';
+/* The other form such a result may give the user's words in, and the note the program may add after them, which is
+   not theirs. */
+const DECLINED_SAID = 'To tell you how to proceed, the user said:\n';
+const DECLINED_NOTE = '\n\nNote: The user\'s next message may contain a correction or preference. Pay close attention \u2014 if they explain what went wrong or how they\'d prefer you to work, consider saving that to memory for future sessions.';
 const STOPPED_RUNNING = 'this call was stopped while running';
 /* The program's account of a declined or stopped call (tool_use_result, toolUseResult in a transcript). */
 const REJECTED = 'User rejected tool use';
@@ -183,8 +187,8 @@ function userText(content) {
   return content.filter((p) => p && p.type === 'text' && !IDE_BLOCK.test(String(p.text || ''))).map((p) => String(p.text || '')).join('\n');
 }
 
-/* The words of an <ide_selection> block `text`, as Claude Code's panel shows the text that was sent for a selection:
-   what is between its tags, the lines it says were selected among them. */
+/* An <ide_selection> block `text` without its tags, as Claude Code's panel shows the text that was sent for a
+   selection. */
 const selectionSaid = (text) => String(text || '').replace(/^\s*<ide_selection>/, '').replace(/<\/ide_selection>\s*$/, '').trim();
 
 /*
@@ -238,6 +242,9 @@ function fetchedOf(text, meta, resultMeta) {
  * whose call_ended tells a stop from a refusal when the words are the same. An entry that says the call never ran
  * (before_run, which the transcript keeps and the program's live output leaves out) makes it declined however it
  * ended, as Claude Code's panel counts such a call.
+ * A declined call whose entry does not say why it did not run (no non_execution_kind: a transcript an older program
+ * wrote, or a transcript record that holds several results) is also `unrecorded`: Claude Code's panel then reads the
+ * result as an error it has no word for, and does not say Declined at the row's end.
  */
 function resultOutcome(text, { isError = false, meta = null, tool = '', entry = null } = {}) {
   const t = String(text || '');
@@ -251,8 +258,11 @@ function resultOutcome(text, { isError = false, meta = null, tool = '', entry = 
     return { outcome: 'interrupted', ...(ended === STOPPED_BEFORE_RUN ? { beforeRun: true } : {}) };
   }
   const i = t.indexOf(DECLINED_REASON);
-  const reason = i >= 0 ? t.slice(i + DECLINED_REASON.length).trim() : '';
-  return { outcome: tool === PLAN_TOOL ? 'kept' : 'declined', ...(reason ? { reason } : {}) };
+  const j = i >= 0 ? -1 : t.indexOf(DECLINED_SAID);
+  const said = i >= 0 ? t.slice(i + DECLINED_REASON.length) : j >= 0 ? t.slice(j + DECLINED_SAID.length) : '';
+  const reason = (said.endsWith(DECLINED_NOTE) ? said.slice(0, -DECLINED_NOTE.length) : said).trim();
+  if (tool === PLAN_TOOL) return { outcome: 'kept', ...(reason ? { reason } : {}) };
+  return { outcome: 'declined', ...(reason ? { reason } : {}), ...(e.non_execution_kind ? {} : { unrecorded: true }) };
 }
 
 /* The shell tools, whose advice to the model is a failure of their own unless the call's input was invalid. */
@@ -291,13 +301,13 @@ function transcriptResultMeta(r) {
   return Object.keys(entry).length ? entry : null;
 }
 
-/* What can change the input a call runs with, as a transcript names it among executedInput's sources: a mod, a hook
-   of the settings, or the user's answer to the call's permission request. */
+/* The sources executedInput can name in a transcript that change the input a call runs with: a mod, a hook of the
+   settings, or the user's answer to the call's permission request. */
 const INPUT_CHANGERS = new Set(['mod', 'settings-hook', 'permission-answer']);
 
 /* Whether a transcript record's executedInput `x` says the call ran with input other than its own, as Claude Code's
-   panel reads it: its sources are a list of at least one, each of INPUT_CHANGERS. The program writes only that list
-   there; anything else says no change. */
+   panel reads it: its sources are a non-empty list, and every entry is one of INPUT_CHANGERS. The program writes only
+   that list in executedInput.sources; anything else says no change. */
 function inputChangedOf(x) {
   const sources = x !== undefined && x !== null ? Object(x).sources : undefined;
   return Array.isArray(sources) && sources.length > 0 && sources.every((s) => INPUT_CHANGERS.has(s));
@@ -342,6 +352,23 @@ function forClaudeOf(entry, { tool = '', isError = false } = {}) {
   const advice = !!e.remedy && typeof e.remedy === 'object' && e.remedy.kind === 'advice_to_claude' && (invalid || !SHELL_TOOLS.has(tool));
   if (!advice && !invalid) return null;
   return { ...(advice ? { forClaude: true } : {}), ...(invalid ? { invalidInput: true } : {}) };
+}
+
+/* The parts of a failed shell call's result that the program marks as written for the model alone (for_claude in its
+   entry of tool_result_meta, `entry`), which Claude Code's panel leaves out of the call's output; null for none, and
+   for any other call. */
+function forClaudePartsOf(entry, { tool = '', isError = false } = {}) {
+  const list = isError && SHELL_TOOLS.has(tool) && entry && typeof entry === 'object' && Array.isArray(entry.for_claude) ? entry.for_claude : [];
+  const parts = list.filter((p) => typeof p === 'string' && p !== '');
+  return parts.length ? parts : null;
+}
+
+/* Whether a call's result came as blocks of text rather than one text, for the calls whose row Claude Code's panel
+   draws by that (an EnterWorktree's: media/claude-tool-names.js worktreeRow): { resultInBlocks: true } then, null
+   otherwise. */
+const BLOCKS_READ = new Set(['EnterWorktree']);
+function inBlocksOf(tool, content) {
+  return BLOCKS_READ.has(tool) && Array.isArray(content) ? { resultInBlocks: true } : null;
 }
 
 /* The reasons the program gives for a file tool turning a call down (file_refusal in tool_result_meta). */
@@ -729,10 +756,10 @@ function thoughtOf(ms, content) {
 }
 
 /*
- * { besideWords: true } for a call in a message whose `content` also holds words of the model's (a text that is not
- * empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
- * row, and its Focus view keeps a row that holds words whole, with each call in it; the program sends each block of a
- * model call as a message of its own, so that only a message written with more than one block keeps a call so.
+ * { besideWords: true } for a tool call in a message whose `content` also holds words of the model's (a text that is
+ * not empty nor the program's "(no content)"), else {}. Claude Code's panel draws each message the program sends as one
+ * row, and its Focus view keeps a row that holds words whole, with each call in it. The program sends each block of a
+ * model call as a message of its own, so a call stays in view only where a message holds more than one block.
  */
 const NO_CONTENT = '(no content)';
 function besideWordsOf(content) {
@@ -901,8 +928,8 @@ function permissionOf(req) {
 
 /*
  * What the second answer of can_use_tool request `req` grants, as permissionOf() and the question of an AskUserQuestion
- * request (conversation.js askPermission()) carry it: { allowSession?, places? }, `allowSession` absent for a grant it cannot name; null when
- * the panel offers no second answer (offersAllowSession()).
+ * request (conversation.js askPermission()) carry it: { allowSession?, places? }, `allowSession` absent when
+ * allowSessionOf() cannot name the grant; null when the panel offers no second answer (offersAllowSession()).
  */
 function grantOffer(req) {
   if (!offersAllowSession(req)) return null;
@@ -1108,7 +1135,7 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
   };
   /* The tool of each call of the conversation's own, by its id, for what its result says (resultOutcome()). */
   const toolNames = new Map();
-  /* The input of each WebSearch call, by its id, for what its result says (webSearchOf()). */
+  /* The input of each WebSearch call by its id, for webSearchOf() to read with the call's result. */
   const searchInputs = new Map();
   /* The held messages from other sessions told as held (heldLineOf()). */
   const heldShown = new Set();
@@ -1425,8 +1452,8 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       const words = addedFilesOf(userText(shown));
       const ev = { type: 'userMessage', text: words.words, at, messageId: msg.uuid || undefined };
       if (msg.isSynthetic || text.startsWith(NOTICE_HEAD)) ev.synthetic = true;
-      /* The editor's file, the images, the documents and the files that went after the words of the message, as a
-         replay of the transcript gives them. */
+      /* The editor's file, the images, the documents and the files and selections added after the words of the message,
+         as a replay of the transcript gives them. */
       const attached = [...ideContextOf(content), ...imageAttachmentsOf(content), ...documentAttachmentsOf(shown), ...words.added];
       if (attached.length) ev.attachments = attached;
       out.push(ev);
@@ -1439,14 +1466,16 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
     for (const b of results) {
       const id = String(b.tool_use_id || '');
       const ev = { type: 'toolResult', id, content: resultText(b.content), isError: b.is_error === true, at };
+      Object.assign(ev, inBlocksOf(toolNames.get(id) || '', b.content));
       if (!msg.parent_tool_use_id) {
         const how = resultOutcome(ev.content, { isError: ev.isError, meta: results.length === 1 ? msg.tool_use_result : null, tool: toolNames.get(id) || '', entry: resultMetaOf(msg.tool_result_meta, id) });
         if (how) Object.assign(ev, how);
       }
       /* A failed call whose words are for the model rather than the person (forClaudeOf()). */
       const entry = resultMetaOf(msg.tool_result_meta, id);
-      /* What a WebSearch's result says beyond its words (web-search-hits.js): a search that failed though its result is
-         not an error, which its row draws as failed, the pages its row lists and the query its first line names. */
+      /* What a WebSearch's result says beyond its words (web-search-hits.js): that the search failed though the result
+         is not an error (its row is then drawn as failed), the pages its row lists, and the query the result's first
+         line names. */
       const web = toolNames.get(id) === 'WebSearch'
         ? webSearchOf({ text: ev.content, meta, input: searchInputs.get(id), entries: msg.tool_result_meta, own: !msg.parent_tool_use_id, isError: ev.isError })
         : null;
@@ -1458,6 +1487,9 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
       }
       const notes = forClaudeOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
       if (notes) Object.assign(ev, notes);
+      /* What a failed shell call's result holds for the model alone, which its row leaves out (forClaudePartsOf()). */
+      const forModel = forClaudePartsOf(entry, { tool: toolNames.get(id) || '', isError: ev.isError });
+      if (forModel) ev.forClaudeParts = forModel;
       /* Why a file tool turned the call down (failureOf()), which its row says in a sentence. */
       const why = failureOf(resultMetaOf(msg.tool_result_meta, id), ev.isError);
       if (why) Object.assign(ev, why);
@@ -1472,11 +1504,13 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
          plugin screened its result (edit-patch.js). */
       const patch = ev.isError ? null : patchOf(toolNames.get(id), meta, (resultMetaOf(msg.tool_result_meta, id) || {}).screened_by_plugin === true);
       if (patch) ev.display = { patch };
+      /* A Write whose result tells no lines it added or removed, which its row counts by its lines alone. */
+      else if (!ev.isError && results.length === 1 && uncountedWrite(toolNames.get(id), meta, patch)) ev.uncounted = true;
       /* The lines a Read gave, for the words at the end of its row (readLinesOf()). */
       const lines = readLinesOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (lines) ev.display = { ...ev.display, lines };
-      /* What a Grep or a Glob found, for the words at the end of its row (search-count.js), and the pages a WebSearch
-         found, with the query its first line names. */
+      /* What a Grep or a Glob found, for the words at the end of its row (search-count.js), or for a WebSearch the
+         pages it found and its query. */
       const search = web ? web.search : searchCountOf(toolNames.get(id), ev.content, meta, ev.isError);
       if (search) ev.display = { ...ev.display, search };
       if (web && web.query) ev.display = { ...ev.display, query: web.query };
@@ -1485,9 +1519,10 @@ function createMapper({ now = Date.now, newTurnId = () => `turn_${Date.now().toS
         const async = !!meta && (meta.isAsync === true || meta.status === 'async_launched');
         if (b.is_error !== true && (async || work.isBackground(id))) subagents.get(id).background = true;
         else {
-          /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though the
-             program gives its call an error for a result; so does one whose call the user declined or that did not get
-             to its end (agentStopped()), as the Claude Code panel's agent map counts it. */
+          /* A subagent the turn waited for that was stopped (stop_task) ends stopped, with its task's summary, though
+             the program gives its call an error for a result. A subagent whose Agent call the user declined, or whose
+             Agent call was cut short (agentStopped()), ends stopped too, as the Claude Code panel's agent map counts
+             it. */
           const how = work.endOf(id);
           const stopped = !!how && how.outcome === 'stopped';
           const status = stopped || (b.is_error === true && agentStopped(ev.content)) ? 'stopped' : b.is_error === true ? 'failed' : 'done';
@@ -1855,4 +1890,4 @@ function commandsOf(list) {
 
 module.exports = { PROVIDER, NOTICE_HEAD, PLAN_TOOL, createMapper, permissionOf, offersAllowSession, grantOffer, grantOf, allowSessionOf, errorOf, commandsOf, resultText, userText, usageOf, syntheticOrigin, syntheticMessage, queuedUserOf, noticeText, agentEndNotice, peerSession,
   resultOutcome, planOf, localCommandOf, renamedTo, promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, selectionSaid, fetchedOf, requestOf, questionOf, heldMessageOf, heldLineOf,
-  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };
+  thoughtOf, besideWordsOf, failedCall, PLACES, PLACE_HINTS, forClaudeOf, forClaudePartsOf, inBlocksOf, resultMetaOf, transcriptResultMeta, fileRefusalOf, failureOf, refusedByOf, retryReason };

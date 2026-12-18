@@ -36,7 +36,7 @@ const THEMES = Object.freeze([['dark', 'Default Dark Modern', 'vscode-dark', '#1
 const ULTRACODE = 'var(--vscode-charts-purple, #a855f7)';
 /* What each theme's picture of the command menu with Ultracode on shows. */
 const EXPECT = Object.freeze({
-  dark: 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section showing Ultracode\'s row turned on: a light purple track with a white round knob at its right end. The "Switch models when a message is flagged" switch below it stays blue; Ultracode\'s is not blue and not a grey bar.',
+  dark: 'The command menu open over the message box, which holds "/", in Default Dark Modern, its Model section showing Ultracode\'s row turned on: a light purple track with a white round knob at its right end. The "Thinking" and "Switch models when a message is flagged" switches below it stay blue; Ultracode\'s is not blue and not a grey bar.',
   light: 'The same command menu in Default Light Modern with Ultracode turned on: a dark purple track with a white round knob at its right end. It is not the blue of an ordinary switch that is on.',
   hc: 'The same command menu in Default High Contrast with Ultracode turned on: a purple track with a thin line of the theme\'s contrast colour (light blue) round its inside edge and a white round knob at its right end. The track is not black, nor lost against the black page.',
 });

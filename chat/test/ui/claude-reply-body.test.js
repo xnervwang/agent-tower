@@ -122,7 +122,7 @@ test('Copy and Bookmark take the hover fill, get a dashed frame in high contrast
   assert.equal(value(hc, 'outline'), '1px dashed var(--at-accent)');
   assert.equal(value(hc, 'outline-offset'), '-1px');
   const q = '(max-width: 380px)';
-  assert.equal(value(`${NOT_CX} .msg.reply.tl.tl`, '--meta-end', q), '46px', 'the time line ends 6px before the two narrower buttons');
+  assert.equal(value(`${NOT_CX} .msg.reply.tl.tl`, '--meta-end', q), '46px', 'the time line stops 6px short of the narrower buttons');
   const btn = `${NOT_CX} .msg.reply > .reply-acts > .reply-act, ${NOT_CX} .msg.reply.tl.tl > .reply-acts > .reply-act`;
   assert.equal(value(btn, 'width', q), '20px');
   /* On a wider page the buttons stay 24px. */

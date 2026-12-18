@@ -4,16 +4,18 @@
 
 'use strict';
 /*
- * The ways into a call's result or file a Claude Code page's rows give, as the Claude Code panel's new look gives them,
+ * How a Claude Code page's rows open a call's result or its file, as the Claude Code panel's new look does,
  * for test/vscode/chat/run.js, on the stand-in claude program (helper/stand-in-turns/claude-call-entries.js):
  *   a Grep or a Glob   its count at the row's right ("3 lines", "2 files", "4 files") in the quiet ink, underlined in
  *                      its colour at 75%, a button a screen reader is told opens the full text; a click on it, or Enter
  *                      on it, opens "Grep output" or "Glob output" in an editor, the call's whole result
- *   a NotebookEdit     "Edit notebook cell", then "calc.ipynb:c1" as a link, ":c1" in the quiet ink, and its folder;
- *                      a click opens the notebook; under the row the cell's new source numbered, "1  x = 2", "1 line"
- *                      at the row's right, and no box of the call's input or of the program's sentence; one on a
- *                      notebook that is not there linked all the same, Failed, the program's words above the source;
- *                      Open in editor on the row opens the cell's source in a tab labelled "Notebook cell"
+ *   a NotebookEdit     "Edit notebook cell", then "calc.ipynb:c1" as a link, ":c1" in the quiet ink, and its folder; a
+ *                      click opens the notebook; under the row the cell's new source numbered, "1  x = 2", "1 line" at
+ *                      the row's right, and no box showing the call's input or the program's sentence about the edit;
+ *                      an edit of a notebook that is not there still has the name as a link, says Failed and shows the
+ *                      program's words above the source; "1 line" and Failed are each a button with the caret after
+ *                      it that folds the source, open, named "1 line, diff" and "Failed, diff"; Open in editor on the
+ *                      edited cell's row opens its source in a tab labelled "Notebook cell"
  *   a background Bash  "Started in the background" in its box, its task's id its hover and not written, and Show output
  *                      at the right of the line, named after the command's description, which opens the agent map on
  *                      the task's details; once the command ends Show output is hidden in its room
@@ -54,7 +56,10 @@ function readEntries() {
   const notebooks = [...log.querySelectorAll('.tool[data-tool="NotebookEdit"]')].map((r) => {
     const out = r.querySelector('.tool-out');
     const st = r.querySelector(':scope > .tool-head > .tool-state');
-    return { words: r.querySelector('.tool-summary').textContent, linked: r.querySelector('.tool-summary').classList.contains('file-link'), state: st ? st.textContent : '',
+    const caret = st && st.querySelector(':scope > .ended-caret');
+    const fold = st && st.classList.contains('ended-fold') ? { label: st.getAttribute('aria-label'), expanded: st.getAttribute('aria-expanded'), role: st.getAttribute('role'),
+      caret: !!caret && caret.getClientRects().length > 0 } : null;
+    return { words: r.querySelector('.tool-summary').textContent, linked: r.querySelector('.tool-summary').classList.contains('file-link'), state: st ? st.textContent : '', fold,
       diffShown: shown(r.querySelector('.tool-diff')), inShown: shown(r.querySelector('.tool-in')), out: shown(out) ? out.textContent : '',
       open: r.querySelector('.tool-open-diff') ? { hidden: r.querySelector('.tool-open-diff').hidden, label: r.querySelector('.tool-open-diff').getAttribute('aria-label') } : null,
       lines: [...r.querySelectorAll('.tool-diff .diff-row')].filter(shown).map((x) => [x.querySelector('.diff-n') ? x.querySelector('.diff-n').textContent : '', x.querySelector('.diff-text') ? x.querySelector('.diff-text').textContent : '']) };
@@ -153,7 +158,10 @@ async function run(t) {
       'under the row the cell\'s new source, "1  x = 2", "1 line" at its right, and no box of the call\'s input or of the program\'s sentence', dark.notebooks);
     check(!!gone && gone.words === `gone.ipynb:${ENTRIES.cell}` && gone.linked && gone.state === 'Failed' && gone.out.includes(ENTRIES.goneSaid) && gone.diffShown
       && JSON.stringify(gone.lines) === JSON.stringify([['1', ENTRIES.goneSource]]) && !gone.inShown,
-      'an edit of a notebook that is not there: its name a link all the same, Failed, the program\'s words above the cell\'s source, and no box of the call\'s input', gone);
+      'an edit of a notebook that is not there still has its name as a link, says Failed and shows the program\'s words above the cell\'s source, with no box of the call\'s input', gone);
+    const folds = (n, label) => !!n && !!n.fold && n.fold.role === 'button' && n.fold.label === label && n.fold.expanded === 'true' && n.fold.caret;
+    check(folds(edited, '1 line, diff') && folds(gone, 'Failed, diff'),
+      'each row\'s end, "1 line" and Failed, is a button with the caret after it that folds the cell\'s source, open, as the panel draws both', dark.notebooks);
     check(!!edited.open && !edited.open.hidden && edited.open.label === 'Open in editor', 'the row has Open in editor, as the panel\'s card of a cell', edited.open);
     await f.locator('#log .tool[data-tool="NotebookEdit"]').last().hover();
     await f.locator('#log .tool[data-tool="NotebookEdit"] .tool-open-diff').last().click();

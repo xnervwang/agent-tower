@@ -6,10 +6,11 @@
 /*
  * Tests for media/composer-fit.js: in a narrow message box whose buttons do not fit on the line under the model's name,
  * as in a side bar, the parts that go up to the model's line or are left out, in the Claude Code panel's order: the
- * prompt cache's minutes, the context ring and the cache's watch, the pill's last word, the / button with the buttons
- * beside it. The steps are checked on a model of the row that lays its parts out on lines as chat.css does, with the
- * widths of a Claude Code page in a side bar 289 and 240 pixels wide; chat.css's rules for each step, and the page's
- * loading the script, on the files.
+ * prompt cache's minutes, the context ring and the cache's watch, the pill's last word, this extension's own buttons
+ * where the line they go to has room for them and the … button's menu for the rest, the / button. The steps are checked
+ * on a model of the row that lays its parts out on lines as chat.css does (narrow-row.js), with the widths of a Claude
+ * Code page in a side bar 289 and 240 pixels wide; chat.css's rules for each step, and the page's loading the script,
+ * on the files.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,6 +23,7 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const CSS = read('media', 'chat.css');
 const SCRIPT = read('media', 'composer-fit.js');
 const { at: pageAt } = require('./page-order');
+const { narrowRow } = require('./narrow-row');
 
 /* chat.css's second set of rules for the narrow box: the steps'. Both sets answer to --fit-lines too, which a wider box
    whose row does not fit gets (composer-fit-wide.test.js). */
@@ -30,79 +32,25 @@ const STEP_RULES = (() => {
   return at < 0 ? '' : CSS.slice(at, CSS.indexOf('\n}\n', at) + 2);
 })();
 
-const GAP = 2;
 /* The mode's icon and its gaps before its words, and the send button after them: the room the send group takes
    besides the mode's words. */
 const MODE_PARTS = 48;
-/* The pill's font: 7em of it is what the panel counts the pill as needing. */
-const PILL_EM = 13;
 
 /*
  * A row `width` pixels wide inside, in the page's order: +, /, the ring, the model's name (`model` wide), the pill
  * (`pill` wide with its last word, `word` of it), the spacer, the cache's watch (`clock` wide while `warm` and showing
  * its minutes, 26 once `cold`, none with `cold` and `warm` both false), the information, Focus view and sound buttons,
- * and the send group with the mode's words (`mode` wide). Laid out as chat.css does: the buttons' line, then the
- * model's name with what went up after it and the pill last, each broken into lines where its parts' own widths do not
- * fit; on a line the send group grows to its own width before the spacer does, and the pill grows from 52px to its own.
- * `look(steps)` reads it as composer-fit.js reads the page, `lines(steps)` gives the lines from the bottom up.
+ * the … button, and the send group with the mode's words (`mode` wide), laid out as chat.css does (narrow-row.js).
+ * `lines(steps)` gives the lines from the bottom up.
  */
 function rowOf({ width, model = 105, pill = 0, word = 55, warm = true, cold = false, clock = 44, mode = 46, whole = true }) {
-  const OWN = ['info', 'focus', 'sound'];
-  function layout(steps) {
-    const has = (s) => steps.includes(s);
-    const up = (s) => steps.length > 0 && has(s);
-    /* The page's own buttons gone up, the leftmost first: all of them with / (menu), else as many as the icon steps. */
-    const lifted = steps.filter((s) => F.ICONS.includes(s)).length;
-    const ownUp = (i) => up('menu') || i < lifted;
-    const part = (name, w, more = {}) => ({ name, w, ...more });
-    const clockPart = warm && !(has('countdown')) ? part('clock', clock) : cold ? part('clock', 26) : null;
-    const pillNeed = pill - (has('word') ? word : 0);
-    const buttons = [part('attach', 26), up('menu') ? null : part('slash', 26), up('readings') ? null : part('ring', 26), part('spacer', 0, { grow: 1 }),
-      up('readings') ? null : clockPart, ...OWN.map((n, i) => (ownUp(i) ? null : part(n, 26))),
-      part('send', 54, { grow: 999999, max: MODE_PARTS + mode })].filter(Boolean);
-    const upper = [part('model', model), up('menu') ? part('slash', 26) : null, up('readings') ? part('ring', 26) : null, up('readings') ? clockPart : null,
-      ...OWN.map((n, i) => (ownUp(i) ? part(n, 26) : null)), pill ? part('pill', 52, { grow: 1, max: pillNeed }) : null].filter(Boolean);
-    const lines = [];
-    for (const group of [buttons, upper]) {
-      let line = null;
-      for (const p of group) {
-        const used = line ? line.reduce((n, q) => n + q.w + GAP, 0) : 0;
-        if (!line || used + p.w > width) lines.push(line = []);
-        line.push({ ...p });
-      }
-    }
-    for (const line of lines) {
-      let free = width - line.reduce((n, q) => n + q.w, 0) - GAP * (line.length - 1);
-      for (const q of line.filter((x) => x.max).sort((a, b) => b.grow - a.grow)) { const add = Math.max(0, Math.min(free, q.max - q.w)); q.w += add; free -= add; }
-      for (const q of line) q.w = Math.min(q.w, width);
-    }
-    return { lines, pillNeed };
-  }
-  const where = (lines, name) => lines.findIndex((l) => l.some((p) => p.name === name));
-  const get = (lines, name) => lines.flat().find((p) => p.name === name);
-  function look(steps) {
-    const { lines, pillNeed } = layout(steps);
-    const send = get(lines, 'send');
-    const shown = send.w - MODE_PARTS;
-    const modelLine = lines[where(lines, 'model')];
-    const end = modelLine.reduce((n, q) => n + q.w + GAP, 0) - GAP;
-    const p = get(lines, 'pill');
-    const onLine = p && modelLine.includes(p);
-    const over = p ? Math.max(0, pillNeed - p.w) : 0;
-    const give = onLine ? Math.max(0, p.w - 7 * PILL_EM) : 0;
-    const giveNoWord = onLine ? Math.max(give, !steps.includes('word') ? word - over - 1 : 0) : 0;
-    const c = get(lines, 'clock');
-    return { off: where(lines, 'send') !== where(lines, 'attach'), modeCut: Math.max(0, mode - shown), modeShown: shown, font: 13,
-      warm: !!c && warm && !steps.includes('countdown'), readings: 28 + (c ? c.w + GAP : 0), room: width - end + give, roomNoWord: width - end + giveNoWord,
-      wordCut: !!p && !steps.includes('word') && over > 1,
-      icons: steps.includes('menu') ? 0 : OWN.length - Math.min(OWN.length, steps.filter((s) => F.ICONS.includes(s)).length), whole,
-      /* What an earlier reading of the row gave, so that the same model checks it too. */
-      pillCut: !!p && over > 1, modelCut: get(lines, 'model').w < model, upWrapped: where(lines, 'pill') > where(lines, 'model'), modelLines: lines.length,
-      has: { countdown: warm, readings: true, word: !!pill, menu: true } };
-  }
-  const named = (steps) => layout(steps).lines.map((l) => l.filter((q) => q.name !== 'spacer').map((q) => q.name));
-  const widths = (steps) => Object.fromEntries(layout(steps).lines.flat().map((q) => [q.name, q.w]));
-  return { look, lines: named, widths, pillNeed: (steps) => layout(steps).pillNeed };
+  const b = (name, kind = 'left') => ({ name, kind, w: 26 });
+  const watch = warm ? { name: 'clock', kind: 'clock', w: clock, warm: true } : cold ? { name: 'clock', kind: 'clock', w: 26 } : null;
+  const row = narrowRow({ width, page: whole ? 'Claude Code' : 'Codex', parts: [b('attach'), b('slash'), b('ring', 'ring'), { name: 'model', kind: 'model', w: model },
+    ...(pill ? [{ name: 'pill', kind: 'pill', w: pill, word }] : []), { name: 'spacer', kind: 'spacer', w: 0 }, ...(watch ? [watch] : []),
+    b('info', 'own'), b('focus', 'own'), b('sound', 'own'), b('more', 'more'), { name: 'send', kind: 'send', w: MODE_PARTS + mode, words: mode }] });
+  const named = (steps) => row.lines(steps).map((l) => l.filter((n) => n !== 'spacer')).reverse();
+  return { look: row.look, lines: named, widths: row.widths, pillNeed: (steps) => pill - (steps.includes('word') ? word : 0) };
 }
 
 const SIDE = 234;
@@ -120,35 +68,35 @@ test('289 pixels wide with nothing selected the cache\'s minutes go and the ring
   assert.deepEqual(F.lower(rowOf({ width: SIDE, mode: 28 }).look), ['countdown', 'readings']);
 });
 
-test('289 pixels wide with lines selected the pill says "3 lines" after the ring and the information button on the model\'s line, cut short there down to its least width rather than the mode', () => {
+test('289 pixels wide with lines selected the ring and the information button go up, and "3 lines selected", with no room left after them, keeps its words whole on a line of its own', () => {
   const row = rowOf({ width: SIDE, pill: 135 });
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'word']);
-  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info', 'pill']]);
+  assert.deepEqual(steps, ['countdown', 'readings', 'icon1']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info'], ['pill']]);
   assert.equal(row.look(steps).modeCut, 0, 'Manual whole');
   const w = row.widths(steps);
-  assert.ok(w.pill >= 52 && w.pill < row.pillNeed(steps), `"3 lines" cut short, no narrower than its least width (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole (${w.pill} of ${row.pillNeed(steps)})`);
   assert.equal(w.model, 105, 'the model\'s name whole');
 });
 
-test('289 pixels wide with the cache cold and lines selected, the ring, the watch and the information button go up, the mode whole, and the pill, with no room left there, has a line of its own over them, whole', () => {
+test('289 pixels wide with the cache cold and lines selected, the ring, the watch and the information button go up so the mode shows in full, and the pill, with no room left on that line, gets a line of its own above them, also in full', () => {
   const row = rowOf({ width: SIDE, pill: 135, warm: false, cold: true });
-  /* With the panel's own steps alone the pill is cut short on the model's line, and the mode too. */
+  /* With the panel's own steps alone the mode is still cut short. */
   const panel = row.look(['readings', 'word']);
-  assert.ok(panel.modeCut > 0 && panel.pillCut);
+  assert.ok(panel.modeCut > 0);
   const steps = F.lower(row.look);
   assert.deepEqual(steps, ['readings', 'icon1']);
   assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'clock', 'info'], ['pill']]);
   const w = row.widths(steps);
   assert.equal(w.model, 105, 'the model\'s name whole');
   assert.equal(row.look(steps).modeCut, 0, 'Manual whole');
-  assert.ok(w.pill >= row.pillNeed(steps), `the pill whole (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `the pill in full (${w.pill} of ${row.pillNeed(steps)})`);
   /* As the model lays them out, chat.css: the name in its own width and the pill growing into what is left. */
   assert.doesNotMatch(STEP_RULES, /\.model-pill \{[^}]*flex:/, 'the name given no flex of its own once steps are taken');
   assert.doesNotMatch(STEP_RULES, /\.ctx-pill \{[^}]*flex: none/, 'the pill not held whole');
 });
 
-test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks: the ring takes less room than the mode lacks; then the information button, so that the mode is whole', () => {
+test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask before edits, the ring goes up before the pill\'s word, as the panel picks; the ring frees less room than the mode needs, so the information button goes up next and the mode shows in full', () => {
   const row = rowOf({ width: 302, model: 197, pill: 135, warm: false, cold: false, mode: 121.3 });
   const first = row.look([]);
   assert.ok(first.readings < first.modeCut, `leaving the pill's word out first is not picked: the ring's ${first.readings}px is less than the mode's ${first.modeCut}px cut`);
@@ -157,39 +105,52 @@ test('346 pixels wide with lines selected and a mode as long as OpenCode\'s Ask 
   assert.deepEqual(row.lines(steps), [['attach', 'slash', 'focus', 'sound', 'send'], ['model', 'ring', 'info'], ['pill']]);
   const w = row.widths(steps);
   assert.equal(w.model, 197, 'the model\'s name whole');
-  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, the model's line having no room for its 52px (${w.pill} of ${row.pillNeed(steps)})`);
+  assert.ok(w.pill >= row.pillNeed(steps), `"3 lines selected" whole on a line of its own, since the model's line has no room for its 52px (${w.pill} of ${row.pillNeed(steps)})`);
   assert.equal(row.look(steps).modeCut, 0, 'Ask before edits whole');
 });
 
-test('240 pixels wide with lines selected, three lines with every part whole: + and / with the sound button, the mode and the send button; the model\'s name, the ring and the information button over them; Focus view and the pill on top', () => {
+test('240 pixels wide with lines selected: + and / with the … button, the mode and the send button; the model\'s name, the ring and the information button over them; the pill whole on top; Focus view and sound in the … button\'s menu', () => {
   const row = rowOf({ width: NARROWER, pill: 135 });
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'icon2']);
-  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'sound', 'send'], ['model', 'ring', 'info'], ['focus', 'pill']]);
+  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'fold']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'more', 'send'], ['model', 'ring', 'info'], ['pill']]);
   const w = row.widths(steps);
   const m = row.look(steps);
-  assert.ok(w.model === 105 && w.pill >= row.pillNeed(steps) && m.modeCut === 0 && !m.off, 'the model\'s name, "3 lines" and the mode whole, the send button on its line');
+  assert.ok(w.model === 105 && w.pill >= row.pillNeed(steps) && m.modeCut === 0 && !m.off, 'the model\'s name, "3 lines selected" and the mode whole, the send button on its line');
 });
 
-test('240 pixels wide with nothing selected, the same three lines without the pill, the mode whole', () => {
+test('240 pixels wide with nothing selected, the same two lines without the pill, the mode whole: Focus view, which has no room after the information button, goes into the menu with sound rather than on a line over the model\'s name', () => {
   const row = rowOf({ width: NARROWER });
   const steps = F.lower(row.look);
-  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'icon2']);
-  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'sound', 'send'], ['model', 'ring', 'info'], ['focus']]);
+  assert.deepEqual(steps, ['countdown', 'readings', 'icon1', 'fold']);
+  assert.deepEqual(row.lines(steps), [['attach', 'slash', 'more', 'send'], ['model', 'ring', 'info']]);
   assert.equal(row.look(steps).modeCut, 0);
+  /* Before the fold step, Focus view had no room after the information button: 28px for it, less than that left. */
+  const m = row.look(['countdown', 'readings', 'icon1']);
+  assert.ok(m.ownNext > m.spare, `Focus view's ${m.ownNext}px over the ${m.spare}px left`);
 });
 
-test('on a Claude Code or OpenCode page the mode keeps its words whole: the page\'s own buttons go up one at a time, the leftmost first, before the / button, which goes up only once they all have; a page that does not keep them whole leaves a mode cut by no more than it shows', () => {
-  const m = { off: false, modeCut: 4, modeShown: 80, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false, whole: true, icons: 3 };
-  assert.equal(F.next(m, []), 'icon1', 'a mode cut by a little takes the first of them up');
+test('on a Claude Code or OpenCode page the mode keeps its words whole: the page\'s own buttons go up one at a time, the leftmost first, each where the line it goes to has room for it, the rest into the … button\'s menu, before the / button; a page that does not keep the words whole leaves a mode alone while no more of it is cut than shown', () => {
+  const m = { off: false, modeCut: 4, modeShown: 80, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false, whole: true, icons: 3,
+    spare: 60, ownNext: 28, more: 28, slash: 28 };
+  assert.equal(F.next(m, []), 'icon1', 'a mode cut short by a little moves the first of them up');
   assert.equal(F.next({ ...m, icons: 2 }, ['icon1']), 'icon2', 'then the next');
-  assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'icon2', 'icon3']), 'menu', 'with none of them left on the buttons\' line, the / button');
+  assert.equal(F.next({ ...m, icons: 2, spare: 20 }, ['icon1']), 'fold', 'with no room for the next, the rest go into the menu');
+  assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'fold']), 'more-up', 'the … button goes up where the line has room for it');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'fold']), 'more-swap', 'else it takes the place of the last button that went up');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['fold']), null, 'with none gone up, it stays where the buttons were, and the / button has no room either');
+  assert.equal(F.next({ ...m, icons: 0 }, ['icon1', 'icon2', 'icon3']), 'menu', 'with none of them left on the buttons\' line, the / button where it has room');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'icon2', 'icon3']), 'fold', 'where it has none, the buttons that went up make it room: first the … button comes');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'icon2', 'icon3', 'fold']), 'more-swap', 'in the place of the last of them');
+  assert.equal(F.next({ ...m, icons: 0, spare: 20 }, ['icon1', 'icon2', 'icon3', 'fold', 'more-swap']), 'more-swap2', 'then the one before it goes into the menu too');
+  assert.equal(F.next({ ...m, icons: 0, spare: 48 }, ['icon1', 'icon2', 'icon3', 'fold', 'more-swap', 'more-swap2']), 'menu', 'and / goes up in its room');
   assert.equal(F.next({ ...m, off: true, modeCut: 0, icons: 1 }, []), 'icon1', 'the send button off its line takes them up too');
-  assert.equal(F.next({ ...m, modeCut: 0 }, []), null, 'a mode with its words whole moves nothing');
-  assert.equal(F.next({ ...m, whole: false }, []), null, 'a page that does not keep them whole leaves a mode that keeps most of its words as it is');
-  assert.equal(F.next({ ...m, whole: false, modeCut: 90, modeShown: 20 }, []), 'menu', 'and takes the / button for one cut by more than it shows, its own buttons with it');
-  /* + and / stay first on the buttons' line at every width of the row above, the buttons gone up being the leftmost
-     of the page's own. */
+  assert.equal(F.next({ ...m, modeCut: 0 }, []), null, 'a mode whose words show in full moves nothing');
+  assert.equal(F.next({ ...m, whole: false }, []), null, 'on a page that does not keep the words whole, a mode that shows most of its words is left alone');
+  assert.equal(F.next({ ...m, whole: false, modeCut: 90, modeShown: 20 }, []), 'fold', 'one cut by more than it shows puts the page\'s own buttons into the menu, none going up');
+  assert.equal(F.next({ ...m, whole: false, modeCut: 90, modeShown: 20, icons: 0 }, ['fold', 'more-up']), 'menu', 'and then takes the / button');
+  /* + and / stay first on the buttons' line at every width of the row above; the buttons that went up are the
+     leftmost of the page's own, and every one of them is in a line or in the … button's menu. */
   for (const width of [SIDE, NARROWER, 260, 300]) {
     for (const pill of [0, 135]) {
       const row = rowOf({ width, pill });
@@ -199,71 +160,58 @@ test('on a Claude Code or OpenCode page the mode keeps its words whole: the page
       const own = ['info', 'focus', 'sound'];
       const down = own.filter((n) => lines[0].includes(n));
       assert.deepEqual(down, own.slice(own.length - down.length), `${width}px: the ones left on the buttons' line are the rightmost (${JSON.stringify(lines)})`);
+      const placed = own.filter((n) => lines.some((l) => l.includes(n)));
+      assert.ok(placed.length === own.length || (steps.includes('fold') && lines.flat().includes('more')), `${width}px: each in a line, or the … button for the rest (${JSON.stringify(lines)})`);
+      assert.ok(lines.length <= (pill ? 3 : 2), `${width}px: no line over the model's name but the pill's (${JSON.stringify(lines)})`);
       assert.equal(row.look(steps).modeCut, 0, `${width}px: the mode whole`);
     }
   }
 });
 
 /*
- * The row of a page in a side bar 262 pixels wide, as the window lays it out: inner edges at 22 and 240 pixels, parts
- * 26 wide with gaps of 2, and the send button 4 after the mode. The buttons' line holds +, / and the ring, the spacer,
- * the information, Focus view and sound buttons, the mode (`mode` wide, enough for its words, 32 of it besides the
- * words) and the send button. Over it is the model's name (`model` wide), then whatever went up, in the page's order
- * (/, the ring, the other buttons); each starts a new line above when the line it would go on is full. `look(steps)`
- * reads the row as composer-fit.js reads the page, its lines counted from the name's up.
+ * The row of a page in a side bar 262 pixels wide, as the window lays it out: 218 pixels inside, parts 26 wide with gaps
+ * of 2, and the send button 4 after the mode. The buttons' line holds +, / and the ring, the spacer, the information,
+ * Focus view and sound buttons, the … button once it shows, the mode (`mode` wide, enough for its words, 32 of it
+ * besides the words) and the send button; over it the model's name (`model` wide) and whatever went up (narrow-row.js).
+ * `look(steps)` reads the row as composer-fit.js reads the page, `lines(steps)` its lines from the top down.
  */
-function sideCellOf({ left = 22, right = 240, model, mode, whole = true }) {
-  const MODE_OWN = 32;
-  const OWN = ['info', 'focus', 'sound'];
-  return (steps) => {
-    const up = (s) => steps.includes(s);
-    /* The page's own buttons gone up, the leftmost first. */
-    const lifted = up('menu') ? OWN.length : Math.min(OWN.length, steps.filter((s) => F.ICONS.includes(s)).length);
-    const before = left + (3 - (up('menu') ? 1 : 0) - (up('readings') ? 1 : 0)) * 28;
-    const room = right - 26 - 4 - (before + 2 + (OWN.length - lifted) * 28);
-    const shown = Math.max(0, Math.min(mode, room) - MODE_OWN);
-    const upper = [['model', model], ...(up('menu') ? [['slash', 26]] : []), ...(up('readings') ? [['ring', 26]] : []),
-      ...OWN.slice(0, lifted).map((n) => [n, 26])];
-    const lines = [[]];
-    let x = left, nameEnd = left;
-    for (const [name, w] of upper) {
-      if (x > left && x + w > right) { lines.push([]); x = left; }
-      lines[lines.length - 1].push(name);
-      x += w + 2;
-      if (lines.length === 1) nameEnd = x - 2;
-    }
-    return { off: room < MODE_OWN, modeCut: Math.max(0, mode - MODE_OWN - shown - 1), modeShown: shown, font: 13, warm: false, readings: 28,
-      room: right - nameEnd, roomNoWord: right - nameEnd, wordCut: false, lines, icons: OWN.length - lifted, whole };
-  };
+function sideCellOf({ model, mode, whole = true }) {
+  const b = (name, kind = 'left') => ({ name, kind, w: 26 });
+  const row = narrowRow({ width: 218, page: whole ? 'OpenCode' : 'Codex', parts: [b('attach'), b('slash'), b('ring', 'ring'), { name: 'model', kind: 'model', w: model },
+    { name: 'spacer', kind: 'spacer', w: 0 }, b('info', 'own'), b('focus', 'own'), b('sound', 'own'), b('more', 'more'), { name: 'send', kind: 'send', w: mode + 30, words: mode - 32 }] });
+  const look = (steps) => row.look(steps);
+  look.lines = (steps) => row.lines(steps).map((l) => l.filter((n) => n !== 'spacer'));
+  return look;
 }
 
-test('at 262 pixels an OpenCode page in Ask before edits moves up the ring and then its own information, Focus view and sound buttons one at a time, the leftmost first, until the mode is whole; + and / stay together at the bottom', () => {
+test('at 262 pixels an OpenCode page in Ask before edits, whose name leaves no room on its line, puts its own buttons into the … button\'s menu, and the ring and the … button take a line over the name; + and / stay together at the bottom with the mode whole', () => {
   /* An OpenCode page as the window lays it out: its name with its variant is 197.4px and Ask before edits 121.3px, too
-     wide for the buttons' line, so the send button is pushed off it. The ring has no room after the name but goes up
-     anyway, onto a line over the name; then the page's own buttons go up after it, one at a time, while the mode is
-     still cut. That makes three lines, the mode whole and + and / at the bottom beside it, the / button not taken up. */
+     wide for the buttons' line, so the send button is pushed off it. Neither the ring nor any of the page's own buttons
+     has room after the name. The own buttons go into the menu; with the mode still cut short, the ring goes up even so,
+     onto a line over the name, and the … button after it. */
   const opencode = sideCellOf({ model: 197.4, mode: 121.3 });
   assert.equal(opencode([]).off, true, 'the send button off the buttons\' line before any step');
   const steps = F.lower(opencode);
-  assert.deepEqual(steps, ['readings', 'icon1', 'icon2', 'icon3']);
-  assert.deepEqual(opencode(steps).lines, [['model'], ['ring', 'info', 'focus', 'sound']]);
+  assert.deepEqual(steps, ['fold', 'readings', 'more-up']);
+  assert.deepEqual(opencode.lines(steps), [['ring', 'more'], ['model'], ['attach', 'slash', 'send']]);
   assert.equal(opencode(steps).modeCut, 0, 'Ask before edits whole');
   /* A Claude Code page at the same width, with a 109.7px name: Manual (72.2px) and Auto (57.7px) take the ring's step
      and then the information button, two lines, the mode whole. */
   for (const mode of [72.2, 57.7]) {
     const cell = sideCellOf({ model: 109.7, mode });
     assert.deepEqual(F.lower(cell), ['readings', 'icon1'], `a ${mode}px mode`);
-    const c = cell(['readings', 'icon1']);
-    assert.deepEqual(c.lines, [['model', 'ring', 'info']]);
-    assert.equal(c.modeCut, 0, `the ${mode}px mode whole`);
+    assert.deepEqual(cell.lines(['readings', 'icon1']), [['model', 'ring', 'info'], ['attach', 'slash', 'focus', 'sound', 'send']]);
+    assert.equal(cell(['readings', 'icon1']).modeCut, 0, `the ${mode}px mode whole`);
   }
-  /* The same OpenCode name with a mode as short as Auto: the ring goes up over the name, then the information button. */
+  /* The same OpenCode name with a mode as short as Auto: the page's own buttons go into the menu and nothing goes up,
+     two lines. */
   const shortMode = sideCellOf({ model: 197.4, mode: 57.7 });
-  assert.deepEqual(F.lower(shortMode), ['readings', 'icon1']);
-  assert.deepEqual(shortMode(['readings', 'icon1']).lines, [['model'], ['ring', 'info']]);
-  /* Where the page does not keep the mode whole, the panel's own steps: the ring, then / with the buttons beside it for
-     a mode that loses more than it shows, and Auto left cut short by no more than it shows. */
-  assert.deepEqual(F.lower(sideCellOf({ model: 197.4, mode: 121.3, whole: false })), ['readings', 'menu']);
+  assert.deepEqual(F.lower(shortMode), ['fold']);
+  assert.deepEqual(shortMode.lines(['fold']), [['model'], ['attach', 'slash', 'ring', 'more', 'send']]);
+  /* Where the page does not keep the mode whole, its own buttons go into the menu and the ring over the name; Auto, cut
+     by no more than it shows, is left as it is once the ring is up. */
+  const legacy = sideCellOf({ model: 197.4, mode: 121.3, whole: false });
+  assert.deepEqual(F.lower(legacy), ['fold', 'readings']);
   const a = sideCellOf({ model: 109.7, mode: 57.7, whole: false });
   assert.deepEqual(F.lower(a), ['readings']);
   assert.ok(a(['readings']).modeCut > 0 && a(['readings']).modeCut <= a(['readings']).modeShown);
@@ -277,27 +225,24 @@ test('in a box where the buttons fit under the model\'s name, as with an editor 
 });
 
 /*
- * The row of a page 346 pixels wide, as it is laid out in the window: the row's inner edges at 22 and 324 pixels, its
- * parts 26 wide with gaps of 2, the send button 4 after the mode. The buttons' line: +, / and the ring, the spacer, the
- * buttons in `more` (the information, Focus view and sound buttons, and a side bar's history button), the cache's watch
- * where `clock`, the mode (`mode` wide as its words need, 32 of it besides the words) and the send button. The model's
- * name (`model` wide) over it, with the ring and the watch after it once they go up. `look(steps)` reads it as
- * composer-fit.js reads the page.
+ * The row of a page 346 pixels wide, as it is laid out in the window: the row's inner edges at 22 and 324 pixels (`right`),
+ * its parts 26 wide with gaps of 2, the send button 4 after the mode. The buttons' line: +, / and the ring, the spacer,
+ * the cache's watch where `clock`, the buttons in `more` (a side bar's history button, the information, Focus view and
+ * sound buttons), the … button once it shows, the mode (`mode` wide as its words need, 32 of it besides the words) and
+ * the send button. The model's name (`model` wide) over it (narrow-row.js). `look(steps)` reads it as composer-fit.js
+ * reads the page, with `ring` where the ring is: its line and its left edge in the window.
  */
 function cellOf({ left = 22, right = 324, model, mode, more = 3, clock = false, whole = true }) {
-  const MODE_OWN = 32;
+  const b = (name, kind = 'left') => ({ name, kind, w: 26 });
+  const own = ['history', 'info', 'focus', 'sound'].slice(4 - more);
+  const row = narrowRow({ width: right - left, page: whole ? 'OpenCode' : 'Codex', parts: [b('attach'), b('slash'), b('ring', 'ring'), { name: 'model', kind: 'model', w: model },
+    { name: 'spacer', kind: 'spacer', w: 0 }, ...(clock ? [{ name: 'clock', kind: 'clock', w: 26 }] : []), ...own.map((n) => b(n, 'own')), b('more', 'more'),
+    { name: 'send', kind: 'send', w: mode + 30, words: mode - 32 }] });
   return (steps) => {
-    const up = steps.includes('readings');
-    const lifted = steps.includes('menu') ? more : Math.min(more, steps.filter((s) => F.ICONS.includes(s)).length);
-    const watch = clock ? 28 : 0;
-    const before = left + 3 * 28 - (up ? 28 : 0);
-    const room = right - 26 - 4 - ((more - lifted) * 28 + (up ? 0 : watch)) - (before + 2);
-    const words = mode - MODE_OWN;
-    const shown = Math.max(0, Math.min(mode, room) - MODE_OWN);
-    const end = left + model + (up ? 28 + watch : 0) + lifted * 28;
-    return { off: room < MODE_OWN, modeCut: Math.max(0, words - shown - 1), modeShown: shown, font: 13, warm: false, readings: 28 + watch,
-      room: right - end, roomNoWord: right - end, wordCut: false, ring: up ? { line: 'model', x: left + model + 2 } : { line: 'buttons', x: left + 2 * 28 },
-      icons: more - lifted, whole };
+    const at = row.places(steps);
+    const lines = row.lines(steps);
+    const modelLine = lines.findIndex((l) => l.includes('model'));
+    return { ...row.look(steps), ring: { line: at.ring.line === modelLine ? 'model' : 'buttons', x: Math.round((left + at.ring.x) * 10) / 10 } };
   };
 }
 
@@ -319,7 +264,7 @@ test('346 pixels wide, the ring goes after the model\'s name where the mode\'s w
   const legacy = cellOf({ model: 197.4, mode: 121.3, more: 4, whole: false });
   assert.deepEqual(F.lower(legacy), ['readings']);
   const ms = legacy(['readings']);
-  assert.ok(ms.modeCut > 0 && ms.modeCut <= ms.modeShown && ms.modeShown + 32 === 102, `cut by no more than it shows (${ms.modeCut} of ${ms.modeCut + ms.modeShown})`);
+  assert.ok(ms.modeCut > 0 && ms.modeCut <= ms.modeShown && Math.abs(ms.modeShown + 32 - 102) < 0.01, `cut by no more than it shows (${ms.modeCut} of ${ms.modeCut + ms.modeShown})`);
   /* The panel's own modes at the same width: Manual 71.2px and Accept edits 99px fit, so nothing moves and the ring
      stays at x 78; a mode wider than the 102px the mode has there takes the step, as the panel's Bypass permissions does. */
   for (const mode of [71.2, 99, 102]) {
@@ -338,18 +283,21 @@ test('346 pixels wide, the ring goes after the model\'s name where the mode\'s w
 
 test('each step is picked from the row as it reads after the steps before it, and it stops at a pick already taken', () => {
   const seen = [];
-  const m = { off: true, modeCut: 0, modeShown: 0, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false };
+  const m = { off: true, modeCut: 0, modeShown: 0, font: 13, warm: false, readings: 0, room: 0, roomNoWord: 0, wordCut: false, spare: 28, slash: 28 };
   assert.deepEqual(F.lower((steps) => { seen.push(steps.join(' ')); return m; }), ['menu']);
   assert.deepEqual(seen, ['', 'menu'], 'each look has the steps taken before it, and menu picked again ends it');
-  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'agents-up', 'agents', 'pills', 'icon1', 'icon2', 'icon3', 'icon4']);
-  const base = { off: false, modeCut: 20, modeShown: 40, font: 13, warm: false, readings: 28, room: 0, roomNoWord: 0, wordCut: false };
+  assert.deepEqual(F.STEPS, ['countdown', 'readings', 'word', 'menu', 'fold', 'more-up', 'more-swap', 'more-swap2', 'more-swap3', 'more-swap4', 'agents-up', 'agents', 'pills', 'icon1', 'icon2', 'icon3', 'icon4']);
+  const base = { off: false, modeCut: 20, modeShown: 40, font: 13, warm: false, readings: 28, room: 0, roomNoWord: 0, wordCut: false, spare: 28, slash: 28 };
   assert.equal(F.next({ ...base, warm: true }, []), 'countdown', 'the warm minutes first');
   assert.equal(F.next({ ...base, room: 28 }, []), 'readings', 'the ring where the model\'s line has room for it');
   assert.equal(F.next({ ...base, readings: 30, room: 10, roomNoWord: 30 }, []), 'word', 'the pill\'s word where leaving it out makes that room');
-  assert.equal(F.next({ ...base, readings: 10, room: 0, roomNoWord: 30, wordCut: true }, []), 'readings',
-    'not where the ring is narrower than what the mode lost: the ring goes up even so, the mode losing much');
+  assert.equal(F.next({ ...base, readings: 10, room: 0, roomNoWord: 30, wordCut: true, spare: 0 }, []), 'readings',
+    'not where the ring is narrower than what the mode lost: the ring goes up even so, the mode losing much, once nothing else has room');
+  assert.equal(F.next({ ...base, readings: 10, room: 0, roomNoWord: 30, wordCut: true, spare: 0, icons: 2, ownNext: 28, more: 28 }, []), 'fold',
+    'the page\'s own buttons go into the menu before that');
   assert.equal(F.next({ ...base, modeCut: 4, modeShown: 80 }, []), null, 'a mode that keeps most of its words stays as it is');
-  assert.equal(F.next({ ...base, modeCut: 50, modeShown: 30, readings: 0 }, []), 'menu', 'the / button for a mode cut by more than it shows');
+  assert.equal(F.next({ ...base, modeCut: 50, modeShown: 30, readings: 0 }, []), 'menu', 'the / button for a mode cut by more than it shows, where it has room');
+  assert.equal(F.next({ ...base, modeCut: 50, modeShown: 30, readings: 0, spare: 20 }, []), null, 'and not where it has none');
   assert.equal(F.next({ ...base, modeCut: 0, wordCut: true }, ['readings']), 'word', 'with the buttons fitting, the pill\'s word where the pill is cut');
   assert.equal(F.next({ ...base, off: true, readings: 0 }, ['menu']), null, 'nothing more to take');
 });
@@ -363,8 +311,8 @@ test("chat.css draws the steps from the bottom up, the buttons' line lowest: the
   assert.match(block, /#tools\[data-lowered~="readings"\] :is\(#ring, \.cl-cache\),\n\s*body\[data-agent\] #tools\[data-lowered~="menu"\] :is\(#slashBtn, #historyBtn, #infoBtn, #focusBtn, #sound\) \{\n\s*order: 3;/);
   assert.match(block, /#tools\[data-lowered\] \.ctx-pill \{\n\s*order: 4;\n\s*box-sizing: border-box;\n\s*\}/, 'the pill keeps its 52px, padding and all, to its own width, cut short before the name');
   assert.match(block, /#tools\[data-lowered~="menu"\] #subBtn \{\n\s*order: 4;\n\s*\}/, 'the subagent filter\'s pill last, after the selection\'s pill');
-  /* On a Claude Code or OpenCode page: the page's own buttons gone up one at a time go where / and its neighbours go, in
-     the page's order, and the subagent filter's pill is on the model's line whatever the steps, last there. */
+  /* On a Claude Code or OpenCode page: the page's own buttons that went up one at a time go where / and its neighbours
+     go, in the page's order, and the subagent filter's pill is on the model's line whatever the steps, last there. */
   assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] > \[data-up\] \{\n\s*order: 3;\n\s*\}/);
   assert.match(block, /body:not\(\[data-agent="Codex"\]\) #tools\[data-lowered\] #subBtn \{\n\s*order: 5;\n\s*\}/);
   assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) #tools #subBtn \{\n\s*order: -2;\n\s*\}/, 'before any step, on the model\'s line too');
@@ -394,4 +342,20 @@ test('the pill keeps its last word apart, and the page loads the script after ch
   /* A wider box takes none of the steps, unless its row goes to the narrow box's lines (composer-fit-wide.test.js). */
   assert.match(SCRIPT, /stageAt\(0, \[\]\);\n\s*if \(composer\.dataset\.fit !== undefined\) delete composer\.dataset\.fit;/, 'each fit starts from stage 0 with no mark');
   assert.match(SCRIPT, /if \(narrow\(\)\) \{ held = null; set\(\[\]\); linesAt = \{ width: composer\.clientWidth, parts: partsKey\(\) \}; set\(F\.lower\(look\)\); return; \}\n\s*set\(\[\]\);/, 'a wide box has none');
+});
+
+test("the mode's words count as cut short once they overflow the select by any part of a pixel, as the page then draws its ellipsis, and the next step is taken for them", () => {
+  /* As read in a window on an OpenCode page 300px wide: Ask before edits is 79.211px of words, its select drawn 79.219px
+     wide while they fit and 79, 78.75 and 78.5px wide as the row lost a quarter pixel at a time, its clientWidth 79 each
+     time. Against that whole-pixel width with a pixel to spare, the row took no step at those widths, and the mode showed
+     "Ask before e…". */
+  assert.equal(F.cutOf(79.211, 79.219), 0, 'words that fit are not cut');
+  assert.equal(F.cutOf(79.211, 79.211), 0);
+  for (const w of [79, 78.75, 78.5]) assert.ok(F.cutOf(79.211, w) > 0, `words 0.2 to 0.7px wider than a ${w}px select are cut`);
+  const m = { off: false, modeCut: F.cutOf(79.211, 79), modeShown: 79, font: 13, warm: false, readings: 0, room: 60, roomNoWord: 60, wordCut: false, whole: true, icons: 2,
+    spare: 60, ownNext: 28 };
+  assert.equal(F.next(m, ['readings', 'icon1']), 'icon2', 'the next of the page\'s own buttons goes up for them');
+  /* The page measures the select's drawn width (composer-fit.js look()), not its clientWidth. */
+  assert.match(SCRIPT, /modeShown = select\.getBoundingClientRect\(\)\.width - px\(c\.paddingLeft\) - px\(c\.paddingRight\) - px\(c\.borderLeftWidth\) - px\(c\.borderRightWidth\);\n\s*modeCut = F\.cutOf\(need, modeShown\);/);
+  assert.doesNotMatch(SCRIPT, /select\.clientWidth/);
 });

@@ -13,7 +13,7 @@
  *     press on an answer, with another button, or on a card already answered is left to the page;
  *   - what Esc and Enter then do: from the message box Esc stops a running turn (only with escapeStops off does it
  *     decline the request), and Enter in the empty box answers the request with its first answer; with the focus on
- *     one of the card's answers Esc declines the request, as before.
+ *     one of the card's answers Esc declines the request.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -26,8 +26,8 @@ const RC = require('../../media/claude-request-card.js');
 const ROOT = path.join(__dirname, '..', '..');
 const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
 
-/* Whether stand-in `n` matches one simple selector of a list: a tag, a tag or nothing with an attribute, the
-   attribute with a value or not. */
+/* Whether stand-in `n` matches one simple selector of a list: a tag, an attribute with or without a tag, and the
+   attribute with or without a value. */
 function matchesOne(n, sel) {
   const m = /^([a-z]*)(?:\[([a-z-]+)(?:="([^"]*)")?\])?$/.exec(sel.trim());
   if (!m) return false;
@@ -36,7 +36,7 @@ function matchesOne(n, sel) {
   if (!Object.prototype.hasOwnProperty.call(n.attrs, m[2])) return false;
   return m[3] === undefined || n.attrs[m[2]] === m[3];
 }
-/* An element of a page: its tag, its parent and attributes, and what the page's code asks of one. */
+/* A stand-in page element: its tag, its parent and attributes, and the methods the page's code calls on it. */
 function node(tag, parent, attrs = {}) {
   const n = {
     tagName: tag.toUpperCase(), parentElement: parent || null, attrs: { ...attrs }, listeners: {}, focused: 0,
@@ -74,14 +74,14 @@ function cardPage() {
   return { body, log, input, card, title, words, allow, inner, deny, row, key, box, folder, link, command };
 }
 
-test('a press on the card leaves the focus where it was anywhere but on its controls, labels, text fields and own stops', () => {
+test('a press on the card leaves the focus where it was, except on its controls, labels, text fields and its own focusable parts', () => {
   const p = cardPage();
   assert.equal(P.pressKeepsFocus(p.words, p.card), true, 'the words of its title');
   assert.equal(P.pressKeepsFocus(p.title, p.card), true, 'its title');
-  assert.equal(P.pressKeepsFocus(p.card, p.card), true, 'the card itself, its room round its parts');
+  assert.equal(P.pressKeepsFocus(p.card, p.card), true, 'the card itself, including the space around its parts');
   assert.equal(P.pressKeepsFocus(p.allow, p.card), false, 'an answer takes the press');
-  assert.equal(P.pressKeepsFocus(p.inner, p.card), false, 'and so it does from inside it');
-  assert.equal(P.pressKeepsFocus(p.key, p.card), false, 'the row of the box for other words, a label, gives the box the focus');
+  assert.equal(P.pressKeepsFocus(p.inner, p.card), false, 'so does a press inside an answer');
+  assert.equal(P.pressKeepsFocus(p.key, p.card), false, 'the label row of the box for other words passes the focus to the box');
   assert.equal(P.pressKeepsFocus(p.box, p.card), false, 'the box for other words');
   assert.equal(P.pressKeepsFocus(p.command, p.card), false, 'a command box the user can change');
   assert.equal(P.pressKeepsFocus(p.folder, p.card), false, 'a part that takes the focus itself');
@@ -129,10 +129,10 @@ test('the page gives the focus back after a press on the card\'s words, and keep
   const a = cardPage();
   const w = wire(a);
   const one = w.press(a.words);
-  assert.equal(one.tabindexDuring, false, 'the card is no stop for the press');
+  assert.equal(one.tabindexDuring, false, 'the card is not a tab stop during the press');
   assert.equal(a.input.focused, 1, 'the message box has the focus back');
-  assert.equal(a.card.attrs.tabindex, '-1', 'and the card its tabindex of -1, for the keyboard');
-  assert.equal(w.timers.length, 1, 'which a timer gives back too, should no click come');
+  assert.equal(a.card.attrs.tabindex, '-1', 'and the card has tabindex -1 again');
+  assert.equal(w.timers.length, 1, 'a timer also restores it if no click follows');
   /* A press that selected words of the card leaves the focus on the log, the words still selected. */
   const b = cardPage();
   const wb = wire(b);
@@ -144,7 +144,7 @@ test('the page gives the focus back after a press on the card\'s words, and keep
   const wc = wire(c);
   wc.doc.activeElement = c.allow;
   wc.press(c.words);
-  assert.equal(c.allow.focused, 1, 'the answer has the focus back');
+  assert.equal(c.allow.focused, 1, 'the focus returns to the answer');
   assert.equal(c.input.focused, 0);
   /* With the focus nowhere, it stays where the press put it. */
   const d = cardPage();
@@ -177,7 +177,7 @@ test('both kinds of request card are wired, and keep their tabindex of -1 for th
   assert.match(PAGE, /entry\.el = el\('div', 'permission q-approval'\);\n\s*entry\.el\.tabIndex = -1;\n\s*keepFocusOnPress\(entry\);/, 'an approval\'s');
 });
 
-test('with the focus left in the message box Esc stops the running turn and Enter in the empty box answers; on an answer Esc declines', () => {
+test('with the focus in the message box, Esc stops the running turn and Enter in an empty box answers the request; with the focus on an answer, Esc declines it', () => {
   /* The page's Esc with a request waiting while the turn runs: stop it, unless escapeStops is off. */
   assert.equal(C.escapeAction({ status: 'waiting', stops: true, request: true }), 'abort', 'from the box: the turn stops');
   assert.equal(C.escapeAction({ status: 'waiting', stops: false, request: true }), 'deny', 'escapeStops off: the request is declined');
@@ -185,7 +185,6 @@ test('with the focus left in the message box Esc stops the running turn and Ente
   assert.equal(RC.cardEscape({ onCard: false }), '', 'the focus off the card: Esc is the page\'s');
   assert.equal(RC.cardEscape({ onCard: true }), 'decline', 'on an answer: the request is declined');
   assert.match(PAGE, /const onCard = CESC && NEW_LOOK && \(act === 'abort' \|\| act === 'deny'\) \? openPermission\(document\.activeElement\) : null;/);
-  /* Enter in the empty box answers the request with its first answer, as it did with the focus on the card. */
   const p = cardPage();
   p.input.value = '';
   assert.equal(P.enterAnswers(p.input, p.input, p.card, false), true);

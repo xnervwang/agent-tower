@@ -157,7 +157,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
         eq([held('a b c d', 'b a n c d'), held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', ['o2']), held('o1 c1 c2 c3', 'c3 o1 c1 c2', ['c3']),
           held('o1 o2 c1 c2 c3', 'o1 c2 o2 c1 c3', []), held('a -a1 b -b1', 'b -b1 a -a1 n'), held('b -b1 a -a1', 'a -a1 b -b1', ['b'])],
         ['a b n c d', 'o1 c1 o2 c2 c3', 'c3 o1 c1 c2', 'o1 o2 c1 c2 c3', 'a -a1 b -b1 n', 'a -a1 b -b1'],
-        'held, the rows keep the order they are drawn in and a new one goes where the model puts it; one that closed goes among the closed rows, and one that opened among the open ones, while the others stay put, even one the model has moved since (c2); a sub-agent moves with its row');
+        'with the order held (heldOrder), the rows keep the order they are drawn in and a new one goes where the model puts it; one that closed goes among the closed rows, and one that opened among the open ones, while the others stay put, even one the model has moved since (c2); a sub-agent moves with its row');
       }
       const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
       const dimmed = (fg, bg, least) => {
@@ -239,7 +239,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await say({ kind: 'create', id: 8, sourceId: 'codex', where: 'tab' });
       list.create = rec('create');
       eq([early, view.sent], [[], [{ type: 'created', id: 7 }, { type: 'created', id: 8 }]],
-        'a numbered create is answered with its number once it is done, and once it failed, and not before');
+        'a numbered create gets its number back when it finishes or fails, not earlier');
     }
     /* A refused rename sends the unchanged model again, which the page redraws the row from. */
     view.sent.length = 0;

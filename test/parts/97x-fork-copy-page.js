@@ -5,9 +5,10 @@
 'use strict';
 /*
  * The bookmarks a copy of a conversation takes over (chat/src/ui/fork-marks.js): a page's bookmark, kept by the id of
- * the reply it is on, is named by the record of the user message the reply follows and its place among the replies
- * after it; the copy's records name the same message in the copy, and the copy's view finds the reply again under its
- * own ids. The page tells the host its bookmarks, and takes those of a copy (chat/media/chat.js).
+ * the row it is on, is named by the record of the user message the row follows and its place among the rows of its
+ * kind after it (a turn's last reply, any other block of reply, a turn's error); the copy's records name the same
+ * message in the copy, and the copy's view finds the row again under its own ids. The page tells the host its
+ * bookmarks, and takes those of a copy (chat/media/chat.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,10 +26,22 @@ module.exports = async ({ eq, root }) => {
     user(ids[10], 't4', 'm3'), text(ids[11], 't4'),
   ];
   const original = view(Array.from({ length: 12 }, (_, i) => `i${i + 1}`));
-  eq([...M.bookmarkable(original)], ['i3', 'i5'],
-    'a reply that can be bookmarked is its turn\'s last row of text once the turn has its figures; a quiet one, or one of a turn still coming in, is not');
-  eq(M.named(original, ['i5', 'i3', 'i9', 'i12', 'i1']), [{ messageId: 'm1', nth: 0 }, { messageId: 'm1', nth: 1 }],
-    'a bookmark is named by the record of the message before its reply and which reply after that message it is');
+  eq([...M.bookmarkable(original)], ['i3', 'i5', 'i12'],
+    'a reply that shows can be bookmarked, one of a turn still coming in included; a quiet one cannot');
+  eq(M.named(original, ['i5', 'i3', 'i9', 'i12', 'i1']), [{ messageId: 'm1', nth: 0 }, { messageId: 'm1', nth: 1 }, { messageId: 'm3', text: 0 }],
+    'a bookmark is named by the record of the message before its reply and which turn\'s last reply after that message it is, or else which block of reply');
+  /* A turn of m4 with three blocks of reply, a failed turn, and a turn that went on with no new message. */
+  const kinds = [user('k1', 'u1', 'm4'), text('k2', 'u1'), { id: 'k3', kind: 'tool', turn: 'u1' }, text('k4', 'u1', { quiet: true }), text('k5', 'u1'),
+    { id: 'k6', kind: 'tool', turn: 'u1' }, text('k7', 'u1'), figures('k8', 'u1'),
+    { id: 'k9', kind: 'notice', turn: 'u2', turnError: true, text: 'API Error' }, figures('k10', 'u2'), text('k11', 'u3'), figures('k12', 'u3')];
+  eq(M.named(kinds, ['k2', 'k5', 'k7', 'k9', 'k11']),
+    [{ messageId: 'm4', text: 0 }, { messageId: 'm4', text: 2 }, { messageId: 'm4', nth: 0 }, { messageId: 'm4', error: 0 }, { messageId: 'm4', nth: 1 }],
+    'each kind counts apart: a block of reply by the blocks after the message, quiet ones counted, a turn\'s error by the errors, a turn\'s last reply by the last replies');
+  eq(M.placed(kinds, [{ messageId: 'm4', nth: 1 }, { messageId: 'm4', text: 3 }, { messageId: 'm4', error: 0 }, { messageId: 'm4', text: 1 }]),
+    { ids: ['k7', 'k9', 'k11'], left: [{ messageId: 'm4', text: 1 }] },
+    'a turn\'s last reply is found by its block too; the failed turn moves no last reply along; a quiet block is no place');
+  eq(M.copied([{ messageId: 'm4', text: 2 }, { messageId: 'm4', error: 0 }, { messageId: 'm4', text: 2 }], { m4: 'c4' }), [{ messageId: 'c4', text: 2 }, { messageId: 'c4', error: 0 }],
+    'a copy takes a block\'s and an error\'s bookmark by the same place');
   eq(M.named([text('i1', 't0'), figures('i2', 't0'), user('i3', 't1'), text('i4', 't1'), figures('i5', 't1')], ['i1', 'i4']), [],
     'a reply before any message, or after one with no record, has no name to go over by');
   const records = { m1: 'c1', m2: 'c2' };

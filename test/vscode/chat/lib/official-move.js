@@ -7,7 +7,7 @@
  * Moving the conversations of Claude Code's panel to Agent Tower (chat/src/host/official-tabs.js), for
  * test/vscode/chat/run.js on the fake backend, in a window of its own on a home of its own that first starts with a
  * stand-in of Claude Code Plus, one of the extensions Agent Tower replaces, installed beside Agent Tower. A stand-in of
- * a Claude Code panel tab is a webview tab of Claude Code's panel's view type, its conversation a process of the
+ * a Claude Code panel tab is a webview tab with the view type of Claude Code's panel, its conversation a process of the
  * extension host that a session record of Claude Code's names as the panel's, as the panel's own claude would be.
  *
  * The first start, with no such tab, takes the question as asked and notes the replaced extension. The command Move
@@ -17,7 +17,7 @@
  * the window reloaded then, as a user does who follows the notice to reload after an uninstall, the next start opens
  * the conversation in Agent Tower's chat page. The stand-in's conversation has a transcript made up for the test, as
  * one a message was sent in has. A stand-in tab in the second editor group whose conversation has none, as a Claude Code
- * tab no message was sent in, is moved too: the question says it has no message yet, and a new Claude Code conversation
+ * tab with no message sent, is moved too: the question says it has no message yet, and a new Claude Code conversation
  * opens in that group, its chat page and not one that says the conversation could not be opened. With no such tab the
  * command says there is nothing to move, in a notification shown whole, with an OK button.
  */
@@ -26,7 +26,7 @@ const MOVE = 'agentTower.chat.moveOfficialTabs';
 /* The stand-in tab's conversation, an id made up for the test. */
 const SESSION = '5f0c2a71-3d4e-4b6f-8a19-c7d2e4f60b38';
 const TITLE = 'Stand-in Claude Code tab';
-/* The conversation of a stand-in tab no message was sent in, which has no transcript, and that tab's title, as Claude
+/* The conversation of a stand-in tab with no message sent, which has no transcript, and that tab's title, as Claude
    Code's panel names a new tab. */
 const EMPTY = '9b3e6d24-7a1c-4f58-b2e0-5d8c1f7a4e93';
 const EMPTY_TITLE = 'Claude Code';
@@ -49,7 +49,7 @@ const TRUST = `const e = vscode.extensions.getExtension("xnervwang.agent-tower")
 /* The group of the stand-in Claude Code panel tab titled `arg`, 0 with none. Agent Tower's tab of a new Claude Code
    conversation has the same title, so only a tab of the panel's view type counts. */
 const GROUP_OF = 'const g = vscode.window.tabGroups.all.find((x) => x.tabs.some((t) => t.label === arg && t.input instanceof vscode.TabInputWebview && /claudeVSCodePanel$/.test(String(t.input.viewType || "")))); return g ? g.viewColumn : 0;';
-/* The session record of a stand-in process a reload left behind, removed. */
+/* Removes the session record a stand-in process left behind after a reload. */
 const DROP_RECORD = `const fs = require('fs'), os = require('os'), path = require('path');
   fs.rmSync(path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'sessions', arg + '.json'), { force: true }); return true;`;
 /* In the window: the notification that holds `text`, how it is drawn. */
@@ -122,7 +122,7 @@ async function run(t) {
   /* The workspace's folder trusted for Claude Code first: a Claude Code conversation the move opens here would
      otherwise ask about it in a dialog that waits over every question after it. */
   const trusted = await w.call(TRUST).catch((e) => String(e));
-  check(trusted === true, 'the workspace\'s folder is trusted for Claude Code, so that the pages of the conversations moved here ask nothing', trusted);
+  check(trusted === true, 'the workspace\'s folder is trusted in Claude Code\'s own record of trusted folders, so that the pages of the conversations moved here do not ask', trusted);
 
   /* The first start, beside the stand-in of Claude Code Plus, with no tab to move. */
   const first = await until(async () => { const s = await stateOf(); return s && s.asked ? s : null; }, 60000, 500) || await stateOf();
@@ -186,11 +186,11 @@ async function run(t) {
     const tabGone = await until(async () => ((await w.call('return !vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.label === arg));', TITLE).catch(() => false)) ? true : null), 10000, 200);
     const openEarly = await w.call(CHAT_TAB, SESSION).catch(() => null);
     check(!!written && tabGone === true && openEarly === false,
-      'Move to Agent Tower closes the tab and writes the move down, the conversation not open here yet while the tab\'s process has not ended', { state: written || await stateOf(), tabGone, openEarly });
+      'Move to Agent Tower closes the tab and writes the move down, and the conversation does not open here while the tab\'s process has not ended', { state: written || await stateOf(), tabGone, openEarly });
     await w.reload();
     await towerUp();
     const done = await until(async () => { const st = await stateOf(); return (await w.call(CHAT_TAB, SESSION).catch(() => false)) && st && Array.isArray(st.pending) && !st.pending.length ? st : null; }, 90000, 500);
-    check(!!done, 'the start after the reload opens the conversation in Agent Tower\'s chat page, and no move is left written down',
+    check(!!done, 'the start after the reload opens the conversation in Agent Tower\'s chat page and finishes the written-down move',
       { state: await stateOf(), tab: await w.call(CHAT_TAB, SESSION).catch(() => null) });
     if (done) {
       await shot('om3-moved-after-reload', { on: page(), features: ['moving official tabs'],
@@ -200,27 +200,28 @@ async function run(t) {
   }
   if (standIn) { try { process.kill(standIn); } catch (_) { /* ended */ } await w.call(DROP_RECORD, standIn).catch(() => {}); }
 
-  /* A tab no message was sent in, in the second group: its conversation has no transcript. */
+  /* A tab with no message sent, in the second group: its conversation has no transcript. */
   await quiet();
   const before = new Set(((await w.call(CHAT_TABS).catch(() => [])) || []).map((x) => x.id));
   const groups = await w.call(SECOND_GROUP).catch((e) => String(e));
   check(groups === 2, 'the window has a second editor group', groups);
-  await w.call(STAND_UP, { session: EMPTY, title: EMPTY_TITLE, column: 2 }).catch((e) => check(false, 'the stand-in of a Claude Code tab no message was sent in opens', String(e)));
+  await w.call(STAND_UP, { session: EMPTY, title: EMPTY_TITLE, column: 2 }).catch((e) => check(false, 'the stand-in for a Claude Code tab with no message sent opens', String(e)));
   const group = await until(async () => (await w.call(GROUP_OF, EMPTY_TITLE).catch(() => 0)) || null, 10000, 250);
-  check(group === 2, 'the stand-in of a Claude Code tab no message was sent in opens in the second editor group', group);
+  check(group === 2, 'the stand-in for a Claude Code tab with no message sent opens in the second editor group', group);
   await sleep(1000);
   await w.call(RUN_MOVE);
-  /* Waited for longer than it may take, so that a question that comes late says how late. */
+  /* Waits longer than the question should take, so that a late question shows how late it is. */
   const askAt = Date.now();
   const emptyAsk = await asked(60000);
   const askedIn = Date.now() - askAt;
   check(!!emptyAsk && askedIn <= 30000 && /1 tab in Claude Code's panel holds a conversation/.test(emptyAsk) && /It has no message yet\. Close it there and open a new conversation in Agent Tower's chat page\?/.test(emptyAsk),
-    'the command asks about the tab no message was sent in within 30 s, saying it has no message yet and that a new conversation opens in Agent Tower\'s chat page', { askedIn, question: emptyAsk });
+    'the command asks about the tab with no message sent within 30 s, saying it has no message yet and that a new conversation opens in Agent Tower\'s chat page', { askedIn, question: emptyAsk });
   if (emptyAsk) {
     await shot('om5-empty-asks', { on: page(), features: ['moving official tabs'],
       expect: `A modal dialog over the window titled "${QUESTION}", with the buttons Move to Agent Tower and Cancel. Its detail reads "1 tab in Claude Code's panel holds a conversation that Agent Tower cannot continue while it is open there. It has no message yet. Close it there and open a new conversation in Agent Tower's chat page?" Behind it, in the right-hand editor group, an editor tab titled "${EMPTY_TITLE}". No error.` });
     await page().locator('.monaco-dialog-box .monaco-button', { hasText: 'Move to Agent Tower' }).first().click();
-    /* A new Agent Tower chat tab, in the group the tab was in, for a conversation other than the tab's. */
+    /* Waits for a new Agent Tower chat tab in the group the moved tab was in, holding a conversation other than that
+       tab's. */
     const made = await until(async () => {
       const tabs = (await w.call(CHAT_TABS).catch(() => [])) || [];
       const gone = !(await w.call(GROUP_OF, EMPTY_TITLE).catch(() => 1));
@@ -243,11 +244,11 @@ async function run(t) {
     }
     const pending = await stateOf();
     check(!!chat && !failed.length && !!pending && Array.isArray(pending.pending) && !pending.pending.length,
-      'its tab shows the chat page of a new Claude Code conversation, no page says the conversation could not be opened, and no move is left written down',
+      'its tab shows the chat page of a new Claude Code conversation, no page says the conversation could not be opened, and the written-down move is finished',
       { chat: !!chat, failed, pending: pending && pending.pending });
     if (made) {
       await shot('om6-empty-moved', { on: page(), features: ['moving official tabs'],
-        expect: `The right-hand editor group shows an editor tab of Agent Tower's chat page for a new Claude Code conversation, its tab with Claude Code's icon: the page of an empty conversation as New Conversation opens one, or, on a machine where Claude Code is not signed in, its sign-in page. No tab titled "${EMPTY_TITLE}" of Claude Code's panel. Not: a page that reads "This conversation could not be opened". No dialog.` });
+        expect: `The right-hand editor group shows an editor tab of Agent Tower's chat page for a new Claude Code conversation, the tab showing Claude Code's icon: an empty conversation's page, as New Conversation opens it, or Claude Code's sign-in page on a machine where Claude Code is not signed in. No tab titled "${EMPTY_TITLE}" of Claude Code's panel. Not: a page that reads "This conversation could not be opened". No dialog.` });
     }
     if (made) await w.call(CLOSE_CHAT_TAB, made.id).catch(() => {});
   }

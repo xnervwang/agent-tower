@@ -69,8 +69,8 @@ test('on a Codex page chat.js writes a running command whole, and its box does n
   const PAGE = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
   assert.match(PAGE, /const live = !!CT && shell && it\.state === 'running';\n[\s\S]{0,1200}?\n\s*let fold = shell && !entry\.outAll && !live \? foldOf\(result\) : null;/,
     'not first folded to its first lines, which the Codex timeline would write over');
-  assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && entry\.item\.state === 'running' && P\.isShell\(entry\.item\.name\)\)\n\s*&& P\.partCut\(/,
-    'a click on it opens nothing while it runs on a Codex page');
+  assert.match(PAGE, /const cut = \(\) => !\(CT && entry\.item && P\.isShell\(entry\.item\.name\)\)\n\s*&& P\.partCut\(/,
+    'a click on it opens nothing on a Codex page, while it runs or once it is done, nor on its output');
 });
 
 test('output for a call the page does not know, or an empty delta, changes nothing', () => {

@@ -5,11 +5,11 @@
 'use strict';
 /*
  * src/host/restored-front.js: a chat tab VS Code restored as the window opened, which it asks this extension host to
- * resolve, is put under a resource that carries its conversation's title before its page is made: a tab of the same
+ * resolve, is reopened under a resource that has its conversation's title before its page is made: a tab of the same
  * conversation opens in the same group and place, pinned or a preview and sticky as it was, in front of its group, the
  * focus where it was, and the old one closes. Each tab is looked at the first time it is resolved; one whose resource
- * carries the title already, whose title is not known or that has no tab is left to get its page, and so is one the
- * new tab did not open for.
+ * carries the title already, whose title is not known or that has no tab is left to get its page, and so is one the new
+ * tab did not open for.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -38,7 +38,7 @@ function world({ open = true, unknown = false, steal = false } = {}) {
       calls.push({ cmd, path: uri.path, viewType, column, opts });
       if (!open) return;
       const g = [g1, g2][column];
-      /* A VS Code that gives the focus to the group the tab opens in, whatever it is told. */
+      /* A VS Code that moves the focus to the group the tab opens in, even when asked to leave the focus alone. */
       if (steal) for (const x of [g1, g2]) x.isActive = x === g;
       const made = { input: { uri }, label: uri.path.split('/').slice(2).join('/'), isActive: !opts.inactive, isPreview: !opts.pinned, isPinned: !!opts.sticky, group: g };
       if (made.isActive) for (const x of g.tabs) x.isActive = false;
@@ -61,7 +61,7 @@ function world({ open = true, unknown = false, steal = false } = {}) {
 const settle = () => new Promise((r) => setTimeout(r, 20));
 const names = (g) => g.tabs.map((t) => [t.input.uri.path, t.isActive]);
 
-test('the restored tab in front of the active group is put under its title in its place, in front, with the focus', async () => {
+test('the restored tab in front of the active group reopens under its title in the same place, in front and focused', async () => {
   const w = world();
   let kept = 0;
   assert.equal(w.front.take(uriOf('a', 'New conversation'), () => { kept++; }, async () => ({ draft: 'Half a thought' })), true, 'its page is not made where it is');
@@ -88,7 +88,7 @@ test('in a group that is not the active one, it keeps the focus where it is; a p
   assert.deepEqual(w.g2.tabs[0].isPinned, true);
 });
 
-test('a tab whose resource has its title, whose title is not known, or that was not restored gets its page where it is', async () => {
+test('a tab gets its page where it is when its resource already has the title, its title is not known, or it was not restored', async () => {
   const w = world();
   assert.equal(w.front.take(uriOf('c', 'Title c'), () => {}), false, 'its resource has its title already');
   assert.equal(w.front.take(uriOf('f', 'file'), () => {}), false, 'not a chat tab of a conversation');
@@ -102,7 +102,7 @@ test('a tab whose resource has its title, whose title is not known, or that was 
   assert.equal(w.calls.length, 0);
 });
 
-test('when no tab opens under its title, the restored one gets its page where it is', async () => {
+test('when no tab opens under its title, the restored tab gets its own page', async () => {
   const w = world({ open: false });
   let kept = 0;
   assert.equal(w.front.take(uriOf('a', 'New conversation'), () => { kept++; }), true);
@@ -111,7 +111,7 @@ test('when no tab opens under its title, the restored one gets its page where it
   assert.match(w.said()[0], /gets its page where it is/);
 });
 
-test('should VS Code give the focus to the group the new tab opens in, it is put back where it was', async () => {
+test('when VS Code moves the focus to the group the new tab opens in, the focus is put back', async () => {
   const w = world({ steal: true });
   assert.equal(w.front.take(uriOf('b', 'New conversation'), () => {}), true);
   await settle();
@@ -127,15 +127,15 @@ test('should VS Code give the focus to the group the new tab opens in, it is put
   await settle();
   later.g1.isActive = false;
   later.g2.isActive = true;
-  assert.ok(await (async () => { for (let i = 0; i < 40 && !later.focused.length; i++) await new Promise((r) => setTimeout(r, 25)); return later.focused.length; })(), 'the focus going there later is put back too');
+  assert.ok(await (async () => { for (let i = 0; i < 40 && !later.focused.length; i++) await new Promise((r) => setTimeout(r, 25)); return later.focused.length; })(), 'when the focus moves there later, it is put back too');
   assert.deepEqual([later.focused, later.g1.isActive], [[1], true]);
   assert.match(later.said().pop(), /^the focus went to group 2 as the page of b was made there, and was put back in group 1$/);
 });
 
-test('a restored tab is named by the title the window knows, unless that is only New conversation, else by the one the record kept', () => {
+test('a restored tab takes the title the window knows, or the title in the record when the window only knows New conversation', () => {
   assert.equal(titleFor('Port the parser', 'Older name'), 'Port the parser');
   assert.equal(titleFor('New conversation', 'Port the parser'), 'Port the parser', 'a list read before the conversation\'s own title says New conversation');
   assert.equal(titleFor('', 'Port the parser'), 'Port the parser');
-  assert.equal(titleFor('', 'New conversation'), '', 'the record saying New conversation knows no title either');
+  assert.equal(titleFor('', 'New conversation'), '', 'when the record also says New conversation, there is no title');
   assert.equal(titleFor('', ''), '');
 });

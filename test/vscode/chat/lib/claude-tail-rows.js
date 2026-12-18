@@ -4,18 +4,18 @@
 
 'use strict';
 /*
- * Two parts of a Claude Code page's log as the Claude Code panel's new look lays them out, for test/vscode/chat/run.js,
- * each drawn from view-model items the step gives the page (a reset), in a dark and a light theme:
+ * Two parts of a Claude Code page's log, laid out as in the Claude Code panel's new look, for test/vscode/chat/run.js.
+ * This step draws each from view-model items it gives the page (a reset), in a dark and a light theme:
  *   running calls  a turn with Read, Grep, Glob, WebFetch, WebSearch and an MCP call running at once, 300px and 240px
  *                  wide so that some rows wrap to two lines, and again once they have all ended: from the last line of
  *                  each row's words to the first line of the next the room is the same, a row of two lines adding
  *                  only its second line (media/tool-file-row.css, media/claude-call-heads.css). Once they have ended
- *                  the Web search row, a search whose result lists no pages, shows that result in its box at once, as
+ *                  the Web search row, whose result lists no pages, shows that result in its box at once, as
  *                  the panel's does (media/claude-web-search.js), so the room under it is not compared; no other row
  *                  above the last shows a box
- *   agent caret    an Agent call whose subagent has ended, its row closed and opened, with the pointer on it and away:
- *                  never more than one caret after its title, one while the row is open or pointed at, none while it
- *                  is closed and the pointer is away, the caret clear of the title's last letter
+ *   agent caret    an Agent call whose subagent has ended, its row closed and then open, each with the pointer on it
+ *                  and away from it: never more than one caret after its title, one while the row is open or pointed
+ *                  at, none while it is closed and the pointer is away, the caret clear of the title's last letter
  *                  (media/claude-sub-rows.css, media/claude-running-rows.css)
  * The theme and the layout are put back as they were.
  */
@@ -76,7 +76,7 @@ function agentTurn(t0) {
   ];
 }
 
-/* In the page: each call row of the log, its tool's name and the box of its head's text. */
+/* In the page: each call row of the log, with its tool's name and the box around its head's text. */
 function readCalls() {
   const log = document.getElementById('log');
   const lines = (root) => {
@@ -115,7 +115,7 @@ function readCalls() {
   };
 }
 
-/* In the page: the Agent row, whether it is open, the carets after its title that show, and the end of the title. */
+/* In the page: the Agent row, whether it is open, the carets shown after its title, and where the title ends. */
 function readCaret() {
   const row = document.querySelector('#log .tool.agent-row') || document.querySelector('#log .tool[data-tool="Agent"]');
   if (!row) return null;
@@ -170,7 +170,7 @@ async function run(t) {
       if (!check(!!opened && !!opened.id, `a new ${p.agent} conversation opens in a tab for its call rows`, opened)) { if (opened) await opened.done(); continue; }
       const find = () => frameWith(page, `body[data-agent="${p.agent}"] #input`, 20000, opened.id);
       try {
-        /* Six calls running at once, then ended: the same room between each row's words and the next row's. */
+        /* Six calls running at once, then ended. */
         for (const [name, kind] of THEMES) {
           await theme(name);
           for (const w of [300, 240, 0]) {
@@ -184,8 +184,8 @@ async function run(t) {
                 || await f.evaluate(readCalls).catch(() => null);
               const where = `${w ? `${w}px` : 'editor-wide'}, ${kind}, ${ended ? 'ended' : 'running'}`;
               if (!check(!!r && r.rows.length === CALLS.length, `${where}: the six calls are drawn as rows`, r)) { if (w) await closeFile(); continue; }
-              /* The rows above the last that show a box under their head: none while the calls run, the Web search
-                 row alone once they have ended (a search whose result lists no pages opens its box at once). */
+              /* The rows above the last that show a box under their head: none while the calls run, only the Web
+                 search row once they have ended. */
               const boxed = r.rows.slice(0, -1).filter((x) => x.box).map((x) => x.name);
               const wantBoxed = ended ? ['WebSearch'] : [];
               check(boxed.join('|') === wantBoxed.join('|'),
@@ -203,7 +203,7 @@ async function run(t) {
           }
         }
 
-        /* An Agent row whose subagent has ended: one caret at most, after its title, clear of it. */
+        /* An Agent row whose subagent has ended. */
         for (const [name, kind] of THEMES) {
           await theme(name);
           for (const w of [300, 0]) {

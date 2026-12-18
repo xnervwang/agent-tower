@@ -9,19 +9,29 @@
  * so no model is called and nothing signs in; the workspace folder is marked trusted as Claude Code records it, with
  * the engine's own trustFolder(), since the page would otherwise ask first. New Claude Code Conversation opens a tab, a
  * message typed in its box starts the stand-in's turn, and once the turn has ended the page has a row for each of its
- * calls, Bash, Read and Agent, named by the tool and by the command's description, the file or the subagent, the
- * Bash row open on its command and what it printed, as Claude Code's panel shows a Bash row, and under the Agent row, with
- * nothing opened, the subagent's own words on a row of the log's line, as the panel's new look draws a subagent's
- * messages while the turn that waits for it runs. No part of the log is drawn as one that could not be shown (Something
- * went wrong, Couldn't show this part.), and the page logs no error while it draws the turn. The channel setting and the
- * tab are put back as they were.
+ * calls, Bash, Read and Agent, each named by its tool and by what it acts on: the command's description, the file or
+ * the subagent. The Bash row is open on its command and what it printed, as in Claude Code's panel, and under the Agent
+ * row, with nothing opened, the subagent's words are on a row of their own, with a dot on the log's line, as the
+ * panel's new look draws a subagent's messages while the turn that waits for it runs. No part of the log shows the
+ * placeholder for a part that could not be drawn (Something went wrong, Couldn't show this part.), and the page logs no
+ * error while it draws the turn. A second turn (stand-in-turns/claude-agent-step-names.js) has a subagent call
+ * PowerShell, TodoWrite and an MCP tool: under its Agent row each of those calls is named as the panel names its row.
+ * A third turn (stand-in-turns/claude-tool-aliases.js) calls Task, Agent's older name, whose subagent calls ToolSearch
+ * and SendUserFile, then ToolSearch and two SendUserFile calls of its own: the Task call's row is named Agent, neither
+ * ToolSearch has a row, in the log or among the subagent's steps, and each SendUserFile is "Send" with the names of the
+ * files it sends, each a link to its file, or SendUserFile for the one that sends none, as the panel names them. The
+ * channel setting and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');
 const { TURN } = require('../helper/claude-stand-in');
+const NAMED = require('../helper/stand-in-turns/claude-agent-step-names');
+const ALIASED = require('../helper/stand-in-turns/claude-tool-aliases');
 
 const STAND_IN = path.join(__dirname, '..', 'helper', 'claude-stand-in.js');
 const ASK = 'Show me the three calls.';
+const NAMES_ASK = 'List the scripts with a subagent.';
+const ALIASES_ASK = 'Send me the chart and the notes.';
 const BROKEN = /Something went wrong|Couldn't show this part|Error rendering content/;
 
 /* Records, in the page, what it logs as an error and what it throws, from now on. */
@@ -42,10 +52,11 @@ function readPage() {
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
   const rows = [...document.querySelectorAll('#log .tool:not(.other)')].map((r) => ({
     name: text(r.querySelector('.tool-name')), summary: text(r.querySelector('.tool-summary')), dir: text(r.querySelector('.tool-dir')),
+    links: [...r.querySelectorAll('.tool-head .tool-summary a.file-link')].map((a) => ({ text: text(a), path: a.dataset.path || '' })),
     state: (r.className.match(/\bstate-(\w+)/) || [])[1] || '', shown: r.getClientRects().length > 0 && !r.classList.contains('turn-hidden'),
     open: r.classList.contains('open'), shownText: (r.innerText || '').replace(/\s+/g, ' ').trim(),
     steps: [...r.querySelectorAll(':scope > .agent-steps > .agent-step')].filter((s) => s.getClientRects().length > 0).map((s) => ({
-      cls: s.className, text: (s.innerText || '').replace(/\s+/g, ' ').trim(), left: Math.round(s.getBoundingClientRect().left),
+      cls: s.className, text: (s.innerText || '').replace(/\s+/g, ' ').trim(), name: text(s.querySelector('.step-name')), left: Math.round(s.getBoundingClientRect().left),
       dot: (() => { const d = getComputedStyle(s, '::before'); return { width: d.width, radius: d.borderRadius }; })() })),
     nameLeft: Math.round((r.querySelector('.tool-head .tool-name') || r).getBoundingClientRect().left) }));
   return { agent: document.body.dataset.agent || '', status: document.body.dataset.status || '', rows,
@@ -121,6 +132,39 @@ async function run(t) {
       'that row starts where the call\'s name starts, with a dot on the log\'s line in front of it', sub && { steps: sub.steps, nameLeft: sub.nameLeft });
     await shot('cb1-claude-tool-rows', { features: ['claude tool rows'], part: '#workbench\\.parts\\.editor',
       expect: `A Claude Code chat tab: the message "${ASK}", the reply "${TURN.opening}", then three call rows, each with a green dot on the line down the left side and its time over it: "Bash" with "${TURN.bash.description}", open on its command "${TURN.bash.command}" and its output "${TURN.bash.output}" under it; "Read" with "${TURN.read.file}" in the colour of links; "Agent" with "${TURN.agent.description}" on one line, how long the subagent took or "Finished" and a small scroll icon at its right, its start and end times under it and no box under it, and below it, after a gap, a grey dot on the same line down the left side with the subagent's words "${TURN.agent.reply}" in the text's colour, the line running from the Agent row's dot to that grey dot; and at the end the reply "${TURN.closing}". No red card saying "Something went wrong" anywhere.` });
+
+    // CB5. A subagent's calls under its Agent row are named as Claude Code's panel names their rows: PowerShell by its
+    // own name, TodoWrite "Update todos", an MCP tool by its server and then its words after a dot.
+    const before = seen.rows.length;
+    await f.fill('#input', `[turn:claude-agent-step-names] ${NAMES_ASK}`);
+    await f.press('#input', 'Enter');
+    const named = await until(async () => { const r = await f.evaluate(readPage); return r.status === 'idle' && r.log.includes(NAMED.RUN.closing) ? r : null; }, 60000, 500);
+    const subs = named ? named.rows.slice(before).filter((r) => r.name === 'Agent') : [];
+    const calls = subs.length === 1 ? subs[0].steps.filter((s) => s.cls.includes('step-call')).map((s) => s.name) : null;
+    check(!!calls && calls.length === NAMED.STEPS.length && calls.every((n, i) => n === NAMED.STEPS[i]),
+      `under the second Agent row the subagent's calls are named ${NAMED.STEPS.map((n) => `"${n}"`).join(', ')}, as the panel names their rows`,
+      { calls, rows: named ? named.rows.slice(before) : null });
+
+    // CB6. A Task call (Agent's older name) is named Agent; a ToolSearch has no row, in the log or under the Agent row;
+    // a SendUserFile is "Send" and the names of its files, each a link to its file, or SendUserFile when it names none.
+    const before2 = named ? named.rows.length : seen.rows.length;
+    await f.fill('#input', `[turn:claude-tool-aliases] ${ALIASES_ASK}`);
+    await f.press('#input', 'Enter');
+    const aliased = await until(async () => { const r = await f.evaluate(readPage); return r.status === 'idle' && r.log.includes(ALIASED.RUN.closing) ? r : null; }, 60000, 500);
+    const rows = aliased ? aliased.rows.slice(before2).filter((r) => r.shown) : [];
+    check(rows.length === ALIASED.ROWS.length && rows.every((r, i) => r.name === ALIASED.ROWS[i].name && (i === 0 ? r.summary.includes(ALIASED.ROWS[i].summary) : r.summary === ALIASED.ROWS[i].summary)),
+      `the third turn's calls have the rows ${ALIASED.ROWS.map((r) => `"${r.name}${r.summary ? ` ${r.summary}` : ''}"`).join(', ')}, and none named Task, Search tools or ToolSearch`,
+      { rows: rows.map((r) => ({ name: r.name, summary: r.summary })) });
+    const send = rows[1] || null;
+    const linked = ALIASED.ROWS[1].links;
+    check(!!send && send.links.length === linked.length && send.links.every((l, i) => l.text === path.basename(linked[i]) && l.path.replace(/\\/g, '/').endsWith(`/${linked[i]}`)),
+      `the "Send" row's ${linked.map((f) => `"${path.basename(f)}"`).join(' and ')} are each a link to its file`, send && send.links);
+    const steps = rows[0] ? rows[0].steps.filter((x) => x.cls.includes('step-call')) : null;
+    check(!!steps && steps.length === ALIASED.STEPS.length && steps.every((x, i) => x.name === ALIASED.STEPS[i].name && x.text.includes(ALIASED.STEPS[i].words)),
+      `under the Agent row the subagent's calls are ${ALIASED.STEPS.map((x) => `"${x.name} ${x.words}"`).join(', ')} alone: no row for its ToolSearch`,
+      steps);
+    await shot('cb6-claude-tool-aliases', { features: ['claude tool rows'], part: '#workbench\\.parts\\.editor',
+      expect: `A Claude Code chat tab ending with the message "${ALIASES_ASK}" and three call rows, each with a green dot on the line down the left side: "Agent" with "${ALIASED.RUN.task.description}", and under it, on the same line, the subagent's call "Send" with "chart.png" and its words "${ALIASED.RUN.reply}"; "Send" with "chart.png, notes.txt", the two names in the colour of links; "SendUserFile" with nothing after it; then the reply "${ALIASED.RUN.closing}". Not: a row or a step named Task, Search tools or ToolSearch, or "Send user file".` });
   } finally {
     page.off('console', onConsole);
     if (id) await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', id).catch(() => false);

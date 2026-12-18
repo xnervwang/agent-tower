@@ -11,13 +11,13 @@
  * claude program, on an empty conversation in a tab.
  *
  * In the window's dark theme as it is, and then with the theme's text colour made a middling grey (#8c8c8c, a lightness
- * of about .64, which the panel lifts to .79 in a dark theme and holds to .5 in a light one) in a dark and a light theme,
- * the hairline, the strong hairline and a quiet button's edge are the panel's, and not the grey's 11%; the line under
- * the page's header is the hairline. The message box's edge at rest is not a hairline: it is the page's mark, the
- * orange of a Claude Code page's part of the extension's icon (#ff8a5b, the deeper #c35422 in a light theme), 30% into
- * the box's own ground (chat.css #composer, --box-at-rest). In a dark and a light high contrast theme the lines and the
- * box's edge are the contrast border. The colours wanted are worked out in the page from the theme's colours as the
- * panel works its own out. The theme and the colour customizations are put back as they were.
+ * of about .64, which the panel lifts to .79 in a dark theme and holds to .5 in a light one) in a dark and a light
+ * theme, the hairline, the strong hairline and a quiet button's edge have the panel's colours, not 11% of the grey; the
+ * line under the page's header is the hairline. The message box's edge at rest is not a hairline: it is the page's
+ * mark, the orange of the Claude Code part of the extension's icon (#ff8a5b, the deeper #c35422 in a light theme), 30%
+ * into the box's own ground (chat.css #composer, --box-at-rest). In a dark and a light high contrast theme the lines
+ * and the box's edge are the contrast border. The expected colours are computed in the page from the theme's colours,
+ * as the panel computes its own. The theme and the colour customizations are put back as they were.
  */
 const C = require('./t2-cards');
 const { rgba } = require('./claude-diff-sides');
@@ -47,7 +47,6 @@ function readLines() {
   const box = document.getElementById('composer');
   const mode = document.getElementById('mode');
   const k = (e) => e && getComputedStyle(e);
-  /* The box's edge at rest: a Claude Code page's mark 30% into the box's ground, the contrast border in high contrast. */
   const mark = theme === 'light' ? '#c35422' : '#ff8a5b';
   const boxRest = theme.startsWith('hc') ? of(19) : box ? `color-mix(in srgb, ${mark} 30%, ${k(box).backgroundColor})` : 'transparent';
   return {

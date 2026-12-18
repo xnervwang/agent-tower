@@ -52,7 +52,7 @@ test('an MCP call\'s row, the editor\'s problems among them, has nothing under i
   /* Any MCP call is marked, the editor's problems too, whose row is not an MCP tool's row. */
   assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-call', NEW_LOOK && AGENT === 'Claude Code' && \/\^mcp__\/\.test\(String\(item\.name \|\| ''\)\)\);/);
   assert.match(PAGE, /const waiting = item\.state === 'running' && !!item\.permissionItem;/);
-  assert.match(PAGE, /const blank = entry\.el\.classList\.contains\('mcp-call'\) && \(waiting \|\| \(!!declined && !declined\.reason\)\);\s*entry\.el\.classList\.toggle\('mcp-blank', blank\);/);
+  assert.match(PAGE, /const blank = entry\.el\.classList\.contains\('mcp-call'\) && \(waiting \|\| \(!!declined && !result\)\);\s*entry\.el\.classList\.toggle\('mcp-blank', blank\);/);
   /* Such a row opens nothing, so it says nothing of opening. */
   assert.match(PAGE, /entry\.el\.classList\.toggle\('mcp-blank', blank\);\s*if \(blank\) \{ entry\.head\.title = ''; entry\.head\.removeAttribute\('aria-expanded'\); \}/);
 });

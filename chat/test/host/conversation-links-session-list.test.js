@@ -161,7 +161,7 @@ test("a click on a conversation only the session list has opens it as the row do
     'a row the session list no longer has goes to Agent Tower');
 });
 
-test("the first page to open does not build the session list's rows in its own task: they are read once, in a task after it", async () => {
+test("the first page to open does not read the session list's rows synchronously: they are read once, in a later task", async () => {
   const c = core({ rows: [row('codex', CODEX_CLOSED, 'Codex closed')] });
   let reads = 0;
   const snapshot = c.sessionHistory.snapshot;
@@ -174,9 +174,9 @@ test("the first page to open does not build the session list's rows in its own t
   /* The list changes as the page's conversation opens (its row is open here now). */
   c.fireHistory();
   c.fireHistory();
-  assert.deepEqual([reads, c.listening()], [0, 1], 'the page follows the list without reading its rows in the same run of code');
+  assert.deepEqual([reads, c.listening()], [0, 1], 'the page listens to the list but does not read its rows synchronously');
   await settle(20);
-  assert.equal(reads, 1, "the rows are read once in a task of their own, with the list's changes meanwhile, before the list's usual wait");
+  assert.equal(reads, 1, "the rows are read once, in a separate task that also takes the list's changes made meanwhile, before the list's usual wait");
   assert.ok(l.current().list.some((e) => e.sessionId === CODEX_CLOSED), 'and the page links what the list has');
   l.dispose();
 });

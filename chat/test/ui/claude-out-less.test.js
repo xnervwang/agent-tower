@@ -4,12 +4,13 @@
 
 'use strict';
 /*
- * The foot of a command's output box on any agent's page once it shows the whole output where no other fold draws
- * one, a short listing's and a failed command's, and every long one's on a Codex page (media/claude-out-less.js,
- * media/claude-out-less.css and their wiring in media/chat.js and src/ui/page-files.js), as the Claude Code panel's new
- * look has it: Show less, its arrow pointing up, with Open in editor at its right; Show less folds the box back to its
- * count of more lines, or to Show more while a line is cut, the button keeping the focus and its place in the view; a
- * held Enter or Space does nothing more. The fold over an output's middle and a long listing's keep their own Show less.
+ * The foot a command's output box gets on any agent's page when it shows the whole output and no other fold gives it
+ * one: the box of a short listing, of a failed command, and on a Codex page of every long output
+ * (media/claude-out-less.js, media/claude-out-less.css and their wiring in media/chat.js and src/ui/page-files.js), as
+ * the Claude Code panel's new look has it: Show less, its arrow pointing up, with Open in editor at its right; Show
+ * less folds the box back to its count of more lines, or to Show more while a line is cut, the button keeping the focus
+ * and its place in the view; a held Enter or Space does nothing more. The fold over an output's middle and a long
+ * listing's keep their own Show less.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -200,15 +201,15 @@ test('Show less\'s arrow points up and is not read out on every page, its words 
   /* On a Claude Code or OpenCode page claude-out-fold.css draws the arrow as the new look's caret, by a rule that comes
      first in its cascade: it names the box, one class more than this one. */
   const FOLD = fs.readFileSync(path.join(ROOT, 'media', 'claude-out-fold.css'), 'utf8');
-  assert.ok(FOLD.includes('body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after'), 'the caret there, by a rule that names the box');
+  assert.ok(FOLD.includes('body:not([data-agent="Codex"]) .tool-out .out-more.out-foot-less::after'), 'claude-out-fold.css has that rule');
   /* claude-out-tail.css draws the page's other Show less by its own class, which this one does not take. */
   assert.ok(!CSS.replace(/\/\*[\s\S]*?\*\//g, '').includes('.out-less'), 'no rule of the other Show less');
 });
 
 /* ---------- the page ---------- */
 
-test('the page folds a whole output again with this Show less on every page, where no other fold draws one', () => {
-  assert.match(PAGE, /const OF = window\.ClaudeOutLess \? window\.ClaudeOutLess : null;/, 'on a Codex and an OpenCode page too, not on a Claude Code page alone');
+test('every agent\'s page folds a whole output back with this Show less', () => {
+  assert.match(PAGE, /const OF = window\.ClaudeOutLess \? window\.ClaudeOutLess : null;/, 'on a Codex and an OpenCode page too');
   const m = PAGE.match(/function showOutput\(entry, result\) \{[\s\S]*?\n {2}\}\n/);
   assert.ok(m, 'showOutput is found');
   const body = m[0];
@@ -221,7 +222,7 @@ test('the page folds a whole output again with this Show less on every page, whe
   assert.match(press[0], /if \(OF && OF\.isLess\(more\) && !\('whole' in more\.dataset\)\) \{\n\s*OF\.fold\(entry, more, e\.detail === 0, \(\) => \{\n\s*entry\.outAll = false;\n\s*entry\.outPresses = 0;[\s\S]*?\}, log\);\n\s*return;\n\s*\}/,
     'Show less folds it, a key\'s press having no pointer\'s click count, the log keeping the button in place; Find in session\'s whole output is left to the page');
   assert.ok(press[0].indexOf('OF.fold(') < press[0].indexOf("const whole = 'whole' in more.dataset;"), 'before the page\'s own presses');
-  assert.match(press[0], /showOutput\(entry, declined \? declined\.reason : entry\.item\.result \|\| ''\);\n\s*\/\*[^*]*\*\/\n\s*if \(OF && OF\.isLess\(more\)\) OF\.shown\(more, e\.detail === 0\);/,
+  assert.match(press[0], /showOutput\(entry, P\.resultShown\(AGENT, entry\.item, declined\)\);\n\s*\/\*[^*]*\*\/\n\s*if \(OF && OF\.isLess\(more\)\) OF\.shown\(more, e\.detail === 0\);/,
     'turned into Show less, the button keeps the focus');
   assert.match(PAGE, /!entry\.outMore\.hidden && !\(OF && OF\.isLess\(entry\.outMore\)\)\);/, 'a box that shows the whole output does not open in an editor for this button');
 });

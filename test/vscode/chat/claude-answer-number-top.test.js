@@ -3,11 +3,11 @@
 // All rights reserved.
 
 'use strict';
-/* Checks how the window step claude-answer-number-top reads where an answer's number is drawn, on pictures made here
-   of a lit answer: its fill, the 1px ring inside its edge that follows its 6px corners, the figure "1" and a first
+/* Checks how the window step claude-answer-number-top finds the rows an answer's number is drawn in, on pictures made
+   here of a lit answer: its fill, the 1px ring inside its edge that follows its 6px corners, the figure "1" and a first
    letter on the same rows. In a window zoomed out to level -2 (a screen pixel is 1.44 page pixels) the answer is cut
-   out of the window's picture from the screen pixel its corner is in, at every place of that corner within a screen
-   pixel; at level 0 the picture is of the answer alone. */
+   out of the window's picture starting at the screen pixel that holds its corner, for each position of the corner
+   within a screen pixel; at level 0 the picture is of the answer alone. */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { inkRows, cutAnswer, inkOfAnswer } = require('./lib/claude-answer-number-top');
@@ -30,7 +30,7 @@ function inside(x, y, l, t, r, b, rad) {
 }
 
 /* A picture `w` by `h` pixels, each `px` page pixels, of the answer whose box is `bb` (page pixels) on the card: its
-   box, its ring and its corners laid on whole pixels as the screen lays an edge, the ring one pixel wide, and each
+   box, its ring and its corners on whole pixels, as the screen draws an edge, the ring one pixel wide, and each
    pixel the mean of 4 by 4 points in it. */
 function picture(w, h, px, bb) {
   const L = Math.round(bb.x / px), T = Math.round(bb.y / px), R = Math.round((bb.x + bb.width) / px), B = Math.round((bb.y + bb.height) / px);
@@ -55,7 +55,7 @@ function picture(w, h, px, bb) {
   return { width: w, height: h, data };
 }
 
-/* The answer's corner at each place within one screen pixel of (20, 10) screen pixels, `steps` places each way. */
+/* `steps` by `steps` places of the answer's corner across the screen pixel at (20, 10). */
 function places(px, steps) {
   const out = [];
   for (let i = 0; i < steps; i++) for (let j = 0; j < steps; j++) out.push({ x: 20 * px + (i / steps) * px, y: 10 * px + (j / steps) * px, width: ANSWER.width, height: ANSWER.height });
@@ -64,7 +64,7 @@ function places(px, steps) {
 
 const PX = 1.44;
 
-test('in a zoomed-out window the number of a lit answer is read in the rows of its first letter, wherever the answer falls in its screen pixels', () => {
+test('in a zoomed-out window the number of a lit answer is read in the rows of the words\' first letter, wherever the answer falls in its screen pixels', () => {
   const lineTop = ANSWER.borderTop + ANSWER.padTop;
   const off = [];
   for (const bb of places(PX, 12)) {
@@ -78,8 +78,8 @@ test('in a zoomed-out window the number of a lit answer is read in the rows of i
 });
 
 test('these pictures put the ring where a column 3px in from the cut\'s left reads the fill under it as ink', () => {
-  /* The reading before the ground was taken between the number and the words: rows of the number's column against
-     the pixel 3px in from the left of the picture cut out. */
+  /* A reading that takes the ground from the pixel 3px in from the left of the picture cut out instead of between the
+     number and the words: rows of the number's column against that pixel. */
   const lineTop = ANSWER.borderTop + ANSWER.padTop;
   let off = 0;
   for (const bb of places(PX, 12)) {
@@ -88,10 +88,10 @@ test('these pictures put the ring where a column 3px in from the cut\'s left rea
       Math.min(ANSWER.height - 2, lineTop + ANSWER.lineHeight + PX) + shift.y);
     if (!r || r.top - shift.y < FIGURE.top - 2 * PX || r.bottom - shift.y > FIGURE.bottom + 2 * PX) off++;
   }
-  assert.ok(off > 0, 'some places of the answer put that column on the ring');
+  assert.ok(off > 0, 'at some places of the answer the ring falls under that column');
 });
 
-test('at level 0 the number is read in the rows of its first letter in a picture of the answer alone', () => {
+test('at level 0 the number is read in the rows of the words\' first letter in a picture of the answer alone', () => {
   for (const scale of [1, 2]) {
     const bb = { x: 0, y: 0, width: ANSWER.width, height: ANSWER.height };
     const img = picture(Math.ceil(ANSWER.width * scale), Math.ceil(ANSWER.height * scale), 1 / scale, bb);

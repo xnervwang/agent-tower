@@ -233,7 +233,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(logged(custom, ANSWERED));
     eq([custom.control.state.configWrites, custom.control.state.commands.filter((c) => c[0] === 'workbench.action.openSettings')],
       [[['agentTower.tokenMode', 'custom']], [['workbench.action.openSettings', choice.settingsQuery([CLAUDE().id])]]],
-      'Custom from the notice opens the Settings editor on the feature settings of the extensions it is for');
+      'Custom in the notice opens the Settings editor on the feature settings of the extensions the notice covers');
     custom.close();
     const b = noticeHost({});
     await until(logged(b, ANSWERED));
@@ -244,7 +244,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     listed.control.state.onQuickPick = (qp) => qp.hide();
     await until(logged(listed, ANSWERED));
     eq([listed.control.state.quickPicks.length, listed.control.state.configWrites], [1, []], 'closing the list it opens changes nothing either');
-    eq(listed.control.state.quickPicks[0].placeholder, 'What Claude Code Plus may add to the agent\'s context', 'the list names the extension that adds to the context');
+    eq(listed.control.state.quickPicks[0].placeholder, 'What Claude Code Plus may add to the agent\'s context', 'the list\'s placeholder names the extension that adds to the context');
     listed.close();
   }
   {
@@ -254,7 +254,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq([said[0], said[1], said.every((p) => p.length <= choice.PLACEHOLDER_MAX), said[3], said[4]],
       ['What Agent Tower may add to the agent\'s context', 'What Codex and Agent Tower may add to the agent\'s context', true,
         'What each extension may add to the agent\'s context', 'What each extension may add to the agent\'s context'],
-      'the list\'s box names the extensions while that is at most 60 characters, and says each extension otherwise');
+      'the list\'s box names the extensions when that fits in 60 characters, and says each extension otherwise');
   }
   {
     const home = tmp('shared-two');
@@ -284,8 +284,8 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
 
   /* ── The first install with the chat pages: the ask over their message box ── */
-  /* Nothing is asked as the window starts, as an extension is installed, or as it starts again: the first message a chat
-     page sends puts the ask up (api.tokenAsk.raise(), from chat/src/host/token-ask.js). */
+  /* Nothing is asked when the window starts, when an extension is installed, or when the window starts again: the first
+     message a chat page sends puts the ask up (api.tokenAsk.raise(), from chat/src/host/token-ask.js). */
   const CARD = choice.cardWords(['Agent Tower']);
   const notices = (w) => w.control.state.said.filter((s) => s.message.startsWith(choice.ASK_HEAD)).length;
   const settled = (w) => () => w.memento.get(choice.START_KEY) === 'asked';
@@ -296,7 +296,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.fireExtensions();
     await wait(20);
     eq([notices(a), a.memento.get(choice.START_KEY), a.api.tokenAsk.now()], [0, 'new', null],
-      'with the chat pages a first install shows no notice as the window starts or an extension is installed, and asks nothing yet');
+      'with the chat pages a first install shows no notice and asks nothing yet');
     a.close();
     const again = host({ memento: a.memento });
     await wait(20);
@@ -310,7 +310,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     eq(CARD, { title: 'Choose which Agent Tower features run', detail: 'Some features add text to the agent\'s context and use tokens. '
       + 'You can change this later from the token mode entry in the status bar.' }, 'the card asks the notice\'s question, its words under it');
     eq([a.api.tokenAsk.raise(), a.api.tokenAsk.now(), changes], [true, { ...CARD, busy: false }, [{ ...CARD, busy: false }]],
-      'a chat page\'s first message puts the ask up, and its pages are told');
+      'a chat page\'s first message puts the ask up, and the pages are notified');
     eq([a.api.tokenAsk.raise(), changes.length], [false, 1], 'later messages put up nothing more');
     eq(await a.api.tokenAsk.answer('more'), 'more', 'Learn More answers');
     eq([a.control.state.external, a.api.tokenAsk.now(), a.memento.get(choice.START_KEY)], [[choice.TOKEN_COSTS], { ...CARD, busy: false }, 'new'],
@@ -319,7 +319,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     a.control.state.onQuickPick = (qp) => { during = a.api.tokenAsk.now(); qp.hide(); };
     eq(await a.api.tokenAsk.answer('choose'), '', 'Choose a Mode... with the list closed answers nothing');
     eq([during && during.busy, a.api.tokenAsk.now(), a.control.state.configWrites, a.memento.get(choice.START_KEY)], [true, { ...CARD, busy: false }, [], 'new'],
-      'while the list is open the card waits; closed, the card is back as it was and nothing is written');
+      'while the list is open the card shows as busy; once the list is closed, the card is back as it was and nothing is written');
     a.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
     eq(await a.api.tokenAsk.answer('choose'), 'essential', 'Choose a Mode... with a mode picked');
     eq([a.control.state.configWrites, a.memento.get(choice.START_KEY), a.api.tokenAsk.now(), changes[changes.length - 1]],
@@ -352,7 +352,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   }
   {
     const set = host({ config: { 'agentTower.tokenMode': 'interface' } });
-    eq([set.api.tokenAsk.raise(), set.api.tokenAsk.now()], [false, null], 'a first install whose user settings hold a mode already asks nothing on the pages');
+    eq([set.api.tokenAsk.raise(), set.api.tokenAsk.now()], [false, null], 'a first install whose user settings already hold a mode asks nothing on the pages');
     await until(settled(set));
     eq(set.memento.get(choice.START_KEY), 'asked', 'and records the mode as chosen');
     set.close();
@@ -365,7 +365,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const early = host({});
     early.control.state.onQuickPick = (qp) => qp.accept(qp.items.find((i) => i.mode === 'essential'));
     await early.control.state.handlers['agentTower.chooseTokenMode']();
-    eq([early.memento.get(choice.START_KEY), early.api.tokenAsk.raise()], ['asked', false], 'and before the card comes up, so it never does');
+    eq([early.memento.get(choice.START_KEY), early.api.tokenAsk.raise()], ['asked', false], 'a mode picked before the card comes up answers it too, so the card never shows');
     early.close();
     const hand = host({});
     hand.api.tokenAsk.raise();
@@ -385,7 +385,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const other = host({});
     other.api.tokenAsk.raise();
     await other.memento.update(choice.START_KEY, 'asked');
-    eq(other.api.tokenAsk.now(), null, 'answered in another window of the same profile, the card goes once this one looks again');
+    eq(other.api.tokenAsk.now(), null, 'once the ask is answered in another window of the same profile, the card goes away the next time this window checks');
     other.close();
   }
 

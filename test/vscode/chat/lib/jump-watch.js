@@ -72,7 +72,7 @@ function watch(cfg) {
   if (cfg.until && Date.now() > cfg.until) return false;
   let L = cfg.layout || cfg.layouts.tower;
   if (window.__jw && window.__jw.on) return true;
-  const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], cap: cfg.cap || 200000 };
+  const st = { on: true, mark: cfg.mark || 'start', frame: 0, t0: 0, last: {}, moves: [], changes: [], marks: [], frames: [], sizes: [], lasts: [], cap: cfg.cap || 200000 };
   window.__jw = st;
   const r2 = (v) => Math.round(v * 100) / 100;
   /* Shown: laid out and not hidden, by display or by visibility, as a page holds its row of buttons back while it
@@ -124,8 +124,11 @@ function watch(cfg) {
     mark(document.querySelector('[data-app-action-timeline-scroll]'), 'log');
     return true;
   }
+  /* The name of the row log.lastGap was read from on this frame (read() sets it), '' where none was. */
+  let lastName = '';
   /* The values of this frame, by name. */
   function read() {
+    lastName = '';
     const q = (s) => document.querySelector(s);
     if (L.find === 'official') officialParts();
     const v = {};
@@ -175,7 +178,10 @@ function watch(cfg) {
          message jumps. */
       let last = log.lastElementChild;
       while (last && !shown(last)) last = last.previousElementSibling;
-      if (last && foot && shown(foot)) put('log.lastGap', foot.getBoundingClientRect().top - last.getBoundingClientRect().bottom);
+      if (last && foot && shown(foot)) {
+        put('log.lastGap', foot.getBoundingClientRect().top - last.getBoundingClientRect().bottom);
+        lastName = last.dataset && last.dataset.id ? `${nameOf(last)}[${last.dataset.id}]` : nameOf(last);
+      }
       /* Rows' sides: the first row's left and width, the message column. */
       const first = [...log.children].find((e) => shown(e) && e.getBoundingClientRect().width > 0);
       if (first) { const p = first.getBoundingClientRect(); put('log.rowLeft', p.left); put('log.rowWidth', p.width); }
@@ -214,6 +220,7 @@ function watch(cfg) {
       if (was === undefined || Math.abs(was - v[k]) >= 0.01) { if (st.moves.length < st.cap) st.moves.push({ f, k, v: v[k] }); st.last[k] = v[k]; }
     }
     for (const k of Object.keys(st.last)) if (!(k in v)) { if (st.moves.length < st.cap) st.moves.push({ f, k, v: null }); delete st.last[k]; }
+    if (lastName !== st.lastName) { st.lastName = lastName; if (st.lasts.length < st.cap) st.lasts.push({ f, name: lastName }); }
   }
   st.markAt = (name) => { st.mark = name; st.marks.push({ f: st.frame + 1, name }); };
   st.marks.push({ f: 1, name: st.mark });
@@ -292,13 +299,14 @@ function frames() {
   return st && st.on ? st.frame : -1;
 }
 /* Stops the watch and returns its record: { frames: [ms of each frame], moves: [{ f, k, v }], changes: [{ f, kinds,
-   status }], marks: [{ f, name }], sizes: [{ f, w, h }] (the page's size from frame f on), px }. */
+   status }], marks: [{ f, name }], sizes: [{ f, w, h }] (the page's size from frame f on), lasts: [{ f, name }] (the row
+   log.lastGap is read from, from frame f on), t0, px }. */
 function stop() {
   const st = window.__jw;
   if (!st) return null;
   st.on = false;
   window.__jw = null;
-  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, sizes: st.sizes, t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames, moves: st.moves, changes: st.changes, marks: st.marks, sizes: st.sizes, lasts: st.lasts, t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 /* When each frame of this frame (VS Code's page for a webview) was shown or hidden: [{ at, n, id, shown }]. */
 function framesSeen() {
@@ -308,7 +316,7 @@ function framesSeen() {
 function peek() {
   const st = window.__jw;
   if (!st) return null;
-  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), sizes: st.sizes.slice(), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
+  return { frames: st.frames.slice(), moves: st.moves.slice(), changes: st.changes.slice(), marks: st.marks.slice(), sizes: st.sizes.slice(), lasts: st.lasts.slice(), t0: st.t0abs || 0, px: 1 / (window.devicePixelRatio || 1) };
 }
 
 /* ---- in the test ---- */
@@ -324,6 +332,14 @@ async function install(page, ms = 300000, maxMs = 120000) {
 /* Starts a watch of layout `name` in frame `f`, now. */
 function begin(f, name = 'tower', first = 'start') {
   return f.evaluate(watch, { layout: LAYOUTS[name], mark: first });
+}
+
+/* The least move of a part that the screen can show in watch `got`: one screen pixel in the page's pixels (`px`, which
+   is 1 / devicePixelRatio), and never less than EPS. A window zoomed out, as on a macOS runner (run.js fitZoom), has
+   page pixels smaller than screen pixels: there a scroll offset is a whole number of screen pixels, and a part that
+   rounds to the screen pixel above or below moves by more than EPS page pixels. */
+function pixel(got) {
+  return Math.max(EPS, got && got.px > 0 ? got.px : 0);
 }
 
 /* The value of each part on each frame, rebuilt from the moves: { key: [[frame, value], ...] } with a value of null
@@ -350,10 +366,11 @@ function heardIn(got, a, b) {
 const among = (key, only) => !only || !only.length || only.some((p) => key === p || key.startsWith(p));
 
 /*
- * The jumps in what a watch kept (stop() or peek()), each { kind, key, from, to, frames, ms, at, mark, heard }:
+ * The jumps in what a watch kept (stop() or peek()), each { kind, key, from, to, frames, ms, at, f, till, mark, heard }:
  * `kind` 'back' or 'unasked' as the head of this file says; `from` where the part was, `to` where it went (for 'back'
  * the farthest it went), `frames` and `ms` how long it stayed away (for 'back'), `at` the time of the move in ms from
- * the watch's start, `mark` what the step was doing, and `heard` what changed on the page in the frames before.
+ * the watch's start, `f` its frame and `till` the frame it came back or turned on, `mark` what the step was doing, and
+ * `heard` what changed on the page in the frames before.
  * `only` limits the parts to those whose names start with one of its prefixes; `from` and `to` limit the frames to
  * those of the marks named (the frames from the start of the first such mark to the end of the last).
  */
@@ -378,7 +395,7 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
         if (Math.abs(vj - base) > Math.abs(far - base)) far = vj;
       }
       if (back !== null) {
-        out.push({ kind: 'back', key, from: base, to: far, frames: back - f1, ms: msOf(got, back) - t1, at: t1, mark: markOf(got, f1), heard: heardIn(got, f1 - CAUSE_FRAMES, back) });
+        out.push({ kind: 'back', key, from: base, to: far, frames: back - f1, ms: msOf(got, back) - t1, at: t1, f: f1, till: back, mark: markOf(got, f1), heard: heardIn(got, f1 - CAUSE_FRAMES, back) });
       }
       void f0;
     }
@@ -395,7 +412,7 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
         if (vj === null || prev === null || msOf(got, fj) - t1 > backMs) break;
         if (Math.abs(vj - base) < eps) break;
         if (Math.sign(vj - prev) === -dir && Math.abs(vj - prev) > eps) {
-          out.push({ kind: 'flicker', key, from: base, to: v1, then: vj, frames: fj - f1, ms: msOf(got, fj) - t1, at: t1, mark: markOf(got, f1), heard: heardIn(got, f1 - CAUSE_FRAMES, fj) });
+          out.push({ kind: 'flicker', key, from: base, to: v1, then: vj, frames: fj - f1, ms: msOf(got, fj) - t1, at: t1, f: f1, till: fj, mark: markOf(got, f1), heard: heardIn(got, f1 - CAUSE_FRAMES, fj) });
           break;
         }
       }
@@ -406,7 +423,7 @@ function jumps(got, { only = null, marks = null, eps = EPS, backMs = BACK_MS } =
       const base = pts[i - 1][1];
       if (base === null || v1 === null || Math.abs(v1 - base) <= eps || !inMarks(f1)) continue;
       if (heardIn(got, f1 - CAUSE_FRAMES, f1).length) continue;
-      out.push({ kind: 'unasked', key, from: base, to: v1, frames: 0, ms: 0, at: msOf(got, f1), mark: markOf(got, f1), heard: [] });
+      out.push({ kind: 'unasked', key, from: base, to: v1, frames: 0, ms: 0, at: msOf(got, f1), f: f1, till: f1, mark: markOf(got, f1), heard: [] });
     }
   }
   return out.sort((a, b) => a.at - b.at || (a.key < b.key ? -1 : 1));
@@ -517,6 +534,33 @@ function shapes(got, names = null, { eps = EPS } = {}) {
 /* A line for a shape that differs at a width (shapes), for the notes. */
 const sayShape = (d) => `at ${d.w}px ${d.key}: ${d.now} for ${d.frames} frame${d.frames === 1 ? '' : 's'} from ${d.at}ms while "${d.mark}", ${d.settled} once laid out`;
 
+/*
+ * The frames around jump `j` (jumps()) of watch `got`, one line each, for the run's notes: from `before` frames before
+ * its move to `after` frames after it came back or turned, at most `max` lines. Each line has the frame's time from the
+ * watch's start and its number, what the step was doing, the kinds of change heard on it, every part among `only`
+ * (prefixes, all where it is empty) that moved on it with its new value (and `-` where it went), and the row
+ * log.lastGap was read from where that changed.
+ */
+function trace(got, j, { only = null, before = 3, after = 3, max = 80 } = {}) {
+  if (!got || !j || !Number.isFinite(j.f)) return [];
+  const a = Math.max(1, j.f - before), b = Math.min(got.frames.length, (Number.isFinite(j.till) ? j.till : j.f) + after);
+  const at = new Map();
+  for (const m of got.moves) if (m.f >= a && m.f <= b && among(m.k, only)) { if (!at.has(m.f)) at.set(m.f, []); at.get(m.f).push(m); }
+  const heard = new Map();
+  for (const c of got.changes) if (c.f >= a && c.f <= b) heard.set(c.f, c.kinds);
+  const rows = new Map();
+  let row = '';
+  for (const l of got.lasts || []) { if (l.f <= a) row = l.name; else if (l.f <= b) rows.set(l.f, l.name); }
+  const out = [`frame ${a}: last row ${row || '(none)'}`];
+  for (let f = a; f <= b && out.length < max; f++) {
+    const ms = at.get(f), h = heard.get(f), r = rows.get(f);
+    if (!ms && !h && r === undefined) continue;
+    const parts = (ms || []).map((m) => `${m.k}=${m.v === null ? '-' : m.v}`);
+    out.push(`${msOf(got, f)}ms f${f} "${markOf(got, f)}"${h ? ` heard ${h.join('+')}` : ''}${r !== undefined ? ` last row ${r || '(none)'}` : ''}${parts.length ? `: ${parts.join(' ')}` : ''}`);
+  }
+  return out;
+}
+
 /* Describes a jump in one line for the run's notes. */
 function say(j) {
   const how = j.kind === 'back' ? `${j.from} -> ${j.to} and back in ${j.frames} frames (${j.ms}ms)`
@@ -542,4 +586,4 @@ function unseenBefore(got, from) {
   return { ...got, marks: [{ f: 1, name: 'unseen' }, { f: from, name: at }, ...got.marks.filter((m) => m.f > from)] };
 }
 
-module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, framesSeen, install, begin, tracks, jumps, paths, moved, turned, spanOf, shapes, sayShape, seenFrom, unseenBefore, say };
+module.exports = { EPS, BACK_MS, LAYOUTS, watch, mark, frames, stop, peek, framesSeen, install, begin, pixel, tracks, jumps, paths, moved, turned, spanOf, shapes, sayShape, seenFrom, unseenBefore, say, trace };

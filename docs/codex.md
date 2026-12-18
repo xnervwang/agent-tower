@@ -152,7 +152,7 @@ To see where Codex runs, open the menu in the **Work locally** row above the mes
 
 The [background pill](chat.md#context-and-background-work) sits after **IDE context**, at the end of the controls on the left, so nothing else in the row moves when it appears or disappears, as it does each time the turn starts or ends a command. In a narrow message box, where the model has a line of its own above the buttons, the pill goes at the end of the model's line, or on a line of its own above it when the model's line is full. The buttons stay at the bottom of the box either way.
 
-As the row under the message box runs out of room, three controls switch to icons to keep the row on one line. **IDE context** drops its label first, then **Plan** (or [**Goal**](#goals) when it takes the place of **Plan**), then the approval mode menu. This keeps the message box at the same height as the page narrows or the background pill appears. Only if the row still does not fit with all three labels hidden do five controls move to the next line: the [information, **Focus** and note buttons](chat.md#finding-your-way-in-a-conversation), the background pill and the [context ring](#the-context-ring). The ring stays at the right end of that line. Even if there is room for labels, the approval mode menu, **Plan** and **Goal** show only their icons when the row is 440 pixels wide or less. **IDE context** shows only its icon at 325 pixels or less.
+As the row under the message box runs out of room, three controls switch to icons to keep the row on one line. **IDE context** drops its label first, then **Plan** (or [**Goal**](#goals) when it takes the place of **Plan**), then the approval mode menu. This keeps the message box at the same height as the page narrows or the background pill appears. Only if the row still does not fit with all three labels hidden do five controls move to the start of the next line, in this order: the [information, **Focus** and note buttons](chat.md#finding-your-way-in-a-conversation), the [context ring](#the-context-ring) and the background pill. The ring keeps its place when the pill appears or disappears. In a narrow message box, the information, **Focus** and note buttons go into the **More actions** (**…**) menu when the line of buttons has no room for them. Even if there is room for labels, the approval mode menu, **Plan** and **Goal** show only their icons when the row is 440 pixels wide or less. **IDE context** shows only its icon at 325 pixels or less.
 
 ### Find a command
 
@@ -192,7 +192,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | `Codex asks` | The questions in a reply. The row starts open; answer a question in your next message |
 | A question card with Codex's options, and `Codex answers this itself if you do not.` | A question Codex asks while it works. Choose an option or write your own answer, or press Enter to answer with the first option, as on Codex's own page: in the empty message box, or on the card. A question that comes in while the keyboard is in no text box puts the focus on its first option; while you type in the message box, the focus stays there. If you do not answer within 90 seconds, as in Codex's own page, Codex goes on without your answer and the card says `Codex went on without your answer`. The card counts down the seconds left (`Codex answers this itself in <n>s if you do not.`) only when Codex gives that time. When you reopen the conversation, the card shows the answer you gave |
 | `Codex’s plan` and the plan's title | The plan Codex proposes in [plan mode](#plan-mode) |
-| `Thinking…` with the summary under it | What the model is thinking about, as it writes it. The row stays open while the model thinks and folds to `Thought for <n>s` once it is done; click it to open it again. If you open or fold it yourself while the model thinks, it stays as you left it |
+| `Thinking…` with the summary under it | What the model is thinking about, as it writes it. The row stays open while the model thinks and folds to `Thought for <n>s` once it is done; click it to open it again. If you open or fold it yourself while the model thinks, it stays as you left it. In a conversation narrower than about 600 pixels, the row shows its time without the model, as the line under a reply does |
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
 | `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |
 | A hook's words on the right, with **Hook feedback** under them | What a hook told Codex to carry on with. Click the words to read the whole text; **Hook feedback** opens the hooks in [Codex Settings](#codex-settings) |
@@ -248,7 +248,7 @@ The menu omits **Ask for approval** when requirements rule it out and greys out 
 
 If requirements say the conversation's model must use automatic review, where Codex reviews actions itself, Agent Tower switches the conversation to **Approve for me**. It is the only mode you can choose.
 
-When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it. If you are typing in the message box or another field, such as the Find bar, the focus stays there, and Enter in the message box sends what you typed instead of answering. Codex's own page hides the message box while a request waits; Agent Tower keeps it, so a request does not take the focus from it while you type. After you answer a request and none is left waiting, the focus returns to the message box. If the box is still empty when the next request comes, the focus moves to that request's **Allow once**, so you can press Enter for each request in turn.
+When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it, as on Codex's own page. This happens even while you are typing in the message box, and what you typed stays in the box. If the keyboard is in another field, such as the Find bar, the focus stays there. After you answer a request and none is left waiting, the focus returns to the message box.
 
 ### Automatic review
 
@@ -262,7 +262,7 @@ To allow one retry, type `/approve` and choose an action from the ten latest den
 
 If automatic review denies too many requests in one turn, Codex ends the turn. The log shows `Turn ended by Auto-review` and `This turn reached the limit for denied requests. Add more context or ask Codex to continue without the blocked action.`
 
-In **Ask for approval**, the chat page asks `Want fewer approval prompts?` once per conversation, after your third manual approval. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question in every conversation. Until you choose, the card takes the message box's place, as in Codex's own panel. When the card appears, the focus moves to **Approve for me**, so Enter chooses it. If you are typing in another field, such as the Find bar, the focus stays there. The rail on the right edge of the page stays above the card, as above a waiting request, and is hidden while the window is too short for it there.
+In **Ask for approval**, the chat page asks `Want fewer approval prompts?` once per conversation, after your third manual approval. As in Codex's own panel, only the approvals you give while the conversation uses Codex's default workspace sandbox count. Approvals don't count while the conversation runs read-only, such as while [the Windows sandbox](#the-windows-sandbox) is not set up, or uses Codex's granular approval policy. Choose **Approve for me** to switch that conversation to automatic review, or **Keep manual approvals** to stop the question in every conversation. Until you choose, the card takes the message box's place, as in Codex's own panel. When the card appears, the focus moves to **Approve for me**, so Enter chooses it. If you are typing in another field, such as the Find bar, the focus stays there. The rail on the right edge of the page stays above the card, as above a waiting request, and is hidden while the window is too short for it there.
 
 ### The Windows sandbox
 
@@ -488,11 +488,13 @@ The work plan needs Python. On Windows, **Download Python for Work Plans** gets 
 
 Codex runs a hook only after you trust it, and asks again whenever the plugin's files change, as after an update. Until you trust them, Codex skips the work plan hooks and your conversation works as usual.
 
-Agent Tower asks nothing when a window opens, when it installs or updates the plugin, or when you open a Codex conversation. It asks when you send a message to a Codex conversation, which is the first time Codex would run the hooks. Your message is sent at once. Above the message box of every Codex page in the window, a card asks `Trust the work plan hooks in Codex?` and says how many hooks need your trust.
+Agent Tower asks nothing when a window opens, when it installs or updates the plugin, or when you open a Codex conversation. It asks when you send a message to a Codex conversation, which is the first time Codex would run the hooks. Your message is sent at once. Above the message box of every Codex page in the window, a card asks `Trust work plan hooks?` and says how many hooks need your trust.
 
 - **Trust them** trusts the hooks the card counts. Codex runs them from your next message, and the card goes from every page.
 - **Show the hooks** opens `Work plan hooks`, which lists each hook's command. The card stays.
 - **Not now** puts the card away. The window doesn't ask about the same hooks again until you reload it. To trust them later, use **Review hooks** among the message box tools, the warning row above the plan, or **Trust the Work Plan Hooks in Codex**.
+
+While you have a request waiting on a Codex page, `Trust the work plan hooks in Codex?` also stays hidden on that page and returns to the same place, still unanswered, once no request is waiting there. On a narrow page, such as one in the side bar, you see only the first card to appear until you answer it by picking a mode, choosing **Not now**, or choosing **Trust them**. Then you see the other card. On a wider page you can see both at once.
 
 ### When a message waits for the plugin
 
@@ -526,6 +528,8 @@ See [Coming from another extension](migrate.md) for what Agent Tower copies from
 Type `/feedback` to open Codex's **Share feedback** dialog. After you choose **Submit**, a VS Code dialog asks `Send this feedback to OpenAI?` Agent Tower sends the report only when you choose **Send to OpenAI**.
 
 When you use a model outside Codex's list, the model button shows its name and effort, for example `openai.gpt-oss-120b-1:0 Light`. Codex's page shows `Custom` for that model. Agent Tower's button shortens names that are too long to fit. Hover over it to see the full name.
+
+A file you drop on the page or paste into the message box goes with your message as a file you add with **+** > **Files and folders** does, as a square in the message box. The Codex extension takes only images that way. Agent Tower keeps a copy of the file in the conversation's own folder under `CODEX_HOME` and sends Codex its path. A file that is already in the message box is added only once, as **+** adds a file only once.
 
 Agent Tower has no sketch, no dictation and no choice of interface language. Codex sessions do not appear in VS Code's Chat view.
 

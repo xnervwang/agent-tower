@@ -17,7 +17,7 @@
  * twelve shows them all under Show less, which keeps the focus, and Show less folds them, the focus back on the count;
  * the count of the two hundred shows forty more and still counts the others, with Show less after it; the count in
  * the script shows its lines, the row between them goes and Show less is under the box; Show more on the long line
- * shows all its rows; Open in editor opens the script alone in an editor tab titled command. On an OpenCode page, from a
+ * shows all its rows; Open in editor opens the script alone in an editor tab labelled Command. On an OpenCode page, from a
  * turn posted to it: the commands are drawn as on a Claude Code page, the twelve lines and the script fold the same
  * way, and the count of the twelve lines shows them under Show less.
  * The theme is put back.
@@ -247,10 +247,14 @@ async function run(t) {
     check(!!w1 && near(w1.shown[1].h, w1.shown[1].full * w1.pre.line) && w1.foot.words.join('|') === 'Show less|Open in editor', 'the long line shows all its rows, Show less under it', w1 && { row: w1.shown[1], foot: w1.foot });
     await press('wide', `${FOOT} .cmd-less`);
 
+    // The script alone in a tab labelled Command, as the Claude Code panel's new look labels a folded command's tab
+    // (src/host/open-content.js LABELS); tabs an earlier step left open are closed first.
+    await call('for (const g of vscode.window.tabGroups.all) for (const x of g.tabs) if (x.input && x.input.uri && x.input.uri.scheme === "agent-tower-content") await vscode.window.tabGroups.close(x); return true;').catch(() => {});
     check(await press('script', `${MID} .cmd-open`), 'Open in editor between the script\'s lines is pressed');
     const tab = await until(() => call(`const e = vscode.window.activeTextEditor;
-      return e && /^command\\b/.test(require("path").basename(e.document.uri.path)) ? { name: require("path").basename(e.document.uri.path), text: e.document.getText() } : null;`), 15000, 200);
-    check(!!tab && tab.text === LINES.script.command, 'it opens the script alone in an editor tab titled command', tab && { name: tab.name, text: tab.text.slice(0, 80) });
+      const t = vscode.window.tabGroups.activeTabGroup.activeTab;
+      return e && e.document.uri.scheme === "agent-tower-content" && t ? { label: t.label.trimEnd(), text: e.document.getText() } : null;`), 15000, 200);
+    check(!!tab && tab.label === 'Command' && tab.text === LINES.script.command, 'it opens the script alone in an editor tab labelled Command', tab && { label: tab.label, text: tab.text.slice(0, 80) });
     if (tab) await call('await vscode.commands.executeCommand("workbench.action.closeActiveEditor"); return true;');
 
     // On an OpenCode page, from a turn posted to it: the same folds.

@@ -172,10 +172,13 @@
 const messageLine = require('../shared/message-line');
 const supervisorLine = require('../shared/supervisor-line');
 const { isNotice, noticeParts, splitEnd } = require('../notices');
+const claudeToolNames = require('../../media/claude-tool-names');
 
 const MAX_SHOWN = 20000;
 /* The first line of a running call's output once its start was cut (case 'toolOutput'), as Codex's page writes it. */
 const OUTPUT_CUT = '[output truncated]\n';
+/* How many parts of a failed shell call's result written for the model alone a call keeps (forClaudeParts). */
+const FOR_CLAUDE_KEPT = 20;
 /* OpenCode's tools that start a subagent. */
 const SUBAGENT_CALLS = new Set(['task', 'subagent']);
 /* The calls that start a subagent and name its task in their `description`: Claude Code's Agent (Task before it),
@@ -792,9 +795,12 @@ function oneLine(s, max = 200) {
 
 /* The words after a tool's name on its card: the command, path or pattern it was called with, or the questions of
    OpenCode's question tool. A shell command that says what it does (Claude Code's Bash, OpenCode's bash) is named by
-   that description, as the Claude Code panel names it; the command shows when the row opens. */
-function summarizeInput(name, input) {
+   that description, as the Claude Code panel names it; the command shows when the row opens. A file Claude Code sends
+   you (SendUserFile, `engine` 'claude') is named by the names of the files it sends, as the panel lists them after the
+   row's name. */
+function summarizeInput(name, input, engine) {
   if (!input || typeof input !== 'object') return '';
+  if (engine === 'claude' && name === 'SendUserFile') return oneLine(claudeToolNames.sentWords(input), 1000);
   const described = shellDescription(name, input);
   if (described) return oneLine(described);
   /* The Claude Code panel names a call that starts a subagent by its task's description, whatever the order of its
@@ -1114,7 +1120,7 @@ function questionReplyOf(ev) {
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
    itself, when known; `grant`, from Claude Code, for one whose card offers a second answer under Submit answer, as a
-   request offers it ({ allowSession?, places? }). An ordinary question carries none. */
+   permission request's card offers one ({ allowSession?, places? }). An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -1343,9 +1349,10 @@ function turnFrom(s, turn, end) {
   return turn.startedAt;
 }
 
-/* The id of the last row turn `turn` shows, when that row is a reply that says only `words`, the error the turn ends
-   with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them as a
-   failure (src/engines/claude/mapper.js failedCall()), and that the turn's failed row says again; '' for none. */
+/* The id of the last shown row of turn `turn` when that row is a reply whose whole text is `words`, the error the turn
+   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them as
+   a failure (src/engines/claude/mapper.js failedCall()), and that the failed row added at the turn's end says again; ''
+   for none. */
 function echoedReply(s, turn, words) {
   const said = String(words || '').trim();
   if (!said) return '';
@@ -1402,8 +1409,8 @@ function endTurn(s, ev, at) {
     /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
        says so and offers Sign in. */
     const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
-    /* That reply is not drawn, so that the error shows once, in the failed row, as the Claude Code panel shows a failed
-       call's words. */
+    /* A last reply that only repeats the error is not drawn, so that the error shows once, in the failed row, as in the
+       Claude Code panel (echoedReply). */
     const echo = echoedReply(s, turn, ev.error && typeof ev.error === 'object' ? ev.error.message : ev.error);
     if (echo) s = replace(s, echo, { hidden: true });
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
@@ -1536,10 +1543,10 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-/* A step read back from a subagent's transcript (`replayed`) is marked so: a Claude Code page draws the
-   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of a step
-   read back are not joined to words that come live. */
-function childStep(c, e, replayed = false) {
+/* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
+   subagent under the row of the call that started it only as they come (media/claude-agent-steps.js), and live text is
+   not appended to the text of a replayed step. */
+function childStep(c, e, replayed = false, engine = '') {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
   const mark = replayed ? { replayed: true } : {};
@@ -1550,7 +1557,7 @@ function childStep(c, e, replayed = false) {
   } else if (e.type === 'toolCall') {
     /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
-    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
+    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input, engine), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
@@ -1637,7 +1644,7 @@ function onSubagent(s, ev, at) {
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true, s.engine);
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
@@ -1906,14 +1913,14 @@ function changeOf(name, input, engine = '') {
   return null;
 }
 
-/* The file names whose language colours a markdown or a raw cell's lines; a code cell's lines are coloured as its code. */
+/* The stand-in file name whose extension sets how a cell's lines are coloured, by the cell's kind. */
 const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
 /*
- * The cell a Claude Code NotebookEdit writes, as the Claude Code panel's new look draws it under the call's row: the
- * cell's new source, its lines numbered from 1, with a count in lines ("1 line": `whole`, `lines` and `uncounted`, as
- * claude-count-lead.js writes them), or for a cell the call inserts its lines added; `colorPath` the file name its
- * lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes, and for an
- * empty source, which have no lines.
+ * The cell a Claude Code NotebookEdit writes, as the panel's new look draws it under the call's row: the cell's new
+ * source, its lines numbered from 1 and counted at the row's right ("1 line": `whole`, `lines` and `uncounted`, as
+ * claude-count-lead.js writes them), or, for a cell the call inserts, its lines marked as added; `colorPath` the file
+ * name its lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes,
+ * and for an empty source, which have no lines.
  */
 function cellChange(input, engine) {
   const where = typeof input.notebook_path === 'string' ? input.notebook_path : '';
@@ -1923,6 +1930,15 @@ function cellChange(input, engine) {
   if (input.edit_mode === 'insert') return { ...changeView('cell', where, lines.map((t, i) => ({ k: '+', t, n: i + 1 })), false, engine), colorPath };
   const view = changeView('cell', where, lines.map((t, i) => ({ k: ' ', t, o: i + 1, n: i + 1 })), false, engine);
   return { ...view, whole: true, lines: lines.length, uncounted: true, added: 0, removed: 0, colorPath };
+}
+
+/* A Write's change `change`, its input's text as lines added (changeOf), as the whole text it wrote when its result
+   tells no lines it added or removed: each line unchanged and numbered from 1, with `whole`, `lines` and `uncounted`
+   as claude-count-lead.js writes them ("3 lines"). null for any other change. */
+function writtenWhole(change) {
+  if (!change || change.kind !== 'write' || !Array.isArray(change.rows) || !change.rows.length || !change.rows.every((r) => r && r.k === '+')) return null;
+  const rows = change.rows.map((r, i) => ({ ...r, k: ' ', o: i + 1, n: i + 1 }));
+  return { ...change, rows, whole: true, lines: change.added, uncounted: true, added: 0, removed: 0 };
 }
 
 const sameRows = (a, b) => !!a && !!b && JSON.stringify(a.rows) === JSON.stringify(b.rows);
@@ -2686,7 +2702,7 @@ function reduce(s, ev, now) {
       const r = append(s, {
         kind: 'tool', turn: s.turn.id, at, toolId: ev.id, name: ev.name || 'tool',
         /* A patch names its files only inside its text, whose first line says nothing. */
-        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input), input: inputText(ev.input),
+        summary: task ? task.summary : todos ? todoSummary(todos) : change && change.kind === 'patch' && change.path ? oneLine(change.path, FILE_PATH_MAX) : summarizeInput(ev.name, ev.input, s.engine), input: inputText(ev.input),
         state: 'running', result: '', doneAt: null,
         ...(change ? { change } : {}), ...(todos ? { todos } : {}), ...(file ? { file } : {}), ...(prompt != null ? { prompt } : {}),
         ...(described ? { description: described.slice(0, 2000) } : {}),
@@ -2725,8 +2741,8 @@ function reduce(s, ev, now) {
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
-      /* A result that is not marked an error but that the engine says failed (Claude Code's `failed`) ends the call as
-         an error does. */
+      /* A result that is not an error but that the engine marks failed (Claude Code's `failed`: the program's result
+         text says the call failed) ends the call as an error does. */
       const patch = {
         state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,
@@ -2741,13 +2757,29 @@ function reduce(s, ev, now) {
         patch.outcome = ev.outcome;
         if (ev.outcome === 'interrupted' && ev.beforeRun === true) patch.beforeRun = true;
         if (typeof ev.reason === 'string' && ev.reason.trim()) patch.reason = clip(ev.reason.trim());
+        /* A Claude Code call declined where the program did not say why it did not run (`unrecorded`), whose row the
+           Claude Code panel does not end in Declined (media/claude-end-words.js). */
+        if (s.engine === 'claude' && ev.outcome === 'declined' && ev.unrecorded === true) patch.unrecorded = true;
       }
+      /* A Claude Code Write whose result tells no lines it added or removed (`uncounted`): the text of its input,
+         numbered from 1 and counted by its lines alone, as the Claude Code panel draws it then ("3 lines"). */
+      const counted = s.engine === 'claude' && ev.uncounted === true && patch.state === 'done' && !numbered && call && call.name === 'Write' ? writtenWhole(call.change) : null;
+      if (counted) patch.change = counted;
       /* Whether a web fetch got the page, when the engine says (Claude Code's WebFetch, `fetched`). */
       if (typeof ev.fetched === 'boolean') patch.fetched = ev.fetched;
       /* A failed call whose words are for the model, or whose input did not fit the tool (Claude Code's `forClaude`,
          `invalidInput`), which its row folds under a line (media/claude-tool-notes.js). */
       if (ev.forClaude === true) patch.forClaude = true;
       if (ev.invalidInput === true) patch.invalidInput = true;
+      /* The parts of a failed shell call's result written for the model alone (Claude Code's `forClaudeParts`), which
+         its row leaves out of the output (media/claude-ended-words.js). */
+      /* A result that came as blocks of text, for the calls whose row is drawn by that (Claude Code's `resultInBlocks`:
+         media/claude-tool-names.js worktreeRow). */
+      if (ev.resultInBlocks === true) patch.resultInBlocks = true;
+      if (Array.isArray(ev.forClaudeParts)) {
+        const parts = ev.forClaudeParts.filter((p) => typeof p === 'string' && p).slice(0, FOR_CLAUDE_KEPT).map((p) => clip(p));
+        if (parts.length) patch.forClaudeParts = parts;
+      }
       /* Why a file tool turned the call down, and whether the call ran with input other than its own (Claude Code's
          `fileRefusal`, `inputChanged`), which its row says in a sentence (media/claude-edit-failure.js). */
       const refusal = ev.fileRefusal && typeof ev.fileRefusal === 'object' && typeof ev.fileRefusal.reason === 'string' ? ev.fileRefusal : null;
@@ -3496,6 +3528,7 @@ module.exports = {
   showsDuration,
   figureModel,
   summarizeInput,
+  HIDDEN_TOOLS,
   errorText,
   exitOf,
   formFields,

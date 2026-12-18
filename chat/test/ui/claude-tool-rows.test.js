@@ -70,7 +70,7 @@ test('getDiagnostics: none is a line ending in an underlined "No problems report
   assert.equal(O.diagnosticsView(diag({ minSeverity: 'Error' }, [])).none, false, 'a call that asked for more than a file is not "none"');
   assert.match(PAGE, /const label = problems && problems\.label \? \(problems\.none \? problems\.label : ''\) :/, 'the count is not written when the problems are listed');
   assert.match(PAGE, /const oneLine = item\.state === 'done' && !declined && AGENT !== 'Codex' && \(\(!!problems && problems\.none\)/);
-  assert.match(PAGE, /const opensWords = oneLine && problems \? 'output' : !!review && !!review\.view && !review\.view\.findings\.length \? 'input' : '';/,
+  assert.match(PAGE, /const opensWords = oneLine && problems \? 'output' : !!review && !!review\.view && !review\.view\.findings\.length \? 'input' : entersOpen \? 'output' : '';/,
     'No findings opens the input, also above a result of its own');
   assert.match(PAGE, /const part = entry\.state\.dataset\.opens;\n\s*if \(!part \|\| !entry\.item\) return;\n\s*e\.preventDefault\(\);\n\s*e\.stopPropagation\(\);\n\s*api\.postMessage\(\{ type: 'openToolPart', itemId: entry\.item\.id, part \}\);/,
     'the click opens that part of the call and does not open the row');
@@ -218,6 +218,19 @@ test('Web fetch: an http or https address is a link in the colour of links, whic
   assert.match(PAGE, /const a = el\('a', 'web-link', entry\.summary\.textContent\);\n\s*a\.setAttribute\('href', href\);\n\s*entry\.summary\.replaceChildren\(a\);/);
   assert.match(PAGE, /else api\.postMessage\(\{ type: 'openLink', href: link\.getAttribute\('href'\) \}\);/, 'a link to a web page goes to the extension, which opens it');
   assert.match(CSS, /body \.tool-head \.tool-summary > a\.web-link \{\n\s*color: var\(--vscode-textLink-foreground\);\n\s*text-decoration: none;/);
+});
+
+test('Web fetch and Web search: the state stays at the end of the first line and the words wrap beside it, the address at any character, over chat.css, which wraps other rows\' parts', () => {
+  const LOOK = fs.readFileSync(path.join(ROOT, 'media', 'claude-row-look.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const HEAD = 'body:not([data-agent="Codex"]) .tool:is([data-tool="WebFetch" i], [data-tool="WebSearch" i]) > .tool-head:not(:has(> .tool-dir:not([hidden])))';
+  const at = LOOK.indexOf(`${HEAD} {`);
+  assert.ok(at >= 0, 'a rule for the two rows\' heads');
+  assert.match(LOOK.slice(at), /^[^{]*\{\s*flex-wrap: nowrap;\s*\}/);
+  assert.match(LOOK, /body:not\(\[data-agent="Codex"\]\) \.tool\[data-tool="WebFetch" i\] > \.tool-head > \.tool-lead > \.tool-summary \{\s*word-break: break-all;\s*\}/);
+  /* As specific as chat.css's rule that wraps a row's parts, (0,6,1), and in a sheet that comes after it. */
+  assert.match(CSS, /body:not\(\[data-agent="Codex"\]\) :is\(\.tool:not\(\.mcp-row, \.mcp-call, \.diag-row, \.cc-shell, \.agent-row, \.bg-runs, \.asking, \[data-tool="ExitPlanMode"\]\), \.tool\.mcp-call\) > \.tool-head:not\(:has\(> \.tool-dir:not\(\[hidden\]\)\)\) \{\s*flex-wrap: wrap;/);
+  const { at: order } = require('./page-order');
+  assert.ok(order('claude-row-look.css') > order('chat.css'));
 });
 
 test('Web fetch: Fetched is underlined at the right end of a line with nothing to open', () => {
