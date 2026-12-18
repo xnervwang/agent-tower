@@ -13173,10 +13173,8 @@
     const compactRow = AGENT === 'Codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
     statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
-    if (compactRow) {
-      statusEl.removeAttribute('data-compacting');
-      return;
-    }
+    /* Hidden, it keeps its marks until it shows again: the end of this function sets them then. */
+    if (compactRow) return;
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');

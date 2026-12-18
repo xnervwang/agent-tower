@@ -1017,7 +1017,7 @@ test("the account's usage limit is a line across the log, its words after an ⓘ
 test("while Codex compacts, its row in Codex's words is the only line: no working line under it saying the same, as on Codex's page", () => {
   assert.match(PAGE, /const compactRow = AGENT === 'Codex' && !!lastEntry\(\(e\) => e\.item && e\.item\.kind === 'compaction' && e\.item\.status === 'running' && !e\.el\.hidden\);\n\s*statusEl\.hidden = \(head\.status === 'waiting' && !r\) \|\| compactRow;/,
     'the working line hidden while a shown compaction row runs, on a Codex page only');
-  assert.match(PAGE, /if \(compactRow\) \{\n\s*statusEl\.removeAttribute\('data-compacting'\);\n\s*return;\n\s*\}/, 'and not drawn');
+  assert.match(PAGE, /\n\s*if \(compactRow\) return;\n/, 'and not drawn');
   const now = Date.now();
   assert.equal(CT.compactionWords({ kind: 'compaction', status: 'running', at: now }, { now }), 'Compacting context', "the row's words, Codex's");
 });
