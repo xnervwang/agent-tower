@@ -526,18 +526,21 @@
     && !(m.required === true && m.openAIAuth !== true && !OPENAI_SIGN_INS.includes(m.kind));
 
   /*
-   * What a folded aside says on its one line, as Codex's page folds a hook's feedback and a notice Agent Tower sent
-   * (codex-timeline.css): a notice as "Agent Tower notice: " and its lines, a hook's feedback its lines alone, each line
-   * without a list's mark, the empty ones left out, the sessions' keys in brackets taken out, joined by " · ". null
-   * for an aside folded otherwise.
+   * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice as its
+   * sender ("Agent Tower notice: ", "Supervisor notice from Agent Tower: ", "Codex Plus notice: " for one Codex Plus
+   * left in the conversation) and its lines, a hook's feedback its lines alone, each line without a list's mark, the
+   * empty ones left out, the sessions' keys in brackets taken out, joined by " · ". Every notice is folded the same
+   * way, so that two kinds of them do not look different on one page. null for an aside folded otherwise.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
+  const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
   function asideFold(item) {
     const label = String((item && item.label) || '');
-    if (label !== 'Hook feedback' && label !== NOTICE_LABEL) return null;
+    const notice = NOTICE_LABELS.test(label);
+    if (label !== 'Hook feedback' && !notice) return null;
     const kept = String((item && item.text) || '').replace(SESSION_KEY, '').split(/\r?\n/).map((l) => l.trim().replace(/^[-*]\s+/, '')).filter(Boolean);
-    return `${label === NOTICE_LABEL ? `${NOTICE_LABEL}: ` : ''}${kept.join(' · ')}`;
+    return `${notice ? `${label}: ` : ''}${kept.join(' · ')}`;
   }
 
   /* A time in full, as Codex's page writes it in the tip of the time under a reply: "Tuesday, November 10, 2026 at

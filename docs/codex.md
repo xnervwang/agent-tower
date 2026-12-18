@@ -181,7 +181,7 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | An image under an `imageGeneration` row | The image Codex generated. When Codex could not make it, the row says why |
 | `Viewed an image` or `Viewed <n> images` above a strip of images | The images Codex looked at since your last message. Click the row to fold or unfold them |
 | `Working folder changed`, `Working folder missing` | The folder the conversation worked in is gone. Codex either goes on in this window's folder or, when the window has no folder, waits for you to open one. Click a folder to copy it |
-| `Agent Tower notice: …` | What Agent Tower told Codex, such as that a command the conversation left running has ended. A small grey line in the middle of the log; click it to read the notice as it came |
+| `Agent Tower notice: …`, `Supervisor notice from Agent Tower: …`, `Codex Plus notice: …` | What Agent Tower told Codex, such as that a command the conversation left running has ended or that a conversation a supervisor leads changed, and a notice Codex Plus left in a conversation before Agent Tower replaced it. Each is a small grey line in the middle of the log; click it to read the notice as it came |
 | `Scheduled wake-up` on a message | The message came from the conversation's [wake-up](#wake-ups), not from you |
 | `<N> denied actions` after `Worked for`, `Turn ended by Auto-review`, `Want fewer approval prompts?` | [Automatic review](#automatic-review) |
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
