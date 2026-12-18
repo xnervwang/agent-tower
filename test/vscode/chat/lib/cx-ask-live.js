@@ -124,13 +124,16 @@ function queueQuestion(model, n) {
 }
 
 /* The config.toml of the window's Codex home for the step: the stand-in as the model's provider, the two switches that
-   offer request_user_input in the default mode, and the window's folder trusted. */
+   offer request_user_input in the default mode, and the window's folder trusted. Nothing reaches beyond this machine:
+   analytics off, no sync of the official plugin directory (features.plugins, which each app-server start otherwise does
+   from github.com, api.github.com and chatgpt.com), and no metrics exported. */
 function config(model, folder) {
   return [
     `model = "${MODEL}"`, `model_provider = "${PROVIDER}"`, 'model_reasoning_effort = "medium"', '',
     `[model_providers.${PROVIDER}]`, 'name = "Made-up model for the question step"', `base_url = "${model.url}"`, 'wire_api = "responses"',
     'requires_openai_auth = false', '', '[analytics]', 'enabled = false', '',
-    '[features]', 'default_mode_request_user_input = true', '',
+    '[features]', 'default_mode_request_user_input = true', 'plugins = false', '',
+    '[otel]', 'metrics_exporter = "none"', '',
     '[tools.experimental_request_user_input]', 'enabled = true', '',
     `[projects.${JSON.stringify(folder)}]`, 'trust_level = "trusted"', '',
   ].join('\n');
