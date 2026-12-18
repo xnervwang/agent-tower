@@ -13131,8 +13131,15 @@
     const said = RN && RN.speech(retrySaid, r);
     if (said) sayToReader(said);
     const was = statusEl.hidden;
-    statusEl.hidden = head.status === 'waiting' && !r;
+    /* On a Codex page a compaction that runs has its own row in the log, in Codex's words (codex-timeline.js), and Codex's
+       own page shows that row alone: no working line under it saying the same. */
+    const compactRow = AGENT === 'Codex' && !!lastEntry((e) => e.item && e.item.kind === 'compaction' && e.item.status === 'running' && !e.el.hidden);
+    statusEl.hidden = (head.status === 'waiting' && !r) || compactRow;
     if (was !== statusEl.hidden && !resetting) markLines();
+    if (compactRow) {
+      statusEl.removeAttribute('data-compacting');
+      return;
+    }
     if (!r && head.status === 'waiting') {
       if (RN) RN.paint(statusEl, null, now);
       statusEl.removeAttribute('data-compacting');
