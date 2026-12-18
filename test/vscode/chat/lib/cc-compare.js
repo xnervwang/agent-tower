@@ -505,6 +505,9 @@ async function finish(t, prep, side, place, state, frame) {
   }
   if (LIVE[state] || state === 'queued' || state === 'retrying') await sleep(1500);
   if (side === 'tower' && place.where === 'sidebar') await exec(t, 'agentTower.chat.closeSidebarConversation').catch(() => {});
+  /* Claude Code's side bar lets go of the conversation for a new one: a conversation its side bar holds opens there
+     wherever it is asked for, a tab of a later step's included. */
+  if (side === 'official' && place.where === 'sidebar') await exec(t, 'claude-vscode.sideBar.newSession').catch(() => {});
   await cx.dismissDialogs(t.page);
 }
 

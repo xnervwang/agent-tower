@@ -68,7 +68,7 @@ const lines = (n, f) => Array.from({ length: n }, (_, i) => f(i + 1)).join('\n')
 /* Where each kind of entry of entries() is, as a word the step scrolls to and a name for its picture. */
 const ENTRY_MARKS = Object.freeze([['start', 'Look at the parser in src/parse.js'], ['markdown', 'Why it is slow'], ['image', 'Here is the profile I took'],
   ['selection', 'Fix these three lines'], ['edits', 'I will reuse the lines'], ['write', 'And a note for the docs'], ['bash', 'Run the parser tests'],
-  ['bash-failed', 'Lint the sources'], ['bash-refused', 'Push the fix'], ['mention', 'Compare it with @src/read.js'], ['command', '/review'],
+  ['bash-failed', 'Lint the sources'], ['bash-refused', 'Push the fix'], ['mention', 'before you change anything else'], ['command', '/review'],
   ['search', 'Looking for the other readers'], ['web', 'Reading the stream docs.'], ['web-search', 'Searching for numbers on readline.'], ['todo', 'Updating the task list.'],
   ['agent', 'Find other slow readers'], ['background', 'Benchmark the parser'], ['mcp', 'Looking up the issue in the tracker.'], ['notebook', 'Plotting the times in the notebook.'],
   ['plan', 'This is what I will do next.'], ['error', 'Internal server error']]);
