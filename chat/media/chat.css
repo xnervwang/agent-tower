@@ -9424,9 +9424,19 @@ body:not([data-agent="Codex"]) :is(.tool:not(.mcp-row, .mcp-call, .diag-row, .cc
 body:not([data-agent="Codex"]) .msg.reply:not(.remark) + details.reasoning.tl {
   margin-top: 7.8px;
 }
-/* Except over a call: Claude Code Plus writes each tool call's times, its delay and the figures there. */
+/* Nor over a call, as the Claude Code panel's new look draws a call's row: its name first, no line of times over it.
+   The box stays, no higher than nothing, since a page draws the line down a turn's steps from it; the turn's figures
+   are under its last reply. Nor, under a subagent's Agent row, the line with its start and end times: the row's end
+   has how long it took, once. */
 body .tool.tl:not(.msg.reply) > .meta {
   display: block;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+body .tool.tl .child.ended > .child-time {
+  display: none;
 }
 body .msg.user,
 body .msg.user[data-next="reply"],

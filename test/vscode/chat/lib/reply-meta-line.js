@@ -7,11 +7,13 @@
  * A reply's time line under its words, on the row of its Copy and Bookmark, for test/vscode/chat/run.js, on a Codex page
  * (the stand-in app-server of lib/cx-timeline-rows.js), a Claude Code page (the stand-in claude of
  * lib/t3-replies-common.js) and an OpenCode page alike. Each page is drawn a turn, as the view model gives it: your
- * message, a command, and a reply of several paragraphs with the turn's figures (its time, the context's share, the
- * cost and the model).
+ * message, an Agent call whose subagent has ended, a command, and a reply of several paragraphs with the turn's figures
+ * (its time, the context's share, the cost and the model).
  *   wide      the reply's first line of words starts where your message's row and the command's row start (the
  *             column's left edge), and its time line is under its words, on one line with Copy and Bookmark: the
- *             middles of the three are level, within a page pixel
+ *             middles of the three are level, within a page pixel; no call's row has a line of times over its name,
+ *             as the Claude Code panel's new look draws a call, and an Agent row whose subagent has ended shows no
+ *             line of its start and end times under it, so that its time shows at most once
  *   narrow    with the chat 262 and 393 pixels wide beside an editor, and as wide as the editor area, in a dark and a
  *             light theme: the time line and the buttons do not overlap, the time line ends in an ellipsis or wraps
  *             where it does not fit, and neither runs past the log's column, which does not scroll sideways
@@ -38,6 +40,7 @@ const WIDTHS = Object.freeze([0, 393, 262]);
 const THEMES = Object.freeze([['Default Dark Modern', 'dark'], ['Default Light Modern', 'light']]);
 const COMMANDS = { codex: ['exec_command', { command: 'npm test' }], claude: ['Bash', { command: 'npm test', description: 'Run the tests' }],
   opencode: ['bash', { command: 'npm test', description: 'Run the tests' }] };
+const AGENTS = { codex: 'spawn_agent', claude: 'Agent', opencode: 'task' };
 const MODELS = { codex: 'gpt-5.5-codex-max', claude: 'claude/claude-opus-5-5-20261201', opencode: 'amazon-bedrock/anthropic.claude-opus-5-5-20261201-v1:0' };
 const REPLY = [
   'The tests pass now: the parser kept the trailing comma of the last field, which the writer then doubled.',
@@ -52,6 +55,10 @@ function turnOf(engine, t0) {
     { type: 'ui.agent', engine },
     { type: 'userMessage', text: 'Run the tests and fix what fails.', at: t0 },
     { type: 'turnStart', turnId: 'rm1', at: t0, modelId: MODELS[engine], effort: 'medium' },
+    { type: 'toolCall', id: 'rm1-agent', name: AGENTS[engine], input: { description: 'Check the delete path', prompt: 'Check that delete rebuilds the index.' }, at: t0 + 500 },
+    { type: 'subagent', childId: 'rm1-child', title: 'Check the delete path', status: 'running', toolId: 'rm1-agent' },
+    { type: 'subagent', childId: 'rm1-child', status: 'done' },
+    { type: 'toolResult', id: 'rm1-agent', content: 'Delete rebuilds the index.', at: t0 + 1500 },
     { type: 'toolCall', id: 'rm1-call', name: COMMANDS[engine][0], input: COMMANDS[engine][1], at: t0 + 2000 },
     { type: 'toolResult', id: 'rm1-call', content: '41 passing', at: t0 + 4000 },
   ];
@@ -101,9 +108,17 @@ function readLine() {
   const buttons = acts ? [...acts.querySelectorAll(':scope > .reply-copy, :scope > .reply-mark')].map(box) : [];
   const user = [...log.querySelectorAll(':scope > .msg.user')].filter(shown).pop();
   const tool = [...log.querySelectorAll(':scope > .tool.tl')].filter(shown).pop();
+  /* Each call's row: how high the line of times over its name is drawn, and how many lines of times it shows in all
+     (that line, and under an Agent row the start and end times of its ended subagent). */
+  const calls = [...log.querySelectorAll(':scope > .tool.tl:not(.other)')].filter(shown).map((row) => {
+    const m = row.querySelector(':scope > .meta');
+    const over = m && shown(m) ? m.getBoundingClientRect().height : 0;
+    const under = [...row.querySelectorAll('.child-time, .agent-times')].filter((x) => shown(x) && x.textContent.trim()).length;
+    return { name: (row.querySelector('.tool-name') || {}).textContent || '', over, times: (over > 0.5 ? 1 : 0) + under, sub: !!row.querySelector('.child, .agent-times') };
+  });
   return { agent: document.body.dataset.agent, theme: document.body.classList.contains('vscode-light') ? 'light' : 'dark',
     column, sideways: log.scrollWidth > log.clientWidth + 1, first, info, meta: box(meta), md: box(md), buttons,
-    actsRight: acts ? acts.getBoundingClientRect().right : null, user: box(user), tool: box(tool),
+    actsRight: acts ? acts.getBoundingClientRect().right : null, user: box(user), tool: box(tool), calls,
     words: md ? md.textContent.replace(/\s+/g, ' ').trim() : '', figures: !!(meta && meta.classList.contains('with-figures')) };
 }
 
@@ -222,10 +237,13 @@ async function run(t) {
     check(!!r.meta && !!r.md && r.meta.top >= r.md.bottom - 4, `on the ${p.agent} page the reply's time line is under its words`, { meta: r.meta, md: r.md });
     check(!!r.info && r.buttons.length === 2 && r.buttons.every((b) => near(b.mid, r.info.mid)),
       `on the ${p.agent} page the time line, Copy and Bookmark are on one line, their middles level within a page pixel`, { info: r.info, buttons: r.buttons });
+    check(r.calls.length >= 2 && r.calls.every((x) => x.over <= 0.5), `on the ${p.agent} page no call's row has a line of times over its name`, r.calls);
+    const agentRow = r.calls.find((x) => x.sub);
+    check(!!agentRow && agentRow.times <= 1, `on the ${p.agent} page the Agent row of an ended subagent shows its time at most once`, r.calls);
     await putAway();
     await page.mouse.move(2, 450);
     await p.wide({ features: ['reply time line'], part: EDITOR,
-      expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", a command row (npm test, its output "41 passing"), then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. Under the reply's last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn's duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.` });
+      expect: `An ${p.agent} conversation as wide as the editor area: your message "Run the tests and fix what fails.", an Agent row "Check the delete path" and a command row (npm test, its output "41 passing"), neither with a line of grey times over its name nor the Agent row with one under it, then a reply of three paragraphs whose first words "The tests pass now" start at the same left edge as your message and the command row, with nothing before them on that line. Under the reply's last paragraph one small grey line: the copy and bookmark icons at its left, then the time, the turn's duration, ctx, cost and the model in grey type, all on that one line, nothing overlapping.` });
 
     /* Narrow: at each width and theme, the time line and the buttons apart and inside the column. */
     for (const [name, kind] of THEMES) {
