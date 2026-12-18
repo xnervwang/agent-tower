@@ -56,7 +56,8 @@
  * with http.proxySupport off, so that the extension host's own requests do not go to the proxy. VS Code's own requests
  * there go through Windows's proxy settings rather than these variables, and the extensions are installed before, by
  * its command line, which does not get them. The configuration is checked once before the window starts
- * (refuseIfFar), not at each start of codex.
+ * (refuseIfFar), not at each start of codex; a refusal there fails the step under way, and the window still starts,
+ * with the proxy in its environment.
  *
  * As a program: `node codex-net-guard.js --serve <dir>` is the proxy, which ends when its stdin does, and
  * `node codex-net-guard.js --check <dir> [codex's arguments]` is the check a wrapper runs.
@@ -548,7 +549,7 @@ function watch(guard, onEvent, every = 200) {
 
 function describe(e) {
   if (e.kind === 'refused') {
-    return `${e.before ? 'a window that would start codex was refused before it started' : 'a codex was not started'}, as it could reach beyond this machine: `
+    return `${e.before ? 'the configuration the codex of a window would start with, checked before the window started, reaches beyond this machine' : 'a codex was not started, as it could reach beyond this machine'}: `
       + `${(e.problems || []).join('; ')} (CODEX_HOME ${e.codexHome}, folder ${e.cwd})`;
   }
   if (e.kind === 'garbled') return `the guard's proxy got what is not an HTTP request (${e.error})`;

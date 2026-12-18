@@ -119,7 +119,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   const nearWin = G.refuseIfFar({ codexHome: home('guard-near-window', local('http://127.0.0.1:9/v1')), cwd: tmp('guard-near-cwd'), env: {} }, guard);
   await until(() => seen.length >= 3);
   const farEvents = guard.events().slice(beforeIt);
-  eq([farWin.ok, nearWin.ok, farEvents.map((e) => [e.kind, !!e.before]), seen.length, /before it started/.test(G.describe(farEvents[0] || {}))], [false, true, [['refused', true]], 3, true],
+  eq([farWin.ok, nearWin.ok, farEvents.map((e) => [e.kind, !!e.before]), seen.length, /checked before the window started/.test(G.describe(farEvents[0] || {}))], [false, true, [['refused', true]], 3, true],
     'refuseIfFar records a refusal for a configuration that reaches beyond this machine, none for one on it, and watch() hands it on');
   stopWatch();
 
