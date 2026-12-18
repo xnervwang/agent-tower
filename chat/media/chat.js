@@ -6081,8 +6081,9 @@
   const PLAN_SAVE = 'Download the plan as PLAN.md';
   /* Once a turn has ended its change card goes after the turn's last reply (P.changesSpot); while the turn runs it
      stays where Codex first sent it. On a Codex page a reply's card goes into the reply, after its words and before its
-     Copy and the buttons after it (replyActions, which adds them later, puts them after the card), as Codex's page puts
-     a turn's card right under the reply's words and the turn's actions under the card. */
+     time line, which its Copy and the buttons after it share (replyActions, which adds them later, puts them after the
+     line; codex-timeline.css), as Codex's page puts a turn's card right under the reply's words and the turn's actions
+     under the card. */
   const endedTurns = new Set();
   function placeChanges() {
     if (CX) CX.undoTurns(endedTurns);
@@ -6095,7 +6096,8 @@
       if (!host || !host.el || !host.el.parentNode) continue;
       if (AGENT === 'Codex' && host.el.classList.contains('reply')) {
         const acts = host.acts && host.acts.parentNode === host.el ? host.acts : null;
-        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== acts) host.el.insertBefore(c.el, acts);
+        const line = host.meta && host.meta.parentNode === host.el && !host.el.classList.contains('remark') ? host.meta : acts;
+        if (c.el.parentNode !== host.el || c.el.nextElementSibling !== line) host.el.insertBefore(c.el, line);
       } else if (host.el.nextElementSibling !== c.el) host.el.after(c.el);
     }
   }
