@@ -34,11 +34,11 @@
  *        seen once it has painted, the box as tall on every such frame; a Pasted text and a picture in the box but not sent are gone, and the file
  *        open beside the conversation, which the pill's × left out of the message, goes with it again
  *   OG11 the sidebar: a conversation opened from its home page, then another picked from its history list, each read
- *        from the first frame of the page the sidebar builds for it with the checks of lib/open-flash.js, and its log,
- *        once it has rows, keeping their place
+ *        from the first frame of the page the sidebar builds for it with the checks of lib/open-flash.js (the ones of what
+ *        stays in place from its first paint on), and its log, once it has rows, keeping their place
  *   OG12 with agentTower.chat.runInBackground on, a conversation whose tab was closed while the conversation host ran its
  *        turn, the turn ending while the window reloads, opened from its id: the checks of lib/open-flash.js from the
- *        first frame of its page
+ *        first frame of its page, as for the sidebar's
  * The frames read go into <out>/opencode-gaps/<part>.json. The settings changed, the tabs opened and the secondary side
  * bar are put back as they were.
  */
@@ -318,6 +318,15 @@ async function run(t) {
   /* A new page of conversation `x`, as recordNew() tells it. */
   const newPageOf = (x) => !window.__gapsBefore && !!document.body && document.body.dataset.conversation === x && !!document.getElementById('log');
   const opensShown = (l) => l.rows > 0 && l.seen && !l.opening;
+  /* Timeline `tl` from the page's first paint on (performance's first-paint): what the screen shows of it. A page's
+     script can run frames before the browser presents any, while it holds its first paint for the page's scripts, and
+     those frames are not seen whatever the body's visibility says. */
+  const onScreen = (tl) => {
+    const painted = (tl.paint.find(([n]) => n === 'first-paint') || [])[1];
+    const before = tl.samples.filter((x) => x.seen && (painted === undefined || x.t < painted));
+    if (before.length) console.log(`  note  opencode-gaps: ${before.length} frames seen before the first paint at ${painted} ms are left out, the first ${JSON.stringify({ t: Math.round(before[0].t), head: before[0].head, middle: before[0].middle, foot: before[0].foot, tools: before[0].tools.length })}`);
+    return { ...tl, samples: painted === undefined ? [] : tl.samples.filter((x) => x.t >= painted) };
+  };
   /* Of a page read with lib/open-flash.js's reader, timeline `tl`: what it shows once it has painted before its log
      has rows, and the checks that once the log has rows its header, log and foot keep their place and size. */
   const rowsStay = (kind, tl) => {
@@ -756,7 +765,7 @@ async function run(t) {
         rowsStay('sidebar, opened from its home page', tl1);
         check(((await ext('return api.test.sidebar();')) || {}).current === A, 'a click on its row shows it in the sidebar', await ext('return api.test.sidebar();').catch(() => null));
         flash.judge(check, 'sidebar, opened from its home page', tl1);
-        flash.judgeSteady(check, 'sidebar, opened from its home page', tl1);
+        flash.judgeSteady(check, 'sidebar, opened from its home page', onScreen(tl1));
         if (!one.f || !b || !titles.B) return;
         await call('await vscode.commands.executeCommand("agentTower.chat.showHistory"); return true;').catch(() => {});
         const listed = await until(async () => {
@@ -776,7 +785,7 @@ async function run(t) {
         rowsStay('sidebar, switched to another conversation', tl2);
         check(((await ext('return api.test.sidebar();')) || {}).current === b.id, 'a click on its row in the history list shows it in the sidebar in place of the first', await ext('return api.test.sidebar();').catch(() => null));
         flash.judge(check, 'sidebar, switched to another conversation', tl2);
-        flash.judgeSteady(check, 'sidebar, switched to another conversation', tl2);
+        flash.judgeSteady(check, 'sidebar, switched to another conversation', onScreen(tl2));
         await away();
         await shot('gaps-03-sidebar-switched', { features: ['sidebar switched to another conversation'], part: sidePart,
           expect: `The side bar shows the chat page of the conversation whose title begins "${titles.B}": its message "Say that the second conversation is here." and the reply "The second conversation is here.", and the message box at the bottom; no history list over it and no empty page with a wordmark.` });
@@ -818,7 +827,7 @@ async function run(t) {
       keep('og12-host-reload', tl);
       console.log(`  note  opencode-gaps ${flash.summary('host after a reload', { ...tl, origin: 0, frames: [] })}`);
       flash.judge(check, 'opened from the conversation host after a reload', tl);
-      flash.judgeSteady(check, 'opened from the conversation host after a reload', tl);
+      flash.judgeSteady(check, 'opened from the conversation host after a reload', onScreen(tl));
       const words = rec.f ? await rec.f.evaluate(() => document.getElementById('log').textContent).catch(() => '') : '';
       check(/Done through the reload/.test(words), 'and it shows the reply its turn ended with while the window reloaded', words.slice(-200));
       await closeTab(h.id);
