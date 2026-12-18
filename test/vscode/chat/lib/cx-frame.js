@@ -183,6 +183,14 @@ async function run(t) {
         return null;
       }, 45000);
       if (!check(!!side, 'with Codex for new conversations, the side bar shows a new Codex conversation\'s page', where)) return;
+      /* The host has drawn the page once its approval mode and model are in the row under the box: a conversation put in
+         the page before that would give way to the host's own. */
+      const ready = await until(() => side.evaluate(() => {
+        const m = document.querySelector('#tools .cx-mode');
+        const model = document.getElementById('model');
+        return m && !m.hidden && model && !/Loading/.test(model.textContent) ? true : null;
+      }), 20000);
+      check(!!ready, 'its approval mode and model are drawn', await side.evaluate(readSideHead));
       const blank = await until(() => side.evaluate(readSideHead).then((h) => (h.placeholder === NEW_SIDE ? h : null)), 10000) || await side.evaluate(readSideHead);
       check(blank.placeholder === NEW_SIDE, `a new conversation's message box in the side bar says "${NEW_SIDE}", as Codex's home page there does`, blank);
       const begun = CTR.viewOf([{ type: 'userMessage', text: LONG_TITLE, at: Date.now() - 5000 }], Date.now());
