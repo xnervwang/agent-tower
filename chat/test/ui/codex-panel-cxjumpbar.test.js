@@ -5,11 +5,11 @@
 'use strict';
 /*
  * The rail on the right of a Codex page (top, previous, the list's handle, next, bottom; media/chat.css, with the
- * Codex page's rules in media/codex-chrome.css): it sits beside the log's scrollbar, not over it, as Codex Plus places
- * its own on Codex's page, so the scrollbar keeps its column at the page's right edge; the log's column ends 44px short
- * of the scrollbar while the rail can show, 54px from the page's right edge with the 10px scrollbar, as Codex's column
- * does beside Codex Plus's rail, and the pinned message and an open request follow that padding. A Claude Code or
- * OpenCode page keeps its rail and column as they were. The handle stays as tall as Codex Plus's (60px inside a 1px
+ * Codex page's rules in media/codex-chrome.css): it sits beside the log's scrollbar, not over it, so the scrollbar
+ * keeps its column at the page's right edge; the log's column ends 44px short of the scrollbar while the rail can show,
+ * 54px from the page's right edge with the 10px scrollbar, and the pinned message and an open request follow that
+ * padding. A Claude Code or OpenCode page keeps its rail and column as they were. The handle keeps its height (60px
+ * inside a 1px
  * border), the other buttons 26px. The window step cx-jumpbar-rail measures the same on a page 346px wide.
  */
 const test = require('node:test');
@@ -39,7 +39,7 @@ const px = (v, nth = 0) => { const parts = String(v || '').split(/\s+/); const m
 const SB = 10;
 const RAIL_W = px(value(rule(CSS, '.rail-btn'), 'width'));
 
-test("the rail's buttons are as Codex Plus's: 27px wide, 26px tall, the handle 62px", () => {
+test("the rail's buttons: 27px wide, 26px tall, the handle 62px", () => {
   const btn = rule(CSS, '.rail-btn');
   assert.equal(value(btn, 'box-sizing'), 'border-box');
   assert.equal(RAIL_W, 27, 'its 26px and the 1px border on its left');
@@ -56,7 +56,7 @@ test("on a Codex page the rail's right edge is at the scrollbar's left, so the s
 test("a Codex page's column ends 54px short of the page's right edge while the rail can show, 17px clear of the rail", () => {
   const room = px(value(rule(CHROME, 'body[data-agent="Codex"]'), '--cx-rail-room'));
   assert.equal(value(rule(CHROME, 'body[data-agent="Codex"] #log'), 'padding-right'), 'var(--cx-rail-room)');
-  assert.equal(room + SB, 54, "as Codex's column beside Codex Plus's rail ends");
+  assert.equal(room + SB, 54, "as Codex's column beside a rail ends");
   assert.equal(room - RAIL_W, 17, "the rail's left edge 17px past the column's end");
   /* A page 346px wide: the column 276px, as Codex's. */
   const side = px(value(rule(CSS, ':root'), '--page-side')) || 16;

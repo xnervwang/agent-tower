@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What Rename Conversation says when the agent refuses: a Codex conversation in Codex Plus's words, the others in the
+ * What Rename Conversation says when the agent refuses: a Codex conversation in words naming Codex, the others in the
  * chat pages' own (chat/index.js renameConversation).
  */
 const test = require('node:test');
@@ -19,5 +19,5 @@ test('a Codex conversation Codex will not rename says Codex could not rename it,
   assert.ok(body.length > 0);
   assert.match(body, /fail\(backend\.engineOf\(id\) === 'codex' \? 'Codex could not rename it' : "Couldn't rename the conversation", e\);/);
   const fail = INDEX.slice(INDEX.indexOf('  const fail = (what, e) => {'), INDEX.indexOf('  const fail = (what, e) => {') + 300);
-  assert.match(fail, /`\$\{what\}: \$\{\(e && e\.message\) \|\| e\}`/, 'the reason after a colon, as Codex Plus writes it');
+  assert.match(fail, /`\$\{what\}: \$\{\(e && e\.message\) \|\| e\}`/, 'the reason after a colon');
 });

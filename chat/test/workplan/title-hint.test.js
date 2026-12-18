@@ -122,7 +122,7 @@ test('through the plugin, a turn carries the title reminder after a compaction, 
     const after = await p.turn();
     assert.match(after, /^<system-update>\n/);
     assert.match(after, HINT, 'the first turn after a compaction');
-    const lead = { sourceId: 'claude-code-plus', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Lead', open: true };
+    const lead = { sourceId: 'claude-code', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Lead', open: true };
     p.side('.steward.json', { format: 1, sourceId: lead.sourceId, sessionId: lead.sessionId, stewards: [lead], lead });
     p.side('.compacted', 'after-compaction-2');
     const led = await p.turn();
@@ -133,7 +133,7 @@ test('through the plugin, a turn carries the title reminder after a compaction, 
 
 test('while the steward file names a lead supervisor there is no title reminder; one that only observes does not stop it', { skip: !python && 'no Python 3.7 or later here' }, () => {
   const t = setup();
-  const lead = { sourceId: 'claude-code-plus', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Lead', open: true };
+  const lead = { sourceId: 'claude-code', sessionId: 'aaaaaaaa-1111-4222-8333-444444444444', title: 'Lead', open: true };
   t.side('.steward.json', { format: 1, sourceId: lead.sourceId, sessionId: lead.sessionId, stewards: [lead], lead });
   t.add('First');
   t.inject();

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * The link a supervisor gives for a conversation it names, as Claude Code Plus's: vscode://<extension id>/open?session=
+ * The link a supervisor gives for a conversation it names: vscode://<extension id>/open?session=
  * <session id>, with &source=<source id> for a conversation of another agent than Claude Code. Agent Tower takes it under
  * its own extension id (src/views.js registers the handler), and its chat pages also take one under Claude Code Plus's id,
  * which older replies hold, without leaving the page (chat/src/ui/chat-panel.js openLink). The pages send the host every
@@ -18,7 +18,7 @@
  */
 const OWN = 'xnervwang.agent-tower';
 const TAKEN = Object.freeze([OWN, 'xnervwang.claude-code-plus']);
-/* The source a link without one names: Claude Code's, as Claude Code Plus's links do. */
+/* The source a link without one names: Claude Code's. */
 const DEFAULT_SOURCE = 'claude-code';
 const SESSION = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/;
 const SOURCE = /^[a-z0-9][a-z0-9.-]{0,63}$/;

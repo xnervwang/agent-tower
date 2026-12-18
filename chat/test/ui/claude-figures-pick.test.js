@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The line over a Claude Code call's row and the one under its reply name the context as a share of the model's whole
- * window and the model as Claude Code Plus names it (view-model shareWindow, figureModel):
+ * window, and the model (view-model shareWindow, figureModel):
  *   - the share is of the window the turn has from the program's usage, not the lower one the program's own account
  *     counts in when it compacts sooner, which the ring shows;
  *   - the [1m] mark the engine gives the model of a pick named with it stays only where the program's model list

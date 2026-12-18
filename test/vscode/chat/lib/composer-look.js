@@ -27,7 +27,7 @@
  * ring, strokes of 1.75px on a circle 6px across, the track the text colour at 16% (the contrast border 0.75px in high
  * contrast), the share 6 hundredths of the circle from the top with flat ends in the panel's working mark: Claude's
  * orange (its clay in a light theme) half into the faint light that lifts a middling dark page, OpenCode's blue (a
- * deeper blue in a light theme) on an OpenCode page, in high contrast the plain orange or blue. A Codex page's ring, which Codex Plus draws, is not told of any use here.
+ * deeper blue in a light theme) on an OpenCode page, in high contrast the plain orange or blue. A Codex page's ring is not told of any use here.
  */
 const fs = require('fs');
 const os = require('os');

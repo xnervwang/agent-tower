@@ -103,7 +103,7 @@ function main(argv = process.argv.slice(2)) {
       const { createBackend } = require('../engines');
       return require('../list-wanted').wanted(createBackend({ engines: contexts.contexts(), log }));
     },
-    onConfigure: (params) => { contexts.update(params); },
+    onConfigure: (params, previous) => { contexts.update(params, previous); },
     currentEnv: () => contexts.lastEnv(),
     withEnv: (env, fn) => contexts.withEnv(env, fn),
     onRestart: (o) => contexts.setOpenCode(o),

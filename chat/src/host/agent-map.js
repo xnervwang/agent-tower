@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The agent map of one conversation: what it started that is still running, which the chat page's background pill
- * counts and the dialog it opens lists (media/chat.js); the layout follows Codex Plus's Agent map. It holds the
+ * counts and the dialog it opens lists (media/chat.js). It holds the
  * conversation's own row (`me`). The session manager's snapshot (src/host/session-manager.js) gives the shell commands
  * the agent moved to the background (`background`) and the subagents it runs (`subagents`); the last scan of /proc
  * (src/host/detached.js for OpenCode, the conversation's detached() for Codex) gives the commands that left the agent
@@ -81,7 +81,7 @@ const BACKGROUND_STOPS = Object.freeze({ command: 'id', subagent: 'id', worker: 
 /* A detached command the engine itself reported (it has the id of its background event) is stopped through the engine
    too; one the /proc scan found is stopped by signal. */
 const REPORTED_STOPS = Object.freeze({ ...BACKGROUND_STOPS, detached: 'id' });
-/* A Codex subagent's dot, as Codex Plus draws it. */
+/* A Codex subagent's dot. */
 const SUB_DOTS = Object.freeze(['working', 'waiting', 'background', 'stopped']);
 const SESSION_STATES = Object.freeze(['working', 'blocked', 'done', 'failed', 'stopped', 'died']);
 const MAX_REPORT = 4000;
@@ -149,7 +149,7 @@ function sessionOf(b, stops, ended) {
 }
 
 /* A Codex subagent of the conversation's subagents(): `unseen` while it has a reply nobody has read, and `source`, the
-   agent whose conversation it is, which the dialog opens in a tab as Codex Plus does. */
+   agent whose conversation it is, which the dialog opens in a tab. */
 function codexSubOf(x, stops) {
   const e = entryOf('subagent', { id: x.id, title: x.title, startMs: x.createdMs }, stops);
   /* `threadTitle`: the thread's own name (the engine's `name`), which its card's hover starts with where it is not the

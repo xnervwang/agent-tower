@@ -234,7 +234,8 @@ function pendingItems(ev) {
  * deps:
  *   d                      dirs.js dirs()
  *   makeBackend(engines)   the backend (src/engines/index.js createBackend's calls) for the first configure's engines
- *   onConfigure(params)    hears every configure (context.js update, the window's environment)
+ *   onConfigure(params, previous)  hears every configure (context.js update, the window's environment); `previous` is
+ *                          the environment the same window's configure before left, null for its first
  *   currentEnv()           optional: the environment the configure just heard leaves (context.js lastEnv), kept for
  *                          that window and then for each conversation it creates or opens
  *   withEnv(env, fn)       optional: runs fn with `env` as the engines' ctx.env (context.js withEnv)
@@ -852,7 +853,8 @@ function createHost(deps) {
   }
 
   function configure(params, c) {
-    if (deps.onConfigure) deps.onConfigure(params || {});
+    /* The window's environment of its configure before, by which the window's own settings follow it (context.js). */
+    if (deps.onConfigure) deps.onConfigure(params || {}, (c && c.env) || null);
     if (c && typeof deps.currentEnv === 'function') c.env = deps.currentEnv() || null;
     if (backend) { envForOpenCode(c && c.env); return; }
     backend = deps.makeBackend((params && params.engines) || {});

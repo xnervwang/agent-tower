@@ -20,7 +20,7 @@
  *
  *   asked     the user asked for this rename: the latest message here before the call that speaks for the user is one
  *             the user typed, at most ASKED_MS old, else it is refused. One a supervisor passed on for the user speaks
- *             for the user but is not the user asking, so it refuses the rename too (as Claude Code Plus has it); one a
+ *             for the user but is not the user asking, so it refuses the rename too; one a
  *             plugin added or another conversation sent is passed over. Only the width is checked, and the rename is
  *             recorded as the user's.
  *   suggest   nothing is renamed: a title that passes the width and stale-word checks goes into the conversation's
@@ -31,14 +31,14 @@
  *
  * The record is first brought up to date from OpenCode's stored title, as reading the list does. The folder, which
  * the plugin makes, is read every second while a conversation is open here, and Codex's every half second all the
- * time, as Codex Plus reads it; any file there older than ten minutes is removed.
+ * time; any file there older than ten minutes is removed.
  *
  * With the transcriptOf dependency described below, a window can take a rename request for a Claude Code
  * conversation running in a terminal or under claude --bg even if no window shows it. The window confirms the
  * call from the conversation's transcript instead of its own events. If another process has the conversation
  * open, the Claude Code engine refuses the rename because that process would write the old title back. The window
  * replies with the reason without waiting for a timeout. With rolloutOf, the same holds for a Codex conversation no
- * window shows, confirmed from its rollout as Codex Plus confirms it: a set_title call, or a shell command that runs
+ * window shows, confirmed from its rollout: a set_title call, or a shell command that runs
  * retitle.py with the title.
  */
 const fs = require('fs');
@@ -75,7 +75,7 @@ function commandCalls(command) {
   return out;
 }
 const POLL_MS = 1000;
-/* Codex Plus reads its folder this often, open conversations or not. */
+/* Codex's folder is read this often, open conversations or not. */
 const CODEX_POLL_MS = 500;
 /* A call seen confirms a request for SEEN_MS; a request waits up to CONFIRM_MS for its call. OpenCode reports the call
    to this window at about the time the tool starts. */
@@ -379,7 +379,7 @@ function createRetitles(deps) {
       suggest: !!body && body.suggest === true,
     };
     if (!spec.session.test(id)) return refused(`the request names no ${spec.agent} conversation`);
-    /* Codex Plus's words for a call that is not there, and for a title with nothing left. */
+    /* The words for a call that is not there (a Codex conversation's own), and for a title with nothing left. */
     const unseen = engine === 'codex' ? `the conversation's record has no ${body.via === 'command' ? 'retitle.py command' : 'set_title call'} asking for this title`
       : here ? 'this window did not see the conversation ask for that title itself'
         : 'the conversation\'s transcript has no retitle.py command with this title in the last 5 minutes';
@@ -434,7 +434,7 @@ function createRetitles(deps) {
 
     if (existing === title) return { outcome: 'done', reason: '', title };
     const source = titles.checkSource(record, now());
-    /* Codex's plugin adds the way to suggest the title itself, as Codex Plus leaves it to the plugin. */
+    /* Codex's plugin adds the way to suggest the title itself. */
     if (source.why === 'user') return refused(engine === 'codex' ? source.reason : `${source.reason}. Record the suggestion first with ${engine === 'claude' ? 'retitle.py --suggest' : 'set_title and suggest set to true'}`);
     if (source.why) return refused(source.reason);
     const fault = titles.checkTitle(title);

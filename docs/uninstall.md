@@ -31,7 +31,7 @@ The uninstall script only removes the work plan plugins from Claude Code and Cod
 | `~/.agent-work-plan/python/` (Windows only) | The Python downloaded for work plans |
 | `~/.agent-tower-chat/` (or the folder `AGENT_TOWER_CHAT_HOME` names) | The chat pages' files: the OpenCode work plan plugin and its plans, OpenCode's model list and conversation records, and the locks and window records that keep a conversation open in one window |
 | `~/.agent-tower-chat/scratch/` | Images and other files the model saved for each OpenCode conversation |
-| `~/.agent-tower-chat/opencode/2.4.1/` | OpenCode 2.4.1, downloaded by Agent Tower or copied from OpenCode Agent Plus ([Install OpenCode](opencode.md#install-opencode)) |
+| `~/.agent-tower-chat/opencode/2.4.1/` | OpenCode 2.4.1, downloaded by Agent Tower or copied from an extension it replaces ([Install OpenCode](opencode.md#install-opencode)) |
 | `~/.agent-tower/` | The background process: copies of its scripts and of Node.js, its log, and while it runs its socket and state. Stop it first with **Stop Background Conversations** |
 | `~/.agent-tower/marketplace/` | Agent Tower's work plan plugins for Claude Code and Codex. The script normally deletes `claude/` in it when you uninstall the last copy of Agent Tower: [The work plan plugin in Claude Code](#the-work-plan-plugin-in-claude-code) |
 | `~/.agent-tower/backup/plans-<time>/claude/` | The Claude Code work plan plugin's plans, backed up there before the plugin is removed from Claude Code |
@@ -98,7 +98,7 @@ If you delete `~/.agent-tower-chat/` while Agent Tower is still installed, it co
 
 ## Remove what is left
 
-On each machine, including remote machines, uninstall Agent Tower, Agent Plus, Claude Code Plus, Codex Plus and OpenCode Agent Plus before you delete `~/.agent-work-plan/`, `~/.agent-tower-chat/` and `~/.agent-tower/`. Deleting these folders removes your OpenCode conversations' plans and images, the backups of Claude Code plans in `~/.agent-tower/backup/`, and the downloaded copy of OpenCode. Claude Code and Codex keep the plans and images of their conversations in their own folders.
+On each machine, including remote machines, uninstall Agent Tower and [the extensions it replaces](migrate.md) before you delete `~/.agent-work-plan/`, `~/.agent-tower-chat/` and `~/.agent-tower/`. Deleting these folders removes your OpenCode conversations' plans and images, the backups of Claude Code plans in `~/.agent-tower/backup/`, and the downloaded copy of OpenCode. Claude Code and Codex keep the plans and images of their conversations in their own folders.
 
 If you set `AGENT_TOWER_CHAT_HOME`, replace the `~/.agent-tower-chat` path in the command with the value of `AGENT_TOWER_CHAT_HOME`.
 

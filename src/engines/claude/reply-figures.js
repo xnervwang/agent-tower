@@ -4,8 +4,7 @@
 
 'use strict';
 /*
- * The figures under each reply of a Claude Code conversation, kept per conversation so that a replay shows them again,
- * as Claude Code Plus keeps them for its panel.
+ * The figures under each reply of a Claude Code conversation, kept per conversation so that a replay shows them again.
  *
  * A transcript does not say which of its turns ran here and which in a terminal, so the replay cannot tell which
  * replies had figures, and what it works out for an old reply is not what the reply showed: its context window may be
@@ -133,7 +132,7 @@ const figuresOf = (r) => ({ contextUsed: r[1], contextWindow: r[2], costUsd: r[3
  * uuids, after the ones it has, and the times `from` kept for the records it maps. `times`, a Map of a uuid in `to` to
  * ms, gives the time a record of the copy had where it was copied from, for those `from` kept none for; whether the
  * file was written. With `figures` false only the times are given: a copy that does not take the original's place shows
- * no figures of the original's replies, as Claude Code Plus shows a copy's, since the copy made none of those calls.
+ * no figures of the original's replies, since the copy made none of those calls.
  */
 function copy(dir, from, to, rows, { times = null, figures = true, max = MAX_REPLIES, maxFiles = MAX_FILES } = {}) {
   const file = fileOf(dir, to);

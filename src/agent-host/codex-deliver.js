@@ -38,7 +38,7 @@ const NOT_OPEN = 'no VS Code window that has the conversation open took it withi
 /* Why a Codex conversation with no message yet takes none from another conversation. */
 const UNSTARTED = 'it has had no message yet, and Codex keeps no thread of it until its user sends the first one';
 /* Why a Codex conversation whose plan asks the user a question it has not answered yet takes no message from another
-   conversation, in the words Codex Plus gives for any wait. */
+   conversation, in the words given for any other wait. */
 const PLAN_ASKS = WAITING;
 
 const isCodex = (engine) => engine === 'codex';

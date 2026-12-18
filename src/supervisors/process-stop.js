@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * Stopping the old process of a conversation that two or more processes run, as Claude Code Plus's Supervisor panel
- * does (its src/duplicates.js): the chat pages offer a way to stop one of the processes their engine started
+ * Stopping the old process of a conversation that two or more processes run:
+ * the chat pages offer a way to stop one of the processes their engine started
  * (chat/index.js, when the Claude Code engine has stopProcess()), and the Supervisor panel and the supervisors in a
  * window use it (src/supervisors/view.js, window.js). The conversation host stops one with its engines' own
  * stopProcess() (src/agent-host/host-supervisors.js). Nothing outside this extension reaches this module.
@@ -28,8 +28,8 @@
  *                          service's send answers ({ outcome, reason }), post? (post()'s stand-in for the checks) }
  *   post(address, text, opts?)  -> Promise<boolean>: `text` written to inbox socket `address` as one line
  *   oldOne(procs, windows, key)  the process the button stops: when the processes run copies of the transcript in
- *                          different folders (a row's `copy`), the one on the old copy, and none while no copy is old,
- *                          as Claude Code Plus does; else the first whose extension host has no window (no live entry
+ *                          different folders (a row's `copy`), the one on the old copy, and none while no copy is old;
+ *                          else the first whose extension host has no window (no live entry
  *                          beside the supervisors' table names it), else the one that started first; null for fewer
  *                          than two
  *   windowless(p, windows, key)  whether process `p` of conversation `key` runs in an extension host whose window is
@@ -90,7 +90,7 @@ function describe(p, windows = [], key = '') {
 
 /*
  * Writes `text` to the inbox socket `address` (a path, or 'uds:' and a path, as a session record's messagingSocketPath
- * gives it) as one line, as Claude Code Plus does (its src/stewards.js post()): Claude Code documents the socket for
+ * gives it) as one line: Claude Code documents the socket for
  * scripts posting into a session, not the line it reads; this is the shape Claude Code takes, and an idle session starts
  * a turn with it. Not on native Windows, where a connection first has to give a token only the session itself holds.
  * Promise of whether the socket took the line; never rejects.
@@ -114,11 +114,11 @@ function post(address, text, { from = 'agent-tower', timeoutMs = POST_MS, platfo
    nothing is not taken for a refusal and the message is not written a second time. */
 const took = (r) => !(r === false || (!!r && typeof r === 'object' && typeof r.outcome === 'string' && r.outcome !== 'submitted'));
 
-/* As Claude Code Plus says it: the lead learns which process was stopped and why; the conversation learns which of
+/* The lead learns which process was stopped and why; the conversation learns which of
    its background work stopped with the old process, so that it starts again what it still needs. That goes through
    the service's send(), which reaches a conversation whose program Agent Tower runs; where another program runs it,
    as claude in a terminal, which Agent Tower does not send to, it goes to the inbox socket of the process that still
-   runs it (ctx.inbox), as Claude Code Plus posts into a conversation's inbox. When it reaches neither, the lead is told
+   runs it (ctx.inbox). When it reaches neither, the lead is told
    that it did not. */
 async function tellAbout(how, ctx = {}) {
   const p = ctx.proc || {}, name = ctx.title ? `"${ctx.title}"` : 'a conversation';
@@ -199,7 +199,7 @@ const procId = (p) => `${p.pid}:${p.startedAt || 0}`;
 const claimName = (p) => `${Number(p.pid) || 0}-${Number(p.startedAt) || 0}-${String(ownDomain() || 'local').replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120)}.json`;
 
 /*
- * The stop by itself of an old process, as Claude Code Plus does it: a conversation that two or more processes run, one
+ * The stop by itself of an old process: a conversation that two or more processes run, one
  * of them idle in an extension host whose window is gone (its row's `idle`, which its engine gives once the process has
  * done nothing for two minutes) while another has a window, has that one stopped, and its lead is told (tellAbout
  * 'auto'). Whichever carries the supervisors' requests out runs it after each pass: a window (window.js) or the

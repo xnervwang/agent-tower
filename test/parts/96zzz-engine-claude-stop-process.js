@@ -128,7 +128,7 @@ module.exports = async ({ eq, note, tmp, wait, root }) => {
     eq([procs.map((p) => [p.pid, p.kind, p.idle === true]), pick && pick.pid, !!shell && !!sleeper], [[[old.pid, 'terminal', false], [own, 'here', false]], old.pid, true],
       'the row lists the old process and the engine\'s own, neither idle yet, and the button stops the old one, which runs a Bash tool shell');
 
-    /* Idle, as Claude Code Plus tells it: two minutes on, the record that has said idle for ten and the transcript no
+    /* Idle: two minutes on, the record that has said idle for ten and the transcript no
        one has written since are idle, and so is the engine's own program, which ran its last turn then; a record busy,
        or one whose status changed a minute ago, is not. */
     {
