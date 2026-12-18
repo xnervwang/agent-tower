@@ -134,7 +134,8 @@ module.exports = async ({ eq, bad, tmp, root, wait }) => {
       const conv = await engine.createSession('/w', { model: 'codex/gpt-test' });
       await conv._picksRead();
       const evs = watch(conv);
-      const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge');
+      /* The suggestions, not their rows again marked withdrawn once answered. */
+      const nudges = () => evs.filter((e) => e.type === 'other' && e.kind === 'autoReviewNudge' && e.withdrawn !== true);
       const child = '01a2cccc-0000-7000-8000-0000000000c1';
       const ask = async (k, from) => {
         const answer = conv._onServerRequest('item/commandExecution/requestApproval', { threadId: from ? child : conv.id, itemId: `c${k}`, kind: 'command', command: `echo ${k}`, cwd: '/w' },

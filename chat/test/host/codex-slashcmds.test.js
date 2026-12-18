@@ -154,6 +154,26 @@ test('the suggestion of Approve for me answered, or turned off, lets the engine 
   assert.deepEqual(later, [true], 'a conversation opened once Keep manual approvals was chosen counts nothing from the start');
 });
 
+test('Keep manual approvals in one page takes the suggestion away in every other open Codex page, as Codex\'s panel does', async () => {
+  const memo = memoOf();
+  const asked = { a: [], b: [], c: [] };
+  const listeners = [];
+  const a = make({ memo, conv: { id: 'a', dismissNudge: (keep) => { asked.a.push(keep); } } });
+  const b = make({ memo, conv: { id: 'b', dismissNudge: (keep) => { asked.b.push(keep); }, on: (fn) => { listeners.push(fn); return () => {}; } } });
+  const c = make({ memo, conv: { id: 'c', dismissNudge: (keep) => { asked.c.push(keep); } } });
+  c.part.dispose();
+  b.part.onMessage({ type: 'codexReady' });
+  assert.deepEqual(b.last('codexNudge'), { type: 'codexNudge', off: false });
+  a.part.onMessage({ type: 'codexNudgeOff' });
+  assert.deepEqual([asked.a, asked.b, asked.c], [[true], [true], []], 'the other open conversation ends its counting and takes back the suggestion it shows; a closed page is not asked');
+  assert.deepEqual(b.last('codexNudge'), { type: 'codexNudge', off: true }, 'and its page draws no card any more');
+  await settle();
+  listeners.forEach((fn) => fn({ type: 'other', kind: 'autoReviewNudge', id: 'n1', withdrawn: true }));
+  assert.deepEqual(asked.b, [true], 'the row of a suggestion taken back is no new suggestion');
+  a.part.dispose();
+  b.part.dispose();
+});
+
 const UPGRADE = { model: 'gpt-test', modelName: 'GPT Test', replacement: { model: 'gpt-next', displayName: 'GPT Next' }, retirementAt: null, hasRetired: false };
 
 test('a retiring model\'s banner dismissed in one conversation is kept in the global state and not sent to another', async () => {

@@ -2342,6 +2342,9 @@ function onOther(s, ev, at) {
   if (OTHER_LEVELS.includes(ev.level)) patch.level = ev.level;
   /* A note the page's host writes itself rather than the program (the line /copy leaves, host/transcript.js). */
   if (ev.panelNote === true) patch.panelNote = true;
+  /* A row the engine took back (Codex's suggestion of Approve for me once answered or withdrawn), kept on the item so
+     that a page drawn again from it draws no card for it. */
+  if (ev.withdrawn === true) patch.withdrawn = true;
   if (otherKind === TURN_DIFF && text) {
     const p = patchOps(text);
     if (p.rows.length) patch.change = changeView('patch', p.path, p.rows, false, s.engine);
