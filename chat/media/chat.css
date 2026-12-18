@@ -2071,7 +2071,8 @@ body:not([data-agent="Codex"]) .tool-out .plan-feedback-more:hover {
 
 /* ---------- requests: the open one sits right above the message box ---------- */
 
-/* A request's card takes the focus on a click, for Enter to answer it (chat.js P.enterAnswers), and draws no ring for it. */
+/* A request's card takes the focus from the keyboard (claude-card-states.js), not from a click (chat.js keepFocusOnPress),
+   and draws no ring for it. */
 .permission:focus {
   outline: none;
 }

@@ -123,7 +123,7 @@ async function run(t) {
       }
     }
     await inTheme(THEMES[0]);
-    /* The card takes the focus as a click on it gives it (chat.js), with no pointer over its answers. */
+    /* The card takes the focus as the keyboard can give it (chat.js, claude-card-states.js), with no pointer over its answers. */
     const toCard = () => f.evaluate((sel) => { const c = document.querySelector(sel); if (c) c.focus(); }, CARD);
     await toCard();
     await page.keyboard.press('3');

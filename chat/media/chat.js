@@ -1409,6 +1409,17 @@
     if (!card.contains(active) || inTextField(active)) return false;
     return active === card || typeof active.closest !== 'function' || !active.closest(CARD_CONTROLS);
   }
+  /* Whether a press on `target` on a request's card `card` leaves the keyboard's focus where it was, as a click on the
+     Claude Code panel's card leaves it in the message box: anywhere on the card but on one of its controls, a label of
+     one, a text field or a part that takes the focus itself (one with a tabindex), which take the press themselves. */
+  function pressKeepsFocus(target, card) {
+    if (!target || !card || typeof card.contains !== 'function' || !card.contains(target)) return false;
+    for (let at = target; at && at !== card; at = at.parentElement) {
+      if (inTextField(at) || (typeof at.matches === 'function' && at.matches(`${CARD_CONTROLS}, label`))) return false;
+      if (typeof at.hasAttribute === 'function' && at.hasAttribute('tabindex')) return false;
+    }
+    return true;
+  }
   /* Which way the , or . key steps between your messages: -1 for ',', 1 for '.', and 0 for
      any other key, for one held with a modifier or typed while composing, while the focus `active` is in a text
      field, where the key is typed, and while the parts turned `off` hold the conversation's navigation, as on both
@@ -2789,7 +2800,7 @@
       : 'Sends SIGTERM to it and to what it started, once its session record shows it is still the same session.';
   }
 
-  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
+  return { figuresInto, noticeInto, firedHead, senderName, towerSummary, TOWER_NOTICE, thoughtSaid, PEER_SLOTS, peerKey, highlightCode, openFence, markdownHtml, pacer, pathRefs, fileTurn, codePathRef, focusHidden, focusKept, focusLines, sideChanged, pinIndex, pinPlace, supervisorParts, badgeLanguage, planLanguage, planBarCalls, conversationChanges, touchedBy, senderWords, SENDER_COLORS, requestLines, requestReason, opensDiff, artifactLink, searchHits, HITS_SHOWN, askedQuestion, askedBoxes, allowLabel, grantPlaces, firstPlace, stepPlace, PLACE_TIPS, denyWords, denyKey, DENY_MAX, questionAsking, foldedRequests, childEnded, keptSteps, childLastShown, foldLines, folds, inTextField, keysAnswer, stepKey, TYPING_MS, boundedCache, dragKinds, uriPath, linkFile, keepTakenLinks, dropPaths, HIGHLIGHT_MAX, FOLDS_KEPT, isShell, exitCode, exitLess, headFold, HEAD_SHOWN, imageShrunk, toolClock, changesSpot, attachmentCard, userMentions, cardsBesideWords, conversationMarkdown, copyMenuRows, zoomStep, zoomLevels, ZOOMS, imageFileName, ownColor, pathParts, inputText, declineOf, shiftedId, readingRow, earlierView, olderReveal, figurePart, modelLabel, commandOf, workingVerb, turnWorked, workedWords, verbSlot, menuContext, quoteText, planFeedback, outcomeOf, codeSpans, inputField, thoughtsKey, thoughtsOpen, thoughtLabel, remarkShape, bareOver, ctxAskLine, ctxAsksOnOpen, WEB_IMAGE_TIP, lastMessage, relayLanguage, relayWords, speakerTag, speakerTip, speakerInitial, partCut, takesSuggestion, focusArg, turnMessage, compactShown, warningLead, visibleChars, reviewResult, codeReview, thinkingWords, planFeedbackParts, linkOpens, planRowTitle, PLAN_ROW_MAX, codexMarkdown, errorHead, errorWays, exitWords, codeLines, codeGlue, gluesLanguage, codeKind, enterAnswers, pressKeepsFocus, conversationHref, takeConversationLinks, remarkPicks, readFindings, findingsView, findingsInto, foldFindings, findingPath, webAddress, codeCopyText, imageLink, workerStopTip, inSlices, messageGate, lastReplies, replyRooms, againWords, AGAIN_WORDS, latestFailure, claudeImageFile, artifactWord, namesOneModel, blankRuns, BLANK_RUNS_MAX };
 }));
 
 (function () {
@@ -7147,6 +7158,7 @@
     entry.approvalCard = true;
     entry.el = el('div', 'permission q-approval');
     entry.el.tabIndex = -1;
+    keepFocusOnPress(entry);
     const { meta, time } = metaRow();
     entry.time = time;
     entry.heading = el('div', 'perm-title');
@@ -7550,8 +7562,9 @@
       }
       case 'permission': {
         entry.el = el('div', 'permission');
-        /* A click on the card puts the focus on it, for Enter to answer it (P.enterAnswers). */
+        /* The card takes the focus as claude-card-states.js gives it, not from a click (keepFocusOnPress). */
         entry.el.tabIndex = -1;
+        keepFocusOnPress(entry);
         const { meta, time } = metaRow();
         entry.time = time;
         entry.heading = el('div', 'perm-title');
@@ -13326,6 +13339,33 @@
     if (!first) return false;
     answer(entry, first.dataset.decision);
     return true;
+  }
+  /* A press on a waiting request's card anywhere but on one of its controls (P.pressKeepsFocus) leaves the keyboard's
+     focus where it was, most often in the message box, as a click on the Claude Code panel's card does: Esc there stops
+     a running turn, and Enter in the empty box answers the request (P.enterAnswers). The card keeps its tabindex of -1
+     for the focus claude-card-states.js gives it (Shift+Tab from the box, a card opened in the box's place) but has
+     none while the press lasts, so that the press puts the focus on the log, as a press on another row does. A press
+     that ends with words selected leaves it there, the words still selected; any other gives the focus back to where it
+     was. */
+  function keepFocusOnPress(entry) {
+    const card = entry.el;
+    let from = null;
+    card.addEventListener('mousedown', (e) => {
+      from = null;
+      if (e.button !== 0 || !entry.item || entry.item.decision || entry.sent || !P.pressKeepsFocus(e.target, card)) return;
+      from = document.activeElement;
+      card.removeAttribute('tabindex');
+      setTimeout(() => { card.tabIndex = -1; }, 0);
+    });
+    card.addEventListener('click', (e) => {
+      const was = from;
+      from = null;
+      card.tabIndex = -1;
+      if (!was || was === document.activeElement || was === document.body || !P.pressKeepsFocus(e.target, card)) return;
+      const picked = document.getSelection();
+      if (picked && picked.type === 'Range') return;
+      if (canFocus(was)) was.focus({ preventScroll: true });
+    });
   }
   function setFolded(requestId, on) {
     foldedAsks = P.foldedRequests(foldedAsks, requestId, on);
