@@ -4,19 +4,21 @@
 
 'use strict';
 /*
- * What a Claude Code WebSearch call's row takes from the program beside its result's words, as the Claude Code panel
- * 2.1.352 draws it (src/engines/claude/web-search-hits.js, chat/media/claude-web-search.js), for test/vscode/chat/run.js
- * on the stand-in claude program (helper/stand-in-turns/claude-web-search-marks.js, with its transcript), in a dark
- * theme, while the conversation runs and once its tab is closed and opened again from the transcript:
+ * How a Claude Code WebSearch call's row reads the marks the program sends with a result (its tool_result_meta entry),
+ * as the Claude Code panel 2.1.352 draws it (src/engines/claude/web-search-hits.js, chat/media/claude-web-search.js),
+ * for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-web-search-marks.js, with
+ * its transcript), in a dark theme, while the conversation runs and once its tab is closed and opened again from the
+ * transcript:
  *   coded      a result not marked an error that ends on "Web search error: unavailable" is a failed call's row: the
  *              red dot, Failed at its right, its box the error alone, no input box
- *   rewritten  a result a plugin rewrote lists no page, though its account lists two: no count, its text in its box
+ *   rewritten  a result a plugin rewrote lists no page, though its account (tool_use_result) lists two: there is no
+ *              count, and its box holds its text
  *   changed    a call whose query a hook changed lists no page either, and its box keeps the first line, which names
  *              the query that ran rather than the input's
- *   screened   a result a plugin screened that does not carry its pages lists none, its box its words alone
+ *   screened   a result a plugin screened that does not carry its pages lists none, and its box holds its words alone
  *   carried    one that still carries them ends in "2 results"
- *   unnamed    a call whose transcript names only a source of a change the panel does not know ran with its own input
- *              there as live: its two pages listed, "2 results"
+ *   unnamed    a call whose transcript names only a source of change the panel does not know is drawn as having run
+ *              with its own input, as it was live: its two pages listed, "2 results"
  * The channel setting, the theme and the tab are put back as they were.
  */
 const kit = require('./t7-bg-kit');
@@ -64,7 +66,6 @@ async function run(t) {
       await shot('claude-web-search-marks-01-live', { features: ['claude-web-search-marks'], part: kit.EDITOR,
         expect: `A Claude Code chat tab in a dark theme with five Web search rows: "Web search ${LIST.coded.query}" with a red dot, a red "Failed" pill at its right and a box reading only "Web search error: ${LIST.coded.code}"; "Web search ${LIST.rewritten.query}" with a box reading "${LIST.rewritten.text}"; "Web search ${LIST.changed.query}" with a box whose first line is "${firstLine}"; "Web search ${LIST.screened.query}" with a box reading "${LIST.screened.said}"; "Web search ${LIST.carried.query}" ending in "2 results" with a caret, folded, two sites under it; "Web search ${LIST.unnamed.query}" ending in "2 results" too. Not: a count at the right of the second, third or fourth row, an IN box, nor "Web search results for query" over the first box.` });
     }
-    // The tab closed and opened again: the page is drawn from the transcript.
     const uri = await call('const x = vscode.window.tabGroups.all.flatMap((g) => g.tabs).find((y) => y.input instanceof vscode.TabInputCustom && y.input.uri.path.split("/")[1] === arg); return x ? x.input.uri.toString() : "";', c.id);
     await call('await vscode.window.tabGroups.close(vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg)); return true;', c.id).catch(() => false);
     await until(async () => ((await call('return vscode.window.tabGroups.all.flatMap((g) => g.tabs).some((x) => x.input instanceof vscode.TabInputCustom && x.input.uri.path.split("/")[1] === arg);', c.id)) ? null : true), 15000, 300);

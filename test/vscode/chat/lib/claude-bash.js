@@ -9,12 +9,12 @@
  * so no model is called and nothing signs in; the workspace folder is marked trusted as Claude Code records it, with
  * the engine's own trustFolder(), since the page would otherwise ask first. New Claude Code Conversation opens a tab, a
  * message typed in its box starts the stand-in's turn, and once the turn has ended the page has a row for each of its
- * calls, Bash, Read and Agent, named by the tool and by the command's description, the file or the subagent, the
- * Bash row open on its command and what it printed, as Claude Code's panel shows a Bash row, and under the Agent row, with
- * nothing opened, the subagent's own words on a row of the log's line, as the panel's new look draws a subagent's
- * messages while the turn that waits for it runs. No part of the log is drawn as one that could not be shown (Something
- * went wrong, Couldn't show this part.), and the page logs no error while it draws the turn. The channel setting and the
- * tab are put back as they were.
+ * calls, Bash, Read and Agent, each named by its tool and by what it acts on: the command's description, the file or
+ * the subagent. The Bash row is open on its command and what it printed, as in Claude Code's panel, and under the Agent
+ * row, with nothing opened, the subagent's words are on a row of their own, with a dot on the log's line, as the
+ * panel's new look draws a subagent's messages while the turn that waits for it runs. No part of the log shows the
+ * placeholder for a part that could not be drawn (Something went wrong, Couldn't show this part.), and the page logs no
+ * error while it draws the turn. The channel setting and the tab are put back as they were.
  */
 const fs = require('fs');
 const path = require('path');

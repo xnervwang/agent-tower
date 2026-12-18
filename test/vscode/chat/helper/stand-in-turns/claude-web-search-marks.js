@@ -5,25 +5,26 @@
 'use strict';
 /*
  * A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-web-search-marks]`, for the window
- * test of what a Claude Code WebSearch call's row takes from the program beside its result's words
- * (lib/claude-web-search-marks.js): the model searches six times, then ends its turn. Each result goes out as the
- * program sends it, with its account (tool_use_result) and its entry in tool_result_meta, and into the transcript with
- * what the program keeps of that entry there.
+ * test of how a Claude Code WebSearch call's row reads the marks the program sends with a result (its tool_result_meta
+ * entry; lib/claude-web-search-marks.js): the model searches six times, then ends its turn. Each result goes out as the
+ * program sends it, with its account (tool_use_result) and its entry in tool_result_meta, and is written to the
+ * transcript with the fields the program keeps from that entry.
  *   coded      a result not marked an error that ends on the program's "Web search error: <code>" line
  *   rewritten  a result a plugin rewrote, whose account still lists two pages
- *   changed    a call whose query a hook changed before it ran, whose account lists two pages
+ *   changed    a call whose query a hook changed before it ran; its account lists two pages
  *   screened   a result a plugin screened that no longer carries the pages its account lists
- *   carried    a result a plugin screened that still carries them
+ *   carried    a result a plugin screened that still carries its pages
  *   unnamed    a call whose transcript record says the input changed only by a source Claude Code's panel 2.1.352 does
- *              not know (executedInput's sources), whose account lists two pages for a query other than its input's
- * The program keeps what changed the input of a call as executedInput's sources. The pages, sites and words are made up.
+ *              not know (executedInput's sources); its account lists two pages, for a query that differs from the
+ *              one in its input
+ * The pages, sites and words are made up.
  */
 const REMINDER = 'REMINDER: You MUST include the sources above in your response to the user using markdown hyperlinks.';
 const PAGES = Object.freeze([
   { title: 'Quay opening hours', url: 'https://quay.example/hours' },
   { title: 'Tide gauge at the outer mole', url: 'https://tides.example.org/mole' },
 ]);
-/* The text the program gives the model for a search for `query` that found PAGES, with its words `said`. */
+/* The text the program gives the model for a search for `query` that found PAGES. */
 const textOf = (query, said) => `Web search results for query: "${query}"\n\nLinks: ${JSON.stringify(PAGES)}\n\n${said}\n\n${REMINDER}`;
 const LIST = Object.freeze({
   coded: Object.freeze({ query: 'quay crane hours', code: 'unavailable' }),
@@ -37,7 +38,7 @@ const LIST = Object.freeze({
   REMINDER,
 });
 
-/* The result of call `id`, `text` with account `account`, sent with its tool_result_meta entry `meta` and kept in the
+/* Sends `text` as the result of call `id`, with its account and its tool_result_meta entry `meta`, and keeps it in the
    transcript with `kept` beside it. */
 function give(ctx, id, text, account, meta, kept) {
   const message = { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: text, is_error: false }] };
