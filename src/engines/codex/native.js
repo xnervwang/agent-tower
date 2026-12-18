@@ -396,6 +396,16 @@ function createTracker() {
         const run = p.run || {};
         if (run.status !== 'running') noteHookRun(turnId, run);
         const blocked = run.status === 'blocked';
+        /* A message a UserPromptSubmit hook blocked, which Codex keeps no item of and the page shows as sent: the row a
+           Claude Code conversation gives such a message (kind 'promptBlocked', src/engines/claude/mapper.js
+           promptBlockedOf), its reason the run's feedback, as Codex's own page marks the message "Hook blocked this
+           message" with it. */
+        if (blocked && run.eventName === 'userPromptSubmit') {
+          const said = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.kind === 'feedback' && e.text).map((e) => e.text);
+          const reason = lineOf(said[said.length - 1] || run.statusMessage || '');
+          return [other('promptBlocked', reason ? `A UserPromptSubmit hook blocked this message: ${short(reason)}` : 'A UserPromptSubmit hook blocked this message.', at,
+            { id: `hook:${run.id || turnId}`, status: 'failed', detail: detailOf({ reason, sourcePath: run.sourcePath }) })];
+        }
         const entries = (Array.isArray(run.entries) ? run.entries : []).filter((e) => e && e.text && (blocked || !QUIET_HOOK_ENTRIES.has(e.kind)));
         const status = HOOK_STATUS[run.status] || 'done';
         if (!entries.length && run.status !== 'failed' && run.status !== 'blocked' && run.status !== 'stopped') return [];

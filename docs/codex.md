@@ -187,12 +187,13 @@ The log of a Codex conversation has some rows and notices that only Codex report
 | `Raw reasoning` | The model's own reasoning, when it gives one besides the summary under `Thinking`. Folded until you click it |
 | `Warning`, in the warning colour | A warning Codex gives about this conversation, shown once |
 | A hook's words on the right, with **Hook feedback** under them | What a hook told Codex to carry on with. Click the words to read the whole text; **Hook feedback** opens the hooks in [Codex Settings](#codex-settings) |
+| `A hook blocked the prompt: <reason>` under your message | A `UserPromptSubmit` hook stopped the message before Codex sent it to the model, for the reason the hook gave |
 | A warning-coloured banner above the message box | What the hooks of the last turn warned about. It goes when you dismiss it or when the next turn starts. Its pulse button opens **Hook stats** |
 | **Hook stats** | A turn's hook runs: how many ran, were blocked or failed, and each run with its event, where the hook is set up and what it said. Open it from that banner, or from **More** under the turn's reply |
 | An image under an `imageGeneration` row | The image Codex generated. When Codex could not make it, the row says why |
 | `Viewed an image` or `Viewed <n> images` above a strip of images | The images Codex looked at since your last message. Click the row to fold or unfold them |
 | `Working folder changed`, `Working folder missing` | The folder the conversation worked in is gone. Codex either goes on in this window's folder or, when the window has no folder, waits for you to open one. Click a folder to copy it |
-| `Agent Tower notice: …` | What Agent Tower told Codex, such as that a command the conversation left running has ended. A small grey line in the middle of the log; click it to read the notice as it came |
+| `Agent Tower notice: …`, `Supervisor notice from Agent Tower: …`, `Codex Plus notice: …` | What Agent Tower told Codex, such as that a command the conversation left running has ended or that a conversation a supervisor leads changed, and a notice Codex Plus left in a conversation before Agent Tower replaced it. Each is a small grey line in the middle of the log; click it to read the notice as it came |
 | `Scheduled wake-up` on a message | The message came from the conversation's [wake-up](#wake-ups), not from you |
 | `<N> denied actions` after `Worked for`, `Turn ended by Auto-review`, `Want fewer approval prompts?` | [Automatic review](#automatic-review) |
 | A todo list with a line under it | Codex's plan update; the line is its explanation |
@@ -237,7 +238,7 @@ The menu omits **Ask for approval** when requirements rule it out and greys out 
 
 If requirements say the conversation's model must use automatic review, where Codex reviews actions itself, Agent Tower switches the conversation to **Approve for me**. It is the only mode you can choose.
 
-When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it. If you are typing in the message box or another field, such as the Find bar, the focus stays there, and Enter in the message box sends what you typed instead of answering. Codex's own page hides the message box while a request waits; Agent Tower keeps it, so a request does not take the focus from it.
+When Codex asks your permission, the request can offer more than three answers, in Codex's order. Press a key from 1 to 9 to choose the corresponding answer. When the request comes in, the focus moves to its first answer, **Allow once**, so Enter allows it. If you are typing in the message box or another field, such as the Find bar, the focus stays there, and Enter in the message box sends what you typed instead of answering. Codex's own page hides the message box while a request waits; Agent Tower keeps it, so a request does not take the focus from it while you type. After you answer a request and none is left waiting, the focus returns to the message box. If the box is still empty when the next request comes, the focus moves to that request's **Allow once**, so you can press Enter for each request in turn.
 
 ### Automatic review
 
@@ -494,6 +495,8 @@ After you trust the hooks, your next message waits up to 10 seconds while Codex 
 ## Coming from the Codex extension
 
 Agent Tower uses the same `CODEX_HOME` as Codex's own page and the terminal. In all three, you have the same Codex conversations, `config.toml`, `AGENTS.md`, skills and plugins.
+
+A message you sent from Codex's own page shows on the chat page as that page drew it: your words, with a card for each file or selection you attached. The context of your editor that Codex's page sent along with it, such as the active file and the open tabs, is not shown.
 
 Agent Tower copies Codex's archive, sections and pins once per project, the first time the Conversations sidebar lists that project. See [What the conversation list brings over](#what-the-conversation-list-brings-over).
 

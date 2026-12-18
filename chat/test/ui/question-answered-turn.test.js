@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * A turn a notice, another conversation's message or a scheduled prompt started is the user's once the user answers a
- * question card in it: its end chimes (view-model
+ * A turn started by a notice, by another conversation's message or by a scheduled prompt becomes the user's once the
+ * user answers a question card in it: its end chimes (view-model
  * turnBy, head().byMessage) and counts as the user's (session-manager lastTurnByUser). Auto mode's Continue / Stop
  * dialog makes the conversation wait for the user's choice until it is settled (session-manager waitingFor).
  */

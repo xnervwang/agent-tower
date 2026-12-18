@@ -69,15 +69,20 @@ const EDITOR = '#workbench\\.parts\\.editor';
 const NEW_TITLE = 'Parser fix plan';
 const DRAFT = 'A draft kept in the box.';
 
-/* The folder of the stand-in's Codex home and of its log of requests, made once for the run. */
+/* The folder of the stand-in's Codex home, of its log of requests and of the files that let its "four" go on
+   (test/fake-codex/approvals.js), made once for the run. */
 let stand = null;
 function standDir() {
   if (stand) return stand;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cx-composer-'));
   const home = path.join(dir, 'codex-home');
   fs.mkdirSync(home);
-  stand = { home, log: path.join(dir, 'requests.jsonl') };
+  stand = { home, log: path.join(dir, 'requests.jsonl'), go: path.join(dir, 'ask') };
   return stand;
+}
+/* Lets the stand-in's "four" ask for its `n`th approval, which it holds until then. */
+function letAsk(n) {
+  fs.writeFileSync(`${standDir().go}.${n}`, '');
 }
 /* The requests the stand-in was sent, { method, params } each. */
 function requests() {
@@ -86,7 +91,7 @@ function requests() {
 /* Codex for the window is the stand-in, from now until leave(). */
 async function standIn(t) {
   const s = standDir();
-  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter) } };
+  const channel = { name: CHANNEL, program: process.execPath, args: [FAKE], env: { FAKE_CODEX_LOG: s.log, CODEX_HOME: s.home, FAKE_CODEX_EXTRA: EXTRA.join(path.delimiter), APPROVALS_GO: s.go } };
   await t.call('await vscode.workspace.getConfiguration("agentTower.chat").update("codex.channels", arg, vscode.ConfigurationTarget.Global); return true;', [channel]);
 }
 /* Closes the `tabs` chat tabs in front and gives the window its own Codex back. */
@@ -831,4 +836,4 @@ function handle(method, params, fake) {
   return true;
 }
 
-module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave, requests };
+module.exports = { menu, page: pageStep, turn, handle, readMenu, readStatus, readToasts, readToBottom, readCards, readNudge, readEffortInk, longView, standIn, openCodex, leave, requests, letAsk };

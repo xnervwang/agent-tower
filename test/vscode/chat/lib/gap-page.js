@@ -303,15 +303,18 @@ async function run(t) {
        moves the log at once, but the page places the pin in an animation frame that its scroll handler requests, so
        each reading waits two frames: a callback asked for now runs before the page's own in that frame, and one asked
        for from inside it runs after. */
-    const back = await until(() => chat.evaluate((id) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+    const back = await until(() => chat.evaluate(({ id, px }) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
       const m = document.querySelector(`#log [data-id="${id}"]`); const l = document.getElementById('log');
       if (!m) { done(null); return; }
       const lt = l.getBoundingClientRect().top;
       const r = { offset: Math.round(m.getBoundingClientRect().top - lt), box: m.querySelector('.user-box').getBoundingClientRect().top - lt, pinned: !document.getElementById('pinned').hidden };
-      done(Math.abs(r.box - 10) <= 1 ? r : null);
-    }))), pinned.item), 5000, 100);
+      done(r.box >= 9.95 && r.box - 10 <= Math.max(1, px) + 0.05 ? r : null);
+    }))), { id: pinned.item, px: PX }), 5000, 100);
     check(!!back && Math.abs(back.offset) <= 40 && !back.pinned, 'a click on the pinned message scrolls back to it, and the pin goes', back);
-    check(!!back && Math.abs(back.box - 10) <= 1, 'it lands where the pin stood, as the panel\'s Previous Prompt leaves a message at the top of its turn, so it is not pinned over itself', back);
+    /* A zoomed window scrolls by whole screen pixels: the box lands no higher than the pin's place and within a screen
+       pixel under it. */
+    check(!!back && back.box >= 9.95 && back.box - 10 <= Math.max(1, PX) + 0.05,
+      'it lands where the pin stood, no higher, as the panel\'s Previous Prompt leaves a message at the top of its turn, so it is not pinned over itself', back);
   }
   /* Your message one pixel short of where the pin stands is not pinned; one pixel past it, it is, its box still in
      sight under the pin and its turn's rows under it. A zoomed-out window scrolls by whole screen pixels, so the box

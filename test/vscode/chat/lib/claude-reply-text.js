@@ -17,9 +17,9 @@
  *   the first paragraph is 20px narrower than the reply;
  *   Copy's icon is the code block's two squares; under the pointer it has the hover fill, and in a high contrast theme
  *       a dashed frame 1px inside, in the theme's focus colour;
- *   Copy and Bookmark are 24px wide, the row 5px out from the words; on a page 346px wide, under the panel's 380px
- *   breakpoint, they are 20px wide and the row 3px out; in place of a .png that is no picture, a 9 MB .png and a .txt
- *   named as an image, the page says why.
+ *   Copy and Bookmark are 24px wide, side by side at the row's right end; on a page 346px wide, under the panel's
+ *   380px breakpoint, they are 20px wide; in place of a .png that is no picture, a 9 MB .png and a .txt named as an
+ *   image, the page says why.
  * Colours are compared with the theme's variables as the page resolves them; every length is within half a pixel,
  * and the dashed frame lies on whole screen pixels where the window is zoomed out. The theme, the editor layout and
  * the tab are put back as they were.
@@ -88,6 +88,7 @@ function readActs() {
   if (!md) return null;
   const box = (e) => { if (!e) return null; const b = e.getBoundingClientRect(); return { left: b.left, width: b.width }; };
   return { inner: innerWidth, words: md.getBoundingClientRect().left + parseFloat(getComputedStyle(md).paddingLeft),
+    end: reply.getBoundingClientRect().right - parseFloat(getComputedStyle(reply).paddingRight),
     copy: box(reply.querySelector(':scope > .reply-acts > .reply-copy')), mark: box(reply.querySelector(':scope > .reply-acts > .reply-mark')) };
 }
 
@@ -105,9 +106,9 @@ function copyInView() {
   })));
 }
 
-/* Copy and Bookmark `a` (readActs) `size` pixels wide, side by side, the row `out` pixels left of the words. */
-const actsAre = (a, size, out) => !!a && !!a.copy && !!a.mark && [a.copy.width - size, a.mark.width - size,
-  a.words - out - a.copy.left, a.copy.left + size - a.mark.left].every((d) => Math.abs(d) <= 0.5);
+/* Copy and Bookmark `a` (readActs) `size` pixels wide, side by side, Bookmark ending at the reply's right end. */
+const actsAre = (a, size) => !!a && !!a.copy && !!a.mark && [a.copy.width - size, a.mark.width - size,
+  a.mark.left + size - a.end, a.copy.left + size - a.mark.left].every((d) => Math.abs(d) <= 0.5);
 
 /* t: { page, call, check, shot, until, folder, root } */
 async function run(t) {
@@ -148,7 +149,7 @@ async function run(t) {
       check(!!r.copy && /rect x='2\.625' y='2\.625'/.test(decodeURIComponent(r.copy.squares)), `${name}: Copy's icon under the reply is the code block's two squares`, r.copy);
       if (key === 'dark') {
         const a = await c.f.evaluate(readActs);
-        check(!!a && a.inner > 380 && actsAre(a, 24, 5), `${name}: on a page ${a && a.inner}px wide Copy and Bookmark are 24px wide, the row 5px left of the words`, a);
+        check(!!a && a.inner > 380 && actsAre(a, 24), `${name}: on a page ${a && a.inner}px wide Copy and Bookmark are 24px wide, side by side at the reply's right end`, a);
       }
       /* Moves the window's pointer onto Copy after scrolling the page. A hover that scrolls Copy into view by itself
          can also scroll the div that holds the webview's frame (lib/shot-place.js), which moves the page under the
@@ -173,9 +174,9 @@ async function run(t) {
     check(Math.abs(w - NARROW) <= 1, `the chat's page is ${NARROW} pixels wide`, w);
     await c.f.evaluate(() => { const x = [...document.querySelectorAll('#log .msg.reply')].pop(); if (x) x.scrollIntoView({ block: 'end' }); });
     const a = await c.f.evaluate(readActs);
-    check(actsAre(a, 20, 3), `${NARROW} pixels wide: Copy and Bookmark under the reply are 20px wide, the row 3px left of the words, as under the panel's 380px breakpoint`, a);
+    check(actsAre(a, 20), `${NARROW} pixels wide: Copy and Bookmark under the reply are 20px wide, as under the panel's 380px breakpoint, side by side at the reply's right end`, a);
     await shot('claude-reply-text-narrow', { features: ['claude-reply-text'], part: common.EDITOR,
-      expect: `The Claude Code chat about ${NARROW} pixels wide in Default Dark Modern beside an empty group, the end of the reply in sight: "${LAST_LINE}" and under it Copy (two rounded squares) and Bookmark close together, Copy's left edge a little left of the words. Not: the two buttons as far apart as on the wide page, a scrollbar under the log.` });
+      expect: `The Claude Code chat about ${NARROW} pixels wide in Default Dark Modern beside an empty group, the end of the reply in sight: "${LAST_LINE}" and under it the grey time line from the words' left edge, with Copy (two rounded squares) and Bookmark close together at the right end of that line's row. Not: the two buttons as far apart as on the wide page, the time line running under them, a scrollbar under the log.` });
   } finally {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await theme(themeWas || 'Default Dark Modern').catch(() => {});

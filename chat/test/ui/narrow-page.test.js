@@ -64,7 +64,7 @@ test('the rail stays where it is when a bar over the message box is far from it,
 test('the jump button is named Jump to bottom on every agent\'s page, and is the same button on Codex\'s', () => {
   const css = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.css'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  /* A Codex page's button is the same, its new-message dot in the page's green. */
+  /* A Codex page has the same button, with its new-message dot in the page's green. */
   assert.deepEqual([...css.matchAll(/body\[data-agent="Codex"\] #toBottom[^{]*\{/g)].map((m) => m[0]), ['body[data-agent="Codex"] #toBottom.has-new::after {'], 'no button of Codex\'s own');
   assert.ok(!css.includes('.tb-dots'));
   assert.match(page, /if \(toBottom\) \{ toBottom\.title = 'Jump to bottom'; toBottom\.setAttribute\('aria-label', 'Jump to bottom'\); \}/, 'as the Claude Code panel\'s new look names it');

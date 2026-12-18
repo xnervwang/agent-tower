@@ -419,9 +419,9 @@ test('without an address for mermaid the page leaves Mermaid blocks as code', ()
 test('chat.js hands each Mermaid code block it draws to the diagram, with its icons and a way to post', () => {
   const fn = PAGE.slice(PAGE.indexOf('function renderMarkdown('), PAGE.indexOf('function wrapTables('));
   assert.match(fn, /if \(closed && closed\[1\]\.toLowerCase\(\) === 'mermaid' && window\.ChatMermaid\) window\.ChatMermaid\.decorate\(wrap, \{ icon, post: \(m\) => api\.postMessage\(m\), grew: \(\) => scheduleEnd\(\) \}\);/,
-    'and keeps a log at its end there as the block grows');
+    'a log scrolled to its end stays there as the block grows');
   assert.ok(fn.indexOf('window.ChatMermaid.decorate') > fn.indexOf("el('span', 'code-lang', langName)"), 'after the block has its copy button and its language');
-  assert.match(fn, /const closed = code && \/\(\?:\^\|\\s\)language-/, 'a block still open, named by its fence on its <code> alone, is not drawn as a diagram yet');
+  assert.match(fn, /const closed = code && \/\(\?:\^\|\\s\)language-/, 'an open block, whose language is only on its <code>, is not drawn as a diagram yet');
   assert.match(PAGE, /function markdownHtml\(md, src, plainOpen\)[\s\S]*?tokens\[i\]\.info = ''/, 'a block still open has no language, so it is not drawn');
 });
 
@@ -536,7 +536,7 @@ test('the build needs no eval, so the page\'s policy stays as it is, and it puts
   assert.equal(JSON.parse(fs.readFileSync(path.join(TOP, 'node_modules', '@mermaid-js', 'tiny', 'package.json'), 'utf8')).version, '12.4.1');
 });
 
-test('while its picture is drawn, a Mermaid block keeps the room of its code, unseen, under the words that say so', () => {
+test('while its diagram is being drawn, a Mermaid block keeps the space of its hidden code', () => {
   const CSS = fs.readFileSync(path.join(ROOT, 'media', 'mermaid-view.css'), 'utf8');
   assert.doesNotMatch(CSS, /\.code\[data-diagram="waiting"\] > pre,/, 'its code is not taken out of the block');
   assert.match(CSS, /\.code\[data-diagram="waiting"\] > pre \{\s*visibility: hidden;\s*\}/);

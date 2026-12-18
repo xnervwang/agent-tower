@@ -99,9 +99,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     b.close();
   }
 
-  /* ── What another window of this machine knows of a conversation it shows ── This window's session list has no row of
-     it (another project's), so its processes, start and archive come from that window's file (attention.js facts); a
-     file of another machine's window, whose process ids name nothing here, is not taken. */
+  /* ── A conversation another window on this machine shows ── This window's session list has no row for it (it belongs
+     to another project), so its processes, start and archive come from that window's file (attention.js facts). A file
+     from a window on another machine is ignored, since its process ids mean nothing here. */
   {
     const { b, views } = start();
     const attention = require(path.join(root, 'src', 'attention.js'));
@@ -122,7 +122,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await until(() => { const c = of(X6); return !!c && c.procs.length === 2; });
     const near = of(X6) || {}, far = of(X7) || {};
     eq([(near.procs || []).map((p) => p.pid), near.createdAt, near.archived], [procs.map((p) => p.pid), 4242, true],
-      "a window's session table takes the processes, start and archive of a conversation another window of this machine shows, which its own list has no row of");
+      "a window's session table fills in a conversation that only another window here shows, from that window's file");
     eq([(far.procs || []).length, far.createdAt || 0, far.archived === true], [0, 0, false], 'but not those another machine\'s window reports');
     listen.dispose();
     b.close();

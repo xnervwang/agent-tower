@@ -2211,8 +2211,9 @@ function createConversation(opts) {
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
-       `unavailable` with the reason its menu gives, and Bypass permissions while the settings allow it, marked
-       `bypassRefused` while the program that runs has refused it. */
+       `unavailable` where its menu gives a reason (none where no model runs auto mode, which its menu leaves out
+       then), and Bypass permissions while the settings allow it, marked `bypassRefused` while the program that runs
+       has refused it. */
     let auto = null;
     try { auto = typeof conv.autoMode === 'function' ? conv.autoMode() : null; } catch (_) { auto = null; }
     const autoOff = !!auto && (auto.available === 'settings' || auto.available === 'model') && shown !== 'auto';
@@ -2223,7 +2224,7 @@ function createConversation(opts) {
        the value meanwhile, but the program may run in another (auto mode where the model cannot run it). */
     out.push({ id: 'mode', name: 'Permission mode', value: shown, values: offered.map((m) => ({ value: m, name: MODE_NAMES[m] })),
       ...(named && !modeHeld ? {} : { pending: true }),
-      ...(autoOff ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable || (auto.available === 'settings' ? 'Turned off in Claude Code settings' : 'Not available for the selected model') }] } : {}),
+      ...(autoOff && auto.unavailable ? { unavailable: [{ value: 'auto', name: MODE_NAMES.auto, reason: auto.unavailable }] } : {}),
       ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
@@ -2497,11 +2498,12 @@ function createConversation(opts) {
   conv.respondQuestion = (requestId, answer) => {
     const ask = pendingAsks.get(requestId);
     if (!ask || !ask.isQuestion) return false;
-    /* A question the user cancels on its card stops the turn, as on the Claude Code panel: the program is told so
-       (interrupt), and the turn is marked stopped, so that its end says Interrupted. */
+    /* A question the user cancels or declines on its card is answered as Claude Code's panel answers one cancelled with
+       Esc or its close button: no, in the words of a denied call the user gave no reason for, asking the program to
+       interrupt, as the user's rejection. How the turn then ends is the program's to say: one it stops ends with its
+       stopped mark, one it goes on with ends as any other, without an Interrupted row of the conversation's own. */
     if (!answer || answer.action !== 'accept') {
-      mapper.interrupted();
-      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: NOT_ANSWERED, interrupt: true });
+      return settle(requestId, answer && answer.action === 'decline' ? 'decline' : 'cancel', { behavior: 'deny', message: DENIED, interrupt: true, ...USER_REJECT });
     }
     const input = ask.req.input || {};
     const answers = {};

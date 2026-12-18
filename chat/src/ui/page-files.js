@@ -336,8 +336,8 @@ const STYLES = Object.freeze([
   /* Your message's box, its fold, its code, its button and its pinned copy on a Claude Code or OpenCode page, after
      chat.css and claude-row-look.css, whose rules for them it replaces there. */
   ['media', 'claude-own-message.css'],
-  /* The lists and fenced code of a message you typed on a Claude Code or OpenCode page (chat.js userWords), after
-     claude-own-message.css, whose fill and ink of the message they use. */
+  /* The lists and fenced code of a message you typed (chat.js userWords), after claude-own-message.css, whose fill and
+     ink of the message they use. */
   ['media', 'claude-user-marks.css'],
   /* A Claude Code or OpenCode reply's words, headings, lists, code, links and tables in the Claude Code panel's new
      look, after chat.css, whose rules for them it replaces, and claude-look.css, whose inks it uses. */
@@ -402,6 +402,12 @@ const STYLES = Object.freeze([
   /* A background command's row, a subagent's call row and a background task's end on a Claude Code page, after
      chat.css, claude-row-look.css and claude-look.css, whose rules for them it replaces and whose inks it uses. */
   ['media', 'claude-running-rows.css'],
+  /* A subagent's steps under its call's row on a Claude Code page, after claude-running-rows.css, whose row it adds
+     to, and claude-look.css, whose inks it uses. */
+  ['media', 'claude-agent-steps.css'],
+  /* The box of a call that moved the session into a worktree or out of it on a Claude Code page, after chat.css, whose
+     rules for a call's box it replaces there. */
+  ['media', 'claude-tool-names.css'],
   /* The colours of selected words and of links on a Claude Code or OpenCode page, after claude-look.css, whose inks
      they use. */
   ['media', 'claude-page-inks.css'],
@@ -463,6 +469,8 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-user-marks.js'],
   /* The rail kept off an open request on every agent's page, before codex-timeline.js and chat.js, which use it. */
   ['media', 'rail-over.js'],
+  /* What a page clears at the message box once it is sent its whole view again, before chat.js, which calls it. */
+  ['media', 'reset-dock.js'],
   ['media', 'codex-timeline.js'],
   /* The marks drawn in lines, before the files that take them as they start: claude-extras.js, claude-slash-dialog.js,
      claude-chrome.js, claude-export.js and context-usage.js. */
@@ -649,6 +657,10 @@ const SCRIPTS = Object.freeze([
   ['media', 'claude-map-look.js'],
   /* A background command's row and a subagent's call row, which chat.js reads as window.ClaudeRunningRows. */
   ['media', 'claude-running-rows.js'],
+  /* A subagent's steps under its call's row, which chat.js reads as window.ClaudeAgentSteps, and the names the Claude
+     Code panel gives the rows of calls it draws no row of its own for, which chat.js reads as window.ClaudeToolNames. */
+  ['media', 'claude-agent-steps.js'],
+  ['media', 'claude-tool-names.js'],
   /* The output of a command the program ran itself (such as /model), drawn as a note with its time and Copy, which
      chat.js reads as window.ClaudeCommandNote; after page-extras.js, whose stamp and split it uses. */
   ['media', 'claude-command-note.js'],

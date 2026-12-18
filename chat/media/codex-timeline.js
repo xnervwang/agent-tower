@@ -527,18 +527,21 @@
     && !(m.required === true && m.openAIAuth !== true && !OPENAI_SIGN_INS.includes(m.kind));
 
   /*
-   * What a folded aside says on its one line, as Codex's page folds a hook's feedback and a notice Agent Tower sent
-   * (codex-timeline.css): a notice as "Agent Tower notice: " and its lines, a hook's feedback its lines alone, each line
-   * without a list's mark, the empty ones left out, the sessions' keys in brackets taken out, joined by " · ". null
-   * for an aside folded otherwise.
+   * What a folded aside says on its one line, as Codex Plus folded a hook's feedback and a notice: a notice as its
+   * sender ("Agent Tower notice: ", "Supervisor notice from Agent Tower: ", "Codex Plus notice: " for one Codex Plus
+   * left in the conversation) and its lines, a hook's feedback its lines alone, each line without a list's mark, the
+   * empty ones left out, the sessions' keys in brackets taken out, joined by " · ". Every notice is folded the same
+   * way, so that two kinds of them do not look different on one page. null for an aside folded otherwise.
    */
   const NOTICE_LABEL = 'Agent Tower notice';
+  const NOTICE_LABELS = /^(?:Agent Tower notice|Codex Plus notice|(?:Supervisor|Steward) notice from .+)$/;
   const SESSION_KEY = /\s\((?:codex:|opencode(?:-plus)?:|claude:)?(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|ses_[0-9A-Za-z]+)\)/g;
   function asideFold(item) {
     const label = String((item && item.label) || '');
-    if (label !== 'Hook feedback' && label !== NOTICE_LABEL) return null;
+    const notice = NOTICE_LABELS.test(label);
+    if (label !== 'Hook feedback' && !notice) return null;
     const kept = String((item && item.text) || '').replace(SESSION_KEY, '').split(/\r?\n/).map((l) => l.trim().replace(/^[-*]\s+/, '')).filter(Boolean);
-    return `${label === NOTICE_LABEL ? `${NOTICE_LABEL}: ` : ''}${kept.join(' · ')}`;
+    return `${notice ? `${label}: ` : ''}${kept.join(' · ')}`;
   }
 
   /* A time in full, as Codex's page writes it in the tip of the time under a reply: "Tuesday, November 10, 2026 at
@@ -2396,10 +2399,10 @@
     /*
      * The lines a turn draws while Codex reconnects to the model (reconnectWords), from the head's retry, after the
      * signal Codex's page puts before them: one for each run of reconnects, which the next reconnect takes over while
-     * nothing came after it; it stays once the turn goes on, after the row that was last when it came, as part of the
-     * turn's work. The error a turn then failed with takes the
-     * place of its last line when nothing of the turn came between them, as Codex's page puts the error where the line
-     * was. One with details opens on them, as Codex's page has it.
+     * nothing came after it, after the row that was last when it came. Once something of the turn comes after it, the
+     * turn has gone on and the line goes, as Codex's page lets the retry go with the next words of the reply. The error a
+     * turn then failed with takes the place of its last line when nothing of the turn came between them, as Codex's page
+     * puts the error where the line was. One with details opens on them, as Codex's page has it.
      */
     let reconnects = [];
     let lastRetryAt = null;
@@ -2436,11 +2439,14 @@
       const lastOf = new Map(reconnects.map((x) => [x.turn, x]));
       /* Whether the error of the turn `x` belongs to took its line's place: the turn failed, this is its last line, and
          nothing but the turn's error and its end came after the row it follows. */
+      const after = (x) => items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).filter((it) => it.turn === x.turn);
       const replaced = (x) => x.turn != null && failedNow.has(x.turn) && lastOf.get(x.turn) === x
-        && !items.slice((order.has(x.anchor) ? order.get(x.anchor) : items.length) + 1).some((it) => it.turn === x.turn && it.kind !== 'notice' && it.kind !== 'figures');
+        && !after(x).some((it) => it.kind !== 'notice' && it.kind !== 'figures');
+      /* Whether the turn of `x` went on after its line: a row of the turn, its error aside, came after the one it follows. */
+      const wentOn = (x) => x.turn != null && after(x).some((it) => it.kind !== 'notice');
       for (const x of reconnects) {
         const r = x.row;
-        if (replaced(x)) { r.el.remove(); continue; }
+        if (replaced(x) || wentOn(x)) { r.el.remove(); continue; }
         put(r.words, x.words.text);
         put(r.details, x.words.details);
         const more = !!x.words.details;
@@ -3174,9 +3180,12 @@
         const quiet = stopNote(e.item, stopped);
         const out = recourseOut(e.item, recourseNow);
         if (e.item.kind === 'figures') {
-          /* Nor does a turn that failed write them: Codex's page shows the error alone. */
-          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn) || out);
-          mark(e.el, 'cx-unshown', unshown(e.item));
+          /* Nor does a turn that failed write them: Codex's page shows the error alone. Nor one with nothing else in the
+             log, such as a turn whose prompt a UserPromptSubmit hook blocked, which Codex keeps no message of: Codex's page
+             draws nothing for it. */
+          const alone = e.item.turn != null && !items.some((it) => it !== e.item && it.turn === e.item.turn && it.kind !== 'figures');
+          if (e.row) e.row.classList.toggle('cx-unshown', quiet || failedNow.has(e.item.turn) || out || alone);
+          mark(e.el, 'cx-unshown', unshown(e.item) || alone);
           if (out) mark(e.el, 'cx-unshown', true);
         }
         /* A call of a turn that ended with a quiet reply is hidden with it (view-model hushTurn). */

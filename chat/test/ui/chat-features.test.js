@@ -391,8 +391,8 @@ test('the message box takes the focus back once nothing waits for an answer, and
   const note = /function noteAsks\(\) \{([\s\S]*?)\n  \}\n/.exec(PAGE)[1];
   assert.match(note, /\(e\.item\.kind === 'permission' \|\| e\.item\.kind === 'question' \|\| e\.item\.kind === 'dialog'\) && !e\.item\.decision && !e\.sent\) asksWaiting\+\+;/, 'counted: undecided and not answered here yet');
   assert.match(note, /if \(!was \|\| asksWaiting\) return;/, 'only when the count falls to none');
-  assert.match(note, /setTimeout\(\(\) => \{[\s\S]*?if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n\s*\}, 100\);/,
-    'a moment later, and not out of another text field, an open list or box, or a page without the focus');
+  assert.match(note, /setTimeout\(\(\) => \{[\s\S]*?if \(asksWaiting \|\| menu \|\| bgEl\.open \|\| !infoBox\.hidden \|\| !document\.hasFocus\(\) \|\| P\.inTextField\(document\.activeElement\)\) return;\n\s*input\.focus\(\);\n(\s*refocusedAt = performance\.now\(\);\n)?\s*\}, 100\);/,
+    'a moment later, and not out of another text field, an open list or box, or a page without the focus (a Codex page notes when, codex-track-focus.test.js)');
   assert.match(PAGE, /api\.postMessage\(\{ type: 'permission', requestId: entry\.item\.requestId, decision, \.\.\.\(message \? \{ message \} : \{\}\), \.\.\.\(place \? \{ destination: place \} : \{\}\), \.\.\.\(command !== null \? \{ command \} : \{\}\), \.\.\.\(read \? \{ readToEnd: true \} : \{\}\),\n\s+\.\.\.\(esc \? \{ byEscape: true \} : \{\}\) \}\);\n\s*noteAsks\(\);/, 'a click or a number key');
   assert.match(PAGE, /action: accepting \? 'accept' : 'cancel', values \}\);\n\s*entry\.sent = true;\n\s*noteAsks\(\);/, 'Submit or Cancel of a question');
   assert.match(PAGE, /entry\.cancel\.disabled = false;\n\s*entry\.sent = false;\n\s*\}\n\s*noteAsks\(\);/, 'a question sent back with errors waits again');
@@ -662,16 +662,16 @@ test('while a reply streams, the code block it is still writing stays plain unti
     const open = '```js\nlet a = 1;\n```\n\n```js\nlet b = 2;';
     const streaming = P.markdownHtml(md, open, true);
     assert.equal((streaming.match(/hljs-keyword/g) || []).length, 1, 'the closed block is coloured, the open one is not');
-    /* Uncoloured, it still names its fence's language, which its head is named by before it closes. */
+    /* Uncoloured, it still has its fence's language, taken from the fence's first line before the block closes. */
     assert.match(streaming, /<pre><code data-lang="js">let b = 2;\n?<\/code><\/pre>/);
-    assert.match(P.markdownHtml(md, '```\nplain', true), /<pre><code>plain\n?<\/code><\/pre>/, 'a fence that names no language names none');
+    assert.match(P.markdownHtml(md, '```\nplain', true), /<pre><code>plain\n?<\/code><\/pre>/, 'a fence with no language gets no data-lang');
     assert.equal((P.markdownHtml(md, open, false).match(/hljs-keyword/g) || []).length, 2, 'drawn after the turn, both blocks are coloured');
     assert.equal(P.markdownHtml(md, `${open}\n\`\`\``, true), md.render(`${open}\n\`\`\``), 'once closed it is drawn as before');
   }
   const PAGE = fs.readFileSync(path.join(ROOT, 'media', 'chat.js'), 'utf8');
   assert.match(PAGE, /if \(streaming\(entry\)\) pace\.schedule\(entry\);\n\s*else scheduleRender\(entry\);/, 'only the reply being written is paced');
   assert.match(PAGE, /const lang = closed \|\| \(code && code\.dataset && [^\n]*code\.dataset\.lang\] : null\);\n\s*const langName = X\.codeLangName\(lang \? lang\[1\] : '', code \? code\.textContent : ''\);/,
-    "a block's head is named by its fence's language, closed or not");
+    "a code block's header shows its fence's language, whether or not the block is closed");
   assert.match(PAGE, /if \(h\.status === 'idle'\) turnEnded\(\);/);
 });
 

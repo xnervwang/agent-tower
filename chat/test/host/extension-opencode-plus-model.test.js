@@ -5,10 +5,10 @@
 'use strict';
 /*
  * Through extension.js with the window tests' fake backend, the first start after OpenCode Agent Plus: its model
- * (opencodeAgentPlus.model) is carried over as the OpenCode model new OpenCode conversations start with
+ * (opencodeAgentPlus.model) is carried over as the model new OpenCode conversations start with
  * (src/host/plus-settings.js), and agentTower.chat.model is not written. So at agentTower.chat.engine auto New
- * Conversation starts the agent it started before, here Claude Code, whose channel names a program, and a new OpenCode
- * conversation starts on the carried model without asking for one.
+ * Conversation starts the same agent as before the carry-over (here Claude Code, as the test's channel points at a
+ * program), and a new OpenCode conversation starts on the carried model without asking for one.
  */
 const test = require('node:test');
 const assert = require('node:assert');
@@ -30,9 +30,9 @@ process.env.PATH = fs.mkdtempSync(path.join(os.tmpdir(), 'at-oc-plus-model-path-
 control.state.config['agentTower.chat.claude.channels'] = [{ name: 'Test', program: path.join(HOME, 'no-claude') }];
 control.state.config['agentTower.chat.engine'] = 'auto';
 control.state.config['opencodeAgentPlus.model'] = 'fake/fake-large';
-/* This extension as VS Code lists it, whose package.json gives the carrying over the settings' types (plus-settings.js
-   propsOf); it has no agentTower interface yet while it activates. And the settings as VS Code's inspect() gives what
-   the user set, which the carrying over reads; the fake holds the user's settings alone. */
+/* This extension as VS Code lists it: plus-settings.js propsOf reads the settings' types from its package.json, and it
+   has no agentTower interface yet while it activates. inspect() gives what the user set, which is what the settings are
+   carried over from; the fake holds only the user's settings. */
 control.state.extensions.set('xnervwang.agent-tower', { id: 'xnervwang.agent-tower', isActive: true,
   packageJSON: JSON.parse(fs.readFileSync(path.join(ROOT, '..', 'package.json'), 'utf8')) });
 const getConfiguration = vscode.workspace.getConfiguration;
@@ -56,13 +56,13 @@ const until = async (f, ms = 8000) => { const end = Date.now() + ms; for (;;) { 
 const readDb = () => { try { return JSON.parse(fs.readFileSync(path.join(HOME, 'fake-backend.json'), 'utf8')); } catch (_) { return { sessions: {} }; } };
 const sent = (id, text) => (readDb().sessions[id] || { events: [] }).events.some((e) => e.type === 'userMessage' && e.text === text);
 
-test("OpenCode Agent Plus's model is carried over for new OpenCode conversations alone: New Conversation keeps its agent", async () => {
+test("OpenCode Agent Plus's model is carried over only for new OpenCode conversations, and New Conversation keeps its agent", async () => {
   extension.activate(context);
-  assert.strictEqual(await until(() => memo.get(KEPT_KEY)), 'fake/fake-large', 'carried over at activation as the OpenCode model picked last');
+  assert.strictEqual(await until(() => memo.get(KEPT_KEY)), 'fake/fake-large', 'carried over when the extension activates, as the OpenCode model picked last');
   assert.deepStrictEqual(control.state.configWrites.filter((w) => w[0] === 'agentTower.chat.model'), [], 'agentTower.chat.model is not written');
   assert.strictEqual(control.state.config['agentTower.chat.model'], undefined);
 
-  /* New Conversation: at auto, the agent found first, as before the carrying over. */
+  /* New Conversation: at auto, the agent found first, as if nothing had been carried over. */
   const from = control.state.progress.length;
   const opened = [];
   control.state.handlers['vscode.openWith'] = (uri) => opened.push(uri.toString());
@@ -71,7 +71,6 @@ test("OpenCode Agent Plus's model is carried over for new OpenCode conversations
   assert.deepStrictEqual([title, control.state.context['agentTower.chat.newEngine']], ['Starting a new Claude Code conversation', 'claude'],
     'New Conversation starts Claude Code, not OpenCode');
 
-  /* New OpenCode Conversation: on the carried model, its first message asking for none. */
   control.state.pickAnswer = () => { throw new Error('must not ask'); };
   const before = opened.length;
   await control.state.handlers['agentTower.chat.newOpenCodeConversation']();
@@ -83,7 +82,7 @@ test("OpenCode Agent Plus's model is carried over for new OpenCode conversations
   panel.fromPage({ type: 'ready' });
   panel.fromPage({ type: 'send', text: 'Say: carried' });
   assert.ok(await until(() => sent(id, 'Say: carried')), 'the message was sent');
-  assert.strictEqual(control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length, 0, 'no model is asked for');
+  assert.strictEqual(control.state.picks.filter((p) => p.opts && p.opts.title === 'Choose a model').length, 0, 'the Choose a model picker is not shown');
   assert.strictEqual(readDb().sessions[id].model, 'fake/fake-large', 'the conversation runs on the carried model');
   assert.deepStrictEqual(control.state.configWrites.filter((w) => w[0] === 'agentTower.chat.model'), []);
 });

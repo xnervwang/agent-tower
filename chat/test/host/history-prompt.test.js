@@ -4,16 +4,16 @@
 
 'use strict';
 /*
- * A conversation's first message from the user, which an engine's row gives when its title is another (`prompt`,
+ * A conversation's first user message, which an engine's row gives when it differs from the title (`prompt`,
  * src/engines/contract.js listSessions): the window's backend keeps it (backend.js normInfo) and the chat pages' source
- * passes it to the session list (engine-source.js toSession), for the history list's search; not when it is the title.
+ * passes it to the session list (engine-source.js toSession) for the history list's search, unless it is the title.
  */
 const test = require('node:test');
 const assert = require('node:assert');
 const { normInfo } = require('../../src/host/backend');
 const { toSession } = require('../../src/host/engine-source');
 
-test('a row\'s first message goes from the engine to the session list, cut and on one line, and not when it is the title', () => {
+test('a row\'s first message goes from the engine to the session list, shortened to one line, unless it is the same as the title', () => {
   const row = (o) => toSession(normInfo(Object.assign({ id: 'a', cwd: '/w', createdAt: 1000, lastActiveAt: 2000 }, o)), null, {});
   assert.strictEqual(normInfo({ id: 'a', title: 'Budget', prompt: 'Check the numbers' }).prompt, 'Check the numbers');
   assert.strictEqual(row({ title: 'Budget', prompt: 'Check the   quarterly\nbudget numbers' }).prompt, 'Check the quarterly budget numbers');

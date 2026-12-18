@@ -1,0 +1,23 @@
+/* BSD 3-Clause License
+   Copyright (c) 2026, Xnerv Wang
+   All rights reserved. */
+
+/* The box of a call that moved the session into a worktree or out of it, on a Claude Code page (claude-tool-names.js
+   worktreeRow): its result in the text's type and wrapped as words, its OUT label kept for a screen reader only, as the
+   Claude Code panel's new look shows such a call's result. */
+body[data-agent="Claude Code"] #log .tool.worktree-row .tool-out > .tool-row-label {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  user-select: none;
+  width: 1px;
+  min-width: 0;
+  height: 1px;
+  padding: 0;
+}
+body[data-agent="Claude Code"] #log .tool.worktree-row .tool-out pre {
+  font-family: inherit;
+  font-size: var(--vscode-chat-font-size, 13px);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

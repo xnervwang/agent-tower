@@ -5,8 +5,8 @@
 'use strict';
 /*
  * A Codex conversation's log as Codex's own page draws it (media/codex-timeline.js), around a turn that did not end as
- * planned: the line of a turn's reconnects, drawn again at each reconnect and giving way to the error the turn failed
- * with, which is the page's own row; and a card of the agent map, whose click nothing of the log needs to catch.
+ * planned: the line of a turn's reconnects, drawn again at each reconnect, going once the turn goes on and giving way
+ * to the error the turn failed with, which is the page's own row; and a card of the agent map, whose click nothing of the log needs to catch.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -129,7 +129,7 @@ test('a turn that failed after reconnecting has no Worked for line, its error th
   assert.ok(!CSS.includes('cx-error-card'));
 });
 
-test('reconnects before the rest of a turn that went on stay where they came, no Worked for line folding them', () => {
+test('the line of reconnects goes once the turn goes on, as Codex\'s page lets the retry go with the reply\'s next words, and no Worked for line comes', () => {
   const u = user();
   let head = { status: 'working', retry: { attempt: 1, maxAttempts: 5, message: 'Reconnecting... 1/5', at: 2000 } };
   const list = [u];
@@ -141,11 +141,9 @@ test('reconnects before the rest of a turn that went on stay where they came, no
   add(run, r, end);
   head = { status: 'idle', retry: null };
   p.paintTimeline();
-  const line = allIn(log, /\bcx-reconnect\b(?!-)/)[0];
-  assert.ok(line, 'the reconnects\' line stays');
+  assert.equal(allIn(log, /\bcx-reconnect\b(?!-)/).length, 0, 'the reconnects\' line goes');
   assert.equal(allIn(log, /\bcx-work-line\b/).length, 0, 'no Worked for line');
-  assert.equal(u.el.nextElementSibling, line, 'after your message, where they came');
-  assert.ok(!line.classList.contains('cx-work-out'), 'in sight');
+  assert.equal(u.el.nextElementSibling, run.el, 'the turn\'s rows follow your message');
   assert.ok(shown(run));
 });
 
