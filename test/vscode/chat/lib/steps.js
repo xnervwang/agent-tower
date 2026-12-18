@@ -557,6 +557,7 @@ const NEEDS = {
   'claude-card-box-typing': [],
   'cx-railcard': [],
   'rail-clear': [],
+  'dock-reset': [],
   'claude-command-lifted': [],
   'claude-review-head': [],
   'claude-perch-box': [],
