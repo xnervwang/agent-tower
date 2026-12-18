@@ -12,7 +12,8 @@
  *   the caret after an Agent row's title (media/claude-sub-rows.css, media/claude-running-rows.css): a subagent's row
  *     draws only the caret in its title, not the prompt's caret after it, clear of the title's last letter, in sight
  *     while the row is open as well as while it is pointed at
- * test/vscode/chat/lib/claude-tail-rows.js checks them as drawn.
+ * test/vscode/chat/lib/claude-tail-rows.js checks them as drawn; of the six calls it draws, only the Web search row opens
+ * a box once they have ended (media/claude-web-search.js), which that step leaves out of the room it compares.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -22,6 +23,9 @@ const { rulesOf, of, specificity, compare } = require('./css-rules');
 const { at } = require('./page-order');
 
 const MEDIA = path.join(__dirname, '..', '..', 'media');
+const VM = require(path.join(__dirname, '..', '..', 'src', 'ui', 'view-model.js'));
+const WS = require(path.join(MEDIA, 'claude-web-search.js'));
+const STEP = require(path.join(__dirname, '..', '..', '..', 'test', 'vscode', 'chat', 'lib', 'claude-tail-rows.js'));
 const read = (name) => fs.readFileSync(path.join(MEDIA, name), 'utf8');
 const SUB = rulesOf(read('claude-sub-rows.css'));
 const RUNNING = rulesOf(read('claude-running-rows.css'));
@@ -59,4 +63,15 @@ test("a call row's words are never wider than the row, so its arrow and an empty
   assert.equal(chev.width, '0');
   assert.equal(gap + parseFloat(chev['margin-left']), 0, 'the arrow takes no room on the line, its gap included');
   assert.equal(gap + parseFloat(state['margin-right']), 0, 'nor an empty state');
+});
+
+test("of the window step's six calls, only the Web search opens its box once they have ended, as the step expects", () => {
+  const tools = (ended) => {
+    const t0 = 1700000000000;
+    return VM.toView(VM.reduceAll(STEP.callsTurn('/ws', t0, ended), VM.initialState(), t0 + 6000)).items.filter((i) => i.kind === 'tool');
+  };
+  const opens = (ended) => tools(ended).filter((i) => WS.opensAtOnce(i, { listed: false })).map((i) => i.name);
+  assert.equal(tools(true).length, 6);
+  assert.deepEqual(opens(true), ['WebSearch'], 'a search whose result lists no pages shows that result at once');
+  assert.deepEqual(opens(false), [], 'none while the calls run');
 });
