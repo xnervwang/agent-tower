@@ -2932,8 +2932,9 @@ async function main() {
             /* A drive path in a link reaches the page with forward slashes (driveSlashes in chat/media/composer.js). */
             const shownSquare = process.platform === 'win32' ? square.replace(/\\/g, '/') : square;
             check(!!off && /red square/.test(off) && off.includes(shownSquare), 'with agentTower.chat.replyImages off the image shows as its words and its path', { off });
-            /* The reply's time and figures come first on its first line of words: a box in the image's place starts under
-               them, and a paragraph's second line starts at the edge of the reply again. */
+            /* The reply's words come first and its time and figures are a line under them (chat.js puts the time line
+               after the words): a box in the image's place starts the reply, at the edge of its words, with the time line
+               under it, and a paragraph's second line starts at the edge of the reply again. */
             const placed = await chat.evaluate(() => {
               const at = (e) => e.getBoundingClientRect();
               const r = [...document.querySelectorAll('#log .msg.reply')].pop();
@@ -2944,13 +2945,17 @@ async function main() {
                  whose top lies a few pixels off the words' on the same line, while two lines overlap by a pixel or two. */
               const lines = (p) => { const g = document.createRange(); g.selectNodeContents(p); const out = []; for (const q of g.getClientRects()) { if (!q.height) continue; const x = out.find((y) => Math.min(y.bottom, q.bottom) - Math.max(y.top, q.top) > Math.min(y.bottom - y.top, q.height) / 2); if (x) { x.left = Math.min(x.left, q.left); x.top = Math.min(x.top, q.top); x.bottom = Math.max(x.bottom, q.bottom); } else out.push({ top: q.top, bottom: q.bottom, left: q.left }); } return out.sort((a, b) => a.top - b.top); };
               const wrapped = [...document.querySelectorAll('#log .msg.reply > .md > p:first-child')].filter((p) => !p.querySelector('img, .image-missing')).map((p) => ({ p, l: lines(p) })).filter((x) => x.l.length > 1);
-              return box && meta ? { boxTop: Math.round(at(box).top), metaBottom: Math.round(at(meta).bottom), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
+              const md = r && r.querySelector(':scope > .md');
+              return box && meta && md ? { boxTop: Math.round(at(box).top), boxBottom: Math.round(at(box).bottom), boxLeft: Math.round(at(box).left), boxMargin: parseFloat(getComputedStyle(box).marginTop) || 0, mdTop: Math.round(at(md).top), mdLeft: Math.round(at(md).left),
+                metaTop: Math.round(at(meta).top), textLeft: Math.round(at(box.querySelector('.image-note-text')).left), pathLeft: Math.round(at(box.querySelector('.image-note-path')).left),
                 seconds: wrapped.map((x) => Math.round(x.l[1].left - at(x.p.parentElement).left)), wrapped: wrapped.map((x) => x.p.textContent.slice(0, 40)) } : null;
             });
-            check(!!placed && placed.boxTop >= placed.metaBottom - 1 && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
-              "the box in the image's place starts under the reply's time line, its two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
+            /* Nothing over the box in the reply's words but the box's own margin, whether or not it collapses through them. */
+            check(!!placed && placed.boxTop >= placed.mdTop - 1 && placed.boxTop <= placed.mdTop + placed.boxMargin + 1 && Math.abs(placed.boxLeft - placed.mdLeft) <= 1 && placed.metaTop >= placed.boxBottom - 1
+              && placed.textLeft === placed.pathLeft && placed.seconds.every((d) => Math.abs(d) <= 1),
+              "the box in the image's place starts the reply at the edge of its words, the reply's time line under it, the box's two lines at one left edge, and a wrapped first paragraph's second line starts at the reply's edge", placed);
             await shot('18c-reply-image-off', { features: ['images in replies'],
-              expect: 'The last reply shows, under its time line, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge.',
+              expect: 'The last reply shows, in place of the red square, a box with a dashed border holding "red square" and under it the image\'s path in the editor\'s font, dimmed, the two lines starting at one left edge; the reply\'s small time line is under the box, not over it.',
               part: '#workbench\\.parts\\.editor' });
             await setting('agentTower.chat.replyImages', undefined);
             const back = await until(() => chat.evaluate(() => {
