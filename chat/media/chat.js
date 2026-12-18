@@ -3043,8 +3043,7 @@
   const OPENING_WORKTREE_MS = 6000;
   if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
   if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part); }, OPENING_MS);
-  /* The second answer on the Claude Code panel when the request names nothing it grants, and always on an OpenCode
-     request. */
+  /* The second answer on the Claude Code panel when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
   /* Tool and permission rows show paths under the conversation's folder relative to it; the hover shows them in full.
@@ -7550,9 +7549,10 @@
           b.dataset.key = KEYS[decision];
           return b;
         };
-        /* The Claude Code panel's words for the three answers: Yes, Yes and don't ask again (or what it grants), No; on
-           an OpenCode page too, for OpenCode's once, always and reject. */
-        const ccWords = AGENT === 'Claude Code' || AGENT === 'OpenCode';
+        /* The Claude Code panel's words for the three answers: Yes, Yes and don't ask again (or what it grants), No.
+           OpenCode's and Codex's say how far each lets the agent go, as OpenCode Agent Plus words OpenCode's once,
+           always and reject: Allow once, Allow in this project (OpenCode keeps an always for the project) and Deny. */
+        const ccWords = AGENT === 'Claude Code';
         entry.decide = [
           button('allowOnce', ccWords ? 'Yes' : 'Allow once', 'primary'),
           button('allowSession', ccWords ? CLAUDE_ALWAYS : 'Allow in this project', ''),
@@ -9265,7 +9265,7 @@
             entry.place = P.firstPlace(entry.places, keptPlace(), req.allowSession && req.allowSession.destination);
           }
           const grant = decided ? null : P.allowLabel(req, AGENT, entry.places.length ? entry.place : '');
-          const words = grant ? grant.text : AGENT === 'Claude Code' || AGENT === 'OpenCode' ? CLAUDE_ALWAYS : 'Allow in this project';
+          const words = grant ? grant.text : AGENT === 'Claude Code' ? CLAUDE_ALWAYS : 'Allow in this project';
           /* All edits and deletes for this session alone is plain words on the panel, with no place to choose. */
           if (NEW_LOOK && grant && grant.parts && !(RC && RC.plainGrant(req))) putGrant(entry, grant);
           else { entry.decide[1].partsKey = ''; entry.decide[1].removeAttribute('data-names-rules'); put(entry.decide[1], words); }
