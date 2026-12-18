@@ -77,6 +77,19 @@ test('Fork or rewind is a 24px square inside the box, 6px from its right, with a
   assert.strictEqual(rule(`${P} .msg-actions-icon`), 'width: 16px; height: 16px;');
 });
 
+test('while Edit message\'s box is open in your message, the buttons shown on pointing at it are not there on any page, and back once it closes', () => {
+  assert.strictEqual(rule(`${P} .msg.user:has(> .edit-box) > .user-actions`), 'display: none;', 'the row takes no room, as Codex\'s panel shows only Cancel and Send then');
+  /* The rule keys on where the page puts the box: right after the message's own box, inside the message, and taken out
+     again on Send's redraw, Cancel or Esc (media/chat.js openEdit). */
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
+  const a = page.indexOf('  function openEdit(entry) {');
+  const edit = page.slice(a, page.indexOf('\n  function editFailed(m) {', a));
+  assert.ok(a > 0 && edit.includes("const box = el('div', 'edit-box');") && edit.includes('entry.box.after(box);'), 'the box is a child of the message, beside its own box');
+  assert.ok(edit.includes('const close = () => { box.remove();'), 'closing it takes it out of the message');
+  /* The page's row of buttons is in the message too, after its box (media/chat.js create). */
+  assert.ok(page.includes('entry.el.append(box, actions);'));
+});
+
 test('the pinned copy leaves 35px on its right for a 24px arrow in the text colour, placed from the bottom, and sits 10px under the log\'s top', () => {
   assert.strictEqual(rule(`${P} #pinned`, true), 'padding: 7px 35px 7px 9px;');
   /* On Claude Code and OpenCode pages claude-pin-place.css places it 10px under the log's top and fills those 10px
