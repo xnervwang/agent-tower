@@ -9,7 +9,7 @@
  * `dev` lists the development extensions to load besides the helper.
  *
  * The DevTools port is 0, so two runs on one machine do not collide; Chromium writes the port it took to
- * DevToolsActivePort in the user data folder.
+ * DevToolsActivePort in the user data folder. openWindow() opens one more window of the same VS Code.
  */
 const fs = require('fs');
 const path = require('path');
@@ -86,28 +86,7 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
   if (!page) throw new Error('no workbench page among the DevTools targets');
   await page.waitForSelector('.monaco-workbench', { timeout: 90000 });
 
-  let next = 0;
-  const hosts = () => fs.readdirSync(profile.control).filter((n) => /^host-\d+\.json$/.test(n))
-    .map((n) => JSON.parse(fs.readFileSync(path.join(profile.control, n), 'utf8')));
-  const hostUp = async (after = 0) => {
-    const h = await until(() => hosts().filter((x) => x.at > after).sort((a, b) => b.at - a.at)[0], 120000);
-    if (!h) throw new Error('the helper extension did not start in the extension host in 120 s');
-    return h;
-  };
-  /* Runs `body` in the extension host as an async function of (vscode, require, arg). */
-  const call = async (body, arg, ms = 60000) => {
-    const id = `r${process.pid}-${++next}`;
-    const tmp = path.join(profile.control, `.${id}.tmp`);
-    fs.writeFileSync(tmp, JSON.stringify({ body, arg }));
-    fs.renameSync(tmp, path.join(profile.control, `${id}.req.json`));
-    const res = path.join(profile.control, `${id}.res.json`);
-    const got = await until(() => fs.existsSync(res), ms, 100);
-    if (!got) throw new Error(`no answer from the extension host in ${ms / 1000} s to: ${body.slice(0, 120)}`);
-    const r = JSON.parse(fs.readFileSync(res, 'utf8'));
-    fs.rmSync(res, { force: true });
-    if (!r.ok) throw new Error(`in the extension host: ${r.error}`);
-    return r.value;
-  };
+  const { call, hostUp } = channel(profile.control);
   /* Quits through VS Code first, which saves the profile's state as a normal exit does, and sends a signal only if
      that does not end it. */
   const close = async () => {
@@ -120,7 +99,80 @@ async function open({ exe, profile, env = process.env, playwright, log, dev = []
     await until(() => exited !== null, 5000);
     out.end();
   };
-  return { browser, page, call, hostUp, close, proc };
+  /*
+   * One more window of this VS Code, named `name` (letters, digits and dashes), on `folder`, by default the first
+   * window's: the same user data and extensions, as a user's second window. VS Code reloads the window of an extension
+   * development path it has already rather than open another, so the window loads a copy of the helper of its own
+   * (helper/control.json names its control folder) and has its own call(). A folder another window of the run has open
+   * is opened through a workspace file of its own, <control>/../<name>.code-workspace. Resolves with { name, page, call,
+   * hostUp, close, folder, workspace }; close() closes that window alone.
+   */
+  const taken = new Set([path.resolve(profile.folder)]);
+  const openWindow = async ({ name, folder = profile.folder, ms = 90000 } = {}) => {
+    if (!/^[A-Za-z0-9-]+$/.test(String(name || ''))) throw new Error(`openWindow: name ${JSON.stringify(name)} is not letters, digits and dashes`);
+    const base = path.dirname(profile.control);
+    const control = path.join(base, `ctl-${name}`), helper = path.join(base, `helper-${name}`);
+    fs.mkdirSync(control, { recursive: true });
+    fs.mkdirSync(helper, { recursive: true });
+    for (const f of ['extension.js', 'package.json']) fs.copyFileSync(path.join(HELPER, f), path.join(helper, f));
+    fs.writeFileSync(path.join(helper, 'control.json'), JSON.stringify({ control }));
+    let target = path.resolve(folder), file = '';
+    if (taken.has(target)) {
+      file = path.join(base, `${name}.code-workspace`);
+      fs.writeFileSync(file, JSON.stringify({ folders: [{ path: target }], settings: {} }, null, 2));
+      target = file;
+    } else taken.add(target);
+    /* The display the first window draws on: xvfb-run gave it to that VS Code alone, and the process that hands the
+       arguments over to it does not start without one. */
+    const shown = await call('return { DISPLAY: process.env.DISPLAY || "", XAUTHORITY: process.env.XAUTHORITY || "", WAYLAND_DISPLAY: process.env.WAYLAND_DISPLAY || "" };').catch(() => ({}));
+    const display = Object.fromEntries(Object.entries(shown || {}).filter(([, v]) => v));
+    const had = new Set(browser.contexts().flatMap((c) => c.pages()));
+    const argv = [target, '--new-window', ...FLAGS, ...(trust ? [] : ['--disable-workspace-trust']), `--extensions-dir=${profile.exts}`, `--user-data-dir=${profile.user}`,
+      `--extensionDevelopmentPath=${helper}`, ...dev.map((d) => `--extensionDevelopmentPath=${d}`), ...SCALE, ...more];
+    const two = spawn(exe, argv, { env: { ...childEnv, ...display, AGENT_TOWER_UI_CONTROL: control }, stdio: 'ignore', detached: process.platform !== 'win32' });
+    two.on('error', () => {});
+    two.unref();
+    const pg = await until(() => browser.contexts().flatMap((c) => c.pages()).find((x) => !had.has(x) && !x.isClosed() && /workbench\.html/.test(x.url())), ms);
+    if (!pg) throw new Error(`openWindow ${name}: no new workbench page in ${ms / 1000} s`);
+    await pg.waitForSelector('.monaco-workbench', { timeout: 90000 });
+    const ch = channel(control);
+    await ch.hostUp(0);
+    const closeIt = async () => {
+      await ch.call('setTimeout(() => vscode.commands.executeCommand("workbench.action.closeWindow"), 200); return true;').catch(() => {});
+      await until(() => pg.isClosed(), 20000);
+      if (!file) taken.delete(path.resolve(folder));
+    };
+    return { name, page: pg, ...ch, close: closeIt, folder: path.resolve(folder), workspace: file };
+  };
+  return { browser, page, call, hostUp, close, openWindow, proc };
+}
+
+/* call(body, arg, ms) and hostUp(after) through the helper's control folder `control` (helper/extension.js): call runs
+   `body` in the extension host as an async function of (vscode, require, arg); hostUp resolves with the newest
+   host-<pid>.json written after `after`. */
+let nextRequest = 0;
+function channel(control) {
+  const hosts = () => fs.readdirSync(control).filter((n) => /^host-\d+\.json$/.test(n))
+    .map((n) => JSON.parse(fs.readFileSync(path.join(control, n), 'utf8')));
+  const hostUp = async (after = 0) => {
+    const h = await until(() => hosts().filter((x) => x.at > after).sort((a, b) => b.at - a.at)[0], 120000);
+    if (!h) throw new Error('the helper extension did not start in the extension host in 120 s');
+    return h;
+  };
+  const call = async (body, arg, ms = 60000) => {
+    const id = `r${process.pid}-${++nextRequest}`;
+    const tmp = path.join(control, `.${id}.tmp`);
+    fs.writeFileSync(tmp, JSON.stringify({ body, arg }));
+    fs.renameSync(tmp, path.join(control, `${id}.req.json`));
+    const res = path.join(control, `${id}.res.json`);
+    const got = await until(() => fs.existsSync(res), ms, 100);
+    if (!got) throw new Error(`no answer from the extension host in ${ms / 1000} s to: ${body.slice(0, 120)}`);
+    const r = JSON.parse(fs.readFileSync(res, 'utf8'));
+    fs.rmSync(res, { force: true });
+    if (!r.ok) throw new Error(`in the extension host: ${r.error}`);
+    return r.value;
+  };
+  return { call, hostUp };
 }
 
 module.exports = { open, until, sleep, every, SECRETS };
