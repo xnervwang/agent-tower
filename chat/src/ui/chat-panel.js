@@ -86,8 +86,9 @@
  *              with its first line or the tab closes
  *   snapshot   () => the conversation's state in src/host/session-manager.js. Its background commands and subagents,
  *              with what `detached` found, make the agent map (src/host/agent-map.js), which the page gets as
- *              'agentMap' each time it changes; 'taskOutput' { key } from the page gets the end of the output of a
- *              background command the map names a file for (agent-map.js taskOutputOf())
+ *              'agentMap' each time it changes, or as the `agentMap` of the 'update' that comes with the change;
+ *              'taskOutput' { key } from the page gets the end of the output of a background command the map names a
+ *              file for (agent-map.js taskOutputOf())
  *   stop       (entry) => { ok, said } or a promise of it: stops an entry of the agent map whose `stop` is 'signal'
  *              (src/host/agent-stop.js) or 'engine' when the page sends 'stopWork' { key }, and the page gets 'stopWork'
  *              { key, ok } back; without it no entry can be stopped. An entry is 'engine' for a Codex conversation
@@ -1589,8 +1590,11 @@ ${files.scripts}
     if (!this.ready || this.disposed) return;
     const items = vm.changedItems(this.posted, this.state);
     this.posted = this.state;
-    this.post({ type: 'update', items, head: vm.head(this.state) });
-    this.postMap();
+    /* The agent map, where it changed, goes in the same message as the head, so that the page draws its pill from
+       both at once: as a turn ends, the head stops counting the commands the turn ran, and the map lists those it left
+       running. Sent one after the other, the page drew a frame between them that had neither. */
+    const map = this.mapToSend();
+    this.post({ type: 'update', items, head: vm.head(this.state), ...(map ? { agentMap: map } : {}) });
     this.postHeldMarks();
   }
 
@@ -1802,14 +1806,20 @@ ${files.scripts}
 
   postMap() {
     if (!this.ready || this.disposed) return;
+    const map = this.mapToSend();
+    if (map) this.post(map);
+  }
+
+  /* The agent map as it is now, where it is not the one the page was last given, which it then is; else null. */
+  mapToSend() {
     const built = this.buildMap();
     /* A subagent with a reply nobody has read has the envelope the tabs have for the theme after its name. */
     const map = built.shown && built.subagents.some((s) => s.unseen) ? { ...built, envelope: envelope.envelope(this.vscode) } : built;
     const key = JSON.stringify(map);
-    if (key === this.mapKey) return;
+    if (key === this.mapKey) return null;
     this.mapKey = key;
     this.map = map;
-    this.post(map);
+    return map;
   }
 
   /* The goal or the wake-ups (`name`) of the map's extras. An engine in the conversation host answers them later: the

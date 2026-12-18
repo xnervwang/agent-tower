@@ -5077,6 +5077,10 @@ async function main() {
        Fork or rewind on pointing at it and the pinned copy's room, in a dark and a light theme, on the stand-in claude
        program (lib/claude-own-message.js). */
     if (!real && step('claude-own-message')) await require('./lib/claude-own-message').run({ page, call, check, shot, until, folder: p.folder, root });
+    /* The room a long message of yours takes under its last words, folded and opened, on a Claude Code, a Codex and an
+       OpenCode page in a dark and a light theme, Show more and Show less on its last line, by a click and the keyboard
+       (lib/own-message-fold-room.js). */
+    if (!real && step('own-message-fold-room')) await require('./lib/own-message-fold-room').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A new Claude Code conversation's context ring named 0% used, the box over it with only what is left and what a
        click does, placed and drawn as the panel's new look draws its own, and the ring's hover in a dark and a high
        contrast theme, on the stand-in claude program (lib/claude-ring-empty.js). */
@@ -5689,6 +5693,12 @@ async function main() {
     /* A Codex page's message box keeps its bottom edge and its row of buttons in place while a turn starts, streams its
        reply, runs a command and ends, on the stand-in app-server (lib/cx-composer-steady.js). */
     if (!real && step('cx-composer-steady')) await require('./lib/cx-composer-steady').run({ page, call, check, shot, until, sleep, frameWith });
+    /* As a turn that leaves a command running ends, the agent map's pill keeps its words on every frame, on each agent's
+       page in a dark and a light theme (lib/turn-end-pill.js). */
+    if (!real && step('turn-end-pill')) await require('./lib/turn-end-pill').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
+    /* The row under a narrow message box is drawn fitted from the first frame of a new width and of a part that comes
+       into it, on each agent's page in a dark and a light theme (lib/narrow-row-frames.js). */
+    if (!real && step('narrow-row-frames')) await require('./lib/narrow-row-frames').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
 
     /*
      * The steps on a conversation corpus (--corpus, test/vscode/lib/corpus.js), each in a VS Code of its own with Agent
