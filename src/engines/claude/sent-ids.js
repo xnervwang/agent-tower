@@ -5,7 +5,7 @@
 'use strict';
 /*
  * The conversations a chat page has sent a message in, and the copies made here (fork.js), kept in a file of the
- * engine's storage folder so that the session list keeps them. The program the engine runs writes a conversation's
+ * engine's folder so that the session list keeps them. The program the engine runs writes a conversation's
  * transcript as a `claude -p` run writes one (entry point sdk-cli, prompts marked as given to the SDK), and a copy
  * keeps those records; the list leaves those out (sessions.js kindOf), and a conversation named here is listed all the
  * same.
@@ -23,7 +23,7 @@ const { writeAtomic } = require('../../files');
 
 const FILE = 'claude-sent.json';
 
-/* dir: the engine's storage folder; without one nothing is kept. */
+/* dir: the engine's folder; without one nothing is kept. */
 function createSentIds({ dir = '', now = Date.now, log = () => {} } = {}) {
   const file = dir ? path.join(dir, FILE) : '';
   let kept = null;

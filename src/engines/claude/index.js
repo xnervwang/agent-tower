@@ -20,7 +20,7 @@
  * engine's conversations started with that conversation as its `parentId` (startersBySession); the list without folders, which the
  * conversation host's modules read, leaves them out, and no list has Claude Code's daemon sessions. The program writes
  * the conversations of a chat page the way it writes a `claude -p` run, so a conversation a message was sent in from
- * here, or a copy made here, is kept in a file of the engine's storage folder (sent-ids.js) and listed as the user's all
+ * here, or a copy made here, is kept in a file of the engine's folder for the machine (sent-ids.js) and listed as the user's all
  * the same. A file under a project folder that cannot be read as a transcript is left out of the list and named in the
  * log, once.
  *
@@ -31,12 +31,12 @@
  * while the channel's folder has its transcript, else on the first channel whose folder has it.
  *
  * Claude Code writes a conversation's transcript with its first message. A conversation started here that has none yet
- * is kept in the engine's storage folder (src/engines/unsent-ids.js), so that its tab, restored after a reload, is still
+ * is kept in the engine's folder for the machine (src/engines/unsent-ids.js), so that its tab, restored after a reload, is still
  * this engine's and starts as a new conversation under the same id, folder and channel.
  *
  * `claude --resume` starts with the program's own model, effort and permission mode, not the ones the conversation
  * last ran with. Those chosen here (when it was created, in its chat page, or by a supervisor with keepSupervisorChoice)
- * are kept in the engine's storage folder (choices.js) and passed each time the conversation starts again. A model or
+ * are kept in the engine's folder for the machine (choices.js) and passed each time the conversation starts again. A model or
  * effort never kept here is the one Claude Code Plus kept for the conversation, if it did (choices.js plusChoice).
  *
  * A conversation is started again in the folder it is asked for, else the one its last message was written in, else
@@ -97,7 +97,7 @@
  * watchOpen): when the processes in them change, the list is read again, and each conversation open here that runs
  * no turn gets the turns another process added to its transcript (conversation.js catchUp).
  *
- * The figures under each reply of a turn run here are kept in the engine's storage folder, a file per conversation
+ * The figures under each reply of a turn run here are kept in the engine's folder for the machine, a file per conversation
  * (reply-figures.js), and a conversation's history shows them again (conversation.js).
  *
  * Deleting a conversation deletes its transcript in every project folder of every Claude Code folder, a conversation
@@ -126,7 +126,7 @@
  * for that program to exit. adopt() stops a runner kept otherwise.
  *
  * The models a program offers come with its answer to initialize, so they are known once a conversation of that
- * channel has started; they are kept in the engine's storage folder for the next time. Before that the list has the
+ * channel has started; they are kept in the engine's folder for the machine for the next time. Before that the list has the
  * program's aliases (default, opus, sonnet, haiku), marked as not known.
  */
 const fs = require('fs');
@@ -152,7 +152,9 @@ const { createTowerHost } = require('./tower-host');
 const leftRunning = require('./left-running');
 const { createSentIds } = require('./sent-ids');
 const { createAccount } = require('./account');
-const { createChoices, userSetting } = require('./choices');
+const { createChoices, userSetting, plusFolderOf } = require('./choices');
+const { mergeOnce, profileStorageDirs } = require('../data-dir');
+const { mergeEntries } = require('./data-merge');
 const retention = require('./retention');
 const { follow } = require('./follow');
 const { recordStopped } = require('./notices');
@@ -261,21 +263,34 @@ function createEngine(ctx = {}) {
   const lastShown = new WeakMap();
   /* The clock of the processes' idle times (idleProcess, ownIdle); ctx.now for the checks. */
   const clock = typeof ctx.now === 'function' ? ctx.now : Date.now;
-  const unsent = createUnsentIds({ dir: ctx.storageDir, log });
-  const sent = createSentIds({ dir: ctx.storageDir, log });
+  /* The engine's own files are kept in its folder for the whole machine (ctx.dataDir, src/engines/data-dir.js), one
+     record for every window, VS Code product and profile, in a window and in the conversation host alike. What the
+     storage folders of the profiles held is brought into it once, as the engine first starts with it: the files that
+     hold an entry per conversation entry by entry (data-merge.js), the rest by mergeOnce, which has copied what it
+     copies before it returns. Without ctx.dataDir, as in the checks, the storage folder serves.
+     ctx.storageDir stays where VS Code's own storage beside it is read from: Claude Code Plus's choices (choices.js
+     plusFolderOf) and the lists the replaced extensions kept (earlier-lists.js). */
+  const dataDir = ctx.dataDir || ctx.storageDir || '';
+  if (ctx.dataDir && ctx.storageDir) {
+    const profiles = profileStorageDirs(ctx.storageDir);
+    mergeEntries({ to: ctx.dataDir, from: profiles, log });
+    mergeOnce({ to: ctx.dataDir, from: profiles, log });
+  }
+  const unsent = createUnsentIds({ dir: dataDir, log });
+  const sent = createSentIds({ dir: dataDir, log });
   /* Whether a pick in a chat page stays in its conversation (setRemember). */
   const remember = { model: true, effort: true };
-  const choices = createChoices({ dir: ctx.storageDir, log, takePlus: (field) => remember[field] !== false });
-  const figures = replyFigures.create({ dir: ctx.storageDir ? path.join(ctx.storageDir, replyFigures.DIR) : '', log });
+  const choices = createChoices({ dir: dataDir, plus: plusFolderOf(ctx.storageDir || ''), log, takePlus: (field) => remember[field] !== false });
+  const figures = replyFigures.create({ dir: dataDir ? path.join(dataDir, replyFigures.DIR) : '', log });
   /* The watchers of the sessions folders, by Claude Code folder. */
   const watchers = new Map();
   /* The Agent Tower background process of this machine, as its state files say (ctx.towerHost for the checks). */
   const towerHost = ctx.towerHost || createTowerHost();
   /* The claude processes this engine starts; a process an earlier window left finishing a turn is not "elsewhere": the
      conversation waits for it before it starts (processes.js). The background process's are told by its pids. */
-  const processes = ctx.processes || createProcesses({ dir: ctx.storageDir, log, background: () => towerHost.pids() });
+  const processes = ctx.processes || createProcesses({ dir: dataDir, log, background: () => towerHost.pids() });
   /* The `claude --bg` sessions the conversations handed out here started, by job id (processes.js createLaunches). */
-  const launches = createLaunches({ dir: ctx.storageDir, log });
+  const launches = createLaunches({ dir: dataDir, log });
   /* The other working trees of the repositories of a list's folders (worktrees.js). */
   const trees = createTrees();
   let found = null;
@@ -294,7 +309,7 @@ function createEngine(ctx = {}) {
   const fixedEffort = (channel, cwd) => effortEnv.fixedLevel(account.variable(effortEnv.VAR, { channel, cwd }));
   /* Session changes, the prompt cache, the program's dialogs and their writes, and auto mode's cards (extras.js); a
      plugin change is told to the programs of the conversations open here. */
-  const extras = createExtras({ log, storageDir: ctx.storageDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()],
+  const extras = createExtras({ log, storageDir: dataDir, env, channels, program: () => ownProgram(), homeOf: (c) => sessions.homeOf({ ...env, ...(pick(channels(), c.channel()).env || {}) }), conversations: () => [...open.values()],
     trusted: (cwd, channel) => folders.trustedNow(cwd, channel) });
   /* The channels or the process wrapper changed: an open conversation whose process its channel would now start
      otherwise lets it go (conversation.js launchChanged), its pages are given its options again, with the channels as
@@ -341,7 +356,7 @@ function createEngine(ctx = {}) {
   const changed = (info) => { for (const fn of [...listeners]) { try { fn(info); } catch (_) { /* its own */ } } };
   const ownPids = () => [...open.values()].map((c) => c.pid()).filter(Boolean);
 
-  const modelsFile = ctx.storageDir ? path.join(ctx.storageDir, MODELS_FILE) : '';
+  const modelsFile = dataDir ? path.join(dataDir, MODELS_FILE) : '';
   const readModels = () => { try { return JSON.parse(fs.readFileSync(modelsFile, 'utf8')); } catch (_) { return {}; } };
   /* Keeps the models a channel's program listed; true when that changes the list listModels() gives. */
   const keepModels = (channelName, models) => {
@@ -359,7 +374,7 @@ function createEngine(ctx = {}) {
   };
 
   /* The context window turns of each model reported, by windowKey(): a model and its [1m] version apart. */
-  const windowsFile = ctx.storageDir ? path.join(ctx.storageDir, WINDOWS_FILE) : '';
+  const windowsFile = dataDir ? path.join(dataDir, WINDOWS_FILE) : '';
   let windows = null;
   const readWindows = () => {
     if (windows) return windows;
@@ -493,7 +508,7 @@ function createEngine(ctx = {}) {
         let s = null;
         try { s = typeof ctx.claudeSettings === 'function' ? ctx.claudeSettings() : null; } catch (_) { s = null; }
         if (s && s.detachedEndNotices === false) return;
-        recordStopped({ dir: ctx.storageDir, session: sid, pid, work, window: s && typeof s.windowName === 'string' ? s.windowName : '' });
+        recordStopped({ dir: dataDir, session: sid, pid, work, window: s && typeof s.windowName === 'string' ? s.windowName : '' });
       },
       thinking: thinkingNow() || undefined, onThinking: (v) => { thinkingLevel = v; },
       figures: { of: () => figures.of([c.id]), keep: (f) => figures.keep(c.id, withWindow(f, c)) },

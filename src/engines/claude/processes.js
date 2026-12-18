@@ -203,7 +203,7 @@ function sameStart(now, kept, platform = process.platform) {
 const LAUNCHER_DEPTH = 8;
 
 /*
- * dir: the engine's storage folder; without one nothing is kept. host: this extension host's pid. table: on Windows,
+ * dir: the engine's folder; without one nothing is kept. host: this extension host's pid. table: on Windows,
  * where the command lines come from (winprocs.js; null elsewhere). background: the pids of this machine's conversation
  * host, as a Set or a list (tower-host.js pids()); none by default. The rest are for the checks: `args` replaces the
  * reading of command lines on every system, `domain` the machine's pid domain, `now` the clock, `parent` the reading of

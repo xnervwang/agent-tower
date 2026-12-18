@@ -45,7 +45,7 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     const work = fs.realpathSync(tmp(`cclist-work-${name}`));
     const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
     for (const k of ['CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_ENTRYPOINT']) delete env[k];
-    const storageDir = tmp(`cclist-storage-${name}`);
+    const storageDir = more.storageDir || tmp(`cclist-storage-${name}`);
     const engine = createEngine({ env, storageDir, channels: () => [{ name: 'Fake', program: process.execPath, args: ['-e', ''], env: {} }], log: () => {}, ...more });
     engines.push(engine);
     return { config, work, env, engine, storageDir };
@@ -245,6 +245,47 @@ module.exports = async ({ eq, tmp, wait, root }) => {
     eq(props.map(([k, v]) => [k, v.scope || 'window', /one value/.test(v.markdownDescription || v.description || '')]),
       [['agentTower.chat.rememberModelPerConversation', 'application', true], ['agentTower.chat.rememberEffortPerConversation', 'application', true]],
       'whether a conversation keeps its model and its effort are application settings, their descriptions saying one value serves the machine');
+  }
+
+  /* ---------- the engine's own files, one folder for the machine ---------- */
+  {
+    const base = fs.realpathSync(tmp('cclist-profiles'));
+    /* The engine's storage folders of two VS Code profiles, as VS Code lays them out, and the engine's folder. */
+    const ext = 'publisher.agent-tower';
+    const plain = path.join(base, 'User', 'globalStorage', ext, 'claude');
+    const other = path.join(base, 'User', 'profiles', 'p1', 'globalStorage', ext, 'claude');
+    const dataDir = path.join(base, 'agent-tower', 'engines', 'claude');
+    for (const d of [plain, path.join(other, 'reply-figures')]) fs.mkdirSync(d, { recursive: true });
+    const A = ID(90), B = ID(91), C = ID(92), D = ID(93);
+    const json = (file, v) => fs.writeFileSync(file, JSON.stringify(v));
+    const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return null; } };
+    json(path.join(plain, 'claude-sent.json'), { [A]: 1000 });
+    json(path.join(other, 'claude-sent.json'), { [B]: 2000 });
+    json(path.join(plain, 'claude-choices.json'), { [A]: { model: 'opus', at: 1000 } });
+    json(path.join(other, 'claude-choices.json'), { [B]: { model: 'sonnet', at: 2000 } });
+    json(path.join(other, 'reply-figures', `${B}.json`), { rows: [] });
+    const make = (storageDir) => setup(`data-${engines.length}`, { storageDir, dataDir }).engine;
+    make(other);
+    eq([Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), Object.keys(readJson(path.join(dataDir, 'claude-choices.json')) || {}).sort(),
+      fs.existsSync(path.join(dataDir, 'reply-figures', `${B}.json`))], [[A, B].sort(), [A, B].sort(), true],
+      'what the storage folders of two profiles kept comes into the engine\'s folder for the machine, entry by entry: neither profile\'s is lost');
+    /* Merged once: what a profile's folder gets afterwards stays there, and what the engine keeps now stays. */
+    json(path.join(plain, 'claude-sent.json'), { [A]: 1000, [C]: 3000 });
+    const { createSentIds } = require(path.join(root, 'src', 'engines', 'claude', 'sent-ids.js'));
+    createSentIds({ dir: dataDir }).add(D);
+    make(plain);
+    eq(Object.keys(readJson(path.join(dataDir, 'claude-sent.json')) || {}).sort(), [A, B, D].sort(), 'a profile\'s folder merged before is not merged again');
+    /* The engine in a window and the one in the conversation host, whose storage folder is the engine's folder when no
+       window gave one, list a conversation made here alike: both read the engine's folder. */
+    const t = setup('data-list', { storageDir: other, dataDir });
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    conversation(t.config, folder, A, at(1), { entrypoint: 'sdk-cli', origin: undefined, turnOrigin: 'sdk' }, 'Made in a chat page');
+    const hostEngine = createEngine({ env: t.env, storageDir: dataDir, dataDir, channels: () => [{ name: 'Fake', program: process.execPath, args: ['-e', ''], env: {} }], log: () => {} });
+    engines.push(hostEngine);
+    const kinds = async (e) => (await e.listSessions({ folders: [folder] })).map((r) => r.kind || 'user');
+    eq([await kinds(t.engine), await kinds(hostEngine)], [['user'], ['user']],
+      'the engine in a window and the one in the conversation host read the same record of the conversations made here');
   }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };
