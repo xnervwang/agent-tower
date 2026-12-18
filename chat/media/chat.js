@@ -5785,19 +5785,18 @@
      Code panel's do (P.partCut): not a click on its scroll bar or a button in it, nor one that ends a selection. */
   function partOpens(entry, box, part) {
     /* Not a command still running on a Codex page: Codex's page does not open its output box. A folded command's box
-       opens whatever it shows (CFD). */
+       opens whatever it shows (CFD). A WebSearch's box of what it gave the model opens it however much shows, as the
+       panel's does (WS.boxOpens; WS is undeclared where a check runs this on its own). */
     const cut = () => !(CT && entry.item && entry.item.state === 'running' && P.isShell(entry.item.name))
       && P.partCut([...box.querySelectorAll('pre, .out-line')], (part === 'input' && !!CFD && CFD.folds(entry))
-        || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)));
-    /* A WebSearch's box of what it gave the model opens it however much shows, as the panel's does (WS.boxOpens; WS is
-       undeclared where a check runs this on its own). */
-    const opens = () => (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list')) || cut();
-    box.addEventListener('mouseenter', () => { const on = opens(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
+        || part === 'output' && !!entry.outMore && !entry.outMore.hidden && !(OF && OF.isLess(entry.outMore)))
+      || (part === 'output' && typeof WS !== 'undefined' && !!WS && WS.boxOpens(entry.item) && !box.classList.contains('search-list'));
+    box.addEventListener('mouseenter', () => { const on = cut(); box.classList.toggle('opens', on); box.title = on ? 'Open in an editor' : ''; });
     box.addEventListener('click', (e) => {
       const pre = e.target.closest && e.target.closest('pre');
       /* A button in the box is its own: the count and Open in editor in the row of a fold (ClaudeOutLines.dock). */
       if (e.target.closest && e.target.closest('button')) return;
-      if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !opens()) return;
+      if (!pre || !box.contains(pre) || e.offsetX > pre.clientWidth || e.offsetY > pre.clientHeight || !cut()) return;
       const sel = window.getSelection && window.getSelection();
       if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) return;
       /* A folded command's box opens the command itself, as its Open in editor does (CFD). */
