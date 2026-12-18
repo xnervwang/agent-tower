@@ -77,7 +77,7 @@ Select **Don't Show Again** to stop the warning for those releases of the extens
 
 If you used Claude Code Plus, Agent Tower copies the user settings you changed to its own equivalents the next time it starts. For example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Agent Tower copies each setting once, and only if you have not set its new setting yourself. A setting you later put back to its default stays there, and Claude Code Plus keeps its own values.
 
-Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`. Each `agentPlus.*` setting goes to the setting of the same name under `agentTower`: `agentPlus.tokenMode` becomes `agentTower.tokenMode`.
+Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting, with [two exceptions](#your-opencode-agent-plus-settings), goes to the setting of the same name under `agentTower.chat`. Each `agentPlus.*` setting goes to the setting of the same name under `agentTower`: `agentPlus.tokenMode` becomes `agentTower.tokenMode`.
 
 If you're switching from Agent Plus to Agent Tower, all 22 Agent Plus commands have the same names in Agent Tower except for the prefix: `agentPlus.` becomes `agentTower.`. The same change applies to the context keys your Agent Plus keyboard shortcuts use in `when` clauses.
 
@@ -214,7 +214,7 @@ In Agent Tower, OpenCode and Claude Code conversations share a chat page. The co
 | A rewind asks for confirmation in a VS Code dialog | It asks at the top of the chat page and quotes the message; a VS Code dialog asks only when the page cannot |
 | Clicking a subagent's card in the Agent map scrolls to the call that started it | Clicking a subagent's or a background command's card opens its details in the [Agent map](chat.md#agent-map). A subagent's card shows its latest step (`Working` before its first), how long it has run and its tokens, updated every second; the conversation's own card reads `Main agent · <model> · <tokens> tokens in context` |
 | The copy of your current message pinned at the top folds to `agentTower.chat.foldedMessageLines` | It shows two lines; **Show more of the message** unfolds it to that height |
-| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot, except a short one-line remark just before a tool call, which has a grey dot; a line joins only the tool calls, requests and remarks that follow one another |
+| A dot marks each line of a reply, with a line from the first dot to the last | Reply text has no dot, a short line just before a tool call included, so text you have read doesn't move when the call comes; a line joins only the tool calls and requests that follow one another |
 | A date line sits above the first message of each day | There is none above the conversation's first message, only where the day changes |
 | A finished edit row is folded, and unfolds into red and green lines in one column | It starts unfolded, and a change that deletes lines shows the two versions side by side |
 | A compaction shows `Compacting the conversation…` | It shows `Compacting conversation` |
@@ -227,9 +227,9 @@ Agent Tower copies each `opencodeAgentPlus.*` setting you changed to the setting
 | Setting | In Agent Tower |
 | --- | --- |
 | `opencodeAgentPlus.loadRestoredTabs` | Not copied: Agent Tower has no such setting |
-| `opencodeAgentPlus.model` | Copied only when it names an OpenCode model, not a `claude/...` or `codex/...` one |
+| `opencodeAgentPlus.model` | Copied as the model new OpenCode conversations start with, not to `agentTower.chat.model`. Copied only if it names an OpenCode model, not a `claude/...` or `codex/...` one, and you haven't chosen an OpenCode model in Agent Tower |
 
-With `agentTower.chat.engine` set to `auto` and an OpenCode model in `agentTower.chat.model`, **New Conversation** starts OpenCode.
+The copied model doesn't change which agent **New Conversation** starts.
 
 ### A copy downloaded with OpenCode Agent Plus
 

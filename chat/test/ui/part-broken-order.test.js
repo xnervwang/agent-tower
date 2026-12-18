@@ -6,9 +6,9 @@
 /*
  * Tests that run the page's own code for a reply's remark that cannot be drawn, its rows posted in the order a real
  * conversation brings them: the remark comes first, its words throw a frame later, and the call it remarks on comes in a
- * later update. On a Claude Code or OpenCode page the card that takes the remark's place is the step the remark was, a
- * red dot on the line down to the call (.tl.part-broken-step and data-steps), whichever comes first; on a Codex page it
- * stays a box at the column's edge. The code run is media/chat.js's own: streaming, drawEntry, scheduleRender,
+ * later update. On a Claude Code page the card that takes the remark's place is the step the remark was, a red dot on
+ * the line down to the call (.tl.part-broken-step and data-steps), whichever comes first; on a Codex or OpenCode page,
+ * whose replies' texts are not steps, it stays a box at the column's edge. The code run is media/chat.js's own: streaming, drawEntry, scheduleRender,
  * remarkRows, markLines, showStaged and the rows from upsert to redrawRow, with the page's update handler's
  * upsert-then-markLines, drawFrame's drawing of the waiting rows, and the reset handler's staging of a conversation's
  * rows before showStaged puts them on the page.
@@ -145,7 +145,17 @@ const ORDERS = {
   'the call before the remark is drawn': (p) => { p.post([USER, REMARK]); p.post([CALL]); p.frame(); },
 };
 
-for (const agent of ['Claude Code', 'OpenCode']) {
+/* On an OpenCode page a reply's text stays a reply when its call comes (media/chat.js markLines), so the card of one
+   that cannot be drawn is the box it would be on a Codex page, whichever comes first. */
+for (const [order, play] of Object.entries(ORDERS)) {
+  test(`OpenCode: a reply's text that cannot be drawn, ${order}: its card is a box at the column's edge, off the call's line`, () => {
+    const p = page('OpenCode');
+    play(p);
+    assert.deepEqual(p.shown(), BOX);
+  });
+}
+
+for (const agent of ['Claude Code']) {
   for (const [order, play] of Object.entries(ORDERS)) {
     test(`${agent}: a remark that cannot be drawn, ${order}: its card is the step it was, on the line down to the call`, () => {
       const p = page(agent);

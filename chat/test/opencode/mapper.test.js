@@ -5,7 +5,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createMapper, permissionRequest, modelsFromConfig, toProviderError, normalizeTitle, toolNameOf, questionSchema, questionContent } = require('../../src/opencode/mapper');
+const { createMapper, permissionRequest, modelsFromConfig, toProviderError, normalizeTitle, toolNameOf, questionSchema, questionContent, retryEvent } = require('../../src/opencode/mapper');
 
 const clock = () => { let t = 1000; return () => (t += 10); };
 
@@ -21,18 +21,19 @@ test('a live turn: user message, reasoning, text, a tool call and its result, us
     ...m.update({ sessionUpdate: 'usage_update', used: 24000, size: 500000, cost: { amount: 0.1, currency: 'USD' } }),
     ...m.end({ stopReason: 'end_turn', usage: { inputTokens: 24000, outputTokens: 50, cachedReadTokens: 29 } }),
   ];
-  assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'turnEnd']);
+  assert.deepEqual(evs.map((e) => e.type), ['turnStart', 'userMessage', 'reasoning', 'reasoning', 'toolCall', 'toolResult', 'text', 'usage', 'usage', 'turnEnd']);
   assert.equal(evs[0].modelId, 'amazon-bedrock/us.xai.grok-4.7');
-  assert.deepEqual(evs[3], { type: 'toolCall', id: 'c1', name: 'bash', input: { command: 'ls -la' }, at: evs[3].at });
-  assert.equal(evs[4].content, 'total 0');
-  assert.equal(evs[4].isError, false);
-  assert.equal(evs[6].contextUsed, 24000);
-  assert.equal(evs[6].costUsd, 0.1);
-  assert.equal(evs[7].input, 24000);
-  assert.equal(evs[7].cacheRead, 29);
+  assert.deepEqual(evs[3], { type: 'reasoning', delta: '', durationMs: evs[4].at - evs[2].at, at: evs[4].at }, 'how long it thought, when the call that ends the thought shows');
+  assert.deepEqual(evs[4], { type: 'toolCall', id: 'c1', name: 'bash', input: { command: 'ls -la' }, at: evs[4].at });
+  assert.equal(evs[5].content, 'total 0');
+  assert.equal(evs[5].isError, false);
   assert.equal(evs[7].contextUsed, 24000);
-  assert.equal(evs[7].costUsd, undefined);
-  assert.equal(evs[8].reason, 'endTurn');
+  assert.equal(evs[7].costUsd, 0.1);
+  assert.equal(evs[8].input, 24000);
+  assert.equal(evs[8].cacheRead, 29);
+  assert.equal(evs[8].contextUsed, 24000);
+  assert.equal(evs[8].costUsd, undefined);
+  assert.equal(evs[9].reason, 'endTurn');
   assert.equal(m.contextWindow, 500000);
   assert.equal(m.inTurn, false);
 });
@@ -300,4 +301,50 @@ test('a replayed question tool call that failed for another reason, or asked not
   ];
   assert.ok(!evs.some((e) => e.type === 'question'));
   assert.equal(evs.filter((e) => e.type === 'toolResult').length, 3);
+});
+
+test("a shell command OpenCode reports completed with a non-zero exit in its metadata is a failed call naming the code", () => {
+  const m = createMapper({ now: clock() });
+  const run = (id, name, kind, exit) => [
+    ...m.update({ sessionUpdate: 'tool_call', toolCallId: id, name, kind, status: 'pending', rawInput: {} }),
+    ...m.update({ sessionUpdate: 'tool_call_update', toolCallId: id, kind, status: 'in_progress', rawInput: { command: 'false' } }),
+    ...m.update({ sessionUpdate: 'tool_call_update', toolCallId: id, status: 'completed', content: [{ type: 'content', content: { type: 'text', text: 'out' } }],
+      rawOutput: { metadata: { status: 'completed', truncated: false, ...(exit === undefined ? {} : { exit }) } } }),
+  ].filter((e) => e.type === 'toolResult')[0];
+  m.begin('t1', 'run things', 500, 'amazon-bedrock/us.xai.grok-4.7');
+  const failed = run('c1', 'shell', 'execute', 2);
+  assert.equal(failed.isError, true);
+  assert.equal(failed.display.exitCode, 2);
+  assert.equal(failed.content, 'out');
+  const ok = run('c2', 'bash', 'execute', 0);
+  assert.equal(ok.isError, false);
+  assert.equal(ok.display.exitCode, 0);
+  const none = run('c3', 'shell', 'execute', undefined);
+  assert.equal(none.isError, false);
+  assert.equal('exitCode' in none.display, false);
+  /* A tool that is not a shell keeps its result as it is, whatever its metadata says. */
+  const other = run('c4', 'webfetch', 'fetch', 1);
+  assert.equal(other.isError, false);
+  assert.equal('exitCode' in other.display, false);
+});
+
+test('a retry names why as the Claude Code panel does, a rate limit or a server\'s failure, or else carries the error\'s words', () => {
+  const r = (error) => retryEvent({ attempt: 2, nextRetryAt: '1970-01-01T00:00:05.000Z', error }, 1000);
+  const why = (error) => { const ev = r(error); return 'reason' in ev ? ['reason', ev.reason] : ['cause', ev.cause]; };
+  assert.equal(r({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }).waitMs, 4000);
+  assert.deepEqual(why({ type: 'provider.rate-limit', message: 'Rate limited', status: 429 }), ['reason', 'overloaded']);
+  assert.deepEqual(why('Too many requests'), ['reason', 'overloaded'], 'a rate limit by its words, with no status');
+  assert.deepEqual(why({ type: 'provider.unknown', message: 'Overloaded', status: 529 }), ['reason', 'overloaded'], 'the status the panel names overloaded');
+  assert.deepEqual(why({ type: 'provider.internal', message: 'The fake upstream is overloaded, try again', status: 503 }), ['reason', 'serverError'], 'as recorded on 2.4.1');
+  assert.deepEqual(why({ type: 'provider.internal', message: 'Bad request to the upstream', status: 500 }), ['reason', 'serverError'], 'a status of 500 or above, whatever the words');
+  assert.deepEqual(why({ type: 'provider.unknown', message: 'socket hang up' }), ['reason', 'serverError'], 'an error of no particular kind and no status');
+  assert.deepEqual(why({ type: 'provider.unknown', message: 'Provider returned an unexpected answer', status: 404 }), ['cause', 'Provider returned an unexpected answer'],
+    'one with a status under 500 is no server\'s failure');
+  assert.deepEqual(why({ type: 'provider.transport', message: 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com' }),
+    ['cause', 'getaddrinfo ENOTFOUND bedrock-runtime.us-east-1.amazonaws.com'], 'a provider OpenCode could not reach is no server\'s error');
+  assert.deepEqual(why({ type: 'provider.auth', message: 'The security token included in the request is expired', status: 403 }),
+    ['cause', 'The security token included in the request is expired']);
+  assert.deepEqual(why({ type: 'provider.invalid-request', message: 'The provided model identifier is invalid.', status: 400 }), ['cause', 'The provided model identifier is invalid.']);
+  assert.deepEqual(why({ type: 'provider.invalid-request', message: 'prompt is too long: 210000 tokens > 200000 maximum', status: 400 }), ['cause', 'prompt is too long: 210000 tokens > 200000 maximum']);
+  assert.deepEqual(retryEvent(null, 1000), { type: 'retry', attempt: 0, at: 1000 }, 'the attempt starting names nothing');
 });

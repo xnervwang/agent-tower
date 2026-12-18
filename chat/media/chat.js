@@ -121,12 +121,19 @@
   }
 
   /* markdown-it's HTML for `src`. With `plainOpen`, the code block still open at the end of `src` is drawn without
-     its language and so left plain. */
+     its language and so left plain, the language its fence names kept on its <code> (data-lang), which names the
+     block's head as it will be named once it is closed, so that the head does not come in or change only then. */
   function markdownHtml(md, src, plainOpen) {
     if (!plainOpen || !openFence(src)) return md.render(src);
     const env = {};
     const tokens = md.parse(src, env);
-    for (let i = tokens.length - 1; i >= 0; i--) if (tokens[i].type === 'fence') { tokens[i].info = ''; break; }
+    for (let i = tokens.length - 1; i >= 0; i--) {
+      if (tokens[i].type !== 'fence') continue;
+      const id = String(tokens[i].info || '').trim().split(/\s+/)[0];
+      tokens[i].info = '';
+      if (/^[\w+#.-]{1,24}$/.test(id)) tokens[i].attrSet('data-lang', id);
+      break;
+    }
     return md.renderer.render(tokens, md.options, env);
   }
 
@@ -2942,6 +2949,62 @@
     }
   }
   paintWelcome();
+  /* The page of a conversation with messages comes without its empty page (src/ui/chat-panel.js html: #welcome hidden,
+     with data-held), which would otherwise show until the messages are drawn. It stays hidden until the page has drawn
+     what the host sent it first ('reset'); from then on it shows as the log's rows say, as on any page. */
+  let welcomeHeld = !!welcomeEl && welcomeEl.hasAttribute('data-held');
+  function letWelcomeShow() {
+    if (!welcomeHeld) return;
+    welcomeHeld = false;
+    paintWelcome();
+    welcomeEl.removeAttribute('data-held');
+    welcomeEl.hidden = false;
+  }
+  /* What the page holds back while it opens (src/ui/chat-panel.js html data-opening; chat.css hides it): 'tools', the
+     message box's row of buttons, until the models come, which the host sends after what else the row shows (the
+     options, the commands, what may go with a message); 'worktree' and 'held', the log, until the worktree bar or the
+     read-only banner is in its place over it; 'recent', a new conversation's hint, until the latest conversations
+     that may take its place come; 'view', the log, until Focus view is on, which hides some of its rows. Each shows once its message has been drawn, and all of them after
+     OPENING_MS whatever came (the worktree bar's log after OPENING_WORKTREE_MS), so that a host that sends one of them late leaves no part hidden. */
+  const OPENING_MS = 2000;
+  const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
+  /* The row of buttons shows once media/composer-fit.js has fitted it to what it now holds: on the first animation
+     frame after one in which no fitting was asked for (ComposerFit.fits counts them), at most SETTLE_FRAMES frames on.
+     A fitting the parts' new sizes ask for comes a frame after the change, so a row shown with the change would be
+     drawn for that frame as it was fitted before it: the ring on the buttons' line and the buttons after it moved. */
+  const SETTLE_FRAMES = 6;
+  const fitter = () => (typeof window !== 'undefined' && window.ComposerFit && typeof window.requestAnimationFrame === 'function' ? window.ComposerFit : null);
+  function whenFitted(done) {
+    const F = fitter();
+    if (!F) { done(); return; }
+    let seen = F.fits || 0;
+    let left = SETTLE_FRAMES;
+    const tick = () => {
+      const now = F.fits || 0;
+      if (now === seen || --left <= 0) { done(); return; }
+      seen = now;
+      window.requestAnimationFrame(tick);
+    };
+    window.requestAnimationFrame(tick);
+  }
+  const showing = new Set();
+  function opened(part) {
+    if (!opening.has(part) || showing.has(part)) return;
+    const show = () => {
+      showing.delete(part);
+      if (!opening.delete(part)) return;
+      if (opening.size) document.body.dataset.opening = [...opening].join(' ');
+      else delete document.body.dataset.opening;
+    };
+    if (part !== 'tools') { show(); return; }
+    showing.add(part);
+    whenFitted(show);
+  }
+  /* The worktree bar waits on git (chat/index.js worktreeOf), which a busy machine can take a few seconds over; the
+     host sends it once git has answered or failed, so the log waits longer for it than for the rest. */
+  const OPENING_WORKTREE_MS = 6000;
+  if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
+  if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part); }, OPENING_MS);
   /* The second answer on the Claude Code panel when the request names nothing it grants, and always on an OpenCode
      request. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
@@ -3732,13 +3795,14 @@
       btn.setAttribute('aria-label', AGENT === 'Codex' ? 'Copy code' : 'Copy code to clipboard');
       wrap.appendChild(btn);
       const code = pre.querySelector('code');
-      const lang = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
+      const closed = code && /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(code.className || '');
       /* The block's head: its language's name, as the Claude Code panel's new look names it (X.codeLangName), on every
-         agent's page. */
+         agent's page; a block still open names the language its fence does (markdownHtml's data-lang). */
+      const lang = closed || (code && code.dataset && /^[\w+#.-]{1,24}$/.test(code.dataset.lang || '') ? [code.dataset.lang, code.dataset.lang] : null);
       const langName = X.codeLangName(lang ? lang[1] : '', code ? code.textContent : '');
       if (langName) wrap.appendChild(el('span', 'code-lang', langName));
-      /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js). */
-      if (lang && lang[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m) });
+      /* A Mermaid block shows its diagram, as the Claude Code panel draws one (media/mermaid-view.js), once it is closed. */
+      if (closed && closed[1].toLowerCase() === 'mermaid' && window.ChatMermaid) window.ChatMermaid.decorate(wrap, { icon, post: (m) => api.postMessage(m), grew: () => scheduleEnd() });
     }
     /* A long word's breaks, as the Claude Code panel lets its text break (claude-word-breaks.js); not on Codex's page. */
     if (AGENT !== 'Codex' && window.ClaudeWordBreaks) window.ClaudeWordBreaks.apply(target);
@@ -3984,7 +4048,9 @@
       });
       steps = [];
     };
-    const remarks = AGENT === 'Codex' ? new Set() : remarkRows(shown);
+    /* On an OpenCode page a reply's text stays a reply when a call comes after it, as OpenCode Agent Plus drew it: made a
+       step, its words would move right under the step's dot once the call came, after they had been read. */
+    const remarks = AGENT === 'Codex' || AGENT === 'OpenCode' ? new Set() : remarkRows(shown);
     for (let n = log.firstElementChild; n; n = n.nextElementSibling) {
       if (n === earlierEl || !shown(n)) continue;
       /* A card is the step its hidden row would be (a call, or a remark on the call after it), read again each time the
@@ -9726,6 +9792,20 @@
      typed (`shaped`, not a command's words) has its list items' marks drawn as dots and its fenced code as a block,
      every character kept, as the panel's new look draws it (ClaudeUserMarks, claude-user-marks.css); not while a
      screen reader is in use, as the panel reads it out as typed then. */
+  /* Your messages drawn before the page knew the agent's commands, as in a conversation opened again in a new tab: each
+     whose words start with one of them now has its name in the command font, as one drawn after they came has. */
+  function nameSentCommands() {
+    if (AGENT === 'Codex') return;
+    const again = [];
+    for (const e of nodes.values()) {
+      const it = e.item;
+      if (!it || it.kind !== 'user' || it.supervisor || !e.body || typeof it.text !== 'string' || !it.text.startsWith('/')) continue;
+      if (e.body.querySelector(':scope > .sent-cmd') || !X.sentCommandName(it.text, [commands, hostCommands], it.command === true)) continue;
+      e.body.replaceChildren(...userWords(it.text, true, it.command === true));
+      again.push(e);
+    }
+    if (again.length) paintFolds(again);
+  }
   function userWords(text, shaped = true, recorded = false) {
     const s = String(text || '');
     /* A slash command you sent starts with its name in the command font, as Claude Code's panel draws it, one the
@@ -16389,6 +16469,13 @@
      call's row opened by a click. */
   log.addEventListener('toggle', () => paintToBottom(), true);
   log.addEventListener('click', () => requestAnimationFrame(paintToBottom));
+  /* A row you open or close with a click keeps its head where it was, under the pointer. The browser would keep the row
+     after it in place instead (scroll anchoring), so that a row opened at the log's end moved its head up by all it
+     grew; the log comes back to its end with the next update, as when it grows by itself. */
+  log.addEventListener('click', () => {
+    log.style.overflowAnchor = 'none';
+    requestAnimationFrame(() => requestAnimationFrame(() => { log.style.overflowAnchor = ''; }));
+  }, true);
   log.addEventListener('scroll', () => {
     if (stick && log.scrollTop === endTop) return;
     /* A log following its end that the browser moved down, keeping a row in place as the rows at the end changed (the
@@ -16819,6 +16906,8 @@
           showStaged(performance.now() + SLICE_MS);
           scrollEnd();
         }
+        /* The latest rows are in the log by now, so a page that came without its empty page shows none. */
+        letWelcomeShow();
       });
     } else if (m.type === 'update') {
       const wasAtBottom = stick;
@@ -16859,6 +16948,7 @@
     } else if (m.type === 'models') {
       lastModels = m;
       applyModels(m);
+      opened('tools');
     } else if (m.type === 'conversations') {
       applyConversations(m);
     } else if (m.type === 'supervisorBadge') {
@@ -16932,6 +17022,7 @@
       if (heldBusy.delete(String(m.id || '')) && head) paintQueued(head);
     } else if (m.type === 'readOnly') {
       applyReadOnly(m);
+      opened('held');
     } else if (m.type === 'historyFailed') {
       applyHistoryFailed(m);
     } else if (m.type === 'parent') {
@@ -17014,6 +17105,7 @@
       commands = Array.isArray(m.commands) ? m.commands : [];
       hostCommands = Array.isArray(m.page) ? m.page.filter((c) => c && typeof c.name === 'string') : [];
       programVersion = typeof m.version === 'string' ? m.version : '';
+      nameSentCommands();
       if (!ctxBox.hidden) fillCtxBox();
       /* Whether the dialog offers to compact follows the agent's commands, and the ring's name says it. */
       if (usage) { usage.refresh(); ring.setAttribute('aria-label', CU.ringName(ringPct, usageCompacts())); }
@@ -17105,6 +17197,7 @@
       input.focus();
     } else if (m.type === 'recent') {
       paintRecent(Array.isArray(m.items) ? m.items : []);
+      opened('recent');
     } else if (m.type === 'worktree') {
       const bar = $('worktreeBar');
       if (bar) {
@@ -17120,6 +17213,7 @@
           bar.append(icon(AGENT === 'Codex' ? 'repo-forked' : 'git-branch'), el('span', 'worktree-words', 'In worktree'), el('span', 'worktree-name', m.name), open);
         }
       }
+      opened('worktree');
     } else if (m.type === 'attachPicked') {
       addPicked(m);
     } else if (m.type === 'reviewBranches') {
@@ -17143,6 +17237,7 @@
       paintFocus();
       renderSide();
       renderStatus();
+      opened('view');
     } else if (m.type === 'menuOf') {
       menuSession = typeof m.id === 'string' ? m.id : '';
     } else if (m.type === 'quote') {

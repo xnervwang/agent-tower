@@ -48,6 +48,12 @@ const zlib = require('zlib');
 const { createFakeConversation, demoTurns, streamText } = require(path.join(__dirname, '..', 'ui', 'fake-conversation.js'));
 const messageLine = require(path.join(__dirname, '..', '..', 'src', 'shared', 'message-line.js'));
 const mapper = require(path.join(__dirname, '..', '..', 'src', 'opencode', 'mapper.js'));
+/* A retry event for `attempt` in `waitMs` after OpenCode 2's `error` ({ type, message, status }), as the real backend
+   maps it; its time is the moment it is played. */
+const retryOf = (attempt, waitMs, error) => {
+  const { at, ...ev } = mapper.retryEvent({ attempt, retryAfterMs: waitMs, error }, 0);
+  return ev;
+};
 /* The real backend's way of naming the documents a message carries, which received() shows them under. */
 const documentBlocks = (...a) => require(path.join(__dirname, '..', '..', 'src', 'opencode', 'index.js')).documentBlocks(...a);
 /* The chat pages' folder, as the extension finds it: AGENT_TOWER_CHAT_HOME, else ~/.agent-tower-chat. A window test on a
@@ -486,8 +492,17 @@ const PROMPTS = [
         { type: 'toolResult', id: call, content: said, isError: !/^Renamed:/.test(said) }, ...streamText(/^Renamed:/.test(said) ? 'Renamed.' : 'It was not renamed.', 12)]),
     ];
   }],
+  /* A retry of a rate-limited call, as OpenCode's engine reports the error OpenCode 2 gives for it (mapper.js
+     retryEvent), which names its reason. */
   [/^Retry once, then reply with only the word (\w+)\.$/, (m) => [
-    { type: 'retry', attempt: 2, waitMs: 4000, error: { kind: 'throttled', message: 'Too many requests (fake backend)' } },
+    retryOf(2, 4000, { type: 'provider.rate-limit', message: 'Too many requests (fake backend)', status: 429 }),
+    { wait: 2500 },
+    { type: 'retry', attempt: 0 },
+    ...streamText(m[1], 12),
+  ]],
+  /* A retry after an error that names none of the reasons, a token that expired, which the engine gives in its words. */
+  [/^Retry once after an expired token, then reply with only the word (\w+)\.$/, (m) => [
+    retryOf(2, 4000, { type: 'provider.auth', message: 'The security token included in the request is expired (fake backend)', status: 403 }),
     { wait: 2500 },
     { type: 'retry', attempt: 0 },
     ...streamText(m[1], 12),

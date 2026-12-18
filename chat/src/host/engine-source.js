@@ -363,6 +363,9 @@ function toSession(row, here, { goal = null, fork = false, othersOnly = false, h
     kind: ['background', 'subagent'].includes(row.kind) ? row.kind : 'user',
   };
   if (row.parentId) out.parentId = String(row.parentId);
+  /* Its first message from the user, when its title is another (src/engines/contract.js listSessions `prompt`). */
+  const prompt = typeof row.prompt === 'string' ? row.prompt.replace(/\s+/g, ' ').trim().slice(0, 300) : '';
+  if (prompt && prompt !== out.title) out.prompt = prompt;
   if (steward === true) out.steward = true;
   if (row.branch) out.branch = String(row.branch).slice(0, 200);
   if (row.worktree) out.worktree = String(row.worktree).slice(0, 100);
