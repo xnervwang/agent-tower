@@ -1692,4 +1692,10 @@
   "steps": ["state-stores"], "looks": ["state-stores-01"], "settings": [], "commands": [], "views": [] }
 ,{ "id": "shells-upgrade", "what": "From Agent Tower 1.1.0 beside full releases of Agent Plus and Claude Code Plus, with Keep Them for Now picked, to this build with the two updated to their last releases, which depend on Agent Tower alone and keep only their settings: one warning names them, without a second conversation list, with Uninstall Them and Don't Show Again, and no question about what came over is asked again; after Don't Show Again the next window says nothing more about them",
   "steps": ["shells-upgrade"], "looks": ["shells-upgrade-01-warned"], "settings": [], "commands": [], "views": [] }
+,{ "id": "stop-claude-relaunch", "what": "A Claude Code conversation whose channel changes how it starts the program while it has something to do keeps its program until that is done: a turn running a long command runs it to its end with no Claude Code stopped unexpectedly, a question waiting for its answer goes on and its turn ends once answered, and only then does the next message go to a program started as the channel now says; with nothing to do, the program stops at once",
+  "steps": ["stop-claude-relaunch"], "looks": ["stop-claude-relaunch-01-long"], "settings": ["agentTower.chat.claude.channels"],
+  "commands": ["agentTower.chat.newClaudeConversation"], "views": [] }
+,{ "id": "stop-codex-relaunch", "what": "A Codex conversation whose channel changes how it starts Codex while a command it left running goes on in a background terminal stays in the app-server started before, the command not stopped, and goes on in one started as the settings now say once the command has ended; with nothing running it moves at once",
+  "steps": ["stop-codex-relaunch"], "looks": ["stop-codex-relaunch-01-after"], "settings": ["agentTower.chat.codex.channels"],
+  "commands": ["agentTower.chat.newCodexConversation"], "views": [] }
 ]

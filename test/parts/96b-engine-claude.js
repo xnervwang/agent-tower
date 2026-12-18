@@ -205,6 +205,38 @@ function fakeProgram() {
       }
       return undefined;
     }
+    /* A command run in the background that ends BG_OWN_MS after the turn; the program then begins a turn of its own for
+       its notice, as Claude Code does, saying it is requesting OWN_MS before the turn's first content. */
+    if (text === 'bgown') {
+      const toolId = id('toolu'), taskId = id('task');
+      out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: 'make all', description: 'Build everything', run_in_background: true } }] }, parent_tool_use_id: null, ...base() });
+      call(msgId, 'tool_use');
+      backgrounded.set(taskId, { task_id: taskId, task_type: 'local_bash', description: 'Build everything', start_time: Date.now() });
+      listChanged();
+      out({ type: 'user', message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: toolId, content: `Command running in background with ID: ${taskId}.`, is_error: false }] }, parent_tool_use_id: null, ...base() });
+      const next = id('msg');
+      streamText(next, 0, 'started in the background');
+      call(next, 'end_turn');
+      result();
+      setTimeout(() => {
+        out({ type: 'system', subtype: 'task_notification', task_id: taskId, tool_use_id: toolId, status: 'completed', summary: 'Background command "Build everything" completed (exit code 0)', output_file: '', ...base() });
+        backgrounded.delete(taskId);
+        listChanged();
+        running = true;
+        out({ type: 'system', subtype: 'status', status: 'requesting', ...base() });
+        setTimeout(() => {
+          const own = id('msg');
+          out({ type: 'stream_event', event: { type: 'message_start', message: { model, id: own, role: 'assistant', content: [] } }, parent_tool_use_id: null, api_message_id: own, ...base() });
+          streamText(own, 0, 'the build finished');
+          call(own, 'end_turn');
+          result();
+          if (process.env.FAKE_CLAUDE_LOG) fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ pid: process.pid, ownTurn: true, at: Date.now() }) + '\n');
+          running = false;
+          if (ended) process.exit(0);
+        }, Number(process.env.FAKE_OWN_MS) || 1500);
+      }, Number(process.env.FAKE_BG_OWN_MS) || 300);
+      return undefined;
+    }
     if (text === 'ask') {
       const toolId = id('toolu');
       const questions = [{ question: 'Which colour?', header: 'Colour', options: [{ label: 'Red', description: 'warm' }, { label: 'Blue', description: 'cold' }], multiSelect: false }];
