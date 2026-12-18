@@ -116,8 +116,7 @@ function narrowLog() {
      rows (chat.js scheduleSide, media/codex-timeline.js paintTimeline); the time that pass puts under the reply says
      it has run. Other pages have no such pass. */
   const painted = document.body.dataset.agent !== 'Codex' || !!log.querySelector('.cx-reply-time');
-  return { left: Math.round(left), right: Math.round(right), width: Math.round(right - left), sideways: log.scrollWidth > log.clientWidth + 1, under, painted, sys, think, calls, reply,
-    acts: actsHit() };
+  return { left: Math.round(left), right: Math.round(right), width: Math.round(right - left), sideways: log.scrollWidth > log.clientWidth + 1, under, painted, sys, think, calls, reply };
 }
 
 /* t: { page, call, check, shot, until, sleep, frameWith, folder, root } */
@@ -184,6 +183,8 @@ async function run(t) {
       return r && r.painted && r.sys.length && r.think.length && r.think[0].label && r.calls.length && r.calls[0].figures ? r : null;
     }, 15000, 300);
     const s = drawn || await chat.evaluate(narrowLog).catch(() => null);
+    /* Read on its own: the page knows no function of this file but the one it is given. */
+    if (s) s.acts = await chat.evaluate(actsHit).catch((e) => [{ error: e.message }]);
     const inside = (x) => !!x && x.right <= s.right + 1 && x.left >= s.left - 1;
     check(!!drawn && s.width >= 220 && s.width <= 380, `the ${p.agent} page's log is narrow: its column is about 300 pixels wide`, s && { width: s.width });
     const notice = s && s.sys[0];
