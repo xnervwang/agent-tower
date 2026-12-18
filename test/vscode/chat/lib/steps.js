@@ -116,6 +116,7 @@ const NEEDS = {
   walkthrough: [],
   'old-settings': [],
   'shared-page': [],
+  'new-once': [],
   'timeline-rows': [],
   'page-files': [],
   'restored-supervisor': [],

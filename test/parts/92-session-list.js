@@ -1091,6 +1091,11 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     await list.groupAct('newInGroup', made.renameGroup);
     eq([codex.calls.filter((c) => c[0] === 'create').length, claude.calls.filter((c) => c[0] === 'create').length], [1, 0],
       'New Conversation in This Group with no agent named starts one in the agent picked');
+    const twice = await Promise.all([list.create('codex', 'tab'), list.create('codex', 'tab')]);
+    eq([twice, codex.calls.filter((c) => c[0] === 'create').length], [['done', 'done'], 2],
+      'the same New asked for again while it still runs, as by a double click, starts no other conversation and answers as the first');
+    await list.create('codex', 'tab');
+    eq(codex.calls.filter((c) => c[0] === 'create').length, 3, 'once it has ended, New starts another');
     await list.refresh();
     eq(list.model().newSource, 'codex', 'the picked agent is still the default after a conversation starts');
     await list.create('claude-code', 'sidebar');
