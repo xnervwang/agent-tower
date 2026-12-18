@@ -878,7 +878,9 @@
  *   toolResult       Claude Code's `outcome` says what the user's answer did to the call: 'declined' (denied),
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
- *                    it rather than by what the program told the model.
+ *                    it rather than by what the program told the model. A declined one also has `unrecorded: true`
+ *                    when the program's entry for the result does not say why the call did not run (an older
+ *                    transcript), for which the Claude Code panel does not write Declined at the row's end.
  *                    Claude Code's `failed: true` marks a result not marked an error whose words say the call failed as
  *                    the program writes it (a WebSearch's "Web search error: <code>" with no Links line), which a page
  *                    draws as a failed call; a WebSearch's `display.query` is the query the program's account says the
@@ -890,6 +892,9 @@
  *                    removed, more?, written? }: the lines changed (`k` ' ', '-' or '+'), numbered in the old file (`o`)
  *                    and the new (`n`), { k: '@', t: '' } between two runs; a Write's also has `written`, the text its
  *                    result says it wrote, left out over 20000 characters; a declined edit and an older transcript give none.
+ *                    A Write that ended done without `display.patch` and without an account that says it made the file
+ *                    has `uncounted: true`: its result tells no lines it added or removed, and a page counts the text
+ *                    of its input by its lines alone, as the Claude Code panel does.
  *                    A Codex command gives `display.durationMs` and `display.processId`, how long it ran and its process
  *                    as Codex gives them (null when not). A Codex MCP call that did not fail gives `display.mcp`,
  *                    { content: its result's content blocks as the tool gave them, a block too large marked

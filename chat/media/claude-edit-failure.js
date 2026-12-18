@@ -161,13 +161,18 @@
   /* Failed for call `item` on a page of agent `agent` that ended in an error of its own (failsAloud); '' for any
      other. */
   function failedWord(item, agent = 'Claude Code') {
-    if (!failsAloud(item, agent)) return '';
+    return failsAloud(item, agent) && ownError(item) ? FAILED : '';
+  }
+
+  /* Whether call `item` ended in an error of its own: not one the user declined or stopped, nor one auto mode, a rule,
+     a hook or the settings refused, nor one a plugin withheld the result of or the program cancelled with another, nor
+     one whose error says nothing. */
+  function ownError(item) {
     const it = item;
-    if (it.state !== 'error' || it.outcome || it.autoBlock || it.refusedBy) return '';
+    if (!isTool(it) || it.state !== 'error' || it.outcome || it.autoBlock || it.refusedBy) return false;
     const t = resultOf(it).trim();
-    if (!t || /^\[Request interrupted by user/.test(t) || /^The user doesn't want to (?:proceed with this tool use|take this action right now)\b/.test(t)) return '';
-    if (DENIED.has(t) || CANCELLED.test(t) || t.startsWith(`${it.name} ran, and a plugin withheld its result: `)) return '';
-    return FAILED;
+    if (!t || /^\[Request interrupted by user/.test(t) || /^The user doesn't want to (?:proceed with this tool use|take this action right now)\b/.test(t)) return false;
+    return !(DENIED.has(t) || CANCELLED.test(t) || t.startsWith(`${it.name} ran, and a plugin withheld its result: `));
   }
 
   /* The sentence a failed call `item` that is not a file row says why it failed in, for a reason of a path or of
@@ -221,5 +226,5 @@
     if (entry.diffBox.parentNode === box && !(entry.outBox.parentNode === box && at(entry.outBox) < at(entry.diffBox))) box.insertBefore(entry.outBox, entry.diffBox);
   }
 
-  return { failedWord, sentenceOf, refusalSentence, paint, says, sizeWords, readsAsIs, isFileRow, FILE_TOOLS, FAILED_ROWS, OWN_ENDS, RESULT_ONLY, WITH_INPUT, FAILED, SHOWN };
+  return { failedWord, ownError, sentenceOf, refusalSentence, paint, says, sizeWords, readsAsIs, isFileRow, FILE_TOOLS, FAILED_ROWS, OWN_ENDS, RESULT_ONLY, WITH_INPUT, FAILED, SHOWN };
 }));

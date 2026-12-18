@@ -119,7 +119,7 @@ const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
   promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
-const { patchOf } = require('./edit-patch');
+const { patchOf, uncountedWrite } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
 const { webSearchOf, replayedAccount } = require('./web-search-hits');
@@ -1198,6 +1198,8 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         /* The transcript keeps whether a plugin screened the result as toolResultScreened (edit-patch.js). */
         const patch = ev.isError || !single ? null : patchOf(tools.get(id), r.toolUseResult, r.toolResultScreened === true);
         if (patch) ev.display = { patch };
+        /* A Write whose result tells no lines it added or removed, as while it ran (edit-patch.js uncountedWrite). */
+        else if (!ev.isError && single && uncountedWrite(tools.get(id), r.toolUseResult, patch)) ev.uncounted = true;
         /* The lines a Read gave, as while it ran (read-lines.js). */
         const lines = readLinesOf(tools.get(id), ev.content, single ? r.toolUseResult : null, ev.isError);
         if (lines) ev.display = { ...ev.display, lines };

@@ -139,7 +139,7 @@ test('the row gives the pill what it is drawn by: its state as a class, and decl
   assert.ok(PAGE.includes("entry.el.className = `tool tl state-${item.state}${waiting ? ' waiting' : ''}"), "a call's row");
   assert.ok(PAGE.includes("entry.el.className = `tool other tl state-${item.state}"), 'any other row');
   assert.ok(PAGE.includes("entry.state.classList.toggle('declined', !!declined);"));
-  assert.ok(PAGE.includes('if (declined) entry.state.textContent = declined.label;'));
+  assert.ok(PAGE.includes('if (declined) entry.state.textContent = declinedWord;'));
 });
 
 test("the sheet comes after the page's, and none of these rules reaches a Codex page", () => {

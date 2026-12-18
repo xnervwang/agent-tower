@@ -54,6 +54,9 @@
  * CLAUDE_STAND_IN_HOLD, when set to <subtype>=<file>, has the control requests of that subtype wait, in the order
  * written, until that file exists, the others answered meanwhile, as a program slow to answer one kind of request.
  *
+ * A declined call's result, alone in its user message, goes with the program's word for why the call did not run
+ * (withDenialKind), as the program sends it and writes it in the transcript, unless the turn gives its own.
+ *
  * Required as a module it starts nothing and gives TURN and VERSION, which its checks read.
  */
 const fs = require('fs');
@@ -79,6 +82,28 @@ function withSuggestions(request) {
   if (request.permission_suggestions !== null) return request;
   const { permission_suggestions: none, ...rest } = request;
   return rest;
+}
+
+/* How the result of a call the program was told not to run starts (after a can_use_tool request answered with deny). */
+const DECLINED_HEAD = "The user doesn't want to proceed with this tool use.";
+/* The id of the call whose declined result is the only content of user message `message`, given as an error; '' for
+   any other message. */
+function declinedAlone(message) {
+  const content = message && Array.isArray(message.content) ? message.content : [];
+  const results = content.filter((b) => b && b.type === 'tool_result');
+  const r = results.length === 1 ? results[0] : null;
+  return r && r.is_error === true && typeof r.content === 'string' && r.content.startsWith(DECLINED_HEAD) ? String(r.tool_use_id || '') : '';
+}
+/* User message `m` of the conversation's own (not a subagent's) as the program sends it: a declined call's result with
+   the program's entry saying why the call did not run (tool_result_meta, non_execution_kind 'user-rejected'), unless
+   the turn gives entries of its own. `transcript` for the record the transcript keeps of it, where the program writes
+   that as toolDenialKind. */
+function withDenialKind(m, transcript = false) {
+  if (!m || m.type !== 'user' || m.parent_tool_use_id) return m;
+  const id = declinedAlone(m.message);
+  if (!id) return m;
+  if (transcript) return m.toolDenialKind === undefined ? { ...m, toolDenialKind: 'user-rejected' } : m;
+  return m.tool_result_meta === undefined ? { ...m, tool_result_meta: [{ id, non_execution_kind: 'user-rejected' }] } : m;
 }
 
 /* The reply alone of a message that asks for a quiet reply or for one word, or null for the full turn. */
@@ -134,7 +159,7 @@ function main() {
   const allowsBypass = args.includes('--allow-dangerously-skip-permissions') || args.includes('--dangerously-skip-permissions');
   let seq = 0;
   const id = (prefix) => `${prefix}_stand_in_${++seq}`;
-  const out = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
+  const out = (m) => process.stdout.write(`${JSON.stringify(withDenialKind(m))}\n`);
   const base = () => ({ session_id: sessionId, uuid: `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}` });
   const textOf = (m) => (m.message && Array.isArray(m.message.content) ? m.message.content : [])
     .filter((b) => b && b.type === 'text').map((b) => b.text).join('');
@@ -146,8 +171,9 @@ function main() {
   /* The transcript, with CLAUDE_STAND_IN_TRANSCRIPT=1: each record after the one before it. */
   const transcript = process.env.CLAUDE_STAND_IN_TRANSCRIPT === '1' ? transcriptOf(sessionId, process.cwd()) : '';
   let parentUuid = null;
-  const keep = (rec) => {
+  const keep = (given) => {
     if (!transcript) return;
+    const rec = withDenialKind(given, true);
     const uuid = `00000000-0000-4000-9000-${String(++seq).padStart(12, '0')}`;
     const line = { parentUuid, isSidechain: false, userType: 'external', cwd: process.cwd(), sessionId, version: VERSION, ...rec, uuid, timestamp: rec.timestamp || new Date().toISOString() };
     parentUuid = uuid;
@@ -399,4 +425,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, shortReply, transcriptOf, withSuggestions };
+module.exports = { TURN, VERSION, MODEL, SHORT_MS, TURNS_DIR, PROFILES_DIR, UNNAMED, shortReply, transcriptOf, withSuggestions, withDenialKind };

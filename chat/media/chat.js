@@ -3600,6 +3600,10 @@
   /* A failed edit's or write's row on a Claude Code or OpenCode page, as the Claude Code panel's new look draws it: Failed
      at its right, its result's words above its change (claude-edit-failure.js). */
   const EF = AGENT !== 'Codex' && window.ClaudeEditFailure ? window.ClaudeEditFailure : null;
+  /* The words a Claude Code page's rows end in where the Claude Code panel's new look words them by what the program
+     says of the call: Not applied, Failed or none for a call declined where the program did not say why, a failed
+     command's exit code only from its result's first line (claude-end-words.js). */
+  const CEW = AGENT === 'Claude Code' && window.ClaudeEndWords ? window.ClaudeEndWords : null;
   /* The working line's words and the note under it while the agent retries a model call, on a Claude Code or OpenCode
      page, as the Claude Code panel's new look writes them (retry-note.js). */
   const RN = AGENT !== 'Codex' && window.ChatRetryNote ? window.ChatRetryNote : null;
@@ -5490,7 +5494,7 @@
     /* What a command that failed printed, a PowerShell call's too, is drawn line by line there, its errors in the error
        ink (window.ClaudeFailedOut). */
     const FO = AGENT !== 'Codex' && it.state === 'error' && window.ClaudeFailedOut
-      && window.ClaudeFailedOut.takes(it.name, shell && entry.exitAtEnd, result) ? window.ClaudeFailedOut : null;
+      && window.ClaudeFailedOut.takes(it.name, shell && (entry.exitAtEnd || entry.exitKept), result) ? window.ClaudeFailedOut : null;
     if (!FO && window.ClaudeFailedOut) window.ClaudeFailedOut.clear(entry);
     if (!OL) {
       if (window.ClaudeOutLines) window.ClaudeOutLines.clear(entry);
@@ -8970,15 +8974,20 @@
         } else if (!href && webLink && webLink.classList.contains('web-link')) entry.summary.textContent = webLink.textContent;
         if (SR) SR.paint(entry.summary, search ? SR.patternParts(said, item.input) : null, document);
         if (NBR && named && named.notebook) NBR.cellPart(entry.summary, named.notebook.cell, document);
-        /* A shell command that ended with a non-zero exit code says which at the end of its row, in red. */
+        /* A shell command that ended with a non-zero exit code says which at the end of its row, in red; on a Claude
+           Code page only where its result's first line names it, as the panel reads it (CEW.leadCode), the output then
+           keeping a line elsewhere that names it (exitKept). */
         const given = O.failedCode(item.display);
         const code = item.state === 'error' ? (given != null ? given : P.exitCode(item.name, item.result)) : null;
-        entry.exit.hidden = code == null;
-        put(entry.exit, code == null ? '' : `Exit code ${code}`);
+        const shown = code != null && given == null && CEW ? CEW.leadCode(item.name, item.result) : code;
+        entry.exitKept = code != null && shown == null;
+        entry.exit.hidden = shown == null;
+        put(entry.exit, shown == null ? '' : `Exit code ${shown}`);
         /* The row's words keep room for the exit code at the right of their first line (HD.beside). */
-        if (HD) HD.beside(entry.lead, code == null ? '' : `Exit code ${code}`);
-        /* That code is not written again in the output (showOutput). */
+        if (HD) HD.beside(entry.lead, shown == null ? '' : `Exit code ${shown}`);
+        /* That code is not written again in the output (showOutput), unless the row does not say it (exitKept). */
         entry.exitAtEnd = code != null;
+        if (entry.exitKept) entry.exitAtEnd = false;
         fromSubagent(entry.from, item.subagent);
         /* A subagent named for its kind has a dot after its name (ownRow, claude-running-rows.css). */
         entry.el.classList.toggle('agent-kind', !!own && own.agentKind === true && !asking);
@@ -9028,6 +9037,13 @@
            failedWord): on a Claude Code page any call but those whose row says how it ended in its own words. */
         const failedWord = EF && !declined ? EF.failedWord(item, AGENT) : '';
         entry.state.classList.toggle('ef-word', !!failedWord);
+        /* On a Claude Code page a Bash call whose row says no exit code says Failed there when it failed of its own, and
+           a call declined where the program did not say why says what the panel says then (CEW): Failed for an MCP
+           call, drawn as a failed call's. */
+        const shellWord = CEW && EF && !declined && !blocked ? CEW.shellFailed(item, shown, EF.ownError) : '';
+        const declinedWord = declined ? (CEW ? CEW.declinedWord(item, declined.label) : declined.label) : '';
+        const declinedFailed = !!CEW && !!declined && declinedWord === CEW.FAILED;
+        if (shellWord || declinedFailed) entry.state.classList.add('ef-word');
         /* A Read's lines at its row's right (claude-read-lines.js). */
         entry.readLines = RL ? RL.endWords(item) : '';
         entry.state.classList.toggle('read-lines', !!entry.readLines);
@@ -9039,7 +9055,7 @@
         entry.el.classList.toggle('search-listed', listed);
         const bgStopped = AGENT !== 'Codex' && P.isShell(item.name) && item.state === 'done' && item.backgroundOutcome === 'stopped';
         entry.state.classList.toggle('bg-stop-word', bgStopped);
-        if (declined) entry.state.textContent = declined.label;
+        if (declined) entry.state.textContent = declinedWord;
         /* One auto mode refused says Blocked there, its dot in the warning mark (claude-call-says.css). */
         else if (blocked) entry.state.textContent = 'Blocked';
         /* On a Claude Code or OpenCode page Command stays while its request waits with the row open on the command, as
@@ -9051,6 +9067,7 @@
         else if (own && own.says && own.says.end) entry.state.textContent = own.says.end;
         /* A command that ran on in the background until a TaskStop stopped it says Stopped, as on the panel. */
         else if (bgStopped) entry.state.textContent = 'Stopped';
+        else if (shellWord) entry.state.textContent = shellWord;
         /* A change's row whose request's card is folded, or whose request was answered before the call's result, counts
            its lines as the panel's does then (HR.freed, HR.answered). */
         else if ((freed || unasked) && change) changeLabel(entry.state, change);
@@ -9277,6 +9294,8 @@
         if (prompt != null) entry.head.title = entry.open ? 'Fold the prompt' : 'Show the whole prompt';
         else entry.head.title = asking ? 'Answer it in the box above the message box' : entry.open ? 'Hide the input and result' : 'Show the input and result';
         entry.state.classList.toggle('declined', !!declined);
+        /* Not where its words are Failed, which are a failed call's (CEW.declinedWord). */
+        if (declinedFailed) entry.state.classList.remove('declined');
         entry.el.classList.toggle('auto-blocked', !!blocked);
         const opensPage = item.fetched === true && item.state === 'done' && !declined;
         entry.state.classList.toggle('fetched-open', opensPage);
