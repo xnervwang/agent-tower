@@ -15,6 +15,10 @@
  *   Support    with the slash alone the section's last row is Report a problem; clicked, the program having said it
  *              refuses reports, a notification says Feedback is turned off by your organization's policy…; typed after
  *              the slash the row is not listed
+ *   /feedback  with the slash alone /feedback is under Slash commands and /bug is not; "/bu" lists /bug; /bug with
+ *              words and Enter says the same in a notification, nothing sent to the program
+ *   Thinking   with the slash alone, a row of Model with its switch on, the program's model leaving supportsThinkingOff
+ *              out of its row
  *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
  *              skill /release-notes under a Skills heading with its plugin's name before its words, then the other
  *              commands under Other commands; each heading at the dialog's font size on lines 1.5 high, at weight 600,
@@ -118,6 +122,25 @@ async function run(t) {
     check(!!told, 'Report a problem clicked, with the program refusing reports, says so in a notification in the panel\'s words', await notices(page));
     const typed = await k.menuFor(f, '/rep', (x) => x.open || !!x.empty, 10000) || await f.evaluate(readMenu);
     check(!namesIn(typed, 'Support').includes('Report a problem'), 'typed after the slash, Report a problem is not listed, as on the panel', titles(typed));
+
+    /* /feedback and /bug, and Thinking. */
+    const slashRows = namesIn(all, 'Slash commands');
+    check(slashRows.includes('/feedback') && !slashRows.includes('/bug'), 'with the slash alone, /feedback is under Slash commands and /bug is not listed, as on the panel', slashRows);
+    const shown = await k.menuFor(f, '/', (x) => x.open && namesIn(x, 'Model').includes('Thinking'), 10000) || await f.evaluate(readMenu);
+    const thinkingOn = await f.evaluate(() => { const r = [...document.querySelectorAll('#menu .menu-item.menu-switch')].find((e) => /^Thinking/.test(e.textContent.trim())); return r ? r.getAttribute('aria-checked') : null; });
+    check(namesIn(shown, 'Model').includes('Thinking') && thinkingOn === 'true',
+      "Model lists Thinking with its switch on, the program's model leaving supportsThinkingOff out of its row, as on the panel", { model: namesIn(shown, 'Model'), thinkingOn });
+    const bu = await k.menuFor(f, '/bu', (x) => x.open && namesIn(x, 'Slash commands').includes('/bug'), 10000) || await f.evaluate(readMenu);
+    check(namesIn(bu, 'Slash commands').includes('/bug'), '"/bu" lists /bug under Slash commands', namesIn(bu, 'Slash commands'));
+    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+    await until(async () => (!(await notices(page)).some((n) => n.includes(OFF)) ? true : null), 5000, 200);
+    const sentBug = sentIn(log).length;
+    await f.fill('#input', '/bug the diff is empty');
+    await f.press('#input', 'Enter');
+    const bugTold = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
+    check(!!bugTold && sentIn(log).length === sentBug, '/bug with words and Enter opens the same Report a problem as /feedback: with the program refusing reports, the same notification, nothing sent to the program',
+      { notices: await notices(page), sent: sentIn(log).slice(sentBug) });
+    await f.fill('#input', '');
 
     /* /skills. */
     const sk = await k.menuFor(f, '/skills', (x) => x.open && (litRow(x) || {}).name === '/skills', 10000);

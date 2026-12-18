@@ -147,11 +147,11 @@
  *
  * Three switches of Claude Code's own model menu are options too, each 'on' or 'off', offered when the program says it
  * has them: Ultracode (`ultracode`, where get_settings says ultracodeAvailable; for this conversation only, as a flag
- * setting the next start applies again), Thinking (`thinking`, for a model whose entry says supportsThinkingOff: off
- * starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it and sets
- * it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`, Switch
- * models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to the
- * user's settings.json.
+ * setting the next start applies again), Thinking (`thinking`, unless the model's entry says supportsThinkingOff
+ * false: off starts the program with --thinking=disabled and sets the thinking budget to 0 while it runs, on starts it
+ * and sets it again with the budget Claude Code's panel gives, launch.js THINKING_BUDGET) and `switchModelsOnFlag`,
+ * Switch models when a message is flagged, Claude Code's user setting of that name, on unless it says false, written to
+ * the user's settings.json.
  *
  * While a permission prompt or a question waits, waitingTool names its tool and waitingInput what the call is about: its
  * command, its file, its address or pattern, or the question asked ('' when its input names none).
@@ -2218,7 +2218,12 @@ function createConversation(opts) {
       ...(refused ? { bypassRefused: true } : {}) });
     const toggle = (id, on) => ({ id, name: SWITCHES[id].name, description: SWITCHES[id].description, value: on ? 'on' : 'off', values: ON_OFF.slice() });
     if (applied.ultracodeAvailable) out.push(toggle('ultracode', ultracodeWanted === null ? applied.ultracode : ultracodeWanted));
-    if (now_ && now_.supportsThinkingOff === true) out.push(toggle('thinking', !thinkingOff));
+    /* As Claude Code's panel offers Thinking in its command menu: unless the model's row says supportsThinkingOff:
+       false, so also before the program has listed its models. The panel's model menu has no Thinking; the page's
+       lists it there only for a row that says true (`modelMenu`). */
+    if (!now_ || now_.supportsThinkingOff !== false) {
+      out.push({ ...toggle('thinking', !thinkingOff), ...(now_ && now_.supportsThinkingOff === true ? { modelMenu: true } : {}) });
+    }
     if (info) out.push(toggle('switchModelsOnFlag', applied.switchModelsOnFlag));
     return out;
   };
