@@ -745,6 +745,13 @@ function createConversation(opts) {
   let initMode = '';
   /* Whether the mode the program starts in is still the engine's to decide (holdMode()), until a mode is picked. */
   let modeHeld = false;
+  /* The latest mode picked ({ value, n }) while the program has yet to answer its set_permission_mode, else null. The
+     options name it meanwhile, as Claude Code's panel shows a mode from the moment it is picked, so that the answer to
+     an earlier pick (Shift+Tab pressed again before the program answered) does not bring the earlier mode back.
+     `modePicks` numbers the picks and `modeAnswered` is the number of the latest one whose answer set `mode`. */
+  let modeAsked = null;
+  let modePicks = 0;
+  let modeAnswered = 0;
   /* The model and effort the running program applies as its settings stand (get_settings), '' when it has not said:
      what a turn runs with when none was chosen here. */
   let applied = { model: '', effort: '', ultracode: false, ultracodeAvailable: false, switchModelsOnFlag: true };
@@ -2197,7 +2204,8 @@ function createConversation(opts) {
     /* A folder Claude Code does not trust has its own settings left unread, as its program will not read them. */
     let projectOk = true;
     try { projectOk = typeof opts.projectTrusted !== 'function' || opts.projectTrusted() !== false; } catch (_) { projectOk = true; }
-    const named = mode || initMode;
+    /* A mode picked is shown from the pick on, before the program has answered it (modeAsked). */
+    const named = (modeAsked && modeAsked.value) || mode || initMode;
     const shown = named || settingsMode(projectOk ? cwd : '', sessions.homeOf(here())) || 'default';
     /* As Claude Code's mode menu and Shift+Tab go through them: Don't ask only while the conversation is in it, Auto
        mode unless the program says it cannot run here (extras.js autoMode()), which the option then names in
@@ -2255,9 +2263,12 @@ function createConversation(opts) {
       if (!MODES.includes(value)) throw new Error(`Unknown permission mode: ${value}`);
       if (value === 'bypassPermissions' && !allowBypass()) throw new Error('Bypass permissions is not allowed: turn on the setting that allows it (Allow Dangerously Skip Permissions) first.');
       let took = true;
+      const pick = { value, n: ++modePicks };
       if (proto && !proto.closed) {
         const asked = proto;
+        modeAsked = pick;
         try { await asked.request('set_permission_mode', { mode: value }); } catch (e) {
+          if (modeAsked === pick) modeAsked = null;
           if (value !== 'bypassPermissions') throw e;
           /* Refused, as by a program started without allowing it: the mode stays, and unless "Switch to bypass
              permissions?" is on offer the conversation says so, as Claude Code's panel does. */
@@ -2270,8 +2281,10 @@ function createConversation(opts) {
           }
         }
       }
-      /* A mode picked ends the engine's hold on it (holdMode()). */
-      if (took) { mode = value; modeHeld = false; }
+      if (modeAsked === pick) modeAsked = null;
+      /* A mode picked ends the engine's hold on it (holdMode()). An answer that comes after a later pick's answer does
+         not undo that pick. */
+      if (took && pick.n > modeAnswered) { modeAnswered = pick.n; mode = value; modeHeld = false; }
     } else if (optionId === 'ultracode' || optionId === 'thinking' || optionId === 'switchModelsOnFlag') {
       if (value !== 'on' && value !== 'off') throw new Error(`${SWITCHES[optionId].name} is on or off, not ${value}`);
       const on = value === 'on';
