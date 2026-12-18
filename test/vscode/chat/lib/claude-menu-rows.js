@@ -15,8 +15,9 @@
  *   Support    with the slash alone the section's last row is Report a problem; clicked, the program having said it
  *              refuses reports, a notification says Feedback is turned off by your organization's policy…; typed after
  *              the slash the row is not listed
- *   /feedback  with the slash alone /feedback is under Slash commands and /bug is not; "/bu" lists /bug; /bug with
- *              words and Enter says the same in a notification, nothing sent to the program
+ *   /feedback  with the slash alone /feedback is under Slash commands and /bug is not; "/bu" lists /bug; "/feedback"
+ *              and one Enter runs it at once, the box emptied, and /bug with words and Enter, each saying the same in a
+ *              notification, nothing sent to the program
  *   Thinking   with the slash alone, a row of Model with its switch on, the program's model leaving supportsThinkingOff
  *              out of its row
  *   /skills    Enter opens the Slash commands dialog with a Filter commands… field that has the keyboard, then the
@@ -132,8 +133,20 @@ async function run(t) {
       "Model lists Thinking with its switch on, the program's model leaving supportsThinkingOff out of its row, as on the panel", { model: namesIn(shown, 'Model'), thinkingOn });
     const bu = await k.menuFor(f, '/bu', (x) => x.open && namesIn(x, 'Slash commands').includes('/bug'), 10000) || await f.evaluate(readMenu);
     check(namesIn(bu, 'Slash commands').includes('/bug'), '"/bu" lists /bug under Slash commands', namesIn(bu, 'Slash commands'));
-    await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
-    await until(async () => (!(await notices(page)).some((n) => n.includes(OFF)) ? true : null), 5000, 200);
+    const clearNotices = async () => {
+      await call('await vscode.commands.executeCommand("notifications.clearAll"); return true;').catch(() => {});
+      await until(async () => (!(await notices(page)).some((n) => n.includes(OFF)) ? true : null), 5000, 200);
+    };
+    await clearNotices();
+    const sentFb = sentIn(log).length;
+    const fb = await k.menuFor(f, '/feedback', (x) => x.open && (litRow(x) || {}).name === '/feedback', 10000);
+    check(!!fb, '"/feedback" lights /feedback under Slash commands', fb || await f.evaluate(readMenu));
+    await f.press('#input', 'Enter');
+    const fbTold = await until(async () => ((await notices(page)).some((n) => n.includes(OFF)) ? true : null), 10000, 200);
+    const fbBox = await f.evaluate(() => document.getElementById('input').value);
+    check(!!fbTold && fbBox === '' && sentIn(log).length === sentFb, '"/feedback" and one Enter runs it at once, as the panel does: the notification, the box emptied, nothing sent to the program',
+      { notices: await notices(page), box: fbBox, sent: sentIn(log).slice(sentFb) });
+    await clearNotices();
     const sentBug = sentIn(log).length;
     await f.fill('#input', '/bug the diff is empty');
     await f.press('#input', 'Enter');

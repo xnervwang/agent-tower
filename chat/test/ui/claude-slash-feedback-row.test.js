@@ -7,7 +7,8 @@
  * The rows of a Claude Code page's command menu for reporting a problem and for Thinking, as Claude Code's panel lists
  * them: Report a problem under Support and /feedback under Slash commands, both opening the same box; /bug, which opens
  * it too, only once words are typed after the slash, the window and the page keeping the host's `filterOnly` for it
- * (src/ui/chat-panel.js postCommands(), media/chat.js pageCommands()). Thinking is a
+ * (src/ui/chat-panel.js postCommands(), media/chat.js pageCommands()). Either row picked with Enter or a click opens
+ * the box at once, as the panel runs them (media/page-extras.js runsWhenPicked). Thinking is a
  * switch of the Model section whenever the conversation offers it; the page's model menu draws it only where the
  * conversation marks it `modelMenu` (src/engines/claude/conversation.js options()). An OpenCode page keeps one row.
  */
@@ -16,6 +17,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 const C = require('../../media/composer.js');
+const X = require('../../media/page-extras.js');
 const { ChatPanel } = require('../../src/ui/chat-panel');
 const { createFakeVscode, createFakePanel, Uri } = require('./fake-vscode');
 const { createFakeConversation } = require('./fake-conversation');
@@ -71,4 +73,13 @@ test("the window hands the page a command's filterOnly as the host gives it, and
     assert.deepEqual(last.page, [{ name: 'bug', description: OWN[1].description, icon: 'feedback', args: true, over: true, filterOnly: true },
       { name: 'usage', description: 'Usage', icon: '', over: true }], 'only `filterOnly: true` is handed on');
   } finally { chat.dispose(); }
+});
+
+test('/feedback and /bug picked from the Slash commands section run at once on a Claude Code page', () => {
+  const run = () => {};
+  for (const name of ['feedback', 'bug']) {
+    assert.equal(X.runsWhenPicked({ page: true, name, args: true, run }, 'Claude Code'), true, name);
+    assert.equal(X.runsWhenPicked({ page: true, name, args: true, run }, 'OpenCode'), false, `${name} on an OpenCode page keeps its way`);
+    assert.equal(X.runsWhenPicked({ page: false, name, run }, 'Claude Code'), false, `the program's ${name} is the program's`);
+  }
 });

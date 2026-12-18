@@ -103,11 +103,15 @@
      session when picked, its optional prompt typed after the command instead, /copy, which copies the last response
      when picked, its N typed after it instead, Report a problem (the page's /feedback as the panel's action),
      which opens the feedback box or says reports are off, and Sandbox, which opens the Sandbox dialog as the panel's
-     action does, /sandbox exclude <pattern> typed in full instead. Codex's page has a fork menu of its own. */
+     action does, /sandbox exclude <pattern> typed in full instead. On a Claude Code page /feedback and /bug too, which
+     open that box as the panel's rows of those names do, the report typed after the command instead. Codex's page has
+     a fork menu of its own. */
   const PICKED_RUNS = Object.freeze(['fork', 'copy']);
   const PICKED_ACTIONS = Object.freeze(['report-problem', 'sandbox']);
+  const CLAUDE_PICKED_RUNS = Object.freeze(['feedback', 'bug']);
   function runsWhenPicked(it, agent) {
-    return !!it && it.page === true && (PICKED_RUNS.includes(it.name) || PICKED_ACTIONS.includes(it.action)) && typeof it.run === 'function' && agent !== 'Codex';
+    return !!it && it.page === true && typeof it.run === 'function' && agent !== 'Codex'
+      && (PICKED_RUNS.includes(it.name) || PICKED_ACTIONS.includes(it.action) || (agent === 'Claude Code' && CLAUDE_PICKED_RUNS.includes(it.name)));
   }
 
   /* The "/name" a message of yours starts with when `name` is one of the commands in `lists` (the agent's and the
