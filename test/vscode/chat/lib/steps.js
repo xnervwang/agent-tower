@@ -88,6 +88,8 @@ const NEEDS = {
   'transcript-width': [],
   'page-memory-scope': [],
   'views-first-reload': [],
+  'reload-page-once': [],
+  'recent-in-tab': [],
   't1-menu-picks': [],
   't1-menu-account': [],
   't1-menu-session': [],
