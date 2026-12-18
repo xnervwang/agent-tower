@@ -269,6 +269,18 @@ function start(context, log, opts = {}) {
     }
     return out;
   };
+  /* The registered sources that list 'stewardList', read once for a run of code that does not wait: a session list of
+     thousands of rows asks for each row's stewards in one pass, and a source's features may be a getter that reads its
+     settings on every read. A source registered or gone, or the next microtask, has them read again. */
+  let listers = null;
+  registry.onDidChange(() => { listers = null; });
+  const stewardListers = () => {
+    if (listers) return listers;
+    const now = registry.list().filter((entry) => sources.supports(entry.source, 'stewardList'));
+    listers = now;
+    queueMicrotask(() => { if (listers === now) listers = null; });
+    return now;
+  };
   const joinedStewards = (q) => {
     const all = new Map();
     let lead = '';
@@ -277,7 +289,7 @@ function start(context, log, opts = {}) {
       if (!lead && s.lead) lead = key;
       if (!all.has(key)) all.set(key, s);
     }
-    for (const entry of registry.list()) {
+    for (const entry of stewardListers()) {
       if (lead && all.size >= sources.MAX_STEWARDS) break;
       for (const s of sources.stewardsOf(entry.source, q.sourceId, q.sessionId)) {
         const key = sources.keyPart(s.sourceId) + '/' + sources.keyPart(s.sessionId);

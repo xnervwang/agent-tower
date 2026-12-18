@@ -264,4 +264,59 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       'a supervisor a source names with OpenCode\'s other id counts as open when the window entries of the source registered under the new one show it');
     b.close();
   }
+  /* ── A source's features are read once for a run of code that does not wait, not once for each conversation asked
+     about: a session list of thousands of rows asks for every row's stewards as it builds its rows, and a source's
+     features may be a getter that reads its settings ── */
+  {
+    const b = boot(root, tmp, { views: false });
+    let reads = 0, plain = ['sessions'];
+    const other = { protocol: 1, id: 'codex', label: 'Codex', get features() { reads++; return plain; } };
+    b.api.registerSource(other);
+    const cc = keeper('claude-code', (s, id) => (id === 'ses_7' ? [S('lead', 'Lead')] : []));
+    b.api.registerSource(cc.source);
+    await turn();
+    reads = 0;
+    const got = [];
+    for (let i = 0; i < 500; i++) got.push(b.api.stewardsOf('opencode-plus', `ses_${i}`));
+    eq([reads, cc.asked.length, got[7].map((x) => x.sessionId), got.filter((x) => x.length).length], [1, 500, ['lead'], 1],
+      'asked about 500 conversations at once, the core reads the features of a source without \'stewardList\' once, and still asks the one with it about each');
+    await Promise.resolve();
+    b.api.stewardsOf('opencode-plus', 'ses_1');
+    eq(reads, 2, 'they are read again once the run of code has ended');
+    plain = ['sessions', 'stewardList'];
+    other.stewardsOf = (s, id) => (id === 'ses_2' ? [S('other-lead', 'Other', 'codex')] : []);
+    await Promise.resolve();
+    eq(b.api.stewardsOf('opencode-plus', 'ses_2').map((x) => x.sessionId), ['other-lead'], 'a source that comes to list \'stewardList\' is asked in the next run of code');
+    const late = keeper('agent-plus', (s, id) => (id === 'ses_3' ? [S('late', 'Late', 'agent-plus')] : []));
+    b.api.stewardsOf('opencode-plus', 'ses_3');
+    b.api.registerSource(late.source);
+    eq(b.api.stewardsOf('opencode-plus', 'ses_3').map((x) => x.sessionId), ['late'], 'a source registered in the same run of code is asked at once');
+    b.close();
+  }
+
+  /* ── Building the session list's rows reads each source's features a few times, not once for each row ── */
+  {
+    const b = boot(root, tmp, {});
+    b.vscode.workspace.workspaceFolders = [{ uri: b.vscode.Uri.file(tmp('ws-steward-reads')) }];
+    const ROWS = 600, at = Date.now() - 3600e3;
+    const ev = new b.vscode.EventEmitter();
+    let reads = 0;
+    const rows = Array.from({ length: ROWS }, (_, i) => ({ sessionId: `s${i}`, title: `Row ${i}`, cwd: '/w', running: false, activity: 'stopped', lastActiveAt: at - i * 1000, lastReplyAt: at - i * 1000 }));
+    b.api.registerSource({ protocol: 1, id: 'codex', label: 'Codex', get features() { reads++; return ['sessions']; }, onDidChangeSessions: ev.event,
+      listConversations: async () => [], onDidChangeConversations: ev.event, listSessions: async () => ({ sessions: rows, cursor: null }),
+      sessionActions: { open: ['tab'], create: [], rename: false, delete: false, own: [] }, runSessionAction: async (a, ids) => ({ results: ids.map((x) => ({ sessionId: x, outcome: 'done' })) }) });
+    const cc = keeper('claude-code', () => []);
+    b.api.registerSource(cc.source);
+    await wait(600);
+    reads = 0;
+    cc.asked.length = 0;
+    rows[0] = { ...rows[0], title: 'Row 0 renamed', lastActiveAt: Date.now() };
+    ev.fire();
+    await wait(600);
+    const snap = b.api.sessionHistory.snapshot() || { rows: [] };
+    eq([snap.rows.length, snap.rows[0] && snap.rows[0].title, cc.asked.length >= ROWS], [ROWS, 'Row 0 renamed', true],
+      `the list built its ${ROWS} rows again, asking the source with 'stewardList' about each`);
+    eq(reads < ROWS / 10, true, `and read the features of the source without it ${reads} times for ${cc.asked.length} rows asked about, not once for each`);
+    b.close();
+  }
 };
