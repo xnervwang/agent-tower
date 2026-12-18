@@ -6,15 +6,16 @@
 /*
  * Tests for two parts of a Claude Code page's log, as the Claude Code panel's new look draws them:
  *
- *   - a subagent's own steps under the row of the Agent call that started it while the turn that waits for it runs
- *     (media/claude-agent-steps.js, its sheet, its wiring in media/chat.js): its words and its calls as rows on the
- *     log's line, none for a subagent in the background or for steps read back from a transcript (history.js marks
- *     them `replayed`, the view model keeps the mark on each step), and none for a ToolSearch, which the panel draws
- *     nowhere;
- *   - the names of the calls the panel draws no row of its own for, a Task call named Agent, the row of a call that
- *     moves the session into a worktree or out of it (media/claude-tool-names.js): "Enter worktree" and its words, its
- *     box open once the call ended, without the program's sentence after it moved the session; and a SendUserFile's
- *     row, "Send" and the names of the files it sends, each a link to its file.
+ *   - a subagent's steps under its Agent call's row, while the turn waiting on the subagent runs
+ *     (media/claude-agent-steps.js, its sheet, its wiring in media/chat.js): the subagent's words and calls as rows on
+ *     the log's line (the vertical line through the rows' dots), none for a subagent in the background or for steps
+ *     read back from a transcript (history.js marks them `replayed`, the view model keeps the mark on each step), and
+ *     none for a ToolSearch call, which the panel draws nowhere;
+ *   - the names the panel gives calls it has no dedicated row for, a Task call named Agent, and the row of a call that
+ *     moves the session into a worktree or out of it (media/claude-tool-names.js): "Enter worktree" or "Exit worktree"
+ *     and the worktree name or exit action after it, its box open once the call ended, without the note the program
+ *     adds to the result after moving the session;
+ *   - a SendUserFile call's row: "Send" and the names of the files it sends, each a link to its file.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -72,21 +73,21 @@ const textOf = (n) => n.textContent;
 const callRow = (doc) => { const el = doc.createElement('div'); el.className = 'tool tl'; el.append(doc.createElement('div')); return { el }; };
 const agentCall = (entries, extra = {}) => ({ kind: 'tool', name: 'Agent', child: { childId: 't1', title: 'Look around', status: 'done', entries, dropped: 0, ...extra } });
 
-test('the steps of a subagent its call\'s row draws: those that came as it ran, none for one in the background', () => {
+test('which of a subagent\'s steps its call\'s row draws: those that came live, and none for a subagent in the background', () => {
   const said = { kind: 'text', text: 'The folder holds README.md and src.' };
   const read = { kind: 'tool', id: 'c1', name: 'Read', summary: 'README.md', state: 'done', result: '# Demo' };
   assert.deepEqual(AS.steps({ entries: [said, read], dropped: 0 }, false), { entries: [said, read], dropped: 0 });
-  assert.equal(AS.steps({ entries: [said], dropped: 0 }, true), null, 'none for a subagent in the background, whose messages the panel keeps to its details');
+  assert.equal(AS.steps({ entries: [said], dropped: 0 }, true), null, 'none for a subagent in the background, whose messages the panel shows only in the subagent\'s details');
   assert.equal(AS.steps({ entries: [{ ...said, replayed: true }, { ...read, replayed: true }], dropped: 2 }, false), null,
     'none for steps read back from a transcript, as the panel shows none of a subagent\'s messages in a conversation it opens again');
   assert.deepEqual(AS.steps({ entries: [{ ...said, replayed: true }, read], dropped: 3 }, false), { entries: [read], dropped: 0 },
-    'the steps that came live after those read back, without a count of steps that fell off the start');
-  assert.deepEqual(AS.steps({ entries: [said], dropped: 3 }, false), { entries: [said], dropped: 3 }, 'the steps that fell off the start are counted while all came live');
-  assert.equal(AS.steps({ entries: [{ kind: 'text', text: '  ' }], dropped: 0 }, false), null, 'no row for words that are only spaces');
+    'the steps that came live after those read back, with no count of steps dropped from the start');
+  assert.deepEqual(AS.steps({ entries: [said], dropped: 3 }, false), { entries: [said], dropped: 3 }, 'steps dropped from the start are counted when every step came live');
+  assert.equal(AS.steps({ entries: [{ kind: 'text', text: '  ' }], dropped: 0 }, false), null, 'no row for text that is only spaces');
   assert.equal(AS.steps(null, false), null);
 });
 
-test('paint() draws a row a step under the call, keeps an unchanged one, and hides them once there are none to draw', () => {
+test('paint() draws, keeps and hides the rows of a subagent\'s steps', () => {
   const doc = fakeDoc();
   const entry = callRow(doc);
   const name = (tool) => TN.stepName(tool, O.mcpHead);
@@ -98,7 +99,7 @@ test('paint() draws a row a step under the call, keeps an unchanged one, and hid
   assert.ok(entry.el.classes.has(AS.ROW), 'the row is marked as one with steps');
   assert.deepEqual(box.children.map((r) => r.className), ['agent-step step-text', 'agent-step step-call state-running step-bare']);
   assert.equal(textOf(box.children[0]), said.text, 'the subagent\'s words, through the page\'s markdown');
-  assert.equal(textOf(box.children[1]), 'Web fetchhttps://example.com', 'its call named as the panel names it, its words after the name');
+  assert.equal(textOf(box.children[1]), 'Web fetchhttps://example.com', 'the call as "Web fetch", the panel\'s name for it, then its words');
   const first = box.children[0];
   AS.paint(entry, agentCall([said, { ...fetch, state: 'done', result: 'Fetched.' }]), { doc, name, render: (target, text) => { target.textContent = text; } });
   assert.equal(box.children[0], first, 'an unchanged step keeps its row');
@@ -116,7 +117,7 @@ test('paint() draws a row a step under the call, keeps an unchanged one, and hid
   assert.equal(AS.paint(entry, { kind: 'tool', name: 'Bash' }, { doc }), false, 'nor for a call that started no subagent');
 });
 
-test('the sheet draws the steps on the log\'s line, hides them with the main conversation only, and the page loads both files', () => {
+test('the sheet draws the steps on the log\'s line and hides them with the main conversation only', () => {
   assert.match(CSS, /#log \.tool > \.agent-steps::before \{[^}]*top: calc\(-1 \* var\(--steps-up, 0px\)\);[^}]*bottom: var\(--steps-down, 0px\);/);
   assert.match(CSS, /body\.hide-subagents\[data-agent="Claude Code"\] #log \.tool > \.agent-steps \{\s*display: none;/);
   assert.match(CSS, /\.agent-steps > \.agent-step::before \{[^}]*left: -21px;[^}]*top: 6px;/, 'each step\'s dot under the call\'s');
@@ -127,7 +128,7 @@ test('the sheet draws the steps on the log\'s line, hides them with the main con
     'the subagent\'s call row draws them, unless the agent map or its call says it runs in the background');
 });
 
-test('the view model marks the steps read back from a transcript, and does not run live words on from them', () => {
+test('the view model marks the steps read back from a transcript', () => {
   const base = [{ type: 'turnStart', turnId: 't1', at: 1 }, { type: 'toolCall', id: 't1', name: 'Agent', input: { description: 'Look around' }, at: 1 },
     { type: 'subagent', childId: 't1', title: 'Look around', status: 'running', toolId: 't1', at: 1 }];
   const step = (event, replayed) => ({ type: 'subagent', childId: 't1', title: 'Look around', status: 'running', toolId: 't1', event, ...(replayed ? { replayed: true } : {}) });
@@ -177,7 +178,7 @@ test('a replay marks each of a subagent\'s steps read from its own transcript', 
   }
 });
 
-test('the names the panel gives the rows of calls it draws no row of its own for', () => {
+test('the panel\'s names for calls with no dedicated row: Enter worktree, Create task and the like', () => {
   assert.equal(TN.rowName('PowerShell'), '', 'a PowerShell call keeps its name and so the shell row the page draws for it, as a Bash call does');
   const cases = [['EnterWorktree', 'Enter worktree'], ['ExitWorktree', 'Exit worktree'], ['TaskCreate', 'Create task'], ['TaskUpdate', 'Update task'],
     ['TaskList', 'List tasks'], ['TaskGet', 'Read task'], ['SendMessage', 'Send message'], ['ListMcpResourcesTool', 'List resources'], ['PushNotification', 'Notify'],
@@ -211,7 +212,7 @@ test('a subagent\'s step names its call as the panel names the row of that call'
     'the page names each step so');
 });
 
-test('a worktree call\'s row: its name and words, its other fields, its result without the program\'s sentence after it moved the session', () => {
+test('a worktree call\'s row: name, words, other fields and result, without the program\'s note that it moved the session', () => {
   const result = `Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.${TN.ENTERED_TAIL}`;
   assert.deepEqual(TN.worktreeRow({ kind: 'tool', name: 'EnterWorktree', state: 'done', input: '{"name":"wt-follow"}', result }),
     { name: 'Enter worktree', summary: 'wt-follow', fields: '', said: 'Created worktree at /w/.claude/worktrees/wt-follow on branch wt-follow.' });
@@ -223,12 +224,12 @@ test('a worktree call\'s row: its name and words, its other fields, its result w
   assert.equal(TN.worktreeRow({ kind: 'tool', name: 'Bash', input: {} }), null);
   assert.match(PAGE, /if \(own && own\.worktree && item\.state !== 'running' && !entry\.shownOnce && prompt == null && !asking\) \{ entry\.shownOnce = true; setOpen\(entry, true\); \}/,
     'its box opens once the call ended');
-  assert.match(PAGE, /if \(own && own\.worktree && !own\.worktree\.fields\) entry\.inBox\.hidden = true;/, 'with no box of its input when it has no other field');
+  assert.match(PAGE, /if \(own && own\.worktree && !own\.worktree\.fields\) entry\.inBox\.hidden = true;/, 'and no input box when the call has no other field');
   assert.match(PAGE, /: own && own\.worktree \? own\.worktree\.said : item\.result \|\| '';/, 'the result it shows');
-  assert.match(PAGE, /entry\.el\.classList\.toggle\('worktree-row', !!own && !!own\.worktree && !asking\);/, 'its row marked for its box\'s look');
+  assert.match(PAGE, /entry\.el\.classList\.toggle\('worktree-row', !!own && !!own\.worktree && !asking\);/, 'the row gets the worktree-row class');
   const WT = fs.readFileSync(path.join(MEDIA, 'claude-tool-names.css'), 'utf8');
   assert.match(WT, /#log \.tool\.worktree-row \.tool-out > \.tool-row-label \{[^}]*clip-path: inset\(50%\);/, 'its OUT label for a screen reader only');
-  assert.match(WT, /#log \.tool\.worktree-row \.tool-out pre \{[^}]*font-family: inherit;/, 'its result in the text\'s type');
+  assert.match(WT, /#log \.tool\.worktree-row \.tool-out pre \{[^}]*font-family: inherit;/, 'its result in the page text\'s font');
   assert.ok(at('claude-tool-names.css') > at('chat.css'), 'after chat.css, whose rules for the box it replaces');
 });
 

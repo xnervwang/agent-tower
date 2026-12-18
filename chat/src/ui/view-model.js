@@ -1118,7 +1118,7 @@ function questionReplyOf(ev) {
    the agent gives it, for one it answers by itself; `approval: { tool? }` for one that asks to approve a tool's call,
    `tool` as `mcp__<server>__<tool>`; `server`, the MCP server whose form it is, with `serverTitle`, the title it gives
    itself, when known; `grant`, from Claude Code, for one whose card offers a second answer under Submit answer, as a
-   request offers it ({ allowSession?, places? }). An ordinary question carries none. */
+   permission request's card offers one ({ allowSession?, places? }). An ordinary question carries none. */
 function questionWait(ev) {
   const out = {};
   if (ev.blocking === false) {
@@ -1347,9 +1347,10 @@ function turnFrom(s, turn, end) {
   return turn.startedAt;
 }
 
-/* The id of turn `turn`'s last row shown when that row is a reply saying just `words`, the words of the error the turn
-   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them
-   as a failure (src/engines/claude/mapper.js failedCall()), and that the turn's failed row says again; '' for none. */
+/* The id of the last shown row of turn `turn` when that row is a reply whose whole text is `words`, the error the turn
+   ends with: a failed model call's words that the agent's program gave as an ordinary reply rather than marking them as
+   a failure (src/engines/claude/mapper.js failedCall()), and that the failed row added at the turn's end says again; ''
+   for none. */
 function echoedReply(s, turn, words) {
   const said = String(words || '').trim();
   if (!said) return '';
@@ -1406,8 +1407,8 @@ function endTurn(s, ev, at) {
     /* A Codex turn refused for want of a sign-in (Codex's `unauthorized`) is of kind auth, under which Codex's page
        says so and offers Sign in. */
     const auth = !limit && !busy && s.engine === 'codex' && !!ev.error && ev.error.kind === 'auth';
-    /* A last reply that only says the error's words is not drawn, so that they show once, in the failed row, as the
-       Claude Code panel shows a failed call's words (echoedReply). */
+    /* A last reply that only repeats the error is not drawn, so that the error shows once, in the failed row, as in the
+       Claude Code panel (echoedReply). */
     const echo = echoedReply(s, turn, ev.error && typeof ev.error === 'object' ? ev.error.message : ev.error);
     if (echo) s = replace(s, echo, { hidden: true });
     s = append(s, { kind: 'notice', turn: turn.id, at, level: limit ? 'info' : 'error', text: errorText(ev.error, s.engine),
@@ -1541,9 +1542,9 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-/* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
-   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of one that
-   came read back are not run on by words that come live. */
+/* The engine marks a step read back from a subagent's transcript `replayed`: a Claude Code page draws the steps of a
+   subagent under the row of the call that started it only as they come (media/claude-agent-steps.js), and live text is
+   not appended to the text of a replayed step. */
 function childStep(c, e, replayed = false, engine = '') {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
@@ -1911,14 +1912,14 @@ function changeOf(name, input, engine = '') {
   return null;
 }
 
-/* The file name a cell's lines are coloured as, by the cell's kind: its code's, a markdown cell's, or plain text. */
+/* The stand-in file name whose extension sets how a cell's lines are coloured, by the cell's kind. */
 const CELL_COLOR_PATHS = Object.freeze({ markdown: 'cell.md', raw: 'cell.txt' });
 /*
- * The cell a Claude Code NotebookEdit writes, as the Claude Code panel's new look draws it under the call's row: the
- * cell's new source, its lines numbered from 1 and counted as lines ("1 line": `whole`, `lines` and `uncounted`, as
- * claude-count-lead.js writes them), or for a cell the call inserts its lines added; `colorPath` the file name its lines
- * are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes, and for an
- * empty source, which have no lines.
+ * The cell a Claude Code NotebookEdit writes, as the panel's new look draws it under the call's row: the cell's new
+ * source, its lines numbered from 1 and counted at the row's right ("1 line": `whole`, `lines` and `uncounted`, as
+ * claude-count-lead.js writes them), or, for a cell the call inserts, its lines marked as added; `colorPath` the file
+ * name its lines are coloured as (CELL_COLOR_PATHS), the notebook's own being JSON. null for a cell the call deletes,
+ * and for an empty source, which have no lines.
  */
 function cellChange(input, engine) {
   const where = typeof input.notebook_path === 'string' ? input.notebook_path : '';
@@ -2730,8 +2731,8 @@ function reduce(s, ev, now) {
     case 'toolResult': {
       if (s.turn && s.turn.hidden && s.turn.hidden[ev.id]) return s;
       const call = s.turn && s.turn.tools[ev.id] ? s.items[indexOf(s.turn.tools[ev.id])] : lastItem(s, (it) => it.kind === 'tool' && it.toolId === ev.id);
-      /* A result not marked an error that the engine says failed in the program's own words (Claude Code's `failed`)
-         ends the call as an error does. */
+      /* A result that is not an error but that the engine marks failed (Claude Code's `failed`: the program's result
+         text says the call failed) ends the call as an error does. */
       const patch = {
         state: ev.isError || ev.failed === true || exitFailed(call && call.name, ev.content) ? 'error' : 'done', result: clip(ev.content), doneAt: at,
         display: ev.display && typeof ev.display === 'object' ? ev.display : null,

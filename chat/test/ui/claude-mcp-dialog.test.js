@@ -249,13 +249,13 @@ test("the servers could not be read: Couldn't load servers: with the program's w
   assert.equal(p.box().querySelector('.cl-dialog-message').textContent, 'Loading MCP servers…');
 });
 
-test('while the servers load and when they could not be read, Learn more about MCP ends the dialog, and Add server is in the title bar once the host says it adds servers, as on the panel', async () => {
+test('Learn more about MCP and Add server while the servers load and when they could not be read', async () => {
   const p = page();
   p.cl.openMcp();
   const links = () => p.box().querySelectorAll('.cl-link').map((a) => [a.textContent, a.href]);
   const adds = () => p.box().querySelector('.cl-dialog-head-slot').querySelectorAll('.cl-hook-add').map((b) => b.textContent);
   assert.deepEqual([p.box().querySelector('.cl-dialog-message').textContent, links(), adds()], ['Loading MCP servers…', [['Learn more about MCP', 'https://code.claude.com/docs/en/mcp']], []],
-    'while they load: the link under the words, and no Add server yet, as the panel has it');
+    'while they load: the link under the words and no Add server yet');
   p.fill({ data: null, error: 'Unsupported: mcp_status', mcpAdd: true });
   assert.equal(p.box().querySelector('.cl-mcp-failed').querySelector('span').textContent, 'Couldn’t load servers: Unsupported: mcp_status');
   assert.deepEqual([adds(), links()], [['Add server'], [['Learn more about MCP', 'https://code.claude.com/docs/en/mcp']]], 'Add server in the title bar and the link at the end, beside the failure');
@@ -275,7 +275,7 @@ test('while the servers load and when they could not be read, Learn more about M
   p.answer('mcpAdd', { ok: true, data: { name: 'fresh', scope: 'local' } });
   await settle();
   assert.deepEqual(p.posted.filter((m) => m.type === 'claudeDialog').slice(asked).map(({ seq, ...m }) => m), [{ type: 'claudeDialog', kind: 'status', page: 'mcp' }],
-    'once it is added, the servers that could not be read are asked for again');
+    'once the server is added, the page asks for the servers again');
   p.fill({ data: { mcpServers: [{ name: 'fresh', status: 'connected', scope: 'local', transport: 'stdio' }], ...CAN } });
   assert.equal(p.box().querySelector('.cl-done').textContent, 'Added fresh to local config. It will be available in new sessions.');
   assert.deepEqual(p.box().querySelectorAll('.cl-mcp-scope').map((h) => h.textContent), ['Local (1)']);
@@ -283,7 +283,7 @@ test('while the servers load and when they could not be read, Learn more about M
   q.cl.openMcp();
   q.fill({ data: null, error: 'Claude Code is not running.' });
   assert.deepEqual([q.box().querySelector('.cl-dialog-head-slot').querySelectorAll('.cl-hook-add').length, q.box().querySelectorAll('.cl-link').map((a) => a.textContent)],
-    [0, ['Learn more about MCP']], 'a host that does not add servers: the link, and no Add server');
+    [0, ['Learn more about MCP']], 'a host that does not add servers shows no Add server');
 });
 
 /* ---------- a server's page ---------- */
@@ -618,7 +618,7 @@ test("the host reads the MCP servers dialog's servers alone, with what the dialo
   h.x.dispose(); o.x.dispose(); e.x.dispose();
 });
 
-test('servers that could not be read still come with Add server where the host adds them, for either way the host reads them', async () => {
+test('a host that adds servers offers Add server when it could not read the servers', async () => {
   const answerOf = async (x, seq) => { x.onMessage({ type: 'claudeDialog', kind: 'status', page: 'mcp', seq }); await settle(); };
   const e = hostOf({ conv: { mcpServers: async () => ({ error: 'Unsupported: mcp_status' }) } });
   await answerOf(e.x, 1);
@@ -628,7 +628,7 @@ test('servers that could not be read still come with Add server where the host a
   assert.deepEqual((({ error, mcpAdd }) => ({ error, mcpAdd }))(t.posted.find((m) => m.type === 'claudeDialog')), { error: 'Claude Code exited.', mcpAdd: true });
   const s = hostOf({ conv: { statusInfo: async () => { throw new Error('Unsupported: get_status'); } } });
   await answerOf(s.x, 3);
-  assert.deepEqual((({ error, mcpAdd }) => ({ error, mcpAdd }))(s.posted.find((m) => m.type === 'claudeDialog')), { error: 'Unsupported: get_status', mcpAdd: true }, 'through the Status dialog\'s reading too');
+  assert.deepEqual((({ error, mcpAdd }) => ({ error, mcpAdd }))(s.posted.find((m) => m.type === 'claudeDialog')), { error: 'Unsupported: get_status', mcpAdd: true }, 'also when the host reads them through get_status');
   const s2 = hostOf({ conv: { statusInfo: async () => { throw new Error('Unsupported: get_status'); } } });
   s2.x.onMessage({ type: 'claudeDialog', kind: 'status', seq: 4 });
   await settle();

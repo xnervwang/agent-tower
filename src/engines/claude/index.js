@@ -801,7 +801,8 @@ function createEngine(ctx = {}) {
     return m === 'bypassPermissions' && s.allowDangerouslySkipPermissions !== true ? 'default' : m;
   };
   /* Where Claude Code's settings for a new conversation in folder `cwd` on channel `channelName` are read: the channel,
-     its home, and the folder ('' while Claude Code does not trust it, whose own settings its program leaves unread). */
+     its home, and the folder, '' while Claude Code does not trust the folder (its program does not read an untrusted
+     folder's own settings). */
   const settingsPlace = (cwd, channelName) => {
     const ch = pick(channels(), channelName || '');
     const home = sessions.homeOf({ ...env, ...((ch && ch.env) || {}) });
@@ -811,13 +812,13 @@ function createEngine(ctx = {}) {
   };
   /*
    * Auto mode is the mode a new conversation starts in while nothing names another, as in Claude Code's panel: the
-   * window's settings give an initial mode of '' (neither the setting nor a mode picked in an earlier conversation), and
-   * no permissions.defaultMode of Claude Code's settings applies to the folder. The panel's program falls back to auto
-   * mode by itself then; one started by an engine does not, so the engine asks for it, and the program stays in manual
-   * mode where auto mode cannot run (the settings turn it off, or the model or the account cannot run it). A program
-   * that never listed a model that runs auto mode (supportsAutoMode) is not asked: one that does not know the mode
-   * would not start with it. Nor is one whose row for the conversation's model does not run it (autoOnStart(), and
-   * extras.js autoMode() once the program has answered).
+   * window's settings give an initial mode of '' (neither the setting nor a mode picked in an earlier conversation),
+   * and no permissions.defaultMode of Claude Code's settings applies to the folder. The panel's program falls back to
+   * auto mode by itself then; one started by an engine does not, so the engine asks for it, and the program stays in
+   * manual mode where auto mode cannot run (the settings turn it off, or the model or the account cannot run it). A
+   * program that never listed a model that runs auto mode (supportsAutoMode) is not asked: one that does not know the
+   * mode would not start with it. Nor is a program whose row for the conversation's model does not run auto mode
+   * (autoOnStart(), and extras.js autoMode() once the program has answered initialize).
    */
   const autoByDefault = (cwd, channelName) => {
     let s = null;
@@ -833,10 +834,10 @@ function createEngine(ctx = {}) {
     if (!Array.isArray(list) || !list.length) return null;
     return list.some((m) => m && m.supportsAutoMode === true);
   };
-  /* Whether, by the models channel `channelName`'s program listed last, a new conversation in folder `cwd` runs auto
-     mode on the model it starts on: `model`, else the one Claude Code's settings name, else Default, read as Claude
-     Code's panel reads that model's row (program-dialogs.js runsAuto()). False also when no model runs auto mode; null
-     before the program listed any, or when that model has no row. */
+  /* Whether a new conversation in folder `cwd` runs auto mode on the model it starts on, by the models channel
+     `channelName`'s program listed last: `model`, else the one Claude Code's settings name, else Default, read as
+     Claude Code's panel reads that model's row (program-dialogs.js runsAuto()). False also when no model runs auto
+     mode; null before the program listed any, or, where some model runs it, when the model it starts on has no row. */
   const autoOnStart = (channelName, cwd, model) => {
     const listed = autoListed(channelName);
     if (listed !== true) return listed;

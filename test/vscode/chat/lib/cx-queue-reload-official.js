@@ -26,7 +26,7 @@ const path = require('path');
 
 /* openai.chatgpt at the version the comparisons pin, or the one AGENT_TOWER_CHAT_CODEX_OFFICIAL names (an id@version,
    or a .vsix, for a machine with no way to the marketplace): lib/cx-compare.js official(). */
-const { official } = require('./cx-compare');
+const { official, dismissDialogs } = require('./cx-compare');
 const FIRST = 'Queue check: the first message, answered slowly';
 const FOLLOW = 'Queue check: a follow-up queued while the turn runs';
 const FIRST_MS = 20000;
@@ -230,17 +230,32 @@ async function run(t) {
     /* Agent Tower starts the program with app-server after the channel's arguments. */
     await setting('agentTower.chat.codex.channels', [{ name: CHANNEL, program, args: [],
       env: { CODEX_HOME: towerHome, CODEX_INTERNAL_APP_SERVER_REMOTE_CONTROL_DISABLED: '1' } }]);
-    const pageOf = (id = '') => until(async () => {
+    /* The frame of a Codex page of Agent Tower: of conversation `id`, or, with none, the first not in `old` (the frames
+       there were before the page was opened). */
+    const pageOf = (id = '', old = null) => until(async () => {
       for (const f of page.frames()) {
+        if (old && old.has(f)) continue;
         let r = null;
         try { r = await f.evaluate(readTower); } catch (_) { r = null; }
         if (r && r.agent === 'Codex' && r.ready && (!id || r.conversation === id)) return { f, r };
       }
       return null;
     }, 60000);
-    await call('await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll"); return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
-    const opened = await pageOf();
-    if (!check(!!opened, 'cx-queue-reload-official: a new Codex conversation opens in a tab of Agent Tower')) return;
+    /* No editor left from before: a step before may have left a file open with changes in it, which closeAllEditors
+       would ask whether to save, in a dialog over the window, keeping every tab open. Such a file is closed without its
+       changes, after the dialog a step before left asking is answered Cancel. */
+    await dismissDialogs(page).catch(() => 0);
+    const left = await call(`const docs = vscode.workspace.textDocuments.filter((d) => d.isDirty);
+      for (const d of docs) { await vscode.window.showTextDocument(d, { preview: false }); await vscode.commands.executeCommand("workbench.action.revertAndCloseActiveEditor"); }
+      await vscode.commands.executeCommand("workbench.action.closeAllEditors"); await vscode.commands.executeCommand("notifications.clearAll");
+      return { reverted: docs.map((d) => d.uri.toString()), tabs: vscode.window.tabGroups.all.flatMap((g) => g.tabs).map((x) => x.label) };`).catch((e) => ({ error: String(e) }));
+    if (left.reverted && left.reverted.length) note(`cx-queue-reload-official: closed without their changes, as a step before left them open: ${left.reverted.join(', ')}`);
+    check(!!left.tabs && left.tabs.length === 0, 'cx-queue-reload-official: no editor is left open when Agent Tower\'s part begins', left);
+    /* The page of the new conversation is the frame that comes with it, not a Codex page already there. */
+    const old = new Set(page.frames());
+    await call('return vscode.commands.executeCommand("agentTower.chat.newCodexConversation");').catch(() => {});
+    const opened = await pageOf('', old);
+    if (!check(!!opened, 'cx-queue-reload-official: a new Codex conversation opens in a tab of Agent Tower, its page a new one')) return;
     const f = opened.f;
     await f.fill('#input', FIRST);
     await f.press('#input', 'Enter');

@@ -4,17 +4,17 @@
 
 'use strict';
 /*
- * The row under a Claude Code page's message box with background work, as the Claude Code panel's new look folds its
- * footer then, for test/vscode/chat/run.js on the stand-in claude program (helper/stand-in-turns/claude-map-look.js on
- * the background profile of lib/t7-bg-kit.js): two subagents that finished, one in the background and one in the
- * foreground, and a Monitor and a command left in the background, so that the agent map's pill says "2 tasks" and the
- * button that shows one subagent's messages "Agents · 2".
- * First, before the turn, the page 262px wide in plan mode, as the panel's footer with the information,
- * Focus view and sound buttons lays out then: the mode's words keep the room of "Auto" (media/claude-mode-pill.css)
- * and the fitting counts what is cut of them from that room, as the panel counts its held words: the / button and
- * those three go up off the buttons' line exactly where more of that room is cut than shows, the mode then saying
- * "Plan" whole (with this computer's font the cut may be smaller, and then nothing more goes up). Then, in Dark Modern, the chat's group narrowed so that its page is 346, 400 and 262px wide
- * (media/composer-fit.js, media/claude-map-look.css):
+ * How the row under a Claude Code page's message box folds while there is background work, as the Claude Code panel's
+ * new look folds its footer, for test/vscode/chat/run.js on the stand-in claude program
+ * (helper/stand-in-turns/claude-map-look.js on the background profile of lib/t7-bg-kit.js): two subagents that
+ * finished, one in the background and one in the foreground, and a Monitor and a command left in the background, so
+ * that the agent map's pill says "2 tasks" and the button that shows one subagent's messages "Agents · 2".
+ * First, before the turn, the page 262px wide in plan mode, as the panel's footer with the information, Focus view and
+ * sound buttons lays out then: the mode's words keep the room of "Auto" (media/claude-mode-pill.css) and the fitting
+ * counts how much of them is cut off from that room, as the panel counts its held words: the / button and those three
+ * go up off the buttons' line exactly where more of that room is cut than shows, the mode then saying "Plan" whole
+ * (with this computer's font the cut may be smaller, and then nothing more goes up). Then, in Dark Modern, the chat's
+ * group narrowed so that its page is 346, 400 and 262px wide (media/composer-fit.js, media/claude-map-look.css):
  *   lifted        the pill goes up to the model's line ('agents-up', or 'pills' where that line has room for the pill
  *                 though not for 8em), and the subagent button goes up with it: on its line right after it where
  *                 nothing else went up, as the panel takes that button up with its pill; never on the buttons' line

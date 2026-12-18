@@ -4,9 +4,9 @@
 
 'use strict';
 /* A turn of the stand-in claude program (../claude-stand-in.js) for `[turn:claude-reply-row] blocks`, for the window
-   step of the row under each block of a reply (lib/reply-row-marks.js): three answers of the model, one text block
-   each (BLOCKS), each streamed slowly in PIECES parts STEP_MS apart, as a slow model writes, and then sent whole, as
-   the program sends them; the turn ends with the last. */
+   step of the row under each block of a reply (lib/reply-row-marks.js): three answers of the model, one text block each
+   (BLOCKS), each streamed slowly in PIECES parts STEP_MS apart and then sent whole, as the program sends them; the turn
+   ends with the last. */
 const BLOCKS = Object.freeze(['The first block of the reply says what was read.', 'The second block says what was found in it.',
   'The third block ends the turn.']);
 const PIECES = 4;

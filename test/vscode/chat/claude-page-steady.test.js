@@ -103,7 +103,7 @@ test('a turn whose log\'s last row moves against the bar under it and comes back
   const said = [];
   PS.lastRowStill((ok, what) => { said.push([ok, what]); return ok; }, 'page', watched(once, phases));
   assert.deepEqual(said.map(([ok]) => ok), [true], 'the row moves once as the message comes and once as the turn ends');
-  /* The message drawn at rest for a frame, its row's room under it, before the working line comes under it. */
+  /* The message drawn at rest for a frame, with its row's room below it, before the working line appears there. */
   const late = [...Array(11).fill(0.4), 8.4, ...Array(128).fill(0.4)];
   const again = [];
   PS.lastRowStill((ok, what) => { again.push([ok, what]); return ok; }, 'page', watched(late, phases));
@@ -129,14 +129,14 @@ test("as a turn ends with its log scrolled to its end, its last rows stay where 
   const moved = PS.turnEnd(ending(() => 12));
   assert.deepEqual([moved.pinned, moved.most], [true, 12]);
   assert.deepEqual(moved.rows.find((r) => r.key === 'r2'), { key: 'r2', top: 500, moved: 12, read: 40 });
-  /* Only the readings of a while after the line went count. */
+  /* A row that moves later than AFTER_END_MS after the line went is not counted. */
   const late = PS.turnEnd(ending((i) => (i * 16 > 19 * 16 + PS.AFTER_END_MS + 16 ? 30 : 0)));
   assert.equal(late.most, 0);
   /* A log that does not reach its end, or could not scroll, is not where the rows move. */
   assert.equal(PS.turnEnd(ending(() => 12, 100)).pinned, false);
   const short = readings(40, (i) => ({ phase: i < 20 ? 'ending' : 'after', stat: i < 20, lsc: 0, lsh: 500, lch: 600, tail: [['r1', 200]] }));
   assert.equal(PS.turnEnd(short).pinned, false);
-  /* Without the line shown, or never gone, the end was not read. */
+  /* If the line never showed, or never went, the turn's end was not read. */
   assert.equal(PS.turnEnd(readings(10, () => ({ phase: 'after', stat: false, tail: [] }))).seen, false);
   assert.equal(PS.turnEnd(readings(10, () => ({ phase: 'ending', stat: true, tail: [] }))).seen, false);
 });

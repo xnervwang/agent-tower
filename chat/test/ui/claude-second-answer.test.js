@@ -118,12 +118,12 @@ test('the stand-in program suggests a nameless update unless a turn says it sugg
   assert.deepEqual(STAND_IN.withSuggestions({ subtype: 'initialize' }), { subtype: 'initialize' }, 'other requests are left alone');
 });
 
-test('the stand-in program asks its questions with no suggestion, as the program does, unless a turn gives its own', () => {
+test('the stand-in program sends its questions without permission suggestions, as the real one does', () => {
   const ask = { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: { questions: [] }, tool_use_id: 'toolu_fake_0003' };
   const given = STAND_IN.withSuggestions(ask);
-  assert.equal('permission_suggestions' in given, false, 'an AskUserQuestion request goes without permission_suggestions');
+  assert.equal('permission_suggestions' in given, false, 'no permission_suggestions field');
   assert.equal(M.grantOffer(given), null, 'so that its question card has no second answer');
   const own = STAND_IN.withSuggestions({ ...ask, permission_suggestions: STAND_IN.UNNAMED });
   assert.equal(own.permission_suggestions, STAND_IN.UNNAMED, 'a turn\'s own list is sent as it is');
-  assert.notEqual(M.grantOffer(own), null, 'and its card has the second answer');
+  assert.notEqual(M.grantOffer(own), null, 'its card has the second answer');
 });

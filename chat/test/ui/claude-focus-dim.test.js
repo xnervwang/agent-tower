@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * The Focus view button under the message box of a Claude Code or OpenCode page (media/claude-composer-footer.css): its
- * glyph at 0.6 of its opacity while Focus view is off and whole while it is on, the button itself whole, so that its
- * focus ring is as strong as the buttons' beside it. A Codex page keeps its own row.
+ * The Focus view button under the message box of a Claude Code or OpenCode page (media/claude-composer-footer.css):
+ * only its glyph is dimmed, to 0.6, while Focus view is off, so that the button's focus ring is as strong as the
+ * buttons' beside it. A Codex page keeps its own row.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,10 +20,10 @@ const CHAT_CSS = fs.readFileSync(path.join(ROOT, 'media', 'chat.css'), 'utf8');
 const RULES = css.rulesOf(SHEET);
 const P = 'body:not([data-agent="Codex"])';
 
-test("the Focus view button's glyph is at 0.6 of its opacity while Focus view is off and whole while it is on", () => {
+test("the Focus view button's glyph is at 0.6 opacity while Focus view is off and at full opacity while it is on", () => {
   const DIM = `${P} #focusBtn:not([aria-pressed="true"]) > svg`;
   assert.deepEqual(css.of(RULES, DIM), { opacity: '0.6' });
-  /* Nothing else sets an opacity on the button or in it, on a page other than Codex's. */
+  /* No other rule outside a Codex page sets an opacity on the button or anything in it. */
   for (const r of [...RULES, ...css.rulesOf(CHAT_CSS)]) if (/#focusBtn/.test(r.selector) && 'opacity' in r.decl && !r.selector.startsWith('body[data-agent="Codex"]')) {
     assert.equal(r.selector, DIM);
   }
@@ -31,10 +31,8 @@ test("the Focus view button's glyph is at 0.6 of its opacity while Focus view is
   assert.ok(Math.abs(Math.round(0.6 * 191 + 0.4 * 29) - 127) <= 1);
 });
 
-test('the Focus view button itself stays whole, so that its focus ring and hover fill are not dimmed with its glyph', () => {
+test('the Focus view button itself is not dimmed', () => {
   const MEDIA = path.join(ROOT, 'media');
-  /* No sheet the page loads sets an opacity on the button itself, only on what is in it (a Codex page aside, whose
-     own row keeps its own look). */
   for (const f of fs.readdirSync(MEDIA).filter((x) => x.endsWith('.css'))) {
     for (const r of css.rulesOf(fs.readFileSync(path.join(MEDIA, f), 'utf8'))) {
       if (!('opacity' in r.decl) || r.selector.startsWith('body[data-agent="Codex"]')) continue;

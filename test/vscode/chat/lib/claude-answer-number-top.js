@@ -8,17 +8,16 @@
  * Claude Code page with the stand-in claude program (helper/stand-in-turns/claude-answer-number-top.js), the card for a
  * long Bash command and then the card for an MCP tool, each 393, 314, 230 and 188 pixels wide, in Dark Modern and Light
  * Modern; and on an OpenCode page with the fake backend, its first turn's card for an edit, 230 and 188 pixels wide in
- * Dark Modern with chat.fontSize at 20, which wraps its second answer. As the Claude Code panel's new look places it (media/claude-look.css): the number at the answer's top,
- * in the answer's 5px top padding, one line of the words high, so that it is level with the answer's first line
- * whether the words take one line, two or more.
+ * Dark Modern with chat.fontSize at 20, which wraps its second answer. As the Claude Code panel's new look places it
+ * (media/claude-look.css): the number at the answer's top, in the answer's 5px top padding, as high as one line of the
+ * words, so that it is level with the answer's first line whether the words take one line, two or more.
  *   the layout   the number at the top of the answer's row (align-self flex-start), the first line of the words in the
  *                line that starts at the top padding, each length within half a pixel
  *   the drawing  in a picture of each answer, each row read against the answer's fill between the number and the
- *                words, the rows the number's figure is drawn in lie inside that first line and
- *                are the rows of the first letter of the words, and the same in each answer of the card, within one
- *                pixel (a row of the picture is a whole pixel, and a round figure can light one row more than a flat
- *                letter); in a zoomed-out window, as the macOS runners' is, within one screen pixel in an answer and two
- *                from one answer to another
+ *                words, the number's figure is drawn within that first line, in the rows of the first letter of the
+ *                words, and the same in each answer of the card, within one pixel (a row of the picture is a whole
+ *                pixel, and a round figure can light one row more than a flat letter); in a zoomed-out window, as the
+ *                macOS runners' is, within one screen pixel in an answer and two from one answer to another
  * Answers of one, two and three or more lines are all among those measured. The theme, the layout, the place the grant
  * is kept in, the channel setting and the tabs are put back as they were.
  */
@@ -296,8 +295,8 @@ async function run(t) {
     await oc.press('#input', 'Enter');
     const asked = await until(async () => { const x = await oc.evaluate(readAnswers); return x && x.answers.length >= 3 ? x : null; }, 30000, 300);
     if (!check(!!asked, 'the OpenCode turn stops at its request to edit a file, with its three answers', asked || await oc.evaluate(() => document.body.innerText.slice(-400)))) return;
-    /* "Allow in this project" fits on one line of a card as narrow as an editor group can be at 13px; chat.fontSize
-       at OPENCODE_FONT wraps it; the page takes the new size at once (src/ui/chat-fonts.js). */
+    /* "Allow in this project" fits on one line of a card as narrow as an editor group can be at a 13px chat font;
+       chat.fontSize at OPENCODE_FONT wraps it; the page takes the new size at once (src/ui/chat-fonts.js). */
     fontWas = await call('return vscode.workspace.getConfiguration().inspect("chat.fontSize").globalValue;');
     fontSet = true;
     await chatFont(OPENCODE_FONT);
