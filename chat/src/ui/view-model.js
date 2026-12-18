@@ -2693,6 +2693,9 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
+        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+           that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
+        ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };
