@@ -5526,6 +5526,33 @@ async function main() {
       };
       await require('./lib/claude-other-process').run({ check, shot, until, sleep, frameWith, open: ownWindow, home: homeO, folder: p.folder, env: qEnv, log: standInLog });
     }
+    /* The rows the Claude Code engine gives the session list, from made-up transcripts of the window's folder
+       (lib/claude-list-rows.js): a conversation of another working tree of the folder's repository with the tree's name,
+       one made here and named long before still the user's, one whose last message carries a large image with that
+       message's time, a claude --bg session indented below the conversation that started it, and one Claude Code's
+       panel of another window has open, open in that window. */
+    const listRows = { page, call, check, shot, until, sleep, folder: p.folder, root, home: p.home, user: p.user };
+    if (!real && step('claude-list-worktree')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-worktree');
+    if (!real && step('claude-list-sent-old')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-sent-old');
+    if (!real && step('claude-list-long-tail')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-long-tail');
+    if (!real && step('claude-list-bg-parent')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-bg-parent');
+    if (!real && step('claude-list-other-panel')) await require('./lib/claude-list-rows').run(listRows, 'claude-list-other-panel');
+    if (!real && step('claude-list-data-dir')) {
+      /* A window of its own whose engine starts for the first time with the storage folders of two VS Code profiles
+         already holding its files (lib/claude-list-rows.js runDataDir): a home, a chat home and a Codex home of its own. */
+      const q = { exts: path.join(root, 'exts-list-data'), user: path.join(root, 'user-list-data'), folder: p.folder, control: path.join(root, 'ctl-list-data') };
+      const homeD = path.join(root, 'home-list-data');
+      const homes = cleanEnv(homeD, {});
+      const dEnv = { ...env, AGENT_TOWER_CHAT_HOME: path.join(root, 'agent-home-list-data'), CODEX_HOME: path.join(root, 'codex-home-list-data'),
+        ...Object.fromEntries(['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA'].filter((k) => k in homes && k in env).map((k) => [k, homes[k]])) };
+      for (const k of ['HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'AGENT_TOWER_CHAT_HOME', 'CODEX_HOME']) if (dEnv[k]) fs.mkdirSync(dEnv[k], { recursive: true });
+      for (const dir of [q.exts, q.user, q.control]) fs.mkdirSync(dir, { recursive: true });
+      const r = code(['--install-extension', vsix, `--extensions-dir=${q.exts}`, `--user-data-dir=${q.user}`, '--force'], dEnv);
+      if (r.status !== 0) throw new Error(`installing ${vsix} for the claude-list-data-dir window failed: ${r.out}`);
+      writeSettings(q.user, { 'agentTower.chat.model': MODEL, 'agentTower.chat.engine': 'opencode', 'agentTower.chat.runInBackground': false });
+      const openD = () => open({ exe, profile: q, env: dEnv, playwright, log: path.join(OUT, `vscode-list-data-${Date.now()}.log`) });
+      await require('./lib/claude-list-rows').runDataDir({ check, shot, until, sleep, folder: p.folder, home: homeD, user: q.user, open: openD });
+    }
     /* A Claude Code page's model and mode buttons while the folder's trust is asked and no program has started, and the
        mode button once the program is switched to auto mode (lib/claude-start-pills.js). */
     if (!real && step('claude-start-pills')) await require('./lib/claude-start-pills').run({ page, call, ext, check, shot, until, reload: w.reload, frameWith, root });
