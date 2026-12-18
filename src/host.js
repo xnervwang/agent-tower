@@ -269,9 +269,9 @@ function start(context, log, opts = {}) {
     }
     return out;
   };
-  /* The registered sources that list 'stewardList', read once for a run of code that does not wait: a session list of
+  /* The registered sources that list 'stewardList', read once per synchronous run of code: a session list of
      thousands of rows asks for each row's stewards in one pass, and a source's features may be a getter that reads its
-     settings on every read. A source registered or gone, or the next microtask, has them read again. */
+     settings on every read. They are read again when a source is registered or removed, and at the next microtask. */
   let listers = null;
   registry.onDidChange(() => { listers = null; });
   const stewardListers = () => {
@@ -644,6 +644,17 @@ function start(context, log, opts = {}) {
     setModel: modelTo,
     /* Agent Tower's own chat pages hand Show Status their engines here; returns { dispose }. */
     offerStatus,
+    /* For Agent Tower's own chat pages: the ask for a token mode over their message box, which the first message one of
+       their pages sends puts up in place of the first-install notice (src/token-choice.js pageAsk). now() is
+       { title, detail, busy } or null; raise() puts it up while a first install's mode is owed; answer(pick), pick one
+       of 'choose', 'more' and 'later', resolves to what it did and never rejects; onDidChange(fn) returns { dispose }. */
+    tokenAsk: Object.freeze({
+      now: () => { try { return choice ? choice.pageAsk() : null; } catch (_) { return null; } },
+      raise: () => { try { return !!choice && choice.raiseAsk() === true; } catch (e) { say(`token mode ask: ${(e && e.message) || e}`); return false; } },
+      answer: (pick) => (choice ? Promise.resolve().then(() => choice.answerAsk(pick)).catch((e) => { say(`token mode ask: ${(e && e.message) || e}`); return ''; })
+        : Promise.resolve('')),
+      onDidChange: (fn) => { try { return choice ? choice.onDidChangeAsk(fn) : Object.freeze({ dispose() {} }); } catch (_) { return Object.freeze({ dispose() {} }); } },
+    }),
     /* For Agent Tower's own chat pages too: their Mark as Unread marks the conversations' rows unread in this window's
        session list, as its row menu does. Resolves to a frozen array of the session ids marked; never rejects. */
     async markUnread(sourceId, sessionIds) {

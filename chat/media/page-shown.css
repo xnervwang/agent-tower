@@ -3,7 +3,7 @@
    All rights reserved. */
 
 /* The last of a chat page's style sheets (src/ui/page-files.js STYLES): it shows the page, which its HTML keeps hidden
-   until then (src/ui/chat-panel.js html), so that the page is first seen as its style sheets lay it out. */
+   until then (src/ui/chat-panel.js html), so that the page is not seen before its style sheets have laid it out. */
 body {
   visibility: visible;
 }

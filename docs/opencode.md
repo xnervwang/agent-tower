@@ -6,7 +6,7 @@ You can chat with models from any provider you connect to OpenCode. Agent Tower 
 
 ## Start an OpenCode conversation
 
-Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab. You can also use the **New** bar in the [**Conversations** sidebar](conversations.md#start-a-conversation). If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations start with that model and don't ask again, and the choice doesn't change which agent **New Conversation** starts. To use another model, run **Choose Model for New Conversations**. It sets `agentTower.chat.model`, which also [picks the agent](chat.md#start-a-conversation) of **New Conversation**.
+Run **New OpenCode Conversation** in the **Command Palette** to open a chat tab. You can also use the **New** bar in the [**Conversations** sidebar](conversations.md#start-a-conversation). If `agentTower.chat.model` doesn't name an OpenCode model, the chat page asks you to choose one when you send your first message. Later OpenCode conversations use the model you chose without asking again. Choosing a model on the chat page doesn't change which agent **New Conversation** starts. To use another model, run **Choose Model for New Conversations**. The command sets `agentTower.chat.model`, which also determines [which agent **New Conversation** starts](chat.md#start-a-conversation).
 
 ## Install OpenCode
 
@@ -18,7 +18,7 @@ When `agentTower.chat.opencode.path` is empty, Agent Tower looks for `opencode` 
 2. `~/.opencode/bin`, `~/.local/bin`, `~/.bun/bin`, `~/.npm-global/bin`, `~/.volta/bin` and `~/.local/share/pnpm`.
 3. On Windows, `%APPDATA%\npm` and `%LOCALAPPDATA%\opencode\bin`. On Linux and macOS, `/opt/homebrew/bin`, `/usr/local/bin` and `/usr/bin`.
 4. The copy from **Download OpenCode 2.4.1**, in `~/.agent-tower-chat/opencode/2.4.1/`, or `$AGENT_TOWER_CHAT_HOME/opencode/2.4.1/`.
-5. A copy that an extension Agent Tower replaces downloaded ([where](migrate.md#a-copy-downloaded-with-opencode-agent-plus)).
+5. A copy downloaded by an extension that Agent Tower replaces ([where](migrate.md#a-copy-downloaded-with-opencode-agent-plus)).
 
 Agent Tower skips copies older than 1.19.6 and uses an older copy only if it finds nothing else ([why](migrate.md#opencode-next-to-opencode-agent-plus)).
 
@@ -121,7 +121,7 @@ Agent Tower restarts OpenCode when you change `agentTower.chat.opencode.path`, `
 | `agentTower.chat.todoList` | `true` | Turns on OpenCode 2's todo list tool; the model's todo list then shows in the conversation. A change restarts OpenCode once no conversation is running a turn or background work |
 | `agentTower.chat.tellOpenCodeYourTimeZone` | `true` | Tells OpenCode's model your time zone when it differs from that of the machine OpenCode runs on. Applies only in the Custom [token mode](token-costs.md) |
 
-Set `agentTower.chat.openCodeModels` and `agentTower.chat.todoList` in your user settings. While conversations run in the background, one OpenCode process serves every VS Code window on the machine and starts with these two settings, so a workspace can't have values of its own.
+Set `agentTower.chat.openCodeModels` and `agentTower.chat.todoList` in your user settings. While conversations run in the background, one OpenCode process serves every VS Code window on the machine, and it reads these two settings when it starts. A workspace can't have values of its own.
 
 ## Commands
 

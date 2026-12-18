@@ -132,12 +132,12 @@ async function pass(t, engine, marks) {
     check(!!aOn && !!p1 && p1.join() === 'true,false', `focus per conversation (${label}): the Focus button in A turns Focus view on in A, and B stays off`, { a: aOn || await read(a), states: p1 });
     // P1b. Main picked in B's subagent filter: B shows Main, A still All.
     const filters = await Promise.all([read(a), read(b)]);
-    if (!check(filters.every((r) => /^All\b/.test(r.filter)), `focus per conversation (${label}): A and B both have the subagent filter, at All`, filters)) return;
+    if (!check(filters.every((r) => /^Agents\b/.test(r.filter)), `focus per conversation (${label}): A and B both have the subagent filter, at All`, filters)) return;
     await b.f.click('#subBtn');
     await b.f.click('#subMenu .sub-view[data-view="main"]');
     const bMain = await until(async () => { const r = await read(b); return r.main ? r : null; }, 10000, 150);
     const caught = await caughtUp([a, b]);
-    check(!!bMain && !!caught && !caught[0].main && /^All\b/.test(caught[0].filter) && caught[1].main,
+    check(!!bMain && !!caught && !caught[0].main && /^Agents\b/.test(caught[0].filter) && caught[1].main,
       `focus per conversation (${label}): Main picked in B's subagent filter shows Main in B, and A stays at All`, { b: bMain || await read(b), now: caught });
     // P1c. A's reply bookmarked.
     await a.f.evaluate(() => { const l = [...document.querySelectorAll('#log .reply-mark')]; if (l.length) l[l.length - 1].click(); });

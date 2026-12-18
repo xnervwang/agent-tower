@@ -53,8 +53,8 @@
  * plans are those that copy keeps, in the data folder Claude Code gives it (dataDirOf()); they are read from there and
  * nothing here writes in it.
  *
- * An earlier build disabled this copy while another an installed extension kept was loaded, and left YIELDED_MARKER in
- * the plans folder to say so; follow() loads it again and takes the mark away.
+ * An earlier build disabled this copy while Claude Code loaded another copy that an installed extension kept up to
+ * date, and left YIELDED_MARKER in the plans folder to say so; follow() loads this copy again and takes the mark away.
  */
 const cp = require('child_process');
 const crypto = require('crypto');
@@ -77,10 +77,7 @@ const REF = `${PLUGIN}@${MARKETPLACE}`;
 const DATA = PLAN_DATA;
 /* The token mode's mark that it, not the user, stopped Claude Code loading the plugin. */
 const UNLOADED_MARKER = 'unloaded-by-token-mode';
-/* The mark an earlier build left when it disabled this copy because Claude Code loaded another copy an extension kept;
-   follow() loads this copy again where it finds one. */
 const YIELDED_MARKER = 'yielded-to-another-copy';
-/* The extensions Agent Tower replaces, whose copies of the plugin no extension keeps (kept()). */
 const REPLACED = require('../../../src/old-extensions').IDS;
 /* What the plugin's hooks (plan_common.py, record-background.py, steward.py) and the extension (reply, steward, title and
    model files) keep for one conversation beside its plan, <session id><suffix>: the engine's list (sessions.js), which
@@ -473,10 +470,9 @@ async function dropStrays({ claude, env = process.env, config = configDir(env), 
 }
 
 /**
- * Has Claude Code load this copy, registered already, unless `unload`, the token mode's Interface features, keeps it
- * off. The mark in the plan folder says the token mode disabled it, so a plugin the user disabled is left alone; the
- * mark an earlier build left when it disabled this copy beside another (YIELDED_MARKER) is taken as one too. Resolves
- * to 'unloaded', 'loaded', 'left' or 'failed'.
+ * Has Claude Code load this copy, registered already, unless `unload` keeps it off. The mark in the plan folder says
+ * the token mode disabled it, so a plugin the user disabled is left alone; the YIELDED_MARKER an earlier build left is
+ * taken as one too. Resolves to 'unloaded', 'loaded', 'left' or 'failed'.
  */
 async function follow({ unload, claude, env = process.env, config = configDir(env) }) {
   const marks = { unload: path.join(planDir(config), UNLOADED_MARKER), other: path.join(planDir(config), YIELDED_MARKER) };
@@ -500,7 +496,6 @@ async function follow({ unload, claude, env = process.env, config = configDir(en
   return 'loaded';
 }
 
-/** follow(), under the name the token mode's callers use. */
 const followTokenMode = (opts) => follow(opts);
 
 /** The files the plans folder `dir` keeps for conversation `id`: [{ path, bytes, plan }], `plan` true for the plan

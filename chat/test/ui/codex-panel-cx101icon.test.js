@@ -302,8 +302,10 @@ test('after Stop all the message box stops asking to tag an agent, because the p
   assert.deepEqual([...AG.cutShort(after)], [CHILD], 'the log has it stopped');
   assert.equal(shownBy(after, 'done').shown, false, 'and the panel is hidden');
   assert.equal(CH.agentsShown(after), false);
-  assert.match(PAGE, /if \(CH && !busy && \(T\.planOn\(lastOptions\) \|\| window\.CodexChrome\.agentsShown\(ordered\.map\(\(e\) => e\.item\)\)\)\) \{/,
-    'chat.js puts Codex\'s words in the box only while agentsShown is true or plan mode is on');
+  p.state.items = after;
+  assert.equal(p.chrome.placeholder({ started: true, plan: false }), 'Ask for follow-up changes', 'once it shows none, Codex\'s words for a follow-up');
+  assert.match(PAGE, /if \(CH\) \{\n\s*input\.placeholder = CH\.placeholder\(\{ plan: T\.planOn\(lastOptions\), started:/,
+    'chat.js puts Codex\'s words in a Codex page\'s box, as agentsShown has them');
 
   const again = itemsOf([...SPAWN, STOPPED, AGAIN]);
   assert.equal(CH.agentsShown(again), true, 'a stopped sub-agent that starts running again is back in the panel');

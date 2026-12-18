@@ -234,8 +234,8 @@ test('the run of a failed command\'s and an MCP call\'s words, and the room its 
   assert.match(HEADS, /\.tool-summary\[data-together\] \{\n\s*display: inline-block;/);
   assert.match(HEADS, /\.tool-about \{\n\s*font-size: calc\(var\(--vscode-chat-font-size, 13px\) \* 12 \/ 13\);\n\s*font-weight: 400;/);
   assert.match(HEADS, /display: grid;\n\s*grid-template-columns: minmax\(0, 1fr\) auto;/);
-  assert.equal((HEADS.match(/:has\(> \.exit-code:not\(\[hidden\]\)\):not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\)/g) || []).length, 5,
-    'a row that names the subagent it came from keeps its parts in a line');
+  assert.equal((HEADS.match(/:has\(> \.exit-code:not\(\[hidden\]\)\):not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\)/g) || []).length, 8,
+    'a row that names the subagent it came from keeps its parts in a line, folded too');
   assert.match(HEADS, /grid-area: 1 \/ 1 \/ auto \/ -1;\n\s*text-wrap: wrap;/);
   assert.match(HEADS, /float: right;\n\s*height: 1px;\n\s*margin-left: 8px;\n\s*visibility: hidden;/);
   assert.match(HEADS, /content: attr\(data-beside\) \/ "";/);
@@ -260,4 +260,16 @@ test('an MCP call\'s input and result under Request show no IN and no OUT, the i
 test('the page loads the sheet after the ones whose rules it replaces and the script before chat.js', () => {
   for (const f of ['tool-file-row.css', 'claude-row-look.css', 'claude-call-box.css', 'claude-call-marks.css']) assert.ok(at('claude-call-heads.css') > at(f) && at(f) >= 0, f);
   assert.ok(at('claude-call-heads.js') >= 0 && at('claude-call-heads.js') < at('chat.js'));
+});
+
+test("a failed command's row keeps Copy command, the arrow and the exit code apart, open or folded", () => {
+  const scoped = HEADS.slice(HEADS.indexOf('@supports (anchor-scope: all) {'));
+  assert.match(scoped, /^@supports \(anchor-scope: all\) \{\n[\s\S]*?\.tool\.cc-shell > \.tool-head:has\(> \.exit-code:not\(\[hidden\]\)\) \{\n\s*anchor-scope: --row-end, --row-name, --row-folder;\n\s*\}\n\s*body:not\(\[data-agent="Codex"\]\) \.tool\.cc-shell > \.tool-head:not\(:has\(> \.from-sub:not\(\[hidden\]\)\)\) > \.exit-code:not\(\[hidden\]\) \{\n\s*anchor-name: --row-end;/,
+    'Copy command is placed by the exit code, which comes after the arrow in the row, the name kept to the row as every row keeps it');
+  assert.ok(PAGE.indexOf("el('span', 'chev'), entry.exit,") > 0, 'the exit code after the arrow, so that its name is the one the row ends with');
+  const shut = 'body:not([data-agent="Codex"]) .tool.cc-shell.shut-row:not(.open) > .tool-head:has(> .exit-code:not([hidden])):not(:has(> .from-sub:not([hidden])))';
+  const rule = (sel) => { const i = HEADS.indexOf(`${sel} {`); assert.ok(i >= 0, sel); return HEADS.slice(i, HEADS.indexOf('}', i)); };
+  assert.match(rule(shut), /grid-template-columns: minmax\(0, 1fr\) auto auto;/, 'folded, a column for the arrow after the exit code');
+  assert.match(rule(`${shut} > .chev`), /grid-area: 1 \/ 3;/);
+  assert.match(rule(`${shut} > .tool-lead::before`), /padding-right: calc\(\.5em \+ 13px\);/, 'and its first line keeps room for the arrow too');
 });

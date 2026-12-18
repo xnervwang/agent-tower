@@ -180,7 +180,7 @@ function needsOf(d) {
   const quiet = new Set((Array.isArray(d.quiet) ? d.quiet.slice(0, MAX_ITEMS) : [])
     .filter((p) => Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string').map((p) => keyOf(p[0], p[1])));
   /* What the window's session list knows of the conversations it shows (setNeeds `facts`): key -> { procs, createdAt,
-     archived }, with the pid domain of the machine it runs on, `domain`, whose process ids they are. */
+     archived }, and `domain`, the pid domain of the machine it runs on, which those process ids belong to. */
   const facts = new Map();
   for (const raw of Array.isArray(d.facts) ? d.facts.slice(0, MAX_ITEMS) : []) {
     if (!raw || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string') continue;
@@ -189,7 +189,7 @@ function needsOf(d) {
   return { project, rows, quiet, facts, domain: typeof d.domain === 'string' ? d.domain.slice(0, 200) : '' };
 }
 
-/* A session list row's processes as a window's file keeps them, at most 8: { pid, startedAt, kind, label, host?, idle?,
+/* The processes of a session list row in a window's file, at most 8: { pid, startedAt, kind, label, host?, idle?,
    copy? }. */
 const PROC_KINDS = ['here', 'vscode', 'terminal', 'desktop', 'exec', 'other'];
 function procsOf(v) {
