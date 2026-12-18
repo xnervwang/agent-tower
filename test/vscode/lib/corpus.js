@@ -196,6 +196,23 @@ function idsOf(m, shape, agent) {
   return ids.filter((x) => typeof x === 'string' && x);
 }
 
+/*
+ * How far Codex has built its state database in `home` (<home>/.codex/state_<n>.sqlite, table backfill_state): the
+ * corpus has Codex's rollouts and no database, and the first codex program to start on the home builds it from them,
+ * in a second or two, while any other started meanwhile waits for it. A program killed while it builds, as a window's
+ * is when the window reloads, leaves the build marked running: every codex program after it waits 30 s for it and
+ * exits, Agent Tower's and Codex's own extension's alike, and lists nothing until Codex takes the build up again.
+ * Promise of the status Codex records ('complete' once it is built, 'running' while it is being built or was left so),
+ * or '' while there is no database or it cannot be read.
+ */
+async function codexBuild(home) {
+  const db = require(path.join(__dirname, '..', '..', '..', 'src', 'engines', 'codex', 'state-db.js'));
+  const file = db.stateDbOf(path.join(home, '.codex'));
+  if (!file) return '';
+  const rows = await db.query(file, 'select status from backfill_state').catch(() => null);
+  return Array.isArray(rows) && rows[0] && typeof rows[0].status === 'string' ? rows[0].status : '';
+}
+
 /* One line on corpus `c` (install()'s result) for a run's log. */
 function said(dir, c) {
   const m = c.manifest || {};
@@ -205,4 +222,4 @@ function said(dir, c) {
     + (c.binary ? `, ${c.binary} binary files left with the old path` : '') + (c.long ? `, ${c.long} names over 200 characters` : '');
 }
 
-module.exports = { ENV, MANIFEST, FORMAT, SHAPES, given, readManifest, relocate, install, movedPath, listedIn, envOf, idsOf, projectName, said };
+module.exports = { ENV, MANIFEST, FORMAT, SHAPES, given, readManifest, relocate, install, movedPath, listedIn, envOf, idsOf, projectName, said, codexBuild };
