@@ -14,6 +14,12 @@
  * two never undo each other. media/codex-chrome.css draws the mark and gives the narrow box's line under the buttons
  * only to a pill in the row.
  *
+ * A pill the host's map has of its own ("goal paused", "1 terminal"), whose words those commands make longer ("1
+ * terminal · goal paused", "2 terminals"), has both (chat.js: its summary's .cx-pill-all and .cx-pill-own); the row is
+ * laid out with its words without them (#tools data-turn-off, which codex-chrome.css draws) and has its longer words
+ * only where they land where the shorter did, whole, in the narrow box, or where they fit without the row taking
+ * another line, in a wider one.
+ *
  * The window step cx-composer-steady reads the box on every frame while such a command runs.
  */
 const test = require('node:test');
@@ -62,13 +68,15 @@ test('codex-chrome.css: the mark takes the pill out of the row at any width, and
 });
 
 test('composer-fit.js: in the narrow box a passing pill that does not go up is left out of the row', () => {
-  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) mapOff\(false\);\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*\}/,
-    'the mark cleared only in the narrow box, where this file keeps it, before the row is fitted');
+  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) \{ mapOff\(false\); turnOff\(false\); \}\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*\}/,
+    'the marks cleared only in the narrow box, where this file keeps them, before the row is fitted');
+  const lift = body(FIT, 'function liftMap() {');
+  assert.match(lift, /m\.free\)\) return false;/, 'not up where the model\'s line has no room for it');
+  assert.match(lift, /mapUp\(false\);\n\s*return false;/, 'nor where up there it would cut the model\'s name or its own words');
   const raise = body(FIT, 'function raiseMap() {');
-  assert.match(raise, /const passing = map\.hasAttribute\('data-turn-only'\) && !map\.open && !map\.contains\(document\.activeElement\);/, 'not while it is open or has the keyboard');
-  assert.match(raise, /m\.free\)\) \{ if \(passing\) mapOff\(true\); return; \}/, 'out where the model\'s line has no room for it');
-  assert.match(raise, /mapUp\(false\);\n\s*if \(passing\) mapOff\(true\);/, 'and where up there it would cut the model\'s name or its own words');
-  assert.equal((FIT.match(/mapOff\(true\)/g) || []).length, 2, 'nowhere else');
+  assert.match(raise, /const hold = !map\.open && !map\.contains\(document\.activeElement\);/, 'not while it is open or has the keyboard');
+  assert.match(raise, /const up = liftMap\(\);\n\s*if \(!up && hold && map\.hasAttribute\('data-turn-only'\)\) mapOff\(true\);/, 'out where it does not go up');
+  assert.equal((FIT.match(/mapOff\(true\)/g) || []).length, 1, 'nowhere else');
   const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(later)')));
   assert.ok(watched && !/map-off|mapOff|turn-only/.test(watched[1]), 'neither mark fits the row again');
 });
@@ -78,12 +86,44 @@ test('codex-chrome.js: in a wider box the row is laid out without a passing pill
   assert.ok(fit, 'fitWords');
   const narrowAt = fit.indexOf("if (getComputedStyle(row, '::before').content !== 'none') return;");
   assert.ok(narrowAt > 0 && fit.indexOf('mapOff(false);') > narrowAt, 'the mark left alone in the narrow box, where composer-fit.js keeps it');
-  assert.match(fit, /const passing = shownEl\(bg\) && !bg\.classList\.contains\('solo'\) && bg\.hasAttribute\('data-turn-only'\) && !bg\.open && !bg\.contains\(document\.activeElement\);\n\s*if \(passing\) mapOff\(true\);/,
-    'out of the row while the row is laid out');
+  assert.match(fit, /const hold = shownEl\(bg\) && !bg\.classList\.contains\('solo'\) && !bg\.open && !bg\.contains\(document\.activeElement\);\n\s*const passing = hold && bg\.hasAttribute\('data-turn-only'\);/,
+    'not while it is open or has the keyboard');
+  assert.match(fit, /if \(passing\) mapOff\(true\);/, 'out of the row while the row is laid out');
   assert.ok(fit.indexOf('if (passing) mapOff(true);') < fit.indexOf('rowLayout('), 'before rowLayout');
-  assert.match(fit, /const high = row\.getBoundingClientRect\(\)\.height;\n\s*mapOff\(false\);\n\s*if \(row\.getBoundingClientRect\(\)\.height > high \+ 0\.5 \|\| !fits\(\)\) mapOff\(true\);/,
+  assert.match(fit, /const put = passing \? mapOff : turnOff;\n\s*const high = row\.getBoundingClientRect\(\)\.height;\n\s*put\(false\);\n\s*if \(row\.getBoundingClientRect\(\)\.height > high \+ 0\.5 \|\| !fits\(\)\) put\(true\);/,
     'then in, unless the row grows a line for it or a part no longer fits');
   assert.match(fit, /fits = \(\) => rowFits\(true, got\.line \? 0 : ROW_KEEP\);/, 'fitting as rowLayout read the row it picked');
   const watched = /attributeFilter: \[([^\]]*)\]/.exec(OWN.slice(OWN.indexOf('new MutationObserver(later).observe(row')));
-  assert.ok(watched && !/map-off|mapOff|turn-only/.test(watched[1]), 'neither mark fits the row again');
+  assert.ok(watched && !/map-off|mapOff|turn-only|turn-off|turnOff/.test(watched[1]), 'no mark fits the row again');
+});
+
+test('the page gives a pill of the host\'s map whose words the running turn\'s commands make longer its words without them too', () => {
+  const C = require('../../media/composer');
+  const map = (o) => ({ shown: true, me: { title: 'T', dot: 'working' }, background: [], detached: [], runs: [], subagents: [], ...o });
+  assert.deepEqual([C.mapSummary(map({ goal: { status: 'paused' } }), 'Codex', 1), C.mapSummary(map({ goal: { status: 'paused' } }), 'Codex', 0)], ['1 terminal · goal paused', 'goal paused']);
+  assert.deepEqual([C.mapSummary(map({ background: [{}] }), 'Codex', 1), C.mapSummary(map({ background: [{}] }), 'Codex', 0)], ['2 terminals', '1 terminal']);
+  assert.match(PAGE, /if \(CH && inTurn > 0 && !solo && !bgEl\.hasAttribute\('data-turn-only'\)\) \{\n\s*const words = bgSum\.textContent, own = C\.mapSummary\(m, AGENT, 0, failures\);\n\s*if \(own !== words\) bgSum\.replaceChildren\(el\('span', 'cx-pill-all', words\), el\('span', 'cx-pill-own', own\)\);\n\s*\}/,
+    'on a Codex page only, while the turn runs commands, for a pill the host\'s map has');
+  assert.ok(PAGE.indexOf("el('span', 'cx-pill-own', own)") > PAGE.indexOf("bgSum.textContent = C.mapSummary(m, AGENT, inTurn, failures);")
+    && PAGE.indexOf("el('span', 'cx-pill-own', own)") < PAGE.indexOf('if (CT) CT.pillTip(bgSum, PILL_TITLE[dot]);'), 'once its words and their tooltip are written');
+  assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #background > summary > .cx-pill-own,\nbody.cx-chrome #tools[data-turn-off] > #background > summary > .cx-pill-all'), 'display'), 'none',
+    'codex-chrome.css: the longer words, unless the row is marked');
+  assert.equal(decl(ruleOf(CHROME, 'body.cx-chrome #tools[data-turn-off] > #background > summary > .cx-pill-own'), 'display'), 'inline', 'the shorter where it is');
+  assert.ok(!/cx-pill-own|cx-pill-all|data-turn-off/.test(CSS), 'chat.css, for every page, has no rule for them');
+});
+
+test('composer-fit.js and codex-chrome.js place that pill with its shorter words, and give it its longer ones where they move nothing', () => {
+  const raise = body(FIT, 'function raiseMap() {');
+  assert.match(raise, /const longer = hold && !!sum && !!sum\.querySelector\(':scope > \.cx-pill-own'\);\n\s*if \(longer\) turnOff\(true\);\n\s*const up = liftMap\(\);/,
+    'narrow box: placed with its shorter words first');
+  assert.match(raise, /if \(!longer\) return;\n\s*turnOff\(false\);\n\s*mapUp\(false\);\n\s*if \(liftMap\(\) === up && overflow\(sum\) === 0\) return;\n\s*mapUp\(up\);\n\s*turnOff\(true\);/,
+    'and keeps the longer ones only where they land where the shorter did, whole');
+  const watched = /attributeFilter: \[([^\]]*)\]/.exec(FIT.slice(FIT.indexOf('new MutationObserver(later)')));
+  assert.ok(watched && !/turn-off|turnOff/.test(watched[1]), 'the mark does not fit the row again');
+  const fit = body(OWN, 'const fitWords = () => {');
+  const narrowAt = fit.indexOf("if (getComputedStyle(row, '::before').content !== 'none') return;");
+  assert.ok(narrowAt > 0 && fit.indexOf('turnOff(false);') > narrowAt, 'wider box: the mark left alone in the narrow box, where composer-fit.js keeps it');
+  assert.match(fit, /const longer = hold && !passing && !!bg\.querySelector\(':scope > summary > \.cx-pill-own'\);/);
+  assert.ok(fit.indexOf('if (longer) turnOff(true);') > 0 && fit.indexOf('if (longer) turnOff(true);') < fit.indexOf('rowLayout('), 'the row laid out with the shorter words');
+  assert.match(fit, /if \(!passing && !longer\) return;/, 'then the longer ones tried as a passing pill is');
 });

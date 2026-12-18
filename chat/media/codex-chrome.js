@@ -2465,8 +2465,10 @@
        the commands the running turn runs (#background data-turn-only, chat.js) is left out while the row is laid out,
        and shows where it then fits whole without the row taking another line, else stays out of it (#tools
        data-map-off, which composer-fit.js keeps in the narrow box): it comes and goes with each of those commands, and
-       the buttons are not to move up a line as each starts and back as it ends. This needs a page that is laid out
-       (getComputedStyle). */
+       the buttons are not to move up a line as each starts and back as it ends. So too a pill the host's map has of its
+       own whose words those commands make longer (its summary's .cx-pill-own, chat.js): the row is laid out with its
+       words without them (#tools data-turn-off), and it has its longer words where they then fit whole without the row
+       taking another line. This needs a page that is laid out (getComputedStyle). */
     const row = $('tools');
     if (row && typeof getComputedStyle === 'function' && typeof row.getBoundingClientRect === 'function') {
       const shownEl = (e) => !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none';
@@ -2539,6 +2541,9 @@
       const mapOff = (on) => {
         if (on) { if (row.dataset.mapOff === undefined) row.dataset.mapOff = ''; } else if (row.dataset.mapOff !== undefined) delete row.dataset.mapOff;
       };
+      const turnOff = (on) => {
+        if (on) { if (row.dataset.turnOff === undefined) row.dataset.turnOff = ''; } else if (row.dataset.turnOff !== undefined) delete row.dataset.turnOff;
+      };
       let queued = false;
       const fitWords = () => {
         queued = false;
@@ -2546,8 +2551,12 @@
         markLine(false);
         if (getComputedStyle(row, '::before').content !== 'none') return;
         mapOff(false);
-        const passing = shownEl(bg) && !bg.classList.contains('solo') && bg.hasAttribute('data-turn-only') && !bg.open && !bg.contains(document.activeElement);
+        turnOff(false);
+        const hold = shownEl(bg) && !bg.classList.contains('solo') && !bg.open && !bg.contains(document.activeElement);
+        const passing = hold && bg.hasAttribute('data-turn-only');
+        const longer = hold && !passing && !!bg.querySelector(':scope > summary > .cx-pill-own');
         if (passing) mapOff(true);
+        if (longer) turnOff(true);
         const has = (w) => shownEl(wordsOf[w]());
         const failed = !!model && model.dataset.cxModelState === 'failed';
         let fits = () => rowFits(false);
@@ -2558,10 +2567,11 @@
           mark(got.off);
           fits = () => rowFits(true, got.line ? 0 : ROW_KEEP);
         }
-        if (!passing) return;
+        if (!passing && !longer) return;
+        const put = passing ? mapOff : turnOff;
         const high = row.getBoundingClientRect().height;
-        mapOff(false);
-        if (row.getBoundingClientRect().height > high + 0.5 || !fits()) mapOff(true);
+        put(false);
+        if (row.getBoundingClientRect().height > high + 0.5 || !fits()) put(true);
       };
       const later = () => {
         if (queued) return;

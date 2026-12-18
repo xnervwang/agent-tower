@@ -1704,6 +1704,16 @@ body.cx-chrome #tools #historyBtn {
 body.cx-chrome #tools[data-map-off] > #background {
   display: none;
 }
+/* A pill the host's map has of its own, whose words the running turn's commands make longer, has both (chat.js): its
+   whole words, or its words without those commands where the whole ones would move the row (#tools data-turn-off:
+   composer-fit.js in the narrow box, codex-chrome.js fitWords in a wider one). */
+body.cx-chrome #background > summary > .cx-pill-own,
+body.cx-chrome #tools[data-turn-off] > #background > summary > .cx-pill-all {
+  display: none;
+}
+body.cx-chrome #tools[data-turn-off] > #background > summary > .cx-pill-own {
+  display: inline;
+}
 /* The stop button a first Esc armed shows "Esc" in place of its mark until a second press stops the turn, as Codex's
    does (codex-chrome.js escapeStep). */
 body.cx-chrome #stop.cx-stop-armed .stop-mark {

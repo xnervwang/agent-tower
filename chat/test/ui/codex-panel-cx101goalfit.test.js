@@ -61,8 +61,8 @@ test('the pill goes up only where the model\'s line has room for all of it', () 
 
 test('composer-fit.js marks the pill up only on a Codex page, after the row is fitted without the mark', () => {
   assert.match(FIT, /const map = squeezes \? null : document\.getElementById\('background'\);/, 'the pill read on a Codex page only');
-  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) mapOff\(false\);\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*\}/,
-    'the mark taken off before the row is fitted, and the pill up after the steps, in the narrow box only');
+  assert.match(FIT, /function fitRow\(\) \{\n\s*const box = !!map && narrow\(\);\n\s*if \(map\) mapUp\(false\);\n\s*if \(box\) \{ mapOff\(false\); turnOff\(false\); \}\n\s*fit\(\);\n\s*if \(box\) raiseMap\(\);\n\s*\}/,
+    'the marks taken off before the row is fitted, and the pill up after the steps, in the narrow box only');
   assert.match(FIT, /\(window\.requestAnimationFrame \|\| \(\(f\) => setTimeout\(f, 16\)\)\)\(fitRow\);/, 'each fitting goes through it');
   assert.match(FIT, /const m = look\(\(tools\.dataset\.lowered \|\| ''\)\.split\(' '\)\.filter\(Boolean\)\);/, 'the model\'s line read with the steps fit() took');
   assert.ok(!/mapUp|raiseMap/.test(FIT.slice(FIT.indexOf('function fit() {'), FIT.indexOf('function fitRow() {'))), 'fit() itself, which every page runs, does not touch the mark');

@@ -43,8 +43,10 @@
  * on that line with the model's name cut short no more than before and its own words whole. A pill there only for the
  * commands the running turn runs (#background data-turn-only, chat.js) that does not go up is left out of the row
  * (#tools data-map-off) rather than given a line of its own: it comes and goes with each of those commands, and a line
- * of its own would lift the buttons as each starts and drop them as it ends. In a wider box codex-chrome.js keeps the
- * same mark.
+ * of its own would lift the buttons as each starts and drop them as it ends. A pill the host's map has of its own whose
+ * words the running turn's commands make longer (its summary's .cx-pill-own, chat.js) is placed with its words without
+ * them (#tools data-turn-off), and keeps its longer words only where they land where those did, whole. In a wider box
+ * codex-chrome.js keeps the same marks.
  *
  * A wider box's row, on a Claude Code or OpenCode page, is fitted as the panel's new look picks its footer's fit stage:
  * as it is where its parts fit on its line; else squeezed (#tools data-fit="1", claude-composer-footer.css: no gaps,
@@ -312,23 +314,44 @@
   const mapOff = (on) => {
     if (on) { if (tools.dataset.mapOff === undefined) tools.dataset.mapOff = ''; } else if (tools.dataset.mapOff !== undefined) delete tools.dataset.mapOff;
   };
+  /* The pill's words without the running turn's commands in place of its whole words (codex-chrome.css), set and
+     cleared as data-map-off is. */
+  const turnOff = (on) => {
+    if (on) { if (tools.dataset.turnOff === undefined) tools.dataset.turnOff = ''; } else if (tools.dataset.turnOff !== undefined) delete tools.dataset.turnOff;
+  };
   /* The pill up where the model's line, read again with the steps fit() took, has room left for it whole; back where it
-     lands off that line, with the model's name cut short more than before or its own words cut. A pill there only for
-     the running turn's commands that does not go up is left out of the row, unless it is open or has the keyboard. */
-  function raiseMap() {
-    if (!shown(map) || map.classList.contains('solo')) return;
-    const passing = map.hasAttribute('data-turn-only') && !map.open && !map.contains(document.activeElement);
+     lands off that line, with the model's name cut short more than before or its own words cut. Whether it is up. */
+  function liftMap() {
     const m = look((tools.dataset.lowered || '').split(' ').filter(Boolean));
     const c = getComputedStyle(map), b = map.getBoundingClientRect();
-    if (!F.mapFits(b.width + px(c.marginLeft) + px(c.marginRight) + px(getComputedStyle(tools).columnGap), m.free)) { if (passing) mapOff(true); return; }
+    if (!F.mapFits(b.width + px(c.marginLeft) + px(c.marginRight) + px(getComputedStyle(tools).columnGap), m.free)) return false;
     const model = tools.querySelector('.model-pill');
     const before = cutBy(model);
     mapUp(true);
     const mb = model.getBoundingClientRect(), pb = map.getBoundingClientRect();
     if (!(pb.top < mb.bottom && pb.bottom > mb.top) || cutBy(model) > before || overflow(map.querySelector('summary')) > 0) {
       mapUp(false);
-      if (passing) mapOff(true);
+      return false;
     }
+    return true;
+  }
+  /* The pill placed (liftMap). A pill there only for the running turn's commands that does not go up is left out of the
+     row; one whose words those commands make longer is placed with its words without them, and keeps the longer words
+     where they land where those did, whole; neither while it is open or has the keyboard. */
+  function raiseMap() {
+    if (!shown(map) || map.classList.contains('solo')) return;
+    const hold = !map.open && !map.contains(document.activeElement);
+    const sum = map.querySelector('summary');
+    const longer = hold && !!sum && !!sum.querySelector(':scope > .cx-pill-own');
+    if (longer) turnOff(true);
+    const up = liftMap();
+    if (!up && hold && map.hasAttribute('data-turn-only')) mapOff(true);
+    if (!longer) return;
+    turnOff(false);
+    mapUp(false);
+    if (liftMap() === up && overflow(sum) === 0) return;
+    mapUp(up);
+    turnOff(true);
   }
 
   let queued = false;
@@ -351,7 +374,7 @@
   function fitRow() {
     const box = !!map && narrow();
     if (map) mapUp(false);
-    if (box) mapOff(false);
+    if (box) { mapOff(false); turnOff(false); }
     fit();
     if (box) raiseMap();
   }
