@@ -772,9 +772,8 @@ body:not([data-off~="timestamps"]) #log .msg.user :is(.meta, .bubble)::before {
   line-height: 1.5;
   vertical-align: baseline;
 }
-/* A folded message on any agent's page fades out over its last 1.2em, and Show more is under it at its
-   right, 24px high or the chat's line and 3px, a pixel over the words and 3px out at the right and the bottom, as the
-   Claude Code panel's new look draws its fold. */
+/* A folded message on any agent's page fades out over its last 1.2em, as the Claude Code panel's new look draws its
+   fold; Show more lies over the right end of that last line, taking no row of its own (claude-own-message.css). */
 body .msg.user .fold-clip.folded {
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 1.2em), transparent);
@@ -788,13 +787,6 @@ body .msg.user .fold-clip.folded {
 body .msg.user .fold-clip.folded.all-shown {
   -webkit-mask-image: none;
   mask-image: none;
-}
-body .msg.user .fold-more {
-  position: static;
-  box-sizing: border-box;
-  min-height: max(24px, calc(var(--vscode-chat-font-size, 13px) * 1.5 + 3px));
-  margin: -1px -3px -3px auto;
-  padding: 0 4px 0 7px;
 }
 
 /* A message a supervisor passed on for you is yours, drawn as your own are, with small grey words under it naming the

@@ -179,7 +179,24 @@ function needsOf(d) {
   }
   const quiet = new Set((Array.isArray(d.quiet) ? d.quiet.slice(0, MAX_ITEMS) : [])
     .filter((p) => Array.isArray(p) && typeof p[0] === 'string' && typeof p[1] === 'string').map((p) => keyOf(p[0], p[1])));
-  return { project, rows, quiet };
+  /* What the window's session list knows of the conversations it shows (setNeeds `facts`): key -> { procs, createdAt,
+     archived }, with the pid domain of the machine it runs on, `domain`, whose process ids they are. */
+  const facts = new Map();
+  for (const raw of Array.isArray(d.facts) ? d.facts.slice(0, MAX_ITEMS) : []) {
+    if (!raw || typeof raw.sourceId !== 'string' || typeof raw.sessionId !== 'string') continue;
+    facts.set(keyOf(raw.sourceId, raw.sessionId), { procs: procsOf(raw.procs), createdAt: Number(raw.createdAt) > 0 ? Number(raw.createdAt) : 0, archived: raw.archived === true });
+  }
+  return { project, rows, quiet, facts, domain: typeof d.domain === 'string' ? d.domain.slice(0, 200) : '' };
+}
+
+/* A session list row's processes as a window's file keeps them, at most 8: { pid, startedAt, kind, label, host?, idle?,
+   copy? }. */
+const PROC_KINDS = ['here', 'vscode', 'terminal', 'desktop', 'exec', 'other'];
+function procsOf(v) {
+  return (Array.isArray(v) ? v : []).slice(0, 8).filter((p) => p && Number.isInteger(p.pid) && p.pid > 0).map((p) => Object.assign(
+    { pid: p.pid, startedAt: Number(p.startedAt) > 0 ? Number(p.startedAt) : 0, kind: PROC_KINDS.includes(p.kind) ? p.kind : 'other', label: clip(p.label, 80) },
+    Number.isInteger(p.host) && p.host > 0 ? { host: p.host } : {}, p.idle === true ? { idle: true } : {},
+    p.copy === 'stale' || p.copy === 'current' ? { copy: p.copy } : {}));
 }
 
 /*
@@ -376,14 +393,19 @@ function createAttention({ dir = path.join(sharedHome(), ATTENTION_DIR), windowI
   }
 
   /* `rows` as the session list's needing() gives them, `quiet` the [sourceId, sessionId] of the rows it would count but
-     hides, `project` the label the list gives the window's project. */
-  function setNeeds({ project = '', rows = [], quiet = [] } = {}) {
+     hides, `project` the label the list gives the window's project. `facts` is what the list knows of the conversations
+     this window shows, [{ sourceId, sessionId, procs, createdAt, archived }], for the Supervisor panel of a window
+     whose own list has no row of them (src/supervisors/window.js), and `domain` the pid domain of this machine. */
+  function setNeeds({ project = '', rows = [], quiet = [], facts = [], domain = '' } = {}) {
     if (closed) return;
     ownNeeds = { project: clip(project, MAX_PROJECT),
       needs: (rows || []).slice(0, MAX_ITEMS).map((r) => ({ sourceId: String(r.sourceId), sessionId: String(r.sessionId), title: clip(r.title, MAX_TITLE),
         cwd: typeof r.cwd === 'string' ? r.cwd : '', dialog: r.dialog === true, questions: Number.isInteger(r.questions) && r.questions > 0 ? r.questions : 0,
         waitingFor: waitReason.reasonOf(r.waitingFor) })),
-      quiet: (quiet || []).slice(0, MAX_ITEMS).filter((p) => Array.isArray(p)).map((p) => [String(p[0]), String(p[1])]) };
+      quiet: (quiet || []).slice(0, MAX_ITEMS).filter((p) => Array.isArray(p)).map((p) => [String(p[0]), String(p[1])]),
+      ...(facts && facts.length ? { domain: String(domain || '').slice(0, 200), facts: facts.slice(0, MAX_ITEMS).filter((f) => f && f.sourceId && f.sessionId)
+        .map((f) => Object.assign({ sourceId: String(f.sourceId), sessionId: String(f.sessionId) }, procsOf(f.procs).length ? { procs: procsOf(f.procs) } : {},
+          Number(f.createdAt) > 0 ? { createdAt: Number(f.createdAt) } : {}, f.archived === true ? { archived: true } : {})) } : {}) };
     write();
   }
 
