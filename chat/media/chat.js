@@ -2815,7 +2815,6 @@
   const pageHead = $('pageHead');
   const headTitle = pageHead ? pageHead.querySelector('.page-title') : null;
   const headMarks = $('headMarks');
-  const headHistory = $('headHistory');
   /* The settings shown next to the model, by the id the conversation's options() gives them. */
   const optionSels = { mode: $('mode'), effort: $('effort'), channel: $('channel') };
   /* Codex's Plan and IDE context toggles beside the model, and its question once a plan is proposed. */
@@ -10371,19 +10370,6 @@
   historyBtn.append(icon('history'));
   infoBtn.before(historyBtn);
   historyBtn.addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'history' }));
-  /* The header's buttons: Bookmarks opens the Bookmarks panel (MP), the history button the folder's other conversations
-     under the header, its right edge at the buttons', and New conversation runs /new. Without the history list's script
-     the host's /history opens it. A header in the sidebar has Bookmarks alone, the view's title bar the other two. */
-  if (headHistory) {
-    headHistory.addEventListener('click', () => {
-      const H = window.ChatHistory;
-      if (!H) { api.postMessage({ type: 'pageCommand', name: 'history' }); return; }
-      if (H.isOpen()) { H.close(); return; }
-      const acts = headHistory.parentElement.getBoundingClientRect();
-      H.open('top', { top: Math.round(pageHead.getBoundingClientRect().bottom + 4), right: Math.max(8, Math.round(window.innerWidth - acts.right)) });
-    });
-    $('headNew').addEventListener('click', () => api.postMessage({ type: 'pageCommand', name: 'new' }));
-  }
   /* The conversation's title in the header, cut short with an ellipsis where it does not fit, whole in its hover; none
      before the conversation has one. */
   /* A Claude Code or OpenCode conversation's title is a button that renames it (claude-page-head.js), through the

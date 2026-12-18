@@ -146,9 +146,9 @@ The banner stays until you select its **x**, add files again or send the message
 
 ### Finding your way in a conversation
 
-A chat tab shows the conversation title in bold on the left of its header. On the right are **Bookmarks**, the history button and **New conversation**. In the sidebar, a Claude Code or OpenCode page shows only the title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
+A chat tab shows the conversation title in bold on the left of its header and **Bookmarks** on the right. To open another conversation, use the **Conversations** sidebar; to start one, use the **Conversations** sidebar or the buttons in the editor's title bar. In the sidebar, a Claude Code or OpenCode page shows the same title and **Bookmarks** at the top, once the conversation has a title; the history button and **New conversation** are in the view's title bar. A Codex page in the sidebar has its own header above the log, with **Chat actions**, **Recent chats**, **Settings** and **New chat**; see [Codex](codex.md#the-header-and-reply-menu).
 
-In Codex, the header also has **Chat actions** and **Settings** before **Bookmarks**. The history button turns while a Codex conversation is in progress. See [Codex](codex.md).
+In Codex, the header also has **Chat actions** and **Settings** before **Bookmarks**. See [Codex](codex.md).
 
 Under the message box, **+**, **/**, the context ring and the model are on the left, and the information button, **Focus** button, note button, mode and send button are on the right. In Codex, the approval mode takes the place of the permission mode.
 
@@ -168,7 +168,7 @@ Drag the panel's left edge to resize it. The width you choose stays in place aft
 
 The handle on the rail at the right edge of the page lists your messages. In the sidebar, which has no **Bookmarks** panel, the list also includes your bookmarked replies. When no text field has focus, press `,` for your previous message or `.` for your next message. Navigation stops at your last message, and the keys do nothing when `agentTower.chat.conversationNavigation` is off.
 
-Select the history button to see your conversations just below the header; `/history` shows the same list above the message box. The list marks conversations that are running or waiting for you. **New conversation** and `/new` start a conversation.
+`/history` shows your conversations above the message box, and in the sidebar the history button in the view's title bar shows them at the top of the page. The list marks conversations that are running or waiting for you. `/new` starts a conversation.
 
 To find words in the conversation, press Ctrl+F (Cmd+F on macOS) in the chat tab.
 
