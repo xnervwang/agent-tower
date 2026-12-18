@@ -10,10 +10,9 @@
  * Claude Code stop loading the plugin, and the next mode load it again.
  *
  * Claude Code may load the plugin from another marketplace too. A copy no installed extension keeps, which an
- * extension's uninstall can leave behind, is disabled first (dropStrays()), and this one loaded in its place. While
- * Claude Code loads one an installed extension keeps (others()), this one is not registered beside it, or is disabled
- * when it is registered already, and enabled again once the other is gone: a conversation does not run both copies'
- * hooks. Either is told once in a notice. A pass also runs a few seconds after an extension is installed or
+ * extension's uninstall can leave behind, is disabled first (dropStrays()), and so is one of an extension Agent Tower
+ * replaces, installed or not (src/claude-workplan kept()); this one is registered and loaded whatever else Claude Code
+ * loads. A disabled copy is told once in a notice. A pass also runs a few seconds after an extension is installed or
  * uninstalled in this window, and after Claude Code's record of installed plugins changes (read every WATCH_MS), as it
  * does when another extension starting beside this one registers its copy.
  *
@@ -165,20 +164,15 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     log(python ? `Claude Code work plan Python: ${python.executable} (${python.version})` : 'Claude Code work plan Python: none found');
   }
 
-  /* The token mode, and the other copies Claude Code loads: any still loaded keeps this one off. */
+  /* The token mode. The plans are read from another copy Claude Code loads only while the mode keeps this one off. */
   async function followMode() {
-    const other = plan.copiesLoaded(config);
-    const r = await plan.follow({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), others: other, claude: program(), env, config });
+    const r = await plan.follow({ unload: tokenMode.unloadsPlugin(tokenMode.modeNow(vscode)), claude: program(), env, config });
     const mode = tokenMode.labelOf(tokenMode.modeNow(vscode));
-    if (r === 'yielded') log(`Claude Code work plan: Claude Code loads ${other.join(' and ')}, so this copy is disabled beside it`);
-    else if (r === 'loaded') log(`Claude Code work plan: loaded again, as neither the token mode (${mode}) nor another copy keeps it off`);
+    if (r === 'loaded') log(`Claude Code work plan: loaded again, as the token mode (${mode}) does not keep it off`);
     else if (r !== 'left') log(`Claude Code work plan: the token mode is ${mode}: ${r}`);
-    readFrom(other);
+    readFrom(plan.copiesLoaded(config));
     return r;
   }
-
-  const notBeside = (other) => `Claude Code loads ${other.join(' and ')}, so this copy is not registered beside it`;
-  const tellBeside = (other) => tellOnce(`beside:${other.join(',')}`, `Claude Code loads ${other.join(' and ')}, the work plan plugin of another extension, so Agent Tower's is not loaded beside it. Agent Tower shows the plans that plugin keeps, and leaves them to it.`);
 
   /* One pass; a pass already running is waited for rather than run twice. Resolves to the registration's answer, or
      null when nothing was registered. */
@@ -193,13 +187,6 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
         tellOnce(`strays:${strays.dropped.join(',')}`, `Claude Code was loading ${strays.dropped.join(' and ')}, a work plan plugin no installed extension keeps up to date. It is disabled, and Agent Tower's work plan plugin is loaded instead in the Claude Code conversations started from now on.`);
       }
       for (const l of strays.left) log(`Claude Code work plan: disabling ${l.ref} failed: ${l.said}`);
-      const other = plan.copiesLoaded(config);
-      if (other.length && !plan.listed(config, plan.REF)) {
-        said('the plugin', { ok: false, step: 'registering the plugin', said: notBeside(other) });
-        tellBeside(other);
-        readFrom(other);
-        return null;
-      }
       const reg = await plan.register({ claude: program(), env, config, home, python });
       if (!reg.ok || reg.changed) said('the plugin', reg);
       /* The plans taken from the copies Claude Code Plus's uninstall left (chat/src/claude-workplan/index.js takeCopies). */
@@ -213,11 +200,7 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
       }
       writeSettings();
       writeZone(zone());
-      const followed = await followMode();
-      if (followed === 'yielded') {
-        said('the plugin', { ok: false, step: 'loading the plugin', said: `Claude Code loads ${other.join(' and ')}, so this copy is disabled beside it` });
-        tellBeside(other);
-      }
+      await followMode();
       sweep();
       return reg;
     })().catch((e) => { log(`Claude Code work plan: ${(e && e.message) || e}`); return null; }).finally(() => { running = null; });
@@ -244,12 +227,10 @@ function createClaudeWorkPlan({ vscode, storage, log = () => {}, zone = () => ''
     return r;
   }
   /* Install the Work Plan Plugin for Claude Code: staged, registered and enabled again. Resolves to register()'s
-     answer; a copy from another marketplace that Claude Code loads is left alone, as a pass leaves it. */
+     answer. */
   async function load() {
     if (!trusted()) return { ok: false, step: 'registering the plugin', said: 'this workspace is not trusted' };
     if (!python) await locate();
-    const other = plan.copiesLoaded(config);
-    if (other.length) return { ok: false, step: 'registering the plugin', said: notBeside(other) };
     const r = await plan.load({ claude: program(), env, config, home, python });
     said('installing the plugin', r);
     writeSettings();

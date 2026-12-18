@@ -73,10 +73,10 @@ test('a pass that takes the plans Claude Code Plus\'s uninstall copied out says 
   t.plan.dispose();
 });
 
-test('while Claude Code loads another copy of the plugin, a pass registers nothing and writes nothing for the hooks', async () => {
+test('while Claude Code loads another copy of the plugin, a pass still registers this one and writes config.json for the hooks', async () => {
   const t = make({ other: 'agent-work-plan@another-market' });
   await t.plan.start();
-  assert.deepEqual([t.calls(), fs.existsSync(cw.planDir(t.config)), /agent-work-plan@another-market/.test((t.plan.problem() || {}).said || '')], [[], false, true]);
+  assert.deepEqual([t.calls().includes(`plugin install ${cw.REF}`), fs.existsSync(path.join(cw.planDir(t.config), 'config.json')), t.plan.problem()], [true, true, null]);
   t.plan.dispose();
 });
 
@@ -231,47 +231,42 @@ test('a copy left registered by an extension no longer installed is disabled, th
   t.plan.dispose();
 });
 
-test('a copy an installed extension keeps blocks the registration, its plans are read from its folder, and the user is told so', async () => {
+test('a copy an installed extension keeps does not hold this one back: this one is registered and loaded beside it, and its own plans are read', async () => {
   const other = 'agent-work-plan@kept-market';
   const t = withCopies({ [other]: storageOf('pub.installed') }, (id) => id === 'pub.installed');
-  let fired = 0;
-  t.plan.onDidChangePlansFrom(() => fired++);
   await t.plan.start();
-  assert.deepEqual([t.calls(), cw.listed(t.config, cw.REF)], [[], false]);
-  assert.match((t.plan.problem() || {}).said || '', /not registered beside it/);
-  assert.equal(t.control.state.said.filter((s) => /Agent Tower shows the plans that plugin keeps, and leaves them to it/.test(s.message)).length, 1);
-  assert.deepEqual([t.plan.plansFrom(), fired], [[path.join(t.config, 'plugins', 'data', 'agent-work-plan-kept-market')], 1],
-    'the plans are read from the data folder Claude Code gives that copy, and the change is told once');
-  assert.equal(fs.existsSync(path.join(t.config, 'plugins', 'data', 'agent-work-plan-kept-market')), false, 'nothing makes that folder');
-  await t.plan.sync();
-  assert.equal(fired, 1, 'a pass that finds the same is not told again');
+  assert.deepEqual([cw.listed(t.config, cw.REF), cw.enabledIn(t.config, cw.REF), cw.enabledIn(t.config, other)], [true, true, true],
+    'this copy is registered and loaded, and the kept one is left as it is');
+  assert.equal(t.plan.problem(), null);
+  assert.equal(t.control.state.said.filter((s) => s.message.includes(other)).length, 0, 'nothing is said about the kept copy');
+  assert.deepEqual(t.plan.plansFrom(), [], 'the plans are this copy\'s');
   t.plan.dispose();
 });
 
-test('a copy an installed extension keeps that turns up after this one is registered has this one disabled, and enabled again once it goes', async () => {
+test('a copy one of the extensions Agent Tower replaces registered is disabled even while that extension is installed, and this one loaded in its place', async () => {
+  const old = 'agent-work-plan@claude-code-plus';
+  const t = withCopies({ [old]: storageOf('xnervwang.claude-code-plus') }, () => true);
+  await t.plan.start();
+  assert.deepEqual([cw.enabledIn(t.config, old), cw.listed(t.config, cw.REF), cw.enabledIn(t.config, cw.REF)], [false, true, true]);
+  assert.ok(t.calls().includes(`plugin disable ${old}`));
+  t.plan.dispose();
+});
+
+test('a copy an earlier build disabled this one beside is loaded again by the next pass, and its mark taken away', async () => {
   const t = withCopies({});
   await t.plan.start();
-  assert.equal(cw.enabledIn(t.config, cw.REF), true);
   const other = 'agent-work-plan@kept-market';
   const r = JSON.parse(fs.readFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), 'utf8'));
   r.plugins[other] = [{ scope: 'user' }];
   fs.writeFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), JSON.stringify(r));
   fs.writeFileSync(path.join(t.config, 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'kept-market': { source: { source: 'directory', path: t.root } } }));
-  assert.deepEqual(t.plan.plansFrom(), [], 'while this copy is loaded its own plans are read');
-  await t.plan.sync();
-  assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER))], [false, true]);
-  assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
-  assert.match((t.plan.problem() || {}).said || '', /disabled beside it/);
-  assert.deepEqual(t.plan.plansFrom(), [cw.dataDirOf(other, t.config)], 'once disabled beside the other copy, the plans are read from that copy\'s folder');
-  t.control.setConfig('agentTower.tokenMode', 'essential');
-  await new Promise((res) => setTimeout(res, 300));
-  assert.equal(cw.enabledIn(t.config, cw.REF), false, 'a change of mode does not load it beside the other copy');
-  const s = JSON.parse(fs.readFileSync(path.join(t.config, 'settings.json'), 'utf8'));
-  s.enabledPlugins[other] = false;
+  const s = json(path.join(t.config, 'settings.json')) || {};
+  s.enabledPlugins = Object.assign({}, s.enabledPlugins, { [cw.REF]: false });
   fs.writeFileSync(path.join(t.config, 'settings.json'), JSON.stringify(s));
+  fs.writeFileSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER), 'an earlier build\n');
   await t.plan.sync();
-  assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER))], [true, false]);
-  assert.deepEqual(t.plan.plansFrom(), [], 'and enabled again, its own plans are read again');
+  assert.deepEqual([cw.enabledIn(t.config, cw.REF), fs.existsSync(path.join(cw.planDir(t.config), cw.YIELDED_MARKER)), cw.enabledIn(t.config, other)], [true, false, true]);
+  assert.deepEqual(t.plan.plansFrom(), [], 'loaded again, its own plans are read');
   t.plan.dispose();
 });
 
@@ -294,15 +289,14 @@ test('an extension installed or uninstalled in this window runs a pass a few sec
   const extensions = { getExtension: () => undefined, onDidChange: (fn) => { listeners.push(fn); return { dispose() {} }; } };
   const t = withCopies({ [stray]: storageOf('pub.going') }, (id) => id === 'pub.going' && present, { vscode: { extensions }, opts: { soonMs: 50 } });
   await t.plan.start();
-  assert.equal(cw.listed(t.config, cw.REF), false, 'not registered while the other copy\'s extension is installed');
+  assert.deepEqual([cw.listed(t.config, cw.REF), cw.enabledIn(t.config, stray)], [true, true], 'registered beside the other copy while its extension is installed');
   present = false;
   for (const fn of listeners) fn();
-  assert.ok(await until(() => cw.listed(t.config, cw.REF)), 'registered soon after the extension went');
-  assert.equal(cw.enabledIn(t.config, stray), false);
+  assert.ok(await until(() => !cw.enabledIn(t.config, stray)), 'the other copy is disabled soon after its extension went');
   t.plan.dispose();
 });
 
-test('another extension registering its copy beside this one has this one disabled a few seconds later, without waiting for the next pass', async () => {
+test('another extension registering its copy beside this one leaves this one loaded', async () => {
   const t = withCopies({}, () => true, { opts: { soonMs: 50, watchMs: 100 } });
   await t.plan.start();
   assert.equal(cw.enabledIn(t.config, cw.REF), true);
@@ -312,8 +306,9 @@ test('another extension registering its copy beside this one has this one disabl
   r.plugins[other] = [{ scope: 'user' }];
   fs.writeFileSync(path.join(t.config, 'plugins', 'installed_plugins.json'), JSON.stringify(r, null, 2));
   fs.writeFileSync(path.join(t.config, 'plugins', 'known_marketplaces.json'), JSON.stringify({ 'kept-market': { source: { source: 'directory', path: storageOf('pub.beside') } } }));
-  assert.ok(await until(() => !cw.enabledIn(t.config, cw.REF)), 'disabled once the record of installed plugins changed');
-  assert.ok(t.calls().includes(`plugin disable ${cw.REF}`));
+  await new Promise((res) => setTimeout(res, 600));
+  assert.equal(cw.enabledIn(t.config, cw.REF), true, 'still loaded after the record of installed plugins changed');
+  assert.ok(!t.calls().includes(`plugin disable ${cw.REF}`));
   t.plan.dispose();
 });
 
