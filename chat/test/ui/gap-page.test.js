@@ -133,7 +133,7 @@ test('a page drawn again from scratch folds its long messages after one layout, 
 test('a conversation drawn again from scratch is scrolled to its end once, then the rows above are added one slice per frame', () => {
   const reset = /if \(m\.type === 'reset'\) \{([\s\S]*?)\} else if \(m\.type === 'update'\)/.exec(PAGE)[1];
   assert.equal((reset.match(/scrollEnd\(\)/g) || []).length, 1, 'one scroll while the message is handled');
-  assert.match(reset, /stick = true;\n\s*showStaged\(performance\.now\(\) \+ SLICE_MS\);\n\s*scrollEnd\(\);\n\s*\}\n\s*\}\);\n\s*$/, 'after the first slice, once its rows are made');
+  assert.match(reset, /stick = true;\n\s*showStaged\(performance\.now\(\) \+ SLICE_MS\);\n\s*scrollEnd\(\);\n\s*\}\n(?:\s*\/\*[^*]*\*\/\n\s*letWelcomeShow\(\);\n)?\s*\}\);\n\s*$/, 'after the first slice, once its rows are made');
   assert.match(reset, /staged\.replaceChildren\(\);/);
   assert.match(reset, /makeRows\(m\.items \|\| \[\], \(\) => \{\n\s*log\.replaceChildren\(\);/);
   assert.match(PAGE, /if \(item\.kind !== 'figures'\) \(resetting \? staged : log\)\.appendChild\(entry\.el\);/, 'the rows are kept in staged, outside the page');

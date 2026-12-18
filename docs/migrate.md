@@ -77,7 +77,7 @@ Select **Don't Show Again** to stop the warning for those releases of the extens
 
 If you used Claude Code Plus, Agent Tower copies the user settings you changed to its own equivalents the next time it starts. For example, `claudeCodePlus.show.timestamps` becomes `agentTower.chat.timestamps`, and `claudeCodePlus.show.toc` becomes `agentTower.chat.conversationNavigation`. Agent Tower copies each setting once, and only if you have not set its new setting yourself. A setting you later put back to its default stays there, and Claude Code Plus keeps its own values.
 
-Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting goes to the setting of the same name under `agentTower.chat`. Each `agentPlus.*` setting goes to the setting of the same name under `agentTower`: `agentPlus.tokenMode` becomes `agentTower.tokenMode`.
+Agent Tower copies `codexPlus.*` settings the same way: `codexPlus.skillsListBudget` becomes `agentTower.chat.codex.skillsListBudget`. Each `opencodeAgentPlus.*` setting, with [two exceptions](#your-opencode-agent-plus-settings), goes to the setting of the same name under `agentTower.chat`. Each `agentPlus.*` setting goes to the setting of the same name under `agentTower`: `agentPlus.tokenMode` becomes `agentTower.tokenMode`.
 
 If you're switching from Agent Plus to Agent Tower, all 22 Agent Plus commands have the same names in Agent Tower except for the prefix: `agentPlus.` becomes `agentTower.`. The same change applies to the context keys your Agent Plus keyboard shortcuts use in `when` clauses.
 
@@ -227,9 +227,9 @@ Agent Tower copies each `opencodeAgentPlus.*` setting you changed to the setting
 | Setting | In Agent Tower |
 | --- | --- |
 | `opencodeAgentPlus.loadRestoredTabs` | Not copied: Agent Tower has no such setting |
-| `opencodeAgentPlus.model` | Copied only when it names an OpenCode model, not a `claude/...` or `codex/...` one |
+| `opencodeAgentPlus.model` | Copied as the model new OpenCode conversations start with, not to `agentTower.chat.model`. Copied only if it names an OpenCode model, not a `claude/...` or `codex/...` one, and you haven't chosen an OpenCode model in Agent Tower |
 
-With `agentTower.chat.engine` set to `auto` and an OpenCode model in `agentTower.chat.model`, **New Conversation** starts OpenCode.
+The copied model doesn't change which agent **New Conversation** starts.
 
 ### A copy downloaded with OpenCode Agent Plus
 

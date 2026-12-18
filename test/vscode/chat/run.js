@@ -1038,20 +1038,19 @@ async function main() {
         });
         check(!!dayLine && !dayLine.day && /^\d\d:\d\d:\d\d$/.test(dayLine.time) && dayLine.timeShown && dayLine.timeFirst && dayLine.thinkTimeShown,
           "as in the Claude Code panel's new look, no date line over the conversation's first message; your message's time in front of its first line and a thinking row's time", dayLine);
-        /* Over each call: its times, its delay after the message and the figures of the
-           reply that made it, here the usage that came after read_file. */
+        /* No line of times over a call, as the Claude Code panel's new look draws a call's row (chat.css): the row's
+           time line is there, no higher than nothing, for the line down the turn's steps. */
         const callLine = await chat.evaluate(() => {
           const r = [...document.querySelectorAll('#log .tool')].find((e) => e.querySelector('.tool-name').textContent === 'read_file');
           const m = r && r.querySelector(':scope > .meta');
           const part = (sel) => { const e = m && m.querySelector(sel); return e && e.getClientRects().length ? e.textContent : null; };
-          return m ? { shown: m.getClientRects().length > 0, time: part('.time'), delay: part('.elapsed'), figures: part('.call-figures'),
+          return m ? { shown: m.getBoundingClientRect().height > 0, time: part('.time'), delay: part('.elapsed'), figures: part('.call-figures'),
             aboveHead: m.getBoundingClientRect().bottom <= r.querySelector('.tool-head').getBoundingClientRect().top + 1, turnFigures: document.querySelectorAll('#log .figures').length } : null;
         });
-        check(!!callLine && callLine.shown && /→\d\d:\d\d:\d\d$/.test(callLine.time || '') && /^\d+s$/.test(callLine.delay || '')
-          && /^ctx 14% · cost \$0\.01 · \S/.test(callLine.figures || '') && callLine.aboveHead && callLine.turnFigures === 0,
-          "a call's row has a line above it with its times, its delay and the figures of the reply that made it (ctx 14% · cost $0.01 · the model), not counted as a turn's figures", callLine);
+        check(!!callLine && !callLine.shown && callLine.turnFigures === 0,
+          "a call's row has no line of times over its name, as the Claude Code panel's new look draws it, and no turn's figures yet", callLine);
         await shot('03-permission', { features: ['streamed reply', 'tool rows', 'permission request'],
-          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the two dots joined by a thin line. Each of these two rows has a small grey line over its name, beside its dot: its time, how long after the message it came, and figures such as "ctx 14% · cost $0.01" and the model. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Yes (filled), 2 Yes, and don\'t ask again, 3 No with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
+          expect: 'At the top the user message "Hello there, please fix the failing test" in a box with a blue bar down its left edge, with no date line above it and its time in small grey type in front of its words. Below it a thinking row with a dot, its small grey time, how long after the message it came and the model ("· fake-small"), then "Thought for" and a number of seconds, then the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then a read_file row (green dot, nothing at its right) and an edit_file row waiting on the request (a grey dot, not blue, and nothing after "sum.js"), the two dots joined by a thin line. Neither row has a line of times over its name. Right above the message box a raised permission box with a thin edge: "Allow edit_file?" in bold with a small down-pointing arrow at the right end of that row, then the change itself (one red line, one green line, with line numbers), then unframed numbered rows 1 Yes (filled), 2 Yes, and don\'t ask again, 3 No with a small grey "Esc" at its right end, a fourth row of 4 and a box whose grey placeholder reads "Tell OpenCode what to do instead", and under them a small grey "View diff" with no fill.',
           part: '#workbench\\.parts\\.editor' });
         // 3a. Folding a permission request with its arrow, across a reload of the page.
         if (asked) {
@@ -1139,7 +1138,7 @@ async function main() {
           && replyLine.replyLines.length > 0 && replyLine.replyLines.every((d) => !d.remark && d.line === 'none'),
           "the line down the reply's steps runs from 7px under the first one's dot to 7px over the last one's, not to the bottom of the last row, as in the Claude Code panel's new look, and none of its words are on it, the one line before a call included", replyLine);
         await shot('04-reply', { features: ['reply', 'reply figures'],
-          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought" (the page was reloaded while the request waited, and the reloaded page has no number of seconds for it), the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then the read_file and edit_file rows, each with a dot, their two dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
+          expect: 'Below your message\'s box a thinking row with a dot that reads "Thought for" and a number of seconds, kept though the page was reloaded while the request waited, the reply "I\'ll look at the test first." with no dot, its words at the column\'s left edge and its time, delay and the model in small grey type on the line under them, then the read_file and edit_file rows, each with a dot, their two dots joined by a thin line that stops at the last one. The request allowed once has no row of its own: the edit_file row has "+1 -1" and a down arrow at its right end and is open on its change side by side, the old line in red on the left and the new one in green on the right, each with its line number, and no OUT line. Last, the reply "Fixed: sum subtracted instead of adding.", its first line starting with its time and the turn\'s figures (a duration, ctx, "cost" and an amount, and the model name) in small grey type, then a one-line code block with no language name over it and only a copy button at its right, and under the reply two small icons, Copy and Bookmark, and nothing else on that line.',
           part: '#workbench\\.parts\\.editor' });
 
         // 4z. Rename from the chat tab's menu: the tab, the page and the list show the new title.
@@ -3923,6 +3922,10 @@ async function main() {
     if (!real && step('t7-bg-ring')) await require('./lib/t7-bg-ring').run({ page, call, check, shot, until, sleep, folder: p.folder, root, reload: w.reload });
     if (!real && step('t7-bg-map')) await require('./lib/t7-bg-map').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t7-bg-ends')) await require('./lib/t7-bg-ends').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+    /* Old Claude Code conversations that left a claude --bg session or a detached command behind, opened with the end
+       notices set each way, again after a window reload, and a session started while one is open that then ends, on the
+       stand-in claude program: opening starts no turn, and an end is told once (lib/claude-old-bg-open.js). */
+    if (!real && step('claude-old-bg-open')) await require('./lib/claude-old-bg-open').run({ page, call, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, home: p.home, out: OUT, corpus });
     if (!real && step('t7-bg-focus')) await require('./lib/t7-bg-focus').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-picks')) await require('./lib/t1-menu').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('t1-menu-account')) await require('./lib/t1-menu-account').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -3954,6 +3957,8 @@ async function main() {
     if (!real && step('b44-earlysend')) await require('./lib/b44-earlysend').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (step('part-broken')) await require('./lib/part-broken').run({ page, call, check, shot, until, sleep, frameWith, real, logs: path.join(p.user, 'logs'), id: ID });
     if (!real && step('opencode-find')) await require('./lib/opencode-find').run({ page, call, check, shot, until, sleep, frameWith });
+    if (!real && step('opencode-layout')) await require('./lib/opencode-layout').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, front, folder: p.folder, out: OUT });
+    if (!real && step('opencode-memory')) await require('./lib/opencode-memory').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, folder: p.folder, root, home: p.home, chatHome: p.agentHome, user: p.user, chatUris, front });
     if (!real && step('claude-look-sizes')) await require('./lib/claude-look-sizes').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
     if (!real && step('narrow-menus')) await require('./lib/narrow-menus').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder, root });
     if (!real && step('claude-signin-look')) await require('./lib/t5-signin-look').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
@@ -4019,6 +4024,7 @@ async function main() {
       }
     }
     if (!real && step('shared-page')) await require('./lib/shared-page').run({ page, call, ext, check, shot, until, sleep, frameWith, folder: p.folder });
+    if (!real && step('new-once')) await require('./lib/new-once').run({ page, call, ext, check, until, sleep });
     if (!real && step('timeline-rows')) await require('./lib/timeline-rows').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('page-files')) await require('./lib/page-files').run({ page, call, check, shot, until, sleep, frameWith });
     if (!real && step('restored-supervisor')) await require('./lib/restored-supervisor').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, plans: path.join(p.agentHome, 'plans') });
@@ -5047,6 +5053,9 @@ async function main() {
     if (!real && step('composer-image-view')) await require('./lib/composer-image-view').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* A Codex conversation opened again with no message sent keeps the time of its last message (lib/cx-reopentime.js). */
     if (!real && step('cx-reopentime')) await require('./lib/cx-reopentime').run({ page, call, ext, check, shot, until, frameWith });
+    /* A conversation with messages opened from its id, on an OpenCode, a Codex and a Claude Code page: from its first frame
+       the page is not a new conversation's empty page (lib/open-flash.js). */
+    if (!real && step('open-flash')) await require('./lib/open-flash').run({ page, call, ext, check, shot, until, sleep, reload: w.reload, folder: p.folder, root, out: OUT });
     /* The rail on the right of a Codex page beside the log's scrollbar, its buttons' sizes and the column ending clear of
        it, on the stand-in app-server (lib/cx-jumpbar.js). */
     if (!real && step('cx-jumpbar-rail')) await require('./lib/cx-jumpbar').run({ page, call, check, shot, until, sleep, frameWith });
@@ -5441,6 +5450,15 @@ async function main() {
     /* An OpenCode conversation's own row in its Agent map takes its tab's dot: ringed while only a command it left in
        the background runs, red while its subagent's request waits on you (lib/opencode-map-me-dot.js). */
     if (!real && step('opencode-map-me-dot')) await require('./lib/opencode-map-me-dot').run({ page, call, ext, check, shot, until });
+    if (!real && step('opencode-steady')) await require('./lib/opencode-steady').run({ page, call, check, shot, until, sleep });
+    /* How an OpenCode page draws each kind of item: your messages and their cards, calls of every kind, requests,
+       questions, errors, quiet turns, compactions and the model in the figures, live and opened again (lib/opencode-items.js). */
+    if (!real && step('opencode-items')) await require('./lib/opencode-items').run({ page, call, check, shot, until, sleep });
+    /* What an OpenCode page does that the steps above read only at rest: the row under the box across widths, the box
+       growing, a message waiting, a request answered, a thinking row, a log scrolled up while a reply streams, frame by
+       frame; a model, an effort and the chimes for whom; a reload of the page; the sidebar opening and switching; and a
+       conversation of the conversation host opened after a reload (lib/opencode-gaps.js). */
+    if (!real && step('opencode-gaps')) await require('./lib/opencode-gaps').run({ page, call, ext, check, shot, until, sleep, frameWith, reload: w.reload, chatHome: p.agentHome, chatUris, front, folder: p.folder, root, out: OUT });
     /* A Codex conversation signed in with ChatGPT on the free plan has Upgrade for higher limits in its Settings menu,
        which asks VS Code to open ChatGPT's pricing page; on the Plus plan it has none (lib/cx-upgrade.js). */
     if (!real && step('cx-upgrade')) await require('./lib/cx-upgrade').run({ page, call, check, shot, until, sleep, frameWith });

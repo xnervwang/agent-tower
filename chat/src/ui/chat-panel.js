@@ -952,6 +952,13 @@ class ChatPanel {
     /* () => [{ id, text }]: the conversation's user messages as its engine has them, which Edit message looks up a
        message sent in this window in (rewind.js messageOf). */
     this.userMessages = typeof opts.userMessages === 'function' ? opts.userMessages : null;
+    /* `opensOnMessages`: true when the conversation has messages that the page is given only after it is made (replay(),
+       adopt()), which html() then builds it for. */
+    this.opensOnMessages = opts.opensOnMessages === true;
+    /* `worktreeMaybe`: true when the conversation's folder is not the workspace's, so that it may be a worktree, whose
+       bar the page is told of only once git has been asked (postWorktree); html() then has the page hold its log back
+       until it is. */
+    this.worktreeMaybe = opts.worktreeMaybe === true;
     this.readOnly = readOnlyOf(opts.readOnly);
     /* A conversation that takes no messages of its own (a Codex sub-agent's, readOnly() saying why) shows its history the
        same way, with that sentence and no Retry. */
@@ -1134,11 +1141,34 @@ class ChatPanel {
     const sideBar = place === 'sidebar';
     const pageHead = engine === 'claude' || engine === 'opencode' ? claudePageHead.html({ sideBar })
       : sideBar ? '' : !this.parentOf() ? claudePageHead.html() : claudePageHead.heading();
+    /* A conversation with messages, in its view or in what it is given once the page is made (`opensOnMessages`), has
+       its page built without the empty page, a new conversation's wordmark, hint and latest conversations: the page
+       draws the messages only once it has loaded and been sent them ('reset'), and until then it would show the empty
+       page in their place. The page shows it again if the conversation it is sent has no row after all (media/chat.js
+       welcomeHeld). */
+    const heldWelcome = this.opensOnMessages === true || rowsIn(this.state);
+    /* What the page holds back while it opens (media/chat.js `opening`), so that nothing it draws then moves once the
+       host's first messages come: the message box's row of buttons until the models are given ('tools': the buttons
+       the program offers show one by one as their messages come, the model's name after "Loading models…"); and the
+       log, until the worktree bar ('worktree', only where the conversation's folder is not the workspace's) and the
+       read-only banner ('held', when the page opens read-only) have their place over it; and on a new conversation's
+       empty page its hint, until the latest conversations come, which would take the hint's place ('recent'); and with
+       Focus view on, the log, until the page has it on ('view'), which would otherwise show the rows it hides first. */
+    let focusOn = false;
+    try { focusOn = !!this.view && typeof this.view.focus === 'function' && this.view.focus() === true; } catch (_) { focusOn = false; }
+    const opening = ['tools', ...(this.worktreeMaybe && this.worktreeOf ? ['worktree'] : []), ...(this.readOnly ? ['held'] : []),
+      ...(!heldWelcome && this.recent ? ['recent'] : []), ...(focusOn ? ['view'] : [])].join(' ');
+    /* The message box's words while it is empty and idle, as the page writes them once it runs (media/chat.js
+       placeholder). */
+    const idleWords = engine === 'claude' ? 'Ask Claude' : `Ask ${agent}`;
     /* Each svg carries its own size and fill: drawn before chat.css applies, one without them fills the page's
        width with a black disc. The send button starts dimmed; the page script lights it once there is something to
        send. */
     /* A Codex page in the sidebar has Codex's New Chat in the right-click menu (package.json webview/context). */
     /* html[data-place]: where the page is; the page takes the background of where it is (chat.css). */
+    /* The page is drawn before its style sheets apply, VS Code's own padding still round it, and laid out again once
+       they do, its header, log and message box all moving: it stays hidden until the last of them
+       (media/page-shown.css) shows it. */
     return `<!DOCTYPE html>
 <html lang="en" data-place="${place}"${engine === 'codex' ? ` data-vscode-context='{"agentTowerCodexNewChatMenu":true}'` : ''}>
 <head>
@@ -1146,14 +1176,15 @@ class ChatPanel {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${src} data:; style-src ${src} 'unsafe-inline'; font-src ${src}; script-src ${src} 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 ${pageRebuild.watchScript(nonce, earlyKeys.inline() + chatFonts.inline())}
+<style>body { visibility: hidden; }</style>
 ${files.styles}
 ${chatFonts.style(chatFonts.read(this.vscode))}
 </head>
-<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}">
+<body data-agent="${agent}" data-cwd="${attr(folders.join('\n'))}" data-conversation="${attr((this.conversation && this.conversation.id) || '')}" data-opening="${opening}">
 ${pageHead}<div id="worktreeBar" role="status" hidden></div>
 <div id="middle">
 <main id="log" aria-live="polite"></main>
-<div id="welcome"><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
+<div id="welcome"${heldWelcome ? ' hidden data-held=""' : ''}><div class="welcome-words"><div class="wordmark">${wordmarkOf(engine, agent)}</div><p>${welcomeWords(engine, agent)}</p><div id="recent" hidden></div></div><div id="learn" hidden></div><template id="agentMarks">${AGENT_MARK_SET}</template></div>
 <div id="rail" hidden>
   <button id="railTop" class="rail-btn" type="button" title="To the first message">${glyph(bar(1.6) + tri('M2.1 7.6h5.8L5 3.6z'))}</button>
   <button id="railPrev" class="rail-btn" type="button" title="To the message before">${glyph(tri('M1.6 7.4h6.8L5 2.6z'))}</button>
@@ -1177,7 +1208,7 @@ ${pageHead}<div id="worktreeBar" role="status" hidden></div>
     <div id="modelMenu" role="dialog" aria-label="Models" hidden><input class="model-filter" type="text" placeholder="Filter models" aria-label="Filter models"><div class="model-actions"></div><div class="model-list" role="listbox"></div></div>
     <form id="composer">
       <div id="attachments"></div>
-      <textarea id="input" rows="1"${engine === 'codex' ? '' : ' aria-label="Message input"'} placeholder="Ask ${agent}…"></textarea>
+      <textarea id="input" rows="1"${engine === 'codex' ? '' : ' aria-label="Message input"'} placeholder="${idleWords}"></textarea>
       <div id="tools">
         <button id="attach" class="tool-btn" type="button" title="Add images" hidden>${icon('add')}</button>
         <input id="attachFile" type="file" accept="image/*" multiple hidden>
@@ -1859,6 +1890,11 @@ ${files.scripts}
       });
     } finally { this.replaying = false; }
     if (otherModel(this.state, model)) this.dispatch({ type: 'ui.model', model });
+  }
+
+  /* Whether its view has a row of the conversation's (rowsIn). */
+  hasRows() {
+    return rowsIn(this.state);
   }
 
   /* Shows the view of another page of the same conversation, and keeps the events it was built from (that page's
@@ -3959,7 +3995,12 @@ ${files.scripts}
       if (this.disposed) return;
       this.worktree = w && typeof w.name === 'string' && typeof w.dir === 'string' && path.isAbsolute(w.dir) ? { name: w.name, dir: w.dir } : null;
       this.post({ type: 'worktree', ...(this.worktree ? { name: this.worktree.name } : {}) });
-    }, () => {});
+    }, () => {
+      /* Git failed: no bar, and the page, which holds its log back for the bar's message, shows it now. */
+      if (this.disposed) return;
+      this.worktree = null;
+      this.post({ type: 'worktree' });
+    });
   }
 
   /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last
@@ -4077,6 +4118,14 @@ function toOff(disposable) {
 
 /* { text, retry, busy } from the readOnly option or setReadOnly(), or null without a text; `error` too when set, for a
    conversation that did not open (src/host/resume-failed.js), and `live` for one whose message box stays in use. */
+/* Whether a view's state has a row of the conversation's: an item other than a request waiting for its answer, which is
+   no message of its own (on a Claude Code page the empty page stays over requests alone, media/claude-command-cap.js
+   asksOnly). */
+function rowsIn(state) {
+  const items = state && Array.isArray(state.items) ? state.items : [];
+  return items.some((it) => !!it && it.kind !== 'permission' && it.kind !== 'question' && it.kind !== 'dialog');
+}
+
 function readOnlyOf(info) {
   if (!info || typeof info.text !== 'string' || !info.text.trim()) return null;
   return { text: info.text.slice(0, 400), retry: info.retry === true, busy: info.busy === true, ...(info.error === true ? { error: true } : {}),
