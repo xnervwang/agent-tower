@@ -5,7 +5,8 @@
 'use strict';
 /*
  * cx-ask-live: a question Codex's model asks with request_user_input, on Codex itself: the codex program of the version
- * test/codex-protocol.json records, taken from npm (test/codex-against-latest.js fromNpm), runs the conversation, and
+ * test/codex-protocol.json records, taken from npm (test/codex-against-latest.js fromNpm), or on a machine with no way
+ * to npm the one AGENT_TOWER_CHAT_CODEX_PROGRAM names, once it says it is that version, runs the conversation, and
  * the model behind it is a stand-in on 127.0.0.1 named in the config.toml of the window's Codex home, with
  * features.default_mode_request_user_input and tools.experimental_request_user_input.enabled on, so that Codex offers
  * the tool in its default mode. Codex 0.177 and later ask such a question without blocking (isBlocking false), Codex
@@ -23,12 +24,14 @@
  * run.js), made once config.toml is written: it checks that configuration before codex starts and sends codex's
  * connections to the guard's proxy, and on Windows, where it is codex itself, the channel's env carries the proxy.
  */
+const cp = require('child_process');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..', '..', '..', '..');
 const { fromNpm } = require(path.join(ROOT, 'test', 'codex-against-latest.js'));
+const { sideLeftAsFound } = require('./editor-room');
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'codex-protocol.json'), 'utf8')).codex;
 
 const PROVIDER = 'askstand';
@@ -167,9 +170,19 @@ async function run(t) {
   const { page, call, ext, check, shot, until, frameWith, folder, root } = t;
   const work = path.join(root, 'cx-ask-live');
   fs.mkdirSync(work, { recursive: true });
-  let program = '';
-  try { ({ program } = await fromNpm(work, VERSION)); } catch (e) { check(false, `codex ${VERSION} is taken from npm for the question step`, String(e && e.message || e)); return; }
-  check(true, `codex ${VERSION} is taken from npm for the question step`);
+  let program = (process.env.AGENT_TOWER_CHAT_CODEX_PROGRAM || '').trim();
+  if (program) {
+    let said = '';
+    try { said = cp.execFileSync(program, ['--version'], { encoding: 'utf8', timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch (e) { said = String(e && e.message || e); }
+    if (!check(said.split(/\s+/).includes(VERSION), `codex ${VERSION} is the program AGENT_TOWER_CHAT_CODEX_PROGRAM names, for the question step`, { program, said })) return;
+  } else {
+    try { ({ program } = await fromNpm(work, VERSION)); } catch (e) {
+      check(false, `codex ${VERSION} is taken from npm for the question step`,
+        `${String(e && e.message || e)}; on a machine with no way to npm, AGENT_TOWER_CHAT_CODEX_PROGRAM names a codex ${VERSION} program`);
+      return;
+    }
+    check(true, `codex ${VERSION} is taken from npm for the question step`);
+  }
   const where = await call('const p = require("path"), os = require("os"); return { codexHome: process.env.CODEX_HOME || p.join(os.homedir(), ".codex"), folder: (vscode.workspace.workspaceFolders || [])[0] ? vscode.workspace.workspaceFolders[0].uri.fsPath : "" };');
   const home = where && where.codexHome;
   if (!check(!!home, "the window's Codex home is known", where)) return;
@@ -272,4 +285,6 @@ async function ask(t, model, chat, where, n) {
   check(!!after && !after.broken, `${where}: the turn goes on to the reply to the answer, the card gone from over the message box`, end);
 }
 
-module.exports = { run, startModel, config, outputOf, queueQuestion, readAsk, QUESTION, OPTIONS, REPLY, VERSION };
+/* The step opens its second conversation in the secondary side bar: the side bar is left as the step found it, so that
+   the steps after it have the editor area's room (lib/editor-room.js). */
+module.exports = { run: sideLeftAsFound(run), startModel, config, outputOf, queueQuestion, readAsk, QUESTION, OPTIONS, REPLY, VERSION };

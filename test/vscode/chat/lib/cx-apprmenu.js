@@ -20,6 +20,7 @@
  * new Codex conversation on the stand-in app-server (lib/cx-timeline-rows.js).
  */
 const cx = require('./cx-timeline-rows');
+const { sideBarAway } = require('./editor-room');
 const ICONS = require('./cx-icons');
 const OB = require('./menu-over-bar');
 
@@ -138,8 +139,11 @@ const setOff = (m) => !!m && (parseFloat(m.border) > 0 || (!!m.shadow && m.shado
 async function run(t) {
   const { page, call, check, shot, until, sleep, frameWith } = t;
   await call('await vscode.commands.executeCommand("notifications.clearAll"); await vscode.commands.executeCommand("workbench.action.closeAllEditors"); return true;').catch(() => {});
+  /* A step before this one can leave the secondary side bar shown, a column beside the editor area that leaves it too
+     narrow for a page 541 pixels wide; it is closed for the step and shown again after it. */
+  const putSide = await sideBarAway(t);
   const opened = await cx.codexPage(t);
-  if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab, for its approval mode menu')) return;
+  if (!check(!!opened, 'a new Codex conversation on the stand-in app-server opens in a tab, for its approval mode menu')) { await putSide(); return; }
   let { chat } = opened;
   const layout = (left) => call('await vscode.commands.executeCommand("vscode.setEditorLayout", { orientation: 0, groups: [{ size: arg }, { size: 1 - arg }] }); return true;', left);
   const themeWas = await call('const i = vscode.workspace.getConfiguration("workbench").inspect("colorTheme"); return { set: i ? i.globalValue : undefined, now: vscode.workspace.getConfiguration("workbench").get("colorTheme") };').catch(() => null);
@@ -286,6 +290,7 @@ async function run(t) {
     await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
     await call('return vscode.commands.executeCommand("workbench.action.closeAllEditors");').catch(() => {});
     await cx.dropStandIn(call);
+    await putSide();
   }
 }
 

@@ -4,7 +4,7 @@
 
 'use strict';
 /*
- * What Codex's own page (the openai.chatgpt extension, OFFICIAL) shows of a few of its switches, for test/vscode/chat/run.js
+ * What Codex's own page (the openai.chatgpt extension, official() below) shows of a few of its switches, for test/vscode/chat/run.js
  * (step cx-scope-official), so that lib/cx-scope.js and the pages of Agent Tower can be held against it. A VS Code of its
  * own with only that extension, its CODEX_HOME holding a config.toml whose model provider needs no sign-in and answers
  * nothing (no turn finishes). It looks at:
@@ -17,7 +17,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const OFFICIAL = 'openai.chatgpt@26.1215.22330';
+/* openai.chatgpt at the version the comparisons pin, or the one AGENT_TOWER_CHAT_CODEX_OFFICIAL names (an id@version,
+   or a .vsix, for a machine with no way to the marketplace): lib/cx-compare.js official(). */
+const { official } = require('./cx-compare');
 const PROBE = 'History probe one';
 /* Codex's configuration for the official extension's codex: a provider on this machine, which nothing answers, and no
    analytics, metrics export or plugin directory sync, which would reach beyond it. */
@@ -69,7 +71,7 @@ async function run(t) {
   /* Codex's composer, by the words of the row under its box. */
   const COMPOSER = /Ask for approval|Approve for me|Full access|IDE context/;
   try {
-    v = await instance('cx-scope-official', { install: [OFFICIAL], tower: false, extra: { CODEX_HOME: home } });
+    v = await instance('cx-scope-official', { install: [official()], tower: false, extra: { CODEX_HOME: home } });
     const version = await v.call('const x = vscode.extensions.getExtension("openai.chatgpt"); return x ? x.packageJSON.version : "";').catch(() => '');
     note(`cx-scope-official: Codex ${version}`);
 

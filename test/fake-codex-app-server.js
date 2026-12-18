@@ -18,7 +18,7 @@
  * FAKE_CODEX_RESUME_POLICY is the JSON of the { approvalPolicy, sandbox } thread/resume reports, and with
  * FAKE_CODEX_RESUME_USAGE set the thread's token usage follows the answer at once, as Codex sends it.
  * FAKE_CODEX_THREAD_MODEL is the model thread/read and thread/resume give a thread it has not started (gpt-test
- * without it), and
+ * without it), FAKE_CODEX_PREVIEW the preview of the threads it gives (Fix the parser without it), and
  * FAKE_CODEX_SKILLS the JSON of config.toml's skills.config list that config/read gives. FAKE_CODEX_CHILD is
  * "<parent>:<child>", a sub-agent that thread/list gives for ancestorThreadId <parent>. Asked for a folder named
  * old-project (/old-project, or D:\\old-project as Windows resolves it), thread/list gives one conversation in it that
@@ -50,7 +50,7 @@ let seq = 0;
 const send = (m) => process.stdout.write(`${JSON.stringify(m)}\n`);
 const note = (method, params) => { if (logFile) fs.appendFileSync(logFile, `${JSON.stringify({ method, params })}\n`); };
 const uuid = () => `01a20000-0000-7000-8000-${String(++seq).padStart(12, '0')}`;
-const thread = (id, cwd, turns = []) => ({ id, sessionId: id, preview: 'Fix the parser', name: null, cwd, createdAt: 1797000000, updatedAt: 1797000100,
+const thread = (id, cwd, turns = []) => ({ id, sessionId: id, preview: process.env.FAKE_CODEX_PREVIEW || 'Fix the parser', name: null, cwd, createdAt: 1797000000, updatedAt: 1797000100,
   status: { type: 'idle' }, model: 'gpt-test', modelProvider: 'test', source: 'appServer', path: null, turns });
 
 function ask(method, params) {
