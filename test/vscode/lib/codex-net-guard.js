@@ -21,8 +21,8 @@
  *                           localhost or ::1 on (kind 'local'), and one VS Code itself makes (kind 'window'). VS Code's
  *                           own requests reach the proxy only on Windows. The proxy recognizes them by the VS Code name
  *                           in Chromium's user agent. Resolves with { dir, port, url, env(), events(), stop() }; env()
- *                           is the variables that send a program's connections to it, with the one that keeps codex's
- *                           remote control from starting (proxyEnv()).
+ *                           gives the variables that point a program's connections at the proxy, plus the one that
+ *                           keeps codex's remote control from starting (proxyEnv()).
  *   watch(guard, onEvent)   reads the events file every 200 ms and calls onEvent for each new event except 'local' and
  *                           'window'. This includes refused starts (kind 'refused'). Returns a function that reads the
  *                           file once more before it stops watching.
@@ -36,10 +36,10 @@
  *   writeLocalConfig(codexHome, { baseUrl })
  *                           preserves existing settings in CODEX_HOME's config.toml and adds the settings that keep
  *                           codex on this machine: a model provider at `baseUrl` (by default 127.0.0.1:9, where nothing
- *                           answers) when it names none, and, where they are not set, openai_base_url at 127.0.0.1:9
- *                           (for conversations whose rollout recorded the built-in openai provider, which they go on
- *                           with), analytics off, the metrics exporter none and the plugins feature off. Returns the
- *                           file.
+ *                           answers) when config.toml names none; and openai_base_url at 127.0.0.1:9 (for
+ *                           conversations whose rollout recorded the built-in openai provider, which they go on with),
+ *                           analytics off, the metrics exporter none and the plugins feature off, each only where the
+ *                           file does not set it. Returns the file.
  *   wrap(real, at, guard)   writes a bash script at `at`. The script runs checkConfig with the CODEX_HOME, working
  *                           directory and arguments codex would use. If the check fails, the script records the
  *                           refusal, prints the reason to stderr and exits with status 1. Otherwise it runs `real` with
@@ -61,15 +61,15 @@
  *                           channel's env, or the window) must then give it env()'s variables.
  *   refuseIfFar({ codexHome, cwd, env }, guard)
  *                           checkConfig() once, now, recording a refusal (kind 'refused') when it fails: the check a
- *                           window gets before it starts where its codex cannot be stood in for.
+ *                           window gets before it starts when its codex cannot be wrapped (on Windows).
  *
  * On Windows, the window starts with env()'s variables. Codex's extension and Agent Tower pass the extension host's
  * environment to the codex programs they start. The window starts with http.proxySupport off so the extension host's
  * own requests bypass the proxy. VS Code's own requests (the marketplace, its CDN) then come to the proxy as well, with
  * Chromium's user agent, and are passed on as 'window'; before the window starts, VS Code's command line installs the
- * extensions without the proxy variables. refuseIfFar checks the configuration once before the window starts.
- * Individual codex starts have no separate check. If refuseIfFar refuses the configuration, the current step fails, but
- * the window still starts with the proxy in its environment.
+ * extensions without the proxy variables. refuseIfFar checks the configuration once before the window starts. If
+ * refuseIfFar refuses the configuration, the current step fails, but the window still starts with the proxy in its
+ * environment.
  *
  * As a program: `node codex-net-guard.js --serve <dir>` is the proxy, which ends when its stdin does, and a wrapper
  * runs `node codex-net-guard.js --check <dir> [codex's arguments]` to check the configuration.
@@ -88,7 +88,7 @@ const EVENTS = 'events.jsonl';
 const PORT_FILE = 'port';
 /* The folder beside a wrapper that holds the codex it runs. */
 const HIDDEN = '.codex-net-guard';
-/* The first lines of a wrapper say this, so that it is not wrapped again. */
+/* A wrapper's first lines carry this mark, so a wrapper is never wrapped again. */
 const MARK = 'codex-net-guard wrapper';
 const PROVIDER = 'local-test';
 /* Port 9 (discard): no test listens there, so a turn sent to it fails on this machine. */
@@ -112,7 +112,7 @@ function isLocalUrl(u) {
 /* ---------- config.toml ---------- */
 
 /* TOML as far as Codex's configuration uses it: tables, arrays of tables, dotted and quoted keys, strings of the four
-   kinds, numbers, booleans, arrays and inline tables; a date is kept as its text. Throws with the line of an error. */
+   kinds, numbers, booleans, arrays and inline tables; a date is kept as its text. An error names the file and line. */
 function parseToml(text, file = 'config.toml') {
   const root = {};
   let cur = root;
@@ -253,7 +253,7 @@ function parseToml(text, file = 'config.toml') {
     const s = i;
     while (i < n && !/[,\]}\s#]/.test(text[i])) i++;
     let raw = text.slice(s, i);
-    /* A date and a time with a space between them. */
+    /* TOML allows a space in place of the T between a date and a time. */
     if (/^\d{4}-\d{2}-\d{2}$/.test(raw) && text[i] === ' ' && /^\d{2}:/.test(text.slice(i + 1, i + 4))) {
       const s2 = ++i;
       while (i < n && !/[,\]}\s#]/.test(text[i])) i++;
@@ -318,9 +318,10 @@ function merge(a, b) {
 }
 
 /* The configuration files Codex reads for a start in `cwd`, lowest first: the system's, CODEX_HOME's, and the
-   .codex/config.toml of each folder from the project's root down to `cwd`, the root being the nearest folder above with
-   a .git (one with a HEAD, or a file), or `cwd` itself where there is none, and CODEX_HOME's own .codex left out.
-   Codex reads a project's files only when the project is trusted; this reads them all, which can only add problems. */
+   .codex/config.toml of each folder from the project's root down to `cwd`. The root is the nearest folder above with a
+   .git (a folder with a HEAD, or a file), or `cwd` itself when there is none; CODEX_HOME's own .codex folder is
+   skipped. Codex reads a project's files only when the project is trusted; this reads them all, which can only add
+   problems. */
 function configFiles(codexHome, cwd, platform = process.platform) {
   const out = [];
   const real = (f) => { try { return fs.realpathSync(f); } catch (_) { return path.resolve(f); } };
@@ -342,7 +343,8 @@ function configFiles(codexHome, cwd, platform = process.platform) {
   return out;
 }
 
-/* The -c key=value overrides and the --profile of codex's arguments `args`: { overrides: [[parts, value]], profile }. */
+/* Reads the -c key=value overrides and the --profile from codex's arguments `args`: { overrides: [[parts, value]],
+   profile }. */
 function cliOverrides(args) {
   const overrides = [];
   let profile = '';
@@ -426,9 +428,9 @@ function writeLocalConfig(codexHome, { baseUrl = NOWHERE } = {}) {
   if (text && !text.endsWith('\n')) text += '\n';
   let head = '';
   const tail = [];
-  /* A conversation goes on with the provider its rollout recorded, not the one config.toml selects: one written by the
-     built-in openai provider, as a real conversation and the test corpus's are, has its Responses WebSocket opened as
-     soon as it is resumed. That provider takes openai_base_url, so it is pointed at this machine too. */
+  /* A conversation goes on with the provider its rollout recorded, not the one config.toml selects. Real conversations
+     and the test corpus's were written by the built-in openai provider, so Codex opens their Responses WebSocket as
+     soon as they are resumed. That provider takes openai_base_url, so it is pointed at this machine too. */
   if (cfg.openai_base_url === undefined) head += `openai_base_url = ${JSON.stringify(NOWHERE)}\n`;
   if (cfg.model_provider === undefined && cfg.profile === undefined) {
     head += `model_provider = "${PROVIDER}"\n`;
@@ -580,7 +582,7 @@ function describe(e) {
     return `${e.before ? 'checked before the window started, the configuration a window\'s codex would start with reaches beyond this machine' : 'a codex was not started, as it could reach beyond this machine'}: `
       + `${(e.problems || []).join('; ')} (CODEX_HOME ${e.codexHome}, folder ${e.cwd})`;
   }
-  if (e.kind === 'garbled') return `the guard's proxy got what is not an HTTP request (${e.error})`;
+  if (e.kind === 'garbled') return `the guard's proxy got a connection that did not speak HTTP (${e.error})`;
   const what = e.kind === 'http' ? `${e.method} http://${e.host}${e.port === 80 ? '' : `:${e.port}`}${e.path || ''}` : `${e.host}:${e.port}`;
   return `a codex tried to connect to ${what}${e.agent ? ` (${e.agent})` : ''}; the tests' codex programs may connect only to this machine`;
 }
@@ -596,7 +598,7 @@ function isWrapper(file) {
   } catch (_) { return false; }
 }
 
-/** Writes at `at` the program that checks codex's configuration and runs `real` with `guard`'s proxy. */
+/** Writes a script at `at` that checks codex's configuration and then runs `real` through `guard`'s proxy. */
 function wrap(real, at, guard) {
   if (process.platform === 'win32') throw new Error('codex-net-guard: the program in place of codex is a bash script, which Windows does not start for codex.exe');
   const vars = Object.entries(guard.env()).map(([k, v]) => `${k}=${quote(v)}`).join(' ');
@@ -673,7 +675,7 @@ function guardPath(env, guard, platform = process.platform) {
   return real;
 }
 
-/** The program to start in place of codex program `real`: a wrapper of wrap(), or on Windows `real` itself. */
+/** What to start instead of codex program `real`: a wrapper script from wrap(), or on Windows `real` itself. */
 function guardProgram(real, guard, { codexHome = '', cwd = process.cwd(), env = process.env, platform = process.platform } = {}) {
   if (platform === 'win32') {
     if (codexHome) refuseIfFar({ codexHome, cwd, env }, guard);

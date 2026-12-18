@@ -204,7 +204,7 @@ test("in the new look's header Codex's More and Settings come before Bookmarks, 
     const spinners = () => p.doc.body.all().filter((e) => /codicon-loading/.test(e.className || '')).length;
     p.state.head = { status: 'working', title: 'Fix the test' };
     p.chrome.paint();
-    assert.equal(spinners(), 0, 'no spinner on the page while one is in progress: the conversation list shows it');
+    assert.equal(spinners(), 0, 'no spinner on the page while a conversation is in progress');
     assert.deepEqual(acts.children[2].children.map((c) => c.className), ['head-mark'], 'Bookmarks keeps its mark');
   } finally { p.restore(); }
 });

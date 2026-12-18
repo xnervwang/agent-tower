@@ -9,8 +9,7 @@
  * media/codex-*.css, outlines that use --vscode-focusBorder write the colour as var(--at-theme-accent,
  * var(--vscode-focusBorder)): media/chat.css sets --at-theme-accent on the root to the theme's own accent colour, and
  * --vscode-focusBorder is the fallback when the sheet loads without media/chat.css. The message box's focused edge is
- * not a ring and stays in the page's colour. The bar of the account and usage meter is in the page's colour, not the
- * theme's chart blue.
+ * not a ring and stays in the page's colour.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -36,7 +35,7 @@ function declarations(css) {
   return out;
 }
 
-test('every outline in a Codex page\'s own sheets that names the theme\'s focus colour takes it through the theme\'s accent', () => {
+test('every outline in the Codex sheets that uses --vscode-focusBorder wraps it in --at-theme-accent', () => {
   const wrong = [];
   let rings = 0;
   for (const sheet of SHEETS) {
@@ -57,7 +56,7 @@ test('the sign-in box\'s border while it has the focus is the same colour as its
   assert.equal(edge[2], RING);
 });
 
-test('the bar of the account and usage meter is in the page\'s colour', () => {
+test('the bar of the account and usage meter is in the page\'s colour, not the theme\'s chart blue', () => {
   const fill = declarations(fs.readFileSync(path.join(MEDIA, 'codex-chrome.css'), 'utf8')).filter(([s, p]) => s === 'body[data-agent="Codex"] .cx-meter-fill' && p === 'background');
   assert.equal(fill.length, 1);
   assert.match(fill[0][2], /^var\(--cx-accent\b/);

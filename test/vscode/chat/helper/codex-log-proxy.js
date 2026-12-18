@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The window step test/vscode/chat/lib/corpus-cx-list.js sets this proxy as a Codex channel's program, so Agent Tower
- * starts the proxy in place of codex. The proxy starts codex from OpenAI's Codex extension installed for the step and
- * passes its own arguments to codex. It forwards every message between Agent Tower and codex unchanged and logs each
- * request and answer as a separate JSON line in the file named by CODEX_PROXY_LOG:
+ * The window step test/vscode/chat/lib/corpus-cx-list.js sets this proxy as a Codex channel's program. The proxy starts
+ * codex from OpenAI's Codex extension installed for the step and passes its own arguments to codex. It forwards every
+ * message between Agent Tower and codex unchanged and logs each request and answer as a separate JSON line in the file
+ * named by CODEX_PROXY_LOG:
  *
  *   { dir: 'in', id, method, threadId }        each request Agent Tower sent (with `params` for thread/list)
- *   { dir: 'out', id, method, threads }        the answer to a thread/list: the ids of the threads it gave
+ *   { dir: 'out', id, method, threads }        the answer to a thread/list, with the ids of the threads in it
  *   { dir: 'out', id, method, error? }         the answer to any other request
  *   { dir: 'held', id, threadId }              a thread/turns/list kept back (below)
  *   { dir: 'released', count }                 the ones kept back, sent once the gate is open
@@ -29,13 +29,13 @@ const path = require('path');
 const exts = process.env.CODEX_PROXY_EXTS || '';
 const logFile = process.env.CODEX_PROXY_LOG || '';
 const holdAfter = Number(process.env.CODEX_PROXY_HOLD_AFTER) >= 0 && process.env.CODEX_PROXY_HOLD_AFTER !== '' ? Number(process.env.CODEX_PROXY_HOLD_AFTER) : Infinity;
-/* The threads whose summary turns were read, in the order they were first asked for. */
+/* Threads named by summary requests so far, in first-request order. */
 const summaries = [];
 const gate = process.env.CODEX_PROXY_GATE || '';
 /* How often to check for the gate file while requests are held. */
 const GATE_EVERY_MS = 100;
 
-const note = (o) => { if (logFile) { try { fs.appendFileSync(logFile, `${JSON.stringify({ at: Date.now(), proxy: process.pid, ...o })}\n`); } catch (_) { /* not written */ } } };
+const note = (o) => { if (logFile) { try { fs.appendFileSync(logFile, `${JSON.stringify({ at: Date.now(), proxy: process.pid, ...o })}\n`); } catch (_) { /* a lost log line does not stop the proxy */ } } };
 
 function codexProgram() {
   let dirs = [];

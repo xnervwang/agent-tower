@@ -11,22 +11,22 @@
  * A turn whose message begins with WORD stays in progress and skips lines already in the file named by FAKE_CODEX_JUMPS
  * because they belong to an earlier turn; as the step appends command lines, the turn carries out each new line in
  * order, finishing one before it reads the next:
- *   think <id>            a thinking item, its summary in two parts, and its end
+ *   think <id>            a thinking item with a two-part summary, then completed
  *   stream <id> <n>       a reply item streamed in n deltas, 40ms apart, then completed
  *   cmd <id>              a command starts and runs; cmdend <id> ends it
  *   slow <id> <ms>        a command that runs `ms` milliseconds and ends
  *   quick <id> <n> <ms>   n commands, one after the other, each running `ms` milliseconds
  *   exec <id>             a command run through Codex's unified exec, counted among the turn's terminals; execend <id>
  *   approve <id>          a command that asks for approval, and runs once it is allowed; the next line waits for it
- *   ask <id>              a question of the model's (request_user_input); the next line waits for the answer
+ *   ask <id>              a question from the model (request_user_input); the next line waits for the answer
  *   agent <id>            a sub-agent spawned and working; agentdone <id> ends it
  *   keep <id>             a command through unified exec that runs on after the turn's end, listed by
  *                         thread/backgroundTerminals/list, as Codex runs a command the model stopped waiting on;
- *                         bgend <id> ends it, its item/completed naming the turn it started in
+ *                         bgend <id> ends it; its item/completed carries the turn it started in
  *   plan <n>              the plan, with step n in progress
  *   usage <tokens>        the thread's tokens in use, of a 400000-token window
  *   end                   the turn ends
- * turn/interrupt ends such a turn at once, as interrupted, and stops reading its lines.
+ * turn/interrupt ends such a turn at once with status interrupted and stops reading its lines.
  *
  * And conversations to open, by thread id (THREADS): SHORT, three turns; LONG, sixty turns with long replies; COMPACT,
  * thirty turns with Codex's compaction in two of them; RUNNING, eight turns of which the last is still in progress, its
@@ -44,7 +44,7 @@ const THREADS = Object.freeze({
   RUNNING: '01a2b0b0-0000-7000-8000-000000000008',
 });
 
-/* Deterministic words: the n-th paragraph of a reply. */
+/* Fixed words for replies; para(seed, n) is a paragraph of n of them. */
 const WORDS = ['parser', 'totals', 'rounding', 'month', 'ledger', 'report', 'column', 'offset', 'value', 'rows', 'check', 'branch', 'cache', 'index', 'range'];
 function para(seed, n) {
   const out = [];
@@ -131,11 +131,10 @@ function openThread(method, params, fake) {
   return false;
 }
 
-/* Sub-agents started by `agent <id>` lines, keyed by that id. */
+/* Sub-agents started by `agent <id>` lines. */
 const agents = new Map();
-/* For each turn under way, the function that stops reading its lines; turn/interrupt calls it. */
 const live = new Map();
-/* Commands from `keep <id>` lines, which run on after their turn, keyed by that id. */
+/* Commands from `keep <id>` lines, which run on after their turn. */
 const kept = new Map();
 /* For model/list, MODELS uses the same display name pattern that Codex uses for its own models: the id with its parts
    capitalized, as in GPT-5.6-Sol for gpt-5.6-sol. Before the model list arrives, guessWidth in

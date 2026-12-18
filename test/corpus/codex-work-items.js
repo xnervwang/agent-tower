@@ -13,8 +13,8 @@
  * follows the model's response item and holds the item in Codex's storage format. For apply_patch, the response item is
  * a custom tool call. Each model call is followed by a token_count event. A turn ends with task_complete or
  * turn_aborted. Codex builds a paginated thread's turns from those item_completed events once a client resumes the
- * thread; a call that makes no item (update_plan, request_user_input) is kept as its response items alone, which Agent
- * Tower reads from the rollout itself.
+ * thread; a call that produces no item (update_plan, request_user_input) appears only as its response items, which
+ * Agent Tower reads from the rollout itself.
  *
  * turn({ user, steps, end, took }) adds a turn: `user` the text typed, `steps` its entries in order (step kinds below),
  * `end` 'complete' (default), 'aborted' (stopped by the user), or 'none' (no end event while the turn is still
@@ -28,13 +28,13 @@
  *   { plan: [{ step, status }], explanation }                an update_plan call
  *   { mcp: { server, tool, args, content, structured, isError, error } }  an MCP tool call and its result
  *   { search: { query, action } }                            a web search with `action` in Codex's stored format
- *   { view: path }                                           an image looked at (view_image)
+ *   { view: path }                                           a view_image call on an image file
  *   { image: { prompt, result, status } }                    an image the model made
  *   { collab: { tool, agents: [{ id, nickname }], prompt, states } }   a sub-agent tool call (spawn_agent, wait, ...)
  *   { subAgent: { kind, threadId, path } }                   a sub-agent's activity (multi-agent v2)
  *   { sleep: ms }                                            a clock.sleep call
  *   { ask: [{ id, header, question, options }], answers }    a request_user_input call and the answers it got
- *   { proposal: text }                                       a plan proposed in plan mode
+ *   { proposal: text }                                       a plan the model proposes in plan mode
  *   { asyncAsk: [{ title, options }] }                       questions asked without waiting (code mode)
  *   { tokens: n }                                            a model call's token count, n input tokens
  */

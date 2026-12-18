@@ -22,12 +22,12 @@ const PANEL = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'ui', 'cha
 test('the page\'s HTML has words in the model pill, which a Codex page turns into its loading bar as it starts', () => {
   assert.match(PANEL, /<button id="model" type="button" title="Model" aria-haspopup="listbox" aria-expanded="false">Loading models…<\/button>/, 'the words in the page\'s HTML');
   assert.match(OWN, /let modelsState = 'loading';/, 'the models load as the page starts');
-  assert.match(OWN, /const MODEL_LOADING_WORDS = 'Loading models…';/, 'the words chat.js and the page give the pill while the models load');
+  assert.match(OWN, /const MODEL_LOADING_WORDS = 'Loading models…';/, 'the loading words chat.js and the page put in the pill');
   const at = OWN.indexOf("if (!$('model').querySelector('.model-name') || $('model').textContent.trim() === MODEL_LOADING_WORDS) modelPillState($('model'), modelsState);");
   assert.ok(at > 0, 'the pill drawn in its state at once where chat.js has not drawn a model\'s name in it');
   assert.ok(at > OWN.indexOf("let modelsState = 'loading';"), 'after the state is known');
   const CHAT = fs.readFileSync(path.join(__dirname, '..', '..', 'media', 'chat.js'), 'utf8');
-  assert.match(CHAT, /const name = loading \? 'Loading models…' :/, 'chat.js gives the pill those words while the models load');
+  assert.match(CHAT, /const name = loading \? 'Loading models…' :/, 'chat.js shows those words in the pill while the models load');
 });
 
 test('while the models load, the pill shrinks first and the wider row reserves no room beside it, so the bar does not wrap onto a line of its own', () => {
@@ -48,7 +48,7 @@ test('in a box wider than 400px, Plan and IDE context have the row\'s room for t
   assert.match(CSS, /body\.cx-chrome #tools #planToggle, body\.cx-chrome #tools #ideCtx \{\n\s+box-sizing: border-box;\n\s+flex: 100 1 28px;/, 'outside that block their flex-grow is 100, the same as the bar\'s inside it');
 });
 
-test('the wider row does not take the loading bar for words cut short, which its sliding band makes it look like', () => {
+test('the wider row does not treat the loading bar as cut-off words, which its sliding band makes it resemble', () => {
   const at = OWN.indexOf('const cutBy = (e) => {');
   assert.ok(at > 0);
   const body = OWN.slice(at, OWN.indexOf('return most;', at));
@@ -70,7 +70,7 @@ test('while the models load, the wider row is laid out for the name the pill wil
   assert.deepEqual(CH.modelWords('gpt-5.5', { name: 'gpt-5.5' }, 'medium'), CH.modelWords('gpt-5.5', { name: 'GPT-5.5' }, 'medium'), 'the id written as the list names it');
   const fit = OWN.slice(OWN.indexOf('const fitWords = () => {'), OWN.indexOf('const later = () => {'));
   assert.match(fit, /const guess = guessWidth\(\);\n\s*if \(guess\) guessAt\(guess\);\n\s*try \{/, 'the bar given the name\'s width for the layout');
-  assert.match(fit, /\} finally \{\n\s*if \(guess\) guessAt\(0\);\n\s*\}\n\s*\};\s*$/, 'and its own room again after it');
+  assert.match(fit, /\} finally \{\n\s*if \(guess\) guessAt\(0\);\n\s*\}\n\s*\};\s*$/, 'and gets its own width back afterwards');
   assert.match(OWN, /guessSheet\.replaceSync\('body\.cx-chrome #tools\[data-cx-guess\] #model \.cx-model-shimmer \{\}'\);/, 'the width in a sheet of the page\'s own');
 });
 
