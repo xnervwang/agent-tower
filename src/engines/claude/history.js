@@ -89,7 +89,7 @@
  *
  * A subagent's records are in a transcript of its own, <session>/subagents/agent-<id>.jsonl, beside a .meta.json that
  * names the tool call that started it (toolUseId). Its steps follow that call as `subagent` events shaped as a running
- * conversation gives them (mapper.js), and the call's result ends it: done, failed, or stopped when its metadata says it
+ * conversation gives them (mapper.js), each marked `replayed`, and the call's result ends it: done, failed, or stopped when its metadata says it
  * did not finish, one done carrying its report as its result gives it (subagent-report.js callReport()). A subagent
  * started in the background (run_in_background) goes on after its call's result, which says
  * it was launched: it ends with the notice of its task (<task-notification>, its record or, for one the program took up
@@ -118,7 +118,7 @@
 const fs = require('fs');
 const path = require('path');
 const { userText, resultText, usageOf, PROVIDER, NOTICE_HEAD, PLAN_TOOL, syntheticOrigin, syntheticMessage, queuedUserOf, resultOutcome, planOf, localCommandOf,
-  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
+  promptBlockedOf, noticeLine, restrictionAt, compactionFields, ideContextOf, fetchedOf, thoughtOf, besideWordsOf, failedCall, errorOf, forClaudeOf, transcriptResultMeta, failureOf, agentEndNotice } = require('./mapper');
 const { patchOf } = require('./edit-patch');
 const { readLinesOf } = require('./read-lines');
 const { searchCountOf } = require('./search-count');
@@ -1117,6 +1117,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
       const failing = failedCall(r);
       if (!failing) failed = null;
       const reply = replyOf(m);
+      const beside = besideWordsOf(content);
       for (const b of content) {
         if (!b) continue;
         if (b.type === 'text' && b.text) {
@@ -1126,7 +1127,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
         } else if (b.type === 'thinking') out.push({ type: 'reasoning', delta: typeof b.thinking === 'string' ? b.thinking : '', at, ...thoughtOf(r.thinkingDurationMs, content), ...reply });
         else if (b.type === 'tool_use') {
           const input = b.input && typeof b.input === 'object' ? b.input : {};
-          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply });
+          out.push({ type: 'toolCall', id: String(b.id), name: String(b.name), input, at, ...reply, ...beside });
           tools.set(String(b.id), String(b.name));
           if (TASK_TOOLS[b.name]) {
             const command = typeof input.command === 'string' ? input.command : '';
@@ -1148,7 +1149,7 @@ async function replay(file, records, { firstAt, cost, costAt = -1, costFrom = nu
             if (a && a.meta && typeof a.meta.model === 'string') d.resolved = a.meta.model.trim();
             if (a && await isFile(a.file)) d.transcript = a.file;
             const seen = (m) => { if (tokensOf(m.usage)) d.tokens = tokensOf(m.usage); if (modelOf(m)) d.model = modelOf(m); };
-            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u), seen)) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev });
+            if (a) for (const ev of await subagentEvents(a.file, (k, mdl, u) => addCost(`${id}:${k}`, mdl, u), seen)) out.push({ type: 'subagent', childId: id, title, status: 'running', toolId: id, event: ev, replayed: true });
           }
         }
       }

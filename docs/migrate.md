@@ -275,6 +275,8 @@ If Agent Tower started at least once in the workspace while one of those extensi
 
 Select **Move to Agent Tower** to close those tabs. This stops any turns they are running and opens each conversation in an Agent Tower chat page in the same editor group as its original tab. A Claude Code conversation opens once the process of its closed tab has ended, which can take some seconds. If the window reloads before then, for example because you reload it right after uninstalling an extension, Agent Tower opens those conversations when the window starts again. **Cancel** leaves them where they are.
 
+A Claude Code tab where no message was sent yet holds no conversation that Agent Tower can open. The prompt says it has no message yet, and **Move to Agent Tower** opens a new Claude Code conversation in an Agent Tower chat page in that tab's editor group.
+
 If Agent Tower cannot tell which conversation a Claude Code tab holds, that tab stays where it is. A notification names the tab and tells you to close it there and open the conversation from Agent Tower's list.
 
 In a trusted workspace, you can run **Agent Tower: Move Conversations from Claude Code's Panel and Codex's Page** from the Command Palette at any time. It asks the same question about the conversation tabs open in Claude Code's panel or Codex's page in this window, whether or not Agent Tower has asked before.

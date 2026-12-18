@@ -46,7 +46,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
   eq(once.counts, [1], 'idle 30 minutes with a row waiting on the build and nothing to wake it, its lead is told');
   eq([/- "Build" \(64eeeeee-0000-4000-8000-0000000000f2\) has been idle for \d+ minutes, since \d\d:\d\d UTC, and row 1 of its plan, "Wait for the nightly build", waits on the build: "build 42"\. It runs no background command/.test(once.texts[0] || ''),
     /For each of these: if a command can tell when the wait is over/.test(once.texts[0] || '')], [true, true],
-  'it names the conversation, how long it has been idle and what its row waits on, with what to do about it');
+  'it names the conversation, how long it has been idle and what its row waits on');
   const all = await run({}, [[31, 1], [30, 1], [31, 1], [60, 1], [120, 1], [240, 1]]);
   eq(all.counts, [1, 1, 2, 3, 4, 4], 'told again 1, 2 and 4 hours after the first notice, then no more');
   eq([/still waits on the build with nothing of its own running for it; you were told 1 hour ago\./.test(all.texts[1] || ''), /This is the last notice about this row\./.test(all.texts[3] || '')], [true, true],

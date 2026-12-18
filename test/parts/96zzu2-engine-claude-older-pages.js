@@ -98,7 +98,7 @@ module.exports = async ({ eq, bad, tmp, root }) => {
   const section = async (name, fn) => { try { await fn(); } catch (e) { bad(`${name} threw: ${(e && e.stack) || e}`); } };
 
   eq([H.WHOLE_MAX, H.READ_MAX, H.EARLIER_MESSAGES, H.EARLIER_BYTES, H.EARLIER_MAX], [5 * MB, 128 * MB, 200, 4 * MB, 64 * MB],
-    'whole up to 5 MiB, a compaction looked for back to 128 MiB, and pages of 200 records or 4 MiB, 64 MiB back at most, as Claude Code\'s panel reads');
+    'read whole up to 5 MiB; beyond that, a compaction searched for in the last 128 MiB, and earlier pages of 200 records or 4 MiB, at most 64 MiB back, as Claude Code\'s panel reads');
 
   /* Three turns, a compaction, two more: padded to just under, at and just over 5 MiB. */
   const compacted = (size) => {
@@ -122,9 +122,9 @@ module.exports = async ({ eq, bad, tmp, root }) => {
       const at = (q) => evs.findIndex((e) => e.type === 'userMessage' && e.text === q);
       const c = evs.findIndex((e) => e.type === 'compaction');
       eq(at('Question 3') >= 0 && at('Question 3') < c && c < at('Question 4'), true,
-        `in one ${said} the compaction comes between the turns before it and those after it`);
+        `in one ${said} the compaction sits between turns 3 and 4`);
       eq([evs[c - 1] && evs[c - 1].type, evs[c + 1] && evs[c + 1].type], ['turnEnd', 'turnStart'],
-        `in one ${said} the compaction is in no turn: the turn before it has ended and the next begins after it, as its line is drawn between them`);
+        `in one ${said} the compaction falls outside any turn, so its line is drawn between turns`);
     }
   });
   await section('over 5 MiB, with a compaction', async () => {

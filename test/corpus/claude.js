@@ -4,24 +4,24 @@
 
 'use strict';
 /*
- * The Claude Code part of the test corpus (test/corpus/generate.js): the conversations of plan.js written as Claude
- * Code 2.1.346 writes them under <home>/.claude, the shape Agent Tower reads them in (src/engines/claude/sessions.js,
- * history.js, background.js, subagent-data.js).
+ * The Claude Code part of the test corpus (test/corpus/generate.js): the conversations of plan.js as the files Claude
+ * Code 2.1.346 keeps under <home>/.claude, which Agent Tower reads (src/engines/claude/sessions.js, history.js,
+ * background.js, subagent-data.js).
  *
  *   projects/<project name>/<session id>.jsonl      a conversation's transcript, in the project folder named after the
  *                                                   folder it started in (sessions.js projectName); its modification
  *                                                   time is its last record's
  *   projects/<...>/<session id>/subagents/agent-<agent id>.jsonl and .meta.json
- *                                                   a subagent's transcript, its records isSidechain, and the call that
- *                                                   started it (toolUseId)
- *   jobs/<job id>/state.json                         the record of a `claude --bg` session, whose own transcript is a
- *                                                   conversation of its own with sessionKind 'bg'
+ *                                                   a subagent's transcript, whose records have isSidechain set, and the
+ *                                                   call that started it (toolUseId)
+ *   jobs/<job id>/state.json                         the record of a `claude --bg` session; the session's transcript is
+ *                                                   a conversation with sessionKind 'bg'
  *
- * Records carry what the program writes: parentUuid chaining each to the one before, cwd, sessionId, version,
- * gitBranch, entrypoint ('claude-vscode' for Claude Code's panel, 'cli' for a terminal, 'sdk-cli' for `claude -p` and
- * `claude --bg`), timestamp and uuid. A typed prompt has origin { kind: 'human' }, as every prompt typed in a panel or
- * a terminal has since 2.1.234; a prompt without it from such a version is read as a `claude -p` one. Each content
- * block of a reply is a record of its own sharing the reply's message.id, as the program streams them.
+ * Records carry what the program writes: parentUuid (the record before), cwd, sessionId, version, gitBranch,
+ * entrypoint ('claude-vscode' for Claude Code's panel, 'cli' for a terminal, 'sdk-cli' for `claude -p` and
+ * `claude --bg`), timestamp and uuid. Since 2.1.234 a prompt typed in a panel or a terminal has origin
+ * { kind: 'human' }, so a prompt without it from those versions is read as one from `claude -p`. Each content block of
+ * a reply is a record of its own sharing the reply's message.id, as the program streams them.
  *
  * Shapes (plan.js turnsOf has the steps):
  *   plain, prose-tool-tail, compacted (compact_boundary records each followed by the summary, isCompactSummary),
@@ -29,10 +29,10 @@
  *   then a short reply), mid-turn (an enqueue queue-operation when the user typed, and the message as a queued_command
  *   attachment after the tool result where the model read it), subagent, bg-job (a Bash call whose result says
  *   `backgrounded · <job id>`, the session's transcript and its job record), print-run (`claude -p`: entry point
- *   sdk-cli, prompt of no origin), commands-only (slash commands that sent the model nothing, so no title), empty (no
+ *   sdk-cli, a prompt with no origin), commands-only (slash commands that sent the model nothing, so no title), empty (no
  *   transcript: Claude Code writes one with the first message; the conversation is known only to the program that
  *   started it, which for Agent Tower is its engine's unsent.json, written by generate.js).
- * Titles: an ai-title record after the first reply where the plan says the title is Claude Code's, a custom-title
+ * Titles: an ai-title record after the first reply when plan.js has Claude Code name it, a custom-title
  * record where it is a rename (half of them early, so that in a long transcript the rename lies before the tail
  * Agent Tower reads first), else the first prompt.
  */
@@ -89,7 +89,6 @@ function writeClaude({ config, convs, seed }) {
       write(path.join(dir, `agent-${cid.agentId}.meta.json`), JSON.stringify({ toolUseId: toolUseIdOf(conv.key, ch.key, seed), agentType: 'general-purpose', description: child.description }) + '\n', child.updatedAt);
       out.transcripts.set(ch.key, { id: cid.agentId, file: subFile, parentId: id.sessionId });
     }
-    /* A background session's record. */
     if (conv.kind === 'background' && conv.parent) {
       const job = jobIdOf(conv, seed, byKey);
       const st = { state: 'done', detail: '', needs: null, tokens: 1000 + (conv.n % 9000), name: conv.prompt.split(' ').slice(0, 5).join(' '), intent: conv.prompt,
@@ -107,7 +106,7 @@ const toolUseIdOf = (parentKey, childKey, seed) => `toolu_${rng(seed, 'claude', 
 /* The job id of background session `conv`, as its parent's Bash call printed it. */
 const jobIdOf = (conv, seed, byKey) => rng(seed, 'claude', byKey.get(conv.parent).key, conv.key, 'job').hex(8);
 
-/* The JSON lines of conversation `conv`'s transcript (or, with `sidechain`, of the subagent with that agent id). */
+/* The JSON lines of conversation `conv`'s transcript; with `sidechain`, those of the subagent with that agent id. */
 function recordsOf(conv, { r, seed, id, byKey, sidechain = '' }) {
   const lines = [];
   const turns = turnsOf(conv, seed);
@@ -200,7 +199,7 @@ function recordsOf(conv, { r, seed, id, byKey, sidechain = '' }) {
           toolUseResult: extra, sourceToolAssistantUUID: asked }));
         titleRecord();
       } else if (s.type === 'interject') {
-        /* Typed while the turn ran: queued at once, read by the model after the tool result before it. */
+        /* Typed while the turn ran: queued at once, then read by the model. */
         push({ type: 'queue-operation', operation: 'enqueue', timestamp: iso(s.at - 3000), sessionId: id.sessionId, content: s.text });
         push({ type: 'queue-operation', operation: 'dequeue', timestamp: iso(s.at), sessionId: id.sessionId });
         push(head('attachment', s.at, { attachment: { type: 'queued_command', prompt: s.text, commandMode: 'prompt', timestamp: iso(s.at - 3000), source_uuid: r.uuid() } }));

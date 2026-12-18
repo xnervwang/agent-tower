@@ -6,35 +6,35 @@
 /*
  * Writes made-up OpenCode 2 conversations into a fresh opencode.db, the way OpenCode 2.4.1 records them, so that
  * OpenCode itself (session.list, ACP session/list and session/load, `session export`) and Agent Tower's readers of it
- * see them as conversations OpenCode ran. Everything comes from the conversation models the caller builds (their turns
- * from plan.js turnsOf when they carry none, as the other writers make theirs); no wall clock and no randomness, so the
- * same models and options give the same file.
+ * see them as conversations OpenCode ran. Everything comes from the conversation models the caller builds; a model with
+ * no turns gets them from plan.js turnsOf, as in the other writers. Nothing reads the clock or draws random numbers, so
+ * the same models and options give the same file.
  *
- * The database: the schema 2.4.1 creates, statement for statement, and its `migration` rows, so OpenCode finds every
- * migration applied and runs none. 2.4.1 keeps a session in projection tables, not in its `event` table (which it
- * leaves empty), so these rows are the whole record:
+ * The database: the schema 2.4.1 creates and its `migration` rows, so OpenCode finds every migration applied and runs
+ * none. 2.4.1 keeps a session in projection tables, not in its `event` table (which it leaves empty), so these rows are
+ * the whole record:
  *   project          one per folder, with the id 2.4.1 gives a folder outside version control: sha1 of
  *                    `directory:<folder>`
  *   session_v2       one per conversation: folder, title (NULL for one never sent a message, as 2.4.1 leaves a new
  *                    session), parent for a subagent's, times busy/idle of the last turn, archived, tokens and cost
  *   event_sequence   one per conversation, at the last sequence number its messages took, so that a message OpenCode
- *                    adds later takes the next number instead of one already used
- *   session_message  per turn: the user's message; a compaction, after it, when one happened before the turn (2.4.1
+ *                    adds later takes the next number
+ *   session_message  per turn: the user's message, followed by a compaction when one happened before the turn (2.4.1
  *                    compacts automatically once the turn's prompt is in, and keeps that prompt after the summary);
  *                    one assistant message per model request; a subagent's result as a `synthetic` message; and the
  *                    `idle` message that ends the turn
  *   session_part     the assistant messages' contents, one row each (reasoning, text, tool), the message's own
- *                    `content` left empty as 2.4.1 does
+ *                    `content` left empty
  *
  * A model request ends at a tool call: thinking and text after a tool start the next assistant message, and tools in a
  * row stay in one, as parallel calls. A subagent's launch (the task tool, `subagent` in 2.4.1) returns at once with the
  * child's session id, and its report comes back later as a synthetic message, before the first request that starts
- * after the child ended, or at the end of the turn. A message the user typed while the turn ran is a user message
- * between two requests. The tools are recorded with 2.4.1's names and arguments: bash as `shell`, and `path`,
- * `oldString` and `newString` for read's and edit's arguments, whatever the model calls them. A subagent's session runs
- * as the `general` agent, and its first message starts with the line 2.4.1 puts before the prompt it was given.
+ * after the child ended, or at the end of the turn. A message typed while the turn ran is a user message between two
+ * requests. The tools are recorded with 2.4.1's names and arguments: bash as `shell`, and `path`, `oldString` and
+ * `newString` for read's and edit's arguments, whatever the model calls them. A subagent's session runs as the
+ * `general` agent, and its first message starts with SUBAGENT_PREAMBLE.
  *
- * Ids are 2.4.1's: a prefix, six bytes of time (descending for sessions, so newer sorts first) and fourteen base62
+ * Ids take 2.4.1's form: a prefix, six bytes of time (descending for sessions, so newer sorts first) and fourteen base62
  * characters, here a hash of the conversation's key and the item's place in it instead of random ones.
  */
 const fs = require('fs');
@@ -43,13 +43,13 @@ const crypto = require('crypto');
 
 const VERSION = '2.4.1';
 
-/* A CREATE TABLE statement in the layout 2.4.1's migrations give it, which its sqlite_master keeps. */
+/* A CREATE TABLE statement laid out as sqlite_master keeps it. */
 function table(name, columns) {
   return `CREATE TABLE \`${name}\` (\n${columns.map((c) => `          ${c}`).join(',\n')}\n        )`;
 }
 
-/* The statements that make 2.4.1's schema, in the order it runs them (its sqlite_master, read from a database it
-   created on empty folders). */
+/* The statements in the order they run, as read from the sqlite_master of a database OpenCode created on empty
+   folders. */
 const SCHEMA = [
   table('account_state', [
     '`id` integer PRIMARY KEY',
@@ -340,7 +340,7 @@ const SCHEMA = [
   'CREATE TABLE "migration" (id TEXT PRIMARY KEY, time_completed INTEGER NOT NULL)',
 ];
 
-/* The migrations 2.4.1 has applied to a database it made, in order: with every one recorded, it runs none. */
+/* The migrations recorded in a database 2.4.1 made, in order. */
 const MIGRATIONS = [
   '20260127222353_familiar_lady_ursula',
   '20260211171708_add_project_commands',
@@ -417,9 +417,9 @@ const NOUNS = ['cabin', 'cactus', 'canyon', 'circuit', 'comet', 'eagle', 'engine
   'island', 'knight', 'lagoon', 'meadow', 'moon', 'mountain', 'nebula', 'orchid', 'otter', 'panda', 'pixel', 'planet',
   'river', 'rocket', 'sailor', 'squid', 'star', 'tiger', 'wizard', 'wolf'];
 
-/* The line 2.4.1 puts before the prompt a subagent's session is started with. */
+/* The line 2.4.1 puts before a subagent's prompt. */
 const SUBAGENT_PREAMBLE = 'You are a subagent spawned by another session.\n';
-/* Tokens of a first request: 2.4.1's system prompt and tool definitions, roughly. */
+/* About how many tokens 2.4.1's system prompt and tool definitions take in a first request. */
 const BASE_CONTEXT = 11800;
 /* How many sequence numbers each item takes: 2.4.1 numbers every event of a session, and a message row keeps the
    number of the event that added it. Measured on 2.4.1 with a scripted model: a request takes 2 and each text or
@@ -427,7 +427,6 @@ const BASE_CONTEXT = 11800;
    message is number 4, and the next turn's comes 3 after the idle message. */
 const SEQ = { first: 4, afterIdle: 3, request: 2, piece: 3, tool: 6, compaction: 3, synthetic: 1 };
 const PIECE_CHARS = 24;
-/* The model of a conversation that names none. */
 const DEFAULT_MODEL = Object.freeze({ providerID: 'amazon-bedrock', modelID: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0' });
 
 function hash(text) {
@@ -474,13 +473,13 @@ function sqlite() {
   }
 }
 
-/* A file's path as the edit tool reports it: relative to the folder when it is in it. */
+/* A file's path as the edit tool reports it. */
 function shown(folder, file) {
   const rel = folder && file && path.isAbsolute(file) ? path.relative(folder, file) : '';
   return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : file;
 }
 
-/* An edit's patch, as the edit tool's metadata carries it: the old lines replaced by the new. */
+/* The patch the edit tool's metadata carries for an edit. */
 function patchOf(file, oldString, newString) {
   const before = str(oldString).split('\n');
   const after = str(newString).split('\n');
@@ -494,14 +493,14 @@ function patchOf(file, oldString, newString) {
   };
 }
 
-/* The first of `keys` that `input` has as a string: the plan names a file `file_path` (as Claude Code does), the
-   brief `filePath`, 2.4.1 itself `path`. */
+/* The first of `keys` that `input` has as a string: plan.js calls a file `file_path`, as Claude Code does, the brief
+   `filePath`, and 2.4.1 itself `path`. */
 const field = (input, ...keys) => {
   for (const k of keys) if (typeof input[k] === 'string') return input[k];
   return '';
 };
 
-/* A tool step as 2.4.1 records the call: its name, the arguments it takes, and the metadata its result carries. */
+/* The name, arguments and result metadata 2.4.1 records for a tool step. */
 function toolCall(step, folder) {
   const input = step.input && typeof step.input === 'object' ? step.input : {};
   const output = str(step.output);
@@ -534,7 +533,7 @@ function toolCall(step, folder) {
   }
 }
 
-/* What the subagent tool answers when it has started the child, and the message its report comes back in (2.4.1). */
+/* What the subagent tool answers when it has started the child, and the message its report comes back in. */
 const launched = (child) => `The subagent is working in the background (sessionID: ${child}). You will receive a <background-result kind="subagent"> message when it goes idle, and again after each later round of work.\n`
   + 'DO NOT sleep, poll, proactively check on its progress, or duplicate this subagent\'s work.\n'
   + 'Work on non-overlapping tasks, or briefly tell the user what you launched and end your response.\n'
@@ -543,9 +542,9 @@ const escapeAttr = (s) => str(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').
 const reported = (child, description, report) => `<background-result kind="subagent" sessionID="${child}" state="completed" description="${escapeAttr(description)}">\n${str(report)}\n</background-result>`;
 
 /*
- * The steps of a turn as 2.4.1 runs them: model requests, each of thinking and text and then the tools they called, and
- * between them the messages the user typed while the turn ran (`interject`), which 2.4.1 takes in as the turn goes on. A
- * subagent's launch ends its request. A Stop hook's words (`hook`) and a background session (`background`) are other
+ * The steps of a turn as 2.4.1 runs them: model requests, each with its thinking and text followed by the tools it
+ * called, and between them the messages the user typed during the turn (`interject`), which 2.4.1 picks up as it goes.
+ * A subagent's launch ends its request. A Stop hook's words (`hook`) and a background session (`background`) are other
  * agents' and have no place here.
  */
 function requests(steps) {
@@ -564,8 +563,8 @@ function requests(steps) {
   return out;
 }
 
-/* The turns of `conv`: its own (`turns`), or, as the corpus plan keeps them until a writer asks, made from its times
-   with opts.turnsOf(conv) or plan.js turnsOf(conv, opts.seed). */
+/* The turns of `conv`: its own `turns` if it has them, else made from its times with opts.turnsOf(conv) or plan.js
+   turnsOf(conv, opts.seed), since the corpus plan makes them only when a writer asks. */
 function turnsOf(conv, opts) {
   if (Array.isArray(conv.turns)) return conv.turns;
   if (conv.shape === 'empty' || !Array.isArray(conv.times) || !conv.times.length) return [];
@@ -616,7 +615,7 @@ function build(conv, turns, sid, idOf, now) {
     let clock = at;
     const c = turn.compaction;
     if (c && typeof c === 'object') {
-      /* 2.4.1 compacts once the prompt is in, a moment after it. */
+      /* 2.4.1 compacts a moment after the prompt is in. */
       const cAt = Math.max(at + 10, num(c.at, at));
       const summary = str(c.summary);
       const tokens = { input: num(c.preTokens, context), output: tokensOf(summary.length), reasoning: 0, cache: { read: 0, write: 0 } };
@@ -763,10 +762,9 @@ function build(conv, turns, sid, idOf, now) {
 
 /*
  * Writes `convs` into <dataDir>/opencode/opencode.db, replacing any database there, one conversation at a time.
- * opts.now (epoch ms) dates what belongs to no conversation: the migrations. A conversation's turns are its own `turns`,
- * or made from the plan (opts.seed, or opts.turnsOf(conv)); one may carry `viewedAt` (epoch ms), when a viewer last
- * showed a finished turn of it, and `model` { providerID, modelID } (DEFAULT_MODEL without). Returns { db, sessions,
- * messages, parts, ids: Map(conv.key -> session id) }.
+ * opts.now (epoch ms) is the time written for the migrations, which belong to no conversation. A conversation may carry
+ * `viewedAt` (epoch ms), the last time a viewer showed one of its finished turns, and `model` { providerID, modelID }
+ * (DEFAULT_MODEL if it has none). Returns { db, sessions, messages, parts, ids: Map(conv.key -> session id) }.
  */
 function writeOpenCode(dataDir, convs, opts = {}) {
   const { DatabaseSync } = sqlite();
@@ -823,7 +821,7 @@ function writeOpenCode(dataDir, convs, opts = {}) {
     const project = db.prepare('INSERT INTO project (id, worktree, vcs, name, icon_url, icon_url_override, icon_color, time_created, time_updated, time_initialized, time_active, time_archived, sandboxes, commands) VALUES (?, ?, NULL, NULL, NULL, NULL, NULL, ?, ?, NULL, ?, NULL, ?, NULL)');
     for (const [folder, p] of projects) project.run(p.id, folder, p.created, p.created, p.active, '[]');
     db.exec('COMMIT');
-    /* As 2.4.1 leaves its database: in write-ahead mode, with everything checkpointed into the file on close. */
+    /* 2.4.1 leaves its database in write-ahead mode, with everything checkpointed into the file on close. */
     db.exec('PRAGMA journal_mode = WAL');
   } catch (e) {
     try { db.exec('ROLLBACK'); } catch (_) { /* not in a transaction */ }

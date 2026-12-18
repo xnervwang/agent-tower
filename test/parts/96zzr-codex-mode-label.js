@@ -134,7 +134,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     }
   }
 
-  /* ── between Ask for approval and Approve for me, a conversation keeps its own ── */
+  /* ── each conversation keeps its own choice between Ask for approval and Approve for me ── */
   {
     const seed = cases[3][1];
     const x = engineOf({ FAKE_BGTURN_PROFILES: JSON.stringify(BUILT_IN), FAKE_CODEX_RESUME_POLICY: JSON.stringify(seed) });
@@ -151,7 +151,7 @@ module.exports = async ({ eq, tmp, root, wait }) => {
       await until(() => events.filter((e) => e.type === 'options').length > 1);
       const full = shown(modeOf(b)).button;
       eq([before, asking, full], ['Ask for approval', 'Ask for approval', 'Full access'],
-        'Approve for me picked in one conversation leaves another in Ask for approval as it is, as Codex\'s composer shows a conversation between those two in its own; Full access picked still stands in for it');
+        'Approve for me picked in one conversation leaves another in Ask for approval, as Codex\'s composer keeps that choice per conversation; Full access picked in one shows in the other too');
       a.dispose();
       b.dispose();
     } finally {

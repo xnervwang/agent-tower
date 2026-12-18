@@ -13,9 +13,11 @@
  *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
  *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its
- *                    words, one line high and whole at every width, clear of Copy and Bookmark: in a log under 600
- *                    pixels it keeps the time, the duration and the context share alone (chat.css), so that it
- *                    fits there with no ellipsis;
+ *                    words, one line high and whole at every width, starting at the words' left edge and ending
+ *                    before Copy and Bookmark, which sit at the row's right end, or on a row of their own under it in
+ *                    a log under 230px (claude-reply-room.css), and take the pointer at their centres:
+ *                    in a log under 600 pixels it keeps the time, the duration and the context share alone
+ *                    (chat.css), so that it fits there with no ellipsis;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
  *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
  *                    one's 20px high, 3px into the words' line and 3px over its Interrupted row, hidden at rest.
@@ -102,6 +104,8 @@ function readTimeLine([first, width]) {
   const md = reply && reply.querySelector(':scope > .md');
   const p = md && md.querySelector(':scope > p');
   if (!reply || !meta || !p) { log.style.maxWidth = was; return null; }
+  /* In view, so that what the pointer meets at the buttons can be read. */
+  meta.scrollIntoView({ block: 'nearest' });
   const text = [...p.childNodes].find((n) => n.nodeType === 3 && n.textContent.trim());
   const r = document.createRange();
   r.setStart(text, 0);
@@ -113,11 +117,26 @@ function readTimeLine([first, width]) {
     under: mb.top - md.getBoundingClientRect().bottom, height: mb.height,
     lines: new Set([...all.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top + x.height / 2))).size,
     cut: meta.scrollWidth > meta.clientWidth + 1 && getComputedStyle(meta).textOverflow === 'ellipsis' };
-  /* Whether the line's words start right of Copy and Bookmark, which share its row. */
+  /* Whether the line's words start at the paragraph's left edge and end before Copy and Bookmark, which sit side by
+     side at the row's right end, on the line's row or on one of their own under it, each the element the pointer
+     meets at its centre. */
   const acts = reply.querySelector(':scope > .reply-acts');
-  const right = acts ? Math.max(-Infinity, ...[...acts.querySelectorAll('.reply-act')].filter((b) => b.getClientRects().length).map((b) => b.getBoundingClientRect().right)) : -Infinity;
-  const left = Math.min(Infinity, ...[...all.getClientRects()].filter((x) => x.width > 0).map((x) => x.left));
-  out.clear = !Number.isFinite(right) || !Number.isFinite(left) || left >= right - 0.5;
+  const buttons = acts ? [...acts.querySelectorAll(':scope > .reply-act')].filter((b) => b.getClientRects().length).map((b) => {
+    const x = b.getBoundingClientRect();
+    const hit = document.elementFromPoint(x.left + x.width / 2, x.top + x.height / 2);
+    return { left: x.left, right: x.right, top: x.top, mid: (x.top + x.bottom) / 2, self: !!hit && b.contains(hit) };
+  }) : [];
+  const rs = [...all.getClientRects()].filter((x) => x.width > 0);
+  const line = rs.length ? { left: Math.min(...rs.map((x) => x.left)), right: Math.max(...rs.map((x) => x.right)) } : null;
+  const end = reply.getBoundingClientRect().right - parseFloat(getComputedStyle(reply).paddingRight);
+  const pLeft = p.getBoundingClientRect().left;
+  out.line = line;
+  out.buttons = buttons;
+  const beside = buttons.every((b) => Math.abs(b.mid - (mb.top + mb.bottom) / 2) <= 1) && !!line && line.right <= (buttons[0] || {}).left + 0.5;
+  const under = buttons.every((b) => b.top >= mb.bottom - 0.5);
+  out.place = beside ? 'beside' : under ? 'under' : 'neither';
+  out.clear = !!line && buttons.length === 2 && Math.abs(line.left - pLeft) <= 0.5 && Math.abs(buttons[1].right - end) <= 0.5
+    && Math.abs(buttons[0].right - buttons[1].left) <= 0.5 && buttons.every((b) => b.self) && (beside || under);
   log.style.maxWidth = was;
   return out;
 }
@@ -212,7 +231,7 @@ async function run(t) {
       const x = await c.f.evaluate(readTimeLine, [FIRST, width]);
       if (!check(!!x, `the reply ${FIRST} has its time line and first paragraph`, x)) break;
       check(near(x.firstX, 0) && x.under >= -4 && x.lines === 1 && !x.cut && x.clear,
-        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line under the words, not cut short with an ellipsis and clear of Copy and Bookmark`, x);
+        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line under the words, from their left edge, not cut short with an ellipsis and ending before Copy and Bookmark at the row's right end (${x.place}), which take the pointer at their centres`, x);
     }
 
     // RB4. Twice, a turn is stopped while its reply is being written.

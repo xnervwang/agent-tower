@@ -1537,24 +1537,28 @@ function subagentOf(ev) {
 
 /* ---------- subagents ---------- */
 
-function childStep(c, e) {
+/* A step read back from a subagent's transcript (`replayed`, the engine's) is marked so: a Claude Code page draws the
+   steps of a subagent under its call's row only as they come (media/claude-agent-steps.js), and the words of one that
+   came read back are not run on by words that come live. */
+function childStep(c, e, replayed = false) {
   let entries = c.entries.slice();
   const last = entries[entries.length - 1];
+  const mark = replayed ? { replayed: true } : {};
   if ((e.type === 'text' || e.type === 'reasoning') && e.delta) {
     const kind = e.type;
-    if (last && last.kind === kind) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
-    else entries.push({ kind, text: clip(e.delta, CHILD_TEXT) });
+    if (last && last.kind === kind && (last.replayed === true) === replayed) entries[entries.length - 1] = { ...last, text: clip(last.text + e.delta, CHILD_TEXT) };
+    else entries.push({ kind, text: clip(e.delta, CHILD_TEXT), ...mark });
   } else if (e.type === 'toolCall') {
     /* A Read keeps its file's whole path, so that the agent map's details can link the file by its name. */
     const file = e.name === 'Read' && e.input && typeof e.input.file_path === 'string' ? e.input.file_path.slice(0, 4096) : '';
-    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}) });
+    entries.push({ kind: 'tool', id: e.id, name: e.name || 'tool', summary: summarizeInput(e.name, e.input), state: 'running', result: '', ...(file ? { path: file } : {}), ...mark });
   } else if (e.type === 'toolResult') {
     let i = entries.length - 1;
     while (i >= 0 && !(entries[i].kind === 'tool' && entries[i].id === e.id)) i--;
     /* `end`: how the call ended when it is not Done, in the engine's words (Claude Code's). */
     const patch = { state: e.isError ? 'error' : 'done', result: clip(e.content, CHILD_TEXT), ...(typeof e.end === 'string' && e.end ? { end: e.end.slice(0, 40) } : {}) };
     if (i >= 0) entries[i] = { ...entries[i], ...patch };
-    else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch });
+    else entries.push({ kind: 'tool', id: e.id, name: 'tool', summary: '', ...patch, ...mark });
   } else {
     return c;
   }
@@ -1634,7 +1638,7 @@ function onSubagent(s, ev, at) {
   /* `said`: the status its line in the log says. An end the agent's own page draws no line for (`noLine`, a Codex
      sub-agent stopped after its parent's turn was over) leaves it. */
   c.said = ev.noLine ? before.said || before.status : c.status;
-  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event);
+  if (ev.event && typeof ev.event === 'object') c = childStep(c, ev.event, ev.replayed === true);
   if (typeof ev.toolId === 'string' && ev.toolId) c.toolId = ev.toolId;
   let host = c.host;
   const hostItem = host ? s.items[indexOf(host)] : null;
@@ -2693,6 +2697,9 @@ function reduce(s, ev, now) {
         /* The namespace of a dynamic tool (Codex's), which tells apart two tools of the same name. */
         ...(typeof ev.namespace === 'string' && ev.namespace ? { namespace: ev.namespace } : {}),
         ...(replyIdOf(ev) ? { replyId: replyIdOf(ev) } : {}),
+        /* A call that came in one message with the model's words, which Focus view keeps as Claude Code's panel keeps
+           that message's row (src/engines/contract.js toolCall besideWords; media/chat.js focusHidden). */
+        ...(ev.besideWords === true ? { besideWords: true } : {}),
       });
       return { ...r.s, retry: null, lastAt: at, turn: { ...r.s.turn, tools: { ...r.s.turn.tools, [ev.id]: r.id }, sinceUsage: [...(r.s.turn.sinceUsage || []), r.id],
         ...(figures.callFacts ? { unwindowed: true } : {}) } };

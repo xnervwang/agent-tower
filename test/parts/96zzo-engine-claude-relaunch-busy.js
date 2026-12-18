@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * A conversation whose channel would now start the program otherwise (src/engines/claude/conversation.js
- * launchChanged) keeps its process for as long as it has something to do, and lets it go once it has nothing:
- * a turn with a long command in the foreground runs to its end, and the command is not cut off; a message sent during
- * that turn, which the program runs as its next turn, runs too; a question waiting for the user waits for the answer,
- * and the turn it is in ends first; none of them is killed. A channel that starts the same program under another name
- * (a link to it) is no change, and one changed and changed back while the conversation had something to do keeps the
- * process. The log says what changed.
+ * When the program a conversation's channel would start changes (src/engines/claude/conversation.js launchChanged), the
+ * conversation keeps its process while it has work and lets it go once it has none: a turn with a long command in the
+ * foreground runs to its end, and the command is not cut off; a message sent during that turn, which the program runs
+ * as its next turn, runs too; a question to the user keeps the process until it is answered and its turn has ended;
+ * none of them is killed. A channel that starts the same program through another path to its folder (a link to the
+ * folder) is no change, while a link to the program under another name is another program; a channel changed and
+ * changed back while the conversation had something to do keeps the process. The log says what changed.
  */
 const fs = require('fs');
 const path = require('path');
@@ -49,16 +49,16 @@ async function heldPart(h) {
     s.change(s.withVar('RELAUNCH_MARK', '1'));
     await wait(300);
     eq([c.running(), s.said(DEFERRED), s.said(STOPPED)], [true, true, false],
-      'a turn running when the channel changes keeps its process, and the log says what changed and that it goes once it has nothing to do');
+      'a turn running when the channel changes keeps its process; the log names the change and says the process stops once idle');
     /* Longer than the 3 s a stopped process has to exit before it is killed. */
     const second = c.send('pause long');
     await until(() => evs.some((e) => e.type === 'userMessage' && e.held));
     const ends = await Promise.all([first, second].map((p) => Promise.race([p, wait(12000).then(() => 'timeout')])));
     eq(ends.map((e) => (e && e.type === 'turnEnd' ? e.reason : String(e && e.type || e))), ['endTurn', 'endTurn'],
-      'the turn and the one a message sent during it begins both run to their end');
+      'the turn and the next one, started by a message sent during it, both run to their end');
     eq(await until(() => !c.running()), true, 'once both have ended, the process is let go');
     eq([s.said(STOPPED), s.said(KILLED), evs.some((e) => e.type === 'turnEnd' && e.reason === 'error')], [true, false, false],
-      'it goes as the channel changed, is not killed, and no turn ends in an error');
+      'the log gives the channel change as the reason, nothing is killed, and no turn ends in an error');
     await c.send('again');
     const st = s.starts();
     eq([st.length, st[st.length - 1].env && st[st.length - 1].env.FAKE_CHANNEL === null], [2, true], 'the next message starts the program again');
@@ -82,8 +82,8 @@ async function foregroundPart(h) {
     eq([c.running(), s.said(STOPPED)], [true, false], 'a long command running in the foreground keeps its process when the channel changes');
     const end = await Promise.race([turn, wait(10000).then(() => null)]);
     const result = evs.find((e) => e.type === 'toolResult');
-    eq([end && end.reason, !!result && !result.isError], ['endTurn', true], 'the command runs to its end and its turn ends as it does');
-    eq([await until(() => !c.running()), s.said(STOPPED), s.said(KILLED)], [true, true, false], 'then the process is let go, and not killed');
+    eq([end && end.reason, !!result && !result.isError], ['endTurn', true], 'the command runs to completion, and its turn ends with it');
+    eq([await until(() => !c.running()), s.said(STOPPED), s.said(KILLED)], [true, true, false], 'then the process is let go without being killed');
   } finally {
     await s.engine.dispose();
   }
@@ -105,7 +105,7 @@ async function questionPart(h) {
     c.respondQuestion(asked.requestId, { action: 'accept', content: { q0: 'Blue' } });
     const end = await Promise.race([turn, wait(8000).then(() => null)]);
     eq(end && end.reason, 'endTurn', 'once it is answered, its turn runs to its end');
-    eq([await until(() => !c.running()), s.said(STOPPED), s.said(KILLED)], [true, true, false], 'then the process is let go, and not killed');
+    eq([await until(() => !c.running()), s.said(STOPPED), s.said(KILLED)], [true, true, false], 'then the process is let go; it is not killed');
   } finally {
     await s.engine.dispose();
   }
@@ -118,7 +118,7 @@ async function samePart(h) {
   try {
     const c = await s.engine.createSession(tmp('relaunch-busy-same-cwd'), {});
     await c.send('hello');
-    /* The script's folder reached by another path, a link to it, as /home and /local/home can be one folder. */
+    /* The script's folder reached by another path, through a link. */
     const links = tmp('relaunch-busy-links');
     const folder = path.join(links, 'folder');
     let linked = true;
@@ -127,11 +127,12 @@ async function samePart(h) {
       s.change(s.chans.map((x) => ({ ...x, args: [path.join(folder, path.basename(s.fake))] })));
       await wait(400);
       eq([c.running(), s.said(/the program its channel starts changed/)], [true, false], 'a channel that starts the same program through another path to its folder is no change');
-      /* Another name of one program is another program: shims that are links to one file start what they are named. */
+      /* A link under another name counts as another program: shims are links to one file that act on the name they
+         are called by. */
       const shim = path.join(links, 'other-name.js');
       fs.symlinkSync(s.fake, shim);
       s.change(s.chans.map((x) => ({ ...x, args: [shim] })));
-      eq(await until(() => !c.running()), true, 'a link to the program under another name is another program, and the process idle then goes');
+      eq(await until(() => !c.running()), true, 'a link to the program under another name counts as another program, so the idle process is let go');
       await c.send('hello again');
     } else h.note('links cannot be made here, so another path to the same program is not checked');
     const mark = s.lines.length;
@@ -144,19 +145,19 @@ async function samePart(h) {
     await Promise.race([turn, wait(10000)]);
     await wait(600);
     eq([c.running(), s.said(STOPPED, mark), s.said(/kept: its channel starts the program as it did again/, mark)], [true, false, true],
-      'a channel changed and changed back while a turn ran keeps the process, and the log says so');
+      'a channel changed and then changed back during a turn keeps the process');
     s.change(s.withVar('RELAUNCH_MARK', '2'));
     eq([await until(() => !c.running()), s.said(/the program its channel starts changed \(variables RELAUNCH_MARK\)$/)], [true, true],
-      'with nothing to do, a change lets the process go at once, and the log says what changed');
+      'when the conversation has nothing to do, a change stops the process at once and the log says what changed');
   } finally {
     await s.engine.dispose();
   }
 }
 
 
-/* A command left running in the background ends, and the program begins a turn of its own for it whose first content
-   comes well after the wait the stop keeps (relaunchSettleMs): it said it started on it, so that turn runs to its end
-   before the process goes. */
+/* A command left running in the background ends, and the program starts its own turn for it; the turn's first content
+   comes well after relaunchSettleMs, the wait before a stop: the program has said it started that turn, so the turn
+   runs to its end before the process goes. */
 async function ownTurnPart(h) {
   const { eq, wait } = h;
   const s = setup(h, 'own', { env: { FAKE_OWN_MS: '1500' } });
@@ -169,18 +170,18 @@ async function ownTurnPart(h) {
     s.change(s.withVar('RELAUNCH_MARK', '1'));
     eq(await until(() => evs.some((e) => e.type === 'turnStart' && e.unsolicited)), true, 'the program begins a turn of its own once its background command has ended');
     const stoppedBefore = s.said(STOPPED);
-    eq(await until(() => !c.running()), true, 'and once that turn has ended the process goes');
+    eq(await until(() => !c.running()), true, 'the process stops after that turn ends');
     const ownEnd = evs.findIndex((e) => e.type === 'turnEnd' && evs.slice(0, evs.indexOf(e)).some((x) => x.type === 'turnStart' && x.unsolicited));
     eq([stoppedBefore, ownEnd >= 0 && evs[ownEnd].reason, s.said(KILLED), fs.readFileSync(s.log, 'utf8').includes('"ownTurn":true')], [false, 'endTurn', false, true],
-      'it is not stopped while the program works on it with nothing shown yet: that turn runs to its end, and nothing is killed');
+      'the process is not stopped while that turn has shown nothing yet; the turn runs to its end and nothing is killed');
   } finally {
     await s.engine.dispose();
   }
 }
 
-/* The user's own changes that start the program anew (another channel, a rewind in place, Restart Claude) and Agent
-   Tower's deletion of a temporary conversation are refused while the program still runs work of the conversation in
-   the background, which they would end; once it has ended they go ahead. */
+/* The user's own changes that restart the program (another channel, a rewind in place, Restart Claude) and Agent
+   Tower's deletion of a temporary conversation are refused while the program still runs the conversation's background
+   work, which they would end; once that work has ended they go ahead. */
 async function refusalsPart(h) {
   const { eq, wait } = h;
   const s = setup(h, 'refuse');
@@ -200,7 +201,7 @@ async function refusalsPart(h) {
     const temp = await s.engine.deleteTemporary(c.id);
     eq([!!bg, /changing the channel/.test(channel), /rewinding/.test(rewind), /Restart it once that has ended/.test(restart), temp && temp.outcome, c.pid() === pid],
       [true, true, true, true, 'refused', true],
-      'with a command running in the background, a change of channel, a rewind in place, Restart Claude and the deletion of a temporary conversation are refused, and the program goes on');
+      'with a command running in the background, all four are refused and the program goes on');
     await c.stopBackground(bg.id);
     await until(() => !c.hasWork());
     eq(await why(() => c.setOption('channel', 'Other')), '', 'once it has ended, the channel can be changed');
@@ -209,9 +210,9 @@ async function refusalsPart(h) {
   }
 }
 
-/* A program that does not know the turns another process added to the transcript (conversation.js catchUp) goes only
-   once the work it runs has ended; a message sent meanwhile is not written to it, and goes to the next program, which
-   reads the transcript as it is then. */
+/* A program that has not read the turns another process added to the transcript (conversation.js catchUp) is stopped
+   only once the work it runs has ended; a message sent in the meantime goes to the next program instead, which reads the
+   transcript as it is then. */
 async function stalePart(h) {
   const { eq, wait, tmp, root } = h;
   const { createConversation } = require(path.join(root, 'src', 'engines', 'claude', 'conversation.js'));
@@ -247,7 +248,7 @@ async function stalePart(h) {
     await c.catchUp();
     await wait(500);
     eq([!!bg, c.running(), c.pid() === pid, lines.some((l) => /another process added to its transcript; it goes once the work it runs has ended/.test(l))], [true, true, true, true],
-      'a program with a command running in the background goes on when another process added to its transcript, and the log says it goes once that has ended');
+      'a program with a command running in the background keeps running when another process adds to its transcript, and the log says it will stop once the command has ended');
     const next = c.send('after the terminal');
     await wait(600);
     eq(ran().filter((r) => r.pid === pid).map((r) => r.ran), ['fgkeep'], 'a message sent meanwhile is not written to the program that does not know the terminal\'s turn');
@@ -255,7 +256,7 @@ async function stalePart(h) {
     const end = await Promise.race([next, wait(10000).then(() => null)]);
     const after = ran().filter((r) => r.ran === 'after the terminal');
     eq([!!end && end.type === 'turnEnd', after.length === 1 && after[0].pid !== pid], [true, true],
-      'once the command has ended the program goes, and the message runs in the next one');
+      'after the command ends, a new program takes over and runs the message');
   } finally {
     c.dispose();
   }

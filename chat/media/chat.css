@@ -1637,12 +1637,15 @@ body.vscode-high-contrast .md .md-table.boxed {
 }
 /* As in the Claude Code panel's new look and on Codex's page, they show under the last reply of the conversation's last
    turn (.last-reply, chat.js markLines), under another while the pointer or the focus is on it or it is bookmarked, and
-   else not, keeping their place. Each rule is on body[data-agent], which every chat page's body has, so that it keeps
-   the specificity it had when it left Codex pages out. */
+   else not, keeping their place. On a Claude Code or OpenCode page, where each block of a reply has them, the last
+   reply shows them at rest once it ends its turn (.turn-tail, chat.js replyActions), not while it is still coming in.
+   Each rule is on body[data-agent], which every chat page's body has, so that it keeps the specificity it had when it
+   left Codex pages out. */
 body[data-agent] .msg.reply > .reply-acts > .reply-act {
   opacity: 0;
 }
-body[data-agent] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent="Codex"] .msg.reply.last-reply > .reply-acts > .reply-act,
+body[data-agent]:not([data-agent="Codex"]) .msg.reply.last-reply.turn-tail > .reply-acts > .reply-act,
 body[data-agent] .msg.reply:is(:hover, :focus-within) > .reply-acts > .reply-act,
 body[data-agent] .msg.reply > .reply-acts:has(> .reply-mark.on) > .reply-act {
   opacity: 1;
@@ -9631,16 +9634,26 @@ body #log > #status {
   min-height: 24px;
   margin: 4px 0 0;
 }
-/* Under a reply the line stands 4px higher and gives back 4px under it, so that it takes 16px of the log's height, the
-   room the reply keeps under it once the turn ends (data-log-end): as the line goes at the turn's end, the turn's rows
-   stay where they were, as the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place, and its
-   words stay clear of the bar's fading strip. On a Codex page it gives back 4px under it, so that it takes the room of
-   the turn's figures that come in its place (.figures-row). The line saying a retry or a compaction keeps its room. */
+/* Under a reply the line's words stand 10px higher against the rows over it, in each of its looks. As a plain line it
+   is a row 20px high, 4px into the room over it, and so takes 16px of the log's height, the room the reply keeps under
+   it once the turn ends (data-log-end): as the line goes at the turn's end, the turn's rows stay where they were, as
+   the Claude Code panel puts its row of Copy and Bookmark in its spinner row's place. With a retry's note under it, it
+   stands 6px into that room; while it compacts, 1px under the reply (claude-log-gaps.css puts it 11px under any other
+   row): a note or a compaction coming and going moves the line's words and the rows over it together. The line ends
+   where the log's rows end, its words over the bar's fading strip. On a Codex page it is a row 20px high, the room of
+   the turn's figures that come in its place (.figures-row). */
 body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status:not([data-retry-note]):not([data-compacting]) {
-  margin: -4px 0 -4px;
+  min-height: 20px;
+  margin-top: -4px;
+}
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-retry-note]:not([data-compacting]) {
+  margin-top: -6px;
+}
+body:not([data-agent="Codex"]) #log > .msg.reply:not(.remark) + #status[data-compacting] {
+  margin-top: 1px;
 }
 body[data-agent="Codex"] #log > #status {
-  margin-bottom: -4px;
+  min-height: 20px;
 }
 /* Its words while the turn works (chat.js paintWorking), as the new look writes them: three dots that swell in turn in
    Claude's orange where the spinner was, the word in the text's colour, then how long the turn has worked in small grey
@@ -9737,10 +9750,17 @@ body #pinned {
   border-bottom-width: 0;
   border-radius: var(--at-radius);
 }
-/* Nor do the rows scrolling under it show past its round corners: under its shadow, a ring of the page's background
-   as wide as the corners leave room (a 12px corner leaves at most 5px). */
-body:not([data-agent="Codex"]) #pinned {
-  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 5px var(--page-bg);
+/* Nor do the rows scrolling under it show past its round corners, on every agent's page: under its shadow, a ring of
+   the page's background as wide as the corners leave room (a 12px corner leaves at most 5px), and a pixel more for a
+   zoomed window, whose edges land on screen pixels. */
+body #pinned {
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3)), 0 0 0 6px var(--page-bg);
+}
+/* On a Codex page the strip over it reaches the log's top: it starts 8px above the 1px top edge the pin keeps in every
+   theme but a high contrast one (claude-own-message.css), so it covers that pixel too. */
+body:not(.vscode-high-contrast)[data-agent="Codex"] #pinned::before {
+  top: -9px;
+  height: 9px;
 }
 /* A high contrast theme keeps its frame, as your messages in the log keep theirs, and the strip over it and the band
    under it start outside the frame again. */
