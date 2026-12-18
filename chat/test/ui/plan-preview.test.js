@@ -347,7 +347,7 @@ function feedbackOf(comments) {
 
 test('comments sent with keep planning read back as in the Claude Code panel\'s new look: "Comments (N)", a numbered pill for each, Show more past four', () => {
   assert.match(FB_PAGE, /if \(NEW_LOOK\) \{\n\s*entry\.outPre\.replaceChildren\(\.\.\.\(parts\.said \? \[el\('div', 'plan-reason', parts\.said\)\] : \[\]\), \.\.\.planFeedbackList\(entry, parts\.comments\)\);/,
-    'a Claude Code or OpenCode page; a Codex page keeps its own list');
+    'this list is drawn on a Claude Code or OpenCode page; a Codex page keeps its own');
   const two = feedbackOf([{ quote: 'Step one', comment: 'Smaller' }, { quote: 'x'.repeat(90), comment: 'Why?' }]);
   assert.equal(two.length, 1, 'two short comments show in full, with no Show more');
   const [list] = two;
