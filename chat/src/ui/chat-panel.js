@@ -3990,7 +3990,12 @@ ${files.scripts}
       if (this.disposed) return;
       this.worktree = w && typeof w.name === 'string' && typeof w.dir === 'string' && path.isAbsolute(w.dir) ? { name: w.name, dir: w.dir } : null;
       this.post({ type: 'worktree', ...(this.worktree ? { name: this.worktree.name } : {}) });
-    }, () => {});
+    }, () => {
+      /* Git failed: no bar, and the page, which holds its log back for the bar's message, shows it now. */
+      if (this.disposed) return;
+      this.worktree = null;
+      this.post({ type: 'worktree' });
+    });
   }
 
   /* The latest conversations under an empty page's mark. With `changed`, only when they differ from the ones last

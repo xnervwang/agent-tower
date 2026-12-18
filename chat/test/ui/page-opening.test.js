@@ -140,6 +140,14 @@ test('each held part shows once its message is drawn, and all of them after a wh
   q.timers[0].f();
   assert.equal('opening' in q.body.dataset, false);
   assert.equal(openingBlock('').timers.length, 0, 'nothing held, no timer');
+  const w = openingBlock('tools worktree');
+  assert.equal(w.timers.length, 2, 'the worktree bar has a timer of its own');
+  const [bar, rest] = w.timers[0].ms > w.timers[1].ms ? w.timers : [w.timers[1], w.timers[0]];
+  rest.f();
+  assert.equal(w.body.dataset.opening, 'worktree', 'the log waits longer for the bar than the rest for theirs');
+  assert.ok(bar.ms <= 10000, 'and shows within a few seconds even so');
+  bar.f();
+  assert.equal('opening' in w.body.dataset, false);
 });
 
 test('the page shows the row of buttons with the models, the log with the worktree bar and the read-only banner', () => {

@@ -2965,7 +2965,7 @@
      options, the commands, what may go with a message); 'worktree' and 'held', the log, until the worktree bar or the
      read-only banner is in its place over it; 'recent', a new conversation's hint, until the latest conversations
      that may take its place come; 'view', the log, until Focus view is on, which hides some of its rows. Each shows once its message has been drawn, and all of them after
-     OPENING_MS whatever came, so that a host that sends one of them late leaves no part hidden. */
+     OPENING_MS whatever came (the worktree bar's log after OPENING_WORKTREE_MS), so that a host that sends one of them late leaves no part hidden. */
   const OPENING_MS = 2000;
   const opening = new Set(String(document.body.dataset.opening || '').split(' ').filter(Boolean));
   /* The row of buttons shows once media/composer-fit.js has fitted it to what it now holds: on the first animation
@@ -3000,7 +3000,11 @@
     showing.add(part);
     whenFitted(show);
   }
-  if (opening.size) setTimeout(() => { for (const part of [...opening]) opened(part); }, OPENING_MS);
+  /* The worktree bar waits on git (chat/index.js worktreeOf), which a busy machine can take a few seconds over; the
+     host sends it once git has answered or failed, so the log waits longer for it than for the rest. */
+  const OPENING_WORKTREE_MS = 6000;
+  if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
+  if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part); }, OPENING_MS);
   /* The second answer on the Claude Code panel when the request names nothing it grants, and always on an OpenCode
      request. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
