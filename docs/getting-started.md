@@ -17,7 +17,7 @@ When Agent Tower starts for the first time, [choose a token mode](token-costs.md
 
 ## What you see after installing
 
-![The Agent Tower sidebar, a Claude Code conversation with its plan bar, and the Conversations panel](../images/shots/overview.png)
+![A Claude Code conversation with a crown on its tab supervising eleven conversations, listed under it in the Supervisor panel by agent, some working and some waiting for you](../images/shots/overview.png)
 
 | Where | What | Chapter |
 | --- | --- | --- |
