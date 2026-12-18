@@ -4,9 +4,9 @@
 
 'use strict';
 /*
- * A page whose folder is not the workspace's holds its log back until the host says whether the conversation is in a
- * worktree (chat.js opening 'worktree'). When git fails to answer, the host says so with no bar, so that the log shows
- * at once rather than when the page stops waiting.
+ * A page whose folder is not the workspace's waits to show its log until the host says whether the conversation is in a
+ * worktree (chat.js opening 'worktree'). When git gives no answer, the host replies with no bar, so that the log shows
+ * at once instead of when the page stops waiting.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');

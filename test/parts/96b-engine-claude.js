@@ -206,7 +206,7 @@ function fakeProgram() {
       return undefined;
     }
     /* A command run in the background that ends BG_OWN_MS after the turn; the program then begins a turn of its own for
-       its notice, as Claude Code does, saying it is requesting OWN_MS before the turn's first content. */
+       its notice, as Claude Code does: it reports status 'requesting', and the turn's first content comes OWN_MS later. */
     if (text === 'bgown') {
       const toolId = id('toolu'), taskId = id('task');
       out({ type: 'assistant', message: { model, id: msgId, role: 'assistant', content: [{ type: 'tool_use', id: toolId, name: 'Bash', input: { command: 'make all', description: 'Build everything', run_in_background: true } }] }, parent_tool_use_id: null, ...base() });
@@ -729,7 +729,7 @@ async function sessionsPart({ eq, ok, bad, tmp, wait, root }) {
   eq(evs.map((e) => [e.type, tA(e) || e.text || e.delta || e.name || e.content || e.status || e.title || '']),
     [['turnStart', 'turn 1'], ['userMessage', 'List the files'], ['reasoning', 'ok'], ['toolCall', 'Bash'], ['toolResult', 'a.txt'], ['text', 'There is a.txt.'],
       ['compaction', 'completed'], ['turnEnd', 'turn 1'], ['turnStart', 'turn 2'], ['userMessage', 'Now <b>bold</b> it'], ['text', 'Done.'], ['turnEnd', 'turn 2'], ['title', 'Files in the folder']],
-    'a short transcript with a compaction replays whole: each typed message as a turn with its replies and tools, leaving out model-only, subagent and interruption records, with a compaction the user stopped the turn after marked in that turn, and ends with the title');
+    'a short transcript with a compaction is replayed in full: each typed message as a turn with its replies and tools, leaving out model-only, subagent and interruption records; a compaction after which the user stopped the turn is marked in that turn');
   eq([evs[0].modelId, evs[1].messageId, evs.filter((e) => e.type === 'turnStart').map((e) => e.turnId).join(' ') === evs.filter((e) => e.type === 'userMessage').map((e) => `turn-${e.messageId}`).join(' ')],
     ['claude/claude-x', 'u-1', true],
     'the replay keeps the model of each turn and the id of each message, and names a turn begun by a typed message after that message\'s uuid');
@@ -1963,13 +1963,13 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const row = (sid) => rows.find((r) => r.id === sid);
       eq([!!row(appOne), row(appOne) && row(appOne).cwd, !!row(subOne), row(subOne) && row(subOne).cwd, !!row(oldOne), rows.length],
         [true, linked, false, null, false, 1 + LIST_MAX],
-        'a folder\'s list has its conversations, found under its real path and named in its own form, and not those of a folder below it or of a folder beside it whose name begins the same');
+        'a folder\'s list has its conversations, found under its real path and named in its own form, and not those of a subfolder or of a sibling folder whose name starts the same way');
       eq(rows.filter((r) => r.kind !== 'background').length, 1, 'its background sessions are rows of their own, marked background');
       const both = await e12.listSessions({ folders: [linked, elsewhere] });
       const legacy = (await e12.listSessions()).map((r) => r.id);
       eq([both.some((r) => r.id === appOne), both.filter((r) => others.includes(r.id)).length, legacy.includes(appOne), legacy.length],
         [true, LIST_MAX + 5, false, LIST_MAX],
-        'each folder has every row of its own, background sessions counted apart, where the most recent anywhere, LIST_MAX of them, would leave its older conversations out');
+        'each folder gets all of its rows, with background sessions counted separately, where taking the LIST_MAX most recent across folders would leave its older conversations out');
     } finally {
       await e12.dispose();
     }

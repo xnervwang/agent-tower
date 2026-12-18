@@ -6,11 +6,11 @@
 /*
  * What a Codex conversation left running, as it is found and handled (src/engines/codex/background.js, with
  * claude-left.js, detached-owner.js and left-ends.js): the `claude -p` workers and `claude --bg` sessions it started,
- * one row hover line for each kind, the end of a claude --bg session told to it, a detached leader counted only when one
- * of its commands named the program, a stop that sends SIGTERM to a group leader's group or to the process alone and
- * nothing after, an end that came while the conversation was not open left untold when it is opened, and readings taken every ten seconds
- * from the machine's shared one while it is young enough, up to 57 seconds while no window is focused and nothing is
- * written. Against a folder standing in for /proc and stand-in conversations.
+ * one row hover line for each kind, the end of a claude --bg session told to it, a detached leader counted only when
+ * one of its commands named the program, a stop that sends SIGTERM to a group leader's group or to the process alone
+ * and nothing after, no notice on opening a conversation for a command that ended while it was not open, and readings
+ * taken every ten seconds from the machine's shared one while it is young enough, up to 57 seconds while no window is
+ * focused and nothing is written. Against a folder standing in for /proc and stand-in conversations.
  */
 const fs = require('fs');
 const path = require('path');
@@ -182,7 +182,7 @@ module.exports = async ({ eq, tmp, root }) => {
     clock += bg.BATCH_MS;
     await part.engine.scanLeftRunning();
     await flush();
-    eq(notices.get(U) || [], [], 'a detached command of a conversation not open here that ends is not told when the conversation is opened later: opening starts no turn');
+    eq(notices.get(U) || [], [], 'a detached command that ends while its conversation is not open here gets no notice when the conversation is opened later, since that starts no turn');
 
     /* ── the foreign program's end is no notice ── */
     const before = (notices.get(T) || []).length;

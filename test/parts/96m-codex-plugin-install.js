@@ -264,7 +264,7 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     eq([path.basename(names.planDir(home)), path.dirname(names.planDir(home)) === names.dataRoot(home)], ['agent-work-plan-agent-tower', true],
       'its plan folder is the one Codex gives this plugin of the agent-tower marketplace');
     eq([fs.existsSync(path.join(names.planDir(home), 'cache-left-codex-plus.json')), fs.existsSync(leftCache)], [true, true],
-      'the install writes down when it first saw Codex Plus\'s cached copy with nothing in config.toml naming it, and leaves the cache for a later install');
+      'the install records when it first found Codex Plus\'s cached copy unnamed in config.toml, and leaves that cache for a later install');
 
     /* A marketplace of the same name staged elsewhere, by another build, is pointed here again. */
     const elsewhere = path.join(tmp('codex-stage-elsewhere'), 'codex');
@@ -361,15 +361,15 @@ module.exports = async ({ eq, ok, bad, tmp, root }) => {
     const r1 = await engine.pluginTokenMode({ unload: false, source: tree, python: S });
     const after1 = await engine.pluginStatus({ source: tree });
     eq([r1, fs.existsSync(unloaded), after1.load, after1.others], ['loaded', false, 'loaded', ['agent-work-plan@elsewhere']],
-      'the next mode loads this one again beside the other copy, which it does not hold back for, and the status still names that one');
+      'switching mode loads this plugin again even though the other copy is loaded, and the status still lists that copy');
     const installedBeside = await engine.installPlugin({ source: tree, python: S, load: true });
     const loadedBeside = await engine.setPluginLoaded({ enabled: true });
     eq([installedBeside.skipped || '', installedBeside.loaded, loadedBeside], ['', true, { enabled: true }],
-      'installing or loading it while the other copy is loaded goes ahead');
+      'with the other copy loaded, installing or loading this one still goes ahead');
     await raw((s) => s.request('config/batchWrite', { edits: [{ keyPath: 'plugins."agent-work-plan@elsewhere".enabled', value: false, mergeStrategy: 'upsert' }],
       filePath: null, expectedVersion: null, reloadUserConfig: true }));
     const after2 = await engine.pluginStatus({ source: tree });
-    eq([after2.load, after2.others], ['loaded', []], 'once Codex no longer loads the other copy, the status names none');
+    eq([after2.load, after2.others], ['loaded', []], 'once Codex no longer loads the other copy, the status lists no other copy');
     await engine.trustPluginHooks({ shown: (await engine.pluginHooks()).review });
     const [A] = [11].map(ID);
     put(path.join(names.planDir(home), `${A}.json`), '{"nodes":[{"title":"a"}]}', 1000);

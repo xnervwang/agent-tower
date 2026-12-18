@@ -251,8 +251,9 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     h.close();
   }
 
-  /* ── One the host only keeps, idle, after its tab closed: open for the leads and the list's room, not listed in the
-     Supervisor panel, where a ticked one counts as not open; one the host runs a turn in is listed ── */
+  /* ── An idle conversation only the host keeps after its tab closed: open for the leads and the list's room, but not
+     listed in the Supervisor panel, where a ticked one counts as not open; a conversation the host runs a turn in
+     is listed ── */
   {
     const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
     const viewModule = require(path.join(root, 'src', 'supervisors', 'view.js'));
@@ -273,17 +274,18 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const idleKey = keys.keyOf('claude-code', IDLE), busyKey = keys.keyOf('claude-code', CC);
     const of = (k) => svc.sessions().find((c) => c.key === k) || {};
     eq([[of(idleKey).open, of(idleKey).onPanel], [of(busyKey).open, of(busyKey).onPanel]], [[true, false], [true, true]],
-      "a window's session table keeps one the host only keeps, idle, open for the leads, but off the panel; one running there is on it");
+      "a window's session table keeps an idle one that only the host holds, as open for the leads but not on the panel; one running in the host is on it");
     const m = viewModule.model(Object.assign(Object.create(svc), { state: () => ({ table: { [keys.keyOf('codex', SUP)]: { manages: [idleKey], names: {}, all: false, since: {} } }, leads: {} }) }),
       { sourceId: 'codex', sessionId: SUP });
     eq([m.groups.map((g) => [g.name, g.rows.map((r) => r.title)]), m.closed], [[['Claude Code', ['T 0001']]], 1],
-      'the Supervisor panel lists the one running in the host, not the idle one, which, ticked, counts as not open');
+      'the Supervisor panel lists the one running in the host but not the idle one, which counts as not open when ticked');
     listen.dispose();
     h.close();
   }
 
-  /* ── One that has had no message yet (state.json `empty`): left out while no window shows it; while one does, a new
-     conversation in the group of the window of its folder; also when this window's own source lists it, untitled ── */
+  /* ── One that has had no message yet (state.json `empty`): left out while no window shows it; while a window shows it,
+     a new conversation grouped under the window its folder is open in; the same when this window's own source lists it,
+     untitled ── */
   for (const listedHere of [false, true]) {
     const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await wait(20); };
     const viewModule = require(path.join(root, 'src', 'supervisors', 'view.js'));
@@ -309,14 +311,14 @@ module.exports = async ({ eq, tmp, root, wait }) => {
     const svc = views._parts.supervisors().service();
     const got = svc.sessions().filter((c) => c.sessionId !== SUP).map((c) => [c.sessionId, c.empty === true]).sort();
     eq(got, [[CC, false], [SHOWN, true]].sort(),
-      `${listedHere ? 'listed here: ' : ''}a window's session table leaves out a conversation that has had no message while no window shows it, and marks one a window shows empty`);
+      `${listedHere ? 'listed here: ' : ''}a window's session table leaves out a conversation that has had no message while no window shows it, and marks one that a window shows as empty`);
     const shownBy = { pid: 4242, name: 'proj', folders: ['/proj'], sessions: [] };
     const m = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP }, { windows: [shownBy] });
     eq(m.groups.map((g) => [g.name, g.rows.map((r) => r.title)]).sort(), [['Claude Code', ['T 0001']], ['proj', ['New conversation']]],
-      `${listedHere ? 'listed here: ' : ''}the Supervisor panel names the one a window shows New conversation, not its session id, in the group of the window of its folder`);
+      `${listedHere ? 'listed here: ' : ''}the Supervisor panel calls the one a window shows New conversation, not its session id`);
     const named = viewModule.model(svc, { sourceId: 'codex', sessionId: SUP }, { windows: [{ ...shownBy, name: 'other', folders: ['/elsewhere'], sessions: [keys.keyOf('claude-code', SHOWN)] }] });
     eq(named.groups.map((g) => [g.name, g.rows.map((r) => r.title)]).sort(), [['Claude Code', ['T 0001']], ['other', ['New conversation']]],
-      `${listedHere ? 'listed here: ' : ''}and in the group of the window whose entry names it, where one does`);
+      `${listedHere ? 'listed here: ' : ''}a window whose entry lists it groups it instead, whatever its folder`);
     listen.dispose();
     h.close();
   }
