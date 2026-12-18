@@ -3482,6 +3482,8 @@
   const CG = AGENT !== 'Codex' && window.ClaudeCardGroups ? window.ClaudeCardGroups : null;
   /* The figure on the top edge of an open request card on a Claude Code page in the new look (claude-perch.js). */
   const PERCH = AGENT === 'Claude Code' && window.ClaudePerch ? window.ClaudePerch : null;
+  /* The second answer of a Claude Code question's card, under its main button (media/claude-ask-always.js). */
+  const AAL = AGENT === 'Claude Code' && window.ClaudeAskAlways ? window.ClaudeAskAlways : null;
   /* How a call ended and the arrow after it as one button that folds the row's change, on a Claude Code or OpenCode page
      (claude-ended-fold.js). */
   const EFOLD = AGENT !== 'Codex' && window.ClaudeEndedFold ? window.ClaudeEndedFold : null;
@@ -5115,7 +5117,8 @@
     entry.heading.before(entry.askHead);
     entry.cancel.hidden = true;
     /* Under the main button, the card's second answer when its request suggests something to keep (ClaudeAskAlways). */
-    if (AGENT === 'Claude Code' && window.ClaudeAskAlways) entry.askAlways = window.ClaudeAskAlways.make(el, entry, () => answerAsk(entry, true, { always: true }));
+    const always = typeof AAL !== 'undefined' ? AAL : null;
+    if (always) entry.askAlways = always.make(el, entry, () => answerAsk(entry, true, { always: true }));
     put(entry.hint, 'Esc to cancel');
     /* Once an answer is picked, the line says Enter sends it, as the Claude Code panel's new look writes it. */
     /* On the new look Other picked with nothing in its box is no answer yet, and words typed into it are one. */
@@ -5210,17 +5213,20 @@
      (ClaudeAskAlways), sends what it holds as it is and keeps what the request suggests. */
   function answerAsk(entry, accepting, opts) {
     if (!entry || !entry.values || !entry.item) return;
-    const always = accepting && !!opts && opts.always === true && !!window.ClaudeAskAlways;
-    if (always && (entry.sent || !entry.askAlways || entry.askAlways.hidden || entry.askAlways.disabled)) return;
-    if (accepting && !always && entry.ccTabs && entry.submit.disabled) return;
-    /* With another question unanswered, the main button and Enter go on to it. */
-    if (accepting && !always && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
+    const always = accepting && !!opts && opts.always === true && !!entry.askAlways;
+    /* The second answer neither waits for the answers nor goes on to the next question, as on the panel's card. */
+    if (always && (entry.sent || entry.askAlways.hidden || entry.askAlways.disabled)) return;
+    if (!always) {
+      if (accepting && entry.ccTabs && entry.submit.disabled) return;
+      /* With another question unanswered, the main button and Enter go on to it. */
+      if (accepting && entry.nextQuestion && entry.nextQuestion() >= 0) { entry.showQuestion(entry.nextQuestion()); return; }
+    }
     entry.submit.disabled = true;
     entry.cancel.disabled = true;
     if (entry.askAlways) entry.askAlways.disabled = true;
     const values = accepting ? entry.values() : {};
     if (accepting) entry.answerText = answerText(entry.item, values);
-    const kept = always ? window.ClaudeAskAlways.sent(entry.item, P, keptPlace()) : {};
+    const kept = always ? AAL.sent(entry.item, P, keptPlace()) : {};
     api.postMessage({ type: 'question', requestId: entry.item.requestId, action: accepting ? 'accept' : 'cancel', values, ...kept });
     entry.sent = true;
     noteAsks();
@@ -9392,7 +9398,7 @@
           if (entry.paintAskState) entry.paintAskState();
           if (entry.paintPages && !decided) entry.paintPages();
           else put(entry.submit, many ? 'Submit answers' : 'Submit answer');
-          if (entry.askAlways) window.ClaudeAskAlways.paint(entry.askAlways, entry, item, { P, agent: AGENT, kept: keptPlace() });
+          if (entry.askAlways) AAL.paint(entry.askAlways, entry, item, { P, agent: AGENT, kept: keptPlace() });
           /* Answered, its row in the log shows every question with its answer. */
           if (entry.paintPages && decided) for (const b of entry.form.querySelectorAll('.q-field')) b.hidden = false;
           dockAsk(entry, !decided);

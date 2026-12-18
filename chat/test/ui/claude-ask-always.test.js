@@ -96,8 +96,8 @@ function answerAskOf(posted) {
   assert.ok(a > 0 && z > a, 'the page has answerAsk with its options');
   const src = PAGE.slice(a, z + 4);
   // eslint-disable-next-line no-new-func
-  return new Function('api', 'answerText', 'noteAsks', 'window', 'P', 'keptPlace', `${src}\nreturn answerAsk;`)(
-    { postMessage: (m) => posted.push(m) }, () => 'words', () => {}, { ClaudeAskAlways: AA }, P, () => 'userSettings');
+  return new Function('api', 'answerText', 'noteAsks', 'AAL', 'P', 'keptPlace', `${src}\nreturn answerAsk;`)(
+    { postMessage: (m) => posted.push(m) }, () => 'words', () => {}, AA, P, () => 'userSettings');
 }
 function asked(grant) {
   const entry = card();
