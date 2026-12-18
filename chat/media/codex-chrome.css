@@ -1804,13 +1804,15 @@ body[data-agent="Codex"] .question.cc-ask.settled .q-other-row .q-other {
   background: none;
   color: var(--at-ink-strong, var(--vscode-foreground));
 }
-/* With no room for the rail over the bottom bar while a request waits in the message box's place (rail-over.js), the
-   bar, which stands over the rail, leaves the rail's column as an open request in the log does: what it holds ends at
-   the log's column and its ground stops there, so the rail's buttons are whole beside the request and the request's
-   beside the rail. */
+/* With no room for the rail over the bottom bar while a request or the suggestion of Approve for me waits in the
+   message box's place (rail-over.js), the bar, which stands over the rail, leaves the rail's column as an open request
+   in the log does: what it holds ends at the log's column, so the rail's buttons are whole beside the request and the
+   request's beside the rail. Its ground stops at the rail's left edge (its 27px buttons, chat.css .rail-btn), not at
+   the log's column: the log runs on under the bar, and a row there wider than the column, a command's box, would show
+   in the strip between the two. */
 body[data-agent="Codex"] #bottom.rail-by {
   padding-right: max(var(--page-side), calc(var(--cx-rail-room) + var(--sb, 0px)));
-  background-size: calc(100% - var(--cx-rail-room) - var(--sb, 0px)) 100%;
+  background-size: calc(100% - 27px - var(--sb, 0px)) 100%;
 }
 body[data-agent="Codex"] #log {
   padding-right: var(--cx-rail-room);

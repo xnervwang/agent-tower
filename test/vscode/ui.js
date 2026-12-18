@@ -6686,42 +6686,56 @@ exports.handle = (method, p, fake) => {
       if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height - 12, { steps: 4 }); await sleep(600); }
     };
     /* Scrolls the log of page `f` so that its folded line whose words include `words` is at the top of the part of the
-       log that shows: under the pinned message and the band under it, when one shows, and above the bottom bar, which
-       floats over the log's foot (chat.css #bottom) and hides what is under it, from the top of the message box's panel
-       (#dock) down. Then reads where the line is and where the first row after it whose words include `after` ends:
-       { ok, line, row, view } with their tops and bottoms; ok when the line is in that part and the row ends above the
-       panel. */
-    const cxScrollToAside = async (f, words, after) => {
+       log that shows, and reads { ok, line, view }: ok when the whole line is in that part. That part is from under the
+       pinned message and the band under it, when one shows, to the top of the message box's panel (#dock): the bottom
+       bar floats over the log's foot (chat.css #bottom), so a row scrolled under it is hidden there. */
+    const cxScrollToAside = async (f, words) => {
       let last = null;
       for (let i = 0; i < 3; i++) {
-        last = await f.evaluate(async ([w, a]) => {
+        last = await f.evaluate(async (w) => {
           const log = document.getElementById('log');
           const dock = document.getElementById('dock');
           const pin = document.getElementById('pinned');
           /* The line itself: Codex's page draws a notice as one folded line and hides its summary. */
           const el = [...document.querySelectorAll('#log details.aside')].find((n) => n.textContent.includes(w));
           if (!el || !log || !dock) return { found: !!el, log: !!log, dock: !!dock };
-          const shown = (n) => !n.hidden && n.getClientRects().length > 0;
-          const top = () => {
-            const p = pin && shown(pin) ? pin.getBoundingClientRect() : null;
-            return p ? p.bottom + 16 : log.getBoundingClientRect().top;
+          const view = () => {
+            const p = pin && !pin.hidden && pin.getClientRects().length ? pin.getBoundingClientRect() : null;
+            return { top: p ? p.bottom + 16 : log.getBoundingClientRect().top, bottom: dock.getBoundingClientRect().top };
           };
-          log.scrollTop += el.getBoundingClientRect().top - top() - 4;
+          log.scrollTop += el.getBoundingClientRect().top - view().top - 4;
           await new Promise((r) => setTimeout(r, 400));
-          let row = null;
-          for (let n = el.nextElementSibling; n && !row; n = n.nextElementSibling) if (shown(n) && (n.textContent || '').includes(a)) row = n;
-          const box = (n) => { const r = n.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom) }; };
-          const view = { top: Math.round(top()), bottom: Math.round(dock.getBoundingClientRect().top) };
-          const line = box(el);
-          const r = row ? box(row) : null;
-          return { ok: line.top >= view.top - 0.5 && line.bottom <= view.bottom + 0.5 && !!r && r.bottom <= view.bottom + 0.5, line, row: r,
-            rowWords: row ? (row.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80) : null, view, scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
-        }, [words, after]).catch((e) => ({ error: String(e) }));
+          const v = view();
+          const r = el.getBoundingClientRect();
+          return { ok: r.top >= v.top - 0.5 && r.bottom <= v.bottom + 0.5, line: [Math.round(r.top), Math.round(r.bottom)], view: [Math.round(v.top), Math.round(v.bottom)],
+            scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
+        }, words).catch((e) => ({ error: String(e) }));
         if (last && last.ok) return last;
         await sleep(500);
       }
       return last;
     };
+    /* Scrolls the log of page `f` to its end and reads where its innermost element whose words start with `words` (a
+       row's head, such as a turn's Edited a.txt) is against the part of the log that shows, as cxScrollToAside reads it:
+       { ok, row, view }, ok when the row is in that part, above the message box's panel. */
+    const cxEndRow = (f, words) => f.evaluate(async (w) => {
+      const log = document.getElementById('log');
+      const dock = document.getElementById('dock');
+      const pin = document.getElementById('pinned');
+      if (!log || !dock) return { log: !!log, dock: !!dock };
+      log.scrollTop = log.scrollHeight;
+      await new Promise((r) => setTimeout(r, 400));
+      const p = pin && !pin.hidden && pin.getClientRects().length ? pin.getBoundingClientRect() : null;
+      const v = { top: p ? p.bottom + 16 : log.getBoundingClientRect().top, bottom: dock.getBoundingClientRect().top };
+      const shown = (n) => n.getClientRects().length > 0 && n.getBoundingClientRect().height > 0;
+      const rows = [...log.querySelectorAll('*')].filter((n) => shown(n) && (n.textContent || '').replace(/\s+/g, ' ').trim().startsWith(w));
+      /* The innermost such element: the row's head, not the reply round it. */
+      const el = rows.filter((n) => !rows.some((m) => m !== n && n.contains(m))).pop();
+      if (!el) return { found: false, view: [Math.round(v.top), Math.round(v.bottom)] };
+      const r = el.getBoundingClientRect();
+      return { ok: r.bottom <= v.bottom + 0.5 && r.top >= v.top - 0.5, row: [Math.round(r.top), Math.round(r.bottom)], words: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 60),
+        view: [Math.round(v.top), Math.round(v.bottom)], scroll: [log.scrollTop, log.scrollHeight, log.clientHeight] };
+    }, words).catch((e) => ({ error: String(e) }));
     const dialogPress = (label) => page.locator('.monaco-dialog-box .dialog-buttons .monaco-button').filter({ hasText: new RegExp(`^${escapeRe(label)}$`) }).first().click({ timeout: 10000 });
     const dialogWith = (text, ms = 15000) => until(async () => { const d = await dialog(); return d && d.text.includes(text) ? d : null; }, ms, 250);
     const wakeupFile = (id, suffix = wakeups.SUFFIX) => path.join(WAKEUPS, `${id}${suffix}`);
@@ -6947,13 +6961,30 @@ exports.handle = (method, p, fake) => {
         if (!shown(rail) || !shown(card)) return { rail: shown(rail), card: shown(card) };
         const buttons = [...rail.querySelectorAll('.rail-btn')].filter(shown).map(middle);
         const answers = [...card.querySelectorAll('button, a[href]')].filter(shown).map(middle);
+        /* Where the bar's ground ends (its background's width, resolved on a probe as wide as the bar). */
+        let ground = null;
+        if (bar) {
+          const size = String(getComputedStyle(bar).backgroundSize || '');
+          let depth = 0, w = '';
+          for (const ch of size) { if (ch === ' ' && !depth) break; if (ch === '(') depth++; if (ch === ')') depth--; w += ch; }
+          const probe = document.createElement('div');
+          probe.style.cssText = 'position:absolute;left:0;top:0;height:0;visibility:hidden;pointer-events:none';
+          probe.style.width = w && w !== 'auto' ? w : '100%';
+          document.body.append(probe);
+          ground = Math.round(bar.getBoundingClientRect().left + probe.getBoundingClientRect().width);
+          probe.remove();
+        }
         return { rail: true, card: true, buttons, answers, covered: [...buttons, ...answers].filter((x) => !x.own), barBy: !!bar && bar.classList.contains('rail-by'),
-          box: !!form && shown(form) };
+          ground, railLeft: Math.round(rail.getBoundingClientRect().left), cardRight: Math.round(card.getBoundingClientRect().right), box: !!form && shown(form) };
       }, NUDGE).catch((e) => ({ error: String(e) }));
       const beside = await until(async () => { const r = await railBeside(); return r && r.rail && r.card && r.buttons.length && !r.covered.length ? r : null; }, 3000, 100) || await railBeside();
       check(!!beside && beside.rail && beside.card && beside.buttons.length > 0 && !beside.covered.length,
         'with the suggestion in the message box\'s place, each of the rail\'s buttons beside the log and each of the card\'s has the point in its middle to itself: no part of the bottom bar covers the rail', beside);
       check(!!beside && beside.box === false, 'and the message box is not shown while the card stands in its place, as in Codex\'s own panel', beside && { box: beside.box });
+      if (beside && beside.barBy) {
+        check(Math.abs(beside.ground - beside.railLeft) <= 1, 'with the bar out of the rail\'s column, its ground runs on past the card to the rail\'s left edge, so no row of the log under the bar shows between them',
+          { ground: beside.ground, railLeft: beside.railLeft, cardRight: beside.cardRight });
+      }
       await look('cx-wakeup-suggestion', { expect: `A Codex conversation in a tab, the only editor: in its log, scrolled to it, the message Look at the nightly build again. with a Scheduled wake-up badge after its time, sent by the wake-up; earlier rows of the approved echo hi commands may show above it. At the foot, under the Work locally bar, the card ${NUDGE} with Keep manual approvals and Approve for me in the message box's place, still there after the wake-up: no message box shows while it stands, as in Codex's own panel. On the right of the log the strip of buttons (to the top, up, a tall one with a chevron, down, to the bottom) is whole, none of it behind Work locally or the card.` },
         page.locator('[id="workbench.parts.editor"]'));
       dropWakeup(id);
@@ -6996,9 +7027,11 @@ exports.handle = (method, p, fake) => {
         const f = await cxPage('editor', id);
         const asides = f ? await f.evaluate(() => [...document.querySelectorAll('#log details.aside > summary')].map((n) => n.textContent.replace(/\s+/g, ' ').trim())) : [];
         check(asides.filter((a) => /Agent Tower notice/.test(a)).length === 1, 'and the page shows it as one folded Agent Tower notice line', asides);
-        const placed = f ? await cxScrollToAside(f, 'Agent Tower notice', 'a.txt') : null;
-        check(!!placed && placed.ok, 'with the notice line scrolled to the top of the log\'s view, under the pinned message, the reply to it shows under it down to its edit of a.txt, above the message box and none of it behind the bottom bar', placed);
-        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice (Thought, ${REPLIED}, Edited a.txt), all of it above Work locally and the message box, none of it behind them. Only one such notice line.` },
+        const end = f ? await cxEndRow(f, 'Edited a.txt') : null;
+        check(!!end && end.ok, 'at the log\'s end the reply\'s row Edited a.txt stands above Work locally and the message box, not behind the bottom bar', end);
+        const placed = f ? await cxScrollToAside(f, 'Agent Tower notice') : null;
+        check(!!placed && placed.ok, 'and the notice line scrolled to the top of the log\'s view, right under the pinned message, shows whole', placed);
+        await look('cx-notice-batch', { expect: `A Codex conversation in a tab, the only editor, its log scrolled so that right under the pinned message Start the build watch is one folded line in small grey words, Agent Tower notice: 2 commands this conversation left running detached …, on one line and cut with an ellipsis where the log ends (a click on it opens all its words). Under it Codex's reply to the notice begins (Thought, ${REPLIED}), as far as the log shows above Work locally and the message box; the rest of the reply, its Edited a.txt among it, is scrolled under the bottom bar's fading top and the bar, which stand over the log's foot. Only one such notice line.` },
           page.locator('[id="workbench.parts.editor"]'));
       } finally {
         left.forEach(stop);

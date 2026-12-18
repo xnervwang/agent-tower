@@ -9,7 +9,8 @@
  * Codex's own question there is exactly as wide as the box (codex-chrome.css), not the width an open request in the log
  * takes over the log's right padding. Where the rail has no room over the bar (a short page with a tall request), the
  * bar leaves the rail's column (rail-over.js marks it rail-by): what it holds ends at the log's
- * column and its background stops there, so the bar and the rail do not cover each other's buttons. The window step
+ * column and its background stops at the rail's left edge, so the bar and the rail do not cover each other's buttons
+ * and no row of the log running on under the bar shows between them. The window step
  * cx-railcard checks the same layout with document.elementFromPoint, on pages in a tab and in the side bar, in a short
  * window 600 pixels high.
  */
@@ -62,7 +63,7 @@ test("Codex's own question over the message box is as wide as the box, like the 
   assert.equal(value(rule(CSS, 'body .question.cc-ask.cc-tabs.docked'), 'width'), '100%', 'as chat.css has the tabbed card over the box');
 });
 
-test("with no room for the rail over the bottom bar, the bar's contents end at the log's column and its background stops there, clear of the rail", () => {
+test("with no room for the rail over the bottom bar, the bar's contents end at the log's column and its background stops at the rail, clear of it", () => {
   const by = rule(CHROME, BAR_BY);
   assert.ok(by, 'a rule for the bar marked rail-by on a Codex page');
   const railW = parseFloat(value(rule(CSS, '.rail-btn'), 'width'));
@@ -73,8 +74,9 @@ test("with no room for the rail over the bottom bar, the bar's contents end at t
     const inner = w - px(value(by, 'padding-right'), w, vars);
     assert.equal(inner, logColumn, `a page ${w}px wide: what the bar holds ends at the log's column (${logColumn})`);
     const ground = px(first(value(by, 'background-size')), w, vars);
-    assert.equal(ground, logColumn, `and its background ends there too (${ground})`);
-    assert.ok(ground <= w - sb - railW, `short of the rail, ${w - sb - railW}px from the page's left`);
+    assert.equal(ground, w - sb - railW, `and its background ends at the rail's left edge, ${w - sb - railW}px from the page's left (${ground}): `
+      + 'not over the rail, and not short of it, where a row of the log under the bar wider than the column would show');
+    assert.ok(ground >= logColumn, 'past the end of what it holds');
   }
   assert.ok(!/rail-by/.test(CSS), "chat.css, the three pages' sheet, has no rail-by");
 });
