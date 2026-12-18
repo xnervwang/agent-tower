@@ -4,8 +4,9 @@
 
 /* The time line of a reply's row and of a call's on a Claude Code page: its parts
    in one box (chat.js metaRow puts them in .stamp) in the stamp's type.
-   - A reply's: a line under the reply's words, the row Copy and Bookmark share (chat.css, claude-reply-room.css); its
-     box is inline there, so that the line can end in an ellipsis where the column is too narrow for it.
+   - A reply's: a line under the reply's words, the row Copy and Bookmark share (chat.css, claude-reply-room.css); where
+     the column is too narrow for it, it wraps between its parts as a call's does rather than end in an ellipsis, so
+     that each figure shows whole.
    - A remark's (a reply's words before the call they tell of): first on its first line, wide or narrow, the words after
      it on that line where they fit and under it where they do not. It floats so that the remark's second line starts at the column's edge again; it is as high as its
      line, one line high unless it wraps.
@@ -60,10 +61,45 @@ body[data-agent="Claude Code"] .msg.reply.tl > .meta > .stamp > :is(.time, .elap
 body[data-agent="Claude Code"] .msg.reply.tl > .meta.with-figures > .stamp > .call-figures {
   display: none;
 }
+/* A reply's line, over chat.css's one line that ends in an ellipsis: its stamp is a box of lines 1.5 of the stamp's
+   type apart, as a call's, in the middle of the line's own height (1lh: chat.css's 20px, or the height of the row of
+   Copy and Bookmark that claude-reply-room.css gives it) while it is one line, and a line of the stamp higher for each
+   line more. Its first line stays where the one line was and its last as far over the line's foot, so that Copy and
+   Bookmark, drawn up onto that foot, stay level with its last line; its place and its start after them stay
+   claude-reply-room.css's. */
+body[data-agent="Claude Code"] .msg.reply.tl:not(.remark) > .meta {
+  height: auto;
+  min-height: 1lh;
+  padding-block: calc((1lh - var(--at-stamp-size) * 1.5) / 2);
+}
+body[data-agent="Claude Code"] .msg.reply.tl:not(.remark) > .meta > .stamp {
+  display: block;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Its figures, the row's or the turn's, break as a call's below: each part whole, only after a "·" and after the
+   space before the turn's figures. Each part's box is :where()'d under the settings that hide a part (chat.css),
+   which outrank it. */
+body[data-agent="Claude Code"] .msg.reply.tl:not(.remark) > .meta > .stamp > :is(.call-figures, .figures) {
+  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+body[data-agent="Claude Code"] .msg.reply.tl:not(.remark) > .meta > .stamp > :is(.call-figures, .figures)::before,
+body[data-agent="Claude Code"] .msg.reply.tl:not(.remark) > .meta > .stamp > :is(.call-figures, .figures) > :is(.fig, .dur) {
+  white-space: normal;
+}
+body[data-agent="Claude Code"] .msg.reply.tl:not(.remark) > .meta > .stamp > :is(.call-figures, .figures) > :is(.fig-sep, .dur-sep)::after {
+  content: '\200b';
+  white-space: normal;
+}
+body[data-agent="Claude Code"] :where(.msg.reply.tl:not(.remark) > .meta > .stamp > :is(.call-figures, .figures)) > :is(.fig, .dur) {
+  display: inline-block;
+  max-width: 100%;
+}
 /* A call's and a remark's figures wrap between their parts, each part whole, and each "·" stays with
    the part before it, so that a wrapped line never begins with one: the figures break only at a break that shows
-   nothing after each "·", their spaces holding, as chat.css has a call's figures that are not in a stamp. A reply's
-   line does not wrap. */
+   nothing after each "·", their spaces holding, as chat.css has a call's figures that are not in a stamp. */
 body[data-agent="Claude Code"] :is(.reply.remark, .tool.tl).tl > .meta > .stamp > .call-figures {
   white-space: nowrap;
   overflow-wrap: anywhere;

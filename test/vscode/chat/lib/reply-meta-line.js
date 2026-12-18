@@ -354,7 +354,7 @@ async function run(t) {
           await putAway();
           await page.mouse.move(2, 450);
           await p.narrow({ features: ['reply time line'], part: EDITOR,
-            expect: `On the left an ${p.agent} conversation about 262 pixels wide in a light theme, a text file on the right. The reply's words start at the conversation's left edge; under them one small grey line with the copy and bookmark icons at its left and after them the time and figures, which end in "…" before the conversation's right edge; nothing overlaps the icons and nothing runs past the edge.` });
+            expect: `On the left an ${p.agent} conversation about 262 pixels wide in a light theme, a text file on the right. The reply's words start at the conversation's left edge; under them a small grey line with the copy and bookmark icons at its left and after them the time and figures, which ${p.engine === 'claude' ? 'wrap between their parts onto a line or two more, each part whole, the icons at the left of the last line' : 'end in "…" before the conversation\'s right edge'}; nothing overlaps the icons and nothing runs past the edge.` });
         }
         if (w) await closeFile();
       }

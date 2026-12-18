@@ -13,7 +13,8 @@
  *                    once: the theme's link colour mixed half and half with the white the ground's
  *                    lightness gives, with its alpha doubled; in Dark Modern, too dark for a lift, the theme's own;
  *   time line        a reply's first word at its first paragraph's left edge and its time line a line under its
- *                    words, one line high at every width, ending in an ellipsis where the log is too narrow for it;
+ *                    words, one line high where it fits and, where the log is too narrow for it, wrapping between
+ *                    its parts, each part whole and inside the log's column, rather than ending in an ellipsis;
  *   a turn stopped   Copy and Bookmark under the reply of a turn stopped while it was written, shown at rest under the
  *                    last turn's, 24px high, 3px under the words and 5px over its Interrupted row; under an earlier
  *                    one's 20px high, 3px into the words' line and 3px over its Interrupted row, hidden at rest.
@@ -90,7 +91,9 @@ function readLinks() {
 }
 
 /* In the page, with the log `width` pixels wide (0: as it is): where the first word of the reply that starts with
-   FIRST sits from its paragraph's left edge, and where its time line is under its words and on how many lines. */
+   FIRST sits from its paragraph's left edge, where its time line is under its words and on how many lines, whether it
+   ends in an ellipsis, and its parts (its time and each figure): whether each is on one line, and how far the line
+   reaches past the log's column. */
 function readTimeLine([first, width]) {
   const log = document.getElementById('log');
   const was = log.style.maxWidth;
@@ -107,10 +110,17 @@ function readTimeLine([first, width]) {
   const mb = meta.getBoundingClientRect();
   const all = document.createRange();
   all.selectNodeContents(meta);
+  const shown = (n) => getComputedStyle(n).display !== 'none' && n.getClientRects().length > 0;
+  const parts = [...meta.querySelectorAll('.time, :is(.call-figures, .figures) > :is(.fig, .dur)')].filter(shown);
+  const lr = log.getBoundingClientRect();
+  const edge = lr.right - parseFloat(getComputedStyle(log).paddingRight);
+  const rects = parts.flatMap((e) => [...e.getClientRects()]).filter((x) => x.width > 0);
   const out = { width: log.clientWidth, firstX: r.getBoundingClientRect().left - p.getBoundingClientRect().left,
     under: mb.top - md.getBoundingClientRect().bottom, height: mb.height,
     lines: new Set([...all.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top + x.height / 2))).size,
-    cut: meta.scrollWidth > meta.clientWidth + 1 && getComputedStyle(meta).textOverflow === 'ellipsis' };
+    cut: meta.scrollWidth > meta.clientWidth + 1 && getComputedStyle(meta).textOverflow === 'ellipsis',
+    parts: parts.map((e) => [e.textContent, new Set([...e.getClientRects()].filter((x) => x.width > 0).map((x) => Math.round(x.top + x.height / 2))).size]),
+    past: rects.length ? Math.max(...rects.map((x) => x.right)) - edge : null };
   log.style.maxWidth = was;
   return out;
 }
@@ -199,17 +209,20 @@ async function run(t) {
       }
     }
 
-    // RB3. The time line: a line under the words, one line high on the wide page and on narrow ones.
+    // RB3. The time line: a line under the words, one line high on the wide page, wrapping between its parts on narrow
+    // ones, each part whole and inside the log's column.
     await wear('Default Dark Modern');
-    let cut = null;
+    let wrapped = null;
     for (const width of [0, 280, 230, 190]) {
       const x = await c.f.evaluate(readTimeLine, [FIRST, width]);
       if (!check(!!x, `the reply ${FIRST} has its time line and first paragraph`, x)) break;
-      check(near(x.firstX, 0) && x.under >= -4 && x.lines === 1,
-        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is one line under the words`, x);
-      if (x.cut && !cut) cut = x;
+      check(near(x.firstX, 0) && x.under >= -4 && (width || x.lines === 1),
+        `with the log ${x.width}px wide the reply's first word starts its paragraph and the time line is under the words${width ? '' : ', on one line'}`, x);
+      check(x.parts.length >= 2 && x.parts.every(([, n]) => n === 1) && x.past !== null && x.past <= 0.5 && !x.cut,
+        `with the log ${x.width}px wide each part of the time line is whole, on one line, none past the log's column, and the line ends in no ellipsis`, x);
+      if (x.lines > 1 && !wrapped) wrapped = x;
     }
-    check(!!cut, 'on a narrow log the time line ends in an ellipsis rather than wrap', cut);
+    check(!!wrapped, 'on a narrow log the time line wraps between its parts rather than end in an ellipsis', wrapped);
 
     // RB4. Twice, a turn is stopped while its reply is being written.
     for (const round of [1, 2]) {

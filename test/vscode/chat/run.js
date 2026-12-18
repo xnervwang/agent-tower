@@ -5040,9 +5040,9 @@ async function main() {
     if (!real && step('claude-folded-open-diff')) await require('./lib/claude-folded-open-diff').run({ page, call, check, shot, until, sleep, frameWith, folder: p.folder, root });
     /* The figures over a Claude Code page's rows of words and thinking: those of the reply each came from, as over its
        calls, the cost so far in a later turn, in the ink, size and opacity of the row's time, in a dark, a light and a
-       high contrast theme, wrapping between the figures in a narrow log, on the stand-in claude program
-       (lib/claude-row-figures.js). */
-    if (!real && step('claude-row-figures')) await require('./lib/claude-row-figures').run({ page, call, check, shot, until, sleep, folder: p.folder, root });
+       high contrast theme, wrapping between the figures in a narrow log, in a tab and in the secondary side bar, the
+       lines under the turns' last replies too, on the stand-in claude program (lib/claude-row-figures.js). */
+    if (!real && step('claude-row-figures')) await require('./lib/claude-row-figures').run({ page, call, ext, check, shot, until, sleep, folder: p.folder, root });
     /* A long command output on a Claude Code page folded as the panel's new look folds it: a script's first three and last
        five lines about a row with the count and Open in editor, a listing's first five over the count, a copy taking the
        lines left out, the count's press opening no editor, Find in session going into them; in a dark, a light and a high
