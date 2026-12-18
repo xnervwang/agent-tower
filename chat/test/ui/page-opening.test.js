@@ -106,7 +106,7 @@ function openingBlock(parts, window) {
   const timers = [];
   const body = { dataset: { opening: parts } };
   const sandbox = { document: { body }, Set, setTimeout: (f, ms) => timers.push({ f, ms }), ...(window ? { window } : {}) };
-  vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.opened = opened; this.OPENING_MS = OPENING_MS;`, sandbox);
+  vm.runInNewContext(`${PAGE.slice(start, end)}\nthis.opened = opened; this.rowsDrawn = rowsDrawn; this.OPENING_MS = OPENING_MS;`, sandbox);
   return { ...sandbox, body, timers };
 }
 
@@ -161,6 +161,34 @@ test('each held part shows once its message is drawn, and all of them after a wh
   assert.ok(bar.ms <= 10000, 'and shows within a few seconds even so');
   bar.f();
   assert.equal('opening' in w.body.dataset, false);
+});
+
+test('a Codex page that opens on messages holds the whole page back, Codex\'s mark in its middle, until they are drawn with the row of buttons', () => {
+  const html = htmlOf('codex', { opensOnMessages: true });
+  assert.deepEqual(opening(html), ['tools', 'rows']);
+  assert.match(html, /<body [^>]*>\s*<div id="cxOpening" aria-hidden="true"><svg/, 'the mark is the first thing in the page');
+  for (const engine of ['claude', 'opencode']) assert.deepEqual(opening(htmlOf(engine, { opensOnMessages: true })), ['tools'], `${engine} holds no more than it did`);
+  assert.deepEqual(opening(htmlOf('codex')), ['tools'], 'nor does a new Codex conversation');
+  assert.doesNotMatch(htmlOf('codex'), /id="cxOpening"/);
+  const css = fs.readFileSync(path.join(ROOT, 'media', 'codex-chrome.css'), 'utf8');
+  assert.match(css, /body\[data-agent="Codex"\]\[data-opening~="rows"\] > :not\(#cxOpening\) \{\s*opacity: 0;\s*\}/, 'kept from sight, not from the focus');
+  assert.match(css, /#cxOpening \{\s*display: none;\s*\}/, 'the mark is drawn only while the page is held');
+
+  const p = openingBlock('tools rows');
+  p.opened('rows');
+  assert.equal(p.body.dataset.opening, 'tools rows', 'not before the rows are drawn');
+  p.rowsDrawn();
+  assert.equal(p.body.dataset.opening, 'tools rows', 'nor while the row of buttons is held');
+  p.opened('tools');
+  assert.equal('opening' in p.body.dataset, false, 'then with the row of buttons');
+  const q = openingBlock('tools rows');
+  q.opened('tools');
+  assert.equal(q.body.dataset.opening, 'rows', 'the row of buttons before the rows');
+  q.rowsDrawn();
+  assert.equal('opening' in q.body.dataset, false, 'shows the page once they are drawn');
+  const r = openingBlock('tools rows');
+  r.timers[0].f();
+  assert.equal('opening' in r.body.dataset, false, 'rows that never come leave the page held only a few seconds');
 });
 
 test('the page shows the row of buttons with the models, the log with the worktree bar and the read-only banner', () => {

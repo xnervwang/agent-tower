@@ -10,8 +10,11 @@
  * or the window grows. At a scale that is not a whole number (0.6944, a window zoomed out to 1.44 CSS pixels to a screen
  * pixel; 1.25) the room is the layout's own CSS pixels, the rail's height a fraction off its whole pixels, and the rail
  * is given a whole screen pixel at or above the request. A Codex page's timeline (media/codex-timeline.js) and a Claude
- * Code or OpenCode page's script (media/chat.js) each make one, and the page loads the script before both. The window
- * step rail-clear reads the rail beside the requests of a Claude Code and an OpenCode page; cx-railcard a Codex page's.
+ * Code or OpenCode page's script (media/chat.js) each make one, and the page loads the script before both. A Codex
+ * page's suggestion of Approve for me in the message box's place counts as a request there: where the rail reaches past
+ * the bottom bar's fading strip, the bar and the rail take rail-by and the rail is hidden. The window step rail-clear
+ * reads the rail beside the requests of a Claude Code and an OpenCode page; cx-railcard a Codex page's;
+ * cx-wakeup-suggestion the rail beside the suggestion.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -187,4 +190,52 @@ test('a Claude Code or OpenCode page makes its own, a Codex page leaves it to it
   const at = (f) => SCRIPTS.findIndex((e) => e[0] === 'media' && e[1] === f);
   assert.ok(at('rail-over.js') >= 0, 'the page loads media/rail-over.js');
   assert.ok(at('rail-over.js') < at('codex-timeline.js') && at('rail-over.js') < at('chat.js'), 'before codex-timeline.js and chat.js');
+});
+
+/* The elements of `list` a selector list `sel` of `#<parent id> > .<class>` parts, each maybe with :not(.settled),
+   picks, in the order of the list. */
+function picked(sel, list) {
+  const parts = sel.split(',').map((x) => x.trim()).map((x) => /^#([\w-]+) > \.([\w-]+)(:not\(\.settled\))?$/.exec(x));
+  assert.ok(parts.every(Boolean), `every part of ${sel} is #<id> > .<class>`);
+  return list.filter((c) => parts.some((m) => c.parentElement && c.parentElement.id === m[1] && c.classList.contains(m[2]) && !(m[3] && c.classList.contains('settled'))));
+}
+
+test("a Codex page's suggestion of Approve for me in the message box's place counts as a request there: where the rail reaches past the bar's fading strip, the bar and the rail take rail-by", () => {
+  const dock = { id: 'dock' };
+  const ids = { log: { id: 'log' }, status: { id: 'status' }, dock };
+  let barTop = 400;
+  ids.bottom = { id: 'bottom', classList: classes(), getBoundingClientRect: () => rect(barTop, 860 - barTop) };
+  ids.middle = { id: 'middle', getBoundingClientRect: () => rect(60, 800) };
+  /* The rail as the page places it with no room under the log's top: from 64 down, past the bar's top. */
+  ids.rail = { id: 'rail', hidden: false, offsetHeight: RAIL_H, style: styleOf(), classList: classes(), getBoundingClientRect: () => rect(64, RAIL_H) };
+  const card = { hidden: false, isConnected: true, parentElement: dock, classList: classes(['cx-nudge-card']), previousElementSibling: null,
+    getBoundingClientRect: () => rect(barTop + 60, 200) };
+  global.document = { getElementById: (id) => ids[id] || null, querySelectorAll: (sel) => picked(sel, card.isConnected ? [card] : []) };
+  global.getComputedStyle = () => ({ paddingTop: '24px' });
+  global.ResizeObserver = class { observe() {} unobserve() {} };
+  delete global.requestAnimationFrame;
+  try {
+    const ro = RailOver.create();
+    const entry = { el: card };
+    barTop = 200;
+    ro.request(entry);
+    assert.equal(ids.bottom.classList.contains('rail-by'), true, 'the rail ends at 230, past 200 + the 24px strip less 4px');
+    assert.equal(ids.rail.classList.contains('rail-by'), true, 'and the rail, which every agent\'s page hides while it has no room (claude-row-look.css)');
+    assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '200px', "the rail is told where the card starts, as for a request in the box's place");
+    assert.equal(card.classList.contains('rail-by'), false, 'the card itself is in the bar, not the log');
+    card.isConnected = false;
+    card.parentElement = null;
+    ro.request(entry);
+    assert.equal(ids.bottom.classList.contains('rail-by'), false, 'once the card goes');
+    assert.equal(ids.rail.classList.contains('rail-by'), false, 'the rail comes back');
+    assert.equal(ids.rail.style.getPropertyValue('--rail-ask-top'), '');
+    card.isConnected = true;
+    card.parentElement = dock;
+    barTop = 400;
+    ro.request(entry);
+    assert.equal(ids.bottom.classList.contains('rail-by'), false, 'with room for the rail over the bar');
+    assert.equal(ids.rail.classList.contains('rail-by'), false, 'the rail shows over the card');
+  } finally {
+    done();
+  }
 });

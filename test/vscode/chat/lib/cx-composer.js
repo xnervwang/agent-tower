@@ -14,8 +14,8 @@
  *                      bottom bar as high as before (lib/menu-float.js): Extension settings under Settings, found
  *                      by "ext" and by its other name "general"; "No commands" when nothing matches, the menu still open;
  *                      "/in" with Init first and /settings after it, as Codex orders its commands by score;
- *                      "/stat" lights Status and Enter takes it: the Status dialog over the page, with no Session/Chat
- *                      row before the first message, closed by Esc, by its × and by a click beside it; the menu's names
+ *                      "/stat" lights Status and Enter takes it: Codex's Status card over the message box, with no
+ *                      Session/Chat row before the first message, closed by Esc and by its Close; the menu's names
  *                      whole and its rows' words beside their names; Reasoning led by Codex's brain, whole, as large as
  *                      the other rows' icons and in their colour; each effort of the list it opens led by the brain
  *                      too, in the colour of its words.
@@ -30,7 +30,7 @@
  *                      first answer; a click on the second's card leaves the focus in the box, where Enter answers that
  *                      one; a click the third; then
  *                      Codex's suggestion of Approve for me in the message box's place with the draft kept under it, and
- *                      Keep manual approvals putting the box back; the Status dialog with the conversation's id; "/re"
+ *                      Keep manual approvals putting the box back; the Status card with the conversation's id; "/re"
  *                      listing /rename in the Claude Code panel's words, which Enter takes to name the thread in Codex;
  *                      the model button's effort in the page's quiet ink, the colour of a call row's name, as the Claude
  *                      Code panel draws its own.
@@ -128,26 +128,24 @@ function readMenu() {
   return { rows, input: document.getElementById('input').value };
 }
 
-/* The Status dialog, or null. */
+/* The /status card, or null. */
 function readStatus() {
-  const d = document.querySelector('[role="dialog"][aria-label="Status"]');
+  const d = document.getElementById('codexStatus');
   if (!d) return null;
   const text = (n) => (n ? n.textContent.replace(/\s+/g, ' ').trim() : '');
-  const cover = d.closest('.cl-cover');
   const dock = document.getElementById('dock');
-  const x = d.querySelector('.cl-dialog-head .cl-icon-btn');
+  const form = document.getElementById('composer');
   const r = d.getBoundingClientRect();
-  return { inDock: !!dock && dock.contains(d), underBody: !!cover && cover.parentElement === document.body, modal: d.getAttribute('aria-modal'),
-    title: text(d.querySelector('.cl-dialog-title')), close: x ? x.getAttribute('aria-label') : '',
-    sections: [...d.querySelectorAll('.cl-section')].map((s) => ({ title: text(s.querySelector('.cl-section-title')),
-      rows: [...s.querySelectorAll('dt')].map((dt) => [text(dt), text(dt.nextElementSibling)]) })),
-    focusIn: d.contains(document.activeElement), box: [r.left, r.top, r.width, r.height].map(Math.round), width: innerWidth,
+  return { inDock: !!dock && dock.contains(d), overPage: !!d.closest('.cl-cover') || !!document.querySelector('.cl-cover'), role: d.getAttribute('role'), modal: d.getAttribute('aria-modal'),
+    title: text(d.querySelector('.cx-status-title')), close: text(d.querySelector('.cx-status-close')),
+    rows: [...d.querySelectorAll('.cx-status-label')].map((l) => [text(l), text(l.nextElementSibling)]),
+    box: !!form && r.bottom <= form.getBoundingClientRect().top + 0.5, inputFocus: document.activeElement === document.getElementById('input'),
     conversation: document.body.dataset.conversation || '', input: document.getElementById('input').value,
     users: document.querySelectorAll('#log .msg.user').length };
 }
-/* Where the focus is once the dialog is gone, or null while it is open. */
+/* Where the focus is once the card is gone, or null while it is open. */
 function statusGone() {
-  if (document.querySelector('[role="dialog"][aria-label="Status"]') || document.querySelector('.cl-cover')) return null;
+  if (document.getElementById('codexStatus') || document.querySelector('.cl-cover')) return null;
   const a = document.activeElement;
   return { focus: a ? a.id || a.tagName : '' };
 }
@@ -302,13 +300,18 @@ async function menu(t) {
     const box = (n) => { const r = n.getBoundingClientRect(); return { left: r.left, right: r.right, mid: r.top + r.height / 2 }; };
     const cut = (n) => n.scrollWidth > n.clientWidth + 1;
     const heads = [...menu.querySelectorAll('.model-group-label')].filter((n) => n.textContent.trim()).map((n) => ({ text: n.textContent.trim(), cut: cut(n) }));
-    const rows = [...menu.querySelectorAll('.menu-item.slash')].map((r) => {
+    let section = '';
+    const rows = [];
+    for (const r of menu.querySelectorAll('.model-group-label, .menu-item.slash')) {
+      if (r.classList.contains('model-group-label')) { section = r.textContent.trim(); continue; }
       const name = r.querySelector('.menu-name'), desc = r.querySelector('.menu-desc');
       const lead = r.firstElementChild && r.firstElementChild !== name ? r.firstElementChild : null;
-      return { text: name ? name.textContent.trim() : '', name: name ? { ...box(name), cut: cut(name) } : null, led: !!lead && lead.getBoundingClientRect().width > 0,
-        desc: desc && desc.textContent.trim() ? { ...box(desc), cut: cut(desc), ellipsis: getComputedStyle(desc).textOverflow } : null };
-    });
-    return { heads, rows };
+      rows.push({ section, text: name ? name.textContent.trim() : '', name: name ? { ...box(name), cut: cut(name) } : null, led: !!lead && lead.getBoundingClientRect().width > 0,
+        icon: !!lead && lead.classList.contains('codicon'),
+        desc: desc && desc.textContent.trim() ? { ...box(desc), cut: cut(desc), ellipsis: getComputedStyle(desc).textOverflow } : null });
+    }
+    const m = menu.getBoundingClientRect(), c = document.getElementById('composer').getBoundingClientRect();
+    return { heads, rows, menu: { left: m.left, right: m.right }, box: { left: c.left, right: c.right }, page: innerWidth };
   });
   const named = words.rows.filter((r) => r.name);
   const column = named.filter((r) => r.led).map((r) => r.name.left);
@@ -318,6 +321,16 @@ async function menu(t) {
     'the words beside a row\'s name start after it, level with it, and are cut only with an ellipsis', named.filter((r) => r.desc).slice(0, 12));
   check(column.length > 1 && column.every((x) => SP.near(x, column[0], px, 1)),
     'the names of the rows led by an icon start at one left edge', column);
+  /* Codex's own section as Codex's own command list draws it: every row led by an icon, Compact and Init too, so that
+     every name starts at one left edge; and the list as wide as the message box. */
+  const own = named.filter((r) => r.section === 'Codex');
+  const ownLeft = own.map((r) => r.name.left);
+  check(own.length > 2 && own.every((r) => r.led) && own.filter((r) => /^(Compact|Init)$/.test(r.text)).every((r) => r.icon)
+    && own.some((r) => /^Compact$/.test(r.text)) && ownLeft.every((x) => SP.near(x, ownLeft[0], px, 1)),
+  'in the "/" menu\'s Codex section every row is led by an icon, Compact and Init by icons of their own, and every name starts at one left edge',
+    own.map((r) => ({ text: r.text, led: r.led, icon: r.icon, left: r.name.left })));
+  check(!!words.menu && SP.near(words.menu.left, words.box.left, px, 1) && SP.near(words.menu.right, words.box.right, px, 1),
+    `on a page ${words.page} pixels wide the "/" menu is as wide as the message box, its left and right edges on the box's`, { menu: words.menu, box: words.box });
   await shot('cx-composer-slash', { features: ['codex slash extension settings', 'codex-slash-sizes'], part: EDITOR,
     expect: 'A new Codex conversation, its "/" menu open over the message box, which holds "/". The menu has sections with their names over them: Settings among them with an "Extension settings" row, and a "Codex" section. The section names are small grey words in a slightly heavier weight, a little larger than the grey words at the right of the rows. The menu scrolls, with a scroll bar at its right, so its last row in view may be cut by its lower edge; no row is drawn twice and no words overlap.' });
   const ext = await slash(t, chat, 'ext');
@@ -353,36 +366,63 @@ async function menu(t) {
   const users = await chat.evaluate(() => document.querySelectorAll('#log .msg.user').length);
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
-  check(!!d && !d.inDock && d.underBody && d.modal === 'true' && d.title === 'Status' && d.close === 'Close' && d.focusIn,
-    'Enter takes the lit row: the Status dialog, under the page\'s body and not in the dock, titled Status with its close button, has the focus', d);
+  check(!!d && d.inDock && !d.overPage && d.modal === null && d.role === 'region' && d.title === 'Status' && d.close === 'Close' && d.box && d.inputFocus,
+    'Enter takes the lit row: Codex\'s Status card over the message box, in the dock and not over the page, titled Status with Close, the message box keeping the focus', d);
   check(!!d && d.input === '' && d.users === users, 'the words typed go and nothing is sent', d);
-  const rows = d ? d.sections.flatMap((s) => s.rows.map((r) => r[0])) : [];
-  check(!!d && !rows.includes('Session/Chat') && !d.sections.some((s) => s.title === 'Session')
-    && d.sections.some((s) => s.title === 'Rate limits' && s.rows.some((r) => r[0] === 'Rate limit' && r[1] === 'Unavailable')),
-  'before the first message the dialog names no conversation, as Codex\'s /status, and says the rate limit is unavailable', d);
-  check(!!d && d.box[2] <= d.width && Math.abs(d.box[0] + d.box[2] / 2 - d.width / 2) <= 2, 'the dialog sits in the middle of the page', d);
+  check(!!d && !d.rows.some((r) => r[0] === 'Session/Chat:') && d.rows.some((r) => r[0] === 'Rate limit:' && r[1] === 'Unavailable'),
+    'before the first message the card names no conversation, as Codex\'s /status, and says the rate limit is unavailable', d);
   await shot('cx-composer-status-standby', { features: ['codex status dialog'], part: EDITOR,
-    expect: 'Over the dimmed page, near its top and in the middle, a dialog titled "Status" with a close × at its top right. It has a "Rate limits" section with the row "Rate limit" and "Unavailable", and no "Session" section or "Session/Chat" row. The message box below the veil is empty.' });
+    expect: 'Right above the empty message box, not over the page, a card titled "Status" with "Close" at its right, and under it the row "Rate limit:" with "Unavailable" in a monospaced font; no "Session/Chat:" row. The page behind it is not dimmed.' });
   await page.keyboard.press('Escape');
   const esc = await until(() => chat.evaluate(statusGone), 5000);
   check(!!esc && esc.focus === 'input', 'Esc closes it and the message box has the focus', esc);
-  for (const how of ['close button', 'veil']) {
-    await slash(t, chat, 'status');
-    await page.keyboard.press('Enter');
-    if (!check(!!(await until(() => chat.evaluate(readStatus), 10000)), `"/status" and Enter open it again before its ${how}`)) continue;
-    if (how === 'close button') await chat.click('[role="dialog"][aria-label="Status"] .cl-dialog-head .cl-icon-btn');
-    else {
-      const box = await chat.evaluate(() => { const r = document.querySelector('.cl-cover').getBoundingClientRect(); return [r.width, r.height]; });
-      await chat.click('.cl-cover', { position: { x: 6, y: Math.max(6, Math.round(box[1]) - 8) } });
-    }
+  await slash(t, chat, 'status');
+  await page.keyboard.press('Enter');
+  if (check(!!(await until(() => chat.evaluate(readStatus), 10000)), '"/status" and Enter open it again before its Close')) {
+    await chat.click('#codexStatus .cx-status-close');
     const gone = await until(() => chat.evaluate(statusGone), 5000);
-    check(!!gone, `a click on its ${how} closes it`);
-    check(!!gone && gone.focus === 'input', `after a click on its ${how} the message box has the focus`, gone);
+    check(!!gone, 'a click on its Close closes it');
+    check(!!gone && gone.focus === 'input', 'after a click on its Close the message box has the focus', gone);
   }
   await reasoningIcons(t, chat);
+  await modelRing(t, chat);
   await sleep(200);
   await chat.fill('#input', '').catch(() => {});
   await leave(t, 1);
+}
+
+/* The model button under the message box, given the keyboard's focus: its focus ring shows, drawn inside the pill
+   around it, whose overflow hides what is drawn outside it, as Codex's own model button shows a 2px ring. */
+async function modelRing(t, chat) {
+  const { page, check, until } = t;
+  await page.keyboard.press('Escape');
+  await chat.focus('#input').catch(() => {});
+  await page.keyboard.press('Shift');
+  await chat.evaluate(() => document.getElementById('model').focus());
+  const ring = await until(() => chat.evaluate(() => {
+    const m = document.getElementById('model');
+    if (!m || document.activeElement !== m || !m.matches(':focus-visible')) return null;
+    const c = getComputedStyle(m), pill = m.closest('.model-pill');
+    /* What a 2px outline computes to in this window: a window drawn smaller than its size (macOS's, zoomed out to fit)
+       rounds an outline's width to its device pixels, so the ring is compared with a probe's 2px outline. */
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:4px;height:4px;outline:2px solid currentColor';
+    document.body.append(probe);
+    const two = parseFloat(getComputedStyle(probe).outlineWidth) || 2;
+    probe.remove();
+    const width = parseFloat(c.outlineWidth) || 0, offset = parseFloat(c.outlineOffset) || 0;
+    const b = m.getBoundingClientRect(), p = pill ? pill.getBoundingClientRect() : b;
+    const clip = pill ? getComputedStyle(pill).overflow !== 'visible' : false;
+    /* The ring's outer edge, as far outside the button as the offset and the width take it. */
+    const out = offset + width;
+    return { style: c.outlineStyle, width, offset, two, color: c.outlineColor, clip,
+      inside: b.left - out >= p.left - 0.5 && b.right + out <= p.right + 0.5 && b.top - out >= p.top - 0.5 && b.bottom + out <= p.bottom + 0.5 };
+  }), 5000);
+  check(!!ring && ring.style !== 'none' && ring.width >= ring.two - 0.01 && (ring.inside || !ring.clip),
+    'the model button under the message box, given the keyboard\'s focus, shows a focus ring 2px wide that the pill around it does not hide', ring);
+  await t.shot('cx-composer-model-ring', { features: ['codex-model-focus-ring'], part: EDITOR,
+    expect: 'A new Codex conversation\'s message box; under it the model button ("GPT Test" or the model\'s name with its effort) has a 2px ring in the theme\'s focus colour around its rounded box, fully visible, inside the row of buttons.' });
+  await chat.evaluate(() => { const m = document.getElementById('model'); if (m) m.blur(); });
 }
 
 /* Reasoning's icon as Codex's slash menu draws it (media/codex-chrome.js BRAIN_MARK): the "/" menu's Reasoning row and
@@ -789,15 +829,14 @@ async function turn(t) {
     expect: `The message box is back at the foot of the page holding "${DRAFT}", with the focus in it; the suggestion's card is gone. The log above ends with Codex's reply "The commands were accept, accept, accept."` });
 
 
-  /* The Status dialog of a conversation that has begun names it. */
+  /* The Status card of a conversation that has begun names it. */
   await slash(t, chat, 'status');
   await page.keyboard.press('Enter');
   const d = await until(() => chat.evaluate(readStatus), 10000);
-  const session = d ? (d.sections.find((s) => s.title === 'Session') || { rows: [] }).rows : [];
-  check(!!d && session.some((r) => r[0] === 'Session/Chat' && r[1] === d.conversation) && !!d.conversation,
-    'once the first message has gone, the Status dialog\'s Session section names the conversation by its id', d);
+  check(!!d && d.rows.some((r) => r[0] === 'Session/Chat:' && r[1] === d.conversation) && !!d.conversation,
+    'once the first message has gone, the Status card\'s Session/Chat row names the conversation by its id', d);
   await shot('cx-composer-status-begun', { features: ['codex status dialog'], part: EDITOR,
-    expect: 'The Status dialog over the dimmed conversation: a "Session" section with "Session/Chat" and a long id like 01a20000-…, then a "Rate limits" section with "Rate limit" "Unavailable". Its title "Status" and its close × at the top.' });
+    expect: 'Right above the message box a card titled "Status" with "Close" at its right; under it, in a monospaced font, "Session/Chat:" with a long id like 01a20000-…, then "Rate limit:" with "Unavailable". The conversation behind it is not dimmed.' });
   await page.keyboard.press('Escape');
   await until(() => chat.evaluate(statusGone), 5000);
 

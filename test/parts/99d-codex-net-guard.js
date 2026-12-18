@@ -4,13 +4,13 @@
 
 'use strict';
 /*
- * The guard every codex a test starts goes through (test/vscode/lib/codex-net-guard.js), on made-up configurations and
- * programs: checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or the
- * command line selects it, and takes 127.0.0.1, localhost and ::1; writeLocalConfig() makes a configuration it takes,
- * keeping what was there; the proxy refuses and records a connection to another host and passes one to this machine on;
- * refuseIfFar() records a refusal before a window starts; as on Windows, codex.exe and a codex on Path are left as they
- * are; and on Linux and macOS the program put in place of codex refuses to start it on a configuration checkConfig
- * refuses, and otherwise runs it under its own name with the proxy's variables.
+ * The guard that every codex a test starts goes through (test/vscode/lib/codex-net-guard.js), on made-up configurations
+ * and programs. checkConfig() refuses a model provider whose address is not on this machine, wherever config.toml or
+ * the command line selects it, and accepts 127.0.0.1, localhost and ::1. writeLocalConfig() writes a configuration it
+ * accepts and keeps what was already there. The proxy refuses and records a connection to another host and forwards one
+ * to this machine. refuseIfFar() records a refusal before a window starts. As on Windows, codex.exe and a codex on Path
+ * are left as they are. On Linux and macOS the program put in place of codex refuses to start it on a configuration
+ * checkConfig() refuses, and otherwise runs it under its own name with the proxy's variables.
  */
 const cp = require('child_process');
 const fs = require('fs');
@@ -29,7 +29,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   eq([none.ok, /model_provider \(not set, so openai\)/.test(none.problems[0] || ''), /api\.openai\.com/.test(none.problems[0] || '')], [false, true, true],
     'no config.toml: the built-in openai provider, at api.openai.com, is refused');
   eq(['http://127.0.0.1:9/v1', 'http://localhost:4000/v1', 'http://[::1]:4000/v1'].map((u) => check(home('guard-local', local(u))).ok), [true, true, true],
-    'a provider at 127.0.0.1, localhost or ::1 is taken');
+    'a provider at 127.0.0.1, localhost or ::1 is accepted');
   const far = check(home('guard-far', local('https://api.example.invalid/v1')));
   eq([far.ok, /model_providers\.t\.base_url/.test(far.problems[0] || ''), /api\.example\.invalid/.test(far.problems[0] || ''), /config\.toml/.test(far.problems[0] || '')],
     [false, true, true, true], 'a provider elsewhere is refused, naming the key, the address and the file');
@@ -37,7 +37,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   eq([prof.ok, prof.problems.some((p) => /profiles\.away\.model_provider/.test(p))], [false, true], 'a profile that selects a provider elsewhere is refused though it is not in use');
   const inUse = check(home('guard-profile-use', `profile = "here"\n\n[profiles.here]\nmodel_provider = "openai"\nopenai_base_url = "http://127.0.0.1:5/v1"\n`));
   eq([inUse.ok, inUse.providers[0].where, inUse.providers[0].url], [true, 'profiles.here.model_provider (the profile in use)', 'http://127.0.0.1:5/v1'],
-    'openai with an openai_base_url on this machine is taken, in the profile in use');
+    'openai with an openai_base_url on this machine is accepted, in the profile in use');
   const cli = check(home('guard-cli', local('http://127.0.0.1:9/v1')), { args: ['-c', 'model_provider="openai"', 'app-server'] });
   eq(cli.ok, false, 'a -c on the command line that selects openai is refused');
   eq(check(home('guard-cli-p', local('http://127.0.0.1:9/v1')), { args: ['--profile', 'gone', 'app-server'] }).problems.some((p) => /"gone"/.test(p)), true,
@@ -49,7 +49,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   fs.writeFileSync(path.join(proj, 'sub', '.codex', 'config.toml'), 'model_provider = "openai"\n');
   const projHome = home('guard-proj-home', local('http://127.0.0.1:9/v1'));
   const inProject = () => G.checkConfig({ codexHome: projHome, cwd: path.join(proj, 'sub', 'deeper'), env: {} });
-  eq(inProject().ok, true, 'outside a project (no .git above), a .codex above the folder is not read, as Codex does not read it');
+  eq(inProject().ok, true, 'outside a project (no .git above), a .codex above the folder is not read, matching Codex');
   fs.mkdirSync(path.join(proj, '.git'), { recursive: true });
   fs.writeFileSync(path.join(proj, '.git', 'HEAD'), 'ref: refs/heads/main\n');
   const projected = inProject();
@@ -62,7 +62,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   G.writeLocalConfig(fresh);
   const wrote = G.parseToml(fs.readFileSync(path.join(fresh, 'config.toml'), 'utf8'));
   eq([wrote.model_provider, wrote.model_providers[G.PROVIDER].base_url, wrote.analytics.enabled, wrote.otel.metrics_exporter, wrote.features.plugins, check(fresh).ok],
-    [G.PROVIDER, G.NOWHERE, false, 'none', false, true], 'writeLocalConfig: a provider on this machine, analytics, metrics and plugins off, which checkConfig takes');
+    [G.PROVIDER, G.NOWHERE, false, 'none', false, true], 'writeLocalConfig writes a configuration checkConfig accepts: a provider on this machine, with analytics, metrics and plugins off');
   const kept = home('guard-keep', `${local('http://127.0.0.1:7/v1')}\n[features]\nhooks = true\n\n[projects."/w"]\ntrust_level = "trusted"\n`);
   G.writeLocalConfig(kept);
   const once = fs.readFileSync(path.join(kept, 'config.toml'), 'utf8');
@@ -123,34 +123,34 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
   server.close();
   await wait(300);
   eq([tunnel.status, through, own.status, seen.length, guard.events().map((e) => e.kind).filter((k) => k === 'local' || k === 'window')], [200, 'here', 200, 2, ['local', 'window']],
-    'a CONNECT to 127.0.0.1, and one VS Code itself makes, are passed on and not handed on as failures');
-  /* refuseIfFar: the check a window gets before it starts where codex is not stood in for (Windows). */
+    'a CONNECT to 127.0.0.1 and one VS Code itself makes are forwarded and not reported as failures');
+  /* refuseIfFar: the check a window gets before it starts where codex is not replaced by the stand-in (Windows). */
   const beforeIt = guard.events().length;
   const farWin = G.refuseIfFar({ codexHome: home('guard-far-window'), cwd: tmp('guard-far-cwd'), env: {} }, guard);
   const nearWin = G.refuseIfFar({ codexHome: home('guard-near-window', local('http://127.0.0.1:9/v1')), cwd: tmp('guard-near-cwd'), env: {} }, guard);
   await until(() => seen.length >= 3);
   const farEvents = guard.events().slice(beforeIt);
   eq([farWin.ok, nearWin.ok, farEvents.map((e) => [e.kind, !!e.before]), seen.length, /checked before the window started/.test(G.describe(farEvents[0] || {}))], [false, true, [['refused', true]], 3, true],
-    'refuseIfFar records a refusal for a configuration that reaches beyond this machine, none for one on it, and watch() hands it on');
+    'refuseIfFar refuses only the configuration that reaches beyond this machine, and watch() passes the refusal on');
   stopWatch();
 
-  /* On Windows: codex.exe is left as it is, and the codex on PATH is found and left as it is. */
+  /* On Windows: codex.exe and the codex found on PATH are both left as they are. */
   const winExts = tmp('guard-win-exts');
   const winBin = path.join(winExts, 'openai.chatgpt-26.1215.22330-win32-x64', 'bin', 'windows-x86_64');
   fs.mkdirSync(winBin, { recursive: true });
   fs.writeFileSync(path.join(winBin, 'codex.exe'), 'MZ shipped');
   const winG = G.guardExtensions(winExts, guard, 'win32');
   eq([winG.wrapped.length, winG.skipped.map((x) => path.basename(x.program)), fs.readFileSync(path.join(winBin, 'codex.exe'), 'utf8'), fs.existsSync(path.join(winBin, G.HIDDEN))],
-    [0, ['codex.exe'], 'MZ shipped', false], 'as on Windows, guardExtensions leaves codex.exe as it is and says so');
+    [0, ['codex.exe'], 'MZ shipped', false], 'for Windows, guardExtensions leaves codex.exe as it is and says so');
   const winTools = tmp('guard-win-tools');
   fs.writeFileSync(path.join(winTools, 'codex.cmd'), '@echo off\r\n');
   const winEnv = { Path: [tmp('guard-win-empty'), winTools].join(';') };
   const winPath = winEnv.Path;
-  eq([G.guardPath(winEnv, guard, 'win32'), winEnv.Path], [path.join(winTools, 'codex.cmd'), winPath], 'as on Windows, guardPath finds the codex.cmd on Path and leaves Path as it is');
+  eq([G.guardPath(winEnv, guard, 'win32'), winEnv.Path], [path.join(winTools, 'codex.cmd'), winPath], 'for Windows, guardPath finds the codex.cmd on Path and leaves Path as it is');
   const beforeNamed = guard.events().length;
   eq([G.guardProgram('C:\\tools\\codex.exe', guard, { codexHome: home('guard-win-named'), cwd: tmp('guard-win-named-cwd'), env: {}, platform: 'win32' }),
     guard.events().slice(beforeNamed).map((e) => e.kind)], ['C:\\tools\\codex.exe', ['refused']],
-    'as on Windows, guardProgram gives the program back and checks its configuration now');
+    'for Windows, guardProgram returns the program unchanged and checks its configuration at once');
 
   /* The program in place of codex */
   if (process.platform === 'win32') note('codex-net-guard: the program in place of codex is a bash script, not made on Windows');
@@ -189,7 +189,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     eq([fs.readFileSync(path.join(hidden, 'codex'), 'utf8'), fs.readlinkSync(path.join(hidden, 'rg')), fs.readlinkSync(path.join(hidden, 'codex-resources')),
       fs.readFileSync(path.join(plat, 'codex'), 'utf8').includes(G.MARK), fs.readFileSync(path.join(exts, 'other.ext-1.0.0', 'bin', 'x', 'codex'), 'utf8')],
       ['#!/bin/bash\necho shipped\n', path.join('..', 'rg'), path.join('..', 'codex-resources'), true, 'not touched'],
-      'the shipped codex moves beside links to what was next to it, and a second pass keeps it there');
+      'the shipped codex moves into a hidden folder with links to the files that sat beside it, and a second pass leaves it there');
     const sh = cp.spawnSync(path.join(plat, 'codex'), ['--version'], { env: { ...process.env, CODEX_HOME: good }, encoding: 'utf8', cwd: tmp('guard-ext-cwd') });
     eq([sh.status, sh.stdout.trim()], [0, 'shipped'], 'and the program in its place runs it');
 
@@ -197,7 +197,7 @@ module.exports = async ({ eq, ok, bad, note, tmp, root, wait }) => {
     const named = G.guardProgram(process.execPath, guard);
     const viaNamed = cp.spawnSync(named, ['-e', 'console.log(process.env.HTTPS_PROXY)'], { env: { ...process.env, CODEX_HOME: good }, encoding: 'utf8', cwd: tmp('guard-named-cwd') });
     eq([path.dirname(path.dirname(named)), fs.readFileSync(named, 'utf8').includes(G.MARK), viaNamed.status, viaNamed.stdout.trim(), G.guardProgram(named, guard)],
-      [path.join(guard.dir, 'programs'), true, 0, guard.url, named], 'guardProgram gives a wrapper of a codex a test names itself, which runs it with the proxy, and leaves a wrapper as it is');
+      [path.join(guard.dir, 'programs'), true, 0, guard.url, named], 'guardProgram wraps a codex a test names itself so that it runs with the proxy, and leaves an existing wrapper as it is');
 
     /* guardPath */
     const tools = tmp('guard-tools');

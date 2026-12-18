@@ -574,21 +574,30 @@
    * nothing under it that says the question again (what) and the reason Codex gave on the grey line under it (desc), as
    * Codex's page asks it, not in a box (detail); { label, tool } for any other headed by Codex's question, that
    * question itself. Null for a request with neither a command nor a question.
+   * A subagent's (`from`, { title }) is asked in Codex's words for it, which name it, marked `actor`: "Do you want <it>
+   * to run this command?", "Allow <it> to edit <file>?" ("the following files" for several).
    */
-  function askWords(req) {
+  function askWords(req, from) {
     const r = req && typeof req === 'object' ? req : {};
     const heading = String(r.heading || '').trim();
     const title = String(r.title || '').trim();
-    if (String(r.command || '').trim()) return { label: 'Allow this command?', tool: '', desc: title && !OWN_QUESTION.test(title) ? title : '' };
-    if (asksPermissions(r) && title) return { label: title, tool: '', what: '', mono: false, desc: String(r.detail || '').trim(), detail: '' };
+    const actor = from && typeof from === 'object' ? String(from.title || '').trim() : '';
+    if (String(r.command || '').trim()) {
+      const desc = title && !OWN_QUESTION.test(title) ? title : '';
+      return actor ? { label: `Do you want ${actor} to run this command?`, tool: '', desc, actor: true } : { label: 'Allow this command?', tool: '', desc };
+    }
+    /* Codex's own question for a subagent's request names it already ("Allow <it> to connect to …?"). */
+    const names = !!actor && title.includes(actor);
+    if (asksPermissions(r) && title) return { label: title, tool: '', what: '', mono: false, desc: String(r.detail || '').trim(), detail: '', ...(names ? { actor: true } : {}) };
     if (heading === 'Edit files' || r.kind === 'edit') {
       const files = Array.isArray(r.files) ? r.files.filter((f) => f && typeof f.path === 'string' && f.path) : [];
       const many = files.length > 1 || /\bthe following files\?$/.test(title);
       const path = typeof r.path === 'string' && r.path ? r.path : files.length ? files[0].path : '';
+      if (actor) return !many && path ? { label: `Allow ${actor} to edit`, tool: `${baseName(path)}?`, actor: true } : { label: `Allow ${actor} to edit the following files?`, tool: '', actor: true };
       if (!many && path) return { label: 'Make this edit to', tool: `${baseName(path)}?` };
       return { label: 'Make these edits?', tool: '' };
     }
-    if (title) return { label: title, tool: '' };
+    if (title) return { label: title, tool: '', ...(names ? { actor: true } : {}) };
     return null;
   }
   /* The signal before a line of reconnects, as Codex's page draws it, which this page draws itself (no codicon is one):
@@ -862,7 +871,7 @@
   }
 
   /* The words of Implement this plan?, as Codex's page writes them. */
-  const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell ChatGPT what to do differently', skip: 'Skip' });
+  const IMPLEMENT_WORDS = Object.freeze({ question: 'Implement this plan?', yes: 'Yes, implement this plan', no: 'No, and tell Codex what to do differently', skip: 'Skip' });
 
   /* ---------- the page part ---------- */
 
@@ -2303,6 +2312,9 @@
     }
     function paintRequest(entry, item) {
       if (!entry || !entry.el || !item) return;
+      /* Answered, its time is when it was asked and when it was answered (chat.js); the seconds after your message that
+         chat.js writes after a time would read as how long it waited (codex-timeline.css). */
+      entry.el.classList.toggle('cx-ranged', !!(item.decision && item.doneAt));
       if ((item.kind === 'permission' || entry.approvalCard) && entry.decide) paintPermission(entry, item);
       else if (item.kind === 'question') paintQuestion(entry, item);
       if (!item.decision && !entry.cxDockable && (item.kind === 'permission' || entry.approvalCard || (entry.ccAsk && item.kind === 'question'))) asking.add(entry);

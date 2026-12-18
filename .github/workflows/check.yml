@@ -36,6 +36,11 @@ jobs:
       # The chat pages' libraries (markdown-it, highlight.js, the codicons), which the package and its checks read.
       - name: Install the page libraries
         run: npm ci --ignore-scripts
+      # From here on the public model endpoints of test/netblock/hosts.txt resolve to this machine, where nothing
+      # answers, and their addresses are refused, so a check whose made-up settings name a real provider fails here
+      # instead of sending a request out. The step fails when the block is not in place, and the checks do not run.
+      - name: Block the model endpoints
+        run: node test/netblock/block.js
       # The output is kept in check.txt as well, for the annotations below.
       - name: node test/check.js
         run: |

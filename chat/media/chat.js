@@ -3088,14 +3088,24 @@
     window.requestAnimationFrame(tick);
   }
   const showing = new Set();
-  function opened(part) {
+  /* Whether the conversation's first rows have been drawn, which the page says once they are (rowsDrawn). */
+  let rowsIn = false;
+  function rowsDrawn() {
+    rowsIn = true;
+    opened('rows');
+  }
+  function opened(part, late = false) {
     if (!opening.has(part) || showing.has(part)) return;
     const show = () => {
       showing.delete(part);
       if (!opening.delete(part)) return;
       if (opening.size) document.body.dataset.opening = [...opening].join(' ');
       else delete document.body.dataset.opening;
+      if (part === 'tools' && rowsIn) opened('rows');
     };
+    /* A Codex page's whole page ('rows', src/ui/chat-panel.js) shows once its rows are drawn (rowsDrawn) and the message
+       box's row with them, or `late`, when OPENING_MS have passed whatever came. */
+    if (part === 'rows' && !late && (!rowsIn || opening.has('tools'))) return;
     if (part !== 'tools') { show(); return; }
     showing.add(part);
     whenFitted(show);
@@ -3104,7 +3114,7 @@
      host sends it once git has answered or failed, so the log waits longer for it than for the rest. */
   const OPENING_WORKTREE_MS = 6000;
   if (opening.has('worktree')) setTimeout(() => opened('worktree'), OPENING_WORKTREE_MS);
-  if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part); }, OPENING_MS);
+  if (opening.size) setTimeout(() => { for (const part of [...opening]) if (part !== 'worktree') opened(part, true); }, OPENING_MS);
   /* The second answer on the Claude Code panel when the request names nothing it grants. */
   const CLAUDE_ALWAYS = "Yes, and don't ask again";
   const BASE_PLACEHOLDER = `Ask ${AGENT}…`;
@@ -3280,6 +3290,9 @@
     effort: () => optionSels.effort.dataset.current || '', hostCommands: () => hostCommands, closeCtxBox: () => closeCtxBox(),
     markdown: () => convMarkdown(), addImageFile: (f) => addImageFile(f),
     repaintModel: () => { paintModelBtn(!lastModels); if (!modelMenu.hidden) renderModelMenu(); } }) : null;
+  /* A Codex page's sign-in page, which a new conversation's page in a tab shows over it while Codex wants a sign-in, as
+     Codex's own page in a tab shows its sign-in page (codex-signin.js; the host's part is src/host/codex-cmds.js page()). */
+  const CSI = AGENT === 'Codex' && window.CodexSignIn ? window.CodexSignIn.create({ api }) : null;
   /* A Claude Code page's session changes, prompt cache clock, Status, Sandbox and Plugins dialogs and auto
      mode cards (claude-extras.js). */
   const CL = AGENT === 'Claude Code' && window.ClaudeExtras ? window.ClaudeExtras.create({ api, el, icon, tools: $('tools'), spacer: $('tools').querySelector('.spacer'),
@@ -3347,8 +3360,8 @@
      one saved state keeps apart from the others' (view-state.js). The subagent filter is 'all', 'main' or a subagent's
      childId: the extension keeps it with the conversation and sends it in 'view' (chat/src/host/view-record.js), and
      until then the page starts from what an older saved state held (C.savedSubagentView). */
-  /* A page that opens in place of another page of its conversation (a new conversation's tab opened again under its title
-     after a reload, chat/index.js retitleTab) starts with nothing saved: it takes what that page kept, which the
+  /* A page that opens in place of another page of its conversation (a tab opened again under its conversation's title
+     before VS Code 1.106, chat/index.js retitleTab) starts with nothing saved: it takes what that page kept, which the
      extension gives it (data-views, src/ui/views-carry.js). The page tells the extension what it keeps ('viewsKept'),
      now and with each change (keep). */
   const kept = (() => {
@@ -4048,6 +4061,21 @@
     const ms = typeof item.durationMs === 'number' ? item.durationMs
       : entry.thoughtLive && entry.thoughtEnd != null && typeof item.at === 'number' ? entry.thoughtEnd - item.at : null;
     put(entry.label, P.thoughtLabel(running, ms));
+    if (AGENT === 'Codex') liveThought(entry, running);
+  }
+  /* On a Codex page a thinking row is open while the model thinks, so that its summary is in sight as it streams, as
+     Codex's page writes it under your message, and folds again once the model is done, as a finished thought's row is
+     drawn. Once the user opens or folds it themselves (a click, Ctrl+O), it stays as they left it. `cxLive` is the state
+     this set it to, null once the user changed it. */
+  function liveThought(entry, running) {
+    const d = entry.el;
+    if (!d || d.tagName !== 'DETAILS') return;
+    if (!entry.cxLiveWatch) {
+      entry.cxLiveWatch = true;
+      d.addEventListener('toggle', () => { if (entry.cxLive != null && d.open !== entry.cxLive) entry.cxLive = null; });
+    }
+    if (running && entry.cxLive === undefined && !d.open) { entry.cxLive = true; d.open = true; }
+    else if (!running && entry.cxLive === true) { entry.cxLive = false; d.open = false; }
   }
   /* The model after a thinking row's time and delay on a Claude Code or OpenCode page
      (view-model rowModel), with the figures a call takes, without the parts a setting turns off, as a call's row
@@ -5296,6 +5324,23 @@
   function dockedAsk() {
     for (const e of nodes.values()) if (e.ccAsk && e.el.parentElement === dock && e.item && !e.item.decision && !e.sent) return e;
     return null;
+  }
+  /* The answers of a Codex question's one question that can be picked, its own words' row (Other) left out: [] for any
+     other card, and for one of several questions, whose card goes from one to the next as each is answered. */
+  function cxFirstAnswers(ask) {
+    if (AGENT !== 'Codex' || !ask || !ask.form || !ask.el.classList.contains('q-one')) return [];
+    const field = ask.form.querySelector('.q-field');
+    return field ? [...field.querySelectorAll('.q-option input')].filter((i) => i.type === 'radio' && !i.dataset.other && !i.disabled) : [];
+  }
+  /* Enter on a Codex question with nothing picked, as Codex's card takes it: the card starts with the first answer of
+     each question of one answer picked, so Enter answers with it. Picks the answer `at` has the focus on, else the first;
+     false, picking nothing, where there is none to pick. */
+  function cxPickFirst(ask, at) {
+    const answers = cxFirstAnswers(ask);
+    if (!answers.length || answers.some((i) => i.checked)) return false;
+    const pick = answers.includes(at) ? at : answers[0];
+    pick.click();
+    return pick.checked;
   }
   /* Answers question `entry` with what its form holds (`accepting`), or cancels it; `opts.always`, its second answer
      (ClaudeAskAlways), sends what it holds as it is and keeps what the request suggests. */
@@ -9349,8 +9394,10 @@
         }
         /* A Codex page asks in the same words (window.CodexTimeline.askWords): "Allow this command?" with the reason
            Codex gave under the command, "Make this edit to <file>?", or Codex's own question for any other request. */
-        const cxAsk = AGENT === 'Codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req) : null;
+        const cxAsk = AGENT === 'Codex' && !decided && window.CodexTimeline ? window.CodexTimeline.askWords(req, item.subagent) : null;
         if (cxAsk) Object.assign(lines, cxAsk);
+        /* A subagent's request names it in its question, as Codex's does, rather than in a tag after it. */
+        if (cxAsk && cxAsk.actor) from.hidden = true;
         /* A Claude Code request the panel asks about in words of its own is headed by them ("Allow fetching this URL?",
            "Run outside sandbox?"), and what it is about shows in boxes of its own in place of its summary and input. */
         const question = AGENT === 'Claude Code' && !decided && !lines.headed ? P.askedQuestion(req, NEW_LOOK) : '';
@@ -11741,11 +11788,12 @@
   let queuedNow = [];
   /* Codex's own queue (head.agentQueue), at the end of the log as the Claude Code panel draws the messages its program
      holds for a turn (heldRows): your message's box with its time, its words and Queued at its top right, which gives
-     way on hover to its buttons, Delete, Edit message (its words edited in the box), Steer (Codex's own: sent into the
-     turn in progress) and a … with Turn off queueing (Turn on queueing while messages join the turn in progress, so
-     that only the other key queued this one); after a stop, the line saying the queue waits, with Resume, over them. */
+     way on hover to its buttons, Delete (the message goes, the message box as it was), Edit message (as on Codex's own
+     page, the message comes out of the queue into the message box, to be sent again only by you), Steer (Codex's own:
+     sent into the turn in progress) and a … with Turn off queueing (Turn on queueing while messages join the turn in
+     progress, so that only the other key queued this one); after a stop, the line saying the queue waits, with Resume,
+     over them. */
   let agentQueueNow = null;
-  let queueEditing = '';
   function paintAgentQueue(q) {
     const W = T.QUEUE_WORDS;
     const rows = [];
@@ -11765,21 +11813,8 @@
       const { meta, time } = metaRow();
       time.textContent = it.at ? stamp(it.at) : '';
       const clip = el('div', 'fold-clip');
-      if (queueEditing === it.id) {
-        const edit = el('input', 'chip-edit');
-        edit.type = 'text';
-        edit.value = it.text;
-        edit.setAttribute('aria-label', W.edit);
-        edit.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); queueEditing = ''; if (edit.value.trim()) api.postMessage({ type: 'queueAction', action: 'edit', id: it.id, text: edit.value }); paintAgentQueue(agentQueueNow || q); }
-          else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); queueEditing = ''; paintAgentQueue(agentQueueNow || q); input.focus(); }
-        });
-        clip.append(meta, edit);
-        setTimeout(() => { if (edit.isConnected) { edit.focus(); edit.setSelectionRange(edit.value.length, edit.value.length); } }, 0);
-      } else {
-        const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
-        clip.append(meta, el('div', 'bubble', words));
-      }
+      const words = it.text || (it.attachments && it.attachments.length ? it.attachments.map((a) => a.name).join(', ') : '');
+      clip.append(meta, el('div', 'bubble', words));
       box.append(clip);
       const acts = el('div', 'queued-actions');
       acts.setAttribute('role', 'group');
@@ -11795,7 +11830,7 @@
         return b;
       };
       acts.append(act('remove', 'trash', W.remove, () => api.postMessage({ type: 'queueAction', action: 'delete', id: it.id })),
-        act('edit', 'edit', W.edit, () => { queueEditing = it.id; paintAgentQueue(agentQueueNow || q); }),
+        act('edit', 'edit', W.edit, () => api.postMessage({ type: 'queueAction', action: 'edit', id: it.id })),
         act('steer', 'arrow-up', W.steer, () => api.postMessage({ type: 'queueAction', action: 'steer', id: it.id })),
         act('more', 'ellipsis', W.more, (b) => openQueueMenu(b, it.id)));
       row.append(box, el('span', 'queued-state', W.label), acts);
@@ -11884,7 +11919,7 @@
   function paintQueued(h) {
     agentQueueNow = caps.queue && h.agentQueue ? h.agentQueue : null;
     if (caps.queue) {
-      const key = JSON.stringify([agentQueueNow, queueEditing]);
+      const key = JSON.stringify(agentQueueNow);
       if (key !== paintQueued.key) { paintQueued.key = key; if (agentQueueNow) paintAgentQueue(agentQueueNow); else queuedEl.replaceChildren(); }
       if (agentQueueNow) { keepQueuedLast(); return; }
     }
@@ -11971,6 +12006,12 @@
     paintFocusLive();
     if (h.status === 'idle') turnEnded();
     if (thinking.size) paintThinking(hostNow());
+    /* On a Codex page a thinking row that came with its turn's start was drawn before this head said the turn runs: it
+       is drawn again with it, so that it says Thinking… and is open while the model thinks (liveThought). */
+    if (AGENT === 'Codex' && h.status !== 'idle') {
+      const last = ordered[ordered.length - 1];
+      if (last && last.item && last.item.kind === 'reasoning' && !thinking.has(last)) paintThought(last);
+    }
     document.title = h.title || 'New conversation';
     paintPageHead();
     document.body.dataset.status = h.status;
@@ -12131,6 +12172,17 @@
   const SUBS_NOTE = AGENT === 'Codex' ? 'The sub-agents this conversation started. Click one to open it in a tab.'
     : 'The subagents this conversation runs. Click one for its details.';
   const UNSEEN_NOTE = 'Has a reply you have not read.';
+  /* The envelope after a sub-agent's name while it has a reply nobody has read, drawn as the session list draws its icons
+     rather than as the emoji, which a machine without a colour emoji font shows as a box. */
+  function mapEnvelope() {
+    const box = el('span', 'map-env');
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of ['M2.5 4h11v8h-11z', 'M2.5 4.5L8 9l5.5-4.5']) { const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.append(p); }
+    box.append(svg);
+    return box;
+  }
   const SUB_STATE = { done: 'Finished', failed: 'Failed', stopped: 'Stopped' };
   /* A Codex conversation's in words of its own, but for the background terminals, which have their own section. */
   const WORK_NOTE = AGENT === 'Codex' ? 'Work this conversation or a sub-agent started that is still running after its turn: commands it detached, '
@@ -12478,7 +12530,7 @@
     const note = [e.threadTitle && e.threadTitle !== e.title ? e.threadTitle : '', !e.source && row ? 'Click to show it in the conversation.' : '', e.unseen ? UNSEEN_NOTE : ''];
     const c = mapCard('subagent', e.dot || 'working', title, meta, note.filter(Boolean).join('\n'), e.source ? 'button' : undefined);
     if (e.source) c.type = 'button';
-    if (e.unseen) c.querySelector('.map-line').append(el('span', 'map-env', (agentMap && agentMap.envelope) || '\u{1F4E9}'));
+    if (e.unseen) c.querySelector('.map-line').append(mapEnvelope());
     if (e.source) {
       c.dataset.source = e.source;
       c.dataset.session = e.id;
@@ -13759,13 +13811,33 @@
   const askFocused = new WeakSet();
   function focusComingAsk(tries) {
     const entry = openPermission();
-    if (!entry || askFocused.has(entry)) return;
+    if (!entry) { focusComingQuestion(tries); return; }
+    if (askFocused.has(entry)) return;
     const first = (entry.decide || []).find((b) => b.classList.contains('primary') && canFocus(b)) || (entry.decide || []).find(canFocus);
     if (!first) {
       if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingAsk(tries + 1));
       return;
     }
     askFocused.add(entry);
+    if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
+    if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
+  }
+
+  /* A Codex question over the box takes the focus on its first answer, so that Enter answers with it (cxPickFirst), by
+     the rule an approval's takes it by (focusComingAsk, askTakesFocus): from what takes no typed text, and from the
+     message box only while it is empty with the focus the page put back there after the request before. Once for each
+     question, a frame later while its card is not drawn yet. */
+  function focusComingQuestion(tries) {
+    const ask = dockedAsk();
+    if (!ask || askFocused.has(ask) || ask.askFolded) return;
+    const answers = cxFirstAnswers(ask);
+    if (!answers.length) return;
+    const first = answers.find((i) => i.checked) || answers[0];
+    if (!canFocus(first)) {
+      if (tries < ASK_FOCUS_FRAMES && typeof requestAnimationFrame === 'function') requestAnimationFrame(() => focusComingQuestion(tries + 1));
+      return;
+    }
+    askFocused.add(ask);
     if (!document.hasFocus() || [...document.querySelectorAll('[aria-modal="true"]')].some(canFocusIn)) return;
     if (window.CodexChrome.askTakesFocus(document.activeElement, input, refocusedAt > typedAt)) first.focus({ preventScroll: true });
   }
@@ -13848,7 +13920,9 @@
       /* On a Claude Code page Enter on another of the card's buttons (a question's header, fold, cancel) is that
          button's own, as the panel leaves it to them: a header goes to its question rather than sending the answers. */
       const ownButton = AGENT !== 'Codex' && !!ask && !!at && at.tagName === 'BUTTON' && at !== ask.submit;
-      if (ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at)) && can) { e.preventDefault(); answerAsk(ask, true); return; }
+      const reach = !!ask && !typing && !ownButton && (at === document.body || at === log || ask.el.contains(at));
+      /* A Codex question with nothing picked yet answers with its first answer, as Codex's card starts on it (cxPickFirst). */
+      if (reach && (can || cxPickFirst(ask, at))) { e.preventDefault(); answerAsk(ask, true); return; }
     }
     /* From the box under a Claude Code card over it, the panel's rule (CS.numberAnswers): a number answers while the box
        is empty or holds what it held when a card was last answered, and is typed into it otherwise. */
@@ -15048,11 +15122,13 @@
     api.postMessage({ type: 'setIdeContext', on: ideState.on });
   });
 
+  /* A Codex page asks before Full access in its own dialog (codex-chrome.js askFullAccess) whichever way the mode is
+     changed, its menu or Shift+Tab (stepMode): the host is told the page draws it (`inPage`). */
   for (const [id, sel] of Object.entries(optionSels)) {
     sel.addEventListener('change', () => {
       if (sel.value === sel.dataset.current) return;
       if (id === 'mode' && perm.shown && AGENT === 'OpenCode') { if (sel.value) api.postMessage({ type: 'setPermissionMode', mode: sel.value }); }
-      else api.postMessage({ type: 'setOption', id, value: sel.value });
+      else api.postMessage({ type: 'setOption', id, value: sel.value, ...(id === 'mode' && AGENT === 'Codex' && CH ? { inPage: true } : {}) });
     });
   }
 
@@ -15893,7 +15969,10 @@
         row.title = it.description || '';
         row.append(icon(it.icon || 'symbol-event'), matchName('', it.label || it.name, menu.token.query), track);
       } else if (menu.kind === 'slash') {
-        if (grouped || it.page) row.append(it.page ? icon(it.icon || 'symbol-event') : el('span', 'menu-icon-space'));
+        /* On a Codex page every row is led by an icon, as on Codex's own page: Codex's own commands by the icons
+           codex-chrome.js has for them (slashIcon), and one it has none for by a blank as wide. */
+        const lead = it.page ? it.icon || 'symbol-event' : CH ? CH.slashIcon(it) : '';
+        if (grouped || it.page || CH) row.append(lead ? icon(lead) : el('span', 'menu-icon-space'));
         /* On a Codex page the rows that Codex's own panel shows by title (IDE context, Branch chat) are named by their
            title too, and the Goal row by the title it takes from the words typed (C.goalTitle). */
         const title = CH ? (typeof it.displayTitle === 'string' && it.displayTitle) || CH.slashTitle(it) : '';
@@ -16620,6 +16699,10 @@
     if (e.key === 'Enter' && !composing && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !attached()) {
       const waiting = openPermission();
       if (waiting && P.enterAnswers(input, input, waiting.el, !!(menu && menu.items.length)) && answerFirst(waiting)) { e.preventDefault(); return; }
+      /* On a Codex page the empty box's Enter answers the question over it the same way: with what is picked, or with
+         its first answer (cxPickFirst). */
+      const asked = AGENT === 'Codex' && !waiting && !String(input.value || '').trim() && !(menu && menu.items.length) ? dockedAsk() : null;
+      if (asked && !asked.askFolded && (asked.form.querySelector('input:checked') || cxPickFirst(asked, null))) { e.preventDefault(); answerAsk(asked, true); return; }
     }
     if (!(menu && menu.items.length) && T.reverseKey(e, { ctrlEnter: CC ? CC.reverseShift(composerSet.ctrlEnter) : composerSet.ctrlEnter, running: !!head && head.status !== 'idle', queue: caps.queue })) {
       e.preventDefault();
@@ -17477,6 +17560,7 @@
     if (CC && CC.handles(m.type)) { CC.onMessage(m); return; }
     if (CH && CH.handles(m.type)) { CH.onMessage(m); return; }
     if (CX && CX.handles(m.type)) { CX.onMessage(m); return; }
+    if (CSI && (m.type === 'homeCodex' || m.type === 'homeSignInState' || m.type === 'homeSignInKey')) { CSI.onMessage(m); return; }
     if (PM && m.type === 'claudeAuto') PM.onAuto(m);
     if (CR && CR.handles(m.type)) { CR.onMessage(m); return; }
     if (CL && CL.handles(m.type)) { CL.onMessage(m); return; }
@@ -17522,6 +17606,9 @@
         log.replaceChildren();
         if (loadBar && !loadBar.hidden) log.prepend(loadBar);
         keepQueuedLast();
+        /* A page held back until its rows were drawn (opened 'rows') shows with them: the rest of this, its place in
+           the log among it, is done before the page is next drawn. */
+        rowsDrawn();
         drawnOnce = true;
         paintHookWarning();
         if (PM) PM.refresh();
@@ -17691,6 +17778,8 @@
       }
       if (typeof m.draft === 'string' && m.draft) text = C.appendDraft(text, m.draft);
       input.value = text;
+      /* Pasted text cards a restored tab's draft held, given to the page of the tab put in its place. */
+      if (Array.isArray(m.pastes) && m.pastes.length) restorePastes(m.pastes);
       saveDraft();
       paintSend();
       input.focus();

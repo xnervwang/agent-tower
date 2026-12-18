@@ -5,8 +5,8 @@
 'use strict';
 /*
  * Messages between conversations (docs/protocol.md, "Messages between conversations"): which channel a message from
- * one conversation to another goes on, the count of messages each pair has sent in a row, and the requests that the
- * plugins' Python (shared/plugin/hooks/messaging.py) writes in the shared folder for a conversation to list the
+ * one conversation to another goes on, the messages each pair has sent in the last ten minutes, and the requests that
+ * the plugins' Python (shared/plugin/hooks/messaging.py) writes in the shared folder for a conversation to list the
  * conversations it can reach or to send one a message.
  *
  * A source takes part by listing 'messages' in its features and giving `messaging` ({ generic, channels, addressOf,
@@ -40,9 +40,15 @@ const FORMAT = 1;
 const GENERIC = 'agent-tower';
 const KEY = /^[0-9a-z]{12,40}$/;
 const PAIRS = 'pairs.json';
+/* pairs.json has a format of its own: a reader of another format takes the file as empty. */
+const PAIRS_FORMAT = 2;
 /* deliver() takes 20000 characters, and the first line goes before the text. */
 const MAX_TEXT = 19000;
-const DEFAULT_MAX = 5;
+/* agentTower.messages.maxPerTenMinutes: how many messages two conversations may send each other in WINDOW_MS, 0 for
+   no limit. */
+const DEFAULT_MAX = 30;
+const MAX_LIMIT = 1000;
+const WINDOW_MS = 10 * 60e3;
 const CLAIM_LATER_MS = 2000;
 /* How long a request written on another machine waits before a window or host here takes it. messaging.py waits at
    least 15 seconds for it to be taken. */
@@ -60,8 +66,8 @@ const MAX_CHANNELS = 16;
 const MAX_ADDRESS = 500;
 const MAX_INSTRUCTION = 1000;
 const MAX_REASON = 300;
-const PAIRS_KEEP_MS = 7 * 24 * 3600e3;
 const MAX_PAIRS = 1000;
+const MAX_TITLE = 200;
 const LOCK_STALE_MS = 10000;
 const LOCK_WAIT_MS = 2000;
 
@@ -127,17 +133,38 @@ function route(from, to) {
   return { channel: GENERIC };
 }
 
-/* ── The count of each pair ── */
+/* ── The messages of each pair ── */
 
-const count = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+/*
+ * The clock the pairs' messages are timed by. The window tests, which run with AGENT_TOWER_CHAT_TEST_CONTROL, move it
+ * ahead (moveClock) to see a pair's ten minutes pass without waiting them out; anywhere else it is Date.now().
+ */
+let ahead = 0;
+const clock = () => Date.now() + ahead;
+function moveClock(ms) {
+  if (!process.env.AGENT_TOWER_CHAT_TEST_CONTROL) return false;
+  ahead = Number.isFinite(ms) ? ms : 0;
+  return true;
+}
+
+const time = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+const limitOf = (v) => (Number.isInteger(v) && v >= 0 && v <= MAX_LIMIT ? v : DEFAULT_MAX);
+/* A pair's refusal record: when the message was refused, how many the pair had sent in the window, when it can send
+   again, the sender's key and the two conversations' titles. */
+function noticeOf(v) {
+  if (!v || typeof v !== 'object' || !(time(v.at) > 0)) return null;
+  const titles = {};
+  if (v.titles && typeof v.titles === 'object') for (const [k, t] of Object.entries(v.titles)) if (typeof t === 'string') titles[k] = t.slice(0, MAX_TITLE);
+  return { at: time(v.at), n: time(v.n), until: time(v.until), from: typeof v.from === 'string' ? v.from : '', titles };
+}
 function readPairs(home) {
   let d = {};
   try { d = JSON.parse(fs.readFileSync(path.join(home, DIR, PAIRS), 'utf8')); } catch (_) { d = {}; }
-  if (!d || typeof d !== 'object' || (d.format !== undefined && d.format !== FORMAT)) d = {};
-  const max = Number.isInteger(d.max) && d.max >= 1 ? d.max : DEFAULT_MAX;
+  if (!d || typeof d !== 'object' || d.format !== PAIRS_FORMAT) d = {};
   const pairs = (Array.isArray(d.pairs) ? d.pairs : []).filter((p) => p && typeof p.a === 'string' && typeof p.b === 'string')
-    .map((p) => ({ a: p.a, b: p.b, n: count(p.n), reset: count(p.reset), at: count(p.at) }));
-  return { max, pairs };
+    .map((p) => ({ a: p.a, b: p.b, sent: (Array.isArray(p.sent) ? p.sent : []).map(time).filter((t) => t > 0).sort((x, y) => x - y).slice(-MAX_LIMIT),
+      notice: noticeOf(p.notice) }));
+  return { max: limitOf(d.max), pairs };
 }
 
 /* Runs `fn` holding <pairs.json>.lock, a directory as shared/plugin/hooks/messaging.py makes it. A lock older than
@@ -160,36 +187,59 @@ async function withLock(home, fn, { now = Date.now, wait = (ms) => new Promise((
 }
 
 function writePairs(home, d) {
-  writeAtomic(path.join(home, DIR, PAIRS), JSON.stringify({ format: FORMAT, max: d.max, pairs: d.pairs }), 0o600);
+  writeAtomic(path.join(home, DIR, PAIRS), JSON.stringify({ format: PAIRS_FORMAT, max: d.max, pairs: d.pairs }), 0o600);
+}
+
+const samePair = (p, a, b) => (p.a === a && p.b === b) || (p.a === b && p.b === a);
+/* The pairs as of `at`: each pair's messages of the last WINDOW_MS, and a pair kept while it has one of them or a
+   refusal record that young. The pairs that sent last are kept, MAX_PAIRS at most. */
+function current(pairs, at) {
+  const out = [];
+  for (const p of pairs) {
+    const sent = p.sent.filter((t) => at - t < WINDOW_MS);
+    const notice = p.notice && at - p.notice.at < WINDOW_MS ? p.notice : null;
+    if (sent.length || notice) out.push({ a: p.a, b: p.b, sent, notice });
+  }
+  const last = (p) => Math.max(p.sent.length ? p.sent[p.sent.length - 1] : 0, p.notice ? p.notice.at : 0);
+  return out.sort((x, y) => last(x) - last(y)).slice(-MAX_PAIRS);
 }
 
 /*
- * Counts one message between the conversations with keys `a` and `b`, unless the pair has reached its limit. `userAt`
- * is the latest time the user wrote in either. Resolves to { counted, n, max }.
+ * Counts one message from the conversation with key `a` to the one with key `b` at `at`, unless the two have sent each
+ * other the limit in the last WINDOW_MS. `titles` gives the two conversations' titles by key, for the refusal record.
+ * Resolves to { counted, n, max } and, when refused, `retryAt`: when the earliest message that keeps the pair at its
+ * limit is WINDOW_MS old. The first refusal of a pair in WINDOW_MS leaves a refusal record (limitNotices), so that the
+ * supervisors of the two are told once.
  */
-function countMessage(home, a, b, userAt, at = Date.now()) {
+function countMessage(home, a, b, at = clock(), titles = {}) {
   return withLock(home, () => {
     const d = readPairs(home);
-    d.pairs = d.pairs.filter((p) => at - p.at < PAIRS_KEEP_MS);
-    let e = d.pairs.find((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
-    if (!e) { e = { a, b, n: 0, reset: 0, at }; d.pairs.push(e); }
-    if (userAt > e.reset) { e.n = 0; e.reset = userAt; }
-    if (e.n >= d.max) return { counted: false, n: e.n, max: d.max };
-    e.n += 1;
-    e.at = at;
-    d.pairs = d.pairs.sort((x, y) => x.at - y.at).slice(-MAX_PAIRS);
+    d.pairs = current(d.pairs, at);
+    let e = d.pairs.find((p) => samePair(p, a, b));
+    if (!e) { e = { a, b, sent: [], notice: null }; d.pairs.push(e); }
+    const n = e.sent.length;
+    if (d.max > 0 && n >= d.max) {
+      const retryAt = e.sent[n - d.max] + WINDOW_MS;
+      if (!e.notice) {
+        e.notice = { at, n, until: retryAt, from: a, titles: Object.fromEntries([a, b].map((k) => [k, String((titles && titles[k]) || '').slice(0, MAX_TITLE)])) };
+        try { writePairs(home, d); } catch (_) { /* its supervisors are not told */ }
+      }
+      return { counted: false, n, max: d.max, retryAt };
+    }
+    e.sent = e.sent.concat(at).sort((x, y) => x - y).slice(-MAX_LIMIT);
     try { writePairs(home, d); } catch (_) { /* counted for this message only */ }
-    return { counted: true, n: e.n, max: d.max };
+    return { counted: true, n: e.sent.length, max: d.max };
   });
 }
 
-/* Takes back the count of a message that did not get there. */
-function giveBack(home, a, b) {
+/* Takes back the message counted at `at` that did not get there. */
+function giveBack(home, a, b, at) {
   return withLock(home, () => {
     const d = readPairs(home);
-    const e = d.pairs.find((p) => (p.a === a && p.b === b) || (p.a === b && p.b === a));
-    if (!e || e.n <= 0) return false;
-    e.n -= 1;
+    const e = d.pairs.find((p) => samePair(p, a, b));
+    const i = e ? e.sent.lastIndexOf(at) : -1;
+    if (i < 0) return false;
+    e.sent.splice(i, 1);
     try { writePairs(home, d); } catch (_) { return false; }
     return true;
   });
@@ -206,10 +256,25 @@ function writeMax(home, max) {
   });
 }
 
-/* Why a message was not sent: the pair is at its limit. Python's messaging.limit_reason() says the same. */
-const limitReason = (n, max, other) => `this conversation and "${other}" have sent each other ${n} message${n === 1 ? '' : 's'} in a row `
-  + 'since the user last wrote in either of them. '
-  + `The limit is the agentTower.messages.maxInARow setting, now ${max}`;
+/* The pairs' refusal records, each { id, a, b, at, n, until, from, titles }; `id` names the pair, the same in either
+   order. src/supervisors/notices.js tells the supervisors of the two. */
+function limitNotices(home) {
+  return readPairs(home).pairs.filter((p) => p.notice).map((p) => Object.assign({ id: [p.a, p.b].sort().join(' '), a: p.a, b: p.b }, p.notice));
+}
+
+/* How long until `ms` from now, in words: "in 40 seconds", "in about 3 minutes". messaging.py wait_words() says the same. */
+function waitWords(ms) {
+  const s = Math.max(1, Math.ceil(ms / 1000));
+  if (s < 60) return `in ${s} second${s === 1 ? '' : 's'}`;
+  const m = Math.ceil(s / 60);
+  return `in about ${m} minute${m === 1 ? '' : 's'}`;
+}
+
+/* Why a message was not sent: the pair is at its limit, and can send again in `waitMs`. Python's messaging.limit_reason()
+   says the same. */
+const limitReason = (n, max, other, waitMs) => `this conversation and "${other}" have sent each other ${n} message${n === 1 ? '' : 's'} `
+  + `in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes setting allows (now ${max}). `
+  + `They can message each other again ${waitWords(waitMs)}`;
 
 /* ── Requests ── */
 
@@ -258,15 +323,15 @@ function madeRequestOf(source, { ms = VERIFY_MS, later = setTimeout, cancel = cl
 /*
  * What one window does with the requests. `deliver(target)` is deliver() with
  * the record marked as a message; `index()` gives every conversation this window knows of, on this machine, as
- * [{ sourceId, sessionId, title, label, open, running, lastActiveAt, lastUserAt }]: `open` while a window shows it,
+ * [{ sourceId, sessionId, title, label, open, running, lastActiveAt }]: `open` while a window shows it,
  * `background` (optional) while the conversation host runs it with no window showing it, so that a message reaches it,
  * and `unstarted` (optional) for one that takes no message yet, which the list leaves out; `showsSender(sourceId, sessionId)`
  * whether this window shows that conversation; `claiming()` whether this window may take requests now (not in
- * Restricted Mode, not closing); `domain` this machine's pid domain.
+ * Restricted Mode, not closing); `domain` this machine's pid domain; `countNow()` the time a message is counted at.
  */
 function createMessages({ home, registry, deliver, index = () => [], showsSender = () => false, max = () => DEFAULT_MAX,
   claiming = () => true, say = () => {}, now = Date.now, claimLaterMs = CLAIM_LATER_MS, elsewhereLaterMs = ELSEWHERE_LATER_MS,
-  verifyMs = VERIFY_MS, domain = ownDomain(), later = setTimeout, cancel = clearTimeout }) {
+  verifyMs = VERIFY_MS, domain = ownDomain(), later = setTimeout, cancel = clearTimeout, countNow = clock }) {
   const dir = path.join(home, DIR);
   const handling = new Set();
   /* request file -> the timer that looks at it again once the other windows' wait is over */
@@ -286,7 +351,7 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const source = entry ? entry.source : null;
     const known = find(list, sourceId, sessionId);
     return { sourceId, sessionId, source, label: (source && sources.labelOf(source)) || (known && known.label) || sourceId,
-      title: line.cleanTitle(known && known.title, sessionId), lastUserAt: (known && known.lastUserAt) || 0, known };
+      title: line.cleanTitle(known && known.title, sessionId), known };
   };
 
   async function send(r) {
@@ -311,11 +376,15 @@ function createMessages({ home, registry, deliver, index = () => [], showsSender
     const body = line.compose({ title: from.title, sourceId: from.sourceId, sessionId: from.sessionId, text });
     if (!body) return refused('this conversation\'s id cannot be named in a message');
     const a = keyOf(from.sourceId, from.sessionId), b = keyOf(to.sourceId, to.sessionId);
-    const counted = await countMessage(home, a, b, Math.max(from.lastUserAt, to.lastUserAt), now());
-    if (!counted.counted) return Object.assign(refused(limitReason(counted.n, counted.max, to.title)), { to: b, title: to.title, count: counted.n, max: counted.max });
+    const at = countNow();
+    const counted = await countMessage(home, a, b, at, { [a]: from.title, [b]: to.title });
+    if (!counted.counted) {
+      return Object.assign(refused(limitReason(counted.n, counted.max, to.title, counted.retryAt - at)),
+        { to: b, title: to.title, count: counted.n, max: counted.max, retryAt: counted.retryAt });
+    }
     const got = await deliver({ sourceId: to.sourceId, sessionId: to.sessionId, text: body });
     const outcome = sources.get(got, 'outcome'), reason = sources.get(got, 'reason');
-    if (outcome === 'notReceived') await giveBack(home, a, b);
+    if (outcome === 'notReceived') await giveBack(home, a, b, at);
     return { outcome: typeof outcome === 'string' ? outcome : 'uncertain', reason: clip(reason, MAX_REASON), to: b, title: to.title,
       count: outcome === 'notReceived' ? counted.n - 1 : counted.n, max: counted.max };
   }
@@ -404,5 +473,6 @@ function writeRequest(home, request, at = Date.now()) {
   return key;
 }
 
-module.exports = { DIR, FORMAT, GENERIC, PAIRS, MAX_TEXT, DEFAULT_MAX, CLAIM_LATER_MS, ELSEWHERE_LATER_MS, VERIFY_MS, LATE_MS, KEEP_MS, MAX_LIST,
-  messagingOf, receivesGeneric, route, readPairs, countMessage, giveBack, writeMax, limitReason, parseKey, madeRequestOf, createMessages, writeRequest };
+module.exports = { DIR, FORMAT, PAIRS_FORMAT, GENERIC, PAIRS, MAX_TEXT, DEFAULT_MAX, MAX_LIMIT, WINDOW_MS, CLAIM_LATER_MS, ELSEWHERE_LATER_MS, VERIFY_MS,
+  LATE_MS, KEEP_MS, MAX_LIST, messagingOf, receivesGeneric, route, clock, moveClock, readPairs, countMessage, giveBack, writeMax, limitNotices,
+  waitWords, limitReason, parseKey, madeRequestOf, createMessages, writeRequest };

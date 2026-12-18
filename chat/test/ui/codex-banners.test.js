@@ -267,12 +267,12 @@ test('a limit resets "now" once due, at a time of day within a day, else on a da
   assert.equal(CX.resetText(new Date(2026, 11, 16, 9, 0).getTime(), now), 'Dec 16');
 });
 
-test('the Status dialog lists five subagents, +N shows the rest and folds them again; a bar warns at 10% left', () => {
+test('the /status card lists five subagents, +N shows the rest and folds them again; a bar warns at 10% left', () => {
   const { part, dock } = makePart();
   part.onMessage({ type: 'codexStatus', now: Date.now(), status: { sessionId: 's', threadIds: ['a', 'b', 'c', 'd', 'e', 'f', 'g'], context: null,
     limits: [{ label: '5 hour limit', remainingPercent: 15, resetsAt: 0 }, { label: 'Weekly limit', remainingPercent: 10, resetsAt: 0 }] } });
-  assert.equal(dock.find((c) => c.id === 'codexStatus'), null, 'a dialog over the page, not a box over the message box');
-  const box = BODY.find((c) => c.id === 'codexStatus');
+  const box = dock.find((c) => c.id === 'codexStatus');
+  assert.ok(box, 'a card over the message box, as Codex draws its /status');
   const ids = () => box.all((c) => c.classList.contains('cx-status-id')).map((c) => c.textContent);
   assert.deepEqual(ids(), ['a', 'b', 'c', 'd', 'e']);
   const more = byClass(box, 'cx-status-more');

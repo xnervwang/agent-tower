@@ -3,8 +3,8 @@
 // All rights reserved.
 
 'use strict';
-/* lib/corpus-history.js: the first message it types, read from a Codex rollout and a Claude Code transcript as the
-   corpus writes them, and the corpus's list of conversations. */
+/* lib/corpus-history.js: the first message the step types into the search field, read from a Codex rollout and a Claude
+   Code transcript as the corpus writes them, and the corpus's list of conversations. */
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');

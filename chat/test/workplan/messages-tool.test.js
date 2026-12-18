@@ -191,10 +191,10 @@ for (const [who, key, title] of TARGETS) {
     { skip: !python && 'no Python 3' }, async () => {
       const text = 'Please rebase onto main.\n\nThanks.';
       const { said, request } = await realTool({ kind: 'send', session: SID, to: key, text },
-        () => ({ outcome: 'submitted', reason: '', to: key, title, count: 1, max: 5 }));
+        () => ({ outcome: 'submitted', reason: '', to: key, title, count: 1, max: 30 }));
       assert.deepEqual({ ...request, key: 'k', at: 0 }, { format: 1, kind: 'send', from: { sourceId: 'opencode-plus', sessionId: SID }, via: 'tool', to: key, text, key: 'k', at: 0,
         domain: require('../../src/claude-workplan/pythons').ownDomain() });
-      assert.equal(said, `Sent: "${title}" (${key}) has the message. That is message 1 of the 5 the two conversations may send in a row.`);
+      assert.equal(said, `Sent: "${title}" (${key}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.`);
     });
 }
 
@@ -205,13 +205,15 @@ test('what the model is told when the message waits in a box or is refused at th
     assert.match(drafted.said, /^Not sent yet: the message is in the input box of "Release work" \(claude-code:[^)]+\), and its user decides whether to send it\./);
     const named = await realTool({ kind: 'send', session: SID, to: key, text: 'x' }, () => ({ outcome: 'submitted', to: key, title: '发布 work', count: 1, max: 5 }));
     assert.match(named.said, /^Sent: "发布 work" \(claude-code:[^)]+\) has the message\./);
-    const limit = await realTool({ kind: 'send', session: SID, to: key, text: 'x' }, () => ({ outcome: 'refused', reason: 'this conversation and "Release work" have sent each other 5 messages in a row', to: key, title, count: 5, max: 5 }));
-    assert.equal(limit.said, 'Not sent: this conversation and "Release work" have sent each other 5 messages in a row.');
+    const reason = 'this conversation and "Release work" have sent each other 5 messages in the last 10 minutes, the most the agentTower.messages.maxPerTenMinutes '
+      + 'setting allows (now 5). They can message each other again in about 4 minutes';
+    const limit = await realTool({ kind: 'send', session: SID, to: key, text: 'x' }, () => ({ outcome: 'refused', reason, to: key, title, count: 5, max: 5, retryAt: Date.now() + 230000 }));
+    assert.equal(limit.said, `Not sent: ${reason}.`);
     const listed = await realTool({ kind: 'list', session: SID }, () => ({ outcome: 'listed', max: 5,
       conversations: [{ key, title, agent: 'Claude Code', open: true, running: true, channel: 'agent-tower' }] }));
     assert.equal(listed.said, ['Other conversations on this machine (1):',
       `- "Release work" (${key}), Claude Code, open in a VS Code window: send with message_conversation to ${key}`, '',
-      'Two conversations may send each other at most 5 messages in a row; the count starts again when the user writes in either.'].join('\n'));
+      'Two conversations may send each other at most 5 messages in any 10 minutes.'].join('\n'));
     const bad = cp.spawnSync(python[0], [...python.slice(1), path.join(HOOKS, 'message-tool.py')], { input: 'not json', encoding: 'utf8' });
     assert.deepEqual([bad.status, bad.stdout.trim()], [2, 'The tool could not read its request, so nothing was done.']);
   });

@@ -4,8 +4,8 @@
 
 'use strict';
 /*
- * An image pasted into the message box opens larger from its thumbnail, as an image in the conversation does, on each
- * agent's page, for test/vscode/chat/run.js: a new Claude Code conversation on the stand-in claude program
+ * An image pasted into the message box opens in a larger view from its thumbnail, like an image in the conversation, on
+ * each agent's page, for test/vscode/chat/run.js: a new Claude Code conversation on the stand-in claude program
  * (lib/t3-replies-common.js), an OpenCode one on the fake backend and a Codex one on the stand-in app-server
  * (lib/cx-timeline-rows.js). With the box clicked into and a PNG pasted into it, the thumbnail's card shows that it opens
  * larger (its zoomable class and the zoom-in pointer, its × keeping a button's pointer). A click on the thumbnail opens
@@ -124,7 +124,7 @@ async function run(t) {
       const takes = await until(() => chat.evaluate(() => (document.getElementById('attach').dataset.images === 'true' ? true : null)).catch(() => null), 20000);
       if (!check(!!takes, say('the page takes images'))) continue;
       await putAway();
-      /* A click into the box, as a user pastes into it, then the paste. */
+      /* Click into the box first, then paste. */
       const into = await chat.click('#input', { timeout: 8000 }).then(() => true, () => false);
       if (!check(into, say('a click into the message box'))) continue;
       await chat.evaluate((b64) => {
@@ -137,7 +137,7 @@ async function run(t) {
       const pasted = await until(async () => { const x = await chat.evaluate(readBox); return x.chips === 1 && x.srcLength > 0 && x.focus === 'box' ? x : null; }, 10000) || await chat.evaluate(readBox);
       if (!check(pasted.chips === 1 && /^data:image\/png;base64,/.test(pasted.src) && pasted.focus === 'box', say('a pasted image shows as a thumbnail in the box, which keeps the focus'), pasted)) continue;
       check(pasted.zoomable && pasted.cursor === 'zoom-in' && pasted.xCursor === 'pointer',
-        say('the thumbnail\'s card shows that it opens larger, as an image in the conversation does: the zoomable class and the zoom-in pointer, its × keeping a button\'s pointer'), pasted);
+        say('the thumbnail\'s card is zoomable with a zoom-in pointer, and its × has a button pointer'), pasted);
 
       await putAway();
       const clicked = await chat.click(THUMB, { timeout: 8000 }).then(() => true, () => false);

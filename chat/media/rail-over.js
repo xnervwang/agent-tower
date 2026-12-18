@@ -12,10 +12,12 @@
  * rail has no room over it, less than the rail's height and 4px over and under it, the request in the log takes rail-by,
  * and so does the bottom bar with a request in the message box's place where the rail reaches past the bar's fading
  * strip; the rail takes rail-by in either case. What that does is the same on every agent's page (claude-row-look.css):
- * the rail is hidden while it has no room, the request and the bar keeping the message box's width. Measured again in
- * the next frame once a request is painted, opens or settles, and as one's size, the bottom bar's or the log's
- * changes, so that the rail comes back once it has room again; once the page has drawn a whole view it was sent
- * again (measure), which can take away a request without painting it; and as a request's figure is drawn or hidden.
+ * the rail is hidden while it has no room, the request and the bar keeping the message box's width. A Codex page's
+ * suggestion of Approve for me (codex-composer.js) waits in the message box's place as such a request does and counts
+ * as one; it never settles, it goes. Measured again in the next frame once a request is painted, opens, settles or
+ * goes, and as one's size, the bottom bar's or the log's changes, so that the rail comes back once it has room again;
+ * once the page has drawn a whole view it was sent again (measure), which can take away a request without painting
+ * it; and as a request's figure is drawn or hidden.
  *
  * Every length is the layout's own in CSS pixels, as getBoundingClientRect gives it: a window drawn at a scale that is
  * not a whole number (a zoomed-out or scaled screen) lays some edges on whole screen pixels, so that a box can be a
@@ -31,7 +33,8 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RailOver = api;
 }(typeof self !== 'undefined' ? self : this, () => {
-  const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled)';
+  const ASKS = '#log > .permission:not(.settled), #log > .question:not(.settled), #dock > .permission:not(.settled), #dock > .question:not(.settled), '
+    + '#dock > .cx-nudge-card';
 
   /* Whether `e` is drawn where it is laid out: claude-perch.css hides the figure, keeping its box, while the page is too
      short for it (data-off), while less of it is in sight than it needs (data-cut) and in a high contrast theme. */
@@ -104,7 +107,7 @@
         if (rail.classList && rail.classList.contains('rail-by') !== (by || low)) rail.classList.toggle('rail-by');
       } else if (rail.classList && rail.classList.contains('rail-by') !== by) rail.classList.toggle('rail-by');
     }
-    /* The request of `entry` painted: measured in the next frame while it is open, and once more as it settles. */
+    /* The request of `entry` painted: measured in the next frame while it is open, and once more as it settles or goes. */
     function request(entry) {
       if (!entry || !entry.el || typeof document === 'undefined' || typeof document.getElementById !== 'function' || !document.getElementById('rail')) return;
       const open = !entry.el.classList.contains('settled');

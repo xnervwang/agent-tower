@@ -82,6 +82,7 @@ const path = require('path');
 const keys = require('./keys');
 const sourceIds = require('../source-ids');
 const supervisorLine = require('../supervisor-line');
+const messages = require('../messages');
 const leadsOf = require('./leads');
 const { withLock, writeLocked, readWhole, LockLost } = require('./lock');
 
@@ -863,9 +864,14 @@ const PEEK_SKILL = '\nRead one with the supervisor skill\'s steward-peek.py only
 function noticeText(list, names, details = {}, { tools = false } = {}) {
   const said = new Set();
   const line = (c) => {
-    const name = names[c.id] ? `"${names[c.id]}"` : 'a conversation';
+    const name = names[c.id] ? `"${names[c.id]}"` : c.title ? `"${c.title}"` : 'a conversation';
     const d = details[c.id];
+    const other = c.otherTitle ? `"${c.otherTitle}"` : 'another conversation';
     const head = c.what === 'waiting' ? `- ${name} (${c.id}) is waiting for the user.`
+      : c.what === 'limit' ? `- ${name} (${c.id}) and ${other} (${c.other}) have sent each other ${c.n} message${c.n === 1 ? '' : 's'} in the last 10 minutes, `
+        + `the most the agentTower.messages.maxPerTenMinutes setting allows, and Agent Tower refused the next one, from ${c.byOther ? other : name}, `
+        + `at ${clockOf(c.at)}. They can message each other again `
+        + (c.until > c.now ? `from ${clockOf(c.until)}, ${messages.waitWords(c.until - c.now)}.` : 'now.')
       : c.what === 'question' ? `- ${name} (${c.id}) has a question for the user in its plan.`
       : c.what === 'ended' ? `- ${name} (${c.id}): its ${c.why}.`
         : c.what === 'answered' ? `- ${name} (${c.id}) no longer asks the user ${c.questions.length === 1 ? 'this question' : 'these questions'}, `

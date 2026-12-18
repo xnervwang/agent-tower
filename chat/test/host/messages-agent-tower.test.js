@@ -137,7 +137,7 @@ async function machine(t, { bypass = false } = {}) {
     for (let i = 0; i < 200 && !fs.existsSync(file); i++) await settle(25);
     return JSON.parse(fs.readFileSync(file, 'utf8'));
   };
-  const pairs = () => Object.fromEntries(M.readPairs(home).pairs.map((p) => [[p.a, p.b].sort().join(' & '), p.n]));
+  const pairs = () => Object.fromEntries(M.readPairs(home).pairs.map((p) => [[p.a, p.b].sort().join(' & '), p.sent.length]));
   return { home, oc, cc, codex, convs, manager, drafts, sendFromHere, sendFromThere, pairs };
 }
 
@@ -160,7 +160,7 @@ test('OpenCode to Claude Code goes on Agent Tower\'s channel, and the first line
   const m = await machine(t);
   const said = await m.sendFromHere(A, KEYS.cc, 'The CI fix is on the branch.');
   assert.deepEqual(m.cc.got, [{ sessionId: CC, text: `${line('Fix CI', KEYS.a)}\nThe CI fix is on the branch.` }]);
-  assert.equal(said, `Sent: "Release work" (${KEYS.cc}) has the message. That is message 1 of the 5 the two conversations may send in a row.`);
+  assert.equal(said, `Sent: "Release work" (${KEYS.cc}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.`);
   assert.deepEqual(m.pairs(), { [[KEYS.cc, KEYS.a].sort().join(' & ')]: 1 });
 });
 
@@ -168,7 +168,7 @@ test('OpenCode to Codex goes on Agent Tower\'s channel, and the first line names
   const m = await machine(t);
   const said = await m.sendFromHere(A, KEYS.codex, 'Docs need the new flag.');
   assert.deepEqual(m.codex.got, [{ sessionId: CX, text: `${line('Fix CI', KEYS.a)}\nDocs need the new flag.` }]);
-  assert.equal(said, `Sent: "Docs pass" (${KEYS.codex}) has the message. That is message 1 of the 5 the two conversations may send in a row.`);
+  assert.equal(said, `Sent: "Docs pass" (${KEYS.codex}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.`);
 });
 
 test('OpenCode to OpenCode: typed into the other conversation, which keeps its lastUserAt and reports the turn as not the user\'s', { skip: NO_PYTHON }, async (t) => {
@@ -176,7 +176,7 @@ test('OpenCode to OpenCode: typed into the other conversation, which keeps its l
   const before = m.manager.snapshot(B).lastUserAt;
   const said = await m.sendFromHere(A, KEYS.b, 'Can you rebase?');
   assert.deepEqual(m.convs[B].sent.slice(-1), [`${line('Fix CI', KEYS.a)}\nCan you rebase?`]);
-  assert.equal(said, `Sent: "Parser fix" (${KEYS.b}) has the message. That is message 1 of the 5 the two conversations may send in a row.`);
+  assert.equal(said, `Sent: "Parser fix" (${KEYS.b}) has the message. That is message 1 of the 30 the two conversations may send each other in 10 minutes.`);
   const row = (await m.oc.source.listConversations()).find((c) => c.sessionId === B);
   assert.deepEqual([row.lastUserAt, row.lastTurnByUser], [before, false]);
 });
@@ -218,7 +218,7 @@ for (const [who, key, title] of [['Claude Code', KEYS.cc, 'Release work'], ['Cod
     const m = await machine(t);
     const before = m.manager.snapshot(A).lastUserAt;
     const got = await m.sendFromThere(key, KEYS.a, 'Please run the tests.');
-    assert.deepEqual([got.outcome, got.count, got.max], ['submitted', 1, 5]);
+    assert.deepEqual([got.outcome, got.count, got.max], ['submitted', 1, M.DEFAULT_MAX]);
     const text = `${line(title, key)}\nPlease run the tests.`;
     assert.deepEqual(m.convs[A].sent.slice(-1), [text]);
     const last = vm.reduceAll(m.convs[A].events).items.filter((i) => i.kind === 'user').pop();

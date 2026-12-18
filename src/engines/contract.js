@@ -879,6 +879,10 @@
  *                    'interrupted' (stopped with Esc), 'approved' (a plan accepted) or 'kept' (a plan answered with
  *                    keep planning), with `reason` the words the user gave with a denial; a page names the row's end by
  *                    it rather than by what the program told the model.
+ *                    Claude Code's `failed: true` marks a result not marked an error whose words say the call failed as
+ *                    the program writes it (a WebSearch's "Web search error: <code>" with no Links line), which a page
+ *                    draws as a failed call; a WebSearch's `display.query` is the query the program's account says the
+ *                    call ran, where the Claude Code panel reads it (src/engines/claude/web-search-hits.js).
  *                    `display` is what the page draws of the result beyond its text. Codex's image generation gives
  *                    `display.image`, { path } for the file it saved the image in or { url } for the image itself as a
  *                    data: URL; a failed one has no `display`, and its `content` says why in Codex's words.

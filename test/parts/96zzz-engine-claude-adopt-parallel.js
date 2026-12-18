@@ -5,22 +5,22 @@
 'use strict';
 /*
  * The next conversation host takes on several Claude Code programs an earlier one left running (the engine's adopt(),
- * conversation.js takeOver()), and the reading of their output that it waits for (protocol.js, and the runner's
+ * conversation.js takeOver()), waiting while it reads their output (protocol.js, and the runner's
  * connection, src/agent-host/runners.js connectRunner()).
  *
- * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed
- * over. A next engine that takes their programs on one at a time and one that takes them on at its default number at
- * once give back the same conversations, in the order given, in the same state, which is the state the first engine
- * handed over; the program whose output cannot be asked for is not killed but has its input closed, to finish what it
- * runs by itself, and the others are taken on all the same. With
- * each program's output held until the check lets it go, the order of what the engine does shows that it reads several
- * programs again at once, no more than that number, and starts on the next as one is done. Each turn then ends there
- * under the id the first engine gave it.
+ * Seven conversations each run two turns of large messages and are then left waiting for a permission, and handed over.
+ * A next engine that takes over their programs one at a time and one that takes over as many at once as its default
+ * allows give back the same conversations, in the order given and in the state the first engine handed over; the
+ * program whose output cannot be asked for is not killed; its input is closed so that it finishes what it is running on
+ * its own, and the others are taken on all the same. With each program's output held until the check lets it go, the
+ * order of what the engine does shows that it reads several programs again at once, no more than that number, and
+ * starts on the next as one is done. Each turn then ends there under the id the first engine gave it.
  *
  * A line of megabytes that comes in many chunks is read whole, by the protocol and by the runner's connection, as are
  * several lines in one chunk, each as JSON reads it. A runner that sends a program's output again (runner.js follow)
- * answers what else it is asked meanwhile, and the output comes whole, what the program wrote meanwhile after it. The
- * programs of the engine part are stand-ins in this process, the runner's a node script; ids and words are made up.
+ * still answers other requests while it does, and the output arrives whole, followed by anything the program wrote in
+ * the meantime. The programs of the engine part are stand-ins in this process, the runner's a node script; ids and
+ * words are made up.
  */
 const net = require('net');
 const path = require('path');
@@ -319,7 +319,7 @@ module.exports = async ({ eq, ok, note, tmp, root, wait }) => {
   eq([manyConvs.map((c) => c.id), oneConvs.map((c) => c.id)], [ids, ids], 'both give back the conversations taken on in the order given, not the order they were done');
   eq([kids.map((c) => c.stops.length), oneStops, kids.map((c) => c.stdin.writableEnded), oneEnded],
     [Array(N).fill(0), Array(N).fill(0), Array(N).fill(false).map((x, i) => i === FAILS), Array(N).fill(false).map((x, i) => i === FAILS)],
-    'neither stops a program: the one that could not be taken on, and that one alone, has its input closed to finish what it runs by itself');
+    'neither stops a program: only the one that could not be taken over has its input closed, so it can finish on its own');
   eq(manyConvs.map(digest), oneDigests, 'the conversations taken on at once are as those taken on one at a time');
   eq(oneDigests, handed.slice(0, FAILS), 'and as the first engine handed them over: waiting for the permission, with the same title, model and options');
   eq(manyConvs.map((c) => c.pid()), progs.slice(0, FAILS).map((p) => p.pid), 'each runs on the program it took on');

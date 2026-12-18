@@ -9,21 +9,21 @@
  * sign-in whose program is t5-signin's launcher named claude, so the page shows and a way in opens VS Code's terminal.
  *
  *   - Claude.ai subscription's card is filled in the page's deeper orange mixed with 8% black, about RGB 179, 77, 31, with white
- *     words; the clay is the one the page's send button has.
+ *     words; the clay matches the page's send button.
  *   - The line under Anthropic Console is the panel's quiet ink, which this step works out from the theme's foreground
- *     and the page's background with the panel's formula, apart from the page's CSS, and compares.
+ *     and the page's background with the panel's formula, independently of the page's CSS, and compares.
  *   - Tab from the heading puts the focus on the first way in, ringed in the page's accent, 1px wide, 2px outside it.
  *   - Ctrl+F (Cmd+F on macOS), with the keyboard in the page or on the tab's title, opens no Find in session bar: the
  *     panel shows no conversation under its sign-in page, so it has no bar then. In the page the key goes to VS Code,
  *     whose own find box opens over the tab; the step closes it with VS Code's command.
  *   - Picking Claude.ai subscription shows "Signing in…" with the heading focused; once the terminal is open and has
- *     the keyboard, the step is drawn again under the same heading. Back in the page with the focus on nothing, as after
- *     a click on an empty part of it, Esc is Back, to the ways in with the heading focused, and, the focus on nothing
- *     again, Esc there is Cancel, which shows the conversation with the message box focused.
+ *     the keyboard, the step is drawn again under the same heading. Back in the page with nothing focused, as after a
+ *     click on an empty part of it, Esc is Back (the ways in, with the heading focused); with nothing focused again,
+ *     Esc is Cancel, which shows the conversation with the message box focused.
  *   - The ring before "Signing in…" is the panel's working mark: the page's Claude edge (chat.css --cc-edge) mixed half
- *     and half with the faint light that lifts a middling dark page, worked out here apart from the page's CSS.
- *   - A Find in session bar open when a turn the program refuses for want of a sign-in brings the page back closes with
- *     the conversation under it, and is still closed once the page's Cancel shows the conversation.
+ *     and half with the white overlay the panel puts on a mid-dark page, worked out here without the page's CSS.
+ *   - A Find in session bar that is open when a turn refused for lack of a sign-in brings the sign-in page back closes
+ *     along with the conversation under it, and stays closed after the page's Cancel shows the conversation again.
  *
  * The step runs on Linux and macOS, as claude-signin does: its channel's program is a shell script.
  */
@@ -254,9 +254,9 @@ async function run(t) {
     const blurs = await f.evaluate(() => window.signInLookBlurs);
     console.log(`  note  just after the pick the page's focus was on ${picked.on}${picked.onLogo ? ' (the heading)' : ''}; with the terminal open it is on ${signing.on}${signing.onLogo ? ' (the heading)' : ''}, the page ${signing.hasFocus ? 'with' : 'without'} the keyboard; the heading lost the focus ${blurs.length} time(s): ${JSON.stringify(blurs)}`);
     check(picked.onLogo, 'picking a way in puts the page\'s focus on the heading of "Signing in…"', picked);
-    check(signing.sameLogo && /\bpending\b/.test(signing.view), 'once the terminal is open, "Signing in…" is drawn again under the same heading, not a new one', signing);
+    check(signing.sameLogo && /\bpending\b/.test(signing.view), 'once the terminal is open, "Signing in…" is drawn again under the same heading', signing);
 
-    // L4. A click on an empty part of the page puts the focus on nothing; Esc there is Back.
+    // L4. A click on an empty part of the page leaves nothing focused; Esc then is Back.
     await f.locator('#clSignIn').first().click({ position: { x: 3, y: 3 } });
     const clicked = await until(async () => { const r = await f.evaluate(focusNow); return r.hasFocus ? r : null; }, 5000) || await f.evaluate(focusNow);
     console.log(`  note  a click on an empty part of the page left the focus on ${clicked.on}${clicked.onLogo ? ' (the heading)' : ''}`);
@@ -265,19 +265,19 @@ async function run(t) {
     check(nothing.on === 'BODY' && nothing.hasFocus, 'the click brings the keyboard back to the page, and the focus is then on nothing', { clicked, nothing });
     await page.keyboard.press('Escape');
     const back = await until(async () => { const r = await f.evaluate(focusNow); return /\bstart\b/.test(r.view) ? r : null; }, 5000);
-    check(!!back && back.onLogo, 'Esc with the focus on nothing while signing in is Back: the ways in, the heading focused', back || await f.evaluate(focusNow));
+    check(!!back && back.onLogo, 'Esc with nothing focused while signing in is Back: the ways in, the heading focused', back || await f.evaluate(focusNow));
     await page.mouse.move(24, 600).catch(() => {});
     await shot('claude-signin-look-02-back', { features: ['claude-signin-look'], part: EDITOR,
       expect: 'The same sign-in page back on its ways in after Esc: "How do you want to sign in?", the terracotta-orange "Claude.ai subscription" card, the framed box of "Anthropic Console" and "Bedrock, Foundry, or Vertex", and "Cancel". No "Signing in…", no spinner and no "Back" button.' });
 
-    // L5. Esc with the focus on nothing on the ways in is Cancel.
+    // L5. Esc with nothing focused on the ways in is Cancel.
     await f.locator('#clSignIn').first().click({ position: { x: 3, y: 3 } });
     await f.evaluate(toNothing);
     const again = await f.evaluate(focusNow);
     check(again.on === 'BODY' && again.hasFocus, 'on the ways in, the focus is on nothing again', again);
     await page.keyboard.press('Escape');
     const gone = await until(async () => { const r = await f.evaluate(focusNow); return !r.view ? r : null; }, 5000);
-    check(!!gone && gone.onInput, 'Esc with the focus on nothing on the ways in is Cancel: the conversation, its message box focused', gone || await f.evaluate(focusNow));
+    check(!!gone && gone.onInput, 'Esc with nothing focused on the ways in is Cancel: the conversation, its message box focused', gone || await f.evaluate(focusNow));
 
     // L6. A Find in session bar open when a turn refused for want of a sign-in brings the sign-in page back closes with
     // the conversation under it, and stays closed after the page's Cancel.

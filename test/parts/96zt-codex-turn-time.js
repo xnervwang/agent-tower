@@ -41,7 +41,8 @@ module.exports = async ({ eq, bad, root }) => {
     eq(got.filter((e) => e.type === 'text').map((e) => [e.delta, e.at]), [['Checking ', 1797000086000], ['the totals.', 1797000086000], ['Done.', 1797000092000]],
       'each piece of a streamed reply, and a reply that comes whole, carries the time Codex began it');
     const s = vm.reduceAll(got, vm.reduce(vm.initialState(), { type: 'ui.agent', engine: 'codex' }), 1);
-    eq(s.items.filter((it) => it.kind === 'text').map((it) => it.at), [1797000086000], 'which is the time the page gives the reply, whenever the events reach it');
+    eq(s.items.filter((it) => it.kind === 'text').map((it) => [it.text, it.at]), [['Checking the totals.', 1797000086000], ['Done.', 1797000092000]],
+      'which is the time the page gives each reply, a row of its own, whenever the events reach it');
   });
 
   await section('replay', async () => {

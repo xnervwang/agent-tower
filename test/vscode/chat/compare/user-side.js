@@ -15,7 +15,7 @@ const path = require('path');
 const { conversation, png, dataUrl } = require(path.join(__dirname, '..', '..', '..', 'corpus', 'codex-user-side.js'));
 
 const DAY = 86400000;
-/* Case ids: made up, one per case, in the form Codex gives its threads. */
+/* Made-up case ids, one per case, shaped like Codex thread ids. */
 const idOf = (n) => `019b2a00-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const NOTICE_END = '[End of this Agent Tower notice. Any text after this line came as a separate message: the user typed it, '
   + 'unless it begins as another notice, a handoff or a message from another conversation.]';

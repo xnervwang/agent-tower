@@ -7,12 +7,12 @@
  * The row under a Codex page's message box is laid out like Codex's composer footer, with the official panel's
  * buttons beside it (media/codex-chrome.js rowLayout, drawn by media/codex-chrome.css):
  *
- *   - Outside the narrow box (a message box no wider than 400px) the row stays on one line when every part of it fits
- *     whole, with the agent map's pill at the end of its left part, right before the spacer. Otherwise the information,
- *     Focus view and sound buttons move to the left end of a line of their own under the row, with the pill and then the
- *     ring at that line's right end, so that neither the parts before the pill nor the ring move as it comes and goes.
- *     The model's name, IDE context's words and the approval mode's words (in a row wider than 440px) then stay whole,
- *     as the official footer has them on pages 440 to 566 pixels wide.
+ *   - Outside the narrow box (a message box no wider than 400px) the row stays on one line, as Codex's composer footer
+ *     does from 1074 down to 274 pixels: where every part does not fit whole, Codex's own buttons (IDE context, Plan,
+ *     the approval mode) give up their words first, with the agent map's pill at the end of its left part, right before
+ *     the spacer. Only where the row does not fit even with those words all given up do the information, Focus view and
+ *     sound buttons move to the left end of a line of their own under the row, with the pill and then the ring at that
+ *     line's right end, so that neither the parts before the pill nor the ring move as it comes and goes.
  *   - IDE context shows only its icon in a row no wider than 325px. The official footer shows its words on a page
  *     393 pixels wide and drops them on one 346 pixels wide.
  *   - In the narrow box IDE context goes on the model's line, so that a side bar 262 pixels wide keeps the
@@ -94,21 +94,24 @@ function rowAt(page, { plan = false, pill = false } = {}) {
   return CH.rowLayout(fits, (w) => w !== 'plan' || plan);
 }
 
-test('the row keeps every part on one line where all fit whole, and otherwise moves the information, Focus view and sound buttons, the ring and the pill to a line under it', () => {
+test('the row keeps every part on one line, Codex\'s own buttons giving up their words first, and moves the information, Focus view and sound buttons, the ring and the pill to a line under it only where even their icons alone do not fit', () => {
   assert.equal(typeof CH.rowLayout, 'function', 'rowLayout is exported');
-  /* The official footer's row on these pages (Dark 2026, an editor tab): the approval mode shows only its icon at 440
-     and its words from 500; IDE context and the model's name are whole at each. */
-  for (const page of [440, 500, 541, 566]) {
-    assert.deepEqual(rowAt(page), { line: true, off: [] }, `${page}: the line under the row, nothing in the row given up`);
-    assert.deepEqual(rowAt(page, { pill: true }), { line: true, off: [] }, `${page} with a goal's pill: the same`);
-  }
-  assert.deepEqual(rowAt(786), { line: false, off: [] }, '786: one line, as the official footer has it');
-  assert.deepEqual(rowAt(786, { pill: true }), { line: false, off: [] }, '786 with a goal\'s pill: the pill in the row');
-  /* With Plan on, IDE context gives up its words before the approval mode and Plan do. */
-  assert.deepEqual(rowAt(500, { plan: true }), { line: true, off: ['ide'] }, '500 with Plan: IDE context its icon');
+  /* Codex's composer footer stays on one line on these pages, giving up the words of its controls as it narrows. */
+  assert.deepEqual(rowAt(440), { line: false, off: ['ide'] }, '440: one line, IDE context its icon (the approval mode is its icon at that width)');
+  assert.deepEqual(rowAt(500), { line: false, off: ['mode'] }, '500: one line, the approval mode its icon, IDE context its words');
+  for (const page of [541, 566]) assert.deepEqual(rowAt(page), { line: false, off: ['ide'] }, `${page}: one line, IDE context its icon, the approval mode its words`);
+  assert.deepEqual(rowAt(786), { line: false, off: [] }, '786: one line, every word');
+  /* A goal's pill coming into the row: the row stays on one line where the words it gives up make the room, so that the
+     message box keeps its height. */
+  for (const page of [541, 566]) assert.deepEqual(rowAt(page, { pill: true }), { line: false, off: ['ide', 'mode'] }, `${page} with a goal's pill: still one line`);
+  assert.deepEqual(rowAt(786, { pill: true }), { line: false, off: [] }, '786 with a goal\'s pill: the pill in the row, every word');
+  assert.deepEqual(rowAt(440, { pill: true }), { line: true, off: [] }, '440 with a goal\'s pill: no room even with every word given up, so the line under it');
+  /* With Plan on, Plan keeps its words where IDE context and the approval mode have given theirs up. */
+  assert.deepEqual(rowAt(500, { plan: true }), { line: false, off: ['ide', 'mode'] }, '500 with Plan: one line, Plan its words');
   const asked = [];
   CH.rowLayout((line, off) => { asked.push(`${line ? 'line' : 'row'}:${off.join(' ')}`); return false; });
-  assert.deepEqual(asked.slice(0, 2), ['row:', 'line:'], 'the row as it is first, then with the line under it before any word is given up');
+  assert.deepEqual(asked.slice(0, 6), ['row:', 'row:ide plan', 'row:ide mode', 'row:plan mode', 'row:ide plan mode', 'line:'],
+    'the row as it is once, then on one line with words given up, and the line under it only after that');
 });
 
 test('codex-chrome.css: with the line under the row, the information, Focus view and sound buttons at its left, the pill then the ring at its right', () => {

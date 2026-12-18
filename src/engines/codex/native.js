@@ -626,9 +626,10 @@ const MCP_APPROVAL_QUESTION = 'mcp_tool_call_approval';
  * How a question request waits, as { blocking, autoResolveMs, timeout, approval }: `blocking` false for one that is
  * answered without the user when nobody does, an input request that does not say isBlocking or an elicitation with a
  * countdown. Codex's panel answers those itself, and so does the engine (`timeout`: { ms, answer } to send then): an
- * input request with no answers after INPUT_AUTO_MS, unless Codex says it answers sooner (`autoResolveMs`), and an
- * elicitation with a decline when its countdown ends. `approval` ({ tool? }) marks Codex asking to approve an MCP
- * tool's call through a question.
+ * input request with no answers after INPUT_AUTO_MS, and an elicitation with a decline when its countdown ends.
+ * `autoResolveMs`, the countdown the page draws, is there only when Codex gives one (autoResolutionMs): an input
+ * request without one says only that Codex answers it itself. `approval` ({ tool? }) marks Codex asking to approve an
+ * MCP tool's call through a question.
  */
 function questionWaitOf(method, p) {
   const params = p && typeof p === 'object' ? p : {};
@@ -637,7 +638,7 @@ function questionWaitOf(method, p) {
     const ms = Number(params.autoResolutionMs);
     /* Only an input request that says isBlocking waits for the user, as Codex's panel takes it. */
     const blocking = params.isBlocking === true;
-    return { blocking, ...(!blocking ? { autoResolveMs: ms > 0 ? ms : INPUT_AUTO_MS, timeout: { ms: INPUT_AUTO_MS, answer: { answers: {} }, action: 'cancel' } } : {}),
+    return { blocking, ...(!blocking ? { ...(ms > 0 ? { autoResolveMs: ms } : {}), timeout: { ms: INPUT_AUTO_MS, answer: { answers: {} }, action: 'cancel' } } : {}),
       ...(asks.some((q) => q && String(q.id || '').startsWith(MCP_APPROVAL_QUESTION)) ? { approval: {} } : {}) };
   }
   const meta = params._meta && typeof params._meta === 'object' ? params._meta : {};
