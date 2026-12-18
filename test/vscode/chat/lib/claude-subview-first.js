@@ -15,6 +15,10 @@
  *                 part of the row keeps its left and right edges within a page pixel, while the pill's own words
  *                 change its width
  *   menu          each time its menu opens, the menu's right edge is at the pill's right edge, within a page pixel
+ *   coming        on the Claude Code page, read on every frame from before the message to after the turn, as the pill
+ *                 and the agent map's pill come into the row: every part shown before the message keeps its left and
+ *                 right edges within a page pixel (the agent map's pill goes last of the left-hand parts, next to the
+ *                 spacer, and the filter's first of the right-hand ones)
  * Every name and word is made up.
  */
 const common = require('./t3-replies-common');
@@ -49,6 +53,48 @@ function readRow() {
   const menu = document.getElementById('subMenu');
   return { label: shown(sub) ? sub.textContent.trim() : null, sub: box(sub), parts, first, clock: box(tools.querySelector('.cl-cache')),
     menu: menu && !menu.hidden ? box(menu) : null, lowered: tools.dataset.lowered || '', fit: tools.dataset.fit || '', width: innerWidth };
+}
+
+/* In the page: reads the row on every frame from now on (window.__rowWatch): each part shown, by name, with its edges. */
+function startRowWatch() {
+  const st = { on: true, frames: [] };
+  window.__rowWatch = st;
+  const shown = (e) => !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().width > 0;
+  const name = (e) => e.id || ['cl-cache', 'cl-review', 'model-pill', 'ctx-pill', 'channel-pick', 'send-group'].find((c) => e.classList.contains(c)) || e.className || e.tagName;
+  const tick = () => {
+    if (!st.on) return;
+    const tools = document.getElementById('tools');
+    if (tools) {
+      const f = {};
+      for (const e of tools.children) if (!e.classList.contains('spacer') && shown(e)) { const b = e.getBoundingClientRect(); f[name(e)] = [Math.round(b.left * 100) / 100, Math.round(b.right * 100) / 100]; }
+      st.frames.push(f);
+      if (st.frames.length > 20000) st.frames.splice(1, 10000);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return true;
+}
+function stopRowWatch() {
+  const st = window.__rowWatch;
+  if (!st) return null;
+  st.on = false;
+  return { frames: st.frames, px: 1 / (window.devicePixelRatio || 1) };
+}
+/* Of the frames `got`, the parts of the first frame that moved later by more than `tol`: [name, how far]; and the
+   parts that came later. */
+function movedFromFirst(got, tol) {
+  const [first, ...rest] = got.frames;
+  const off = new Map();
+  const came = new Set();
+  for (const f of rest) {
+    for (const [k, [l, r]] of Object.entries(f)) {
+      if (!first[k]) { came.add(k); continue; }
+      const d = Math.max(Math.abs(l - first[k][0]), Math.abs(r - first[k][1]));
+      if (d > tol) off.set(k, Math.max(off.get(k) || 0, Math.round(d * 100) / 100));
+    }
+  }
+  return { off: [...off], came: [...came] };
 }
 
 /* The parts of `b` whose left or right edge is more than a page pixel from where `a` has them, or that one of the two
@@ -131,9 +177,24 @@ async function run(t) {
   const c = await common.open(t, 'subview-first');
   if (c) {
     try {
+      /* The page done with its opening (the model's name in, the row drawn whole) before the row is watched. */
+      let lastRow = '';
+      await until(async () => {
+        const r = await c.f.evaluate(() => (/Loading/.test((document.getElementById('model') || {}).textContent || '') ? null : JSON.stringify([...document.getElementById('tools').children].map((e) => [e.id || e.className, Math.round(e.getBoundingClientRect().left)]))))
+          .catch(() => null);
+        const same = !!r && r === lastRow;
+        lastRow = r || '';
+        return same || null;
+      }, 20000, 400);
+      await c.f.evaluate(startRowWatch);
       await c.send('[turn:t3-replies-subagent]');
       if (check(!!(await c.ended(CLOSING)), "the message plays the stand-in's turn, an Agent call and a last reply", await c.state().catch(() => null))) {
         await sleep(500);
+        const watched = await c.f.evaluate(stopRowWatch).catch(() => null);
+        const m = watched && watched.frames.length > 1 ? movedFromFirst(watched, Math.max(1, watched.px) + 0.01) : null;
+        console.log(`  note  Claude Code: the row read in ${watched ? watched.frames.length : 0} frames through the turn; parts that came ${JSON.stringify(m && m.came)}, moved ${JSON.stringify(m && m.off)}`);
+        check(!!m && m.came.includes('subBtn'), 'Claude Code: the filter\'s pill comes into the row during the turn', m);
+        check(!!m && !m.off.length, `Claude Code: and as it and the agent map's pill come, no part shown before the message moves (${m ? m.off.map(([k, d]) => `${k} ${d}px`).join(', ') || 'none' : '?'})`, m);
         /* A record of the prompt cache written 20 minutes ago, its 5 minutes long gone: the clock shows alone, cold, and
            its width does not change from minute to minute. */
         await c.f.evaluate((at) => window.postMessage({ type: 'claudeCache', record: { anchorAt: at, ttl: '5m' } }, '*'), Date.now() - 20 * 60000);
@@ -174,4 +235,4 @@ async function run(t) {
   }
 }
 
-module.exports = { run, readRow, moved };
+module.exports = { run, readRow, moved, movedFromFirst };
