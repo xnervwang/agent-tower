@@ -6,13 +6,15 @@
 /*
  * What the Claude Code engine gives the session list (src/engines/claude/index.js listSessions, sessions.js), as the
  * other agents give it: where Claude Code's panel of another window has a conversation open, the times of a transcript
- * whose last record is longer than its tail, the folders a list reads and the other working trees of their repository. Against made-up
+ * whose last record is longer than its tail, the folders a list reads and the other working trees of their repository,
+ * the parent of a `claude --bg` session, the conversations Agent Tower made, and every conversation of a folder
+ * however many, read within the listing's time and the rest after it. Against made-up
  * transcripts and session records, with made-up ids, in Claude Code folders of the check's own.
  */
 const fs = require('fs');
 const path = require('path');
 
-module.exports = async ({ eq, tmp, root }) => {
+module.exports = async ({ eq, tmp, wait, root }) => {
   const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
   const ID = (n) => `${String(n).padStart(8, '0')}-7777-4777-8777-${String(n).padStart(12, '0')}`;
   const line = (o) => JSON.stringify(o) + '\n';
@@ -157,6 +159,81 @@ module.exports = async ({ eq, tmp, root }) => {
     eq(rows.map((r) => [r.id, r.kind || 'user']), [[first, 'user']], 'the oldest of them is still listed as the user\'s conversation, not as a background run');
     await t.engine.deleteSession(first);
     eq(createSentIds({ dir: t.storageDir }).all().has(first), false, 'a conversation deleted here is no longer named');
+  }
+
+  /* ---------- every conversation of a folder, however many ---------- */
+  const many = (t, folder, n, from, when, head = {}) => {
+    const ids = [];
+    for (let i = 0; i < n; i++) {
+      const id = ID(from + i);
+      const file = conversation(t.config, folder, id, at(5), head, `Old ${i}`);
+      fs.utimesSync(file, new Date(when + i * 1000), new Date(when + i * 1000));
+      ids.push(id);
+    }
+    return ids;
+  };
+  {
+    /* More transcripts than a list used to hold, written later than now, as a copy of the folders or a clock set ahead
+       leaves them: a conversation started now still comes into the list at once. */
+    const t = setup('ahead');
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    const ahead = many(t, folder, 250, 200000, Date.now() + 86400000);
+    const first = await t.engine.listSessions({ folders: [folder] });
+    const fresh = ID(80);
+    conversation(t.config, folder, fresh, new Date().toISOString());
+    const rows = await t.engine.listSessions({ folders: [folder] });
+    eq([first.length, rows.length, rows.some((r) => r.id === fresh), ahead.every((id) => rows.some((r) => r.id === id))], [250, 251, true, true],
+      'every conversation of a folder is listed, and one started now comes in at once beside 250 written later than now');
+  }
+  {
+    /* The step that keeps conversations from Claude Code's cleanup moves old transcripts' times forward (retention.js);
+       none of them, and no conversation started now, leaves the list for it. */
+    const t = setup('kept');
+    const retention = require(path.join(root, 'src', 'engines', 'claude', 'retention.js'));
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    const old = many(t, folder, 250, 300000, Date.now() - 60 * 86400000);
+    const fresh = ID(81);
+    conversation(t.config, folder, fresh, new Date().toISOString());
+    const moved = await retention.keep({ entries: old.map((id) => ({ id, configDir: t.config })), folders: [folder], managed: '', days: 30, documents: [] });
+    const rows = await t.engine.listSessions({ folders: [folder] });
+    eq([moved.moved >= 250, rows.length, rows.some((r) => r.id === fresh)], [true, 251, true],
+      'after the cleanup step moved the times of 250 old transcripts, every one of them and the one started now are listed');
+  }
+  {
+    /* A listing that has read for its time answers with what it read; the rest is read after it, and the list hears it
+       changed, its next listing having every conversation. */
+    const t = setup('later', { listReadMs: 0 });
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    const ids = many(t, folder, 40, 400000, Date.now() - 86400000);
+    const heard = new Promise((resolve) => t.engine.onDidChangeSessions(resolve));
+    const first = await t.engine.listSessions({ folders: [folder] });
+    /* The change is told once the rest is read; the wait only bounds a listing that never tells it. */
+    await Promise.race([heard, wait(20000)]);
+    const next = await t.engine.listSessions({ folders: [folder] });
+    eq([first.length, next.length, ids.every((id) => next.some((r) => r.id === id))], [0, 40, true],
+      'a listing out of time answers with the transcripts it read, reads the others after its answer, and the list is told to read again');
+  }
+  {
+    /* A thousand and more transcripts first listed: each is opened once, for its head and tail together. */
+    const t = setup('thousand');
+    const folder = path.join(t.work, 'app');
+    fs.mkdirSync(folder, { recursive: true });
+    const N = 1200;
+    many(t, folder, N, 500000, Date.now() - 86400000, {});
+    many(t, folder, 300, 600000, Date.now() - 86400000, { entrypoint: 'sdk-cli', origin: undefined, turnOrigin: 'sdk' });
+    const under = (f) => typeof f === 'string' && path.resolve(f).startsWith(t.config + path.sep);
+    const real = fs.openSync;
+    let opens = 0;
+    fs.openSync = function (f, ...rest) { if (under(f)) opens++; return real.call(fs, f, ...rest); };
+    let rows;
+    const t0 = Date.now();
+    try { rows = await t.engine.listSessions({ folders: [folder] }); } finally { fs.openSync = real; }
+    const ms = Date.now() - t0;
+    eq([rows.filter((r) => r.kind !== 'background').length, rows.filter((r) => r.kind === 'background').length, opens <= N + 300], [N, 300, true],
+      `a first listing of ${N + 300} transcripts lists them all and opens each once, its kind read from the same head (${opens} opens, ${ms} ms)`);
   }
   for (const e of engines) { try { await e.dispose(); } catch (_) { /* gone */ } }
 };

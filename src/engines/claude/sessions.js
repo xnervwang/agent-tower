@@ -12,8 +12,10 @@
  * ~/.claude otherwise.
  *
  * A transcript's title comes from its last rename (a custom-title record), else from the last title Claude Code gave
- * it (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the transcript is
- * read back from there for one (olderTitles), as Claude Code itself lets no generated title replace a rename. Records of subagents (isSidechain), the ones Claude Code adds for the
+ * it (ai-title), else from its first prompt. A rename counts wherever it is: when the tail holds none, the record of it
+ * Claude Code keeps beside the transcript (sidecarTitleOf) names it, as Claude Code's own list reads it, and failing
+ * that the transcript is read back from there for one (olderTitles), as Claude Code itself lets no generated title
+ * replace a rename. Records of subagents (isSidechain), the ones Claude Code adds for the
  * model only (isMeta) and the messages the user did not type (history.js originOf) are not prompts of the conversation.
  * Its replay is history.js's.
  *
@@ -580,17 +582,29 @@ function promptOf(rec) {
 const OLDER_SCAN_MAX = 16 * 1024 * 1024;
 const OLDER_CHUNK = 1024 * 1024;
 const olderSeen = new Map();
-/* The last custom-title and ai-title of the bytes from `from` back to `to`, a custom title ending the search. */
+/* The last custom-title and ai-title of the bytes from `from` back to `to`, a custom title ending the search. A piece
+   is split into lines only when its bytes name a title (CUSTOM_MARK, AI_MARK), which most pieces of a long transcript
+   do not. */
+const CUSTOM_MARK = Buffer.from('"type":"custom-title"');
+const AI_MARK = Buffer.from('"type":"ai-title"');
 function titlesBack(fd, from, to) {
   const out = { custom: '', ai: '' };
-  let pos = from, carry = '';
+  let pos = from, carry = Buffer.alloc(0);
   while (pos > to && !out.custom) {
     const len = Math.min(OLDER_CHUNK, pos - to);
     const b = Buffer.alloc(len);
     const n = fs.readSync(fd, b, 0, len, pos - len);
     pos -= len;
-    const lines = (b.toString('utf8', 0, n) + carry).split('\n');
-    carry = pos > to ? lines.shift() : '';
+    let text = Buffer.concat([b.subarray(0, n), carry]);
+    /* The bytes before the first line end finish a line that began in the piece before. */
+    if (pos > to) {
+      const cut = text.indexOf(10);
+      if (cut < 0) { carry = text; continue; }
+      carry = text.subarray(0, cut);
+      text = text.subarray(cut + 1);
+    } else carry = Buffer.alloc(0);
+    if (text.indexOf(CUSTOM_MARK) < 0 && (out.ai || text.indexOf(AI_MARK) < 0)) continue;
+    const lines = text.toString('utf8').split('\n');
     for (let i = lines.length - 1; i >= 0 && !out.custom; i--) {
       const l = lines[i];
       if (!l || l[0] !== '{') continue;
@@ -616,6 +630,16 @@ function olderTitles(fd, file, end, st) {
   return out;
 }
 
+/* The rename Claude Code keeps in the folder beside transcript `file`, <id>/custom-title.json, { customTitle }, as its own
+   list reads it when the transcript's tail holds no rename; '' when there is none. */
+function sidecarTitleOf(file) {
+  const id = path.basename(String(file || ''), '.jsonl');
+  if (!SESSION_ID.test(id)) return '';
+  let r = null;
+  try { r = JSON.parse(fs.readFileSync(path.join(path.dirname(String(file)), id, 'custom-title.json'), 'utf8')); } catch (_) { return ''; }
+  return r && typeof r.customTitle === 'string' ? r.customTitle.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+}
+
 /* Reads a transcript's head and tail for its { id, title, titleFrom, createdAt, lastActiveAt, lastUserAt, lastReplyAt,
    saidAt, cwd, startCwd, branch, background, kind }: `titleFrom` says where the title is from, 'custom' (a rename),
    'ai' (the title Claude Code gave it) or 'prompt' (its first prompt); `cwd` the folder its last message was written
@@ -633,6 +657,12 @@ function summarize(file) {
     const headLen = Math.min(size, HEAD_BYTES);
     const head = read(0, headLen).split('\n');
     if (headLen < size) head.pop();
+    /* The session's kind, from the head read here rather than by a read of its own (kindOf). */
+    if (!kinds.has(file)) {
+      const whole = headLen < size || head[head.length - 1] === '' ? head : head.slice(0, -1);
+      const kind = kindOfLines(whole);
+      if (kind !== undefined && kind !== null) kinds.set(file, kind);
+    }
     for (const l of head) {
       const r = l && l[0] === '{' ? parse(l) : null;
       if (!r) continue;
@@ -680,7 +710,9 @@ function summarize(file) {
       if (len < size) more.shift();
       out.lastReplyAt = lastShownReplyAt(more);
     }
-    /* No rename in the tail: one before it still names the conversation. */
+    /* No rename in the tail: the record of it Claude Code keeps beside the transcript names the conversation, as its own
+       list reads it (sidecarTitleOf), else one before the tail. */
+    if (!custom) custom = sidecarTitleOf(file);
     if (!custom && tailLen < size) {
       const older = olderTitles(fd, file, size - tailLen, fs.fstatSync(fd));
       custom = older.custom;
@@ -1433,7 +1465,7 @@ const isAlive = processAlive;
 
 module.exports = { SESSION_ID, claudeDir, homeOf, projectsDir, projectName, projectFolders, folderProjects, transcriptsIn, inside, aliasesOf, transcriptOf, transcriptCopies,
   liveCopy, duplicatesOf, entryOf, folderOfCopy, fromProjectName, startFolderOf,
-  summarize, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
+  summarize, sidecarTitleOf, branchOf, worktreeOf, wordsOf, list, recentTranscripts, kindOf, isBackground, listKindOf, byUser, notByUser, newestBefore, copiesOf, copyNotes, STALE_GAP_MS, historyOf, userMessagesOf, recordOf, costSoFar: history.costSoFar, shownText, appendTitle, removeTranscript,
   openProcesses, openElsewhere, turnOf, WAIT_KINDS, placeOf, TOWER_HOST_PLACE, HERE, processRow, byStart, ttyOf, isAlive, BACKGROUND, HUMAN_ORIGIN_FROM, SETTLED_MS, lasted, terminalEnvOf, tmuxSessionOf, terminalOf,
   jobNameOf, watchOpen, asksForTools, measure, sessionFilesOf, PLAN_DATA, PLAN_SUFFIXES, planDirOf, planFilesOf, removePlanFiles, userTitleOf,
   createWindowsAncestry, windowsAncestry, windowsTerminalOf, parseWindowsTable, windowsParent, WIN_TABLE_SCRIPT, WIN_TABLE_MS };

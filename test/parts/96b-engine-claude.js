@@ -1900,8 +1900,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
   }
 
   {
-    /* The list of a folder: the transcripts in it, under its own name and its real path's, up to LIST_MAX
-       of them however many other folders hold, and its background sessions counted apart */
+    /* The list of a folder: the transcripts in it, under its own name and its real path's, all of them
+       however many other folders hold, and its background sessions counted apart */
     const S = require(path.join(root, 'src', 'engines', 'claude', 'sessions.js'));
     const { LIST_MAX } = require(path.join(root, 'src', 'engines', 'claude', 'index.js'));
     const home = tmp('claude-folders-config');
@@ -1943,8 +1943,8 @@ async function enginePart({ eq, ok, bad, tmp, wait, root }) {
       const both = await e12.listSessions({ folders: [linked, elsewhere] });
       const legacy = (await e12.listSessions()).map((r) => r.id);
       eq([both.some((r) => r.id === appOne), both.filter((r) => others.includes(r.id)).length, legacy.includes(appOne), legacy.length],
-        [true, LIST_MAX, false, LIST_MAX],
-        'each folder has LIST_MAX rows of its own, background sessions counted apart, where the most recent anywhere would leave its older conversations out');
+        [true, LIST_MAX + 5, false, LIST_MAX],
+        'each folder has every row of its own, background sessions counted apart, where the most recent anywhere, LIST_MAX of them, would leave its older conversations out');
     } finally {
       await e12.dispose();
     }

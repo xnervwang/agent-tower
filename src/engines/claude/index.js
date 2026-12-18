@@ -8,10 +8,10 @@
  * stream-json input and output (conversation.js), listed and replayed from Claude Code's own transcripts
  * (sessions.js).
  *
- * listSessions({ folders }) lists, for each folder, at most LIST_MAX of the transcripts most recently written there or
- * in the worktrees Claude Code makes in it, not in the folders below it (sessions.js folderProjects): the project
- * folders named after the folder and after its real path are read, and a transcript whose cwd is in neither does not
- * count. A row found under the real path is given the cwd in the
+ * listSessions({ folders }) lists, for each folder, every transcript written there or in the worktrees Claude Code makes
+ * in it, not in the folders below it (sessions.js folderProjects): the project folders named after the folder and after
+ * its real path are read, and a transcript whose cwd is in neither does not count. A listing that has read transcripts
+ * for LIST_READ_MS answers with those, and the rest are read after it, after which the list is read again (inFolder). A row found under the real path is given the cwd in the
  * form of the folder asked for, so that the folder's list keeps it. Without folders the list holds the LIST_MAX
  * transcripts written most recently in any project folder. A transcript is read again only when its size or
  * modification time changed. A conversation the engine runs reports its own status and times. In a folder's list,
@@ -164,7 +164,12 @@ const replyFigures = require('./reply-figures');
 const earlierLists = require('./earlier-lists');
 const { createTrees } = require('./worktrees');
 
+/* The most rows of the list of every folder (listSessions without folders). */
 const LIST_MAX = 200;
+/* How long one listing of folders reads transcripts not read before, at most, before it answers with those it has read
+   and reads the rest after (inFolder); and how long it reads at a stretch before it lets the event loop turn. */
+const LIST_READ_MS = 3000;
+const SLICE_MS = 15;
 /* How many times in one run the import answers null for a state database it cannot read, so that the session list asks
    again, before it answers without that database's archive and groups. */
 const IMPORT_TRIES = 3;
@@ -936,37 +941,66 @@ function createEngine(ctx = {}) {
      not found, the folder its last record was written in. */
   const rowFolder = (t, s) => sessions.startFolderOf(t.file, { hints: [s.cwd, s.startCwd] }) || s.cwd;
   const sameFolder = (a, b) => sessions.inside(a, b) && sessions.inside(b, a);
-  /* The transcripts of `folder` in home `h`, most recently written first: at most LIST_MAX of the user's whose row
-     folder (rowFolder) is in the folder, and at most LIST_MAX background sessions besides (sessions.js listKindOf;
-     `keep(id)`'s are the user's).
-     [{ t, cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code worktree of the folder it runs
-     in, '' for none (sessions.js worktreeOf). A conversation with copies in other project folders is listed from its
-     live one (sessions.js liveCopy), wherever that is, as the list of all conversations has it. */
-  const inFolder = (folder, h, keep) => {
+  /* Whether transcript `t` ({ file, size, mtimeMs }) has been read since it last changed (summary()). */
+  const readNow = (t) => { const k = summaries.get(t.file); return !!k && k.key === `${t.size}:${t.mtimeMs}`; };
+  /* What one listing has read of transcripts not read before: { start, slice, later }, `later` those it leaves for
+     after its answer (readLater). */
+  const pace = () => ({ start: Date.now(), slice: Date.now(), later: [] });
+  /* LIST_READ_MS, or ctx.listReadMs for the checks. */
+  const listReadMs = Number.isFinite(ctx.listReadMs) && ctx.listReadMs >= 0 ? ctx.listReadMs : LIST_READ_MS;
+  /*
+   * The transcripts of `folder` in home `h`, most recently written first: every one whose row folder (rowFolder) is in
+   * the folder, the user's and the background sessions (sessions.js listKindOf; `keep(id)`'s are the user's), as Claude
+   * Code Plus listed every one. [{ t, cwd, kind, worktree }], `cwd` the row's, `worktree` the name of the Claude Code
+   * worktree of the folder it runs in, '' for none (sessions.js worktreeOf). A conversation with copies in other project
+   * folders is listed from its live one (sessions.js liveCopy), wherever that is, as the list of all conversations has it.
+   * A transcript is read only when it changed since it was last read (summary()); the reading `p` (pace()) lets the
+   * event loop turn every SLICE_MS of it, and once LIST_READ_MS have gone in the listing, leaves the rest for after the
+   * answer (`p.later`), newest first, so that a folder of thousands of transcripts first read answers in time.
+   */
+  const inFolder = async (folder, h, keep, p) => {
     const projects = sessions.folderProjects(folder, { env: h.env });
-    const forms = [...new Set(projects.map((p) => p.folder))];
-    const cut = new Set(projects.filter((p) => p.cut).map((p) => p.dir));
+    const forms = [...new Set(projects.map((x) => x.folder))];
+    const cut = new Set(projects.filter((x) => x.cut).map((x) => x.dir));
     const out = [];
-    const counted = { user: 0, background: 0 };
     const copies = sessions.duplicatesOf({ env: h.env });
-    for (const found of sessions.transcriptsIn(projects.map((p) => p.dir), { skipped })) {
-      if (counted.user >= LIST_MAX && counted.background >= LIST_MAX) break;
+    for (const found of sessions.transcriptsIn(projects.map((x) => x.dir), { skipped })) {
       const t = copies.has(found.id) ? sessions.entryOf(sessions.liveCopy(copies.get(found.id)), skipped) || found : found;
-      const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file);
-      if (!kind || counted[kind] >= LIST_MAX) continue;
+      if (!readNow(t) && Date.now() - p.start >= listReadMs) { p.later.push(t); continue; }
+      if (Date.now() - p.slice >= SLICE_MS) { await new Promise((resolve) => setImmediate(resolve)); p.slice = Date.now(); }
       const s = summary(t);
       if (!s) continue;
+      const kind = keep(t.id) ? 'user' : sessions.listKindOf(t.file);
+      if (!kind) continue;
       const at = rowFolder(t, s);
       const real = sessions.inside(at, folder) ? folder : forms.find((f) => f !== folder && sessions.inside(at, f));
       if (!real) continue;
       /* A project folder found by a cut name holds the folders below one too: only the folder itself and its worktrees
          count. */
       if (cut.has(path.dirname(found.file)) && !sameFolder(at, real) && !sessions.worktreeOf(at, real)) continue;
-      counted[kind]++;
       const cwd = real === folder ? at : path.join(folder, path.relative(real, at));
       out.push({ t, kind, cwd, worktree: sessions.worktreeOf(cwd, folder) });
     }
     return out;
+  };
+  /* Reads the transcripts a listing left for after its answer (inFolder), SLICE_MS at a time, one pass at once, and
+     then has the list read again; a pass that is running when another listing leaves some takes those up through the
+     listing its end brings. Nothing is read once the engine is disposed. */
+  let readingLater = null;
+  let listingOver = false;
+  const readLater = (list) => {
+    if (!list.length || readingLater || listingOver) return;
+    readingLater = (async () => {
+      let slice = Date.now();
+      for (const t of list) {
+        if (listingOver) return;
+        if (Date.now() - slice >= SLICE_MS) { await new Promise((resolve) => setImmediate(resolve)); slice = Date.now(); }
+        if (!readNow(t)) summary(t);
+      }
+    })().catch((e) => log(`the transcripts left for later could not be read: ${(e && e.message) || e}`)).then(() => {
+      readingLater = null;
+      if (!listingOver) changed({});
+    });
   };
   /* A transcript a list leaves out because it cannot be read; the rest are listed as before. */
   const skipped = (file, why) => log(`${file} is left out of the conversation list: ${why}`);
@@ -1164,11 +1198,13 @@ function createEngine(ctx = {}) {
       const keep = (id) => open.has(id) || mine.has(id);
       const folders = Array.isArray(opts && opts.folders) ? [...new Set(opts.folders.filter((f) => typeof f === 'string' && f))] : [];
       if (folders.length) {
-        for (const h of homes()) for (const f of folders) for (const x of inFolder(f, h, keep)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree });
+        const p = pace();
+        for (const h of homes()) for (const f of folders) for (const x of await inFolder(f, h, keep, p)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree });
         /* And those of the other working trees of the folders' repositories, named by the tree (worktrees.js). */
         const others = trees.otherTrees(folders);
-        for (const h of homes()) for (const tree of others) for (const x of inFolder(tree.dir, h, keep)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree || tree.name });
+        for (const h of homes()) for (const tree of others) for (const x of await inFolder(tree.dir, h, keep, p)) found.push({ t: x.t, h, cwd: x.cwd, kind: x.kind, worktree: x.worktree || tree.name });
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
+        readLater(p.later);
       } else {
         for (const h of homes()) for (const t of sessions.recentTranscripts({ env: h.env, limit: LIST_MAX, keep, skipped })) found.push({ t, h });
         found.sort((a, b) => b.t.mtimeMs - a.t.mtimeMs);
@@ -1509,6 +1545,7 @@ function createEngine(ctx = {}) {
        process answers initialize again. */
     accountChanged: async () => { account.accountChanged(); return true; },
     dispose: async () => {
+      listingOver = true;
       if (settingsSub) { try { settingsSub.dispose(); } catch (_) { /* gone */ } settingsSub = null; }
       if (tableSub) tableSub.dispose();
       for (const c of open.values()) { try { c.dispose(); } catch (_) { /* gone */ } }
@@ -1522,6 +1559,7 @@ function createEngine(ctx = {}) {
     /* The conversation host hands over: the programs that have something to finish go on for the next host to take
        on, and the engine lets go of the rest as dispose() does, the conversations left as they are. */
     suspend: async () => {
+      listingOver = true;
       let kept = 0;
       for (const c of open.values()) {
         try { if (typeof c.leaveRunning === 'function' && await c.leaveRunning()) kept += 1; } catch (e) { log(`leaving ${c.id} to the next host: ${(e && e.message) || e}`); }
