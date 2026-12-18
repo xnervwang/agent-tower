@@ -303,19 +303,21 @@ async function run(t) {
       if (check(!!box, 'Implement this plan? asks about the plan over the message box', box)) {
         check(box.placeholder === NO_WORDS, `its box to say what to do instead says "${NO_WORDS}", naming Codex as Codex's plan card does`, box);
         const area = await page.evaluate((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().width : 0; }, EDITOR);
-        let share = area > 0 ? Math.min(0.85, Math.max(0.1, 345 / area)) : 0.3;
+        /* As narrow as the side bar Codex's plan card was seen in: there the words do not fit the box in any system's font. */
+        const NARROW = 300;
+        let share = area > 0 ? Math.min(0.85, Math.max(0.1, NARROW / area)) : 0.3;
         let got = null;
         for (let i = 0; i < 6; i++) {
           await layout(share);
           got = await until(async () => { const x = await c2.evaluate(readPlanBox); return x && Math.abs(x.page - share * area) < share * area * 0.2 ? x : null; }, 5000, 200) || await c2.evaluate(readPlanBox);
-          if (got && Math.abs(got.page - 345) <= 3) break;
-          share = Math.min(0.85, Math.max(0.08, share + (345 - (got ? got.page : 0)) / area));
+          if (got && Math.abs(got.page - NARROW) <= 3) break;
+          share = Math.min(0.85, Math.max(0.08, share + (NARROW - (got ? got.page : 0)) / area));
         }
-        check(!!got && got.page <= 400 && got.words > got.room && got.overflow === 'ellipsis' && got.wrap === 'nowrap' && got.right <= got.card,
+        check(!!got && got.page <= 340 && got.words > got.room && got.overflow === 'ellipsis' && got.wrap === 'nowrap' && got.right <= got.card,
           'in a narrow page, where its words are wider than the box, the box keeps inside the card and its words are cut with an ellipsis rather than at its edge', got);
         await cx.pointerAway(c2);
         await shot('cx-cards-plan-narrow', { features: ['codex-plan-card-ellipsis'], part: EDITOR,
-          expect: 'A narrow Codex conversation, about 345 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with "1 Yes, implement this plan" highlighted and under it "2" and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
+          expect: 'A narrow Codex conversation, about 300 pixels wide, at the left of the editor area. Right above the message box the card "Implement this plan?" with "1 Yes, implement this plan" highlighted and under it "2" and a box whose grey words "No, and tell Codex what to do differently" are cut with an ellipsis "…" at the box\'s right end, inside the card.' });
         await call('await vscode.commands.executeCommand("workbench.action.editorLayoutSingle"); return true;').catch(() => {});
       }
     }
