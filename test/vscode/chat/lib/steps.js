@@ -179,6 +179,7 @@ const NEEDS = {
   'page-font': [],
   'composer-look': [],
   'agent-colors': [],
+  'to-bottom-resize': [],
   'claude-command-room': [],
   'code-block-ink': [],
   'claude-row-look': [],

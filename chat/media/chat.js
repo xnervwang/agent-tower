@@ -17204,6 +17204,26 @@
      call's row opened by a click. It moves the rows under the pinned message too, which is placed again. */
   log.addEventListener('toggle', () => { paintToBottom(); schedulePin(); }, true);
   log.addEventListener('click', () => requestAnimationFrame(() => { paintToBottom(); schedulePin(); }));
+  /* The log's rows also change height with no scroll and no click that reaches the log: a box folded again by its
+     Show less, which keeps its click to itself, a row taken out, an image or a diagram drawn late. The button is painted
+     again then too, once the rows are laid out, so that it does not stay over a log that is at its end now. While the
+     log follows its end it is only hidden there, not shown: the log comes back to its end with the next update, as it
+     does when it grows by itself. Each row is watched as it goes in, the log's own children only. */
+  if (toBottom && typeof ResizeObserver === 'function' && typeof MutationObserver === 'function') {
+    const resized = () => { if (!stick || atBottom()) paintToBottom(); };
+    const rowSizes = new ResizeObserver(resized);
+    let rowsFrame = 0;
+    const rowsGone = () => { if (!rowsFrame) rowsFrame = requestAnimationFrame(() => { rowsFrame = 0; resized(); }); };
+    for (const e of log.children) rowSizes.observe(e);
+    new MutationObserver((list) => {
+      let gone = false;
+      for (const m of list) {
+        for (const n of m.addedNodes) if (n.nodeType === 1) rowSizes.observe(n);
+        for (const n of m.removedNodes) if (n.nodeType === 1 && !n.isConnected) { rowSizes.unobserve(n); gone = true; }
+      }
+      if (gone) rowsGone();
+    }).observe(log, { childList: true });
+  }
   /* A row you open or close with a click keeps its head where it was, under the pointer. The browser would keep the row
      after it in place instead (scroll anchoring), so that a row opened at the log's end moved its head up by all it
      grew; the log comes back to its end with the next update, as when it grows by itself. */
